@@ -1,0 +1,205 @@
+import React, { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { AppShell } from '../components/Layout';
+import { patientAPI, appointmentAPI, statsAPI } from '../services/api';
+import { useAuth } from '../context/AuthContext';
+
+export default function DashboardPage() {
+  const navigate = useNavigate();
+  const { user }  = useAuth();
+
+  const [stats,    setStats]    = useState({});
+  const [recent,   setRecent]   = useState([]);
+  const [upcoming, setUpcoming] = useState([]);
+  const [loading,  setLoading]  = useState(true);
+
+  useEffect(() => {
+    const load = async () => {
+      try {
+        const [dashRes, patientsRes, apptsRes] = await Promise.allSettled([
+          statsAPI.dashboard(),
+          patientAPI.list({ page: 0, size: 5 }),
+          appointmentAPI.list({ page: 0, size: 10 }),
+        ]);
+
+        if (dashRes.status === 'fulfilled') {
+          setStats(dashRes.value.data || {});
+        }
+
+        if (patientsRes.status === 'fulfilled') {
+          const d = patientsRes.value.data;
+          const list = Array.isArray(d) ? d : (d?.patients || d?.content || []);
+          setRecent(list.slice(0, 5));
+        }
+
+        if (apptsRes.status === 'fulfilled') {
+          const d = apptsRes.value.data;
+          const list = Array.isArray(d) ? d : (d?.content || []);
+          const upcomingList = list
+            .filter(a => ['SCHEDULED','CONFIRMED','PENDING'].includes(a.status?.toUpperCase()))
+            .slice(0, 5);
+          setUpcoming(upcomingList);
+        }
+      } finally {
+        setLoading(false);
+      }
+    };
+    load();
+  }, []);
+
+  const hour = new Date().getHours();
+  const greeting = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
+
+  const StatCard = ({ label, value, sub, color }) => (
+    <div className="stat-card">
+      <div className="stat-label">{label}</div>
+      <div className="stat-value" style={color ? { color } : {}}>
+        {loading ? '—' : (value ?? '—')}
+      </div>
+      {sub && <div className="stat-change">{sub}</div>}
+    </div>
+  );
+
+  return (
+    <AppShell breadcrumbs={[{ label: 'Dashboard' }]}>
+
+      {/* Greeting banner */}
+      <div className="fade-in-up" style={{
+        background: 'linear-gradient(135deg, var(--brand-dark) 0%, #1a3050 100%)',
+        borderRadius: 'var(--radius-lg)', padding: '28px 32px',
+        marginBottom: 24, position: 'relative', overflow: 'hidden',
+      }}>
+        <div style={{ position: 'absolute', right: -30, top: -30, width: 180,
+          height: 180, borderRadius: '50%', background: 'rgba(184,132,58,0.1)' }} />
+        <div style={{ position: 'absolute', right: 80, bottom: -50, width: 130,
+          height: 130, borderRadius: '50%', background: 'rgba(184,132,58,0.06)' }} />
+        <div style={{ fontFamily: 'var(--font-display)', fontSize: 26, fontWeight: 700,
+          color: '#fff', marginBottom: 6, position: 'relative' }}>
+          {greeting}, {user?.name?.split(' ')[0] || 'Navigator'} 👋
+        </div>
+        <div style={{ fontSize: 14, color: 'rgba(255,255,255,0.6)', position: 'relative' }}>
+          {new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
+        </div>
+      </div>
+
+      {/* Stats row 1 — Patients */}
+      <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-muted)',
+        textTransform: 'uppercase', letterSpacing: 1, marginBottom: 10 }}>
+        Patients
+      </div>
+      <div className="stats-row fade-in-up delay-1">
+        <StatCard label="Total Patients"  value={stats.totalPatients} sub="all registered" />
+        <StatCard label="Active"          value={stats.totalActive}   sub="currently enrolled" color="var(--green)" />
+        <StatCard label="New This Month"  value={stats.newThisMonth}  sub={`since 1 ${new Date().toLocaleString('en-IN',{month:'short'})}`} color="var(--brand-accent)" />
+        <StatCard label="New This Week"   value={stats.newThisWeek}   sub="last 7 days" />
+      </div>
+
+      {/* Stats row 2 — Appointments */}
+      <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-muted)',
+        textTransform: 'uppercase', letterSpacing: 1, marginBottom: 10, marginTop: 8 }}>
+        Appointments
+      </div>
+      <div className="stats-row fade-in-up delay-2">
+        <StatCard label="Today"           value={stats.appointmentsToday}     sub="scheduled today"       color="var(--brand-dark)" />
+        <StatCard label="Pending"         value={stats.appointmentsPending}   sub="awaiting confirmation"  color="var(--amber)" />
+        <StatCard label="Confirmed"       value={stats.appointmentsConfirmed} sub="ready to go"            color="var(--green)" />
+        <StatCard label="This Month"      value={stats.appointmentsThisMonth} sub="total appointments"     />
+      </div>
+
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 22 }}>
+        {/* Recent Patients */}
+        <div className="fade-in-up delay-3">
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
+            <div style={{ fontWeight: 700, fontSize: 15, color: 'var(--text-primary)' }}>Recent Patients</div>
+            <button className="btn btn-ghost btn-sm" onClick={() => navigate('/patients')}>View all →</button>
+          </div>
+          <div className="table-wrap">
+            <table>
+              <thead><tr><th>Patient</th><th>Status</th><th></th></tr></thead>
+              <tbody>
+                {loading
+                  ? <tr><td colSpan={3}><div className="loading-state"><div className="spinner"/></div></td></tr>
+                  : recent.length === 0
+                    ? <tr><td colSpan={3}><div className="empty-state" style={{ padding: 30 }}>
+                        <div className="empty-icon">👥</div>
+                        <div className="empty-title">No patients yet</div>
+                      </div></td></tr>
+                    : recent.map(p => (
+                      <tr key={p.id}>
+                        <td>
+                          <div style={{ fontWeight: 600 }}>{p.firstName} {p.lastName}</div>
+                          <div className="mono">{p.patientCode || `PRV-${String(p.id).padStart(5,'0')}`}</div>
+                        </td>
+                        <td>
+                          <span className={`badge badge-${
+                            p.status === 'ACTIVE' ? 'active' :
+                            p.status === 'INACTIVE' ? 'inactive' : 'pending'
+                          }`}>{p.status || 'Pending'}</span>
+                        </td>
+                        <td>
+                          <button className="btn btn-ghost btn-sm"
+                            onClick={() => navigate(`/patients/${p.id}`)}>→</button>
+                        </td>
+                      </tr>
+                    ))
+                }
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        {/* Upcoming Appointments */}
+        <div className="fade-in-up delay-4">
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
+            <div style={{ fontWeight: 700, fontSize: 15, color: 'var(--text-primary)' }}>Upcoming Appointments</div>
+            <button className="btn btn-ghost btn-sm" onClick={() => navigate('/appointments')}>View all →</button>
+          </div>
+          <div className="table-wrap">
+            <table>
+              <thead><tr><th>Patient</th><th>Date</th><th>Doctor</th><th>Status</th></tr></thead>
+              <tbody>
+                {loading
+                  ? <tr><td colSpan={4}><div className="loading-state"><div className="spinner"/></div></td></tr>
+                  : upcoming.length === 0
+                    ? <tr><td colSpan={4}><div className="empty-state" style={{ padding: 30 }}>
+                        <div className="empty-icon">📅</div>
+                        <div className="empty-title">No upcoming appointments</div>
+                      </div></td></tr>
+                    : upcoming.map(a => (
+                      <tr key={a.id}>
+                        <td style={{ fontWeight: 600 }}>{a.patientName || '—'}</td>
+                        <td style={{ fontSize: 12 }}>
+                          {a.appointmentDate
+                            ? new Date(a.appointmentDate).toLocaleDateString('en-IN', { day:'2-digit', month:'short' })
+                            : '—'}
+                        </td>
+                        <td style={{ fontSize: 12 }}>{a.doctorName || '—'}</td>
+                        <td>
+                          <span className={`badge badge-${
+                            a.status?.toUpperCase() === 'CONFIRMED' ? 'confirmed' :
+                            a.status?.toUpperCase() === 'SCHEDULED' ? 'confirmed' : 'pending'
+                          }`}>{a.status}</span>
+                        </td>
+                      </tr>
+                    ))
+                }
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      {/* Quick Actions */}
+      <div className="card fade-in-up" style={{ marginTop: 22 }}>
+        <div className="card-title">⚡ Quick Actions</div>
+        <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
+          <button className="btn btn-primary"   onClick={() => navigate('/patients/new')}>+ New Patient</button>
+          <button className="btn btn-accent"    onClick={() => navigate('/appointments/new')}>📅 Book Appointment</button>
+          <button className="btn btn-ghost"     onClick={() => navigate('/patients')}>👥 Patient List</button>
+          <button className="btn btn-ghost"     onClick={() => navigate('/appointments')}>📋 All Appointments</button>
+          <button className="btn btn-ghost"     onClick={() => navigate('/doctors')}>🏥 Doctors</button>
+        </div>
+      </div>
+    </AppShell>
+  );
+}
