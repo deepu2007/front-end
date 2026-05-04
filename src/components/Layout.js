@@ -8,8 +8,35 @@ const NAV = [
   { to: '/appointments', icon: '📅', label: 'Appointments',   section: null },
   { to: '/records',      icon: '📋', label: 'Health Records', section: null },
   { to: '/doctors',      icon: '🏥', label: 'Doctors',        section: 'Management' },
+  { to: '/users',        icon: '👤', label: 'Users',           section: null },
   { to: '/settings',     icon: '⚙️', label: 'Settings',       section: null },
 ];
+
+
+function PreviuLogo({ size = 32 }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <linearGradient id="pg1" x1="20" y1="10" x2="80" y2="90" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#5dd172"/>
+          <stop offset="100%" stopColor="#1a7a3a"/>
+        </linearGradient>
+        <linearGradient id="pg2" x1="10" y1="10" x2="60" y2="80" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#3db85a"/>
+          <stop offset="100%" stopColor="#156b30"/>
+        </linearGradient>
+      </defs>
+      {/* Vertical stem of P */}
+      <path d="M20 10 L20 90 L38 90 L38 62 Q55 68 65 58 Q82 48 82 35 Q82 15 62 10 Z" fill="url(#pg2)"/>
+      {/* Rounded top-right of P (lighter) */}
+      <path d="M38 10 Q80 10 80 35 Q80 55 50 60 L38 58 Z" fill="url(#pg1)" opacity="0.9"/>
+      {/* Play triangle cutout (white) */}
+      <path d="M44 28 L62 38 L44 48 Z" fill="white"/>
+      {/* Dark fold shadow on stem */}
+      <path d="M20 10 L38 10 L38 90 L20 90 Z" fill="#156b30" opacity="0.3"/>
+    </svg>
+  );
+}
 
 export function Topbar({ breadcrumbs = [] }) {
   const { user, logout } = useAuth();
@@ -22,8 +49,9 @@ export function Topbar({ breadcrumbs = [] }) {
   return (
     <header className="topbar">
       <div className="topbar-logo">
+        <PreviuLogo size={36} />
         <div>
-          <div className="wordmark">Previu</div>
+          <div className="wordmark">PREVIU</div>
           <div className="tagline">Patient Management</div>
         </div>
       </div>

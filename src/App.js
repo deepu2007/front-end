@@ -13,6 +13,7 @@ import AppointmentsPage    from './pages/AppointmentsPage';
 import BookAppointmentPage from './pages/BookAppointmentPage';
 import AddressPage         from './pages/AddressPage';
 import DoctorsPage         from './pages/DoctorsPage';
+import UsersPage           from './pages/UsersPage';
 
 function PrivateRoute({ children }) {
   const { user } = useAuth();
@@ -64,6 +65,7 @@ function AppRoutes() {
       <Route path="/records"  element={<PrivateRoute><Placeholder title="Health Records" /></PrivateRoute>} />
       <Route path="/doctors"  element={<PrivateRoute><DoctorsPage /></PrivateRoute>} />
       <Route path="/settings" element={<PrivateRoute><Placeholder title="Settings" /></PrivateRoute>} />
+      <Route path="/users"    element={<PrivateRoute><UsersPage /></PrivateRoute>} />
 
       <Route path="*" element={<Navigate to="/dashboard" replace />} />
     </Routes>
