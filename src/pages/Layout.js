@@ -8,6 +8,7 @@ const NAV = [
   { to: '/appointments', icon: '📅', label: 'Appointments',   section: null },
   { to: '/records',      icon: '📋', label: 'Health Records', section: null },
   { to: '/doctors',      icon: '🏥', label: 'Doctors',        section: 'Management' },
+  { to: '/users',        icon: '👤', label: 'Users',           section: null, adminOnly: true },
   { to: '/settings',     icon: '⚙️', label: 'Settings',       section: null },
 ];
 
@@ -87,11 +88,13 @@ export function Topbar({ breadcrumbs = [] }) {
 }
 
 export function Sidebar() {
+  const { user } = useAuth();
+  const isAdmin = user?.role === 'ADMIN';
   let lastSection = null;
 
   return (
     <aside className="sidebar">
-      {NAV.map((item) => {
+      {NAV.filter(item => !item.adminOnly || isAdmin).map((item) => {
         const showSection = item.section && item.section !== lastSection;
         if (item.section) lastSection = item.section;
 
