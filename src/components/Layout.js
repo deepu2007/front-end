@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 
@@ -38,7 +38,7 @@ function PreviuLogo({ size = 32 }) {
   );
 }
 
-export function Topbar({ breadcrumbs = [] }) {
+export function Topbar({ breadcrumbs = [], onHamburger }) {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
 
@@ -48,6 +48,9 @@ export function Topbar({ breadcrumbs = [] }) {
 
   return (
     <header className="topbar">
+      {onHamburger && (
+        <button className="hamburger-btn" onClick={onHamburger} style={{ marginLeft: 8 }}>☰</button>
+      )}
       <div className="topbar-logo">
         <PreviuLogo size={36} />
         <div>
@@ -87,7 +90,7 @@ export function Topbar({ breadcrumbs = [] }) {
   );
 }
 
-export function Sidebar() {
+export function Sidebar({ isOpen, onClose }) {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
   const isAdmin = user?.role === 'ADMIN';
@@ -103,7 +106,7 @@ export function Sidebar() {
   };
 
   return (
-    <aside className="sidebar" style={{ display: 'flex', flexDirection: 'column' }}>
+    <aside className={`sidebar${isOpen ? ' open' : ''}`} style={{ display: 'flex', flexDirection: 'column' }}>
       {/* Main nav */}
       <div style={{ flex: 1 }}>
         {NAV.filter(item => !item.adminOnly || isAdmin).map((item) => {
@@ -179,10 +182,15 @@ export function Sidebar() {
 }
 
 export function AppShell({ children, breadcrumbs }) {
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+
   return (
     <div className="app-shell">
-      <Topbar breadcrumbs={breadcrumbs} />
-      <Sidebar />
+      <Topbar breadcrumbs={breadcrumbs} onHamburger={() => setSidebarOpen(o => !o)} />
+      <Sidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
+      {sidebarOpen && (
+        <div className="sidebar-overlay" onClick={() => setSidebarOpen(false)} />
+      )}
       <main className="main-content">
         {children}
       </main>
