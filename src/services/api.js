@@ -139,4 +139,20 @@ export const statsAPI = {
   patients: () => api.get('/stats/patients'),
 };
 
+// ─── Navigators (User Management) ─────────────────────────────────────────
+// GET    /api/navigators
+// GET    /api/navigators/{id}
+// POST   /api/navigators
+// PUT    /api/navigators/{id}
+// PATCH  /api/navigators/{id}/toggle-active
+// PATCH  /api/navigators/{id}/change-password
+export const navigatorAPI = {
+  list: ()       => api.get('/navigators'),
+  get:  (id)     => api.get(`/navigators/${id}`),
+  create: (data) => api.post('/navigators', data),
+  update: (id, data) => api.put(`/navigators/${id}`, data),
+  toggleActive: (id) => api.patch(`/navigators/${id}/toggle-active`),
+  changePassword: (id, data) => api.patch(`/navigators/${id}/change-password`, data),
+};
+
 export default api;
