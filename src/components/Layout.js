@@ -8,7 +8,7 @@ const NAV = [
   { to: '/appointments', icon: '📅', label: 'Appointments',   section: null },
   { to: '/records',      icon: '📋', label: 'Health Records', section: null },
   { to: '/doctors',      icon: '🏥', label: 'Doctors',        section: 'Management' },
-  { to: '/users',        icon: '👤', label: 'Users',           section: null },
+  { to: '/users',        icon: '👤', label: 'Users',           section: null, adminOnly: true },
   { to: '/settings',     icon: '⚙️', label: 'Settings',       section: null },
 ];
 
@@ -88,29 +88,92 @@ export function Topbar({ breadcrumbs = [] }) {
 }
 
 export function Sidebar() {
+  const { user, logout } = useAuth();
+  const navigate = useNavigate();
+  const isAdmin = user?.role === 'ADMIN';
   let lastSection = null;
 
-  return (
-    <aside className="sidebar">
-      {NAV.map((item) => {
-        const showSection = item.section && item.section !== lastSection;
-        if (item.section) lastSection = item.section;
+  const initials = user?.name?.split(' ').map(n => n[0]).join('').toUpperCase().slice(0, 2) || 'NA';
 
-        return (
-          <React.Fragment key={item.to}>
-            {showSection && (
-              <div className="sidebar-section">{item.section}</div>
-            )}
-            <NavLink
-              to={item.to}
-              className={({ isActive }) => `nav-item${isActive ? ' active' : ''}`}
-            >
-              <span className="nav-icon">{item.icon}</span>
-              {item.label}
-            </NavLink>
-          </React.Fragment>
-        );
-      })}
+  const ROLE_LABELS = {
+    ADMIN:            'Admin',
+    HEALTH_NAVIGATOR: 'Health Navigator',
+    DOCTOR:           'Doctor',
+    SUPPORT_STAFF:    'Support Staff',
+  };
+
+  return (
+    <aside className="sidebar" style={{ display: 'flex', flexDirection: 'column' }}>
+      {/* Main nav */}
+      <div style={{ flex: 1 }}>
+        {NAV.filter(item => !item.adminOnly || isAdmin).map((item) => {
+          const showSection = item.section && item.section !== lastSection;
+          if (item.section) lastSection = item.section;
+
+          return (
+            <React.Fragment key={item.to}>
+              {showSection && (
+                <div className="sidebar-section">{item.section}</div>
+              )}
+              <NavLink
+                to={item.to}
+                className={({ isActive }) => `nav-item${isActive ? ' active' : ''}`}
+              >
+                <span className="nav-icon">{item.icon}</span>
+                {item.label}
+              </NavLink>
+            </React.Fragment>
+          );
+        })}
+      </div>
+
+      {/* Bottom: Profile + Logout */}
+      <div style={{ borderTop: '1px solid rgba(255,255,255,0.08)', padding: '12px 0' }}>
+        {/* User profile row */}
+        <div
+          onClick={() => navigate('/profile')}
+          style={{
+            display: 'flex', alignItems: 'center', gap: 10,
+            padding: '10px 16px', cursor: 'pointer',
+            transition: 'background 0.15s', borderRadius: 0,
+          }}
+          onMouseEnter={e => e.currentTarget.style.background = 'rgba(255,255,255,0.05)'}
+          onMouseLeave={e => e.currentTarget.style.background = 'transparent'}
+        >
+          <div style={{
+            width: 34, height: 34, borderRadius: '50%', flexShrink: 0,
+            background: 'linear-gradient(135deg, var(--brand-accent), #8a6020)',
+            display: 'flex', alignItems: 'center', justifyContent: 'center',
+            fontSize: 13, fontWeight: 700, color: '#fff',
+          }}>{initials}</div>
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <div style={{ fontSize: 13, fontWeight: 600, color: '#fff',
+              overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+              {user?.name || 'Navigator'}
+            </div>
+            <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.4)', marginTop: 1 }}>
+              {ROLE_LABELS[user?.role] || user?.role}
+            </div>
+          </div>
+          <span style={{ fontSize: 12, color: 'rgba(255,255,255,0.3)' }}>›</span>
+        </div>
+
+        {/* Logout */}
+        <div
+          onClick={logout}
+          style={{
+            display: 'flex', alignItems: 'center', gap: 10,
+            padding: '9px 16px', cursor: 'pointer',
+            color: 'rgba(255,255,255,0.45)', fontSize: 13,
+            transition: 'all 0.15s',
+          }}
+          onMouseEnter={e => { e.currentTarget.style.background = 'rgba(192,57,43,0.15)'; e.currentTarget.style.color = '#e74c3c'; }}
+          onMouseLeave={e => { e.currentTarget.style.background = 'transparent'; e.currentTarget.style.color = 'rgba(255,255,255,0.45)'; }}
+        >
+          <span style={{ fontSize: 16, width: 20, textAlign: 'center' }}>🚪</span>
+          Sign Out
+        </div>
+      </div>
     </aside>
   );
 }
