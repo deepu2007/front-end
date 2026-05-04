@@ -1,0 +1,234 @@
+import React, { useState, useEffect, useCallback } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { AppShell } from '../components/Layout';
+import { patientAPI } from '../services/api';
+
+const BREADCRUMBS = [{ label: 'Patients' }];
+const PAGE_SIZE = 10;
+
+const STATUS_COLORS = {
+  ACTIVE:   'badge-active',
+  PENDING:  'badge-pending',
+  INACTIVE: 'badge-inactive',
+};
+
+export default function PatientListPage() {
+  const navigate = useNavigate();
+  const [patients, setPatients]   = useState([]);
+  const [stats, setStats]         = useState({});
+  const [loading, setLoading]     = useState(true);
+  const [search, setSearch]       = useState('');
+  const [statusFilter, setStatus] = useState('ALL');
+  const [page, setPage]           = useState(1);
+  const [totalPages, setTotal]    = useState(1);
+  const [totalCount, setCount]    = useState(0);
+
+  const fetchPatients = useCallback(async () => {
+    setLoading(true);
+    try {
+      const params = {
+        page: page - 1,
+        size: PAGE_SIZE,
+        ...(search && { search }),
+        ...(statusFilter !== 'ALL' && { status: statusFilter }),
+      };
+      const res = await patientAPI.list(params);
+      // Support both paginated { content, totalPages, totalElements } and plain array
+      if (Array.isArray(res.data)) {
+        setPatients(res.data);
+        setTotal(1);
+        setCount(res.data.length);
+      } else {
+        setPatients(res.data.content || res.data.patients || []);
+        setTotal(res.data.totalPages || 1);
+        setCount(res.data.totalElements || 0);
+      }
+    } catch {
+      setPatients([]);
+    } finally {
+      setLoading(false);
+    }
+  }, [page, search, statusFilter]);
+
+  useEffect(() => {
+    const t = setTimeout(fetchPatients, search ? 400 : 0);
+    return () => clearTimeout(t);
+  }, [fetchPatients, search]);
+
+  useEffect(() => {
+    patientAPI.stats()
+      .then(r => setStats(r.data))
+      .catch(() => {});
+  }, []);
+
+  const handleSearchChange = (e) => {
+    setSearch(e.target.value);
+    setPage(1);
+  };
+
+  return (
+    <AppShell breadcrumbs={BREADCRUMBS}>
+      <div className="page-header fade-in-up">
+        <div>
+          <div className="page-title">Patients</div>
+          <div className="page-subtitle">Manage and monitor all registered patients</div>
+        </div>
+        <div className="page-actions">
+          <button className="btn btn-ghost">⬇ Export</button>
+          <button className="btn btn-primary" onClick={() => navigate('/patients/new')}>
+            + Add Patient
+          </button>
+        </div>
+      </div>
+
+      {/* Stats */}
+      <div className="stats-row fade-in-up delay-1">
+        <div className="stat-card">
+          <div className="stat-label">Total Patients</div>
+          <div className="stat-value">{stats.total ?? totalCount ?? '—'}</div>
+          <div className="stat-change">↑ registered</div>
+        </div>
+        <div className="stat-card">
+          <div className="stat-label">Active</div>
+          <div className="stat-value" style={{ color: 'var(--green)' }}>
+            {stats.active ?? '—'}
+          </div>
+          <div className="stat-change">currently enrolled</div>
+        </div>
+        <div className="stat-card">
+          <div className="stat-label">New This Month</div>
+          <div className="stat-value">{stats.newThisMonth ?? '—'}</div>
+          <div className="stat-change">since 1st of month</div>
+        </div>
+        <div className="stat-card">
+          <div className="stat-label">Appointments Today</div>
+          <div className="stat-value" style={{ color: 'var(--brand-blue)' }}>
+            {stats.appointmentsToday ?? '—'}
+          </div>
+          <div className="stat-change" style={{ color: 'var(--amber)' }}>
+            {stats.pendingConfirmation ? `${stats.pendingConfirmation} pending` : ''}
+          </div>
+        </div>
+      </div>
+
+      {/* Toolbar */}
+      <div className="toolbar fade-in-up delay-2">
+        <div className="search-input-wrap">
+          <span className="search-icon">🔍</span>
+          <input
+            className="search-input"
+            placeholder="Search by name, ID, phone…"
+            value={search}
+            onChange={handleSearchChange}
+          />
+        </div>
+        {['ALL', 'ACTIVE', 'PENDING', 'INACTIVE'].map(s => (
+          <button
+            key={s}
+            className={`btn btn-sm ${statusFilter === s ? 'btn-primary' : 'btn-ghost'}`}
+            onClick={() => { setStatus(s); setPage(1); }}
+          >
+            {s === 'ALL' ? 'All Status' : s.charAt(0) + s.slice(1).toLowerCase()}
+          </button>
+        ))}
+      </div>
+
+      {/* Table */}
+      <div className="table-wrap fade-in-up delay-3">
+        <table>
+          <thead>
+            <tr>
+              <th>Patient</th>
+              <th>Patient ID</th>
+              <th>Date of Birth</th>
+              <th>Contact</th>
+              <th>Navigator</th>
+              <th>Last Visit</th>
+              <th>Status</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {loading ? (
+              <tr>
+                <td colSpan={8}>
+                  <div className="loading-state">
+                    <div className="spinner" />
+                    Loading patients…
+                  </div>
+                </td>
+              </tr>
+            ) : patients.length === 0 ? (
+              <tr>
+                <td colSpan={8}>
+                  <div className="empty-state">
+                    <div className="empty-icon">👥</div>
+                    <div className="empty-title">No patients found</div>
+                    <div className="empty-desc">
+                      {search ? 'Try adjusting your search' : 'Add your first patient to get started'}
+                    </div>
+                  </div>
+                </td>
+              </tr>
+            ) : patients.map((p) => (
+              <tr key={p.id}>
+                <td>
+                  <div style={{ fontWeight: 700 }}>{p.firstName} {p.lastName}</div>
+                  <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 2 }}>
+                    {p.gender} · {p.primaryDiagnosis || 'No diagnosis'}
+                  </div>
+                </td>
+                <td><span className="mono">{p.patientCode || p.id}</span></td>
+                <td>{p.dateOfBirth ? new Date(p.dateOfBirth).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : '—'}</td>
+                <td>{p.mobileNumber || '—'}</td>
+                <td>{p.navigatorName || p.navigator?.name || '—'}</td>
+                <td>{p.lastVisit ? new Date(p.lastVisit).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : '—'}</td>
+                <td>
+                  <span className={`badge ${STATUS_COLORS[p.status] || 'badge-pending'}`}>
+                    {p.status || 'Pending'}
+                  </span>
+                </td>
+                <td>
+                  <button
+                    className="btn btn-secondary btn-sm"
+                    onClick={() => navigate(`/patients/${p.id}`)}
+                  >
+                    View →
+                  </button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+
+        <div className="table-footer">
+          <span>
+            {loading
+              ? 'Loading…'
+              : `Showing ${patients.length ? (page - 1) * PAGE_SIZE + 1 : 0}–${Math.min(page * PAGE_SIZE, totalCount)} of ${totalCount} patients`
+            }
+          </span>
+          <div className="pagination">
+            <div className={`page-btn ${page === 1 ? 'disabled' : ''}`}
+              onClick={() => page > 1 && setPage(p => p - 1)}
+              style={{ cursor: page === 1 ? 'default' : 'pointer', opacity: page === 1 ? 0.4 : 1 }}
+            >‹</div>
+            {Array.from({ length: Math.min(totalPages, 5) }, (_, i) => i + 1).map(n => (
+              <div
+                key={n}
+                className={`page-btn ${page === n ? 'active' : ''}`}
+                onClick={() => setPage(n)}
+              >{n}</div>
+            ))}
+            {totalPages > 5 && <div className="page-btn" style={{ cursor: 'default' }}>…</div>}
+            <div
+              className="page-btn"
+              onClick={() => page < totalPages && setPage(p => p + 1)}
+              style={{ cursor: page === totalPages ? 'default' : 'pointer', opacity: page === totalPages ? 0.4 : 1 }}
+            >›</div>
+          </div>
+        </div>
+      </div>
+    </AppShell>
+  );
+}

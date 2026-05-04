@@ -1,0 +1,94 @@
+import React from 'react';
+import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { AuthProvider, useAuth } from './context/AuthContext';
+import './index.css';
+
+// Pages
+import LoginPage           from './pages/LoginPage';
+import DashboardPage       from './pages/DashboardPage';
+import PatientListPage     from './pages/PatientListPage';
+import PatientDetailPage   from './pages/PatientDetailPage';
+import PatientFormPage     from './pages/PatientFormPage';
+import AppointmentsPage    from './pages/AppointmentsPage';
+import BookAppointmentPage from './pages/BookAppointmentPage';
+import AddressPage         from './pages/AddressPage';
+import DoctorsPage         from './pages/DoctorsPage';
+
+function PrivateRoute({ children }) {
+  const { user } = useAuth();
+  return user ? children : <Navigate to="/login" replace />;
+}
+
+function AppRoutes() {
+  const { user } = useAuth();
+
+  return (
+    <Routes>
+      <Route path="/login" element={user ? <Navigate to="/dashboard" replace /> : <LoginPage />} />
+
+      <Route path="/" element={<Navigate to="/dashboard" replace />} />
+
+      <Route path="/dashboard" element={
+        <PrivateRoute><DashboardPage /></PrivateRoute>
+      } />
+
+      <Route path="/patients" element={
+        <PrivateRoute><PatientListPage /></PrivateRoute>
+      } />
+
+      <Route path="/patients/new" element={
+        <PrivateRoute><PatientFormPage /></PrivateRoute>
+      } />
+
+      <Route path="/patients/:id" element={
+        <PrivateRoute><PatientDetailPage /></PrivateRoute>
+      } />
+
+      <Route path="/patients/:id/edit" element={
+        <PrivateRoute><PatientFormPage /></PrivateRoute>
+      } />
+
+      <Route path="/patients/:id/addresses" element={
+        <PrivateRoute><AddressPage /></PrivateRoute>
+      } />
+
+      <Route path="/appointments" element={
+        <PrivateRoute><AppointmentsPage /></PrivateRoute>
+      } />
+
+      <Route path="/appointments/new" element={
+        <PrivateRoute><BookAppointmentPage /></PrivateRoute>
+      } />
+
+      {/* Placeholders */}
+      <Route path="/records"  element={<PrivateRoute><Placeholder title="Health Records" /></PrivateRoute>} />
+      <Route path="/doctors"  element={<PrivateRoute><DoctorsPage /></PrivateRoute>} />
+      <Route path="/settings" element={<PrivateRoute><Placeholder title="Settings" /></PrivateRoute>} />
+
+      <Route path="*" element={<Navigate to="/dashboard" replace />} />
+    </Routes>
+  );
+}
+
+function Placeholder({ title }) {
+  const { AppShell } = require('./components/Layout');
+  return (
+    <AppShell breadcrumbs={[{ label: title }]}>
+      <div className="empty-state" style={{ paddingTop: 80 }}>
+        <div className="empty-icon">🚧</div>
+        <div className="empty-title">{title}</div>
+        <div className="empty-desc">This section is coming soon</div>
+      </div>
+    </AppShell>
+  );
+}
+
+export default function App() {
+  return (
+    <BrowserRouter>
+      <AuthProvider>
+        <AppRoutes />
+      </AuthProvider>
+    </BrowserRouter>
+  );
+}
