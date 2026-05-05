@@ -32,13 +32,7 @@ function PreviuLogo({ size = 32 }) {
     </svg>
   );
 }
-      <path d="M20 10 L20 90 L38 90 L38 62 Q55 68 65 58 Q82 48 82 35 Q82 15 62 10 Z" fill="url(#pg2)"/>
-      <path d="M38 10 Q80 10 80 35 Q80 55 50 60 L38 58 Z" fill="url(#pg1)" opacity="0.9"/>
-      <path d="M44 28 L62 38 L44 48 Z" fill="white"/>
-      <path d="M20 10 L38 10 L38 90 L20 90 Z" fill="#156b30" opacity="0.3"/>
-    </svg>
-  );
-}
+
 
 export function Topbar({ breadcrumbs = [], onHamburger }) {
   const { user, logout } = useAuth();
