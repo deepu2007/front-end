@@ -5,25 +5,23 @@ import { useAuth } from '../context/AuthContext';
 
 function PreviuLogo({ size = 64 }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <svg width={size} height={size} viewBox="0 0 100 120" fill="none" xmlns="http://www.w3.org/2000/svg">
       <defs>
-        <linearGradient id="plg1" x1="20" y1="10" x2="80" y2="90" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#5dd172"/>
-          <stop offset="100%" stopColor="#1a7a3a"/>
+        <linearGradient id="lg1" x1="10" y1="0" x2="90" y2="120" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#5ecf6e"/>
+          <stop offset="100%" stopColor="#1a6b32"/>
         </linearGradient>
-        <linearGradient id="plg2" x1="10" y1="10" x2="60" y2="80" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#3db85a"/>
-          <stop offset="100%" stopColor="#156b30"/>
+        <linearGradient id="lg2" x1="50" y1="0" x2="50" y2="80" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#7ee08a"/>
+          <stop offset="100%" stopColor="#2d9448"/>
         </linearGradient>
       </defs>
-      <path d="M20 10 L20 90 L38 90 L38 62 Q55 68 65 58 Q82 48 82 35 Q82 15 62 10 Z" fill="url(#plg2)"/>
-      <path d="M38 10 Q80 10 80 35 Q80 55 50 60 L38 58 Z" fill="url(#plg1)" opacity="0.9"/>
-      <path d="M44 28 L62 38 L44 48 Z" fill="white"/>
-      <path d="M20 10 L38 10 L38 90 L20 90 Z" fill="#156b30" opacity="0.3"/>
+      <rect x="10" y="5" width="22" height="110" rx="4" fill="url(#lg1)"/>
+      <path d="M32 5 Q90 5 90 40 Q90 75 32 75 L32 5Z" fill="url(#lg2)"/>
+      <path d="M38 22 L68 40 L38 58 Z" fill="white"/>
     </svg>
   );
 }
-
 export default function LoginPage() {
   const { login, loading, error, setError } = useAuth();
   const navigate = useNavigate();
