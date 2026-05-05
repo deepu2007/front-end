@@ -3,6 +3,7 @@ import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import './index.css';
 
+
 // Pages
 import LoginPage           from './pages/LoginPage';
 import DashboardPage       from './pages/DashboardPage';
@@ -15,6 +16,8 @@ import AddressPage         from './pages/AddressPage';
 import DoctorsPage         from './pages/DoctorsPage';
 import UsersPage           from './pages/UsersPage';
 import ProfilePage         from './pages/ProfilePage';
+import SlotPicker          from './pages/SlotPicker';
+
 
 function PrivateRoute({ children }) {
   const { user } = useAuth();
@@ -62,12 +65,16 @@ function AppRoutes() {
         <PrivateRoute><BookAppointmentPage /></PrivateRoute>
       } />
 
+
+
       {/* Placeholders */}
       <Route path="/records"  element={<PrivateRoute><Placeholder title="Health Records" /></PrivateRoute>} />
       <Route path="/doctors"  element={<PrivateRoute><DoctorsPage /></PrivateRoute>} />
       <Route path="/settings" element={<PrivateRoute><Placeholder title="Settings" /></PrivateRoute>} />
       <Route path="/users"    element={<PrivateRoute><UsersPage /></PrivateRoute>} />
       <Route path="/profile"  element={<PrivateRoute><ProfilePage /></PrivateRoute>} />
+       {/* Public route — patients access via WhatsApp link */}
+      <Route path="/book" element={<SlotPicker />} />
 
       <Route path="*" element={<Navigate to="/dashboard" replace />} />
     </Routes>
