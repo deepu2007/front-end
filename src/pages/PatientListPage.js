@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { AppShell } from '../components/Layout';
-import { patientAPI } from '../services/api';
+import { patientAPI, statsAPI } from '../services/api';
 
 const BREADCRUMBS = [{ label: 'Patients' }];
 const PAGE_SIZE = 10;
@@ -56,9 +56,9 @@ export default function PatientListPage() {
   }, [fetchPatients, search]);
 
   useEffect(() => {
-    patientAPI.stats()
+    statsAPI.dashboard()
       .then(r => setStats(r.data))
-      .catch(() => {});
+      .catch(() => patientAPI.stats().then(r => setStats({ totalActive: r.data?.totalActive })).catch(() => {}));
   }, []);
 
   const handleSearchChange = (e) => {
@@ -106,7 +106,7 @@ export default function PatientListPage() {
             {stats.appointmentsToday ?? '—'}
           </div>
           <div className="stat-change" style={{ color: 'var(--amber)' }}>
-            {stats.pendingConfirmation ? `${stats.pendingConfirmation} pending` : ''}
+            {stats.appointmentsPending ? `${stats.appointmentsPending} pending` : ''}
           </div>
         </div>
       </div>
@@ -139,7 +139,6 @@ export default function PatientListPage() {
           <thead>
             <tr>
               <th>Patient</th>
-              <th>Patient ID</th>
               <th>Date of Birth</th>
               <th>Contact</th>
               <th>Navigator</th>
