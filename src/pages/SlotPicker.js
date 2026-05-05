@@ -15,7 +15,7 @@
 import { useState, useEffect } from 'react';
 
 const SLOTS_URL   = 'https://previuagenticplatform-production.up.railway.app/slots';
-const CONFIRM_URL = 'https://previuagenticplatform-production.up.railway.app/confirm-booking';
+const CONFIRM_URL = 'https://previuagenticplatform-production.up.railway.app/webhook/confirm-booking';
 
 // ─── Styles (scoped via className prefix "sp-") ───────────────────────────────
 const css = `
