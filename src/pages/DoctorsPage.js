@@ -196,7 +196,7 @@ export default function DoctorsPage() {
               {!search && <button className="btn btn-primary" style={{ marginTop: 16 }} onClick={openAdd}>+ Add Doctor</button>}
             </div>
           : <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 18 }}
-              className="fade-in-up delay-3">
+              className="fade-in-up delay-3 doctor-cards-grid">
               {filtered.map(doc => (
                 <div key={doc.id} className="card" style={{
                   borderTop: `3px solid ${doc.isAvailable ? 'var(--green)' : 'var(--red)'}`,

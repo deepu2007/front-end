@@ -78,14 +78,14 @@ export default function PatientDetailPage() {
             {patient.patientCode || `PRV-${String(patient.id).padStart(5,'0')}`}
             &nbsp;·&nbsp;{patient.gender}
             &nbsp;·&nbsp;Born {patient.dateOfBirth ? new Date(patient.dateOfBirth).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : '—'}
-            {patient.bloodGroup && <>&nbsp;·&nbsp;Blood: {patient.bloodGroup}</>}
+            {patient.bloodType && <>&nbsp;·&nbsp;Blood: {patient.bloodType}</>}
           </div>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
             <span className={`badge ${patient.status === 'ACTIVE' ? 'badge-active' : patient.status === 'INACTIVE' ? 'badge-inactive' : 'badge-pending'}`}>
               {patient.status || 'Pending'}
             </span>
-            {patient.primaryDiagnosis && (
-              <span className="badge badge-confirmed">{patient.primaryDiagnosis}</span>
+            {patient.medicalHistory && (
+              <span className="badge badge-confirmed">{patient.medicalHistory}</span>
             )}
             {patient.riskLevel && (
               <span className="badge badge-purple">⚠ {patient.riskLevel} Risk</span>
@@ -216,7 +216,14 @@ export default function PatientDetailPage() {
                       </td>
                       <td>
                         {['UPCOMING','CONFIRMED','PENDING'].includes(a.status?.toUpperCase())
-                          ? <button className="btn btn-danger btn-sm">Cancel</button>
+                          ? <button className="btn btn-danger btn-sm" onClick={async () => {
+                            if (!window.confirm('Cancel this appointment?')) return;
+                            try {
+                              const { appointmentAPI: aAPI } = await import('../services/api');
+                              await aAPI.cancel(a.id);
+                              setAppointments(prev => prev.map(x => x.id === a.id ? {...x, status: 'CANCELLED'} : x));
+                            } catch { alert('Failed to cancel.'); }
+                          }}>Cancel</button>
                           : <button className="btn btn-ghost btn-sm">Notes</button>
                         }
                       </td>
@@ -272,8 +279,8 @@ export default function PatientDetailPage() {
             ? <div className="card"><div className="empty-state"><div className="empty-icon">📍</div><div className="empty-title">No addresses</div><div className="empty-desc">Add an address for this patient</div></div></div>
             : <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 18 }}>
                 {addresses.map(addr => (
-                  <div className={`address-card ${addr.isPrimary || addr.primary ? 'primary' : ''}`} key={addr.id}>
-                    {(addr.isPrimary || addr.primary) && (
+                  <div className={`address-card ${addr.isDefault ? 'primary' : ''}`} key={addr.id}>
+                    {addr.isDefault && (
                       <div style={{ position: 'absolute', top: 14, right: 14 }}>
                         <span className="badge badge-confirmed">Primary</span>
                       </div>

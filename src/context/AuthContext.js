@@ -16,8 +16,8 @@ export function AuthProvider({ children }) {
     setError('');
     try {
       const res = await authAPI.login(email, password);
-      const { token, email: userEmail, firstName, lastName, role } = res.data;
-      const userData = { email: userEmail, name: `${firstName} ${lastName}`, firstName, lastName, role };
+      const { token, email: userEmail, firstName, lastName, role, id } = res.data;
+      const userData = { id, email: userEmail, name: `${firstName} ${lastName}`, firstName, lastName, role };
       localStorage.setItem('previu_token', token);
       localStorage.setItem('previu_user', JSON.stringify(userData));
       setUser(userData);

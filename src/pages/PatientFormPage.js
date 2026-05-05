@@ -53,8 +53,7 @@ export default function PatientFormPage() {
     setForm(f => ({
       ...f,
       [k]: val,
-      // keep phone and mobileNumber in sync — backend requires 'phone'
-      ...(k === 'mobileNumber' ? { phone: val } : {}),
+
     }));
   };
 
@@ -156,9 +155,9 @@ export default function PatientFormPage() {
               <label className="form-label">Mobile Number <span className="required">*</span></label>
               <input className="form-input" value={form.phone} onChange={set('phone')} placeholder="+91 XXXXX XXXXX" required />
             </div>
-            <div className="form-group">
-              <label className="form-label">Email Address</label>
-              <input className="form-input" type="email" value={form.email} onChange={set('email')} placeholder="patient@email.com" />
+<div className="form-group">
+              <label className="form-label">Email Address <span className="required">*</span></label>
+              <input className="form-input" type="email" value={form.email} onChange={set('email')} placeholder="patient@email.com" required />
             </div>
             <div className="form-group">
               <label className="form-label">Emergency Contact Name <span className="required">*</span></label>
