@@ -22,6 +22,8 @@ function PreviuLogo({ size = 64 }) {
     </svg>
   );
 }
+
+
 export default function LoginPage() {
   const { login, loading, error, setError } = useAuth();
   const navigate = useNavigate();
