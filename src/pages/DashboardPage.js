@@ -115,7 +115,7 @@ export default function DashboardPage() {
           </div>
           <div className="table-wrap">
             <table>
-              <thead><tr><th>Patient</th><th>Status</th><th></th></tr></thead>
+              <thead><tr><th>Patient</th><th>Contact</th><th>Status</th><th></th></tr></thead>
               <tbody>
                 {loading
                   ? <tr><td colSpan={3}><div className="loading-state"><div className="spinner"/></div></td></tr>
@@ -128,7 +128,11 @@ export default function DashboardPage() {
                       <tr key={p.id}>
                         <td>
                           <div style={{ fontWeight: 600 }}>{p.firstName} {p.lastName}</div>
-                          <div className="mono">{p.patientCode || `PRV-${String(p.id).padStart(5,'0')}`}</div>
+                          <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>{p.gender}</div>
+                        </td>
+                        <td style={{ fontSize: 12 }}>
+                          <div>{p.phone || '—'}</div>
+                          <div style={{ color: 'var(--text-muted)', fontSize: 11 }}>{p.email || ''}</div>
                         </td>
                         <td>
                           <span className={`badge badge-${
