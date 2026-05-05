@@ -26,21 +26,15 @@ function PreviuLogo({ size = 32 }) {
           <stop offset="100%" stopColor="#2d9448"/>
         </linearGradient>
       </defs>
-      {/* Vertical stem */}
       <rect x="10" y="5" width="22" height="110" rx="4" fill="url(#tg1)"/>
-      {/* Curved bowl of P */}
       <path d="M32 5 Q90 5 90 40 Q90 75 32 75 L32 5Z" fill="url(#tg2)"/>
-      {/* Play triangle cutout (white) */}
       <path d="M38 22 L68 40 L38 58 Z" fill="white"/>
     </svg>
   );
 }
       <path d="M20 10 L20 90 L38 90 L38 62 Q55 68 65 58 Q82 48 82 35 Q82 15 62 10 Z" fill="url(#pg2)"/>
-      {/* Rounded top-right of P (lighter) */}
       <path d="M38 10 Q80 10 80 35 Q80 55 50 60 L38 58 Z" fill="url(#pg1)" opacity="0.9"/>
-      {/* Play triangle cutout (white) */}
       <path d="M44 28 L62 38 L44 48 Z" fill="white"/>
-      {/* Dark fold shadow on stem */}
       <path d="M20 10 L38 10 L38 90 L20 90 Z" fill="#156b30" opacity="0.3"/>
     </svg>
   );
@@ -115,7 +109,6 @@ export function Sidebar({ isOpen, onClose }) {
 
   return (
     <aside className={`sidebar${isOpen ? ' open' : ''}`} style={{ display: 'flex', flexDirection: 'column' }}>
-      {/* Main nav */}
       <div style={{ flex: 1 }}>
         {NAV.filter(item => !item.adminOnly || isAdmin).map((item) => {
           const showSection = item.section && item.section !== lastSection;
@@ -137,10 +130,7 @@ export function Sidebar({ isOpen, onClose }) {
           );
         })}
       </div>
-
-      {/* Bottom: Profile + Logout */}
       <div style={{ borderTop: '1px solid rgba(255,255,255,0.08)', padding: '12px 0' }}>
-        {/* User profile row */}
         <div
           onClick={() => navigate('/profile')}
           style={{
@@ -168,8 +158,6 @@ export function Sidebar({ isOpen, onClose }) {
           </div>
           <span style={{ fontSize: 12, color: 'rgba(255,255,255,0.3)' }}>›</span>
         </div>
-
-        {/* Logout */}
         <div
           onClick={logout}
           style={{
