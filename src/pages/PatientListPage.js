@@ -175,12 +175,12 @@ export default function PatientListPage() {
                 <td>
                   <div style={{ fontWeight: 700 }}>{p.firstName} {p.lastName}</div>
                   <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 2 }}>
-                    {p.gender} · {p.primaryDiagnosis || 'No diagnosis'}
+                    {p.gender} · {p.medicalHistory || 'No diagnosis'}
                   </div>
                 </td>
                 <td><span className="mono">{p.patientCode || p.id}</span></td>
                 <td>{p.dateOfBirth ? new Date(p.dateOfBirth).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : '—'}</td>
-                <td>{p.mobileNumber || '—'}</td>
+                <td>{p.phone || '—'}</td>
                 <td>{p.navigatorName || p.navigator?.name || '—'}</td>
                 <td>{p.lastVisit ? new Date(p.lastVisit).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : '—'}</td>
                 <td>

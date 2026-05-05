@@ -35,11 +35,16 @@ export default function ProfilePage() {
     setSaving(true); setError(''); setSuccess('');
     try {
       // Find user ID from the API
-      const res = await navigatorAPI.list();
-      const me = res.data.find(u => u.email === user.email);
-      if (!me) throw new Error('User not found');
+      // Use stored user ID if available, otherwise find by email
+      let userId = user?.id;
+      if (!userId) {
+        const res = await navigatorAPI.list();
+        const me = res.data.find(u => u.email === user.email);
+        if (!me) throw new Error('User not found');
+        userId = me.id;
+      }
 
-      await navigatorAPI.changePassword(me.id, {
+      await navigatorAPI.changePassword(userId, {
         currentPassword: pwForm.currentPassword,
         newPassword: pwForm.newPassword,
       });

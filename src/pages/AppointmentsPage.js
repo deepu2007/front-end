@@ -83,7 +83,13 @@ export default function AppointmentsPage() {
                         <button className="btn btn-ghost btn-sm" onClick={() => navigate(`/patients/${a.patientId}`)}>Patient</button>
                       )}
                       {['CONFIRMED','PENDING'].includes(a.status?.toUpperCase()) && (
-                        <button className="btn btn-danger btn-sm">Cancel</button>
+                        <button className="btn btn-danger btn-sm" onClick={async () => {
+                          if (!window.confirm('Cancel this appointment?')) return;
+                          try {
+                            await appointmentAPI.cancel(a.id);
+                            setAppointments(prev => prev.map(x => x.id === a.id ? {...x, status: 'CANCELLED'} : x));
+                          } catch { alert('Failed to cancel appointment.'); }
+                        }}>Cancel</button>
                       )}
                     </td>
                   </tr>

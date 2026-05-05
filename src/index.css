@@ -1350,3 +1350,168 @@ tbody tr:hover td { background: var(--bg-hover); }
   .back-link { margin-bottom: 12px; }
 }
 
+
+/* ─── Doctors page fixes ─────────────────────────────────────────────────── */
+@media (max-width: 768px) {
+  /* Single column doctor cards */
+  div[style*="grid-template-columns: repeat(3, 1fr)"] {
+    grid-template-columns: 1fr !important;
+  }
+
+  /* Stats 3-col → single col for odd counts */
+  .stats-row[style*="grid-template-columns: repeat(3"] {
+    grid-template-columns: 1fr 1fr !important;
+  }
+}
+
+/* ─── Quick Actions full width stack ─────────────────────────────────────── */
+@media (max-width: 768px) {
+  .card .btn {
+    width: 100%;
+    justify-content: center;
+  }
+
+  /* Quick actions container */
+  .card div[style*="display: flex"][style*="gap"] {
+    flex-direction: column !important;
+  }
+}
+
+/* ─── Search bar full width ──────────────────────────────────────────────── */
+@media (max-width: 768px) {
+  .search-input { font-size: 13px; }
+  .search-input::placeholder { font-size: 12px; }
+}
+
+/* ─── Doctor card button row wrap ────────────────────────────────────────── */
+@media (max-width: 768px) {
+  .card div[style*="display: flex"][style*="border-top"] {
+    flex-wrap: wrap;
+    gap: 8px !important;
+  }
+
+  .card div[style*="display: flex"][style*="border-top"] .btn {
+    flex: 1;
+    min-width: 120px;
+  }
+}
+
+/* ─── Dashboard quick actions ────────────────────────────────────────────── */
+@media (max-width: 768px) {
+  /* Stack all flex containers in cards */
+  .card > div[style*="flex"] {
+    flex-direction: column !important;
+    align-items: stretch !important;
+  }
+
+  .card > div[style*="flex"] .btn {
+    width: 100%;
+    justify-content: center;
+  }
+}
+
+/* ─── Patient list table mobile ──────────────────────────────────────────── */
+@media (max-width: 768px) {
+  /* Show only name + status + action on mobile */
+  .table-wrap tbody td:nth-child(2),
+  .table-wrap tbody td:nth-child(3),
+  .table-wrap tbody td:nth-child(5),
+  .table-wrap tbody td:nth-child(6) {
+    display: none;
+  }
+
+  .table-wrap tbody td:nth-child(4) {
+    display: flex;
+  }
+
+  /* Make action buttons full row */
+  .table-wrap tbody td:last-child {
+    justify-content: flex-end;
+    padding-top: 6px;
+  }
+}
+
+/* ─── Appointments table mobile ──────────────────────────────────────────── */
+@media (max-width: 768px) {
+  /* Show date, patient, status, action */
+  .table-wrap tbody td:nth-child(4),
+  .table-wrap tbody td:nth-child(5) {
+    display: none;
+  }
+}
+
+/* ─── Users table mobile ─────────────────────────────────────────────────── */
+@media (max-width: 768px) {
+  /* User table action buttons wrap */
+  .table-wrap tbody td:last-child > div {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .table-wrap tbody td:last-child .btn {
+    font-size: 11px;
+    padding: 5px 10px;
+  }
+}
+
+/* ─── Two-column grids → single column ───────────────────────────────────── */
+@media (max-width: 768px) {
+  /* Patient detail overview grid */
+  div[style*="grid-template-columns: 1fr 1fr 1fr"],
+  div[style*="gridTemplateColumns: '1fr 1fr 1fr'"] {
+    grid-template-columns: 1fr !important;
+  }
+
+  /* Book appointment two-col layout */
+  div[style*="grid-template-columns: 1fr 1fr"][style*="gap: 22"] {
+    grid-template-columns: 1fr !important;
+  }
+
+  /* Address cards */
+  div[style*="grid-template-columns: 1fr 1fr"][style*="gap: 18"] {
+    grid-template-columns: 1fr !important;
+  }
+}
+
+/* ─── Patient hero stat cards ────────────────────────────────────────────── */
+@media (max-width: 768px) {
+  /* Dashboard two-col tables */
+  div[style*="grid-template-columns: 1fr 1fr"][style*="gap: 22"] {
+    grid-template-columns: 1fr !important;
+  }
+}
+
+/* ─── Form section title ─────────────────────────────────────────────────── */
+@media (max-width: 768px) {
+  .form-section-title { font-size: 12px; }
+}
+
+/* ─── Modal (password change) ────────────────────────────────────────────── */
+@media (max-width: 768px) {
+  /* Password modal full screen on mobile */
+  div[style*="position: fixed"][style*="align-items: center"] > div {
+    width: calc(100vw - 32px) !important;
+    margin: 16px;
+  }
+}
+
+/* ─── Topbar avatar always visible ──────────────────────────────────────── */
+@media (max-width: 768px) {
+  .topbar-avatar { display: flex; }
+}
+
+/* ─── Named component overrides ─────────────────────────────────────────── */
+@media (max-width: 768px) {
+  .doctor-cards-grid {
+    grid-template-columns: 1fr !important;
+  }
+
+  .quick-actions {
+    flex-direction: column !important;
+  }
+
+  .quick-actions .btn {
+    width: 100% !important;
+    justify-content: center !important;
+  }
+}

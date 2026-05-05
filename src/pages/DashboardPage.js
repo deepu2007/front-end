@@ -192,7 +192,7 @@ export default function DashboardPage() {
       {/* Quick Actions */}
       <div className="card fade-in-up" style={{ marginTop: 22 }}>
         <div className="card-title">⚡ Quick Actions</div>
-        <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
+        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }} className="quick-actions">
           <button className="btn btn-primary"   onClick={() => navigate('/patients/new')}>+ New Patient</button>
           <button className="btn btn-accent"    onClick={() => navigate('/appointments/new')}>📅 Book Appointment</button>
           <button className="btn btn-ghost"     onClick={() => navigate('/patients')}>👥 Patient List</button>
