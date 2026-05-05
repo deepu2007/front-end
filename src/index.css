@@ -1495,9 +1495,9 @@ tbody tr:hover td { background: var(--bg-hover); }
   }
 }
 
-/* ─── Topbar avatar always visible ──────────────────────────────────────── */
+/* ─── Topbar avatar hidden on mobile (shown in sidebar instead) ─────────── */
 @media (max-width: 768px) {
-  .topbar-avatar { display: flex; }
+  .topbar-avatar { display: none; }
 }
 
 /* ─── Named component overrides ─────────────────────────────────────────── */
