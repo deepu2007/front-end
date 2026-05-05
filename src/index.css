@@ -1565,3 +1565,20 @@ tbody tr:hover td { background: var(--bg-hover); }
     font-size: 13px;
   }
 }
+
+/* ─── Desktop fixes ──────────────────────────────────────────────────────── */
+/* Hide hamburger on desktop */
+.hamburger-btn { display: none; }
+
+/* Show hamburger only on mobile */
+@media (max-width: 768px) {
+  .hamburger-btn { display: flex; }
+}
+
+/* Hide topbar avatar on desktop too — profile is in sidebar */
+/* Keep it visible on desktop actually — sidebar avatar is bottom of sidebar */
+
+/* Hide topbar avatar on desktop - profile card is in sidebar bottom */
+@media (min-width: 769px) {
+  .topbar-avatar-desktop { display: none; }
+}

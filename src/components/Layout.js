@@ -72,9 +72,8 @@ export function Topbar({ breadcrumbs = [], onHamburger }) {
 
       <div className="topbar-actions">
         <button className="topbar-icon-btn" title="Notifications">🔔</button>
-        <button className="topbar-icon-btn" title="Help">❓</button>
         <div
-          className="topbar-avatar"
+          className="topbar-avatar topbar-avatar-desktop"
           title={`${user?.name} · ${user?.role || 'Navigator'}`}
           onClick={logout}
           style={{ cursor: 'pointer' }}
