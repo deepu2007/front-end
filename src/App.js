@@ -18,6 +18,7 @@ import UsersPage           from './pages/UsersPage';
 import ProfilePage         from './pages/ProfilePage';
 import SlotPicker          from './pages/SlotPicker';
 import WelcomePage         from './pages/WelcomePage';
+import RegisterPage        from './pages/RegisterPage';
 
 function PrivateRoute({ children }) {
   const { user } = useAuth();
@@ -77,6 +78,7 @@ function AppRoutes() {
       {/* Public routes — patients access via WhatsApp link */}
       <Route path="/welcome" element={<WelcomePage />} />
       <Route path="/book" element={<SlotPicker />} />
+      <Route path="/register" element={<RegisterPage />} />
 
       <Route path="*" element={<Navigate to="/dashboard" replace />} />
     </Routes>

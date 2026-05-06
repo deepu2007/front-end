@@ -83,7 +83,7 @@ const css = `
     font-weight: 700;
     letter-spacing: 1.4px;
     text-transform: uppercase;
-    color: var(--text-muted, #8a8f9a);
+    color: #8a8f9a;
     margin-bottom: 16px;
   }
   .sp-slots { display: flex; flex-direction: column; gap: 10px; }
@@ -124,7 +124,7 @@ const css = `
     display: flex; align-items: center; justify-content: center;
     font-size: 12px;
     font-weight: 600;
-    color: var(--text-secondary, #4a5568);
+    color: #4a5568;
     flex-shrink: 0;
     transition: all 0.15s;
   }
