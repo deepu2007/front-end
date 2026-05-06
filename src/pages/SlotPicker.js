@@ -21,21 +21,11 @@ const CONFIRM_URL = 'https://previuagenticplatform-production.up.railway.app/web
 const css = `
   .sp-root {
     font-family: var(--font-body, 'DM Sans', sans-serif);
-    background: var(--bg-canvas, #f0ece4);
+    background: linear-gradient(135deg, var(--brand-dark) 0%, #0a1a2e 60%, #152844 100%);
     min-height: 100vh;
     color: var(--text-primary, #1a1a2e);
     position: relative;
     overflow: hidden;
-  }
-  .sp-root::before {
-    content: '';
-    position: fixed;
-    top: -120px; right: -120px;
-    width: 300px; height: 300px;
-    border-radius: 50%;
-    background: radial-gradient(circle, #ddd8cf 0%, transparent 70%);
-    opacity: 0.5;
-    pointer-events: none;
   }
   .sp-container {
     max-width: 440px;
