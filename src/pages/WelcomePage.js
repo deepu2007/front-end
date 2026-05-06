@@ -1,205 +1,163 @@
 // WelcomePage.js
 // Route: /welcome?phone={{phone}}
-// "Book appointment" → /book?phone=...
-// "Register as patient" → /register?phone=... (future)
+// Matches Previu design system exactly (index.css)
 
 import { useNavigate } from 'react-router-dom';
-
-const css = `
-  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&display=swap');
-
-  .wp-root {
-    font-family: 'Inter', system-ui, sans-serif;
-    background: var(--color-background-tertiary, #f5f6fa);
-    min-height: 100vh;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 24px 16px;
-  }
-
-  .wp-card {
-    background: var(--color-background-primary, #ffffff);
-    border: 0.5px solid var(--color-border-tertiary, #e2e8f0);
-    border-radius: 16px;
-    padding: 40px 36px;
-    width: 100%;
-    max-width: 380px;
-    box-shadow: 0 4px 24px rgba(0,0,0,0.06);
-  }
-
-  .wp-logo {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    margin-bottom: 28px;
-  }
-  .wp-logo-icon {
-    width: 38px; height: 38px;
-    background: #E6F1FB;
-    border-radius: 10px;
-    display: flex; align-items: center; justify-content: center;
-    font-size: 18px;
-    border: 0.5px solid #B5D4F4;
-  }
-  .wp-logo-name {
-    font-size: 18px;
-    font-weight: 600;
-    color: #0C447C;
-    letter-spacing: -0.3px;
-  }
-
-  .wp-title {
-    font-size: 20px;
-    font-weight: 500;
-    color: var(--color-text-primary, #1a1a1a);
-    margin: 0 0 6px;
-  }
-  .wp-subtitle {
-    font-size: 13px;
-    color: var(--color-text-secondary, #6b7280);
-    margin: 0 0 28px;
-    line-height: 1.5;
-  }
-
-  .wp-options {
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-  }
-
-  .wp-option {
-    width: 100%;
-    border-radius: 10px;
-    padding: 14px 16px;
-    cursor: pointer;
-    display: flex;
-    align-items: center;
-    gap: 14px;
-    text-align: left;
-    transition: all 0.15s ease;
-    font-family: 'Inter', system-ui, sans-serif;
-  }
-
-  .wp-option.primary {
-    background: #378ADD;
-    border: 0.5px solid #378ADD;
-    color: #fff;
-  }
-  .wp-option.primary:hover {
-    background: #2872c4;
-    border-color: #2872c4;
-    transform: translateY(-1px);
-    box-shadow: 0 4px 16px rgba(55,138,221,0.3);
-  }
-
-  .wp-option.secondary {
-    background: var(--color-background-secondary, #f8fafc);
-    border: 0.5px solid var(--color-border-secondary, #cbd5e1);
-    color: var(--color-text-primary, #1a1a1a);
-  }
-  .wp-option.secondary:hover {
-    background: #E6F1FB;
-    border-color: #378ADD;
-    transform: translateY(-1px);
-    box-shadow: 0 4px 16px rgba(55,138,221,0.1);
-  }
-
-  .wp-option:active { transform: scale(0.98) !important; }
-
-  .wp-opt-icon {
-    width: 36px; height: 36px;
-    border-radius: 8px;
-    display: flex; align-items: center; justify-content: center;
-    font-size: 18px;
-    flex-shrink: 0;
-  }
-  .wp-option.primary .wp-opt-icon { background: rgba(255,255,255,0.2); }
-  .wp-option.secondary .wp-opt-icon { background: #E6F1FB; }
-
-  .wp-opt-info { flex: 1; }
-  .wp-opt-title {
-    font-size: 14px;
-    font-weight: 500;
-    margin-bottom: 2px;
-    line-height: 1.3;
-  }
-  .wp-option.primary .wp-opt-title { color: #fff; }
-  .wp-option.secondary .wp-opt-title { color: var(--color-text-primary, #1a1a1a); }
-
-  .wp-opt-desc { font-size: 12px; line-height: 1.4; }
-  .wp-option.primary .wp-opt-desc { color: rgba(255,255,255,0.75); }
-  .wp-option.secondary .wp-opt-desc { color: var(--color-text-secondary, #6b7280); }
-
-  .wp-opt-arrow {
-    font-size: 16px;
-    flex-shrink: 0;
-    transition: transform 0.15s;
-  }
-  .wp-option.primary .wp-opt-arrow { color: rgba(255,255,255,0.8); }
-  .wp-option.secondary .wp-opt-arrow { color: var(--color-text-secondary, #6b7280); }
-  .wp-option:hover .wp-opt-arrow { transform: translateX(3px); }
-
-  .wp-footer {
-    margin-top: 28px;
-    text-align: center;
-    font-size: 11px;
-    color: var(--color-text-secondary, #6b7280);
-  }
-
-  @keyframes wp-fadeIn {
-    from { opacity: 0; transform: translateY(12px); }
-    to   { opacity: 1; transform: translateY(0); }
-  }
-  .wp-card { animation: wp-fadeIn 0.3s ease both; }
-`;
 
 export default function WelcomePage() {
   const navigate = useNavigate();
   const phone = (new URLSearchParams(window.location.search).get('phone') || '').replace(/[^0-9]/g, '');
 
-  if (!document.getElementById('wp-styles')) {
-    const tag = document.createElement('style');
-    tag.id = 'wp-styles';
-    tag.textContent = css;
-    document.head.appendChild(tag);
-  }
-
   return (
-    <div className="wp-root">
-      <div className="wp-card">
+    <div style={{
+      minHeight: '100vh',
+      background: 'var(--bg-canvas)',
+      display: 'flex',
+      alignItems: 'center',
+      justifyContent: 'center',
+      padding: '24px 16px',
+      fontFamily: 'var(--font-body)',
+    }}>
+      <div style={{
+        background: 'var(--bg-surface)',
+        border: '1px solid var(--border)',
+        borderRadius: 'var(--radius-lg)',
+        padding: '40px 36px',
+        width: '100%',
+        maxWidth: '400px',
+        boxShadow: 'var(--shadow-md)',
+      }}>
 
-        <div className="wp-logo">
-          <div className="wp-logo-icon">🏥</div>
-          <span className="wp-logo-name">Previu Health</span>
+        {/* Logo */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 28 }}>
+          <div style={{
+            width: 40, height: 40,
+            background: 'var(--brand-dark)',
+            borderRadius: 'var(--radius-sm)',
+            display: 'flex', alignItems: 'center', justifyContent: 'center',
+          }}>
+            <svg width="22" height="28" viewBox="0 0 80 100" fill="none">
+              <path d="M6 4 L6 96 L24 96 L24 58 C24 58 66 60 68 36 C70 14 46 4 24 4 Z" fill="#1a7a3c"/>
+              <path d="M24 4 C44 4 64 12 64 36 C64 54 46 58 24 58 Z" fill="#5ecf6e"/>
+              <polygon points="30,18 58,36 30,54" fill="white"/>
+            </svg>
+          </div>
+          <div>
+            <div style={{
+              fontFamily: 'var(--font-body)',
+              fontSize: 15,
+              fontWeight: 800,
+              color: 'var(--brand-dark)',
+              letterSpacing: 3,
+              textTransform: 'uppercase',
+            }}>PREVIU</div>
+            <div style={{
+              fontSize: 10,
+              color: 'var(--text-muted)',
+              textTransform: 'uppercase',
+              letterSpacing: '1.2px',
+              fontWeight: 500,
+              marginTop: 1,
+            }}>Patient Management</div>
+          </div>
         </div>
 
-        <h2 className="wp-title">Welcome! How can we help?</h2>
-        <p className="wp-subtitle">Choose an option below to get started with your healthcare journey.</p>
+        {/* Title */}
+        <div style={{
+          fontFamily: 'var(--font-display)',
+          fontSize: 24,
+          fontWeight: 700,
+          color: 'var(--text-primary)',
+          marginBottom: 6,
+          lineHeight: 1.2,
+        }}>Welcome!</div>
+        <div style={{
+          fontSize: 13,
+          color: 'var(--text-secondary)',
+          marginBottom: 28,
+          lineHeight: 1.6,
+        }}>How can we help you today? Choose an option to get started.</div>
 
-        <div className="wp-options">
+        {/* Options */}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
 
-          <button className="wp-option primary" onClick={() => navigate(`/book?phone=${phone}`)}>
-            <div className="wp-opt-icon">📅</div>
-            <div className="wp-opt-info">
-              <div className="wp-opt-title">Book an appointment</div>
-              <div className="wp-opt-desc">View available slots and confirm your visit</div>
+          {/* Book appointment — primary gold CTA */}
+          <button
+            onClick={() => navigate(`/book?phone=${phone}`)}
+            style={{
+              width: '100%',
+              background: 'var(--brand-accent)',
+              border: '1px solid var(--brand-accent)',
+              borderRadius: 'var(--radius-md)',
+              padding: '14px 18px',
+              cursor: 'pointer',
+              display: 'flex',
+              alignItems: 'center',
+              gap: 14,
+              textAlign: 'left',
+              transition: 'all 0.15s ease',
+              fontFamily: 'var(--font-body)',
+            }}
+            onMouseEnter={e => { e.currentTarget.style.background = '#a0722e'; e.currentTarget.style.borderColor = '#a0722e'; e.currentTarget.style.boxShadow = 'var(--shadow-md)'; }}
+            onMouseLeave={e => { e.currentTarget.style.background = 'var(--brand-accent)'; e.currentTarget.style.borderColor = 'var(--brand-accent)'; e.currentTarget.style.boxShadow = 'none'; }}
+          >
+            <div style={{
+              width: 38, height: 38,
+              borderRadius: 'var(--radius-sm)',
+              background: 'rgba(255,255,255,0.2)',
+              display: 'flex', alignItems: 'center', justifyContent: 'center',
+              fontSize: 18, flexShrink: 0,
+            }}>📅</div>
+            <div style={{ flex: 1 }}>
+              <div style={{ fontSize: 14, fontWeight: 600, color: '#fff', marginBottom: 2 }}>Book an appointment</div>
+              <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.75)' }}>View available slots and confirm your visit</div>
             </div>
-            <div className="wp-opt-arrow">→</div>
+            <div style={{ fontSize: 16, color: 'rgba(255,255,255,0.7)', transition: 'transform 0.15s' }}>→</div>
           </button>
 
-          <button className="wp-option secondary" onClick={() => navigate(`/register?phone=${phone}`)}>
-            <div className="wp-opt-icon">📋</div>
-            <div className="wp-opt-info">
-              <div className="wp-opt-title">Register as a patient</div>
-              <div className="wp-opt-desc">Create your health profile with Previu</div>
+          {/* Register — secondary outlined */}
+          <button
+            onClick={() => navigate(`/register?phone=${phone}`)}
+            style={{
+              width: '100%',
+              background: 'var(--bg-subtle)',
+              border: '1px solid var(--border)',
+              borderRadius: 'var(--radius-md)',
+              padding: '14px 18px',
+              cursor: 'pointer',
+              display: 'flex',
+              alignItems: 'center',
+              gap: 14,
+              textAlign: 'left',
+              transition: 'all 0.15s ease',
+              fontFamily: 'var(--font-body)',
+            }}
+            onMouseEnter={e => { e.currentTarget.style.background = 'var(--bg-hover)'; e.currentTarget.style.borderColor = 'var(--border-strong)'; e.currentTarget.style.boxShadow = 'var(--shadow-sm)'; }}
+            onMouseLeave={e => { e.currentTarget.style.background = 'var(--bg-subtle)'; e.currentTarget.style.borderColor = 'var(--border)'; e.currentTarget.style.boxShadow = 'none'; }}
+          >
+            <div style={{
+              width: 38, height: 38,
+              borderRadius: 'var(--radius-sm)',
+              background: 'var(--brand-light)',
+              display: 'flex', alignItems: 'center', justifyContent: 'center',
+              fontSize: 18, flexShrink: 0,
+            }}>📋</div>
+            <div style={{ flex: 1 }}>
+              <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--text-primary)', marginBottom: 2 }}>Register as a patient</div>
+              <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>Create your health profile with Previu</div>
             </div>
-            <div className="wp-opt-arrow">→</div>
+            <div style={{ fontSize: 16, color: 'var(--text-muted)' }}>→</div>
           </button>
 
         </div>
 
-        <div className="wp-footer">
+        {/* Footer */}
+        <div style={{
+          marginTop: 28,
+          textAlign: 'center',
+          fontSize: 11,
+          color: 'var(--text-muted)',
+        }}>
           Previu Health · Care navigation made simple
         </div>
 

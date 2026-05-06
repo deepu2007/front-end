@@ -19,13 +19,11 @@ const CONFIRM_URL = 'https://previuagenticplatform-production.up.railway.app/web
 
 // ─── Styles (scoped via className prefix "sp-") ───────────────────────────────
 const css = `
-  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&display=swap');
-
   .sp-root {
-    font-family: 'Inter', system-ui, sans-serif;
-    background: var(--color-background-tertiary, #f5f6fa);
+    font-family: var(--font-body, 'DM Sans', sans-serif);
+    background: var(--bg-canvas, #f0ece4);
     min-height: 100vh;
-    color: #1a1a1a;
+    color: var(--text-primary, #1a1a2e);
     position: relative;
     overflow: hidden;
   }
@@ -33,20 +31,10 @@ const css = `
     content: '';
     position: fixed;
     top: -120px; right: -120px;
-    width: 340px; height: 340px;
+    width: 300px; height: 300px;
     border-radius: 50%;
-    background: radial-gradient(circle, #B5D4F4 0%, transparent 70%);
+    background: radial-gradient(circle, #ddd8cf 0%, transparent 70%);
     opacity: 0.5;
-    pointer-events: none;
-  }
-  .sp-root::after {
-    content: '';
-    position: fixed;
-    bottom: -80px; left: -80px;
-    width: 250px; height: 250px;
-    border-radius: 50%;
-    background: radial-gradient(circle, #dbeafe 0%, transparent 70%);
-    opacity: 0.4;
     pointer-events: none;
   }
   .sp-container {
@@ -69,159 +57,160 @@ const css = `
   }
   .sp-logo-icon {
     width: 36px; height: 36px;
-    background: #0C447C;
-    border-radius: 10px;
+    background: var(--brand-dark, #0d1e35);
+    border-radius: 8px;
     display: flex; align-items: center; justify-content: center;
-    font-size: 18px;
   }
   .sp-logo-name {
-    font-family: 'Inter', system-ui, sans-serif;
-    font-size: 20px;
-    font-weight: 500;
-    color: #0C447C;
-    letter-spacing: -0.3px;
+    font-family: var(--font-body, 'DM Sans', sans-serif);
+    font-size: 15px;
+    font-weight: 800;
+    color: var(--brand-dark, #0d1e35);
+    letter-spacing: 3px;
+    text-transform: uppercase;
   }
   .sp-header h1 {
-    font-family: 'Inter', system-ui, sans-serif;
+    font-family: var(--font-display, 'Playfair Display', serif);
     font-size: 28px;
-    font-weight: 300;
+    font-weight: 700;
     line-height: 1.25;
+    color: var(--text-primary, #1a1a2e);
     margin-bottom: 8px;
   }
-  .sp-header h1 em { font-style: italic; color: #0C447C; }
-  .sp-header p { font-size: 14px; color: #7a7a7a; font-weight: 300; }
+  .sp-header h1 em { font-style: italic; color: var(--brand-green, #2d7a4f); }
+  .sp-header p { font-size: 13px; color: var(--text-secondary, #4a5568); font-weight: 400; }
 
   .sp-card {
-    background: #fff;
-    border-radius: 20px;
+    background: var(--bg-surface, #ffffff);
+    border-radius: var(--radius-md, 10px);
+    box-shadow: var(--shadow-md, 0 4px 12px rgba(13,30,53,0.10));
+    border: 1px solid var(--border, #ddd8cf);
     padding: 24px;
-    box-shadow: 0 4px 24px rgba(26,107,74,0.10);
-    border: 1px solid #e2ddd6;
     animation: sp-fadeUp 0.5s ease 0.1s both;
   }
   .sp-card-label {
-    font-size: 11px;
-    font-weight: 500;
-    letter-spacing: 1.2px;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 1.4px;
     text-transform: uppercase;
-    color: #7a7a7a;
+    color: var(--text-muted, #8a8f9a);
     margin-bottom: 16px;
   }
   .sp-slots { display: flex; flex-direction: column; gap: 10px; }
 
   .sp-slot-btn {
     width: 100%;
-    background: #fff;
-    border: 1.5px solid #e2ddd6;
-    border-radius: 14px;
-    padding: 16px 18px;
+    background: var(--bg-subtle, #f7f4ef);
+    border: 1px solid var(--border, #ddd8cf);
+    border-radius: var(--radius-md, 10px);
+    padding: 14px 16px;
     cursor: pointer;
     display: flex;
     align-items: center;
     gap: 14px;
     text-align: left;
-    transition: all 0.2s ease;
+    transition: all 0.15s ease;
     animation: sp-fadeUp 0.3s ease both;
+    font-family: var(--font-body, 'DM Sans', sans-serif);
   }
   .sp-slot-btn:hover {
-    border-color: #378ADD;
-    background: #E6F1FB;
+    border-color: var(--brand-accent, #b8843a);
+    background: var(--brand-light, #f5ead8);
     transform: translateY(-1px);
-    box-shadow: 0 4px 16px rgba(26,107,74,0.12);
+    box-shadow: var(--shadow-sm, 0 1px 3px rgba(13,30,53,0.06));
   }
   .sp-slot-btn:active { transform: scale(0.98); }
   .sp-slot-btn.selected {
-    border-color: #0C447C;
-    background: #E6F1FB;
+    border-color: var(--brand-accent, #b8843a);
+    background: var(--brand-light, #f5ead8);
+    box-shadow: var(--shadow-sm);
   }
 
   .sp-slot-num {
-    width: 32px; height: 32px;
+    width: 30px; height: 30px;
     border-radius: 50%;
-    background: #E6F1FB;
-    border: 1.5px solid #e2ddd6;
+    background: var(--bg-hover, #ede8df);
+    border: 1px solid var(--border, #ddd8cf);
     display: flex; align-items: center; justify-content: center;
-    font-size: 13px;
-    font-weight: 500;
-    color: #0C447C;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-secondary, #4a5568);
     flex-shrink: 0;
-    transition: all 0.2s;
+    transition: all 0.15s;
   }
   .sp-slot-btn.selected .sp-slot-num {
-    background: #0C447C;
+    background: var(--brand-accent, #b8843a);
     color: white;
-    border-color: #0C447C;
+    border-color: var(--brand-accent, #b8843a);
   }
 
   .sp-slot-text {
     flex: 1;
-    font-size: 15px;
+    font-size: 14px;
     font-weight: 400;
-    color: #1a1a1a;
+    color: var(--text-primary, #1a1a2e);
     line-height: 1.3;
   }
-  .sp-slot-btn.selected .sp-slot-text { color: #0C447C; font-weight: 500; }
+  .sp-slot-btn.selected .sp-slot-text { color: var(--brand-dark, #0d1e35); font-weight: 500; }
 
   .sp-slot-check {
-    width: 20px; height: 20px;
+    width: 18px; height: 18px;
     border-radius: 50%;
-    border: 1.5px solid #e2ddd6;
+    border: 1px solid var(--border, #ddd8cf);
     flex-shrink: 0;
     display: flex; align-items: center; justify-content: center;
-    font-size: 11px;
+    font-size: 10px;
     color: transparent;
-    transition: all 0.2s;
+    transition: all 0.15s;
   }
   .sp-slot-btn.selected .sp-slot-check {
-    background: #0C447C;
-    border-color: #0C447C;
+    background: var(--brand-accent, #b8843a);
+    border-color: var(--brand-accent, #b8843a);
     color: white;
   }
 
-  .sp-confirm-wrap { margin-top: 20px; }
+  .sp-confirm-wrap { margin-top: 18px; }
   .sp-confirm-btn {
     width: 100%;
-    background: #0C447C;
+    background: var(--brand-accent, #b8843a);
     color: white;
-    border: none;
-    border-radius: 14px;
-    padding: 17px;
-    font-family: 'Inter', system-ui, sans-serif;
-    font-size: 16px;
-    font-weight: 500;
+    border: 1px solid var(--brand-accent, #b8843a);
+    border-radius: var(--radius-md, 10px);
+    padding: 14px;
+    font-family: var(--font-body, 'DM Sans', sans-serif);
+    font-size: 14px;
+    font-weight: 600;
     cursor: pointer;
-    transition: all 0.2s ease;
+    transition: all 0.15s ease;
     display: flex; align-items: center; justify-content: center; gap: 8px;
   }
   .sp-confirm-btn:hover:not(:disabled) {
-    background: #2872c4;
+    background: #a0722e;
+    border-color: #a0722e;
+    box-shadow: var(--shadow-md);
     transform: translateY(-1px);
-    box-shadow: 0 6px 20px rgba(26,107,74,0.25);
   }
   .sp-confirm-btn:disabled { opacity: 0.4; cursor: not-allowed; }
   .sp-confirm-btn:active:not(:disabled) { transform: scale(0.98); }
 
-  .sp-loading {
-    text-align: center;
-    padding: 40px 0;
-  }
+  .sp-loading { text-align: center; padding: 40px 0; }
   .sp-spinner {
-    width: 40px; height: 40px;
-    border: 3px solid #E6F1FB;
-    border-top-color: #0C447C;
+    width: 36px; height: 36px;
+    border: 3px solid var(--bg-hover, #ede8df);
+    border-top-color: var(--brand-accent, #b8843a);
     border-radius: 50%;
     margin: 0 auto 16px;
     animation: sp-spin 0.8s linear infinite;
   }
-  .sp-loading p { color: #7a7a7a; font-size: 14px; }
+  .sp-loading p { color: var(--text-secondary, #4a5568); font-size: 13px; }
 
   .sp-error {
-    background: #fff0f0;
-    border: 1px solid #fca5a5;
-    border-radius: 10px;
-    padding: 12px 16px;
+    background: var(--red-bg, #fdecea);
+    border: 1px solid var(--red, #c0392b);
+    border-radius: var(--radius-sm, 6px);
+    padding: 12px 14px;
     font-size: 13px;
-    color: #b91c1c;
+    color: var(--red, #c0392b);
     margin-top: 12px;
   }
 
@@ -231,31 +220,32 @@ const css = `
     animation: sp-fadeUp 0.4s ease both;
   }
   .sp-success-icon {
-    width: 72px; height: 72px;
-    background: #E6F1FB;
+    width: 68px; height: 68px;
+    background: var(--green-bg, #e8f5ee);
     border-radius: 50%;
     display: flex; align-items: center; justify-content: center;
-    font-size: 32px;
+    font-size: 30px;
     margin: 0 auto 20px;
     animation: sp-pop 0.4s ease both;
   }
   .sp-success h2 {
-    font-family: 'Inter', system-ui, sans-serif;
-    font-size: 24px;
-    font-weight: 300;
+    font-family: var(--font-display, 'Playfair Display', serif);
+    font-size: 22px;
+    font-weight: 700;
     margin-bottom: 8px;
+    color: var(--text-primary, #1a1a2e);
   }
-  .sp-success h2 em { color: #0C447C; font-style: italic; }
-  .sp-success p { color: #7a7a7a; font-size: 14px; line-height: 1.6; }
+  .sp-success h2 em { color: var(--brand-green, #2d7a4f); font-style: italic; }
+  .sp-success p { color: var(--text-secondary, #4a5568); font-size: 13px; line-height: 1.6; }
   .sp-success-slot {
-    margin: 20px 0;
-    background: #E6F1FB;
-    border: 1.5px solid #0C447C;
-    border-radius: 12px;
-    padding: 14px 18px;
-    font-size: 15px;
+    margin: 18px 0;
+    background: var(--green-bg, #e8f5ee);
+    border: 1px solid var(--green, #2d7a4f);
+    border-radius: var(--radius-md, 10px);
+    padding: 12px 16px;
+    font-size: 14px;
     font-weight: 500;
-    color: #0C447C;
+    color: var(--green, #2d7a4f);
   }
 
   @keyframes sp-fadeDown {
@@ -272,7 +262,12 @@ const css = `
     70%  { transform: scale(1.1); }
     100% { transform: scale(1); opacity: 1; }
   }
-`;
+  .sp-slot-btn:nth-child(1) { animation-delay: 0.05s; }
+  .sp-slot-btn:nth-child(2) { animation-delay: 0.10s; }
+  .sp-slot-btn:nth-child(3) { animation-delay: 0.15s; }
+  .sp-slot-btn:nth-child(4) { animation-delay: 0.20s; }
+  .sp-slot-btn:nth-child(5) { animation-delay: 0.25s; }
+`
 
 // ─── Component ────────────────────────────────────────────────────────────────
 export default function SlotPicker() {
@@ -345,8 +340,14 @@ export default function SlotPicker() {
         {/* Header */}
         <div className="sp-header">
           <div className="sp-logo">
-            <div className="sp-logo-icon">🏥</div>
-            <span className="sp-logo-name">Previu Health</span>
+            <div className="sp-logo-icon">
+                <svg width="16" height="20" viewBox="0 0 80 100" fill="none">
+                  <path d="M6 4 L6 96 L24 96 L24 58 C24 58 66 60 68 36 C70 14 46 4 24 4 Z" fill="#1a7a3c"/>
+                  <path d="M24 4 C44 4 64 12 64 36 C64 54 46 58 24 58 Z" fill="#5ecf6e"/>
+                  <polygon points="30,18 58,36 30,54" fill="white"/>
+                </svg>
+              </div>
+            <span className="sp-logo-name">PREVIU</span>
           </div>
           <h1>Book your <em>appointment</em></h1>
           <p>Select a time that works best for you</p>
