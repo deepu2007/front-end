@@ -3,7 +3,7 @@
 // Calls POST /api/public/patients to create a new patient (no auth required)
 // Look & feel matches login page — dark gradient bg + white card
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 
 const API_BASE = 'https://previuagenticplatform-production.up.railway.app';
