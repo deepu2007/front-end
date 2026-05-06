@@ -70,6 +70,7 @@ const css = `
   .sp-header h1 em { font-style: italic; color: var(--brand-green, #2d7a4f); }
   .sp-header p { font-size: 13px; color: rgba(255,255,255,0.6); font-weight: 400; }
 
+  .sp-card * { color: #111111; }
   .sp-card {
     background: #ffffff;
     border-radius: var(--radius-md, 10px);
