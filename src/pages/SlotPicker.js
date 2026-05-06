@@ -23,7 +23,7 @@ const css = `
     font-family: var(--font-body, 'DM Sans', sans-serif);
     background: linear-gradient(135deg, var(--brand-dark) 0%, #0a1a2e 60%, #152844 100%);
     min-height: 100vh;
-    color: var(--text-primary, #1a1a2e);
+    color: #ffffff;
     position: relative;
     overflow: hidden;
   }
@@ -64,11 +64,11 @@ const css = `
     font-size: 28px;
     font-weight: 700;
     line-height: 1.25;
-    color: var(--text-primary, #1a1a2e);
+    color: #ffffff;
     margin-bottom: 8px;
   }
   .sp-header h1 em { font-style: italic; color: var(--brand-green, #2d7a4f); }
-  .sp-header p { font-size: 13px; color: var(--text-secondary, #4a5568); font-weight: 400; }
+  .sp-header p { font-size: 13px; color: rgba(255,255,255,0.6); font-weight: 400; }
 
   .sp-card {
     background: var(--bg-surface, #ffffff);
@@ -138,7 +138,7 @@ const css = `
     flex: 1;
     font-size: 14px;
     font-weight: 400;
-    color: var(--text-primary, #1a1a2e);
+    color: #ffffff;
     line-height: 1.3;
   }
   .sp-slot-btn.selected .sp-slot-text { color: var(--brand-dark, #0d1e35); font-weight: 500; }
@@ -223,7 +223,7 @@ const css = `
     font-size: 22px;
     font-weight: 700;
     margin-bottom: 8px;
-    color: var(--text-primary, #1a1a2e);
+    color: #ffffff;
   }
   .sp-success h2 em { color: var(--brand-green, #2d7a4f); font-style: italic; }
   .sp-success p { color: var(--text-secondary, #4a5568); font-size: 13px; line-height: 1.6; }
