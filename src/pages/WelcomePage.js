@@ -11,12 +11,14 @@ export default function WelcomePage() {
   return (
     <div style={{
       minHeight: '100vh',
-      background: 'var(--bg-canvas)',
+      background: 'linear-gradient(135deg, var(--brand-dark) 0%, #0a1a2e 60%, #152844 100%)',
       display: 'flex',
       alignItems: 'center',
       justifyContent: 'center',
       padding: '24px 16px',
       fontFamily: 'var(--font-body)',
+      position: 'relative',
+      overflow: 'hidden',
     }}>
       <div style={{
         background: 'var(--bg-surface)',
