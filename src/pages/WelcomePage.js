@@ -2,11 +2,43 @@
 // Route: /welcome?phone={{phone}}
 // Matches Previu design system exactly (index.css)
 
+import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 
 export default function WelcomePage() {
   const navigate = useNavigate();
-  const phone = (new URLSearchParams(window.location.search).get('phone') || '').replace(/[^0-9]/g, '');
+  const token = new URLSearchParams(window.location.search).get('token') || '';
+  const [phone, setPhone] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [tokenError, setTokenError] = useState('');
+
+  useEffect(() => {
+    if (!token) { setTokenError('Invalid link. Please request a new one from WhatsApp.'); setLoading(false); return; }
+    fetch(`https://previuagenticplatform-production.up.railway.app/api/public/session/${token}`)
+      .then(r => r.ok ? r.json() : Promise.reject(r.status))
+      .then(data => { setPhone(data.phone); setLoading(false); })
+      .catch(() => { setTokenError('This link has expired or is invalid. Please message us on WhatsApp for a new one.'); setLoading(false); });
+  }, [token]);
+
+  if (loading) return (
+    <div style={{ minHeight:'100vh', background:'linear-gradient(135deg,#0d1e35 0%,#0a1a2e 60%,#152844 100%)', display:'flex', alignItems:'center', justifyContent:'center' }}>
+      <div style={{ textAlign:'center', color:'rgba(255,255,255,0.6)', fontFamily:"'DM Sans',sans-serif" }}>
+        <div style={{ width:36,height:36,border:'3px solid rgba(255,255,255,0.1)',borderTopColor:'#b8843a',borderRadius:'50%',margin:'0 auto 16px',animation:'spin 0.8s linear infinite' }}/>
+        <style>{`@keyframes spin{to{transform:rotate(360deg)}}`}</style>
+        <p style={{fontSize:14}}>Loading...</p>
+      </div>
+    </div>
+  );
+
+  if (tokenError) return (
+    <div style={{ minHeight:'100vh', background:'linear-gradient(135deg,#0d1e35 0%,#0a1a2e 60%,#152844 100%)', display:'flex', alignItems:'center', justifyContent:'center', padding:24, fontFamily:"'DM Sans',sans-serif" }}>
+      <div style={{ background:'#fff', borderRadius:16, padding:'36px 32px', maxWidth:380, textAlign:'center', boxShadow:'0 12px 32px rgba(13,30,53,0.14)' }}>
+        <div style={{ fontSize:40, marginBottom:16 }}>🔗</div>
+        <div style={{ fontFamily:"'Playfair Display',serif", fontSize:20, fontWeight:700, color:'#1a1a2e', marginBottom:8 }}>Link Expired</div>
+        <div style={{ fontSize:13, color:'#4a5568', lineHeight:1.6 }}>{tokenError}</div>
+      </div>
+    </div>
+  );
 
   return (
     <div style={{
@@ -85,7 +117,7 @@ export default function WelcomePage() {
 
           {/* Book appointment — primary gold CTA */}
           <button
-            onClick={() => navigate(`/book?phone=${phone}`)}
+            onClick={() => navigate(`/book?token=${token}`)}
             style={{
               width: '100%',
               background: 'var(--brand-accent)',
@@ -119,7 +151,7 @@ export default function WelcomePage() {
 
           {/* Register — secondary outlined */}
           <button
-            onClick={() => navigate(`/register?phone=${phone}`)}
+            onClick={() => navigate(`/register?token=${token}`)}
             style={{
               width: '100%',
               background: 'var(--bg-subtle)',

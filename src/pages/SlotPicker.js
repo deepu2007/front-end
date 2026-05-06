@@ -267,8 +267,18 @@ export default function SlotPicker() {
   const [errorMsg, setErrorMsg]   = useState('');
 
   // Read phone from URL: /book?phone=917030501008
-  // Strip non-numeric chars in case WATI passes template variable unresolved
-  const phone = (new URLSearchParams(window.location.search).get('phone') || '').replace(/[^0-9]/g, '');
+  const token = new URLSearchParams(window.location.search).get('token') || '';
+  const [phone, setPhone] = useState('');
+  const [tokenError, setTokenError] = useState('');
+
+  // Resolve token to phone on mount (before fetching slots)
+  useEffect(() => {
+    if (!token) { setTokenError('Invalid link. Please request a new one from WhatsApp.'); setStatus('error'); return; }
+    fetch(`https://previuagenticplatform-production.up.railway.app/api/public/session/${token}`)
+      .then(r => r.ok ? r.json() : Promise.reject(r.status))
+      .then(data => setPhone(data.phone))
+      .catch(() => { setTokenError('This link has expired or is invalid.'); setStatus('error'); });
+  }, [token]);
 
   // Inject scoped CSS once
   useEffect(() => {
@@ -395,7 +405,7 @@ export default function SlotPicker() {
 
             {/* Error */}
             {status === 'error' && (
-              <div className="sp-error">{errorMsg}</div>
+              <div className="sp-error">{tokenError || errorMsg}</div>
             )}
           </div>
         )}

@@ -104,9 +104,24 @@ function SectionTitle({ icon, title }) {
 
 export default function RegisterPage() {
   const navigate  = useNavigate();
-  const phone     = (new URLSearchParams(window.location.search).get('phone') || '').replace(/[^0-9]/g, '');
+  const token  = new URLSearchParams(window.location.search).get('token') || '';
+  const [phone, setPhone] = useState('');
+  const [tokenError, setTokenError] = useState('');
+  const [tokenLoading, setTokenLoading] = useState(true);
 
-  const [form,    setForm]    = useState({ ...EMPTY_FORM, phone: phone ? `+${phone}` : '' });
+  const [form,    setForm]    = useState({ ...EMPTY_FORM });
+
+  useEffect(() => {
+    if (!token) { setTokenError('Invalid link.'); setTokenLoading(false); return; }
+    fetch(`${API_BASE}/api/public/session/${token}`)
+      .then(r => r.ok ? r.json() : Promise.reject(r.status))
+      .then(data => {
+        setPhone(data.phone);
+        setForm(f => ({ ...f, phone: data.phone ? `+${data.phone}` : '' }));
+        setTokenLoading(false);
+      })
+      .catch(() => { setTokenError('This link has expired. Please message us on WhatsApp for a new link.'); setTokenLoading(false); });
+  }, [token]);
   const [step,    setStep]    = useState(1); // 1=personal, 2=contact, 3=medical
   const [saving,  setSaving]  = useState(false);
   const [error,   setError]   = useState('');
@@ -162,6 +177,26 @@ export default function RegisterPage() {
     }
   };
 
+  if (tokenLoading) return (
+    <div style={{ minHeight:'100vh', background:'linear-gradient(135deg,#0d1e35 0%,#0a1a2e 60%,#152844 100%)', display:'flex', alignItems:'center', justifyContent:'center' }}>
+      <div style={{ textAlign:'center', color:'rgba(255,255,255,0.6)', fontFamily:"'DM Sans',sans-serif" }}>
+        <div style={{ width:36,height:36,border:'3px solid rgba(255,255,255,0.1)',borderTopColor:'#b8843a',borderRadius:'50%',margin:'0 auto 16px',animation:'spin 0.8s linear infinite' }}/>
+        <style>{`@keyframes spin{to{transform:rotate(360deg)}}`}</style>
+        <p style={{fontSize:14}}>Loading...</p>
+      </div>
+    </div>
+  );
+
+  if (tokenError) return (
+    <div style={{ minHeight:'100vh', background:'linear-gradient(135deg,#0d1e35 0%,#0a1a2e 60%,#152844 100%)', display:'flex', alignItems:'center', justifyContent:'center', padding:24, fontFamily:"'DM Sans',sans-serif" }}>
+      <div style={{ background:'#fff', borderRadius:16, padding:'36px 32px', maxWidth:380, textAlign:'center', boxShadow:'0 12px 32px rgba(13,30,53,0.14)' }}>
+        <div style={{ fontSize:40, marginBottom:16 }}>🔗</div>
+        <div style={{ fontFamily:"'Playfair Display',serif", fontSize:20, fontWeight:700, color:'#1a1a2e', marginBottom:8 }}>Link Expired</div>
+        <div style={{ fontSize:13, color:'#4a5568', lineHeight:1.6 }}>{tokenError}</div>
+      </div>
+    </div>
+  );
+
   const Logo = () => (
     <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 28 }}>
       <div style={{ width: 38, height: 38, background: '#0d1e35', borderRadius: 8, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
@@ -198,7 +233,7 @@ export default function RegisterPage() {
               <div style={{ fontSize: 20, fontWeight: 700, color: '#b8843a', letterSpacing: 1 }}>{patCode}</div>
             </div>
             <button
-              onClick={() => navigate(`/book?phone=${phone}`)}
+              onClick={() => navigate(`/book?token=${token}`)}
               style={{ width: '100%', background: '#b8843a', border: 'none', borderRadius: 10, padding: '13px', color: '#fff', fontSize: 14, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}
             >
               📅 Book an Appointment →
@@ -359,7 +394,7 @@ export default function RegisterPage() {
           </div>
 
           {step === 1 && (
-            <button type="button" onClick={() => navigate(`/welcome?phone=${phone}`)} style={{ ...btnGhost, marginTop: 8 }}>
+            <button type="button" onClick={() => navigate(`/welcome?token=${token}`)} style={{ ...btnGhost, marginTop: 8 }}>
               ← Back to Menu
             </button>
           )}
