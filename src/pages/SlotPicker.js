@@ -71,7 +71,7 @@ const css = `
   .sp-header p { font-size: 13px; color: rgba(255,255,255,0.6); font-weight: 400; }
 
   .sp-card {
-    background: var(--bg-surface, #ffffff);
+    background: #ffffff;
     border-radius: var(--radius-md, 10px);
     box-shadow: var(--shadow-md, 0 4px 12px rgba(13,30,53,0.10));
     border: 1px solid var(--border, #ddd8cf);
@@ -83,14 +83,14 @@ const css = `
     font-weight: 700;
     letter-spacing: 1.4px;
     text-transform: uppercase;
-    color: #8a8f9a;
+    color: #4a5568;
     margin-bottom: 16px;
   }
   .sp-slots { display: flex; flex-direction: column; gap: 10px; }
 
   .sp-slot-btn {
     width: 100%;
-    background: var(--bg-subtle, #f7f4ef);
+    background: #f7f4ef;
     border: 1px solid var(--border, #ddd8cf);
     border-radius: var(--radius-md, 10px);
     padding: 14px 16px;
@@ -124,7 +124,7 @@ const css = `
     display: flex; align-items: center; justify-content: center;
     font-size: 12px;
     font-weight: 600;
-    color: #4a5568;
+    color: #1a1a2e;
     flex-shrink: 0;
     transition: all 0.15s;
   }
