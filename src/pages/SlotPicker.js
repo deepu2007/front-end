@@ -19,11 +19,11 @@ const CONFIRM_URL = 'https://previuagenticplatform-production.up.railway.app/web
 
 // ─── Styles (scoped via className prefix "sp-") ───────────────────────────────
 const css = `
-  @import url('https://fonts.googleapis.com/css2?family=Fraunces:ital,wght@0,300;0,500;1,300&family=DM+Sans:wght@300;400;500&display=swap');
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&display=swap');
 
   .sp-root {
-    font-family: 'DM Sans', sans-serif;
-    background: #faf8f4;
+    font-family: 'Inter', system-ui, sans-serif;
+    background: var(--color-background-tertiary, #f5f6fa);
     min-height: 100vh;
     color: #1a1a1a;
     position: relative;
@@ -35,7 +35,7 @@ const css = `
     top: -120px; right: -120px;
     width: 340px; height: 340px;
     border-radius: 50%;
-    background: radial-gradient(circle, #b6e8d0 0%, transparent 70%);
+    background: radial-gradient(circle, #B5D4F4 0%, transparent 70%);
     opacity: 0.5;
     pointer-events: none;
   }
@@ -45,7 +45,7 @@ const css = `
     bottom: -80px; left: -80px;
     width: 250px; height: 250px;
     border-radius: 50%;
-    background: radial-gradient(circle, #c8f0df 0%, transparent 70%);
+    background: radial-gradient(circle, #dbeafe 0%, transparent 70%);
     opacity: 0.4;
     pointer-events: none;
   }
@@ -69,26 +69,26 @@ const css = `
   }
   .sp-logo-icon {
     width: 36px; height: 36px;
-    background: #1a6b4a;
+    background: #0C447C;
     border-radius: 10px;
     display: flex; align-items: center; justify-content: center;
     font-size: 18px;
   }
   .sp-logo-name {
-    font-family: 'Fraunces', serif;
+    font-family: 'Inter', system-ui, sans-serif;
     font-size: 20px;
     font-weight: 500;
-    color: #1a6b4a;
+    color: #0C447C;
     letter-spacing: -0.3px;
   }
   .sp-header h1 {
-    font-family: 'Fraunces', serif;
+    font-family: 'Inter', system-ui, sans-serif;
     font-size: 28px;
     font-weight: 300;
     line-height: 1.25;
     margin-bottom: 8px;
   }
-  .sp-header h1 em { font-style: italic; color: #1a6b4a; }
+  .sp-header h1 em { font-style: italic; color: #0C447C; }
   .sp-header p { font-size: 14px; color: #7a7a7a; font-weight: 300; }
 
   .sp-card {
@@ -124,33 +124,33 @@ const css = `
     animation: sp-fadeUp 0.3s ease both;
   }
   .sp-slot-btn:hover {
-    border-color: #2d9e6b;
-    background: #e8f5ef;
+    border-color: #378ADD;
+    background: #E6F1FB;
     transform: translateY(-1px);
     box-shadow: 0 4px 16px rgba(26,107,74,0.12);
   }
   .sp-slot-btn:active { transform: scale(0.98); }
   .sp-slot-btn.selected {
-    border-color: #1a6b4a;
-    background: #e8f5ef;
+    border-color: #0C447C;
+    background: #E6F1FB;
   }
 
   .sp-slot-num {
     width: 32px; height: 32px;
     border-radius: 50%;
-    background: #e8f5ef;
+    background: #E6F1FB;
     border: 1.5px solid #e2ddd6;
     display: flex; align-items: center; justify-content: center;
     font-size: 13px;
     font-weight: 500;
-    color: #1a6b4a;
+    color: #0C447C;
     flex-shrink: 0;
     transition: all 0.2s;
   }
   .sp-slot-btn.selected .sp-slot-num {
-    background: #1a6b4a;
+    background: #0C447C;
     color: white;
-    border-color: #1a6b4a;
+    border-color: #0C447C;
   }
 
   .sp-slot-text {
@@ -160,7 +160,7 @@ const css = `
     color: #1a1a1a;
     line-height: 1.3;
   }
-  .sp-slot-btn.selected .sp-slot-text { color: #1a6b4a; font-weight: 500; }
+  .sp-slot-btn.selected .sp-slot-text { color: #0C447C; font-weight: 500; }
 
   .sp-slot-check {
     width: 20px; height: 20px;
@@ -173,20 +173,20 @@ const css = `
     transition: all 0.2s;
   }
   .sp-slot-btn.selected .sp-slot-check {
-    background: #1a6b4a;
-    border-color: #1a6b4a;
+    background: #0C447C;
+    border-color: #0C447C;
     color: white;
   }
 
   .sp-confirm-wrap { margin-top: 20px; }
   .sp-confirm-btn {
     width: 100%;
-    background: #1a6b4a;
+    background: #0C447C;
     color: white;
     border: none;
     border-radius: 14px;
     padding: 17px;
-    font-family: 'DM Sans', sans-serif;
+    font-family: 'Inter', system-ui, sans-serif;
     font-size: 16px;
     font-weight: 500;
     cursor: pointer;
@@ -194,7 +194,7 @@ const css = `
     display: flex; align-items: center; justify-content: center; gap: 8px;
   }
   .sp-confirm-btn:hover:not(:disabled) {
-    background: #155a3d;
+    background: #2872c4;
     transform: translateY(-1px);
     box-shadow: 0 6px 20px rgba(26,107,74,0.25);
   }
@@ -207,8 +207,8 @@ const css = `
   }
   .sp-spinner {
     width: 40px; height: 40px;
-    border: 3px solid #e8f5ef;
-    border-top-color: #1a6b4a;
+    border: 3px solid #E6F1FB;
+    border-top-color: #0C447C;
     border-radius: 50%;
     margin: 0 auto 16px;
     animation: sp-spin 0.8s linear infinite;
@@ -232,7 +232,7 @@ const css = `
   }
   .sp-success-icon {
     width: 72px; height: 72px;
-    background: #e8f5ef;
+    background: #E6F1FB;
     border-radius: 50%;
     display: flex; align-items: center; justify-content: center;
     font-size: 32px;
@@ -240,22 +240,22 @@ const css = `
     animation: sp-pop 0.4s ease both;
   }
   .sp-success h2 {
-    font-family: 'Fraunces', serif;
+    font-family: 'Inter', system-ui, sans-serif;
     font-size: 24px;
     font-weight: 300;
     margin-bottom: 8px;
   }
-  .sp-success h2 em { color: #1a6b4a; font-style: italic; }
+  .sp-success h2 em { color: #0C447C; font-style: italic; }
   .sp-success p { color: #7a7a7a; font-size: 14px; line-height: 1.6; }
   .sp-success-slot {
     margin: 20px 0;
-    background: #e8f5ef;
-    border: 1.5px solid #1a6b4a;
+    background: #E6F1FB;
+    border: 1.5px solid #0C447C;
     border-radius: 12px;
     padding: 14px 18px;
     font-size: 15px;
     font-weight: 500;
-    color: #1a6b4a;
+    color: #0C447C;
   }
 
   @keyframes sp-fadeDown {
@@ -282,7 +282,8 @@ export default function SlotPicker() {
   const [errorMsg, setErrorMsg]   = useState('');
 
   // Read phone from URL: /book?phone=917030501008
-  const phone = new URLSearchParams(window.location.search).get('phone') || '';
+  // Strip non-numeric chars in case WATI passes template variable unresolved
+  const phone = (new URLSearchParams(window.location.search).get('phone') || '').replace(/[^0-9]/g, '');
 
   // Inject scoped CSS once
   useEffect(() => {
