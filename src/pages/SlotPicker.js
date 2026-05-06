@@ -386,7 +386,7 @@ export default function SlotPicker() {
                       onClick={() => setSelected({ key, value })}
                     >
                       <div className="sp-slot-num">{i + 1}</div>
-                      <div className="sp-slot-text">{value}</div>
+                      <div className="sp-slot-text" style={{color:'#111111',fontSize:'14px'}}>{value}</div>
                       <div className="sp-slot-check">✓</div>
                     </button>
                   ))}
