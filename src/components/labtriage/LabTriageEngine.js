@@ -3,7 +3,7 @@
 // API calls go through Spring Boot backend (/api/triage/cardiac) — not Anthropic directly
 
 import React, { useState, useRef } from 'react';
-import axios from 'axios';
+import api from '../../services/api';
 
 const MARKER_FIELDS = [
   { id: 'troponin', label: 'Troponin I',    unit: 'ng/mL',  placeholder: 'e.g. 0.04' },
@@ -79,7 +79,7 @@ export default function LabTriageEngine({ patient }) {
     setResult(null);
 
     try {
-      const response = await axios.post('/api/triage/cardiac', {
+      const response = await api.post('/triage/cardiac', {
         labText: buildLabText(),
       });
 
