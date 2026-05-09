@@ -19,6 +19,7 @@ import ProfilePage         from './pages/ProfilePage';
 import SlotPicker          from './pages/SlotPicker';
 import WelcomePage         from './pages/WelcomePage';
 import RegisterPage        from './pages/RegisterPage';
+import LabTriagePage       from './pages/LabTriagePage';
 
 function PrivateRoute({ children }) {
   const { user } = useAuth();
@@ -66,7 +67,9 @@ function AppRoutes() {
         <PrivateRoute><BookAppointmentPage /></PrivateRoute>
       } />
 
-
+      <Route path="/lab-triage" element={
+        <PrivateRoute><LabTriagePage /></PrivateRoute>
+      } />
 
       {/* Placeholders */}
       <Route path="/records"  element={<PrivateRoute><Placeholder title="Health Records" /></PrivateRoute>} />

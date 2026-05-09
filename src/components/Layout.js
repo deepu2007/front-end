@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 
@@ -6,6 +6,7 @@ const NAV = [
   { to: '/dashboard',    icon: '📊', label: 'Dashboard',     section: null },
   { to: '/patients',     icon: '👥', label: 'Patients',       section: 'Clinical' },
   { to: '/appointments', icon: '📅', label: 'Appointments',   section: null },
+  { to: '/lab-triage',   icon: '🔬', label: 'Lab Triage',     section: null },
   { to: '/records',      icon: '📋', label: 'Health Records', section: null },
   { to: '/doctors',      icon: '🏥', label: 'Doctors',        section: 'Management' },
   { to: '/users',        icon: '👤', label: 'Users',           section: null, adminOnly: true },
@@ -15,26 +16,30 @@ const NAV = [
 
 function PreviuLogo({ size = 32 }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 80 100" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <svg width={size} height={size} viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg">
       <defs>
-        <linearGradient id="tg1" x1="0" y1="0" x2="0" y2="1" gradientUnits="objectBoundingBox">
-          <stop offset="0%" stopColor="#5ecf6e"/>
-          <stop offset="100%" stopColor="#1a7a3c"/>
+        <linearGradient id="pg1" x1="20" y1="10" x2="80" y2="90" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#5dd172"/>
+          <stop offset="100%" stopColor="#1a7a3a"/>
         </linearGradient>
-        <linearGradient id="tg2" x1="0" y1="0" x2="1" y2="1" gradientUnits="objectBoundingBox">
+        <linearGradient id="pg2" x1="10" y1="10" x2="60" y2="80" gradientUnits="userSpaceOnUse">
           <stop offset="0%" stopColor="#3db85a"/>
-          <stop offset="100%" stopColor="#0f5a28"/>
+          <stop offset="100%" stopColor="#156b30"/>
         </linearGradient>
       </defs>
-      <path d="M6 4 L6 96 L24 96 L24 58 C24 58 66 60 68 36 C70 14 46 4 24 4 Z" fill="url(#tg2)"/>
-      <path d="M24 4 C44 4 64 12 64 36 C64 54 46 58 24 58 Z" fill="url(#tg1)"/>
-      <polygon points="30,18 58,36 30,54" fill="white"/>
+      {/* Vertical stem of P */}
+      <path d="M20 10 L20 90 L38 90 L38 62 Q55 68 65 58 Q82 48 82 35 Q82 15 62 10 Z" fill="url(#pg2)"/>
+      {/* Rounded top-right of P (lighter) */}
+      <path d="M38 10 Q80 10 80 35 Q80 55 50 60 L38 58 Z" fill="url(#pg1)" opacity="0.9"/>
+      {/* Play triangle cutout (white) */}
+      <path d="M44 28 L62 38 L44 48 Z" fill="white"/>
+      {/* Dark fold shadow on stem */}
+      <path d="M20 10 L38 10 L38 90 L20 90 Z" fill="#156b30" opacity="0.3"/>
     </svg>
   );
 }
 
-
-export function Topbar({ breadcrumbs = [], onHamburger }) {
+export function Topbar({ breadcrumbs = [] }) {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
 
@@ -44,9 +49,6 @@ export function Topbar({ breadcrumbs = [], onHamburger }) {
 
   return (
     <header className="topbar">
-      {onHamburger && (
-        <button className="hamburger-btn" onClick={onHamburger} style={{ marginLeft: 8 }}>☰</button>
-      )}
       <div className="topbar-logo">
         <PreviuLogo size={36} />
         <div>
@@ -72,8 +74,9 @@ export function Topbar({ breadcrumbs = [], onHamburger }) {
 
       <div className="topbar-actions">
         <button className="topbar-icon-btn" title="Notifications">🔔</button>
+        <button className="topbar-icon-btn" title="Help">❓</button>
         <div
-          className="topbar-avatar topbar-avatar-desktop"
+          className="topbar-avatar"
           title={`${user?.name} · ${user?.role || 'Navigator'}`}
           onClick={logout}
           style={{ cursor: 'pointer' }}
@@ -85,101 +88,41 @@ export function Topbar({ breadcrumbs = [], onHamburger }) {
   );
 }
 
-export function Sidebar({ isOpen, onClose }) {
-  const { user, logout } = useAuth();
-  const navigate = useNavigate();
+export function Sidebar() {
+  const { user } = useAuth();
   const isAdmin = user?.role === 'ADMIN';
   let lastSection = null;
 
-  const initials = user?.name?.split(' ').map(n => n[0]).join('').toUpperCase().slice(0, 2) || 'NA';
-
-  const ROLE_LABELS = {
-    ADMIN:            'Admin',
-    HEALTH_NAVIGATOR: 'Health Navigator',
-    DOCTOR:           'Doctor',
-    SUPPORT_STAFF:    'Support Staff',
-  };
-
   return (
-    <aside className={`sidebar${isOpen ? ' open' : ''}`} style={{ display: 'flex', flexDirection: 'column' }}>
-      <div style={{ flex: 1 }}>
-        {NAV.filter(item => !item.adminOnly || isAdmin).map((item) => {
-          const showSection = item.section && item.section !== lastSection;
-          if (item.section) lastSection = item.section;
+    <aside className="sidebar">
+      {NAV.filter(item => !item.adminOnly || isAdmin).map((item) => {
+        const showSection = item.section && item.section !== lastSection;
+        if (item.section) lastSection = item.section;
 
-          return (
-            <React.Fragment key={item.to}>
-              {showSection && (
-                <div className="sidebar-section">{item.section}</div>
-              )}
-              <NavLink
-                to={item.to}
-                className={({ isActive }) => `nav-item${isActive ? ' active' : ''}`}
-              >
-                <span className="nav-icon">{item.icon}</span>
-                {item.label}
-              </NavLink>
-            </React.Fragment>
-          );
-        })}
-      </div>
-      <div style={{ borderTop: '1px solid rgba(255,255,255,0.08)', padding: '12px 0' }}>
-        <div
-          onClick={() => navigate('/profile')}
-          style={{
-            display: 'flex', alignItems: 'center', gap: 10,
-            padding: '10px 16px', cursor: 'pointer',
-            transition: 'background 0.15s', borderRadius: 0,
-          }}
-          onMouseEnter={e => e.currentTarget.style.background = 'rgba(255,255,255,0.05)'}
-          onMouseLeave={e => e.currentTarget.style.background = 'transparent'}
-        >
-          <div style={{
-            width: 34, height: 34, borderRadius: '50%', flexShrink: 0,
-            background: 'linear-gradient(135deg, var(--brand-accent), #8a6020)',
-            display: 'flex', alignItems: 'center', justifyContent: 'center',
-            fontSize: 13, fontWeight: 700, color: '#fff',
-          }}>{initials}</div>
-          <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ fontSize: 13, fontWeight: 600, color: '#fff',
-              overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-              {user?.name || 'Navigator'}
-            </div>
-            <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.4)', marginTop: 1 }}>
-              {ROLE_LABELS[user?.role] || user?.role}
-            </div>
-          </div>
-          <span style={{ fontSize: 12, color: 'rgba(255,255,255,0.3)' }}>›</span>
-        </div>
-        <div
-          onClick={logout}
-          style={{
-            display: 'flex', alignItems: 'center', gap: 10,
-            padding: '9px 16px', cursor: 'pointer',
-            color: 'rgba(255,255,255,0.45)', fontSize: 13,
-            transition: 'all 0.15s',
-          }}
-          onMouseEnter={e => { e.currentTarget.style.background = 'rgba(192,57,43,0.15)'; e.currentTarget.style.color = '#e74c3c'; }}
-          onMouseLeave={e => { e.currentTarget.style.background = 'transparent'; e.currentTarget.style.color = 'rgba(255,255,255,0.45)'; }}
-        >
-          <span style={{ fontSize: 16, width: 20, textAlign: 'center' }}>🚪</span>
-          Sign Out
-        </div>
-      </div>
+        return (
+          <React.Fragment key={item.to}>
+            {showSection && (
+              <div className="sidebar-section">{item.section}</div>
+            )}
+            <NavLink
+              to={item.to}
+              className={({ isActive }) => `nav-item${isActive ? ' active' : ''}`}
+            >
+              <span className="nav-icon">{item.icon}</span>
+              {item.label}
+            </NavLink>
+          </React.Fragment>
+        );
+      })}
     </aside>
   );
 }
 
 export function AppShell({ children, breadcrumbs }) {
-  const [sidebarOpen, setSidebarOpen] = useState(false);
-
   return (
     <div className="app-shell">
-      <Topbar breadcrumbs={breadcrumbs} onHamburger={() => setSidebarOpen(o => !o)} />
-      <Sidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
-      {sidebarOpen && (
-        <div className="sidebar-overlay" onClick={() => setSidebarOpen(false)} />
-      )}
+      <Topbar breadcrumbs={breadcrumbs} />
+      <Sidebar />
       <main className="main-content">
         {children}
       </main>

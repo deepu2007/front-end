@@ -2,8 +2,9 @@ import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { AppShell } from '../components/Layout';
 import { patientAPI, appointmentAPI, addressAPI, recordAPI } from '../services/api';
+import LabTriageTab from '../components/labtriage/LabTriageTab';
 
-const TABS = ['Overview', 'Appointments', 'Health Records', 'Addresses', 'Notes'];
+const TABS = ['Overview', 'Appointments', 'Health Records', 'Addresses', 'Notes', 'Lab Triage'];
 
 const DOC_ICONS = {
   'Lab Results': '🧪',
@@ -109,7 +110,7 @@ export default function PatientDetailPage() {
         {TABS.map(t => (
           <button key={t} className={`tab-btn ${activeTab === t ? 'active' : ''}`}
             onClick={() => setActiveTab(t)}>
-            {t}
+            {t === 'Lab Triage' ? '🔬 Lab Triage' : t}
           </button>
         ))}
       </div>
@@ -160,18 +161,11 @@ export default function PatientDetailPage() {
           </div>
 
           <div className="card fade-in-up delay-2">
-            <div className="card-title"><span className="card-title-icon">🕓</span>Recent Activity</div>
-            <div className="timeline">
-              {records.slice(0, 4).map((r, i) => (
-                <div className="tl-item" key={r.id || i}>
-                  <div className="tl-dot" />
-                  <div className="tl-date">{r.createdAt ? new Date(r.createdAt).toLocaleDateString('en-IN', { day:'2-digit', month:'short', year:'numeric' }) : '—'}</div>
-                  <div className="tl-title">{r.recordType || 'Document'} Uploaded</div>
-                  <div className="tl-desc">{r.fileName || r.name || 'Health record added'}</div>
-                </div>
-              ))}
-              {records.length === 0 && <div style={{ color: 'var(--text-muted)', fontSize: 13 }}>No recent activity</div>}
-            </div>
+            <div className="card-title"><span className="card-title-icon">📈</span>Quick Stats</div>
+            <InfoRow label="Total Appts"    value={appointments.length || '0'} />
+            <InfoRow label="Upcoming"       value={upcoming.length || '0'} />
+            <InfoRow label="Completed"      value={past.filter(a => a.status?.toUpperCase() === 'COMPLETED').length || '0'} />
+            <InfoRow label="Addresses"      value={addresses.length || '0'} />
           </div>
         </div>
       )}
@@ -180,14 +174,14 @@ export default function PatientDetailPage() {
       {activeTab === 'Appointments' && (
         <div className="fade-in-up">
           <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 18 }}>
-            <button className="btn btn-primary" onClick={() => navigate(`/appointments/new?patientId=${id}`)}>
-              + Book New Appointment
+            <button className="btn btn-accent" onClick={() => navigate(`/appointments/new?patientId=${id}`)}>
+              + Book Appointment
             </button>
           </div>
-          <div className="stats-row" style={{ gridTemplateColumns: 'repeat(4,1fr)', marginBottom: 20 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 14, marginBottom: 20 }}>
             <div className="stat-card"><div className="stat-label">Total</div><div className="stat-value" style={{ fontSize: 24 }}>{appointments.length}</div></div>
-            <div className="stat-card"><div className="stat-label">Upcoming</div><div className="stat-value" style={{ fontSize: 24, color: 'var(--brand-blue)' }}>{upcoming.length}</div></div>
-            <div className="stat-card"><div className="stat-label">Completed</div><div className="stat-value" style={{ fontSize: 24, color: 'var(--green)' }}>{appointments.filter(a => a.status?.toUpperCase() === 'COMPLETED').length}</div></div>
+            <div className="stat-card"><div className="stat-label">Upcoming</div><div className="stat-value" style={{ fontSize: 24, color: 'var(--brand-accent)' }}>{upcoming.length}</div></div>
+            <div className="stat-card"><div className="stat-label">Completed</div><div className="stat-value" style={{ fontSize: 24, color: 'var(--brand-green)' }}>{past.filter(a => a.status?.toUpperCase() === 'COMPLETED').length}</div></div>
             <div className="stat-card"><div className="stat-label">Cancelled</div><div className="stat-value" style={{ fontSize: 24, color: 'var(--red)' }}>{appointments.filter(a => ['CANCELLED','NO_SHOW'].includes(a.status?.toUpperCase())).length}</div></div>
           </div>
           <div className="table-wrap">
@@ -330,6 +324,14 @@ export default function PatientDetailPage() {
           </div>
         </div>
       )}
+
+      {/* ── LAB TRIAGE ── */}
+      {activeTab === 'Lab Triage' && (
+        <div className="card fade-in-up">
+          <LabTriageTab patient={patient} />
+        </div>
+      )}
+
     </AppShell>
   );
 }
