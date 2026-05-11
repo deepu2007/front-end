@@ -475,7 +475,7 @@ export default function LabTriageEngine({ patient }) {
               {/* ── Random Forest card ── */}
               <ModelCard
                 title="Random Forest"
-                subtitle="Ensemble ML · 50 Trees · Cleveland Dataset"
+                subtitle={`Ensemble ML · ${rfResult.treesUsed}/${rfResult.totalTrees} Trees Used · Cleveland Dataset`}
                 accent="#b8843a"
                 badge={<RiskBadge level={rfResult.riskLevel} />}
               >
@@ -494,6 +494,20 @@ export default function LabTriageEngine({ patient }) {
                   </div>
                 </div>
 
+                {/* Missing markers — shown if key markers absent */}
+                {rfResult.missingKeys?.length > 0 && (
+                  <div style={{ display: 'flex', gap: 8, padding: '9px 13px', background: '#fff8ec', border: '1px solid #f0d890', borderRadius: 8, marginBottom: 12, fontSize: 12.5, color: '#7a5a10', alignItems: 'flex-start' }}>
+                    <span style={{ flexShrink: 0 }}>⚠</span>
+                    <div>
+                      <strong>Not tested — excluded from RF score:</strong>
+                      <span style={{ marginLeft: 5 }}>{rfResult.missingKeys.map(k => FEATURE_IMPORTANCE.find(fi => fi.key === k)?.feature ?? k).join(', ')}</span>
+                      <div style={{ marginTop: 3, color: '#92600a' }}>
+                        Only {rfResult.treesUsed} of {rfResult.totalTrees} trees could run. Score reflects available markers only.
+                      </div>
+                    </div>
+                  </div>
+                )}
+
                 <MarkersTable markers={rfResult.featureFlags} showContribution={true} />
 
                 <div style={{ marginTop: 4 }}>
@@ -503,10 +517,10 @@ export default function LabTriageEngine({ patient }) {
                     </div>
                     <div style={{ fontSize: 13, color: 'var(--brand-dark, #0d1e35)', lineHeight: 1.55 }}>
                       {rfResult.riskLevel === 'high'
-                        ? 'Multiple markers significantly exceed safe thresholds. The ensemble of 50 decision trees strongly predicts elevated cardiac risk.'
+                        ? 'Multiple markers significantly exceed safe thresholds. The available trees strongly predict elevated cardiac risk.'
                         : rfResult.riskLevel === 'moderate'
-                        ? 'Some markers fall outside optimal ranges. The RF model detects a pattern consistent with moderate cardiovascular risk.'
-                        : 'Markers are largely within reference ranges. The model finds no strong signal for significant cardiac risk at this time.'}
+                        ? `Some markers fall outside optimal ranges. Based on ${rfResult.treesUsed} applicable trees, the RF model detects moderate cardiovascular risk.`
+                        : `Based on ${rfResult.treesUsed} applicable trees using markers present in this report, no strong acute cardiac risk signal detected.${rfResult.missingKeys?.length > 0 ? ' Adding missing markers could change this assessment.' : ''}`}
                     </div>
                   </div>
 
