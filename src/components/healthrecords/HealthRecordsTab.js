@@ -1,0 +1,527 @@
+// src/components/healthrecords/HealthRecordsTab.js
+// Drop into: src/components/healthrecords/HealthRecordsTab.js
+// Used as the Health Records tab inside PatientDetailPage.
+// Props: patient — the full patient object from PatientDetailPage state
+
+import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { healthRecordAPI } from '../../services/api';
+import '../labtriage/labtriage.css';  // reuses existing lt-* styles
+
+// ── Constants ─────────────────────────────────────────────────────────────────
+
+const RECORD_TYPES = [
+  { value: 'BLOOD_TEST',        label: 'Blood Test',        icon: '🩸' },
+  { value: 'XRAY',              label: 'X-Ray',             icon: '🫁' },
+  { value: 'MRI',               label: 'MRI',               icon: '🧲' },
+  { value: 'CT_SCAN',           label: 'CT Scan',           icon: '🖥️' },
+  { value: 'ECG',               label: 'ECG',               icon: '💓' },
+  { value: 'PRESCRIPTION',      label: 'Prescription',      icon: '💊' },
+  { value: 'DISCHARGE_SUMMARY', label: 'Discharge',         icon: '📋' },
+  { value: 'VACCINATION',       label: 'Vaccination',       icon: '💉' },
+  { value: 'OTHER',             label: 'Other',             icon: '📄' },
+];
+
+const STATUS_CONFIG = {
+  UPLOADED:             { label: 'Uploaded',      color: '#7a6e62', bg: '#f5f0ea' },
+  EXTRACTING:           { label: 'Extracting…',   color: '#92600a', bg: '#fef8ec' },
+  EXTRACTED:            { label: 'Ready',         color: '#1a6b3a', bg: '#e8f7ef' },
+  TRIAGED:              { label: 'Triaged',       color: '#1a3a8a', bg: '#eef2ff' },
+  NEEDS_MANUAL_REVIEW:  { label: 'Needs Review',  color: '#b22020', bg: '#fef0f0' },
+  FAILED:               { label: 'Failed',        color: '#b22020', bg: '#fef0f0' },
+};
+
+const RISK_CONFIG = {
+  LOW:      { label: 'Low Risk',  color: '#1a6b3a', bg: '#e8f7ef', border: '#a8dfc0' },
+  MODERATE: { label: 'Moderate',  color: '#92600a', bg: '#fef8ec', border: '#f0d090' },
+  HIGH:     { label: 'High Risk', color: '#b22020', bg: '#fef0f0', border: '#f0b0b0' },
+  UNKNOWN:  { label: 'Unknown',   color: '#7a6e62', bg: '#f5f0ea', border: '#ddd5c8' },
+};
+
+const MAX_FILE_SIZE_MB = 50;
+
+// ── Helpers ───────────────────────────────────────────────────────────────────
+
+const formatFileSize = (bytes) => {
+  if (!bytes) return '';
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+};
+
+const formatDate = (dateStr) => {
+  if (!dateStr) return '—';
+  return new Date(dateStr).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+};
+
+const getTypeConfig = (recordType) =>
+  RECORD_TYPES.find(t => t.value === recordType) || RECORD_TYPES[RECORD_TYPES.length - 1];
+
+// ── Sub-components ────────────────────────────────────────────────────────────
+
+function StatusChip({ status }) {
+  const cfg = STATUS_CONFIG[status] || STATUS_CONFIG.UPLOADED;
+  return (
+    <span style={{
+      display: 'inline-flex', alignItems: 'center', padding: '2px 10px',
+      borderRadius: 100, fontSize: 11, fontWeight: 700,
+      fontFamily: "'DM Sans', sans-serif",
+      color: cfg.color, background: cfg.bg,
+    }}>
+      {cfg.label}
+    </span>
+  );
+}
+
+function RiskBadge({ triage }) {
+  if (!triage) return null;
+  const cfg = RISK_CONFIG[triage.consensusRiskLevel] || RISK_CONFIG.UNKNOWN;
+  return (
+    <span style={{
+      display: 'inline-flex', alignItems: 'center', gap: 5,
+      padding: '2px 10px', borderRadius: 100,
+      fontSize: 11, fontWeight: 700, fontFamily: "'DM Sans', sans-serif",
+      color: cfg.color, background: cfg.bg, border: `1px solid ${cfg.border}`,
+    }}>
+      {triage.hasAcuteAlert ? '🚨' : '🫀'} {cfg.label}
+    </span>
+  );
+}
+
+function AcuteAlertBanner({ records }) {
+  const alerts = records.filter(r => r.latestTriage?.hasAcuteAlert);
+  if (!alerts.length) return null;
+  return (
+    <div style={{
+      background: '#fef0f0', border: '1px solid #f0b0b0',
+      borderRadius: 10, padding: '12px 16px', marginBottom: 20,
+      display: 'flex', alignItems: 'flex-start', gap: 12,
+    }}>
+      <span style={{ fontSize: 20, flexShrink: 0 }}>🚨</span>
+      <div>
+        <div style={{ fontWeight: 700, color: '#b22020', fontSize: 13, marginBottom: 4 }}>
+          Acute Alert — Immediate Review Required
+        </div>
+        {alerts.map(r => (
+          <div key={r.id} style={{ fontSize: 12.5, color: '#7a2020', marginTop: 2 }}>
+            <strong>{getTypeConfig(r.recordType).label}</strong> ({formatDate(r.drawDate)}):&nbsp;
+            {r.latestTriage.acuteAlertDetail}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+// ── Upload Modal ──────────────────────────────────────────────────────────────
+
+function UploadModal({ patientId, onClose, onUploaded }) {
+  const [file, setFile] = useState(null);
+  const [recordType, setRecordType] = useState('BLOOD_TEST');
+  const [drawDate, setDrawDate] = useState('');
+  const [labName, setLabName] = useState('');
+  const [notes, setNotes] = useState('');
+  const [dragOver, setDragOver] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const [error, setError] = useState('');
+  const fileInputRef = useRef();
+
+  const handleFile = (f) => {
+    if (!f) return;
+    if (f.size > MAX_FILE_SIZE_MB * 1024 * 1024) {
+      setError(`File too large — max ${MAX_FILE_SIZE_MB}MB`);
+      return;
+    }
+    setFile(f);
+    setError('');
+  };
+
+  const handleSubmit = async () => {
+    if (!file)     { setError('Please select a file'); return; }
+    if (!drawDate) { setError('Please enter the test / visit date'); return; }
+    setUploading(true);
+    setError('');
+    try {
+      const res = await healthRecordAPI.upload(patientId, file, {
+        recordType,
+        drawDate,
+        labName: labName || undefined,
+        notes: notes || undefined,
+      });
+      onUploaded(res.data);
+      onClose();
+    } catch (e) {
+      setError(e.response?.data?.message || 'Upload failed — please try again');
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  return (
+    <div style={{
+      position: 'fixed', inset: 0, background: 'rgba(13,30,53,0.5)',
+      display: 'flex', alignItems: 'center', justifyContent: 'center',
+      zIndex: 1000, padding: 20,
+    }}>
+      <div style={{
+        background: '#fff', borderRadius: 14, padding: 28,
+        width: '100%', maxWidth: 520,
+        boxShadow: '0 20px 60px rgba(13,30,53,0.25)',
+        maxHeight: '90vh', overflowY: 'auto',
+      }}>
+        {/* Header */}
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 20 }}>
+          <div>
+            <div style={{ fontSize: 10, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '1.2px', color: 'var(--brand-accent)', marginBottom: 2 }}>
+              UPLOAD DOCUMENT
+            </div>
+            <div style={{ fontFamily: "'Playfair Display', serif", fontSize: 18, color: 'var(--brand-dark)' }}>
+              Add Health Record
+            </div>
+          </div>
+          <button onClick={onClose} style={{ background: 'none', border: 'none', fontSize: 20, cursor: 'pointer', color: '#7a6e62' }}>✕</button>
+        </div>
+
+        {/* Drop zone */}
+        <div
+          className={`lt-upload-zone${dragOver ? ' dragover' : ''}`}
+          style={{ marginBottom: 16 }}
+          onDragOver={e => { e.preventDefault(); setDragOver(true); }}
+          onDragLeave={() => setDragOver(false)}
+          onDrop={e => { e.preventDefault(); setDragOver(false); handleFile(e.dataTransfer.files[0]); }}
+          onClick={() => fileInputRef.current?.click()}
+        >
+          <div className="lt-upload-icon">📎</div>
+          {file ? (
+            <div>
+              <div style={{ fontWeight: 600, color: 'var(--brand-dark)', fontSize: 13 }}>{file.name}</div>
+              <div style={{ fontSize: 12, color: '#7a6e62', marginTop: 2 }}>{formatFileSize(file.size)}</div>
+            </div>
+          ) : (
+            <div className="lt-upload-text">
+              <strong>Click to select</strong> or drag & drop<br />
+              <span style={{ fontSize: 12 }}>PDF, JPG, PNG — up to {MAX_FILE_SIZE_MB}MB</span>
+            </div>
+          )}
+        </div>
+        <input ref={fileInputRef} type="file" accept=".pdf,.jpg,.jpeg,.png,.txt"
+          style={{ display: 'none' }} onChange={e => handleFile(e.target.files[0])} />
+
+        {/* Record type grid */}
+        <div style={{ marginBottom: 14 }}>
+          <label className="lt-field-label">Document Type</label>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 6, marginTop: 6 }}>
+            {RECORD_TYPES.map(t => (
+              <button key={t.value} onClick={() => setRecordType(t.value)} style={{
+                padding: '7px 4px', border: `1px solid ${recordType === t.value ? 'var(--brand-dark)' : '#ddd5c8'}`,
+                borderRadius: 7,
+                background: recordType === t.value ? 'var(--brand-dark)' : '#faf8f5',
+                color: recordType === t.value ? '#fff' : '#5a5248',
+                fontSize: 11.5, fontWeight: recordType === t.value ? 700 : 500,
+                cursor: 'pointer', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2,
+              }}>
+                <span>{t.icon}</span><span>{t.label}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Date + Lab */}
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, marginBottom: 14 }}>
+          <div>
+            <label className="lt-field-label">Test / Visit Date *</label>
+            <input type="date" className="lt-field-input" value={drawDate}
+              onChange={e => setDrawDate(e.target.value)}
+              max={new Date().toISOString().split('T')[0]} />
+          </div>
+          <div>
+            <label className="lt-field-label">Lab / Hospital</label>
+            <input type="text" className="lt-field-input" placeholder="e.g. Metropolis Labs"
+              value={labName} onChange={e => setLabName(e.target.value)} />
+          </div>
+        </div>
+
+        {/* Notes */}
+        <div style={{ marginBottom: 16 }}>
+          <label className="lt-field-label">Notes (optional)</label>
+          <textarea className="lt-textarea" style={{ minHeight: 60 }}
+            placeholder="Any context the navigator should know..."
+            value={notes} onChange={e => setNotes(e.target.value)} />
+        </div>
+
+        {error && (
+          <div style={{ color: '#b22020', fontSize: 13, marginBottom: 12, padding: '8px 12px', background: '#fef0f0', borderRadius: 7 }}>
+            ⚠ {error}
+          </div>
+        )}
+
+        <div style={{ display: 'flex', gap: 10 }}>
+          <button onClick={onClose} style={{
+            flex: 1, padding: 11, background: '#f5f0ea', border: 'none',
+            borderRadius: 8, cursor: 'pointer', fontSize: 13, fontWeight: 600, color: '#5a5248',
+          }}>Cancel</button>
+          <button onClick={handleSubmit} disabled={uploading} style={{
+            flex: 2, padding: 11, background: 'var(--brand-dark)', border: 'none',
+            borderRadius: 8, cursor: uploading ? 'not-allowed' : 'pointer',
+            fontSize: 13, fontWeight: 700, color: '#fff', opacity: uploading ? 0.7 : 1,
+          }}>
+            {uploading ? '⏳ Uploading…' : '⬆ Upload Document'}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ── Record Row ────────────────────────────────────────────────────────────────
+
+function RecordRow({ record, onDownload, onDelete }) {
+  const [downloading, setDownloading] = useState(false);
+  const typeConfig = getTypeConfig(record.recordType);
+
+  const handleDownload = async () => {
+    setDownloading(true);
+    try { await onDownload(record); } finally { setDownloading(false); }
+  };
+
+  return (
+    <div style={{
+      display: 'flex', alignItems: 'center', gap: 14,
+      padding: '14px 16px', borderBottom: '1px solid #f5f0ea',
+      transition: 'background 0.15s',
+    }}
+      onMouseEnter={e => e.currentTarget.style.background = '#faf8f5'}
+      onMouseLeave={e => e.currentTarget.style.background = ''}
+    >
+      {/* Icon */}
+      <div style={{
+        width: 40, height: 40, borderRadius: 10, background: '#f5f0ea',
+        display: 'flex', alignItems: 'center', justifyContent: 'center',
+        fontSize: 18, flexShrink: 0,
+      }}>
+        {typeConfig.icon}
+      </div>
+
+      {/* Info */}
+      <div style={{ flex: 1, minWidth: 0 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 3 }}>
+          <span style={{ fontWeight: 600, fontSize: 13.5, color: 'var(--brand-dark)' }}>
+            {typeConfig.label}
+          </span>
+          <StatusChip status={record.processingStatus} />
+          {record.latestTriage && <RiskBadge triage={record.latestTriage} />}
+          {record.latestTriage?.hasAcuteAlert && (
+            <span style={{ fontSize: 11, color: '#b22020', fontWeight: 700 }}>ACUTE ALERT</span>
+          )}
+        </div>
+        <div style={{ fontSize: 12, color: '#7a6e62', display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+          <span>📅 {formatDate(record.drawDate)}</span>
+          {record.labName && <span>🏥 {record.labName}</span>}
+          {record.fileSizeBytes && <span>📦 {formatFileSize(record.fileSizeBytes)}</span>}
+          {record.uploadedByName && <span>👤 {record.uploadedByName}</span>}
+        </div>
+        {record.notes && (
+          <div style={{ fontSize: 11.5, color: '#9a8e80', marginTop: 3, fontStyle: 'italic' }}>
+            {record.notes}
+          </div>
+        )}
+      </div>
+
+      {/* Actions */}
+      <div style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
+        <button onClick={handleDownload} disabled={downloading} style={{
+          padding: '6px 12px', border: '1px solid #ddd5c8',
+          borderRadius: 7, background: '#fff', cursor: 'pointer',
+          fontSize: 12, fontWeight: 600, color: 'var(--brand-dark)',
+          opacity: downloading ? 0.6 : 1,
+        }}>
+          {downloading ? '⏳' : '⬇ Download'}
+        </button>
+        <button onClick={() => onDelete(record)} style={{
+          padding: '6px 8px', border: '1px solid #f0b0b0',
+          borderRadius: 7, background: '#fff', cursor: 'pointer',
+          fontSize: 12, color: '#b22020',
+        }}>🗑</button>
+      </div>
+    </div>
+  );
+}
+
+// ── Main Component ────────────────────────────────────────────────────────────
+
+export default function HealthRecordsTab({ patient }) {
+  const [records, setRecords] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [showUpload, setShowUpload] = useState(false);
+  const [filterType, setFilterType] = useState('ALL');
+  const [error, setError] = useState('');
+
+  const patientId = patient?.id;
+
+  const loadRecords = useCallback(async () => {
+    if (!patientId) return;
+    try {
+      const res = await healthRecordAPI.list(patientId);
+      setRecords(res.data);
+    } catch {
+      setError('Failed to load health records');
+    } finally {
+      setLoading(false);
+    }
+  }, [patientId]);
+
+  useEffect(() => { loadRecords(); }, [loadRecords]);
+
+  const handleUploaded = (newRecord) => setRecords(prev => [newRecord, ...prev]);
+
+  const handleDownload = async (record) => {
+    const res = await healthRecordAPI.getDownloadUrl(patientId, record.id);
+    window.open(res.data.downloadUrl, '_blank', 'noopener');
+  };
+
+  const handleDelete = async (record) => {
+    if (!window.confirm(`Delete "${record.fileName}"? This cannot be undone.`)) return;
+    try {
+      await healthRecordAPI.delete(patientId, record.id);
+      setRecords(prev => prev.filter(r => r.id !== record.id));
+    } catch {
+      setError('Failed to delete record');
+    }
+  };
+
+  const filteredRecords = filterType === 'ALL'
+    ? records
+    : records.filter(r => r.recordType === filterType);
+
+  // Group by draw date for timeline display
+  const grouped = filteredRecords.reduce((acc, r) => {
+    const key = r.drawDate || 'No date';
+    if (!acc[key]) acc[key] = [];
+    acc[key].push(r);
+    return acc;
+  }, {});
+
+  const sortedDates = Object.keys(grouped).sort((a, b) => {
+    if (a === 'No date') return 1;
+    if (b === 'No date') return -1;
+    return new Date(b) - new Date(a);
+  });
+
+  if (loading) {
+    return (
+      <div className="lt-loading" style={{ padding: 40 }}>
+        <div className="lt-loading-dots"><div className="lt-dot"/><div className="lt-dot"/><div className="lt-dot"/></div>
+        <div className="lt-loading-text">Loading health records…</div>
+      </div>
+    );
+  }
+
+  return (
+    <div>
+      {showUpload && (
+        <UploadModal patientId={patientId} onClose={() => setShowUpload(false)} onUploaded={handleUploaded} />
+      )}
+
+      {/* Header */}
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16, flexWrap: 'wrap', gap: 10 }}>
+        <div>
+          <div style={{ fontSize: 10, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '1.2px', color: 'var(--brand-accent)', marginBottom: 1 }}>
+            CLINICAL DOCUMENTS
+          </div>
+          <div style={{ fontFamily: "'Playfair Display', serif", fontSize: 18, color: 'var(--brand-dark)' }}>
+            Health Records
+          </div>
+        </div>
+        <button onClick={() => setShowUpload(true)} style={{
+          padding: '9px 18px', background: 'var(--brand-dark)', color: '#fff',
+          border: 'none', borderRadius: 8, cursor: 'pointer',
+          fontSize: 13, fontWeight: 700, fontFamily: "'DM Sans', sans-serif",
+          display: 'flex', alignItems: 'center', gap: 6,
+        }}>
+          + Upload Document
+        </button>
+      </div>
+
+      {/* Acute alert banner */}
+      <AcuteAlertBanner records={records} />
+
+      {error && (
+        <div style={{ color: '#b22020', fontSize: 13, marginBottom: 12, padding: '8px 12px', background: '#fef0f0', borderRadius: 7 }}>
+          ⚠ {error}
+        </div>
+      )}
+
+      {/* Filter tabs — only show types present in this patient's records */}
+      {records.length > 0 && (
+        <div className="lt-mode-tabs" style={{ marginBottom: 16, flexWrap: 'wrap' }}>
+          <button className={`lt-mode-tab${filterType === 'ALL' ? ' active' : ''}`} onClick={() => setFilterType('ALL')}>
+            All ({records.length})
+          </button>
+          {RECORD_TYPES.filter(t => records.some(r => r.recordType === t.value)).map(t => (
+            <button key={t.value}
+              className={`lt-mode-tab${filterType === t.value ? ' active' : ''}`}
+              onClick={() => setFilterType(t.value)}
+            >
+              {t.icon} {t.label} ({records.filter(r => r.recordType === t.value).length})
+            </button>
+          ))}
+        </div>
+      )}
+
+      {/* Empty state */}
+      {records.length === 0 && (
+        <div className="lt-result-empty" style={{ padding: 48 }}>
+          <div className="lt-result-empty-icon">📋</div>
+          <div className="lt-result-empty-text">
+            No health records yet.<br />
+            <strong>Upload the first document</strong> — blood tests, X-rays, prescriptions, or any clinical file.
+          </div>
+          <button onClick={() => setShowUpload(true)} style={{
+            marginTop: 14, padding: '9px 20px',
+            background: 'var(--brand-dark)', color: '#fff',
+            border: 'none', borderRadius: 8, cursor: 'pointer',
+            fontSize: 13, fontWeight: 700,
+          }}>
+            + Upload First Document
+          </button>
+        </div>
+      )}
+
+      {/* Timeline grouped by draw date */}
+      {sortedDates.map(date => (
+        <div key={date} style={{ marginBottom: 20 }}>
+          <div style={{
+            fontSize: 11, fontWeight: 700, textTransform: 'uppercase',
+            letterSpacing: '1px', color: '#9a8e80',
+            fontFamily: "'DM Sans', sans-serif",
+            padding: '4px 0 8px',
+            borderBottom: '2px solid #f0ece4',
+            display: 'flex', alignItems: 'center', gap: 8,
+          }}>
+            <span>📅</span>
+            {date === 'No date' ? 'Date unknown' : formatDate(date)}
+          </div>
+          <div style={{ background: '#fff', border: '1px solid #ede7dc', borderRadius: 10, overflow: 'hidden' }}>
+            {grouped[date].map(record => (
+              <RecordRow key={record.id} record={record} onDownload={handleDownload} onDelete={handleDelete} />
+            ))}
+          </div>
+        </div>
+      ))}
+
+      {/* Footer stats */}
+      {records.length > 0 && (
+        <div style={{ fontSize: 12, color: '#b8a898', borderTop: '1px solid #f0ece4', paddingTop: 12, marginTop: 8 }}>
+          {records.length} document{records.length !== 1 ? 's' : ''}
+          {records.filter(r => r.processingStatus === 'TRIAGED').length > 0 && (
+            <> · {records.filter(r => r.processingStatus === 'TRIAGED').length} triaged</>
+          )}
+          {records.filter(r => r.processingStatus === 'NEEDS_MANUAL_REVIEW').length > 0 && (
+            <> · <span style={{ color: '#b22020', fontWeight: 600 }}>
+              {records.filter(r => r.processingStatus === 'NEEDS_MANUAL_REVIEW').length} need review
+            </span></>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
