@@ -3,6 +3,7 @@ import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { AppShell } from '../components/Layout';
 import { patientAPI, appointmentAPI, addressAPI, recordAPI } from '../services/api';
 import LabTriageTab from '../components/labtriage/LabTriageTab';
+import HealthRecordsTab from '../components/healthrecords/HealthRecordsTab';
 
 const TABS = ['Overview', 'Appointments', 'Health Records', 'Addresses', 'Notes', 'Lab Triage'];
 
@@ -233,31 +234,7 @@ export default function PatientDetailPage() {
       {/* ── HEALTH RECORDS ── */}
       {activeTab === 'Health Records' && (
         <div className="fade-in-up">
-          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginBottom: 18 }}>
-            <button className="btn btn-ghost">⬆ Upload Document</button>
-            <button className="btn btn-primary">+ Add Record</button>
-          </div>
-          <div className="card">
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
-              <div className="card-title" style={{ marginBottom: 0 }}>Documents ({records.length})</div>
-            </div>
-            {records.length === 0
-              ? <div className="empty-state"><div className="empty-icon">📋</div><div className="empty-title">No records yet</div><div className="empty-desc">Upload documents to keep health records organised</div></div>
-              : records.map((r, i) => (
-                <div className="doc-row" key={r.id || i}>
-                  <div className="doc-icon">{DOC_ICONS[r.recordType] || '📄'}</div>
-                  <div>
-                    <div className="doc-name">{r.fileName || r.name || 'Health Record'}</div>
-                    <div className="doc-meta">{r.recordType} · {r.doctorName || r.uploadedBy || '—'} · {r.createdAt ? new Date(r.createdAt).toLocaleDateString('en-IN') : '—'}</div>
-                  </div>
-                  <div className="doc-actions">
-                    <button className="btn btn-ghost btn-sm">👁 View</button>
-                    <button className="btn btn-ghost btn-sm">⬇</button>
-                  </div>
-                </div>
-              ))
-            }
-          </div>
+          <HealthRecordsTab patient={patient} />
         </div>
       )}
 
