@@ -1,6 +1,7 @@
 // src/components/healthrecords/HealthRecordsTab.js
 
 import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { createPortal } from 'react-dom';
 import { healthRecordAPI } from '../../services/api';
 import '../labtriage/labtriage.css';
 
@@ -122,10 +123,20 @@ function UploadModal({ patientId, onClose, onUploaded }) {
   const [error, setError] = useState('');
   const fileInputRef = useRef();
 
-  // FIX: Prevent body scroll when modal is open
+  // Lock body scroll when modal open — iOS Safari needs both overflow AND position
   useEffect(() => {
+    const scrollY = window.scrollY;
     document.body.style.overflow = 'hidden';
-    return () => { document.body.style.overflow = ''; };
+    document.body.style.position = 'fixed';
+    document.body.style.top = `-${scrollY}px`;
+    document.body.style.width = '100%';
+    return () => {
+      document.body.style.overflow = '';
+      document.body.style.position = '';
+      document.body.style.top = '';
+      document.body.style.width = '';
+      window.scrollTo(0, scrollY);
+    };
   }, []);
 
   // FIX: Close on backdrop click
@@ -164,38 +175,45 @@ function UploadModal({ patientId, onClose, onUploaded }) {
     }
   };
 
-  return (
-    // Single-div approach: fixed overlay IS the scroll container.
-    // Modal card is inline-block centred with margin:auto.
-    // No nested flex/overflow — works on all browsers and mobile WebKit.
+  const modalContent = (
+    // Overlay: fixed, covers viewport, centres card with flex.
+    // Does NOT scroll — the card inner body scrolls instead.
+    // This is the only pattern that works reliably on iOS Safari + Android Chrome.
     <div
       onClick={handleBackdropClick}
       style={{
-        position: 'fixed', inset: 0,
+        position: 'fixed',
+        top: 0, left: 0, right: 0, bottom: 0,
         background: 'rgba(13,30,53,0.55)',
-        zIndex: 1000,
-        overflowY: 'scroll',
-        WebkitOverflowScrolling: 'touch',
-        // Padding keeps modal off screen edges; bottom pad ensures button visible
-        padding: '40px 16px 60px',
+        zIndex: 9999,
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        padding: '16px',
         boxSizing: 'border-box',
       }}
     >
       <div
         onClick={e => e.stopPropagation()}
         style={{
-          background: '#fff', borderRadius: 14,
-          width: '100%', maxWidth: 500,
-          margin: '0 auto',
+          background: '#fff',
+          borderRadius: 14,
+          width: '100%',
+          maxWidth: 500,
+          // maxHeight keeps card inside viewport; inner body scrolls
+          maxHeight: 'calc(100vh - 32px)',
+          display: 'flex',
+          flexDirection: 'column',
           boxShadow: '0 20px 60px rgba(13,30,53,0.25)',
+          overflow: 'hidden',
         }}>
 
-        {/* Header */}
+        {/* Header — fixed inside card, never scrolls away */}
         <div style={{
           display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-          padding: '20px 24px 16px',
+          padding: '18px 22px 14px',
           borderBottom: '1px solid #f0ece4',
-          borderRadius: '14px 14px 0 0',
+          flexShrink: 0,
         }}>
           <div>
             <div style={{ fontSize: 10, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '1.2px', color: 'var(--brand-accent)', marginBottom: 2 }}>
@@ -208,8 +226,8 @@ function UploadModal({ patientId, onClose, onUploaded }) {
           <button onClick={onClose} style={{ background: 'none', border: 'none', fontSize: 22, cursor: 'pointer', color: '#7a6e62', lineHeight: 1, padding: 4 }}>✕</button>
         </div>
 
-        {/* Body */}
-        <div style={{ padding: '20px 24px' }}>
+        {/* Body — this part scrolls if content overflows */}
+        <div style={{ padding: '18px 22px', overflowY: 'auto', WebkitOverflowScrolling: 'touch', flex: 1 }}>
 
           {/* Drop zone */}
           <div
@@ -311,6 +329,9 @@ function UploadModal({ patientId, onClose, onUploaded }) {
       </div>
     </div>
   );
+
+  // Portal renders modal into document.body — bypasses any parent overflow/clip
+  return createPortal(modalContent, document.body);
 }
 
 // ── Record Row ────────────────────────────────────────────────────────────────
