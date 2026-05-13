@@ -20,6 +20,8 @@ import SlotPicker          from './pages/SlotPicker';
 import WelcomePage         from './pages/WelcomePage';
 import RegisterPage        from './pages/RegisterPage';
 import LabTriagePage       from './pages/LabTriagePage';
+import LabTestListPage     from './pages/LabTestListPage';
+import LabTestFormPage     from './pages/LabTestFormPage';
 
 function PrivateRoute({ children }) {
   const { user } = useAuth();
@@ -69,6 +71,14 @@ function AppRoutes() {
 
       <Route path="/lab-triage" element={
         <PrivateRoute><LabTriagePage /></PrivateRoute>
+      } />
+
+      <Route path="/lab-tests" element={
+        <PrivateRoute><LabTestListPage /></PrivateRoute>
+      } />
+
+      <Route path="/lab-tests/new" element={
+        <PrivateRoute><LabTestFormPage /></PrivateRoute>
       } />
 
       {/* Placeholders */}
