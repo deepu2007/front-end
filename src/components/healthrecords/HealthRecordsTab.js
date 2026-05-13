@@ -165,26 +165,31 @@ function UploadModal({ patientId, onClose, onUploaded }) {
   };
 
   return (
-    // FIX: Backdrop — alignItems flex-start with paddingTop so modal is scrollable on small screens
+    // Backdrop — full screen overlay, scrollable so modal is never cut off on small screens
     <div
       onClick={handleBackdropClick}
       style={{
-        position: 'fixed', inset: 0, background: 'rgba(13,30,53,0.55)',
-        display: 'flex', alignItems: 'flex-start', justifyContent: 'center',
+        position: 'fixed', inset: 0,
+        background: 'rgba(13,30,53,0.55)',
         zIndex: 1000,
-        // FIX: padding ensures modal never touches screen edges on mobile
-        padding: '16px 12px',
         overflowY: 'auto',
+        WebkitOverflowScrolling: 'touch',
       }}
     >
+      {/* Centering wrapper — padding creates gap around modal on all sides */}
       <div style={{
-        background: '#fff', borderRadius: 14,
-        width: '100%', maxWidth: 500,
-        boxShadow: '0 20px 60px rgba(13,30,53,0.25)',
-        // FIX: No fixed height — modal sizes to content and page scrolls if needed
-        marginTop: 'auto',
-        marginBottom: 'auto',
+        display: 'flex', justifyContent: 'center',
+        padding: '40px 16px 40px',
+        minHeight: '100%', boxSizing: 'border-box',
       }}>
+      <div
+        onClick={e => e.stopPropagation()}
+        style={{
+          background: '#fff', borderRadius: 14,
+          width: '100%', maxWidth: 500,
+          boxShadow: '0 20px 60px rgba(13,30,53,0.25)',
+          alignSelf: 'flex-start',
+        }}>
 
         {/* ── Sticky header ── */}
         <div style={{
@@ -305,6 +310,7 @@ function UploadModal({ patientId, onClose, onUploaded }) {
             </button>
           </div>
         </div>
+      </div>
       </div>
     </div>
   );
