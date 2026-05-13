@@ -165,39 +165,37 @@ function UploadModal({ patientId, onClose, onUploaded }) {
   };
 
   return (
-    // Backdrop — full screen overlay, scrollable so modal is never cut off on small screens
+    // Single-div approach: fixed overlay IS the scroll container.
+    // Modal card is inline-block centred with margin:auto.
+    // No nested flex/overflow — works on all browsers and mobile WebKit.
     <div
       onClick={handleBackdropClick}
       style={{
         position: 'fixed', inset: 0,
         background: 'rgba(13,30,53,0.55)',
         zIndex: 1000,
-        overflowY: 'auto',
+        overflowY: 'scroll',
         WebkitOverflowScrolling: 'touch',
+        // Padding keeps modal off screen edges; bottom pad ensures button visible
+        padding: '40px 16px 60px',
+        boxSizing: 'border-box',
       }}
     >
-      {/* Centering wrapper — padding creates gap around modal on all sides */}
-      <div style={{
-        display: 'flex', justifyContent: 'center',
-        padding: '40px 16px 40px',
-        minHeight: '100%', boxSizing: 'border-box',
-      }}>
       <div
         onClick={e => e.stopPropagation()}
         style={{
           background: '#fff', borderRadius: 14,
           width: '100%', maxWidth: 500,
+          margin: '0 auto',
           boxShadow: '0 20px 60px rgba(13,30,53,0.25)',
-          alignSelf: 'flex-start',
         }}>
 
-        {/* ── Sticky header ── */}
+        {/* Header */}
         <div style={{
           display: 'flex', alignItems: 'center', justifyContent: 'space-between',
           padding: '20px 24px 16px',
           borderBottom: '1px solid #f0ece4',
-          position: 'sticky', top: 0, background: '#fff', borderRadius: '14px 14px 0 0',
-          zIndex: 1,
+          borderRadius: '14px 14px 0 0',
         }}>
           <div>
             <div style={{ fontSize: 10, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '1.2px', color: 'var(--brand-accent)', marginBottom: 2 }}>
@@ -210,7 +208,7 @@ function UploadModal({ patientId, onClose, onUploaded }) {
           <button onClick={onClose} style={{ background: 'none', border: 'none', fontSize: 22, cursor: 'pointer', color: '#7a6e62', lineHeight: 1, padding: 4 }}>✕</button>
         </div>
 
-        {/* ── Scrollable body ── */}
+        {/* Body */}
         <div style={{ padding: '20px 24px' }}>
 
           {/* Drop zone */}
@@ -310,7 +308,6 @@ function UploadModal({ patientId, onClose, onUploaded }) {
             </button>
           </div>
         </div>
-      </div>
       </div>
     </div>
   );
