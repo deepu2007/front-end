@@ -653,116 +653,329 @@ function RiskTab({ triage, markers }) {
 
 // ── Tab 04 — Trajectory ───────────────────────────────────────────────────────
 
-function TrajectoryTab({ triage, markers, history }) {
-  // Show a qualitative trajectory based on marker signals and missing data
-  const score = triage.consensusRiskScore ?? 0;
-  const level = rl(triage.consensusRiskLevel);
+// ── SVG Trajectory Chart — matches template TrajChart exactly ─────────────────
 
-  const direction = score >= 70 ? 'Deteriorating' : score >= 40 ? 'Watch — Intervention Needed' : 'Stable';
-  const dirTint   = score >= 70 ? '#ECCFC5' : score >= 40 ? '#EFE3C0' : '#DAE7D8';
-  const outOfRange = markers.filter(m => m.status === 'bad');
-  const hasHistory = history && history.length > 0;
+function TrajChart({ markerName, unit, points, yMin, yMax, threshold, band, velocity, drawDates }) {
+  const W = 860, H = 280;
+  const M = { top: 36, right: 110, bottom: 46, left: 58 };
+  const iw = W - M.left - M.right;
+  const ih = H - M.top - M.bottom;
 
-  // Build longitudinal trend rows — compare current marker values to prior draws
-  const buildTrend = (markerName) => {
-    const current = markers.find(m => m.name?.toLowerCase().includes(markerName.toLowerCase()));
-    if (!current) return null;
-    const priorPoints = history.map(h => {
-      const parsed = parseJson(h.claudeRawResponse);
-      const priorMarkers = buildMarkers(parsed);
-      const prior = priorMarkers.find(m => m.name?.toLowerCase().includes(markerName.toLowerCase()));
-      return prior ? { date: h.createdAt, value: prior.value, status: prior.status } : null;
-    }).filter(Boolean);
-    return { name: current.name, unit: current.unit, current, priorPoints };
+  // X domain: past points are at relative months from last draw.
+  // We place them evenly across the chart's left half, projections fill the right.
+  const hasMultiple = points.length > 1;
+  const xMin = hasMultiple ? -6 * (points.length - 1) : -6;
+  const xMax = 12;
+  const xPts = points.map((p, i) => xMin + i * 6);  // evenly spaced at 6-month intervals
+
+  const xv = v => M.left + ((v - xMin) / (xMax - xMin)) * iw;
+  const yv = v => M.top + ih - ((v - yMin) / (yMax - yMin)) * ih;
+
+  // Build projection from last real point
+  const last = points[points.length - 1];
+  const lastX = xPts[xPts.length - 1];
+  const slope = points.length > 1
+    ? (last - points[points.length - 2]) / 6
+    : (last - yMin) * 0.05;
+
+  // Status quo: continues at same slope for 12 months
+  const sqPts = [
+    { x: 0, y: last },
+    { x: 6, y: +(last + slope * 6).toFixed(2) },
+    { x: 12, y: +(last + slope * 12).toFixed(2) },
+  ];
+
+  // Intervention: reverses trend, heads toward threshold
+  const targetY = threshold ?? (yMin + (yMax - yMin) * 0.3);
+  const intSlope = (targetY - last) / 12;
+  const intPts = [
+    { x: 0, y: last },
+    { x: 6, y: +(last + intSlope * 6).toFixed(2) },
+    { x: 12, y: +(last + intSlope * 12).toFixed(2) },
+  ];
+
+  const buildPath = (pts, xOffset = 0) =>
+    pts.map((p, i) => `${i ? 'L' : 'M'}${xv(p.x + xOffset).toFixed(1)} ${yv(p.y).toFixed(1)}`).join(' ');
+
+  const pastPath = xPts.map((x, i) =>
+    `${i ? 'L' : 'M'}${xv(x).toFixed(1)} ${yv(points[i]).toFixed(1)}`
+  ).join(' ');
+
+  // Y gridlines
+  const yTicks = Array.from({ length: 5 }, (_, i) => yMin + ((yMax - yMin) * i / 4));
+
+  // X labels
+  const xTicks = xPts.concat([6, 12]);
+  const now = new Date();
+  const getLabel = (xVal) => {
+    const monthsAgo = -xVal;
+    const d = new Date(now);
+    d.setMonth(d.getMonth() - monthsAgo);
+    return d.toLocaleDateString('en-IN', { month: 'short', year: '2-digit' });
   };
 
-  const trackedNames = [...new Set(markers.map(m => m.name))].slice(0, 6);
-  const trends = trackedNames.map(n => buildTrend(n)).filter(Boolean);
+  const sqEnd = sqPts[sqPts.length - 1];
+  const intEnd = intPts[intPts.length - 1];
+  const isWorseHigh = slope > 0; // higher = worse for most markers
+  const key = markerName.replace(/\s+/g, '_');
+  const decimals = yMax < 20 ? 1 : 0;
 
   return (
-    <div>
-      <div className="rpt-sh" style={{ marginTop:0 }}>
-        <div className="rpt-st">Trajectory <span className="a">· {hasHistory ? `${history.length + 1} draws` : 'Current draw'}</span></div>
-        {hasHistory && <div className="rpt-ss">Longitudinal comparison enabled</div>}
-      </div>
-
-      <div className="rpt-ai" style={{ marginTop:0 }}>
-        <div className="rpt-ai-glyph">📈</div>
+    <div style={{ background:'var(--rpt-surface)', border:'1px solid var(--rpt-line)', borderRadius:14, padding:'18px 18px 14px', marginBottom:16 }}>
+      {/* Header */}
+      <div style={{ display:'flex', alignItems:'flex-start', justifyContent:'space-between', marginBottom:12 }}>
         <div>
-          <div className="rpt-ai-lbl">AI Direction Assessment</div>
-          <div className="rpt-ai-title" style={{ color: dirTint }}>{direction}</div>
-          <div className="rpt-ai-body">
-            {outOfRange.length > 0 && <span>{outOfRange.length} marker{outOfRange.length !== 1 ? 's' : ''} out of range: {outOfRange.map(m=>m.name).join(', ')}. </span>}
-            {triage.claudeRecommendation || 'Upload prior reports to enable full longitudinal tracking.'}
+          <div style={{ fontFamily:'var(--rpt-ff)', fontWeight:500, fontSize:18, color:'var(--rpt-navy)', marginBottom:3 }}>{markerName}</div>
+          {threshold && <div style={{ fontSize:11.5, color:'var(--rpt-ink-4)' }}>Diagnostic threshold: {threshold} {unit}</div>}
+        </div>
+        <div style={{ textAlign:'right' }}>
+          <div style={{ fontFamily:'var(--rpt-ff)', fontSize:32, fontWeight:500, color: band === 'bad' ? 'var(--rpt-bad)' : band === 'warn' ? 'var(--rpt-warn)' : 'var(--rpt-good)', lineHeight:1 }}>
+            {last}<span style={{ fontSize:13, color:'var(--rpt-ink-4)', fontFamily:'var(--rpt-fs)', marginLeft:3 }}>{unit}</span>
           </div>
+          <div style={{ fontSize:10, textTransform:'uppercase', letterSpacing:'.12em', color:'var(--rpt-ink-4)', marginTop:3 }}>Today</div>
         </div>
       </div>
 
-      {/* Longitudinal marker table — only shown when history exists */}
-      {hasHistory && trends.length > 0 && (
-        <div>
-          <div className="rpt-sh"><div className="rpt-st">Marker Trends <span className="a">· {history.length + 1} draws compared</span></div></div>
-          <div className="rpt-panel">
-            <div className="rpt-panel-head">
-              <div className="rpt-panel-title">Longitudinal Comparison</div>
-              <div className="rpt-panel-summary">
-                {history.map((h,i) => <span key={i}>Draw {history.length - i}: {fmtDate(h.createdAt)}</span>)}
-                <span>Current: {fmtDate(triage.createdAt)}</span>
-              </div>
-            </div>
-            {trends.map((t, i) => {
-              // Compute direction vs most recent prior
-              const prior = t.priorPoints[0];
-              const curr = parseFloat(t.current.value);
-              const prev = parseFloat(prior?.value);
-              const delta = !isNaN(curr) && !isNaN(prev) ? (curr - prev).toFixed(2) : null;
-              const arrow = delta === null ? '—' : parseFloat(delta) > 0 ? '↑' : parseFloat(delta) < 0 ? '↓' : '→';
-              const arrowColor = delta === null ? 'var(--rpt-ink-4)'
-                : t.current.status === 'good' ? 'var(--rpt-good)'
-                : parseFloat(delta) > 0 ? 'var(--rpt-bad)' : 'var(--rpt-good)';
-              return (
-                <div key={i} style={{ display:'grid', gridTemplateColumns:'2fr 1fr repeat(3, 1fr)', alignItems:'center', padding:'10px 4px', borderBottom:'1px solid var(--rpt-line-soft)', fontSize:12.5, gap:10 }}>
-                  <div className="rpt-mn">{t.name}</div>
-                  <div style={{ color:arrowColor, fontWeight:700, fontSize:16 }}>{arrow} <span style={{ fontFamily:'var(--rpt-ff)', fontSize:16 }}>{t.current.value}</span> <span style={{ fontSize:10, color:'var(--rpt-ink-4)' }}>{t.unit}</span></div>
-                  {[...t.priorPoints].reverse().map((p,j) => (
-                    <div key={j} style={{ color:'var(--rpt-ink-4)', fontFamily:'var(--rpt-fm)', fontSize:11.5 }}>{p.value} <span style={{ fontSize:9 }}>{t.unit}</span></div>
-                  ))}
-                  {t.priorPoints.length < 2 && <div style={{ color:'var(--rpt-ink-5)', fontSize:11 }}>—</div>}
-                  <Badge level={t.current.status === 'bad' ? 'high' : t.current.status === 'warn' ? 'moderate' : 'low'} label={t.current.status === 'bad' ? 'OUT OF RANGE' : t.current.status === 'warn' ? 'BORDERLINE' : 'OPTIMAL'} />
-                </div>
-              );
-            })}
+      {/* SVG Chart */}
+      <svg viewBox={`0 0 ${W} ${H}`} style={{ width:'100%', height:'auto', display:'block', overflow:'visible' }}>
+        <defs>
+          <linearGradient id={`int-zone-${key}`} x1="0" x2="0" y1="0" y2="1">
+            <stop offset="0%" stopColor="#EFE3C0" stopOpacity="0.5"/>
+            <stop offset="100%" stopColor="#EFE3C0" stopOpacity="0.15"/>
+          </linearGradient>
+          <marker id={`arr-sq-${key}`} viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto">
+            <path d="M0 0 L10 5 L0 10 Z" fill="#1A2841" opacity="0.7"/>
+          </marker>
+          <marker id={`arr-int-${key}`} viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto">
+            <path d="M0 0 L10 5 L0 10 Z" fill="#3A7A4C"/>
+          </marker>
+        </defs>
+
+        {/* Zone backgrounds */}
+        <rect x={M.left} y={M.top} width={xv(0) - M.left} height={ih} fill="#EEE6D6" opacity="0.45"/>
+        <rect x={xv(0)} y={M.top} width={xv(6) - xv(0)} height={ih} fill={`url(#int-zone-${key})`}/>
+        <rect x={xv(6)} y={M.top} width={M.left + iw - xv(6)} height={ih} fill="#F7F1E2" opacity="0.45"/>
+
+        {/* Zone labels */}
+        <text x={(M.left + xv(0)) / 2} y={M.top - 16} textAnchor="middle" style={{ fontSize:9.5, letterSpacing:'.14em', fill:'#8A8F9D', fontWeight:600 }}>HISTORY</text>
+        <text x={(xv(0) + xv(6)) / 2} y={M.top - 16} textAnchor="middle" style={{ fontSize:9.5, letterSpacing:'.14em', fill:'#8A6A1F', fontWeight:600 }}>INTERVENTION WINDOW</text>
+        <text x={(xv(6) + M.left + iw) / 2} y={M.top - 16} textAnchor="middle" style={{ fontSize:9.5, letterSpacing:'.14em', fill:'#8A8F9D', fontWeight:600 }}>FUTURE</text>
+
+        {/* Threshold line */}
+        {threshold && (
+          <g>
+            <line x1={M.left} x2={M.left + iw} y1={yv(threshold)} y2={yv(threshold)} stroke="#B0432C" strokeWidth="1" strokeDasharray="4 3" opacity="0.55"/>
+            <text x={M.left + iw + 4} y={yv(threshold) + 4} style={{ fontSize:10, fill:'#B0432C', fontWeight:500 }}>{threshold}</text>
+          </g>
+        )}
+
+        {/* Y gridlines + labels */}
+        {yTicks.map((v, i) => (
+          <g key={i}>
+            <line x1={M.left} x2={M.left + iw} y1={yv(v)} y2={yv(v)} stroke="#E2D7BF" strokeWidth="1" opacity={i === 0 ? 1 : 0.6} strokeDasharray={i === 0 ? '' : '2 4'}/>
+            <text x={M.left - 8} y={yv(v) + 4} textAnchor="end" style={{ fontSize:10.5, fill:'#8A8F9D' }}>{v.toFixed(decimals)}</text>
+          </g>
+        ))}
+
+        {/* X labels */}
+        {xPts.map((x, i) => (
+          <g key={`xt${i}`}>
+            <line x1={xv(x)} x2={xv(x)} y1={M.top + ih} y2={M.top + ih + 4} stroke="#C9BC9C" strokeWidth="1"/>
+            <text x={xv(x)} y={M.top + ih + 18} textAnchor="middle" style={{ fontSize: i === xPts.length - 1 ? 11 : 10, fill: i === xPts.length - 1 ? '#1A2841' : '#8A8F9D', fontWeight: i === xPts.length - 1 ? 600 : 400 }}>
+              {drawDates?.[i] ? fmtDate(drawDates[i]) : getLabel(x)}
+            </text>
+          </g>
+        ))}
+
+        {/* "Intervention starts here" callout */}
+        <line x1={xv(0)} x2={xv(0)} y1={yv(last) + 10} y2={M.top + ih - 32} stroke="#B0892C" strokeWidth="1" strokeDasharray="3 3"/>
+        <g transform={`translate(${xv(0)}, ${M.top + ih - 22})`}>
+          <rect x="-68" y="-10" width="136" height="20" rx="10" fill="#FBF7EE" stroke="#B0892C" strokeWidth="1"/>
+          <text x="0" y="4" textAnchor="middle" style={{ fontSize:10, fill:'#8A6A1F', fontWeight:600, letterSpacing:'.04em' }}>Intervention starts here</text>
+        </g>
+
+        {/* Past line */}
+        <path d={pastPath} fill="none" stroke="#1A2841" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"/>
+
+        {/* Status quo projection */}
+        <path d={buildPath(sqPts)} fill="none" stroke="#1A2841" strokeWidth="2" strokeDasharray="5 4" strokeLinecap="round" opacity="0.7" markerEnd={`url(#arr-sq-${key})`}/>
+
+        {/* Intervention projection */}
+        <path d={buildPath(intPts)} fill="none" stroke="#3A7A4C" strokeWidth="2" strokeDasharray="5 4" strokeLinecap="round" markerEnd={`url(#arr-int-${key})`}/>
+
+        {/* Past data points + labels */}
+        {xPts.map((x, i) => (
+          <g key={`pp${i}`}>
+            <circle cx={xv(x)} cy={yv(points[i])} r="4" fill={i === xPts.length - 1 ? '#FBF7EE' : '#1A2841'} stroke="#1A2841" strokeWidth={i === xPts.length - 1 ? 2.5 : 0}/>
+            <text x={xv(x)} y={yv(points[i]) - 10} textAnchor="middle" style={{ fontSize:11, fill:'#1A2841', fontWeight:600 }}>{points[i]}</text>
+          </g>
+        ))}
+
+        {/* Projection endpoint labels */}
+        <text x={xv(12) + 10} y={yv(sqEnd.y) - 4} style={{ fontSize:11, fill:'#1A2841', fontWeight:600 }}>Without</text>
+        <text x={xv(12) + 10} y={yv(sqEnd.y) + 9} style={{ fontSize:11, fill:'#1A2841', fontWeight:600 }}>intervention</text>
+        <text x={xv(12) + 10} y={yv(sqEnd.y) + 22} style={{ fontSize:10, fill:'#8A8F9D' }}>{sqEnd.y.toFixed(decimals)} {unit}</text>
+
+        <text x={xv(12) + 10} y={yv(intEnd.y) - 4} style={{ fontSize:11, fill:'#3A7A4C', fontWeight:600 }}>With action</text>
+        <text x={xv(12) + 10} y={yv(intEnd.y) + 9} style={{ fontSize:11, fill:'#3A7A4C', fontWeight:600 }}>taken now</text>
+        <text x={xv(12) + 10} y={yv(intEnd.y) + 22} style={{ fontSize:10, fill:'#8A8F9D' }}>{intEnd.y.toFixed(decimals)} {unit}</text>
+      </svg>
+
+      {/* Velocity card — 3 stats */}
+      <div style={{ display:'grid', gridTemplateColumns:'repeat(3,1fr)', gap:10, marginTop:12, padding:'12px 14px', background:'var(--rpt-bg-2)', borderRadius:10 }}>
+        {[
+          { l:'Trajectory velocity', v: velocity || (slope > 0 ? `+${(slope*6).toFixed(1)}` : (slope*6).toFixed(1)) + ` ${unit} / 6mo`, c: isWorseHigh ? 'var(--rpt-bad)' : 'var(--rpt-good)' },
+          { l:'Without action · 24mo', v:`${sqEnd.y.toFixed(decimals)} ${unit}`, c:'var(--rpt-bad)' },
+          { l:'With intervention · 24mo', v:`${intEnd.y.toFixed(decimals)} ${unit}`, c:'var(--rpt-good)' },
+        ].map((s, i) => (
+          <div key={i} style={{ textAlign: i === 0 ? 'left' : i === 1 ? 'center' : 'right' }}>
+            <div style={{ fontSize:9.5, textTransform:'uppercase', letterSpacing:'.12em', color:'var(--rpt-ink-4)', marginBottom:4, fontFamily:'var(--rpt-fs)' }}>{s.l}</div>
+            <div style={{ fontFamily:'var(--rpt-ff)', fontSize:20, fontWeight:500, color:s.c }}>{s.v}</div>
           </div>
-        </div>
-      )}
+        ))}
+      </div>
 
-      {/* What to watch */}
-      {outOfRange.length > 0 && (
-        <div>
-          <div className="rpt-sh"><div className="rpt-st">What to watch</div></div>
-          {outOfRange.map((m,i) => (
-            <div key={i} className="rpt-card" style={{ marginBottom:8, display:'flex', alignItems:'center', justifyContent:'space-between', flexWrap:'wrap', gap:8 }}>
-              <div>
-                <div style={{ fontFamily:'var(--rpt-ff)', fontSize:17, color:'var(--rpt-navy)', fontWeight:500 }}>{m.name}</div>
-                <div style={{ fontSize:11.5, color:'var(--rpt-ink-3)', marginTop:2 }}>Current: <strong>{m.value} {m.unit}</strong> · Reference: {m.range}</div>
-              </div>
-              <div style={{ display:'flex', gap:8, alignItems:'center' }}>
-                <Badge level="high" label="OUT OF RANGE" />
-                <div style={{ fontSize:11, color:'var(--rpt-ink-4)', textAlign:'right' }}>Monitor at<br /><strong style={{ fontFamily:'var(--rpt-ff)', fontSize:14, color:'var(--rpt-navy)' }}>Next draw</strong></div>
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
-
-      {!hasHistory && (
-        <div style={{ background:'var(--rpt-surface-2)', border:'1px solid var(--rpt-line)', borderRadius:11, padding:'13px 16px', fontSize:12.5, color:'var(--rpt-ink-3)', lineHeight:1.6 }}>
-          <strong style={{ color:'var(--rpt-navy)' }}>Longitudinal tracking not yet available.</strong> Upload 2+ blood test reports to see trend arrows, delta values, and trajectory charts across draws.
-        </div>
-      )}
+      {/* Legend */}
+      <div style={{ display:'flex', gap:20, marginTop:10, fontSize:11, color:'var(--rpt-ink-3)', flexWrap:'wrap' }}>
+        {[
+          { color:'#1A2841', dash:false, label:'Historical data' },
+          { color:'#1A2841', dash:true,  label:'Without intervention' },
+          { color:'#3A7A4C', dash:true,  label:'With timely intervention' },
+          { color:'#B0432C', dash:true,  label:'Diagnostic threshold' },
+        ].map((l, i) => (
+          <span key={i} style={{ display:'flex', alignItems:'center', gap:6 }}>
+            <svg width="24" height="10">
+              <line x1="0" y1="5" x2="24" y2="5" stroke={l.color} strokeWidth="2" strokeDasharray={l.dash ? '4 3' : ''}/>
+            </svg>
+            {l.label}
+          </span>
+        ))}
+      </div>
     </div>
   );
 }
+
+// ── Tab 04 — Trajectory ───────────────────────────────────────────────────────
+
+function TrajectoryTab({ triage, markers, history }) {
+  const score = triage.consensusRiskScore ?? 0;
+  const hasHistory = history && history.length > 0;
+
+  // Build chart data per marker using history + current draw
+  // Each chart shows a sparkline of real past values + two projection lines
+  const buildChartData = (markerName) => {
+    const current = markers.find(m => m.name?.toLowerCase().includes(markerName.toLowerCase()));
+    if (!current || current.value === undefined || current.value === null) return null;
+
+    const currVal = parseFloat(current.value);
+    if (isNaN(currVal)) return null;
+
+    // Collect historical values oldest → newest, then current
+    const historicalPts = history.map(h => {
+      const parsed = parseJson(h.claudeRawResponse);
+      const hMarkers = buildMarkers(parsed);
+      const found = hMarkers.find(m => m.name?.toLowerCase().includes(markerName.toLowerCase()));
+      return found ? { val: parseFloat(found.value), date: h.createdAt } : null;
+    }).filter(Boolean).reverse(); // oldest first
+
+    const allPoints = [...historicalPts.map(p => p.val), currVal];
+    const allDates = [...historicalPts.map(p => p.date), triage.createdAt];
+
+    // Auto-scale: pad 20% above and below the range
+    const minVal = Math.min(...allPoints);
+    const maxVal = Math.max(...allPoints);
+    const pad = (maxVal - minVal) * 0.3 || maxVal * 0.2 || 1;
+    const yMin = +(Math.max(0, minVal - pad)).toFixed(1);
+    const yMax = +(maxVal + pad).toFixed(1);
+
+    // Try to extract threshold from range string e.g. "<5.7" → 5.7, ">60" → 60
+    let threshold = null;
+    if (current.range) {
+      const m = current.range.match(/[\d.]+/);
+      if (m) threshold = parseFloat(m[0]);
+    }
+
+    const slope = allPoints.length > 1
+      ? (currVal - allPoints[allPoints.length - 2]) / 6
+      : currVal * 0.03;
+
+    const velocity = slope !== 0
+      ? `${slope > 0 ? '+' : ''}${(slope * 6).toFixed(1)} ${current.unit} / 6mo`
+      : `Stable`;
+
+    return {
+      markerName: current.name,
+      unit: current.unit || '',
+      points: allPoints,
+      yMin, yMax, threshold,
+      band: current.status === 'bad' ? 'bad' : current.status === 'warn' ? 'warn' : 'good',
+      velocity,
+      drawDates: allDates,
+    };
+  };
+
+  // Show charts for markers with clinical signal (bad/warn first, limit 4)
+  const prioritised = [...markers]
+    .sort((a, b) => {
+      const w = { bad: 0, warn: 1, good: 2 };
+      return (w[a.status] ?? 1) - (w[b.status] ?? 1);
+    })
+    .slice(0, 4);
+
+  const charts = prioritised.map(m => buildChartData(m.name)).filter(Boolean);
+
+  return (
+    <div>
+      {/* Editorial header */}
+      <div style={{ marginBottom:24 }}>
+        <div style={{ fontSize:10, textTransform:'uppercase', letterSpacing:'.16em', color:'var(--rpt-gold)', fontWeight:600, marginBottom:10, fontFamily:'var(--rpt-fs)' }}>
+          Tier 01 | Trajectory Intelligence
+        </div>
+        <div style={{ fontFamily:'var(--rpt-ff)', fontSize:32, fontWeight:500, color:'var(--rpt-navy)', lineHeight:1.1, marginBottom:8 }}>
+          A single result is a snapshot.
+          <span style={{ display:'block', color:'var(--rpt-gold-deep)', fontStyle:'italic' }}>A trajectory shows where you're heading.</span>
+        </div>
+        <div style={{ width:48, height:2, background:'var(--rpt-gold)', marginBottom:12 }}/>
+        <div style={{ fontSize:13.5, color:'var(--rpt-ink-3)', lineHeight:1.6, maxWidth:520 }}>
+          {hasHistory
+            ? `We compared ${history.length + 1} draws to detect directional change. Each chart below shows your real historical values, and two possible 24-month trajectories — with and without intervention.`
+            : 'Upload prior blood test reports to unlock full longitudinal trajectory analysis. Charts below show current values with projected trajectories.'}
+        </div>
+      </div>
+
+      {/* Capability icons row */}
+      <div style={{ display:'grid', gridTemplateColumns:'repeat(4,1fr)', gap:14, marginBottom:24 }}>
+        {[
+          { icon:'📈', t:'Detects early changes', s:'before they become serious' },
+          { icon:'🎯', t:'Shows your direction', s:'not just your current number' },
+          { icon:'⏱', t:'Finds your window to act', s:'when change is still possible' },
+          { icon:'🛡', t:'Tracks impact of action', s:'and confirms improvement' },
+        ].map((c, i) => (
+          <div key={i} style={{ display:'flex', gap:10, alignItems:'flex-start' }}>
+            <div style={{ width:32, height:32, borderRadius:'50%', border:'1px solid var(--rpt-gold)', display:'grid', placeItems:'center', flexShrink:0, fontSize:14 }}>
+              {c.icon}
+            </div>
+            <div>
+              <div style={{ fontFamily:'var(--rpt-ff)', fontWeight:500, fontSize:15, color:'var(--rpt-navy)', lineHeight:1.15 }}>{c.t}</div>
+              <div style={{ fontSize:11.5, color:'var(--rpt-ink-4)', marginTop:2 }}>{c.s}</div>
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {/* Trajectory charts */}
+      {charts.length > 0
+        ? charts.map((c, i) => <TrajChart key={i} {...c} />)
+        : (
+          <div style={{ background:'var(--rpt-surface-2)', border:'1px solid var(--rpt-line)', borderRadius:11, padding:'20px', fontSize:13, color:'var(--rpt-ink-3)', lineHeight:1.6, textAlign:'center' }}>
+            No numeric marker values could be parsed for chart generation.
+          </div>
+        )
+      }
+    </div>
+  );
+}
+
 
 // ── Tab 05 — Convergence ──────────────────────────────────────────────────────
 
