@@ -1,0 +1,197 @@
+// src/components/healthrecords/useAutoTriage.js
+//
+// Auto-triage pipeline hook.
+// Called after a BLOOD_TEST PDF is uploaded and text extraction is complete.
+//
+// Pipeline:
+//   1. Extract PDF text client-side (pdf.js)
+//   2. PATCH extracted text to backend → status: EXTRACTING → EXTRACTED
+//   3. POST to /api/triage/cardiac (Claude AI)
+//   4. Run Random Forest (in-browser, RFModel.js)
+//   5. POST triage result to /api/health-records/{id}/triage → status: TRIAGED
+//   6. Return updated record with triage summary
+
+import { useState, useCallback } from 'react';
+import { runRandomForest, parseMarkersForRF } from '../labtriage/RFModel';
+import { healthRecordAPI } from '../../services/api';
+import api from '../../services/api';
+
+// ── pdf.js loader (same as LabTriageEngine.js) ─────────────────────────────────
+
+const loadPdfJs = () => new Promise((resolve, reject) => {
+  if (window.pdfjsLib) { resolve(window.pdfjsLib); return; }
+  const script = document.createElement('script');
+  script.src = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';
+  script.onload = () => {
+    window.pdfjsLib.GlobalWorkerOptions.workerSrc =
+      'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    resolve(window.pdfjsLib);
+  };
+  script.onerror = () => reject(new Error('Failed to load pdf.js'));
+  document.head.appendChild(script);
+});
+
+const extractPdfText = async (file) => {
+  const lib = await loadPdfJs();
+  const arrayBuffer = await file.arrayBuffer();
+  const pdf = await lib.getDocument({ data: new Uint8Array(arrayBuffer) }).promise;
+  let text = '';
+  for (let i = 1; i <= pdf.numPages; i++) {
+    const page = await pdf.getPage(i);
+    const content = await page.getTextContent();
+    text += content.items.map(item => item.str).join(' ') + '\n';
+  }
+  return text.trim();
+};
+
+// ── Build lab text for Claude (mirrors LabTriageEngine.js buildLabText) ─────────
+
+const buildLabText = (patient, extractedText) => {
+  let text = '';
+  if (patient) {
+    text += `Patient: ${patient.firstName} ${patient.lastName}`;
+    if (patient.age)       text += `, Age: ${patient.age}`;
+    if (patient.gender)    text += `, Gender: ${patient.gender}`;
+    if (patient.bloodType) text += `, Blood Type: ${patient.bloodType}`;
+    text += '\n\n';
+  }
+  text += extractedText;
+  return text;
+};
+
+// ── Pipeline stages (for progress display) ─────────────────────────────────────
+
+export const TRIAGE_STAGES = {
+  IDLE:        { label: '',                          step: 0 },
+  EXTRACTING:  { label: 'Extracting PDF text…',      step: 1 },
+  SAVING_TEXT: { label: 'Saving extracted text…',    step: 2 },
+  CLAUDE:      { label: 'Running Claude AI…',        step: 3 },
+  RF:          { label: 'Running Random Forest…',    step: 4 },
+  SAVING:      { label: 'Saving triage results…',    step: 5 },
+  DONE:        { label: 'Triage complete',           step: 6 },
+  FAILED:      { label: 'Triage failed',             step: -1 },
+  SKIPPED:     { label: 'Not a blood test PDF',      step: -2 },
+};
+
+// ── Hook ────────────────────────────────────────────────────────────────────────
+
+export function useAutoTriage() {
+  const [stage, setStage]     = useState('IDLE');
+  const [error, setTriageError] = useState(null);
+
+  /**
+   * runAutoTriage — call this after a successful health record upload.
+   *
+   * @param {object} record     — the HealthRecordDTO.Response from the upload
+   * @param {File}   file       — the original File object from the upload modal
+   * @param {object} patient    — the patient object (for lab text context)
+   * @param {UUID}   patientId  — patient UUID
+   * @returns {object|null}     — updated record with latestTriage, or null if skipped/failed
+   */
+  const runAutoTriage = useCallback(async (record, file, patient, patientId) => {
+    setStage('IDLE');
+    setTriageError(null);
+
+    // Only auto-triage blood test PDFs — other types need different handling
+    const isBloodTestPdf = record.recordType === 'BLOOD_TEST'
+      && (record.mimeType === 'application/pdf' || file?.type === 'application/pdf');
+
+    if (!isBloodTestPdf) {
+      setStage('SKIPPED');
+      return null;
+    }
+
+    try {
+      // ── Step 1: Extract PDF text client-side ─────────────────────────────────
+      setStage('EXTRACTING');
+
+      let extractedText = '';
+      try {
+        extractedText = await extractPdfText(file);
+      } catch (err) {
+        // pdf.js failed — scanned PDF or corrupted. Set NEEDS_MANUAL_REVIEW and bail.
+        setStage('FAILED');
+        setTriageError('PDF text extraction failed — document may be scanned. Please use the Lab Triage tab to run manually.');
+        return null;
+      }
+
+      if (!extractedText || extractedText.length < 50) {
+        setStage('FAILED');
+        setTriageError('PDF appears to be scanned (no readable text). Please run triage manually from the Lab Triage tab.');
+        return null;
+      }
+
+      // ── Step 2: PATCH extracted text to backend ───────────────────────────────
+      setStage('SAVING_TEXT');
+      await healthRecordAPI.saveExtractedText(patientId, record.id, extractedText);
+
+      // ── Step 3: Claude AI ──────────────────────────────────────────────────────
+      setStage('CLAUDE');
+      const labText = buildLabText(patient, extractedText);
+      const claudeResponse = await api.post('/triage/cardiac', { labText });
+
+      if (!claudeResponse.data.success) {
+        throw new Error(claudeResponse.data.error || 'Claude AI triage failed');
+      }
+
+      const claudeResult = JSON.parse(
+        claudeResponse.data.result.replace(/```json|```/g, '').trim()
+      );
+
+      // ── Step 4: Random Forest (in-browser) ───────────────────────────────────
+      setStage('RF');
+      const rfFeatures = parseMarkersForRF(claudeResult.markers, null);
+      const rfResult = runRandomForest(rfFeatures);
+
+      // ── Step 5: Save triage result ────────────────────────────────────────────
+      setStage('SAVING');
+
+      const triagePayload = {
+        triggeredBy: 'AUTO_UPLOAD',
+
+        // Claude AI output
+        claudeRiskLevel:      claudeResult.risk_level,
+        claudeRiskScore:      claudeResult.risk_score,
+        claudeKeyFindings:    claudeResult.key_findings,
+        claudeRecommendation: claudeResult.recommendation,
+        claudeMissingMarkers: claudeResult.missing_markers ?? [],
+        claudeRawResponse:    JSON.stringify(claudeResult),
+
+        // Random Forest output
+        rfRiskLevel:    rfResult.riskLevel,
+        rfRiskScore:    rfResult.riskScore,
+        rfConfidence:   rfResult.confidence,
+        rfTreesUsed:    rfResult.treesUsed,
+        rfTotalTrees:   rfResult.totalTrees,
+        rfMissingKeys:  rfResult.missingKeys ?? [],
+        rfFeatureFlagsJson: JSON.stringify(rfResult.featureFlags ?? []),
+      };
+
+      const triageResponse = await healthRecordAPI.saveTriage(patientId, record.id, triagePayload);
+
+      setStage('DONE');
+
+      // Return the triage result so the caller can update the record in state
+      return triageResponse.data;
+
+    } catch (err) {
+      console.error('Auto-triage failed:', err);
+      setStage('FAILED');
+      setTriageError(err.response?.data?.message || err.message || 'Auto-triage failed');
+      return null;
+    }
+  }, []);
+
+  const reset = useCallback(() => {
+    setStage('IDLE');
+    setTriageError(null);
+  }, []);
+
+  return {
+    stage,
+    triageError,
+    isTriaging: !['IDLE', 'DONE', 'FAILED', 'SKIPPED'].includes(stage),
+    runAutoTriage,
+    reset,
+  };
+}

@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { healthRecordAPI } from '../../services/api';
+import { useAutoTriage, TRIAGE_STAGES } from './useAutoTriage';
 import '../labtriage/labtriage.css';
 
 // ── Constants ─────────────────────────────────────────────────────────────────
@@ -110,9 +111,52 @@ function AcuteAlertBanner({ records }) {
   );
 }
 
+// ── Triage Progress Banner ───────────────────────────────────────────────────────
+// Shown inline below the record row while auto-triage is running
+
+function TriageProgressBanner({ recordId, stage, triageError }) {
+  if (!recordId || stage === 'IDLE' || stage === 'SKIPPED') return null;
+
+  const isDone   = stage === 'DONE';
+  const isFailed = stage === 'FAILED';
+  const info     = TRIAGE_STAGES[stage] || TRIAGE_STAGES.IDLE;
+
+  return (
+    <div style={{
+      display: 'flex', alignItems: 'center', gap: 10,
+      padding: '10px 14px',
+      background: isDone ? '#e8f7ef' : isFailed ? '#fef0f0' : '#fdf6ec',
+      border: `1px solid ${isDone ? '#a8dfc0' : isFailed ? '#f0b0b0' : '#f0d090'}`,
+      borderRadius: 8, fontSize: 12.5, marginTop: 8,
+    }}>
+      <span style={{ fontSize: 16, flexShrink: 0 }}>
+        {isDone ? '✅' : isFailed ? '⚠️' : '⏳'}
+      </span>
+      <div style={{ flex: 1 }}>
+        <span style={{ fontWeight: 600, color: isDone ? '#1a6b3a' : isFailed ? '#b22020' : '#92600a' }}>
+          {isDone ? 'Auto-triage complete' : isFailed ? 'Auto-triage failed' : 'Auto-triaging…'}
+        </span>
+        <span style={{ color: '#7a6e62', marginLeft: 6 }}>
+          {isFailed ? (triageError || 'Unknown error') : info.label}
+        </span>
+        {!isDone && !isFailed && (
+          <div style={{ marginTop: 4, height: 3, background: '#f0ece4', borderRadius: 100, overflow: 'hidden' }}>
+            <div style={{
+              height: '100%', borderRadius: 100,
+              width: `${(info.step / 6) * 100}%`,
+              background: 'var(--brand-accent, #b8843a)',
+              transition: 'width 0.4s ease',
+            }} />
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
 // ── Upload Modal ──────────────────────────────────────────────────────────────
 
-function UploadModal({ patientId, onClose, onUploaded }) {
+function UploadModal({ patientId, patient, onClose, onUploaded }) {
   const [file, setFile] = useState(null);
   const [recordType, setRecordType] = useState('BLOOD_TEST');
   const [drawDate, setDrawDate] = useState('');
@@ -166,7 +210,7 @@ function UploadModal({ patientId, onClose, onUploaded }) {
         labName: labName || undefined,
         notes: notes || undefined,
       });
-      onUploaded(res.data);
+      onUploaded(res.data, file);  // pass file so auto-triage can extract text
       onClose();
     } catch (e) {
       setError(e.response?.data?.message || 'Upload failed — please try again');
@@ -420,6 +464,10 @@ export default function HealthRecordsTab({ patient }) {
   const [filterType, setFilterType] = useState('ALL');
   const [error, setError] = useState('');
 
+  // Auto-triage: tracks current triaging record + pipeline stage
+  const [triagingRecordId, setTriagingRecordId] = useState(null);
+  const { stage, triageError, isTriaging, runAutoTriage, reset: resetTriage } = useAutoTriage();
+
   const patientId = patient?.id;
 
   const loadRecords = useCallback(async () => {
@@ -436,8 +484,43 @@ export default function HealthRecordsTab({ patient }) {
 
   useEffect(() => { loadRecords(); }, [loadRecords]);
 
-  const handleUploaded = (newRecord) => {
+  const handleUploaded = async (newRecord, file) => {
+    // Add record to list immediately so user sees it right away
     setRecords(prev => [newRecord, ...prev]);
+
+    // Only auto-triage blood test PDFs
+    if (newRecord.recordType !== 'BLOOD_TEST' || newRecord.mimeType !== 'application/pdf') return;
+
+    setTriagingRecordId(newRecord.id);
+    resetTriage();
+
+    const triageResult = await runAutoTriage(newRecord, file, patient, patientId);
+
+    if (triageResult) {
+      // Update the record in state with the triage result attached
+      setRecords(prev => prev.map(r =>
+        r.id === newRecord.id
+          ? {
+              ...r,
+              processingStatus: 'TRIAGED',
+              latestTriage: {
+                id:                  triageResult.id,
+                consensusRiskLevel:  triageResult.consensusRiskLevel,
+                consensusRiskScore:  triageResult.consensusRiskScore,
+                hasAcuteAlert:       triageResult.hasAcuteAlert,
+                acuteAlertDetail:    triageResult.acuteAlertDetail,
+                createdAt:           triageResult.createdAt,
+              },
+            }
+          : r
+      ));
+    }
+
+    // Clear triaging indicator after 3 seconds
+    setTimeout(() => {
+      setTriagingRecordId(null);
+      resetTriage();
+    }, 3000);
   };
 
   const handleDownload = async (record) => {
@@ -490,6 +573,7 @@ export default function HealthRecordsTab({ patient }) {
       {showUpload && (
         <UploadModal
           patientId={patientId}
+          patient={patient}
           onClose={() => setShowUpload(false)}
           onUploaded={handleUploaded}
         />
@@ -586,7 +670,18 @@ export default function HealthRecordsTab({ patient }) {
           </div>
           <div style={{ background: '#fff', border: '1px solid #ede7dc', borderRadius: 10, overflow: 'hidden' }}>
             {grouped[date].map(record => (
-              <RecordRow key={record.id} record={record} onDownload={handleDownload} onDelete={handleDelete} />
+              <div key={record.id}>
+                <RecordRow record={record} onDownload={handleDownload} onDelete={handleDelete} />
+                {triagingRecordId === record.id && (
+                  <div style={{ padding: '0 14px 10px' }}>
+                    <TriageProgressBanner
+                      recordId={record.id}
+                      stage={stage}
+                      triageError={triageError}
+                    />
+                  </div>
+                )}
+              </div>
             ))}
           </div>
         </div>
