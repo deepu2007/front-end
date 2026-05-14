@@ -213,6 +213,22 @@ export const healthRecordAPI = {
   // DELETE /api/patients/{patientId}/health-records/{id}
   delete: (patientId, recordId) =>
     api.delete(`/patients/${patientId}/health-records/${recordId}`),
+
+   // ADD to healthRecordAPI in src/services/api.js
+ 
+  // GET /api/patients/{patientId}/health-records/{id}/triage/latest
+  // Returns the FULL triage result (all fields including claudeRawResponse,
+  // rfFeatureFlags etc.) for rendering the TriageReportModal.
+  getTriageResult: (patientId, recordId) =>
+    api.get(`/patients/${patientId}/health-records/${recordId}/triage/latest`),
+ 
+  // GET /api/patients/{patientId}/triage-history
+  // Returns all triage results for longitudinal trend view.
+  getTriageHistory: (patientId) =>
+    api.get(`/patients/${patientId}/triage-history`),
+ 
+
+
 };
 
 
