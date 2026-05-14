@@ -478,6 +478,7 @@ export default function HealthRecordsTab({ patient }) {
   // Report modal state
   const [reportRecord, setReportRecord] = useState(null);
   const [reportTriage, setReportTriage] = useState(null);
+  const [triageHistory, setTriageHistory] = useState([]);
 
   // Auto-triage: tracks current triaging record + pipeline stage
   const [triagingRecordId, setTriagingRecordId] = useState(null);
@@ -550,14 +551,22 @@ export default function HealthRecordsTab({ patient }) {
   const handleShowReport = useCallback(async (record) => {
     if (!record.latestTriage) return;
     try {
-      // Fetch the full triage result (Summary only has subset of fields)
-      const res = await healthRecordAPI.getTriageResult(patientId, record.id);
+      // Fetch full triage result + last 3 for trajectory in parallel
+      const [triageRes, historyRes] = await Promise.all([
+        healthRecordAPI.getTriageResult(patientId, record.id),
+        healthRecordAPI.getTriageHistory(patientId).catch(() => ({ data: [] })),
+      ]);
       setReportRecord(record);
-      setReportTriage(res.data);
+      setReportTriage(triageRes.data);
+      // Keep last 3 results sorted newest first, exclude current record
+      const history = (historyRes.data || [])
+        .filter(t => t.healthRecordId !== record.id)
+        .slice(0, 2); // 2 prior + current = 3 total
+      setTriageHistory(history);
     } catch {
-      // Fall back to summary data if full fetch fails
       setReportRecord(record);
       setReportTriage(record.latestTriage);
+      setTriageHistory([]);
     }
   }, [patientId]);
 
@@ -619,7 +628,8 @@ export default function HealthRecordsTab({ patient }) {
           triageResult={reportTriage}
           healthRecord={reportRecord}
           patient={patient}
-          onClose={() => { setReportRecord(null); setReportTriage(null); }}
+          triageHistory={triageHistory}
+          onClose={() => { setReportRecord(null); setReportTriage(null); setTriageHistory([]); }}
         />
       )}
 
