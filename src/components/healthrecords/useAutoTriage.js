@@ -11,7 +11,7 @@
 //   5. POST triage result to /api/health-records/{id}/triage → status: TRIAGED
 //   6. Return updated record with triage summary
 
-import { useState, useCallback, useRef } from 'react';
+import { useState, useCallback, useRef, useEffect } from 'react';
 import { runRandomForest, parseMarkersForRF } from '../labtriage/RFModel';
 import { healthRecordAPI } from '../../services/api';
 // `api` is the default axios instance export — same file, used for /triage/cardiac
@@ -82,7 +82,7 @@ export function useAutoTriage() {
   const [error, setTriageError] = useState(null);
   // isMounted guard — prevents setState after component unmounts
   const isMountedRef = useRef(true);
-  useCallback(() => {
+  useEffect(() => {
     isMountedRef.current = true;
     return () => { isMountedRef.current = false; };
   }, []);
