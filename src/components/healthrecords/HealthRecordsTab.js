@@ -4,6 +4,7 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { healthRecordAPI } from '../../services/api';
 import { useAutoTriage, TRIAGE_STAGES } from './useAutoTriage';
+import TriageReportModal from './TriageReportModal';
 import '../labtriage/labtriage.css';
 
 // ── Constants ─────────────────────────────────────────────────────────────────
@@ -380,7 +381,7 @@ function UploadModal({ patientId, patient, onClose, onUploaded }) {
 
 // ── Record Row ────────────────────────────────────────────────────────────────
 
-function RecordRow({ record, onDownload, onDelete }) {
+function RecordRow({ record, onDownload, onDelete, onShowReport }) {
   const [downloading, setDownloading] = useState(false);
   const typeConfig = getTypeConfig(record.recordType);
 
@@ -437,6 +438,16 @@ function RecordRow({ record, onDownload, onDelete }) {
 
       {/* Actions — FIX: never wrap, always on same line */}
       <div style={{ display: 'flex', gap: 6, flexShrink: 0, marginLeft: 'auto' }}>
+        {record.latestTriage && (
+          <button onClick={() => onShowReport(record)} style={{
+            padding: '6px 10px', border: '1px solid var(--brand-accent)',
+            borderRadius: 7, background: '#fff', cursor: 'pointer',
+            fontSize: 12, fontWeight: 600, color: 'var(--brand-accent)',
+            whiteSpace: 'nowrap',
+          }}>
+            📊 View Report
+          </button>
+        )}
         <button onClick={handleDownload} disabled={downloading} style={{
           padding: '6px 10px', border: '1px solid #ddd5c8',
           borderRadius: 7, background: '#fff', cursor: 'pointer',
@@ -463,6 +474,10 @@ export default function HealthRecordsTab({ patient }) {
   const [showUpload, setShowUpload] = useState(false);
   const [filterType, setFilterType] = useState('ALL');
   const [error, setError] = useState('');
+
+  // Report modal state
+  const [reportRecord, setReportRecord] = useState(null);
+  const [reportTriage, setReportTriage] = useState(null);
 
   // Auto-triage: tracks current triaging record + pipeline stage
   const [triagingRecordId, setTriagingRecordId] = useState(null);
@@ -532,6 +547,20 @@ export default function HealthRecordsTab({ patient }) {
     }, 3000);
   };
 
+  const handleShowReport = useCallback(async (record) => {
+    if (!record.latestTriage) return;
+    try {
+      // Fetch the full triage result (Summary only has subset of fields)
+      const res = await healthRecordAPI.getTriageResult(patientId, record.id);
+      setReportRecord(record);
+      setReportTriage(res.data);
+    } catch {
+      // Fall back to summary data if full fetch fails
+      setReportRecord(record);
+      setReportTriage(record.latestTriage);
+    }
+  }, [patientId]);
+
   const handleDownload = async (record) => {
     try {
       const res = await healthRecordAPI.getDownloadUrl(patientId, record.id);
@@ -585,6 +614,15 @@ export default function HealthRecordsTab({ patient }) {
 
   return (
     <div>
+      {reportRecord && reportTriage && (
+        <TriageReportModal
+          triageResult={reportTriage}
+          healthRecord={reportRecord}
+          patient={patient}
+          onClose={() => { setReportRecord(null); setReportTriage(null); }}
+        />
+      )}
+
       {showUpload && (
         <UploadModal
           patientId={patientId}
@@ -686,7 +724,7 @@ export default function HealthRecordsTab({ patient }) {
           <div style={{ background: '#fff', border: '1px solid #ede7dc', borderRadius: 10, overflow: 'hidden' }}>
             {grouped[date].map(record => (
               <div key={record.id}>
-                <RecordRow record={record} onDownload={handleDownload} onDelete={handleDelete} />
+                <RecordRow record={record} onDownload={handleDownload} onDelete={handleDelete} onShowReport={handleShowReport} />
                 {triagingRecordId === record.id && (
                   <div style={{ padding: '0 14px 10px' }}>
                     <TriageProgressBanner
