@@ -11,9 +11,11 @@
 //   5. POST triage result to /api/health-records/{id}/triage → status: TRIAGED
 //   6. Return updated record with triage summary
 
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useRef } from 'react';
 import { runRandomForest, parseMarkersForRF } from '../labtriage/RFModel';
 import { healthRecordAPI } from '../../services/api';
+// `api` is the default axios instance export — same file, used for /triage/cardiac
+// which is not part of healthRecordAPI (different controller on backend)
 import api from '../../services/api';
 
 // ── pdf.js loader (same as LabTriageEngine.js) ─────────────────────────────────
@@ -78,6 +80,19 @@ export const TRIAGE_STAGES = {
 export function useAutoTriage() {
   const [stage, setStage]     = useState('IDLE');
   const [error, setTriageError] = useState(null);
+  // isMounted guard — prevents setState after component unmounts
+  const isMountedRef = useRef(true);
+  useCallback(() => {
+    isMountedRef.current = true;
+    return () => { isMountedRef.current = false; };
+  }, []);
+
+  const safeSetStage = useCallback((s) => {
+    if (isMountedRef.current) setStage(s);
+  }, []);
+  const safeSetError = useCallback((e) => {
+    if (isMountedRef.current) setTriageError(e);
+  }, []);
 
   /**
    * runAutoTriage — call this after a successful health record upload.
@@ -89,44 +104,44 @@ export function useAutoTriage() {
    * @returns {object|null}     — updated record with latestTriage, or null if skipped/failed
    */
   const runAutoTriage = useCallback(async (record, file, patient, patientId) => {
-    setStage('IDLE');
-    setTriageError(null);
+    safeSetStage('IDLE');
+    safeSetError(null);
 
     // Only auto-triage blood test PDFs — other types need different handling
     const isBloodTestPdf = record.recordType === 'BLOOD_TEST'
       && (record.mimeType === 'application/pdf' || file?.type === 'application/pdf');
 
     if (!isBloodTestPdf) {
-      setStage('SKIPPED');
+      safeSetStage('SKIPPED');
       return null;
     }
 
     try {
       // ── Step 1: Extract PDF text client-side ─────────────────────────────────
-      setStage('EXTRACTING');
+      safeSetStage('EXTRACTING');
 
       let extractedText = '';
       try {
         extractedText = await extractPdfText(file);
       } catch (err) {
         // pdf.js failed — scanned PDF or corrupted. Set NEEDS_MANUAL_REVIEW and bail.
-        setStage('FAILED');
-        setTriageError('PDF text extraction failed — document may be scanned. Please use the Lab Triage tab to run manually.');
+        safeSetStage('FAILED');
+        safeSetError('PDF text extraction failed — document may be scanned. Please use the Lab Triage tab to run manually.');
         return null;
       }
 
       if (!extractedText || extractedText.length < 50) {
-        setStage('FAILED');
-        setTriageError('PDF appears to be scanned (no readable text). Please run triage manually from the Lab Triage tab.');
+        safeSetStage('FAILED');
+        safeSetError('PDF appears to be scanned (no readable text). Please run triage manually from the Lab Triage tab.');
         return null;
       }
 
       // ── Step 2: PATCH extracted text to backend ───────────────────────────────
-      setStage('SAVING_TEXT');
+      safeSetStage('SAVING_TEXT');
       await healthRecordAPI.saveExtractedText(patientId, record.id, extractedText);
 
       // ── Step 3: Claude AI ──────────────────────────────────────────────────────
-      setStage('CLAUDE');
+      safeSetStage('CLAUDE');
       const labText = buildLabText(patient, extractedText);
       const claudeResponse = await api.post('/triage/cardiac', { labText });
 
@@ -139,12 +154,12 @@ export function useAutoTriage() {
       );
 
       // ── Step 4: Random Forest (in-browser) ───────────────────────────────────
-      setStage('RF');
+      safeSetStage('RF');
       const rfFeatures = parseMarkersForRF(claudeResult.markers, null);
       const rfResult = runRandomForest(rfFeatures);
 
       // ── Step 5: Save triage result ────────────────────────────────────────────
-      setStage('SAVING');
+      safeSetStage('SAVING');
 
       const triagePayload = {
         triggeredBy: 'AUTO_UPLOAD',
@@ -169,22 +184,22 @@ export function useAutoTriage() {
 
       const triageResponse = await healthRecordAPI.saveTriage(patientId, record.id, triagePayload);
 
-      setStage('DONE');
+      safeSetStage('DONE');
 
       // Return the triage result so the caller can update the record in state
       return triageResponse.data;
 
     } catch (err) {
       console.error('Auto-triage failed:', err);
-      setStage('FAILED');
-      setTriageError(err.response?.data?.message || err.message || 'Auto-triage failed');
+      safeSetStage('FAILED');
+      safeSetError(err.response?.data?.message || err.message || 'Auto-triage failed');
       return null;
     }
   }, []);
 
   const reset = useCallback(() => {
-    setStage('IDLE');
-    setTriageError(null);
+    safeSetStage('IDLE');
+    safeSetError(null);
   }, []);
 
   return {

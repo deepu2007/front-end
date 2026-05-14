@@ -466,7 +466,15 @@ export default function HealthRecordsTab({ patient }) {
 
   // Auto-triage: tracks current triaging record + pipeline stage
   const [triagingRecordId, setTriagingRecordId] = useState(null);
-  const { stage, triageError, isTriaging, runAutoTriage, reset: resetTriage } = useAutoTriage();
+  const { stage: autoTriageStage, triageError: autoTriageError, isTriaging, runAutoTriage, reset: resetTriage } = useAutoTriage();
+  const triageClearTimer = useRef(null);
+
+  // Cleanup timer on unmount to prevent setState-after-unmount warning
+  useEffect(() => {
+    return () => {
+      if (triageClearTimer.current) clearTimeout(triageClearTimer.current);
+    };
+  }, []);
 
   const patientId = patient?.id;
 
@@ -517,7 +525,8 @@ export default function HealthRecordsTab({ patient }) {
     }
 
     // Clear triaging indicator after 3 seconds
-    setTimeout(() => {
+    if (triageClearTimer.current) clearTimeout(triageClearTimer.current);
+    triageClearTimer.current = setTimeout(() => {
       setTriagingRecordId(null);
       resetTriage();
     }, 3000);
@@ -537,6 +546,12 @@ export default function HealthRecordsTab({ patient }) {
     try {
       await healthRecordAPI.delete(patientId, record.id);
       setRecords(prev => prev.filter(r => r.id !== record.id));
+      // If this record was being triaged, clear the triage indicator
+      if (triagingRecordId === record.id) {
+        if (triageClearTimer.current) clearTimeout(triageClearTimer.current);
+        setTriagingRecordId(null);
+        resetTriage();
+      }
     } catch {
       setError('Failed to delete record');
     }
@@ -676,8 +691,8 @@ export default function HealthRecordsTab({ patient }) {
                   <div style={{ padding: '0 14px 10px' }}>
                     <TriageProgressBanner
                       recordId={record.id}
-                      stage={stage}
-                      triageError={triageError}
+                      stage={autoTriageStage}
+                      triageError={autoTriageError}
                     />
                   </div>
                 )}
