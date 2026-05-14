@@ -79,7 +79,7 @@ export const TRIAGE_STAGES = {
 
 export function useAutoTriage() {
   const [stage, setStage]     = useState('IDLE');
-  const [error, setTriageError] = useState(null);
+  const [triageError, setTriageError] = useState(null);
   // isMounted guard — prevents setState after component unmounts
   const isMountedRef = useRef(true);
   useEffect(() => {
