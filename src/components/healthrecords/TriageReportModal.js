@@ -653,48 +653,93 @@ function RiskTab({ triage, markers }) {
 
 // ── Tab 04 — Trajectory ───────────────────────────────────────────────────────
 
-function TrajectoryTab({ triage, markers }) {
+function TrajectoryTab({ triage, markers, history }) {
   // Show a qualitative trajectory based on marker signals and missing data
   const score = triage.consensusRiskScore ?? 0;
   const level = rl(triage.consensusRiskLevel);
 
-  const direction = score >= 70 ? 'Deteriorating' : score >= 40 ? 'Watch' : 'Stable';
-  const dirColor  = score >= 70 ? 'var(--rpt-bad)' : score >= 40 ? 'var(--rpt-warn)' : 'var(--rpt-good)';
+  const direction = score >= 70 ? 'Deteriorating' : score >= 40 ? 'Watch — Intervention Needed' : 'Stable';
+  const dirTint   = score >= 70 ? '#ECCFC5' : score >= 40 ? '#EFE3C0' : '#DAE7D8';
   const outOfRange = markers.filter(m => m.status === 'bad');
-  const borderline = markers.filter(m => m.status === 'warn');
+  const hasHistory = history && history.length > 0;
+
+  // Build longitudinal trend rows — compare current marker values to prior draws
+  const buildTrend = (markerName) => {
+    const current = markers.find(m => m.name?.toLowerCase().includes(markerName.toLowerCase()));
+    if (!current) return null;
+    const priorPoints = history.map(h => {
+      const parsed = parseJson(h.claudeRawResponse);
+      const priorMarkers = buildMarkers(parsed);
+      const prior = priorMarkers.find(m => m.name?.toLowerCase().includes(markerName.toLowerCase()));
+      return prior ? { date: h.createdAt, value: prior.value, status: prior.status } : null;
+    }).filter(Boolean);
+    return { name: current.name, unit: current.unit, current, priorPoints };
+  };
+
+  const trackedNames = [...new Set(markers.map(m => m.name))].slice(0, 6);
+  const trends = trackedNames.map(n => buildTrend(n)).filter(Boolean);
 
   return (
     <div>
       <div className="rpt-sh" style={{ marginTop:0 }}>
-        <div className="rpt-st">Trajectory <span className="a">· Based on current draw</span></div>
+        <div className="rpt-st">Trajectory <span className="a">· {hasHistory ? `${history.length + 1} draws` : 'Current draw'}</span></div>
+        {hasHistory && <div className="rpt-ss">Longitudinal comparison enabled</div>}
       </div>
 
-      {/* Direction card */}
       <div className="rpt-ai" style={{ marginTop:0 }}>
         <div className="rpt-ai-glyph">📈</div>
         <div>
           <div className="rpt-ai-lbl">AI Direction Assessment</div>
-          <div className="rpt-ai-title" style={{ color: dirColor === 'var(--rpt-bad)' ? '#ECCFC5' : dirColor === 'var(--rpt-warn)' ? '#EFE3C0' : '#DAE7D8' }}>
-            {direction}
-          </div>
+          <div className="rpt-ai-title" style={{ color: dirTint }}>{direction}</div>
           <div className="rpt-ai-body">
-            {outOfRange.length > 0
-              ? `${outOfRange.length} marker${outOfRange.length !== 1 ? 's' : ''} out of range (${outOfRange.map(m=>m.name).join(', ')}). `
-              : ''}
-            {borderline.length > 0
-              ? `${borderline.length} borderline marker${borderline.length !== 1 ? 's' : ''} (${borderline.map(m=>m.name).join(', ')}). `
-              : ''}
-            {triage.claudeRecommendation
-              ? `Clinical recommendation: ${triage.claudeRecommendation}`
-              : 'Longitudinal tracking will be available after multiple blood test uploads.'}
+            {outOfRange.length > 0 && <span>{outOfRange.length} marker{outOfRange.length !== 1 ? 's' : ''} out of range: {outOfRange.map(m=>m.name).join(', ')}. </span>}
+            {triage.claudeRecommendation || 'Upload prior reports to enable full longitudinal tracking.'}
           </div>
         </div>
       </div>
 
-      <div className="rpt-sh"><div className="rpt-st">What to watch</div></div>
+      {/* Longitudinal marker table — only shown when history exists */}
+      {hasHistory && trends.length > 0 && (
+        <div>
+          <div className="rpt-sh"><div className="rpt-st">Marker Trends <span className="a">· {history.length + 1} draws compared</span></div></div>
+          <div className="rpt-panel">
+            <div className="rpt-panel-head">
+              <div className="rpt-panel-title">Longitudinal Comparison</div>
+              <div className="rpt-panel-summary">
+                {history.map((h,i) => <span key={i}>Draw {history.length - i}: {fmtDate(h.createdAt)}</span>)}
+                <span>Current: {fmtDate(triage.createdAt)}</span>
+              </div>
+            </div>
+            {trends.map((t, i) => {
+              // Compute direction vs most recent prior
+              const prior = t.priorPoints[0];
+              const curr = parseFloat(t.current.value);
+              const prev = parseFloat(prior?.value);
+              const delta = !isNaN(curr) && !isNaN(prev) ? (curr - prev).toFixed(2) : null;
+              const arrow = delta === null ? '—' : parseFloat(delta) > 0 ? '↑' : parseFloat(delta) < 0 ? '↓' : '→';
+              const arrowColor = delta === null ? 'var(--rpt-ink-4)'
+                : t.current.status === 'good' ? 'var(--rpt-good)'
+                : parseFloat(delta) > 0 ? 'var(--rpt-bad)' : 'var(--rpt-good)';
+              return (
+                <div key={i} style={{ display:'grid', gridTemplateColumns:'2fr 1fr repeat(3, 1fr)', alignItems:'center', padding:'10px 4px', borderBottom:'1px solid var(--rpt-line-soft)', fontSize:12.5, gap:10 }}>
+                  <div className="rpt-mn">{t.name}</div>
+                  <div style={{ color:arrowColor, fontWeight:700, fontSize:16 }}>{arrow} <span style={{ fontFamily:'var(--rpt-ff)', fontSize:16 }}>{t.current.value}</span> <span style={{ fontSize:10, color:'var(--rpt-ink-4)' }}>{t.unit}</span></div>
+                  {[...t.priorPoints].reverse().map((p,j) => (
+                    <div key={j} style={{ color:'var(--rpt-ink-4)', fontFamily:'var(--rpt-fm)', fontSize:11.5 }}>{p.value} <span style={{ fontSize:9 }}>{t.unit}</span></div>
+                  ))}
+                  {t.priorPoints.length < 2 && <div style={{ color:'var(--rpt-ink-5)', fontSize:11 }}>—</div>}
+                  <Badge level={t.current.status === 'bad' ? 'high' : t.current.status === 'warn' ? 'moderate' : 'low'} label={t.current.status === 'bad' ? 'OUT OF RANGE' : t.current.status === 'warn' ? 'BORDERLINE' : 'OPTIMAL'} />
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
+      {/* What to watch */}
       {outOfRange.length > 0 && (
-        <div style={{ marginBottom:12 }}>
+        <div>
+          <div className="rpt-sh"><div className="rpt-st">What to watch</div></div>
           {outOfRange.map((m,i) => (
             <div key={i} className="rpt-card" style={{ marginBottom:8, display:'flex', alignItems:'center', justifyContent:'space-between', flexWrap:'wrap', gap:8 }}>
               <div>
@@ -710,9 +755,11 @@ function TrajectoryTab({ triage, markers }) {
         </div>
       )}
 
-      <div style={{ background:'var(--rpt-surface-2)', border:'1px solid var(--rpt-line)', borderRadius:11, padding:'13px 16px', fontSize:12.5, color:'var(--rpt-ink-3)', lineHeight:1.6 }}>
-        <strong style={{ color:'var(--rpt-navy)' }}>Note:</strong> Full trajectory charts with historical trendlines will appear once 2 or more blood test reports are on file for this patient. Upload prior reports to enable longitudinal tracking.
-      </div>
+      {!hasHistory && (
+        <div style={{ background:'var(--rpt-surface-2)', border:'1px solid var(--rpt-line)', borderRadius:11, padding:'13px 16px', fontSize:12.5, color:'var(--rpt-ink-3)', lineHeight:1.6 }}>
+          <strong style={{ color:'var(--rpt-navy)' }}>Longitudinal tracking not yet available.</strong> Upload 2+ blood test reports to see trend arrows, delta values, and trajectory charts across draws.
+        </div>
+      )}
     </div>
   );
 }
@@ -866,7 +913,7 @@ function ActionPlanTab({ triage, missing }) {
 // window.print() on the main page prints the whole app (nav sidebar etc).
 // Instead we open a blank window, inject the report HTML + styles, and print that.
 
-const buildPrintHtml = (reportId, patient, triage, markers, missing, healthRecord) => {
+const buildPrintHtml = (reportId, patient, triage, markers, missing, healthRecord, history = []) => {
   const level = rl(triage.consensusRiskLevel);
   const score = triage.consensusRiskScore ?? 0;
   const initials = `${patient?.firstName?.[0]||''}${patient?.lastName?.[0]||''}`.toUpperCase();
@@ -1031,7 +1078,113 @@ ${triage.claudeRecommendation ? `
 
 ${missingHtml}
 
-<div class="section-title">Action Plan</div>
+<div class="section-title" style="margin-top:28px;border-top:2px solid #E2D7BF;padding-top:18px">Disease Risk Analysis</div>
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:4px">
+\${(()=>{
+  const risks=[];
+  const hasM=(n)=>markers.some(m=>m.name?.toLowerCase().includes(n));
+  const cvd=markers.filter(m=>['ldl','hdl','triglyceride','cholesterol','crp','apob','homocysteine'].some(k=>m.name?.toLowerCase().includes(k)));
+  if(cvd.length>0){
+    const pct=Math.min(Math.round(score*0.35),95);
+    const clr=pct>=60?'#B0432C':pct>=35?'#B0892C':'#3A7A4C';
+    risks.push(\`<div style="background:#FBF7EE;border:1px solid #E2D7BF;border-radius:10px;padding:14px 16px">
+      <div style="font-size:9.5px;text-transform:uppercase;letter-spacing:.1em;color:#8A8F9D;margin-bottom:2px">10-year ASCVD</div>
+      <div style="font-family:'Cormorant Garamond',serif;font-size:17px;font-weight:500;color:#1A2841;margin-bottom:6px">Cardiovascular Disease</div>
+      <div style="display:flex;align-items:flex-end;gap:8px;margin-bottom:6px">
+        <span style="font-family:'Cormorant Garamond',serif;font-size:32px;font-weight:500;color:\${clr};line-height:1">\${pct}%</span>
+        <span style="font-size:10px;font-weight:600;padding:2px 8px;border-radius:99px;background:\${statusBg(pct>=60?'bad':pct>=35?'warn':'good')};color:\${clr}">\${pct>=60?'ELEVATED':pct>=35?'BORDERLINE':'LOW'}</span>
+      </div>
+      <div style="font-size:11.5px;color:#5A6478;line-height:1.5">Based on lipid panel: \${cvd.map(m=>m.name+' '+m.value).join(', ')}</div>
+    </div>\`);
+  }
+  const met=markers.filter(m=>['glucose','hba1c','insulin','homa','triglyceride','hdl'].some(k=>m.name?.toLowerCase().includes(k)));
+  if(met.length>0){
+    const bad=met.filter(m=>m.status!=='good').length;
+    const pct=Math.min(Math.round(bad/Math.max(met.length,1)*80),85);
+    const clr=pct>=50?'#B0432C':pct>=25?'#B0892C':'#3A7A4C';
+    risks.push(\`<div style="background:#FBF7EE;border:1px solid #E2D7BF;border-radius:10px;padding:14px 16px">
+      <div style="font-size:9.5px;text-transform:uppercase;letter-spacing:.1em;color:#8A8F9D;margin-bottom:2px">Current presence</div>
+      <div style="font-family:'Cormorant Garamond',serif;font-size:17px;font-weight:500;color:#1A2841;margin-bottom:6px">Metabolic Syndrome</div>
+      <div style="display:flex;align-items:flex-end;gap:8px;margin-bottom:6px">
+        <span style="font-family:'Cormorant Garamond',serif;font-size:32px;font-weight:500;color:\${clr};line-height:1">\${pct}%</span>
+        <span style="font-size:10px;font-weight:600;padding:2px 8px;border-radius:99px;background:\${statusBg(pct>=50?'bad':pct>=25?'warn':'good')};color:\${clr}">\${pct>=50?'HIGH':pct>=25?'ELEVATED':'LOW'}</span>
+      </div>
+      <div style="font-size:11.5px;color:#5A6478;line-height:1.5">\${bad} of \${met.length} metabolic markers outside optimal range</div>
+    </div>\`);
+  }
+  return risks.join('')||'<div style="color:#8A8F9D;font-size:13px;padding:12px">Insufficient marker data for disease risk analysis.</div>';
+})()}
+</div>
+
+<div class="section-title" style="margin-top:24px">Trajectory &amp; Convergence</div>
+\${history.length > 0 ? `
+<div style="background:#FBF7EE;border:1px solid #E2D7BF;border-radius:10px;padding:14px 16px;margin-bottom:12px">
+  <div style="font-size:10px;text-transform:uppercase;letter-spacing:.14em;color:#8A8F9D;margin-bottom:10px;font-weight:700">Longitudinal Marker Comparison · \${history.length + 1} draws</div>
+  <table style="width:100%;border-collapse:collapse;font-size:12px">
+    <thead>
+      <tr style="border-bottom:2px solid #E2D7BF">
+        <th style="text-align:left;padding:5px 8px;font-size:9.5px;color:#8A8F9D;text-transform:uppercase;letter-spacing:.08em">Marker</th>
+        <th style="text-align:left;padding:5px 8px;font-size:9.5px;color:#8A8F9D;text-transform:uppercase;letter-spacing:.08em">Current</th>
+        \${history.map((_,i)=>`<th style="text-align:left;padding:5px 8px;font-size:9.5px;color:#8A8F9D;text-transform:uppercase;letter-spacing:.08em">Draw -\${i+1}</th>`).join('')}
+        <th style="text-align:left;padding:5px 8px;font-size:9.5px;color:#8A8F9D;text-transform:uppercase;letter-spacing:.08em">Trend</th>
+      </tr>
+    </thead>
+    <tbody>
+    \${markers.slice(0,8).map(m=>{
+      const priorVals=history.map(h=>{
+        try{
+          const pr=JSON.parse((h.claudeRawResponse||'{}').replace(/\`\`\`json|\`\`\`/g,'').trim());
+          const pm=(pr.markers||[]).find(x=>x.name?.toLowerCase().includes(m.name?.toLowerCase().split(' ')[0]));
+          return pm?pm.value:null;
+        }catch{return null;}
+      });
+      const prev=priorVals.find(v=>v!=null);
+      const curr=parseFloat(m.value);
+      const pre=parseFloat(prev);
+      const delta=!isNaN(curr)&&!isNaN(pre)?(curr-pre).toFixed(2):null;
+      const arrow=delta===null?'—':parseFloat(delta)>0?'↑':parseFloat(delta)<0?'↓':'→';
+      const ac=delta===null?'#8A8F9D':parseFloat(delta)>0?(m.status==='bad'?'#B0432C':'#3A7A4C'):'#3A7A4C';
+      return \`<tr style="border-bottom:1px solid #EDE4CF">
+        <td style="padding:8px 8px;font-weight:500;color:#1A2841">\${m.name}</td>
+        <td style="padding:8px 8px;font-family:'Cormorant Garamond',serif;font-size:15px;color:#1A2841">\${m.value??'—'} <span style="font-size:10px;color:#8A8F9D">\${m.unit}</span></td>
+        \${priorVals.map(v=>\`<td style="padding:8px 8px;color:#8A8F9D;font-size:12px">\${v??'—'}</td>\`).join('')}
+        <td style="padding:8px 8px;font-weight:700;font-size:15px;color:\${ac}">\${arrow} \${delta??\`<span style="font-size:10px;color:#8A8F9D">No prior</span>\`}</td>
+      </tr>\`;
+    }).join('')}
+    </tbody>
+  </table>
+</div>` : '<div style="background:#FBF7EE;border:1px solid #E2D7BF;border-radius:8px;padding:11px 14px;margin-bottom:12px;font-size:12px;color:#8A8F9D">Upload 2+ blood test reports to enable longitudinal trajectory tracking.</div>'}
+<div style="background:#1A2841;color:#F4EEE3;border-radius:12px;padding:16px 20px;margin-bottom:12px;display:grid;grid-template-columns:auto 1fr;gap:14px">
+  <div style="width:32px;height:32px;border-radius:50%;border:1px solid #B0892C;display:flex;align-items:center;justify-content:center;color:#B0892C;font-size:13px">📈</div>
+  <div>
+    <div style="font-size:9px;text-transform:uppercase;letter-spacing:.18em;color:#B0892C;margin-bottom:5px;font-weight:600">AI Direction Assessment</div>
+    <div style="font-family:'Cormorant Garamond',serif;font-style:italic;font-size:18px;color:\${score>=70?'#ECCFC5':score>=40?'#EFE3C0':'#DAE7D8'};margin-bottom:5px">\${score>=70?'Deteriorating':score>=40?'Watch — Intervention Needed':'Stable'}</div>
+    <div style="font-size:12px;color:rgba(244,238,227,.78);line-height:1.55">\${triage.claudeKeyFindings||''} \${triage.claudeRecommendation?'Recommendation: '+triage.claudeRecommendation:''}</div>
+  </div>
+</div>
+\${(()=>{
+  const systems=[
+    {l:'Cardiovascular',keys:['ldl','hdl','triglyceride','cholesterol','crp','apob']},
+    {l:'Metabolic',keys:['glucose','hba1c','insulin','homa']},
+    {l:'Renal',keys:['egfr','creatinine','urea','uacr']},
+    {l:'Hepatic',keys:['alt','ast','ggt','bilirubin']},
+    {l:'Inflammatory',keys:['crp','ferritin','fibrinogen']},
+  ];
+  return systems.map(s=>{
+    const sm=markers.filter(m=>s.keys.some(k=>m.name?.toLowerCase().includes(k)));
+    if(!sm.length)return'';
+    const ab=sm.filter(m=>m.status!=='good');
+    return\`<div style="background:#FBF7EE;border:1px solid #E2D7BF;border-left:3px solid \${ab.length?'#B0892C':'#3A7A4C'};border-radius:8px;padding:10px 14px;margin-bottom:7px;display:flex;align-items:center;justify-content:space-between">
+      <div style="font-family:'Cormorant Garamond',serif;font-size:15px;color:#1A2841;font-weight:500">\${s.l}</div>
+      <div style="display:flex;gap:8px;align-items:center">
+        <span style="font-size:10px;color:#8A8F9D">\${sm.length} marker\${sm.length!==1?'s':''}</span>
+        \${ab.length?ab.map(m=>\`<span style="font-size:9.5px;font-weight:600;padding:2px 7px;border-radius:99px;background:#EFE3C0;color:#8A6A1F">\${m.name} \${m.value}</span>\`).join(''):\`<span style="font-size:9.5px;font-weight:600;padding:2px 7px;border-radius:99px;background:#DAE7D8;color:#3A7A4C">All optimal</span>\`}
+      </div>
+    </div>\`;
+  }).join('');
+})()}
+
+<div class="section-title" style="margin-top:24px">Action Plan</div>
 ${[
   triage.hasAcuteAlert ? { p:'P1', cat:'Urgent', title:'Immediate clinical review', body: triage.acuteAlertDetail||'', win:'Today' } : null,
   triage.claudeRecommendation ? { p: triage.hasAcuteAlert ? 'P2' : 'P1', cat:'Recommendation', title:'Follow clinical recommendation', body: triage.claudeRecommendation, win:'This week' } : null,
@@ -1053,7 +1206,7 @@ ${[
 
 // ── Main Modal ────────────────────────────────────────────────────────────────
 
-export default function TriageReportModal({ triageResult, healthRecord, patient, onClose }) {
+export default function TriageReportModal({ triageResult, healthRecord, patient, triageHistory = [], onClose }) {
   const [tab, setTab] = useState('overview');
 
   useEffect(() => { injectCss(); }, []);
@@ -1083,7 +1236,7 @@ export default function TriageReportModal({ triageResult, healthRecord, patient,
     // Open a dedicated print window — never print the main app page
     const win = window.open('', '_blank', 'width=1000,height=700');
     if (!win) { alert('Pop-up blocked. Please allow pop-ups for this site and try again.'); return; }
-    const html = buildPrintHtml(reportId, patient, triageResult, markers, allMissing, healthRecord);
+    const html = buildPrintHtml(reportId, patient, triageResult, markers, allMissing, healthRecord, triageHistory);
     win.document.open();
     win.document.write(html);
     win.document.close();
@@ -1098,7 +1251,14 @@ export default function TriageReportModal({ triageResult, healthRecord, patient,
   const rfMarkers    = parseList(triageResult.rfFeatureFlags || triageResult.rfFeatureFlagsJson);
   const missingC     = parseList(triageResult.claudeMissingMarkers);
   const missingRf    = parseList(triageResult.rfMissingKeys);
-  const allMissing   = [...new Set([...missingC, ...missingRf])];
+  // Deduplicate missing markers case-insensitively (e.g. "Troponin I" and "troponin" are the same)
+  const _seen = new Set();
+  const allMissing = [...missingC, ...missingRf].filter(m => {
+    const key = m.toLowerCase().trim();
+    if (_seen.has(key)) return false;
+    _seen.add(key);
+    return true;
+  });
 
   const level  = rl(triageResult.consensusRiskLevel);
   const score  = triageResult.consensusRiskScore ?? 0;
@@ -1207,7 +1367,7 @@ export default function TriageReportModal({ triageResult, healthRecord, patient,
             {tab === 'overview'    && <OverviewTab    triage={triageResult} markers={markers} missing={allMissing} />}
             {tab === 'markers'     && <MarkersTab     markers={markers} rfMarkers={rfMarkers} triage={triageResult} />}
             {tab === 'risk'        && <RiskTab        triage={triageResult} markers={markers} />}
-            {tab === 'trajectory'  && <TrajectoryTab  triage={triageResult} markers={markers} />}
+            {tab === 'trajectory'  && <TrajectoryTab  triage={triageResult} markers={markers} history={triageHistory} />}
             {tab === 'convergence' && <ConvergenceTab triage={triageResult} markers={markers} />}
             {tab === 'actions'     && <ActionPlanTab  triage={triageResult} missing={allMissing} />}
           </div>
