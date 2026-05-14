@@ -656,197 +656,228 @@ function RiskTab({ triage, markers }) {
 // ── SVG Trajectory Chart — matches template TrajChart exactly ─────────────────
 
 function TrajChart({ markerName, unit, points, yMin, yMax, threshold, band, velocity, drawDates }) {
-  const W = 860, H = 280;
-  const M = { top: 36, right: 110, bottom: 46, left: 58 };
+  // FIX: Wider margins to prevent label overflow. Right margin extra-large for end labels.
+  const W = 900, H = 300;
+  const M = { top: 40, right: 140, bottom: 52, left: 62 };
   const iw = W - M.left - M.right;
   const ih = H - M.top - M.bottom;
 
-  // X domain: past points are at relative months from last draw.
-  // We place them evenly across the chart's left half, projections fill the right.
-  const hasMultiple = points.length > 1;
-  const xMin = hasMultiple ? -6 * (points.length - 1) : -6;
-  const xMax = 12;
-  const xPts = points.map((p, i) => xMin + i * 6);  // evenly spaced at 6-month intervals
+  // X layout: past occupies left 55%, future right 45%
+  // Single point still shows at x=-6 so the dot is visible with room for projections
+  const n = points.length;
+  const xSpan = Math.max(n - 1, 1) * 6;            // months covered by history
+  const xMin = -(xSpan);                             // e.g. -6 for 1 draw, -12 for 2 draws
+  const xMax = 12;                                   // 12 months of projection
+  const xPts = points.map((_, i) => xMin + i * 6);  // x positions for each past draw
 
   const xv = v => M.left + ((v - xMin) / (xMax - xMin)) * iw;
-  const yv = v => M.top + ih - ((v - yMin) / (yMax - yMin)) * ih;
+  const yv = v => {
+    const raw = M.top + ih - ((v - yMin) / (yMax - yMin)) * ih;
+    // FIX: Clamp to chart bounds so extreme projections don't escape the SVG
+    return Math.max(M.top, Math.min(M.top + ih, raw));
+  };
 
-  // Build projection from last real point
-  const last = points[points.length - 1];
-  const lastX = xPts[xPts.length - 1];
-  const slope = points.length > 1
-    ? (last - points[points.length - 2]) / 6
-    : (last - yMin) * 0.05;
+  const last = points[n - 1];
+  const prev = n > 1 ? points[n - 2] : null;
 
-  // Status quo: continues at same slope for 12 months
+  // FIX: Slope capped at ±15% of current value per 6 months to avoid runaway projections
+  const rawSlope = prev != null ? (last - prev) : last * 0.03;
+  const maxSlope = Math.abs(last) * 0.15;
+  const slope = Math.max(-maxSlope, Math.min(maxSlope, rawSlope));
+
+  // Status quo: continues slope
+  const sq12 = +(last + slope * 2).toFixed(2);
   const sqPts = [
     { x: 0, y: last },
-    { x: 6, y: +(last + slope * 6).toFixed(2) },
-    { x: 12, y: +(last + slope * 12).toFixed(2) },
+    { x: 6,  y: +(last + slope).toFixed(2) },
+    { x: 12, y: sq12 },
   ];
 
-  // Intervention: reverses trend, heads toward threshold
-  const targetY = threshold ?? (yMin + (yMax - yMin) * 0.3);
-  const intSlope = (targetY - last) / 12;
+  // FIX: Intervention target — if threshold exists, aim for it.
+  // If no threshold, aim for 20% improvement from current toward yMin.
+  // Never overshoot yMin or yMax.
+  const targetY = threshold != null
+    ? Math.max(yMin, Math.min(yMax, threshold * 0.9))
+    : Math.max(yMin, last - (last - yMin) * 0.4);
+  const int12 = +(last + (targetY - last)).toFixed(2);
   const intPts = [
     { x: 0, y: last },
-    { x: 6, y: +(last + intSlope * 6).toFixed(2) },
-    { x: 12, y: +(last + intSlope * 12).toFixed(2) },
+    { x: 6,  y: +(last + (targetY - last) * 0.5).toFixed(2) },
+    { x: 12, y: int12 },
   ];
 
-  const buildPath = (pts, xOffset = 0) =>
-    pts.map((p, i) => `${i ? 'L' : 'M'}${xv(p.x + xOffset).toFixed(1)} ${yv(p.y).toFixed(1)}`).join(' ');
+  const buildPath = pts =>
+    pts.map((p, i) => `${i ? 'L' : 'M'}${xv(p.x).toFixed(1)} ${yv(p.y).toFixed(1)}`).join(' ');
 
   const pastPath = xPts.map((x, i) =>
     `${i ? 'L' : 'M'}${xv(x).toFixed(1)} ${yv(points[i]).toFixed(1)}`
   ).join(' ');
 
-  // Y gridlines
-  const yTicks = Array.from({ length: 5 }, (_, i) => yMin + ((yMax - yMin) * i / 4));
-
-  // X labels
-  const xTicks = xPts.concat([6, 12]);
-  const now = new Date();
-  const getLabel = (xVal) => {
-    const monthsAgo = -xVal;
-    const d = new Date(now);
-    d.setMonth(d.getMonth() - monthsAgo);
-    return d.toLocaleDateString('en-IN', { month: 'short', year: '2-digit' });
-  };
-
-  const sqEnd = sqPts[sqPts.length - 1];
-  const intEnd = intPts[intPts.length - 1];
-  const isWorseHigh = slope > 0; // higher = worse for most markers
-  const key = markerName.replace(/\s+/g, '_');
+  const yTicks = Array.from({ length: 5 }, (_, i) => +(yMin + (yMax - yMin) * i / 4).toFixed(1));
   const decimals = yMax < 20 ? 1 : 0;
+  const key = markerName.replace(/\W+/g, '_');
+
+  // FIX: End label positions — stagger vertically if they'd overlap
+  const sqEndY  = yv(sqPts[2].y);
+  const intEndY = yv(intPts[2].y);
+  const labelX  = xv(12) + 10;
+  // If within 40px, push them apart
+  const overlap = Math.abs(sqEndY - intEndY) < 44;
+  const sqLabelY  = overlap ? Math.min(sqEndY, intEndY) - 6  : sqEndY - 4;
+  const intLabelY = overlap ? Math.max(sqEndY, intEndY) + 28 : intEndY - 4;
 
   return (
     <div style={{ background:'var(--rpt-surface)', border:'1px solid var(--rpt-line)', borderRadius:14, padding:'18px 18px 14px', marginBottom:16 }}>
-      {/* Header */}
-      <div style={{ display:'flex', alignItems:'flex-start', justifyContent:'space-between', marginBottom:12 }}>
+      <div style={{ display:'flex', alignItems:'flex-start', justifyContent:'space-between', marginBottom:14 }}>
         <div>
           <div style={{ fontFamily:'var(--rpt-ff)', fontWeight:500, fontSize:18, color:'var(--rpt-navy)', marginBottom:3 }}>{markerName}</div>
-          {threshold && <div style={{ fontSize:11.5, color:'var(--rpt-ink-4)' }}>Diagnostic threshold: {threshold} {unit}</div>}
+          {threshold != null && <div style={{ fontSize:11.5, color:'var(--rpt-ink-4)' }}>Diagnostic threshold: {threshold} {unit}</div>}
         </div>
         <div style={{ textAlign:'right' }}>
-          <div style={{ fontFamily:'var(--rpt-ff)', fontSize:32, fontWeight:500, color: band === 'bad' ? 'var(--rpt-bad)' : band === 'warn' ? 'var(--rpt-warn)' : 'var(--rpt-good)', lineHeight:1 }}>
-            {last}<span style={{ fontSize:13, color:'var(--rpt-ink-4)', fontFamily:'var(--rpt-fs)', marginLeft:3 }}>{unit}</span>
+          <div style={{ fontFamily:'var(--rpt-ff)', fontSize:30, fontWeight:500, lineHeight:1,
+            color: band === 'bad' ? 'var(--rpt-bad)' : band === 'warn' ? 'var(--rpt-warn)' : 'var(--rpt-good)' }}>
+            {last}<span style={{ fontSize:12, color:'var(--rpt-ink-4)', fontFamily:'var(--rpt-fs)', marginLeft:3 }}>{unit}</span>
           </div>
           <div style={{ fontSize:10, textTransform:'uppercase', letterSpacing:'.12em', color:'var(--rpt-ink-4)', marginTop:3 }}>Today</div>
         </div>
       </div>
 
-      {/* SVG Chart */}
       <svg viewBox={`0 0 ${W} ${H}`} style={{ width:'100%', height:'auto', display:'block', overflow:'visible' }}>
         <defs>
-          <linearGradient id={`int-zone-${key}`} x1="0" x2="0" y1="0" y2="1">
-            <stop offset="0%" stopColor="#EFE3C0" stopOpacity="0.5"/>
+          <linearGradient id={`iz-${key}`} x1="0" x2="0" y1="0" y2="1">
+            <stop offset="0%" stopColor="#EFE3C0" stopOpacity="0.55"/>
             <stop offset="100%" stopColor="#EFE3C0" stopOpacity="0.15"/>
           </linearGradient>
-          <marker id={`arr-sq-${key}`} viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto">
-            <path d="M0 0 L10 5 L0 10 Z" fill="#1A2841" opacity="0.7"/>
+          <marker id={`as-${key}`} viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto">
+            <path d="M0 0 L10 5 L0 10 Z" fill="#1A2841" opacity="0.75"/>
           </marker>
-          <marker id={`arr-int-${key}`} viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto">
+          <marker id={`ai-${key}`} viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto">
             <path d="M0 0 L10 5 L0 10 Z" fill="#3A7A4C"/>
           </marker>
+          {/* Clip path to keep lines inside chart area */}
+          <clipPath id={`clip-${key}`}>
+            <rect x={M.left} y={M.top} width={iw} height={ih}/>
+          </clipPath>
         </defs>
 
         {/* Zone backgrounds */}
-        <rect x={M.left} y={M.top} width={xv(0) - M.left} height={ih} fill="#EEE6D6" opacity="0.45"/>
-        <rect x={xv(0)} y={M.top} width={xv(6) - xv(0)} height={ih} fill={`url(#int-zone-${key})`}/>
-        <rect x={xv(6)} y={M.top} width={M.left + iw - xv(6)} height={ih} fill="#F7F1E2" opacity="0.45"/>
+        <rect x={M.left} y={M.top} width={Math.max(0, xv(0) - M.left)} height={ih} fill="#EEE6D6" opacity="0.4"/>
+        <rect x={Math.max(M.left, xv(0))} y={M.top} width={Math.max(0, xv(6) - Math.max(M.left, xv(0)))} height={ih} fill={`url(#iz-${key})`}/>
+        <rect x={Math.max(M.left, xv(6))} y={M.top} width={Math.max(0, M.left + iw - Math.max(M.left, xv(6)))} height={ih} fill="#F7F1E2" opacity="0.4"/>
 
         {/* Zone labels */}
-        <text x={(M.left + xv(0)) / 2} y={M.top - 16} textAnchor="middle" style={{ fontSize:9.5, letterSpacing:'.14em', fill:'#8A8F9D', fontWeight:600 }}>HISTORY</text>
-        <text x={(xv(0) + xv(6)) / 2} y={M.top - 16} textAnchor="middle" style={{ fontSize:9.5, letterSpacing:'.14em', fill:'#8A6A1F', fontWeight:600 }}>INTERVENTION WINDOW</text>
-        <text x={(xv(6) + M.left + iw) / 2} y={M.top - 16} textAnchor="middle" style={{ fontSize:9.5, letterSpacing:'.14em', fill:'#8A8F9D', fontWeight:600 }}>FUTURE</text>
+        {xv(0) > M.left + 30 && (
+          <text x={(M.left + Math.min(xv(0), M.left + iw)) / 2} y={M.top - 18}
+            textAnchor="middle" style={{ fontSize:9, letterSpacing:'.14em', fill:'#8A8F9D', fontWeight:600 }}>HISTORY</text>
+        )}
+        <text x={(Math.max(M.left, xv(0)) + Math.min(xv(6), M.left + iw)) / 2} y={M.top - 18}
+          textAnchor="middle" style={{ fontSize:9, letterSpacing:'.14em', fill:'#8A6A1F', fontWeight:600 }}>INTERVENTION WINDOW</text>
+        <text x={(Math.max(M.left, xv(6)) + M.left + iw) / 2} y={M.top - 18}
+          textAnchor="middle" style={{ fontSize:9, letterSpacing:'.14em', fill:'#8A8F9D', fontWeight:600 }}>FUTURE</text>
 
-        {/* Threshold line */}
-        {threshold && (
+        {/* Threshold line — only if visible within yMin/yMax */}
+        {threshold != null && threshold >= yMin && threshold <= yMax && (
           <g>
-            <line x1={M.left} x2={M.left + iw} y1={yv(threshold)} y2={yv(threshold)} stroke="#B0432C" strokeWidth="1" strokeDasharray="4 3" opacity="0.55"/>
-            <text x={M.left + iw + 4} y={yv(threshold) + 4} style={{ fontSize:10, fill:'#B0432C', fontWeight:500 }}>{threshold}</text>
+            <line x1={M.left} x2={M.left + iw} y1={yv(threshold)} y2={yv(threshold)}
+              stroke="#B0432C" strokeWidth="1" strokeDasharray="4 3" opacity="0.6"/>
+            <text x={M.left - 6} y={yv(threshold) + 4} textAnchor="end"
+              style={{ fontSize:9.5, fill:'#B0432C', fontWeight:600 }}>{threshold}</text>
           </g>
         )}
 
         {/* Y gridlines + labels */}
         {yTicks.map((v, i) => (
           <g key={i}>
-            <line x1={M.left} x2={M.left + iw} y1={yv(v)} y2={yv(v)} stroke="#E2D7BF" strokeWidth="1" opacity={i === 0 ? 1 : 0.6} strokeDasharray={i === 0 ? '' : '2 4'}/>
-            <text x={M.left - 8} y={yv(v) + 4} textAnchor="end" style={{ fontSize:10.5, fill:'#8A8F9D' }}>{v.toFixed(decimals)}</text>
+            <line x1={M.left} x2={M.left + iw} y1={yv(v)} y2={yv(v)}
+              stroke="#E2D7BF" strokeWidth="1" opacity={i === 0 ? 0.9 : 0.55}
+              strokeDasharray={i === 0 ? '' : '2 4'}/>
+            <text x={M.left - 7} y={yv(v) + 4} textAnchor="end"
+              style={{ fontSize:10, fill:'#8A8F9D' }}>{v.toFixed(decimals)}</text>
           </g>
         ))}
 
-        {/* X labels */}
+        {/* X axis labels — one per historical draw */}
         {xPts.map((x, i) => (
-          <g key={`xt${i}`}>
-            <line x1={xv(x)} x2={xv(x)} y1={M.top + ih} y2={M.top + ih + 4} stroke="#C9BC9C" strokeWidth="1"/>
-            <text x={xv(x)} y={M.top + ih + 18} textAnchor="middle" style={{ fontSize: i === xPts.length - 1 ? 11 : 10, fill: i === xPts.length - 1 ? '#1A2841' : '#8A8F9D', fontWeight: i === xPts.length - 1 ? 600 : 400 }}>
-              {drawDates?.[i] ? fmtDate(drawDates[i]) : getLabel(x)}
+          <g key={`xl-${i}`}>
+            <line x1={xv(x)} x2={xv(x)} y1={M.top + ih} y2={M.top + ih + 5} stroke="#C9BC9C" strokeWidth="1"/>
+            <text x={xv(x)} y={M.top + ih + 20} textAnchor="middle"
+              style={{ fontSize: i === n - 1 ? 11 : 10, fill: i === n - 1 ? '#1A2841' : '#8A8F9D', fontWeight: i === n - 1 ? 600 : 400 }}>
+              {drawDates?.[i] ? fmtDate(drawDates[i]) : ''}
             </text>
           </g>
         ))}
 
-        {/* "Intervention starts here" callout */}
-        <line x1={xv(0)} x2={xv(0)} y1={yv(last) + 10} y2={M.top + ih - 32} stroke="#B0892C" strokeWidth="1" strokeDasharray="3 3"/>
-        <g transform={`translate(${xv(0)}, ${M.top + ih - 22})`}>
-          <rect x="-68" y="-10" width="136" height="20" rx="10" fill="#FBF7EE" stroke="#B0892C" strokeWidth="1"/>
+        {/* "Intervention starts here" callout at x=0 */}
+        <line x1={xv(0)} x2={xv(0)} y1={yv(last) + 12} y2={M.top + ih - 28}
+          stroke="#B0892C" strokeWidth="1" strokeDasharray="3 3"/>
+        <g transform={`translate(${xv(0)},${M.top + ih - 18})`}>
+          <rect x="-70" y="-10" width="140" height="20" rx="10" fill="#FBF7EE" stroke="#B0892C" strokeWidth="1"/>
           <text x="0" y="4" textAnchor="middle" style={{ fontSize:10, fill:'#8A6A1F', fontWeight:600, letterSpacing:'.04em' }}>Intervention starts here</text>
         </g>
 
-        {/* Past line */}
-        <path d={pastPath} fill="none" stroke="#1A2841" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"/>
+        {/* Past line + projection lines clipped to chart area */}
+        <g clipPath={`url(#clip-${key})`}>
+          <path d={pastPath} fill="none" stroke="#1A2841" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"/>
+          <path d={buildPath(sqPts)} fill="none" stroke="#1A2841" strokeWidth="2"
+            strokeDasharray="5 4" strokeLinecap="round" opacity="0.75"/>
+          <path d={buildPath(intPts)} fill="none" stroke="#3A7A4C" strokeWidth="2"
+            strokeDasharray="5 4" strokeLinecap="round"/>
+        </g>
 
-        {/* Status quo projection */}
-        <path d={buildPath(sqPts)} fill="none" stroke="#1A2841" strokeWidth="2" strokeDasharray="5 4" strokeLinecap="round" opacity="0.7" markerEnd={`url(#arr-sq-${key})`}/>
-
-        {/* Intervention projection */}
-        <path d={buildPath(intPts)} fill="none" stroke="#3A7A4C" strokeWidth="2" strokeDasharray="5 4" strokeLinecap="round" markerEnd={`url(#arr-int-${key})`}/>
+        {/* Arrowheads at projection ends (outside clip) */}
+        <path d={`M${xv(sqPts[1].x).toFixed(1)} ${yv(sqPts[1].y).toFixed(1)} L${xv(sqPts[2].x).toFixed(1)} ${yv(sqPts[2].y).toFixed(1)}`}
+          fill="none" stroke="transparent" markerEnd={`url(#as-${key})`}/>
+        <path d={`M${xv(intPts[1].x).toFixed(1)} ${yv(intPts[1].y).toFixed(1)} L${xv(intPts[2].x).toFixed(1)} ${yv(intPts[2].y).toFixed(1)}`}
+          fill="none" stroke="transparent" markerEnd={`url(#ai-${key})`}/>
 
         {/* Past data points + labels */}
         {xPts.map((x, i) => (
-          <g key={`pp${i}`}>
-            <circle cx={xv(x)} cy={yv(points[i])} r="4" fill={i === xPts.length - 1 ? '#FBF7EE' : '#1A2841'} stroke="#1A2841" strokeWidth={i === xPts.length - 1 ? 2.5 : 0}/>
-            <text x={xv(x)} y={yv(points[i]) - 10} textAnchor="middle" style={{ fontSize:11, fill:'#1A2841', fontWeight:600 }}>{points[i]}</text>
+          <g key={`dp-${i}`}>
+            <circle cx={xv(x)} cy={yv(points[i])} r="4"
+              fill={i === n - 1 ? '#FBF7EE' : '#1A2841'}
+              stroke="#1A2841" strokeWidth={i === n - 1 ? 2.5 : 0}/>
+            <text x={xv(x)} y={yv(points[i]) - 10} textAnchor="middle"
+              style={{ fontSize:11, fill:'#1A2841', fontWeight:600 }}>{points[i]}</text>
           </g>
         ))}
 
-        {/* Projection endpoint labels */}
-        <text x={xv(12) + 10} y={yv(sqEnd.y) - 4} style={{ fontSize:11, fill:'#1A2841', fontWeight:600 }}>Without</text>
-        <text x={xv(12) + 10} y={yv(sqEnd.y) + 9} style={{ fontSize:11, fill:'#1A2841', fontWeight:600 }}>intervention</text>
-        <text x={xv(12) + 10} y={yv(sqEnd.y) + 22} style={{ fontSize:10, fill:'#8A8F9D' }}>{sqEnd.y.toFixed(decimals)} {unit}</text>
-
-        <text x={xv(12) + 10} y={yv(intEnd.y) - 4} style={{ fontSize:11, fill:'#3A7A4C', fontWeight:600 }}>With action</text>
-        <text x={xv(12) + 10} y={yv(intEnd.y) + 9} style={{ fontSize:11, fill:'#3A7A4C', fontWeight:600 }}>taken now</text>
-        <text x={xv(12) + 10} y={yv(intEnd.y) + 22} style={{ fontSize:10, fill:'#8A8F9D' }}>{intEnd.y.toFixed(decimals)} {unit}</text>
+        {/* FIX: End labels — staggered vertically to avoid overlap */}
+        <g>
+          <text x={labelX} y={sqLabelY} style={{ fontSize:11, fill:'#1A2841', fontWeight:600 }}>Without</text>
+          <text x={labelX} y={sqLabelY + 13} style={{ fontSize:11, fill:'#1A2841', fontWeight:600 }}>intervention</text>
+          <text x={labelX} y={sqLabelY + 26} style={{ fontSize:10, fill:'#8A8F9D' }}>{sq12.toFixed(decimals)} {unit}</text>
+        </g>
+        <g>
+          <text x={labelX} y={intLabelY} style={{ fontSize:11, fill:'#3A7A4C', fontWeight:600 }}>With action</text>
+          <text x={labelX} y={intLabelY + 13} style={{ fontSize:11, fill:'#3A7A4C', fontWeight:600 }}>taken now</text>
+          <text x={labelX} y={intLabelY + 26} style={{ fontSize:10, fill:'#8A8F9D' }}>{int12.toFixed(decimals)} {unit}</text>
+        </g>
       </svg>
 
-      {/* Velocity card — 3 stats */}
-      <div style={{ display:'grid', gridTemplateColumns:'repeat(3,1fr)', gap:10, marginTop:12, padding:'12px 14px', background:'var(--rpt-bg-2)', borderRadius:10 }}>
+      {/* FIX: Velocity card — nowrap + min font size to prevent cutoff */}
+      <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr 1fr', gap:8, marginTop:10, padding:'10px 14px', background:'var(--rpt-bg-2)', borderRadius:10 }}>
         {[
-          { l:'Trajectory velocity', v: velocity || (slope > 0 ? `+${(slope*6).toFixed(1)}` : (slope*6).toFixed(1)) + ` ${unit} / 6mo`, c: isWorseHigh ? 'var(--rpt-bad)' : 'var(--rpt-good)' },
-          { l:'Without action · 24mo', v:`${sqEnd.y.toFixed(decimals)} ${unit}`, c:'var(--rpt-bad)' },
-          { l:'With intervention · 24mo', v:`${intEnd.y.toFixed(decimals)} ${unit}`, c:'var(--rpt-good)' },
+          { l:'Trajectory velocity', v: velocity, c: slope > 0 ? 'var(--rpt-bad)' : 'var(--rpt-good)' },
+          { l:'Without action · 24mo', v: `${sq12.toFixed(decimals)} ${unit}`, c: 'var(--rpt-bad)' },
+          { l:'With intervention · 24mo', v: `${int12.toFixed(decimals)} ${unit}`, c: 'var(--rpt-good)' },
         ].map((s, i) => (
-          <div key={i} style={{ textAlign: i === 0 ? 'left' : i === 1 ? 'center' : 'right' }}>
-            <div style={{ fontSize:9.5, textTransform:'uppercase', letterSpacing:'.12em', color:'var(--rpt-ink-4)', marginBottom:4, fontFamily:'var(--rpt-fs)' }}>{s.l}</div>
-            <div style={{ fontFamily:'var(--rpt-ff)', fontSize:20, fontWeight:500, color:s.c }}>{s.v}</div>
+          <div key={i}>
+            <div style={{ fontSize:9, textTransform:'uppercase', letterSpacing:'.1em', color:'var(--rpt-ink-4)', marginBottom:3, fontFamily:'var(--rpt-fs)', whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis' }}>{s.l}</div>
+            <div style={{ fontFamily:'var(--rpt-ff)', fontSize:18, fontWeight:500, color:s.c }}>{s.v}</div>
           </div>
         ))}
       </div>
 
       {/* Legend */}
-      <div style={{ display:'flex', gap:20, marginTop:10, fontSize:11, color:'var(--rpt-ink-3)', flexWrap:'wrap' }}>
+      <div style={{ display:'flex', gap:18, marginTop:9, fontSize:11, color:'var(--rpt-ink-3)', flexWrap:'wrap' }}>
         {[
           { color:'#1A2841', dash:false, label:'Historical data' },
           { color:'#1A2841', dash:true,  label:'Without intervention' },
           { color:'#3A7A4C', dash:true,  label:'With timely intervention' },
           { color:'#B0432C', dash:true,  label:'Diagnostic threshold' },
         ].map((l, i) => (
-          <span key={i} style={{ display:'flex', alignItems:'center', gap:6 }}>
-            <svg width="24" height="10">
-              <line x1="0" y1="5" x2="24" y2="5" stroke={l.color} strokeWidth="2" strokeDasharray={l.dash ? '4 3' : ''}/>
-            </svg>
+          <span key={i} style={{ display:'flex', alignItems:'center', gap:5 }}>
+            <svg width="22" height="10"><line x1="0" y1="5" x2="22" y2="5" stroke={l.color} strokeWidth="1.8" strokeDasharray={l.dash ? '4 3' : ''}/></svg>
             {l.label}
           </span>
         ))}
@@ -854,6 +885,7 @@ function TrajChart({ markerName, unit, points, yMin, yMax, threshold, band, velo
     </div>
   );
 }
+
 
 // ── Tab 04 — Trajectory ───────────────────────────────────────────────────────
 
