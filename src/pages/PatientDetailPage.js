@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { AppShell } from '../components/Layout';
-import { patientAPI, appointmentAPI, addressAPI, recordAPI } from '../services/api';
+import { patientAPI, appointmentAPI, addressAPI } from '../services/api';
+// healthRecordAPI is used inside HealthRecordsTab directly — not needed here
 import LabTriageTab from '../components/labtriage/LabTriageTab';
 import HealthRecordsTab from '../components/healthrecords/HealthRecordsTab';
 
