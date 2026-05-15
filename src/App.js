@@ -20,8 +20,9 @@ import SlotPicker          from './pages/SlotPicker';
 import WelcomePage         from './pages/WelcomePage';
 import RegisterPage        from './pages/RegisterPage';
 import LabTriagePage       from './pages/LabTriagePage';
-import LabTestListPage     from './pages/LabTestListPage';
-import LabTestFormPage     from './pages/LabTestFormPage';
+import LabTestListPage         from './pages/LabTestListPage';
+import LabTestFormPage         from './pages/LabTestFormPage';
+import LabTestOrderDetailPage  from './pages/LabTestOrderDetailPage';
 
 function PrivateRoute({ children }) {
   const { user } = useAuth();
@@ -79,6 +80,10 @@ function AppRoutes() {
 
       <Route path="/lab-tests/new" element={
         <PrivateRoute><LabTestFormPage /></PrivateRoute>
+      } />
+
+      <Route path="/lab-tests/orders/:orderId" element={
+        <PrivateRoute><LabTestOrderDetailPage /></PrivateRoute>
       } />
 
       {/* Placeholders */}

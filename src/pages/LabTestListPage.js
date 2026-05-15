@@ -28,6 +28,97 @@ export function saveLabTest(test) {
   return next;
 }
 
+/** Normalize Thyrocare create-order API body (may be only `{ orderId }`). */
+export function parsePartnerCreateOrderResponse(data) {
+  if (!data || typeof data !== 'object') return {};
+  const nested = data.data && typeof data.data === 'object' ? data.data : null;
+  const src = nested || data;
+  return {
+    orderId: src.orderId || src.order_id || null,
+    orderNo: src.orderNo || src.order_no || null,
+    status: src.status || null,
+    message: src.message || null,
+    refOrderNo: src.refOrderNo || src.ref_order_no || null,
+    raw: data,
+  };
+}
+
+/**
+ * Record persisted after Razorpay + Thyrocare create order.
+ * Includes the request payload sent to the partner and the partner response.
+ */
+export function buildLabTestStorageRecord({
+  createOrderPayload,
+  partnerResponse,
+  razorpay,
+  patient,
+  sku,
+  slot,
+  appointmentDate,
+}) {
+  const partner = parsePartnerCreateOrderResponse(partnerResponse);
+  const refOrderNo =
+    partner.refOrderNo
+    || createOrderPayload?.attributes?.refOrderNo
+    || null;
+  const price =
+    sku?.rate?.sellingPrice ?? sku?.rate?.listingPrice ?? null;
+
+  return {
+    id: `lt_${Date.now()}`,
+    testCode: refOrderNo,
+    patientId: patient?.id ?? null,
+    patientName: `${patient?.firstName || ''} ${patient?.lastName || ''}`.trim(),
+    patientCode: patient?.patientCode || (patient?.id ? `PRV-${String(patient.id).padStart(5, '0')}` : ''),
+    patientPhone: patient?.phone || '',
+    patientEmail: patient?.email || '',
+    plan: sku?.name || '',
+    planId: sku?.id || '',
+    planType: sku?.type || '',
+    noOfTests: sku?.noOfTestsIncluded ?? sku?.testsIncluded?.length ?? null,
+    testsIncluded: sku?.testsIncluded || [],
+    price,
+    currency: sku?.rate?.currency || 'INR',
+    fastingRequired: sku?.flags?.isFastingRequired ? 'Yes' : 'No',
+    priority: 'Routine',
+    status: 'ORDERED',
+    appointmentDate: appointmentDate || createOrderPayload?.appointment?.date || '',
+    appointmentTime:
+      createOrderPayload?.appointment?.startTime
+      || slot?.startTime
+      || slot?.slotTime
+      || slot?.time
+      || '',
+    appointmentEndTime: slot?.endTime || slot?.toTime || '',
+    appointmentTimeZone: createOrderPayload?.appointment?.timeZone || 'Asia/Kolkata',
+    collectionAddress: createOrderPayload?.address || null,
+    partnerOrderId: partner.orderId,
+    partnerOrderNo: partner.orderNo,
+    partnerOrderStatus: partner.status,
+    partnerOrderMessage: partner.message,
+    razorpayPaymentId: razorpay?.razorpay_payment_id || null,
+    razorpayOrderId: razorpay?.razorpay_order_id || null,
+    razorpaySignature: razorpay?.razorpay_signature || null,
+    partner: {
+      provider: 'thyrocare',
+      orderId: partner.orderId,
+      orderNo: partner.orderNo,
+      status: partner.status,
+      message: partner.message,
+      refOrderNo,
+      createOrderRequest: createOrderPayload,
+      createOrderResponse: partner.raw,
+    },
+    payment: {
+      provider: 'razorpay',
+      paymentId: razorpay?.razorpay_payment_id || null,
+      orderId: razorpay?.razorpay_order_id || null,
+      signature: razorpay?.razorpay_signature || null,
+    },
+    createdAt: new Date().toISOString(),
+  };
+}
+
 export default function LabTestListPage() {
   const navigate = useNavigate();
   const [tests, setTests]         = useState([]);
@@ -48,7 +139,9 @@ export default function LabTestListPage() {
         t.patientName?.toLowerCase().includes(q) ||
         t.patientCode?.toLowerCase().includes(q) ||
         t.plan?.toLowerCase().includes(q) ||
-        t.testCode?.toLowerCase().includes(q)
+        t.testCode?.toLowerCase().includes(q) ||
+        t.partnerOrderId?.toLowerCase().includes(q) ||
+        t.partner?.orderId?.toLowerCase().includes(q)
       );
     }
     return true;
@@ -108,7 +201,7 @@ export default function LabTestListPage() {
           <span className="search-icon">🔍</span>
           <input
             className="search-input"
-            placeholder="Search by patient, plan, or test code…"
+            placeholder="Search by patient, plan, test code, or Thyrocare order ID…"
             value={search}
             onChange={e => setSearch(e.target.value)}
           />
@@ -129,9 +222,11 @@ export default function LabTestListPage() {
           <thead>
             <tr>
               <th>Test Code</th>
+              <th>Thyrocare ID</th>
               <th>Patient</th>
               <th>Plan</th>
-              <th>Priority</th>
+              <th>Tests</th>
+              <th>Price</th>
               <th>Created</th>
               <th>Status</th>
               <th>Actions</th>
@@ -140,7 +235,7 @@ export default function LabTestListPage() {
           <tbody>
             {loading ? (
               <tr>
-                <td colSpan={7}>
+                <td colSpan={9}>
                   <div className="loading-state">
                     <div className="spinner" />
                     Loading lab tests…
@@ -149,7 +244,7 @@ export default function LabTestListPage() {
               </tr>
             ) : filtered.length === 0 ? (
               <tr>
-                <td colSpan={7}>
+                <td colSpan={9}>
                   <div className="empty-state">
                     <div className="empty-icon">🧪</div>
                     <div className="empty-title">No lab tests found</div>
@@ -165,13 +260,23 @@ export default function LabTestListPage() {
               <tr key={t.id}>
                 <td><span className="mono">{t.testCode}</span></td>
                 <td>
+                  <span className="mono" title="Thyrocare partner order ID">
+                    {t.partnerOrderId || t.partner?.orderId || '—'}
+                  </span>
+                </td>
+                <td>
                   <div style={{ fontWeight: 700 }}>{t.patientName || '—'}</div>
                   <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 2 }}>
                     {t.patientCode || ''}{t.patientPhone ? ` · ${t.patientPhone}` : ''}
                   </div>
                 </td>
                 <td>{t.plan || '—'}</td>
-                <td>{t.priority || 'Routine'}</td>
+                <td>{t.noOfTests ?? t.testsIncluded?.length ?? '—'}</td>
+                <td>
+                  {t.price != null
+                    ? `${t.currency === 'INR' ? '₹' : (t.currency || '')}${Number(t.price).toLocaleString('en-IN')}`
+                    : '—'}
+                </td>
                 <td>
                   {t.createdAt
                     ? new Date(t.createdAt).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })
@@ -183,14 +288,26 @@ export default function LabTestListPage() {
                   </span>
                 </td>
                 <td>
-                  {t.patientId && (
-                    <button
-                      className="btn btn-secondary btn-sm"
-                      onClick={() => navigate(`/patients/${t.patientId}`)}
-                    >
-                      View Patient →
-                    </button>
-                  )}
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 6, alignItems: 'flex-start' }}>
+                    {(t.partnerOrderId || t.partner?.orderId) && (
+                      <button
+                        type="button"
+                        className="btn btn-primary btn-sm"
+                        onClick={() => navigate(`/lab-tests/orders/${t.partnerOrderId || t.partner.orderId}`)}
+                      >
+                        View order →
+                      </button>
+                    )}
+                    {t.patientId && (
+                      <button
+                        type="button"
+                        className="btn btn-ghost btn-sm"
+                        onClick={() => navigate(`/patients/${t.patientId}`)}
+                      >
+                        Patient →
+                      </button>
+                    )}
+                  </div>
                 </td>
               </tr>
             ))}

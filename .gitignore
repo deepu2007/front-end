@@ -44,7 +44,10 @@ lerna-debug.log*
 .vercel
 .netlify
 
-# misnamed legacy file (see .gitignore)
-/gitignore
 
 .DS_Store
+
+build/*
+build/
+dist/*
+dist/
