@@ -929,6 +929,19 @@ function TrajectoryTab({ triage, markers, history, healthRecord }) {
   const score = triage.consensusRiskScore ?? 0;
   const hasHistory = history && history.length > 0;
 
+  // Debug: log history to confirm data is flowing (remove after verification)
+  if (process.env.NODE_ENV !== 'production') {
+    console.log('[Trajectory] history items:', history.length,
+      history.map(h => ({
+        id: h.id,
+        drawDate: h.drawDate,
+        createdAt: h.createdAt,
+        hasClaudeRaw: !!h.claudeRawResponse,
+        consensusScore: h.consensusRiskScore,
+      }))
+    );
+  }
+
   // Build chart data per marker using history + current draw.
   // Uses actual draw dates (healthRecord.drawDate / h.drawDate) not triage creation dates.
   // X axis positions are computed from real month differences between draws.
@@ -944,20 +957,28 @@ function TrajectoryTab({ triage, markers, history, healthRecord }) {
       ? new Date(healthRecord.drawDate)
       : new Date(triage.createdAt);
 
-    // Collect prior draws oldest → newest
-    // triageHistory items have drawDate (from HealthRecordDTO via TriageResultDTO)
-    // or fall back to createdAt
+    // Collect prior draws oldest → newest.
+    // h.drawDate is now populated by HealthRecordService.toTriageResponse() from the
+    // health_records.draw_date column — this is the actual blood draw date, not triage date.
+    // h.claudeRawResponse contains the full Claude JSON to extract marker values from.
     const historicalPts = history.map(h => {
+      // Parse marker values from Claude's raw response stored in triage_results table
       const parsed = parseJson(h.claudeRawResponse);
       const hMarkers = buildMarkers(parsed);
-      const found = hMarkers.find(m => m.name?.toLowerCase().includes(markerName.toLowerCase()));
+      const found = hMarkers.find(m =>
+        m.name?.toLowerCase().includes(markerName.toLowerCase()) ||
+        markerName.toLowerCase().includes(m.name?.toLowerCase().split(' ')[0] || '')
+      );
       if (!found) return null;
       const val = parseFloat(found.value);
       if (isNaN(val)) return null;
-      // Use drawDate if present on triage history item, else createdAt
-      const drawDate = h.drawDate ? new Date(h.drawDate) : new Date(h.createdAt);
+      // Use drawDate (from health record) — populated by backend fix
+      // Fall back to createdAt if drawDate not present (old records)
+      const drawDate = h.drawDate
+        ? new Date(h.drawDate)
+        : new Date(h.createdAt);
       return { val, drawDate };
-    }).filter(Boolean).reverse(); // oldest first
+    }).filter(Boolean).reverse(); // oldest first (reverse since history is newest-first)
 
     const allPoints  = [...historicalPts.map(p => p.val), currVal];
     const allDates   = [...historicalPts.map(p => p.drawDate), currentDrawDate];
