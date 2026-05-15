@@ -655,55 +655,50 @@ function RiskTab({ triage, markers }) {
 
 // ── SVG Trajectory Chart — matches template TrajChart exactly ─────────────────
 
-function TrajChart({ markerName, unit, points, yMin, yMax, threshold, band, velocity, drawDates }) {
-  // FIX: Wider margins to prevent label overflow. Right margin extra-large for end labels.
-  const W = 900, H = 300;
-  const M = { top: 40, right: 140, bottom: 52, left: 62 };
+function TrajChart({ markerName, unit, points, xPositions, drawDates, currentDrawDate, yMin, yMax, threshold, band, velocity, slope }) {
+  const W = 960, H = 310;
+  const M = { top: 44, right: 150, bottom: 56, left: 64 };
   const iw = W - M.left - M.right;
   const ih = H - M.top - M.bottom;
 
-  // X layout: past occupies left 55%, future right 45%
-  // Single point still shows at x=-6 so the dot is visible with room for projections
   const n = points.length;
-  const xSpan = Math.max(n - 1, 1) * 6;            // months covered by history
-  const xMin = -(xSpan);                             // e.g. -6 for 1 draw, -12 for 2 draws
-  const xMax = 12;                                   // 12 months of projection
-  const xPts = points.map((_, i) => xMin + i * 6);  // x positions for each past draw
+  // xPositions: real month offsets from current draw (last = 0, prior = negative)
+  // If only 1 draw, put it at -8 so there's visual space
+  const xPts = xPositions && xPositions.length === n
+    ? xPositions
+    : points.map((_, i) => (i - (n - 1)) * 8);
 
+  const xMin = Math.min(...xPts, -2);   // always start at least 2 months before oldest
+  const xMax = 24;                       // 24 months of projection (matches template)
   const xv = v => M.left + ((v - xMin) / (xMax - xMin)) * iw;
   const yv = v => {
     const raw = M.top + ih - ((v - yMin) / (yMax - yMin)) * ih;
-    // FIX: Clamp to chart bounds so extreme projections don't escape the SVG
     return Math.max(M.top, Math.min(M.top + ih, raw));
   };
 
   const last = points[n - 1];
-  const prev = n > 1 ? points[n - 2] : null;
 
-  // FIX: Slope capped at ±15% of current value per 6 months to avoid runaway projections
-  const rawSlope = prev != null ? (last - prev) : last * 0.03;
-  const maxSlope = Math.abs(last) * 0.15;
-  const slope = Math.max(-maxSlope, Math.min(maxSlope, rawSlope));
+  // Slope per month (already computed in buildChartData, cap at 15% per 6mo)
+  const slopePerMonth = slope ?? 0;
+  const cappedSlope = Math.max(-Math.abs(last) * 0.025, Math.min(Math.abs(last) * 0.025, slopePerMonth));
 
-  // Status quo: continues slope
-  const sq12 = +(last + slope * 2).toFixed(2);
+  // Status quo: continues slope for 24 months (matching template's xMax=24)
+  const sq24 = +(last + cappedSlope * 24).toFixed(2);
   const sqPts = [
-    { x: 0, y: last },
-    { x: 6,  y: +(last + slope).toFixed(2) },
-    { x: 12, y: sq12 },
+    { x: 0,  y: last },
+    { x: 12, y: +(last + cappedSlope * 12).toFixed(2) },
+    { x: 24, y: sq24 },
   ];
 
-  // FIX: Intervention target — if threshold exists, aim for it.
-  // If no threshold, aim for 20% improvement from current toward yMin.
-  // Never overshoot yMin or yMax.
+  // Intervention: heads toward threshold or 30% improvement
   const targetY = threshold != null
-    ? Math.max(yMin, Math.min(yMax, threshold * 0.9))
+    ? Math.max(yMin, Math.min(yMax, threshold * 0.88))
     : Math.max(yMin, last - (last - yMin) * 0.4);
-  const int12 = +(last + (targetY - last)).toFixed(2);
+  const int24 = +(Math.max(yMin, Math.min(yMax, targetY))).toFixed(2);
   const intPts = [
-    { x: 0, y: last },
-    { x: 6,  y: +(last + (targetY - last) * 0.5).toFixed(2) },
-    { x: 12, y: int12 },
+    { x: 0,  y: last },
+    { x: 12, y: +(last + (int24 - last) * 0.55).toFixed(2) },
+    { x: 24, y: int24 },
   ];
 
   const buildPath = pts =>
@@ -713,18 +708,46 @@ function TrajChart({ markerName, unit, points, yMin, yMax, threshold, band, velo
     `${i ? 'L' : 'M'}${xv(x).toFixed(1)} ${yv(points[i]).toFixed(1)}`
   ).join(' ');
 
-  const yTicks = Array.from({ length: 5 }, (_, i) => +(yMin + (yMax - yMin) * i / 4).toFixed(1));
+  const yTicks = Array.from({ length: 6 }, (_, i) => +(yMin + (yMax - yMin) * i / 5).toFixed(1));
   const decimals = yMax < 20 ? 1 : 0;
   const key = markerName.replace(/\W+/g, '_');
 
-  // FIX: End label positions — stagger vertically if they'd overlap
+  // X axis: show year-based labels like template (2023, 2024, 2025, 2026 · now, 2027, 2028)
+  // Anchor: currentDrawDate is x=0, offset by real month differences
+  const nowDate = currentDrawDate || new Date();
+  const getXLabel = (monthOffset) => {
+    const d = new Date(nowDate);
+    d.setMonth(d.getMonth() + monthOffset);
+    const yr = d.getFullYear();
+    const isNow = monthOffset === 0;
+    if (isNow) return `${yr} · now`;
+    // Show year only if it's Jan or first tick in that year
+    return String(yr);
+  };
+  // X tick marks: one per draw (past), plus 0 (now), +12, +24
+  const xTicksPast = [...new Set(xPts)];
+  const xTicksFuture = [12, 24].filter(v => !xTicksPast.includes(v));
+  const allXTicks = [...xTicksPast, ...xTicksFuture].sort((a, b) => a - b);
+  // Deduplicate by rounded year to avoid crowding
+  const shownYears = new Set();
+  const dedupedTicks = allXTicks.filter(v => {
+    const d = new Date(nowDate);
+    d.setMonth(d.getMonth() + v);
+    const yr = d.getFullYear();
+    const isNow = v === 0;
+    if (isNow) { shownYears.add('now'); return true; }
+    if (shownYears.has(yr)) return false;
+    shownYears.add(yr);
+    return true;
+  });
+
+  // End label stagger
   const sqEndY  = yv(sqPts[2].y);
   const intEndY = yv(intPts[2].y);
-  const labelX  = xv(12) + 10;
-  // If within 40px, push them apart
-  const overlap = Math.abs(sqEndY - intEndY) < 44;
-  const sqLabelY  = overlap ? Math.min(sqEndY, intEndY) - 6  : sqEndY - 4;
-  const intLabelY = overlap ? Math.max(sqEndY, intEndY) + 28 : intEndY - 4;
+  const labelX  = xv(24) + 10;
+  const overlap = Math.abs(sqEndY - intEndY) < 48;
+  const sqLabelY  = overlap ? Math.min(sqEndY, intEndY) - 8  : sqEndY - 4;
+  const intLabelY = overlap ? Math.max(sqEndY, intEndY) + 32 : intEndY - 4;
 
   return (
     <div style={{ background:'var(--rpt-surface)', border:'1px solid var(--rpt-line)', borderRadius:14, padding:'18px 18px 14px', marginBottom:16 }}>
@@ -762,17 +785,17 @@ function TrajChart({ markerName, unit, points, yMin, yMax, threshold, band, velo
 
         {/* Zone backgrounds */}
         <rect x={M.left} y={M.top} width={Math.max(0, xv(0) - M.left)} height={ih} fill="#EEE6D6" opacity="0.4"/>
-        <rect x={Math.max(M.left, xv(0))} y={M.top} width={Math.max(0, xv(6) - Math.max(M.left, xv(0)))} height={ih} fill={`url(#iz-${key})`}/>
-        <rect x={Math.max(M.left, xv(6))} y={M.top} width={Math.max(0, M.left + iw - Math.max(M.left, xv(6)))} height={ih} fill="#F7F1E2" opacity="0.4"/>
+        <rect x={Math.max(M.left, xv(0))} y={M.top} width={Math.max(0, xv(12) - Math.max(M.left, xv(0)))} height={ih} fill={`url(#iz-${key})`}/>
+        <rect x={Math.max(M.left, xv(6))} y={M.top} width={Math.max(0, M.left + iw - Math.max(M.left, xv(12)))} height={ih} fill="#F7F1E2" opacity="0.4"/>
 
         {/* Zone labels */}
         {xv(0) > M.left + 30 && (
           <text x={(M.left + Math.min(xv(0), M.left + iw)) / 2} y={M.top - 18}
             textAnchor="middle" style={{ fontSize:9, letterSpacing:'.14em', fill:'#8A8F9D', fontWeight:600 }}>HISTORY</text>
         )}
-        <text x={(Math.max(M.left, xv(0)) + Math.min(xv(6), M.left + iw)) / 2} y={M.top - 18}
+        <text x={(Math.max(M.left, xv(0)) + Math.min(xv(12), M.left + iw)) / 2} y={M.top - 18}
           textAnchor="middle" style={{ fontSize:9, letterSpacing:'.14em', fill:'#8A6A1F', fontWeight:600 }}>INTERVENTION WINDOW</text>
-        <text x={(Math.max(M.left, xv(6)) + M.left + iw) / 2} y={M.top - 18}
+        <text x={(Math.max(M.left, xv(12)) + M.left + iw) / 2} y={M.top - 18}
           textAnchor="middle" style={{ fontSize:9, letterSpacing:'.14em', fill:'#8A8F9D', fontWeight:600 }}>FUTURE</text>
 
         {/* Threshold line — only if visible within yMin/yMax */}
@@ -796,16 +819,29 @@ function TrajChart({ markerName, unit, points, yMin, yMax, threshold, band, velo
           </g>
         ))}
 
-        {/* X axis labels — one per historical draw */}
-        {xPts.map((x, i) => (
-          <g key={`xl-${i}`}>
-            <line x1={xv(x)} x2={xv(x)} y1={M.top + ih} y2={M.top + ih + 5} stroke="#C9BC9C" strokeWidth="1"/>
-            <text x={xv(x)} y={M.top + ih + 20} textAnchor="middle"
-              style={{ fontSize: i === n - 1 ? 11 : 10, fill: i === n - 1 ? '#1A2841' : '#8A8F9D', fontWeight: i === n - 1 ? 600 : 400 }}>
-              {drawDates?.[i] ? fmtDate(drawDates[i]) : ''}
-            </text>
-          </g>
-        ))}
+        {/* X axis labels — year-based like template */}
+        {dedupedTicks.map((xVal, i) => {
+          const isNow = xVal === 0;
+          const lbl = getXLabel(xVal);
+          // Also show draw date below year for past points
+          const pastIdx = xPts.indexOf(xVal);
+          const hasDrawDate = pastIdx !== -1 && drawDates?.[pastIdx];
+          return (
+            <g key={`xl-${i}`}>
+              <line x1={xv(xVal)} x2={xv(xVal)} y1={M.top + ih} y2={M.top + ih + 5} stroke="#C9BC9C" strokeWidth="1"/>
+              <text x={xv(xVal)} y={M.top + ih + 18} textAnchor="middle"
+                style={{ fontSize: isNow ? 11.5 : 10.5, fill: isNow ? '#1A2841' : '#8A8F9D', fontWeight: isNow ? 700 : 400 }}>
+                {lbl}
+              </text>
+              {hasDrawDate && (
+                <text x={xv(xVal)} y={M.top + ih + 33} textAnchor="middle"
+                  style={{ fontSize: 9.5, fill: '#B0B3BC' }}>
+                  {fmtDate(drawDates[pastIdx])}
+                </text>
+              )}
+            </g>
+          );
+        })}
 
         {/* "Intervention starts here" callout at x=0 */}
         <line x1={xv(0)} x2={xv(0)} y1={yv(last) + 12} y2={M.top + ih - 28}
@@ -825,9 +861,9 @@ function TrajChart({ markerName, unit, points, yMin, yMax, threshold, band, velo
         </g>
 
         {/* Arrowheads at projection ends (outside clip) */}
-        <path d={`M${xv(sqPts[1].x).toFixed(1)} ${yv(sqPts[1].y).toFixed(1)} L${xv(sqPts[2].x).toFixed(1)} ${yv(sqPts[2].y).toFixed(1)}`}
+        <path d={`M${xv(sqPts[1].x).toFixed(1)} ${yv(sqPts[1].y).toFixed(1)} L${xv(sqPts[2].x - 0.1).toFixed(1)} ${yv(sqPts[2].y).toFixed(1)}`}
           fill="none" stroke="transparent" markerEnd={`url(#as-${key})`}/>
-        <path d={`M${xv(intPts[1].x).toFixed(1)} ${yv(intPts[1].y).toFixed(1)} L${xv(intPts[2].x).toFixed(1)} ${yv(intPts[2].y).toFixed(1)}`}
+        <path d={`M${xv(intPts[1].x).toFixed(1)} ${yv(intPts[1].y).toFixed(1)} L${xv(intPts[2].x - 0.1).toFixed(1)} ${yv(intPts[2].y).toFixed(1)}`}
           fill="none" stroke="transparent" markerEnd={`url(#ai-${key})`}/>
 
         {/* Past data points + labels */}
@@ -845,12 +881,12 @@ function TrajChart({ markerName, unit, points, yMin, yMax, threshold, band, velo
         <g>
           <text x={labelX} y={sqLabelY} style={{ fontSize:11, fill:'#1A2841', fontWeight:600 }}>Without</text>
           <text x={labelX} y={sqLabelY + 13} style={{ fontSize:11, fill:'#1A2841', fontWeight:600 }}>intervention</text>
-          <text x={labelX} y={sqLabelY + 26} style={{ fontSize:10, fill:'#8A8F9D' }}>{sq12.toFixed(decimals)} {unit}</text>
+          <text x={labelX} y={sqLabelY + 26} style={{ fontSize:10, fill:'#8A8F9D' }}>{sq24.toFixed(decimals)} {unit}</text>
         </g>
         <g>
           <text x={labelX} y={intLabelY} style={{ fontSize:11, fill:'#3A7A4C', fontWeight:600 }}>With action</text>
           <text x={labelX} y={intLabelY + 13} style={{ fontSize:11, fill:'#3A7A4C', fontWeight:600 }}>taken now</text>
-          <text x={labelX} y={intLabelY + 26} style={{ fontSize:10, fill:'#8A8F9D' }}>{int12.toFixed(decimals)} {unit}</text>
+          <text x={labelX} y={intLabelY + 26} style={{ fontSize:10, fill:'#8A8F9D' }}>{int24.toFixed(decimals)} {unit}</text>
         </g>
       </svg>
 
@@ -858,8 +894,8 @@ function TrajChart({ markerName, unit, points, yMin, yMax, threshold, band, velo
       <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr 1fr', gap:8, marginTop:10, padding:'10px 14px', background:'var(--rpt-bg-2)', borderRadius:10 }}>
         {[
           { l:'Trajectory velocity', v: velocity, c: slope > 0 ? 'var(--rpt-bad)' : 'var(--rpt-good)' },
-          { l:'Without action · 24mo', v: `${sq12.toFixed(decimals)} ${unit}`, c: 'var(--rpt-bad)' },
-          { l:'With intervention · 24mo', v: `${int12.toFixed(decimals)} ${unit}`, c: 'var(--rpt-good)' },
+          { l:'Without action · 24mo', v: `${sq24.toFixed(decimals)} ${unit}`, c: 'var(--rpt-bad)' },
+          { l:'With intervention · 24mo', v: `${int24.toFixed(decimals)} ${unit}`, c: 'var(--rpt-good)' },
         ].map((s, i) => (
           <div key={i}>
             <div style={{ fontSize:9, textTransform:'uppercase', letterSpacing:'.1em', color:'var(--rpt-ink-4)', marginBottom:3, fontFamily:'var(--rpt-fs)', whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis' }}>{s.l}</div>
@@ -889,12 +925,13 @@ function TrajChart({ markerName, unit, points, yMin, yMax, threshold, band, velo
 
 // ── Tab 04 — Trajectory ───────────────────────────────────────────────────────
 
-function TrajectoryTab({ triage, markers, history }) {
+function TrajectoryTab({ triage, markers, history, healthRecord }) {
   const score = triage.consensusRiskScore ?? 0;
   const hasHistory = history && history.length > 0;
 
-  // Build chart data per marker using history + current draw
-  // Each chart shows a sparkline of real past values + two projection lines
+  // Build chart data per marker using history + current draw.
+  // Uses actual draw dates (healthRecord.drawDate / h.drawDate) not triage creation dates.
+  // X axis positions are computed from real month differences between draws.
   const buildChartData = (markerName) => {
     const current = markers.find(m => m.name?.toLowerCase().includes(markerName.toLowerCase()));
     if (!current || current.value === undefined || current.value === null) return null;
@@ -902,47 +939,76 @@ function TrajectoryTab({ triage, markers, history }) {
     const currVal = parseFloat(current.value);
     if (isNaN(currVal)) return null;
 
-    // Collect historical values oldest → newest, then current
+    // Current draw date — prefer healthRecord.drawDate, fall back to triage.createdAt
+    const currentDrawDate = healthRecord?.drawDate
+      ? new Date(healthRecord.drawDate)
+      : new Date(triage.createdAt);
+
+    // Collect prior draws oldest → newest
+    // triageHistory items have drawDate (from HealthRecordDTO via TriageResultDTO)
+    // or fall back to createdAt
     const historicalPts = history.map(h => {
       const parsed = parseJson(h.claudeRawResponse);
       const hMarkers = buildMarkers(parsed);
       const found = hMarkers.find(m => m.name?.toLowerCase().includes(markerName.toLowerCase()));
-      return found ? { val: parseFloat(found.value), date: h.createdAt } : null;
+      if (!found) return null;
+      const val = parseFloat(found.value);
+      if (isNaN(val)) return null;
+      // Use drawDate if present on triage history item, else createdAt
+      const drawDate = h.drawDate ? new Date(h.drawDate) : new Date(h.createdAt);
+      return { val, drawDate };
     }).filter(Boolean).reverse(); // oldest first
 
-    const allPoints = [...historicalPts.map(p => p.val), currVal];
-    const allDates = [...historicalPts.map(p => p.date), triage.createdAt];
+    const allPoints  = [...historicalPts.map(p => p.val), currVal];
+    const allDates   = [...historicalPts.map(p => p.drawDate), currentDrawDate];
 
-    // Auto-scale: pad 20% above and below the range
+    // Compute x positions as REAL month offsets from the current draw (x=0)
+    // e.g. a draw 8 months ago → x = -8
+    const monthDiff = (d1, d2) =>
+      (d1.getFullYear() - d2.getFullYear()) * 12 + (d1.getMonth() - d2.getMonth());
+
+    const xPositions = allDates.map(d => monthDiff(d, currentDrawDate));
+    // xPositions last element is always 0 (current draw)
+
+    // Auto-scale Y: include threshold in padding calc
     const minVal = Math.min(...allPoints);
     const maxVal = Math.max(...allPoints);
-    const pad = (maxVal - minVal) * 0.3 || maxVal * 0.2 || 1;
+    const pad = Math.max((maxVal - minVal) * 0.35, maxVal * 0.1, 0.5);
     const yMin = +(Math.max(0, minVal - pad)).toFixed(1);
     const yMax = +(maxVal + pad).toFixed(1);
 
-    // Try to extract threshold from range string e.g. "<5.7" → 5.7, ">60" → 60
+    // Extract threshold from range string e.g. "<5.7" → 5.7, ">60" → 60, "30-60" → 30
     let threshold = null;
     if (current.range) {
       const m = current.range.match(/[\d.]+/);
       if (m) threshold = parseFloat(m[0]);
     }
 
-    const slope = allPoints.length > 1
-      ? (currVal - allPoints[allPoints.length - 2]) / 6
-      : currVal * 0.03;
+    // Slope per month using real time difference
+    let slope = 0;
+    if (allPoints.length > 1 && xPositions.length > 1) {
+      const dx = xPositions[xPositions.length - 1] - xPositions[xPositions.length - 2]; // months between last two draws
+      const dy = allPoints[allPoints.length - 1] - allPoints[allPoints.length - 2];
+      slope = dx !== 0 ? dy / dx : 0;
+    } else {
+      slope = currVal * 0.02; // ~2% per month if only one draw
+    }
 
-    const velocity = slope !== 0
-      ? `${slope > 0 ? '+' : ''}${(slope * 6).toFixed(1)} ${current.unit} / 6mo`
-      : `Stable`;
+    const velocity = Math.abs(slope) < 0.001
+      ? 'Stable'
+      : `${slope > 0 ? '+' : ''}${(slope * 6).toFixed(2)} ${current.unit} / 6mo`;
 
     return {
       markerName: current.name,
       unit: current.unit || '',
       points: allPoints,
+      xPositions,          // real month offsets from current draw
+      drawDates: allDates, // actual Date objects for X axis labels
+      currentDrawDate,
       yMin, yMax, threshold,
       band: current.status === 'bad' ? 'bad' : current.status === 'warn' ? 'warn' : 'good',
       velocity,
-      drawDates: allDates,
+      slope,
     };
   };
 
@@ -1612,7 +1678,7 @@ export default function TriageReportModal({ triageResult, healthRecord, patient,
             {tab === 'overview'    && <OverviewTab    triage={triageResult} markers={markers} missing={allMissing} />}
             {tab === 'markers'     && <MarkersTab     markers={markers} rfMarkers={rfMarkers} triage={triageResult} />}
             {tab === 'risk'        && <RiskTab        triage={triageResult} markers={markers} />}
-            {tab === 'trajectory'  && <TrajectoryTab  triage={triageResult} markers={markers} history={triageHistory} />}
+            {tab === 'trajectory'  && <TrajectoryTab  triage={triageResult} markers={markers} history={triageHistory} healthRecord={healthRecord} />}
             {tab === 'convergence' && <ConvergenceTab triage={triageResult} markers={markers} />}
             {tab === 'actions'     && <ActionPlanTab  triage={triageResult} missing={allMissing} />}
           </div>
