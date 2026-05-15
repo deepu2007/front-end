@@ -139,6 +139,35 @@ export const statsAPI = {
   patients: () => api.get('/stats/patients'),
 };
 
+// ─── Lab Tests (Partner Catalog) ──────────────────────────────────────────
+// GET /api/labtest/catalog/list?minPrice=0&maxPrice=10000&gender=MALE&page=1&pageSize=10
+// Response: { isLastPage, nextPage, skuList: [{ id, name, noOfTestsIncluded,
+//   testsIncluded: [{ name, code, groupName }], rate: { sellingPrice, listingPrice, currency },
+//   flags: { isFastingRequired, isHomeCollectible }, ... }] }
+export const labTestAPI = {
+  catalogList: (params) =>
+    api.get('/labtest/catalog/list', {
+      params: {
+        minPrice: params?.minPrice ?? 0,
+        maxPrice: params?.maxPrice ?? 10000,
+        gender:   params?.gender   ?? 'MALE',
+        page:     params?.page     ?? 1,
+        pageSize: params?.pageSize ?? 5,
+      },
+    }),
+
+  // POST /api/labtest/slots/search
+  // body: { appointmentDate, pincode, patients: [{ name, gender, age, ageType, items: [{id,type,name}] }] }
+  slotsSearch: (payload) => api.post('/labtest/slots/search', payload),
+
+  // POST /api/labtest/orders → { orderId, orderNo, status, message, refOrderNo }
+  createOrder: (payload) => api.post('/labtest/orders', payload),
+
+  // GET /api/labtest/orders/{orderId} → Thyrocare order details (tracking, patients, price, …)
+  getOrder: (orderId, params) =>
+    api.get(`/labtest/orders/${encodeURIComponent(orderId)}`, { params }),
+};
+
 // ─── Navigators (User Management) ─────────────────────────────────────────
 // GET    /api/navigators
 // GET    /api/navigators/{id}
