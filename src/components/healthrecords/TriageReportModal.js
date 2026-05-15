@@ -657,7 +657,7 @@ function RiskTab({ triage, markers }) {
 
 function TrajChart({ markerName, unit, points, xPositions, drawDates, currentDrawDate, yMin, yMax, threshold, band, velocity, slope }) {
   const W = 960, H = 310;
-  const M = { top: 44, right: 150, bottom: 56, left: 64 };
+  const M = { top: 44, right: 150, bottom: 64, left: 64 };
   const iw = W - M.left - M.right;
   const ih = H - M.top - M.bottom;
 
@@ -715,29 +715,38 @@ function TrajChart({ markerName, unit, points, xPositions, drawDates, currentDra
   // X axis: show year-based labels like template (2023, 2024, 2025, 2026 · now, 2027, 2028)
   // Anchor: currentDrawDate is x=0, offset by real month differences
   const nowDate = currentDrawDate || new Date();
+  // Format X axis label — use actual draw date when available
   const getXLabel = (monthOffset) => {
+    const isNow = monthOffset === 0;
+    // For past draws, use the actual draw date from drawDates
+    const pastIdx = xPts.indexOf(monthOffset);
+    if (pastIdx !== -1 && drawDates?.[pastIdx]) {
+      const d = drawDates[pastIdx];
+      const yr = d.getFullYear();
+      if (isNow) return `${yr} · now`;
+      return String(yr);
+    }
+    // For future ticks, compute from now
     const d = new Date(nowDate);
     d.setMonth(d.getMonth() + monthOffset);
-    const yr = d.getFullYear();
-    const isNow = monthOffset === 0;
-    if (isNow) return `${yr} · now`;
-    // Show year only if it's Jan or first tick in that year
-    return String(yr);
+    return String(d.getFullYear());
   };
   // X tick marks: one per draw (past), plus 0 (now), +12, +24
   const xTicksPast = [...new Set(xPts)];
   const xTicksFuture = [12, 24].filter(v => !xTicksPast.includes(v));
   const allXTicks = [...xTicksPast, ...xTicksFuture].sort((a, b) => a - b);
-  // Deduplicate by rounded year to avoid crowding
-  const shownYears = new Set();
+  // Keep all past draw ticks (we always want to show real draw points).
+  // For future ticks, deduplicate by year to avoid crowding.
+  const pastTickSet = new Set(xTicksPast);
+  const shownFutureYears = new Set();
   const dedupedTicks = allXTicks.filter(v => {
+    if (pastTickSet.has(v)) return true;  // always keep past draw ticks
+    // Future ticks: dedup by year
     const d = new Date(nowDate);
     d.setMonth(d.getMonth() + v);
     const yr = d.getFullYear();
-    const isNow = v === 0;
-    if (isNow) { shownYears.add('now'); return true; }
-    if (shownYears.has(yr)) return false;
-    shownYears.add(yr);
+    if (shownFutureYears.has(yr)) return false;
+    shownFutureYears.add(yr);
     return true;
   });
 
@@ -830,13 +839,13 @@ function TrajChart({ markerName, unit, points, xPositions, drawDates, currentDra
             <g key={`xl-${i}`}>
               <line x1={xv(xVal)} x2={xv(xVal)} y1={M.top + ih} y2={M.top + ih + 5} stroke="#C9BC9C" strokeWidth="1"/>
               <text x={xv(xVal)} y={M.top + ih + 18} textAnchor="middle"
-                style={{ fontSize: isNow ? 11.5 : 10.5, fill: isNow ? '#1A2841' : '#8A8F9D', fontWeight: isNow ? 700 : 400 }}>
+                style={{ fontSize: isNow ? 11 : 10, fill: isNow ? '#1A2841' : '#8A8F9D', fontWeight: isNow ? 700 : 400 }}>
                 {lbl}
               </text>
               {hasDrawDate && (
                 <text x={xv(xVal)} y={M.top + ih + 33} textAnchor="middle"
                   style={{ fontSize: 9.5, fill: '#B0B3BC' }}>
-                  {fmtDate(drawDates[pastIdx])}
+                  {drawDates[pastIdx].toLocaleDateString('en-IN', { day:'numeric', month:'short' })}
                 </text>
               )}
             </g>
@@ -1005,14 +1014,18 @@ function TrajectoryTab({ triage, markers, history, healthRecord }) {
       if (m) threshold = parseFloat(m[0]);
     }
 
-    // Slope per month using real time difference
+    // Slope per month using REAL date difference between last two draws
+    // Use allDates directly (Date objects) — more reliable than xPositions
     let slope = 0;
-    if (allPoints.length > 1 && xPositions.length > 1) {
-      const dx = xPositions[xPositions.length - 1] - xPositions[xPositions.length - 2]; // months between last two draws
+    if (allDates.length > 1) {
+      const d1 = allDates[allDates.length - 2];
+      const d2 = allDates[allDates.length - 1]; // current draw date
+      const monthsApart = (d2.getFullYear() - d1.getFullYear()) * 12
+                        + (d2.getMonth() - d1.getMonth());
       const dy = allPoints[allPoints.length - 1] - allPoints[allPoints.length - 2];
-      slope = dx !== 0 ? dy / dx : 0;
+      slope = monthsApart > 0 ? dy / monthsApart : 0;
     } else {
-      slope = currVal * 0.02; // ~2% per month if only one draw
+      slope = currVal * 0.01; // ~1% per month if only one draw
     }
 
     const velocity = Math.abs(slope) < 0.001
@@ -1099,72 +1112,141 @@ function TrajectoryTab({ triage, markers, history, healthRecord }) {
 // ── Tab 05 — Convergence ──────────────────────────────────────────────────────
 
 function ConvergenceTab({ triage, markers }) {
-  // Group markers into physiological systems
-  const systems = [
-    { label:'Metabolic', keys:['glucose','hba1c','insulin','homa','leptin'], color:'#3A7A4C' },
-    { label:'Cardiovascular', keys:['ldl','hdl','triglyceride','cholesterol','crp','apob','troponin','bnp','homocysteine'], color:'#8C2A2F' },
-    { label:'Renal', keys:['egfr','creatinine','urea','uacr','cystatin'], color:'#2A3E63' },
-    { label:'Hepatic', keys:['alt','ast','ggt','bilirubin','fib','albumin'], color:'#7A5A10' },
-    { label:'Inflammatory', keys:['crp','il-6','ferritin','fibrinogen','esr'], color:'#B0432C' },
-    { label:'Other', keys:[], color:'#7A7466' },
+  // Each marker belongs to exactly ONE system — first match wins (priority order).
+  // This prevents duplicate display of the same marker across systems.
+  const SYSTEMS = [
+    { label:'Metabolic',     keys:['glucose','hba1c','insulin','homa','leptin','fasting'], color:'#3A7A4C', icon:'⚗️',
+      desc:'Blood sugar control, insulin sensitivity, energy metabolism' },
+    { label:'Cardiovascular',keys:['ldl','hdl','triglyceride','cholesterol','apob','troponin','bnp','homocysteine'], color:'#8C2A2F', icon:'❤️',
+      desc:'Lipid profile, cardiac stress markers, vascular risk' },
+    { label:'Inflammatory',  keys:['crp','hs-crp','il-6','ferritin','fibrinogen','esr','wbc'], color:'#B0432C', icon:'🔥',
+      desc:'Systemic inflammation, immune activation' },
+    { label:'Renal',         keys:['egfr','creatinine','urea','uacr','cystatin','kidney'], color:'#2A3E63', icon:'🫘',
+      desc:'Kidney filtration, electrolyte regulation' },
+    { label:'Hepatic',       keys:['alt','ast','ggt','bilirubin','albumin','liver'], color:'#7A5A10', icon:'🧫',
+      desc:'Liver enzymes, protein synthesis' },
+    { label:'Thyroid',       keys:['tsh','t3','t4','thyroid','free t'], color:'#4A3A8A', icon:'🦋',
+      desc:'Thyroid hormone levels, metabolic rate regulation' },
   ];
 
-  const grouped = systems.map(sys => {
-    const matched = sys.keys.length > 0
-      ? markers.filter(m => sys.keys.some(k => m.name?.toLowerCase().includes(k)))
-      : markers.filter(m => !systems.slice(0,-1).some(s => s.keys.some(k => m.name?.toLowerCase().includes(k))));
+  // Assign each marker to exactly one system — first matching system wins
+  const assigned = new Set();
+  const grouped = SYSTEMS.map(sys => {
+    const matched = markers.filter(m => {
+      const name = m.name?.toLowerCase() || '';
+      if (assigned.has(m.name)) return false;
+      const matches = sys.keys.some(k => name.includes(k));
+      if (matches) assigned.add(m.name);
+      return matches;
+    });
     return { ...sys, markers: matched };
-  }).filter(s => s.markers.length > 0);
+  });
 
-  // Count converging abnormalities
+  // Any unmatched markers go to "Other"
+  const unmatched = markers.filter(m => !assigned.has(m.name));
+  const allGroups = [
+    ...grouped.filter(g => g.markers.length > 0),
+    ...(unmatched.length > 0 ? [{ label:'Other', icon:'📋', color:'#7A7466', desc:'Additional markers', markers: unmatched }] : [])
+  ];
+
   const abnormal = markers.filter(m => m.status !== 'good');
-  const converging = grouped.filter(g => g.markers.some(m => m.status !== 'good'));
+  const convergingSystems = allGroups.filter(g => g.markers.some(m => m.status !== 'good'));
+  const outOfRange = markers.filter(m => m.status === 'bad');
+  const borderline = markers.filter(m => m.status === 'warn');
 
   return (
     <div>
-      <div className="rpt-sh" style={{ marginTop:0 }}>
-        <div className="rpt-st">Convergence <span className="a">· System-level pattern analysis</span></div>
-        <div className="rpt-ss">{converging.length} system{converging.length !== 1 ? 's' : ''} with abnormal signals</div>
+      {/* Header */}
+      <div style={{ marginBottom:20 }}>
+        <div style={{ fontSize:10, textTransform:'uppercase', letterSpacing:'.16em', color:'var(--rpt-gold)', fontWeight:600, marginBottom:8, fontFamily:'var(--rpt-fs)' }}>
+          System-level pattern analysis
+        </div>
+        <div style={{ fontFamily:'var(--rpt-ff)', fontSize:26, fontWeight:500, color:'var(--rpt-navy)', lineHeight:1.1, marginBottom:6 }}>
+          {convergingSystems.length > 1
+            ? `${convergingSystems.length} systems showing concurrent signals`
+            : convergingSystems.length === 1
+            ? `${convergingSystems[0].label} system shows abnormal signals`
+            : 'All systems within normal range'}
+        </div>
+        <div style={{ fontSize:13, color:'var(--rpt-ink-3)', lineHeight:1.55 }}>
+          {outOfRange.length} out of range · {borderline.length} borderline · {markers.length - outOfRange.length - borderline.length} optimal
+          {' · '}{markers.length} markers assessed across {allGroups.length} physiological systems
+        </div>
       </div>
 
-      {abnormal.length >= 3 && (
-        <div className="rpt-ai" style={{ marginTop:0 }}>
+      {/* Convergent pattern box — only when 2+ systems affected */}
+      {convergingSystems.length >= 2 && (
+        <div className="rpt-ai" style={{ marginTop:0, marginBottom:20 }}>
           <div className="rpt-ai-glyph">⚡</div>
           <div>
-            <div className="rpt-ai-lbl">Convergent Pattern</div>
+            <div className="rpt-ai-lbl">Convergent Pattern Detected</div>
             <div className="rpt-ai-title">
-              {converging.length} physiological {converging.length > 1 ? 'systems' : 'system'} showing concurrent abnormal signals
+              {convergingSystems.map(g => g.label).join(' + ')}
             </div>
             <div className="rpt-ai-body">
-              {converging.map(g => g.label).join(', ')} pathways are each showing borderline-to-abnormal markers.{' '}
-              {converging.length >= 3
-                ? 'Multi-system convergence indicates systemic rather than isolated dysfunction — lifestyle and clinical intervention is recommended.'
-                : 'Monitor closely and address contributing factors.'}
+              {convergingSystems.length >= 3
+                ? `${convergingSystems.length} physiological systems are simultaneously showing borderline-to-abnormal markers. Multi-system convergence suggests systemic dysfunction — this pattern is more significant than any single marker in isolation.`
+                : `${convergingSystems.map(g => g.label).join(' and ')} pathways are both showing abnormal signals. Monitor both systems closely and consider whether they share a common root cause.`}
             </div>
           </div>
         </div>
       )}
 
-      <div style={{ display:'flex', flexDirection:'column', gap:10, marginTop:16 }}>
-        {grouped.map((g,i) => {
-          const abnormalInGroup = g.markers.filter(m => m.status !== 'good');
-          const hasIssue = abnormalInGroup.length > 0;
+      {/* System cards grid */}
+      <div style={{ display:'grid', gridTemplateColumns:'repeat(2,1fr)', gap:12 }}>
+        {allGroups.map((g, i) => {
+          const abnInGroup  = g.markers.filter(m => m.status !== 'good');
+          const badInGroup  = g.markers.filter(m => m.status === 'bad');
+          const warnInGroup = g.markers.filter(m => m.status === 'warn');
+          const allOk       = abnInGroup.length === 0;
+          const borderColor = badInGroup.length > 0 ? 'var(--rpt-bad)'
+                            : warnInGroup.length > 0 ? 'var(--rpt-warn)'
+                            : 'var(--rpt-good)';
           return (
-            <div key={i} className="rpt-card" style={{ borderLeft:`3px solid ${g.color}` }}>
-              <div style={{ display:'flex', alignItems:'center', justifyContent:'space-between', marginBottom: hasIssue ? 10 : 0 }}>
-                <div style={{ fontFamily:'var(--rpt-ff)', fontSize:17, color:'var(--rpt-navy)', fontWeight:500 }}>{g.label}</div>
-                <div style={{ display:'flex', gap:6, alignItems:'center' }}>
-                  <span style={{ fontSize:11, color:'var(--rpt-ink-4)' }}>{g.markers.length} marker{g.markers.length !== 1 ? 's' : ''}</span>
-                  {hasIssue
-                    ? <Badge level="moderate" label={`${abnormalInGroup.length} abnormal`} />
-                    : <Badge level="low" label="All optimal" />}
+            <div key={i} style={{
+              background:'var(--rpt-surface)', border:'1px solid var(--rpt-line)',
+              borderLeft:`3px solid ${allOk ? 'var(--rpt-good)' : borderColor}`,
+              borderRadius:11, padding:'14px 16px',
+            }}>
+              {/* System header */}
+              <div style={{ display:'flex', alignItems:'flex-start', justifyContent:'space-between', marginBottom:8 }}>
+                <div style={{ display:'flex', alignItems:'center', gap:8 }}>
+                  <span style={{ fontSize:16 }}>{g.icon}</span>
+                  <div>
+                    <div style={{ fontFamily:'var(--rpt-ff)', fontSize:16, color:'var(--rpt-navy)', fontWeight:500, lineHeight:1.1 }}>{g.label}</div>
+                    <div style={{ fontSize:10.5, color:'var(--rpt-ink-4)', marginTop:2 }}>{g.desc}</div>
+                  </div>
+                </div>
+                <div style={{ textAlign:'right', flexShrink:0, marginLeft:8 }}>
+                  {allOk
+                    ? <Badge level="low" label="All optimal" />
+                    : <Badge level={badInGroup.length > 0 ? 'high' : 'moderate'}
+                        label={`${abnInGroup.length} abnormal`} />
+                  }
+                  <div style={{ fontSize:10, color:'var(--rpt-ink-4)', marginTop:3 }}>
+                    {g.markers.length} marker{g.markers.length !== 1 ? 's' : ''}
+                  </div>
                 </div>
               </div>
-              {hasIssue && (
-                <div className="rpt-contrib">
-                  {abnormalInGroup.map((m,j) => (
-                    <span key={j} className={`rpt-badge ${statusCls(m.status)}`} style={{ fontSize:10 }}>
-                      {m.name} {m.value ?? ''} {m.unit}
+
+              {/* Marker chips */}
+              {g.markers.length > 0 && (
+                <div style={{ display:'flex', flexWrap:'wrap', gap:5 }}>
+                  {g.markers.map((m, j) => (
+                    <span key={j} style={{
+                      fontSize:10.5, fontWeight:600,
+                      padding:'3px 9px', borderRadius:99,
+                      background: m.status === 'bad' ? 'var(--rpt-bad-tint)'
+                                : m.status === 'warn' ? 'var(--rpt-warn-tint)'
+                                : 'var(--rpt-good-tint)',
+                      color: m.status === 'bad' ? 'var(--rpt-bad)'
+                           : m.status === 'warn' ? 'var(--rpt-gold-deep)'
+                           : 'var(--rpt-good)',
+                    }}>
+                      {m.name}
+                      {m.value != null && (
+                        <span style={{ fontWeight:400, opacity:0.8 }}> {m.value}{m.unit}</span>
+                      )}
                     </span>
                   ))}
                 </div>
@@ -1173,6 +1255,16 @@ function ConvergenceTab({ triage, markers }) {
           );
         })}
       </div>
+
+      {/* Summary footer */}
+      {abnormal.length > 0 && (
+        <div style={{ marginTop:16, padding:'12px 16px', background:'var(--rpt-surface-2)', border:'1px solid var(--rpt-line)', borderRadius:10, fontSize:12.5, color:'var(--rpt-ink-3)', lineHeight:1.6 }}>
+          <strong style={{ color:'var(--rpt-navy)' }}>Pattern summary:</strong>{' '}
+          {outOfRange.length > 0 && <span><strong style={{ color:'var(--rpt-bad)' }}>{outOfRange.length} marker{outOfRange.length !== 1 ? 's' : ''} out of range</strong> ({outOfRange.map(m => m.name).join(', ')}). </span>}
+          {borderline.length > 0 && <span><strong style={{ color:'var(--rpt-gold-deep)' }}>{borderline.length} borderline</strong> ({borderline.map(m => m.name).join(', ')}). </span>}
+          {triage.claudeRecommendation && <span>{triage.claudeRecommendation}</span>}
+        </div>
+      )}
     </div>
   );
 }
