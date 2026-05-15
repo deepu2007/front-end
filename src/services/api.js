@@ -184,4 +184,82 @@ export const navigatorAPI = {
   changePassword: (id, data) => api.patch(`/navigators/${id}/change-password`, data),
 };
 
+export const healthRecordAPI = {
+
+  // GET /api/patients/{patientId}/health-records
+  // Returns all latest records, ordered by draw date desc.
+  // Does NOT include download URLs — use getDownloadUrl for that.
+  list: (patientId, page, size) => {
+    const params = {};
+    if (page !== undefined) params.page = page;
+    if (size !== undefined) params.size = size;
+    return api.get(`/patients/${patientId}/health-records`, { params });
+  },
+
+  // GET /api/patients/{patientId}/health-records/{id}
+  get: (patientId, recordId) =>
+    api.get(`/patients/${patientId}/health-records/${recordId}`),
+
+  // GET /api/patients/{patientId}/health-records/{id}/download
+  // Returns { downloadUrl, expiresAt, fileName }
+  // downloadUrl is a pre-signed Railway bucket URL valid for 15 minutes.
+  // Open in a new tab: window.open(res.data.downloadUrl, '_blank', 'noopener')
+  getDownloadUrl: (patientId, recordId) =>
+    api.get(`/patients/${patientId}/health-records/${recordId}/download`),
+
+  // POST /api/patients/{patientId}/health-records (multipart)
+  // extractedText: optional — if you've already run pdf.js client-side,
+  // send the text here so the backend skips the EXTRACTING state entirely.
+  upload: (patientId, file, { recordType, drawDate, labName, notes, extractedText } = {}) => {
+    const form = new FormData();
+    form.append('file', file);
+    if (recordType)     form.append('recordType', recordType);
+    if (drawDate)       form.append('drawDate', drawDate);         // YYYY-MM-DD
+    if (labName)        form.append('labName', labName);
+    if (notes)          form.append('notes', notes);
+    if (extractedText)  form.append('extractedText', extractedText);
+    return api.post(`/patients/${patientId}/health-records`, form, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    });
+  },
+
+  // PATCH /api/patients/{patientId}/health-records/{id}/extracted-text
+  // Call after pdf.js finishes client-side extraction.
+  saveExtractedText: (patientId, recordId, extractedText) =>
+    api.patch(`/patients/${patientId}/health-records/${recordId}/extracted-text`, { extractedText }),
+
+  // PATCH /api/patients/{patientId}/health-records/{id}
+  // Update metadata only (draw date, lab name, notes, or corrected extracted text).
+  update: (patientId, recordId, data) =>
+    api.patch(`/patients/${patientId}/health-records/${recordId}`, data),
+
+  // POST /api/patients/{patientId}/health-records/{id}/triage
+  // Persist triage results after both Claude AI + RF model have run.
+  // Called from LabTriageEngine.js after a successful analysis.
+  saveTriage: (patientId, recordId, triageData) =>
+    api.post(`/patients/${patientId}/health-records/${recordId}/triage`, triageData),
+
+  // DELETE /api/patients/{patientId}/health-records/{id}
+  delete: (patientId, recordId) =>
+    api.delete(`/patients/${patientId}/health-records/${recordId}`),
+
+   // ADD to healthRecordAPI in src/services/api.js
+ 
+  // GET /api/patients/{patientId}/health-records/{id}/triage/latest
+  // Returns the FULL triage result (all fields including claudeRawResponse,
+  // rfFeatureFlags etc.) for rendering the TriageReportModal.
+  getTriageResult: (patientId, recordId) =>
+    api.get(`/patients/${patientId}/health-records/${recordId}/triage/latest`),
+ 
+  // GET /api/patients/{patientId}/triage-history
+  // Returns all triage results for longitudinal trend view.
+  getTriageHistory: (patientId) =>
+    api.get(`/patients/${patientId}/triage-history`),
+ 
+
+
+};
+
+
+
 export default api;
