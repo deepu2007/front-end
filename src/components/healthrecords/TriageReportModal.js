@@ -712,43 +712,35 @@ function TrajChart({ markerName, unit, points, xPositions, drawDates, currentDra
   const decimals = yMax < 20 ? 1 : 0;
   const key = markerName.replace(/\W+/g, '_');
 
-  // X axis: show year-based labels like template (2023, 2024, 2025, 2026 · now, 2027, 2028)
-  // Anchor: currentDrawDate is x=0, offset by real month differences
+  // X axis label strategy — NO OVERLAP:
+  // - Past draws: "3 Sep" (actual draw date, short)
+  // - Current draw x=0: "2026 · now" (year + now, bold)
+  // - Future +12, +24: "2027", "2028" (year only, muted)
   const nowDate = currentDrawDate || new Date();
-  // Format X axis label — use actual draw date when available
-  const getXLabel = (monthOffset) => {
-    const isNow = monthOffset === 0;
-    // For past draws, use the actual draw date from drawDates
-    const pastIdx = xPts.indexOf(monthOffset);
-    if (pastIdx !== -1 && drawDates?.[pastIdx]) {
-      const d = drawDates[pastIdx];
-      const yr = d.getFullYear();
-      if (isNow) return `${yr} · now`;
-      return String(yr);
-    }
-    // For future ticks, compute from now
-    const d = new Date(nowDate);
-    d.setMonth(d.getMonth() + monthOffset);
-    return String(d.getFullYear());
-  };
-  // X tick marks: one per draw (past), plus 0 (now), +12, +24
   const xTicksPast = [...new Set(xPts)];
-  const xTicksFuture = [12, 24].filter(v => !xTicksPast.includes(v));
-  const allXTicks = [...xTicksPast, ...xTicksFuture].sort((a, b) => a - b);
-  // Keep all past draw ticks (we always want to show real draw points).
-  // For future ticks, deduplicate by year to avoid crowding.
-  const pastTickSet = new Set(xTicksPast);
-  const shownFutureYears = new Set();
-  const dedupedTicks = allXTicks.filter(v => {
-    if (pastTickSet.has(v)) return true;  // always keep past draw ticks
-    // Future ticks: dedup by year
+  const xTicksFuture = [12, 24];
+  const allXTicks = [...new Set([...xTicksPast, ...xTicksFuture])].sort((a, b) => a - b);
+
+  const getXLabel = (xVal) => {
+    if (xVal === 0) {
+      return nowDate.getFullYear() + ' · now';
+    }
+    if (xVal > 0) {
+      const d = new Date(nowDate);
+      d.setMonth(d.getMonth() + xVal);
+      return String(d.getFullYear());
+    }
+    // Past: use actual draw date in "3 Sep" format
+    const pastIdx = xPts.indexOf(xVal);
+    if (pastIdx !== -1 && drawDates?.[pastIdx]) {
+      return drawDates[pastIdx].toLocaleDateString('en-IN', { day:'numeric', month:'short' });
+    }
     const d = new Date(nowDate);
-    d.setMonth(d.getMonth() + v);
-    const yr = d.getFullYear();
-    if (shownFutureYears.has(yr)) return false;
-    shownFutureYears.add(yr);
-    return true;
-  });
+    d.setMonth(d.getMonth() + xVal);
+    return d.toLocaleDateString('en-IN', { day:'numeric', month:'short' });
+  };
+
+  const dedupedTicks = allXTicks;
 
   // End label stagger
   const sqEndY  = yv(sqPts[2].y);
@@ -828,26 +820,23 @@ function TrajChart({ markerName, unit, points, xPositions, drawDates, currentDra
           </g>
         ))}
 
-        {/* X axis labels — year-based like template */}
+        {/* X axis labels — short, no overlap */}
         {dedupedTicks.map((xVal, i) => {
           const isNow = xVal === 0;
+          const isFuture = xVal > 0;
           const lbl = getXLabel(xVal);
-          // Also show draw date below year for past points
-          const pastIdx = xPts.indexOf(xVal);
-          const hasDrawDate = pastIdx !== -1 && drawDates?.[pastIdx];
           return (
             <g key={`xl-${i}`}>
-              <line x1={xv(xVal)} x2={xv(xVal)} y1={M.top + ih} y2={M.top + ih + 5} stroke="#C9BC9C" strokeWidth="1"/>
-              <text x={xv(xVal)} y={M.top + ih + 18} textAnchor="middle"
-                style={{ fontSize: isNow ? 11 : 10, fill: isNow ? '#1A2841' : '#8A8F9D', fontWeight: isNow ? 700 : 400 }}>
+              <line x1={xv(xVal)} x2={xv(xVal)} y1={M.top + ih} y2={M.top + ih + 5}
+                stroke="#C9BC9C" strokeWidth="1"/>
+              <text x={xv(xVal)} y={M.top + ih + 20} textAnchor="middle"
+                style={{
+                  fontSize: isNow ? 11.5 : 10.5,
+                  fill: isNow ? '#1A2841' : isFuture ? '#B0B3BC' : '#8A8F9D',
+                  fontWeight: isNow ? 700 : 400,
+                }}>
                 {lbl}
               </text>
-              {hasDrawDate && (
-                <text x={xv(xVal)} y={M.top + ih + 33} textAnchor="middle"
-                  style={{ fontSize: 9.5, fill: '#B0B3BC' }}>
-                  {drawDates[pastIdx].toLocaleDateString('en-IN', { day:'numeric', month:'short' })}
-                </text>
-              )}
             </g>
           );
         })}
