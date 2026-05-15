@@ -724,7 +724,7 @@ function TrajChart({ markerName, unit, points, xPositions, drawDates, currentDra
 
   // X axis label rules (architect-reviewed, handles all edge cases):
   // Rule 1: Past draws within 3 months of x=0 → label ABOVE data point, not on axis
-  // Rule 2: x=0 always shows "YYYY · now" on axis (bold)
+  // Rule 2: x=0 shows actual draw date e.g. "13 May 2026" (bold)
   // Rule 3: x=+12 shows next year on axis
   // Rule 4: x=+24 SUPPRESSED from axis — end projection labels are already there
   // Rule 5: higherIsBetter markers (HDL, VO2, eGFR) have inverted color/direction logic
