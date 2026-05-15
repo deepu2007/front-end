@@ -854,19 +854,8 @@ function TrajChart({ markerName, unit, points, xPositions, drawDates, currentDra
           );
         })}
 
-        {/* Rule 1: above-point labels for draws too close to x=0 to show on axis */}
-        {xPts.map((xVal, idx) => {
-          if (!closeToPresentTicks.has(xVal)) return null;
-          const d = drawDates?.[idx];
-          if (!d) return null;
-          const lbl = d.toLocaleDateString('en-IN', { day:'numeric', month:'short' });
-          return (
-            <text key={`apl-${idx}`} x={xv(xVal)} y={yv(points[idx]) - 22}
-              textAnchor="middle" style={{ fontSize:9.5, fill:'#8A8F9D', fontStyle:'italic' }}>
-              {lbl}
-            </text>
-          );
-        })}
+        {/* Rule 1: draws within 3 months of current — dot shown, NO label (too close) */}
+        {/* The draw date for close points is shown in the velocity card below the chart */}
 
                 {/* "Intervention starts here" callout at x=0 */}
         <line x1={xv(0)} x2={xv(0)} y1={yv(last) + 12} y2={M.top + ih - 28}
@@ -891,16 +880,26 @@ function TrajChart({ markerName, unit, points, xPositions, drawDates, currentDra
         <path d={`M${xv(intPts[1].x).toFixed(1)} ${yv(intPts[1].y).toFixed(1)} L${xv(intPts[2].x - 0.1).toFixed(1)} ${yv(intPts[2].y).toFixed(1)}`}
           fill="none" stroke="transparent" markerEnd={`url(#ai-${key})`}/>
 
-        {/* Past data points + labels */}
-        {xPts.map((x, i) => (
-          <g key={`dp-${i}`}>
-            <circle cx={xv(x)} cy={yv(points[i])} r="4"
-              fill={i === n - 1 ? '#FBF7EE' : '#1A2841'}
-              stroke="#1A2841" strokeWidth={i === n - 1 ? 2.5 : 0}/>
-            <text x={xv(x)} y={yv(points[i]) - 10} textAnchor="middle"
-              style={{ fontSize:11, fill:'#1A2841', fontWeight:600 }}>{points[i]}</text>
-          </g>
-        ))}
+        {/* Past data points + value labels */}
+        {xPts.map((x, i) => {
+          // Suppress value label if this point is within 30px of the next point
+          // (prevents "151" and "110.82" overlapping on a steep drop)
+          const nextX = i < xPts.length - 1 ? xPts[i + 1] : null;
+          const tooClose = nextX !== null && Math.abs(xv(nextX) - xv(x)) < 40;
+          return (
+            <g key={`dp-${i}`}>
+              <circle cx={xv(x)} cy={yv(points[i])} r={i === n - 1 ? 5 : 4}
+                fill={i === n - 1 ? '#FBF7EE' : '#1A2841'}
+                stroke="#1A2841" strokeWidth={i === n - 1 ? 2.5 : 1.5}/>
+              {!tooClose && (
+                <text x={xv(x)} y={yv(points[i]) - 10} textAnchor="middle"
+                  style={{ fontSize:11, fill:'#1A2841', fontWeight:600 }}>
+                  {points[i]}
+                </text>
+              )}
+            </g>
+          );
+        })}
 
         {/* FIX: End labels — staggered vertically to avoid overlap */}
         <g>
@@ -915,14 +914,40 @@ function TrajChart({ markerName, unit, points, xPositions, drawDates, currentDra
         </g>
       </svg>
 
-      {/* FIX: Velocity card — nowrap + min font size to prevent cutoff */}
+      {/* Draw dates legend — shows all past draw dates + values clearly */}
+      {drawDates && drawDates.length > 0 && (
+        <div style={{ display:'flex', gap:20, marginTop:10, flexWrap:'wrap', fontSize:11, color:'var(--rpt-ink-4)', fontFamily:'var(--rpt-fs)', paddingBottom:4, borderBottom:'1px solid var(--rpt-line-soft)' }}>
+          {drawDates.map((d, i) => {
+            const isLatest = i === drawDates.length - 1;
+            return (
+              <span key={i} style={{ display:'flex', alignItems:'center', gap:5 }}>
+                <svg width="14" height="10">
+                  <line x1="0" y1="5" x2="14" y2="5" stroke="#1A2841" strokeWidth={isLatest ? 2 : 1.5}/>
+                  <circle cx="7" cy="5" r="3"
+                    fill={isLatest ? '#FBF7EE' : '#1A2841'}
+                    stroke="#1A2841" strokeWidth={isLatest ? 1.5 : 0}/>
+                </svg>
+                <span style={{ fontWeight: isLatest ? 600 : 400, color: isLatest ? '#1A2841' : '#8A8F9D' }}>
+                  {d.toLocaleDateString('en-IN', { day:'numeric', month:'short', year:'numeric' })}
+                </span>
+                <span style={{ fontFamily:'var(--rpt-ff)', fontSize:13, color: isLatest ? '#1A2841' : '#8A8F9D', fontWeight:500 }}>
+                  {points[i]}{unit && <span style={{ fontSize:9, marginLeft:1 }}>{unit}</span>}
+                </span>
+              </span>
+            );
+          })}
+        </div>
+      )}
+
+      {/* Velocity card */}
       <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr 1fr', gap:8, marginTop:10, padding:'10px 14px', background:'var(--rpt-bg-2)', borderRadius:10 }}>
         {[
           { l:'Trajectory velocity', v: velocity,
-        // higherIsBetter (HDL, VO2): rising=good, falling=bad. Invert for normal markers.
-        c: (higherIsBetter ? slope < 0 : slope > 0) ? 'var(--rpt-bad)' : 'var(--rpt-good)' },
-          { l:'Without action · 24mo', v: `${sq24.toFixed(decimals)} ${unit}`, c: 'var(--rpt-bad)' },
-          { l:'With intervention · 24mo', v: `${int24.toFixed(decimals)} ${unit}`, c: 'var(--rpt-good)' },
+            c: (higherIsBetter ? slope < 0 : slope > 0) ? 'var(--rpt-bad)' : 'var(--rpt-good)' },
+          { l:'Without action · 24mo', v: `${sq24.toFixed(decimals)} ${unit}`,
+            c: (higherIsBetter ? sq24 < last : sq24 > last) ? 'var(--rpt-bad)' : 'var(--rpt-good)' },
+          { l:'With intervention · 24mo', v: `${int24.toFixed(decimals)} ${unit}`,
+            c: (higherIsBetter ? int24 > last : int24 < last) ? 'var(--rpt-good)' : 'var(--rpt-bad)' },
         ].map((s, i) => (
           <div key={i}>
             <div style={{ fontSize:9, textTransform:'uppercase', letterSpacing:'.1em', color:'var(--rpt-ink-4)', marginBottom:3, fontFamily:'var(--rpt-fs)', whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis' }}>{s.l}</div>
@@ -931,7 +956,7 @@ function TrajChart({ markerName, unit, points, xPositions, drawDates, currentDra
         ))}
       </div>
 
-      {/* Legend */}
+            {/* Legend */}
       <div style={{ display:'flex', gap:18, marginTop:9, fontSize:11, color:'var(--rpt-ink-3)', flexWrap:'wrap' }}>
         {[
           { color:'#1A2841', dash:false, label:'Historical data' },
