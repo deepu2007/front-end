@@ -761,11 +761,11 @@ function TrajChart({ markerName, unit, points, xPositions, drawDates, currentDra
           )}
         </div>
         <div style={{ textAlign:'right' }}>
-          <div style={{ fontFamily:'var(--rpt-ff)', fontWeight:500, fontSize:32, lineHeight:1,
+          <span style={{ fontFamily:'var(--rpt-ff)', fontWeight:500, fontSize:28, lineHeight:1,
             color: band === 'bad' ? 'var(--rpt-bad)' : band === 'warn' ? 'var(--rpt-warn)' : 'var(--rpt-good)' }}>
-            {last}<span style={{ fontSize:13, color:'var(--rpt-ink-4)', fontFamily:'var(--rpt-fs)', marginLeft:3 }}>{unit}</span>
-          </div>
-          <div style={{ fontSize:10, textTransform:'uppercase', letterSpacing:'.12em', color:'var(--rpt-ink-4)', marginTop:3 }}>TODAY</div>
+            {last}
+          </span>
+          <span style={{ fontSize:12, color:'var(--rpt-ink-4)', fontFamily:'var(--rpt-fs)', marginLeft:3 }}>{unit}</span>
         </div>
       </div>
 
@@ -1094,12 +1094,40 @@ function TrajectoryTab({ triage, markers, history, healthRecord }) {
     const xPositions = allDates.map(d => monthDiff(d, currentDrawDate));
     // xPositions last element is always 0 (current draw)
 
-    // Auto-scale Y: include threshold in padding calc
+    // Auto-scale Y: must accommodate historical values AND projections AND threshold.
+    // We estimate the worst-case projection endpoint here to ensure it fits in the chart.
     const minVal = Math.min(...allPoints);
     const maxVal = Math.max(...allPoints);
-    const pad = Math.max((maxVal - minVal) * 0.35, maxVal * 0.1, 0.5);
-    const yMin = +(Math.max(0, minVal - pad)).toFixed(1);
-    const yMax = +(maxVal + pad).toFixed(1);
+    const range  = maxVal - minVal || maxVal * 0.2 || 1;
+
+    // Estimate slope for projection (simplified — same logic as TrajChart)
+    let estSlope = 0;
+    if (allDates.length > 1) {
+      const d1 = allDates[allDates.length - 2];
+      const d2 = allDates[allDates.length - 1];
+      const mo = (d2.getFullYear() - d1.getFullYear()) * 12 + (d2.getMonth() - d1.getMonth());
+      estSlope = mo > 0 ? (allPoints[allPoints.length-1] - allPoints[allPoints.length-2]) / mo : 0;
+    }
+    const cappedEst = Math.max(-Math.abs(currVal)*0.025, Math.min(Math.abs(currVal)*0.025, estSlope));
+    const projMax = currVal + cappedEst * 24;   // worst-case status-quo at 24mo
+    const projMin = currVal - Math.abs(cappedEst) * 24; // worst-case intervention at 24mo
+
+    // Threshold might be outside historical range — include it
+    const thresholdVal = (() => {
+      if (!current.range) return null;
+      const m = current.range.match(/[\d.]+/);
+      return m ? parseFloat(m[0]) : null;
+    })();
+
+    const allVals = [...allPoints, projMax, projMin, thresholdVal].filter(v => v != null && !isNaN(v));
+    const trueMin = Math.min(...allVals);
+    const trueMax = Math.max(...allVals);
+    const trueRange = trueMax - trueMin || trueMax * 0.2 || 1;
+
+    // 20% padding above and below the full range (historical + projections + threshold)
+    const pad = Math.max(trueRange * 0.20, currVal * 0.05, 0.3);
+    const yMin = +(Math.max(0, trueMin - pad)).toFixed(1);
+    const yMax = +(trueMax + pad).toFixed(1);
 
     // Extract threshold from range string e.g. "<5.7" → 5.7, ">60" → 60, "30-60" → 30
     let threshold = null;
