@@ -268,7 +268,7 @@ function UploadModal({ patientId, patient, onClose, onUploaded }) {
               Add Health Record
             </div>
           </div>
-          <button onClick={onClose} style={{ background: 'none', border: 'none', fontSize: 22, cursor: 'pointer', color: '#7a6e62', lineHeight: 1, padding: 4 }}>✕</button>
+          <button type="button" onClick={onClose} style={{ background: 'none', border: 'none', fontSize: 22, cursor: 'pointer', color: '#7a6e62', lineHeight: 1, padding: 4 }}>✕</button>
         </div>
 
         {/* Body — this part scrolls if content overflows */}
@@ -306,7 +306,7 @@ function UploadModal({ patientId, patient, onClose, onUploaded }) {
             <label className="lt-field-label" style={{ display: 'block', marginBottom: 8 }}>Document Type</label>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 6 }}>
               {RECORD_TYPES.map(t => (
-                <button key={t.value} onClick={() => setRecordType(t.value)} style={{
+                <button type="button" key={t.value} onClick={() => setRecordType(t.value)} style={{
                   padding: '8px 4px',
                   border: `1.5px solid ${recordType === t.value ? 'var(--brand-dark)' : '#ddd5c8'}`,
                   borderRadius: 8,
@@ -358,11 +358,11 @@ function UploadModal({ patientId, patient, onClose, onUploaded }) {
 
           {/* FIX: Buttons always visible at bottom of content, not cut off */}
           <div style={{ display: 'flex', gap: 10 }}>
-            <button onClick={onClose} style={{
+            <button type="button" onClick={onClose} style={{
               flex: 1, padding: '12px', background: '#f5f0ea', border: 'none',
               borderRadius: 8, cursor: 'pointer', fontSize: 13, fontWeight: 600, color: '#5a5248',
             }}>Cancel</button>
-            <button onClick={handleSubmit} disabled={uploading} style={{
+            <button type="button" onClick={handleSubmit} disabled={uploading} style={{
               flex: 2, padding: '12px', background: 'var(--brand-dark)', border: 'none',
               borderRadius: 8, cursor: uploading ? 'not-allowed' : 'pointer',
               fontSize: 13, fontWeight: 700, color: '#fff', opacity: uploading ? 0.7 : 1,
@@ -439,7 +439,7 @@ function RecordRow({ record, onDownload, onDelete, onShowReport }) {
       {/* Actions — FIX: never wrap, always on same line */}
       <div style={{ display: 'flex', gap: 6, flexShrink: 0, marginLeft: 'auto' }}>
         {record.latestTriage && (
-          <button onClick={() => onShowReport(record)} style={{
+          <button type="button" onClick={() => onShowReport(record)} style={{
             padding: '6px 10px', border: '1px solid var(--brand-accent)',
             borderRadius: 7, background: '#fff', cursor: 'pointer',
             fontSize: 12, fontWeight: 600, color: 'var(--brand-accent)',
@@ -448,7 +448,7 @@ function RecordRow({ record, onDownload, onDelete, onShowReport }) {
             📊 View Report
           </button>
         )}
-        <button onClick={handleDownload} disabled={downloading} style={{
+        <button type="button" onClick={handleDownload} disabled={downloading} style={{
           padding: '6px 10px', border: '1px solid #ddd5c8',
           borderRadius: 7, background: '#fff', cursor: 'pointer',
           fontSize: 12, fontWeight: 600, color: 'var(--brand-dark)',
@@ -456,7 +456,7 @@ function RecordRow({ record, onDownload, onDelete, onShowReport }) {
         }}>
           {downloading ? '⏳' : '⬇ Download'}
         </button>
-        <button onClick={() => onDelete(record)} title="Delete" style={{
+        <button type="button" onClick={() => onDelete(record)} title="Delete" style={{
           padding: '6px 8px', border: '1px solid #f0b0b0',
           borderRadius: 7, background: '#fff', cursor: 'pointer',
           fontSize: 12, color: '#b22020',
@@ -652,7 +652,7 @@ export default function HealthRecordsTab({ patient }) {
             Health Records
           </div>
         </div>
-        <button onClick={() => setShowUpload(true)} style={{
+        <button type="button" onClick={() => setShowUpload(true)} style={{
           padding: '9px 18px', background: 'var(--brand-dark)', color: '#fff',
           border: 'none', borderRadius: 8, cursor: 'pointer',
           fontSize: 13, fontWeight: 700, fontFamily: "'DM Sans', sans-serif",
@@ -673,7 +673,7 @@ export default function HealthRecordsTab({ patient }) {
       {/* Filter tabs */}
       {records.length > 0 && (
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 16 }}>
-          <button
+          <button type="button"
             onClick={() => setFilterType('ALL')}
             style={{
               padding: '6px 14px', borderRadius: 100, border: 'none', cursor: 'pointer',
@@ -684,7 +684,7 @@ export default function HealthRecordsTab({ patient }) {
             All ({records.length})
           </button>
           {RECORD_TYPES.filter(t => records.some(r => r.recordType === t.value)).map(t => (
-            <button key={t.value}
+            <button type="button" key={t.value}
               onClick={() => setFilterType(t.value)}
               style={{
                 padding: '6px 14px', borderRadius: 100, border: 'none', cursor: 'pointer',
@@ -706,7 +706,7 @@ export default function HealthRecordsTab({ patient }) {
             No health records yet.<br />
             <strong>Upload the first document</strong> — blood tests, X-rays, prescriptions, or any clinical file.
           </div>
-          <button onClick={() => setShowUpload(true)} style={{
+          <button type="button" onClick={() => setShowUpload(true)} style={{
             marginTop: 14, padding: '9px 20px',
             background: 'var(--brand-dark)', color: '#fff',
             border: 'none', borderRadius: 8, cursor: 'pointer',
