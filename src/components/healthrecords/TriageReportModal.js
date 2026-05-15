@@ -682,6 +682,11 @@ function TrajChart({ markerName, unit, points, xPositions, drawDates, currentDra
   const slopePerMonth = slope ?? 0;
   const cappedSlope = Math.max(-Math.abs(last) * 0.025, Math.min(Math.abs(last) * 0.025, slopePerMonth));
 
+  // Markers where higher value = better (HDL, VO2, eGFR etc.)
+  // Must be declared BEFORE sq24/targetY which reference it — avoids temporal dead zone
+  const HIGHER_IS_BETTER = ['hdl','vo2','egfr','vitamin d','testosterone','albumin'];
+  const higherIsBetter = HIGHER_IS_BETTER.some(k => markerName.toLowerCase().includes(k));
+
   // Status quo: continues slope for 24 months (matching template's xMax=24)
   const sq24 = +(last + cappedSlope * 24).toFixed(2);
   const sqPts = [
@@ -724,10 +729,6 @@ function TrajChart({ markerName, unit, points, xPositions, drawDates, currentDra
   // Rule 4: x=+24 SUPPRESSED from axis — end projection labels are already there
   // Rule 5: higherIsBetter markers (HDL, VO2, eGFR) have inverted color/direction logic
   const nowDate = currentDrawDate || new Date();
-
-  // Markers where higher value = better (invert slope color and projection logic)
-  const HIGHER_IS_BETTER = ['hdl','vo2','egfr','vitamin d','testosterone','albumin'];
-  const higherIsBetter = HIGHER_IS_BETTER.some(k => markerName.toLowerCase().includes(k));
 
   const xTicksPast = [...new Set(xPts)];
   // Only show x=+12 on axis; suppress x=+24 (conflicts with end labels)
