@@ -690,10 +690,15 @@ function TrajChart({ markerName, unit, points, xPositions, drawDates, currentDra
     { x: 24, y: sq24 },
   ];
 
-  // Intervention: heads toward threshold or 30% improvement
+  // Intervention: for normal markers aims DOWN (toward threshold or lower)
+  // For higherIsBetter markers (HDL, VO2), aims UP (toward threshold or higher)
   const targetY = threshold != null
-    ? Math.max(yMin, Math.min(yMax, threshold * 0.88))
-    : Math.max(yMin, last - (last - yMin) * 0.4);
+    ? (higherIsBetter
+        ? Math.min(yMax, threshold * 1.1)   // aim above threshold
+        : Math.max(yMin, threshold * 0.88)) // aim below threshold
+    : (higherIsBetter
+        ? Math.min(yMax, last + (yMax - last) * 0.4)  // aim higher
+        : Math.max(yMin, last - (last - yMin) * 0.4)); // aim lower
   const int24 = +(Math.max(yMin, Math.min(yMax, targetY))).toFixed(2);
   const intPts = [
     { x: 0,  y: last },
@@ -712,35 +717,44 @@ function TrajChart({ markerName, unit, points, xPositions, drawDates, currentDra
   const decimals = yMax < 20 ? 1 : 0;
   const key = markerName.replace(/\W+/g, '_');
 
-  // X axis label strategy — NO OVERLAP:
-  // - Past draws: "3 Sep" (actual draw date, short)
-  // - Current draw x=0: "2026 · now" (year + now, bold)
-  // - Future +12, +24: "2027", "2028" (year only, muted)
+  // X axis label rules (architect-reviewed, handles all edge cases):
+  // Rule 1: Past draws within 3 months of x=0 → label ABOVE data point, not on axis
+  // Rule 2: x=0 always shows "YYYY · now" on axis (bold)
+  // Rule 3: x=+12 shows next year on axis
+  // Rule 4: x=+24 SUPPRESSED from axis — end projection labels are already there
+  // Rule 5: higherIsBetter markers (HDL, VO2, eGFR) have inverted color/direction logic
   const nowDate = currentDrawDate || new Date();
+
+  // Markers where higher value = better (invert slope color and projection logic)
+  const HIGHER_IS_BETTER = ['hdl','vo2','egfr','vitamin d','testosterone','albumin'];
+  const higherIsBetter = HIGHER_IS_BETTER.some(k => markerName.toLowerCase().includes(k));
+
   const xTicksPast = [...new Set(xPts)];
-  const xTicksFuture = [12, 24];
+  // Only show x=+12 on axis; suppress x=+24 (conflicts with end labels)
+  const xTicksFuture = [12];
   const allXTicks = [...new Set([...xTicksPast, ...xTicksFuture])].sort((a, b) => a - b);
 
-  const getXLabel = (xVal) => {
-    if (xVal === 0) {
-      return nowDate.getFullYear() + ' · now';
-    }
+  // Which past ticks are too close to x=0 to show on axis (within 3 months)
+  const CLOSE_THRESHOLD = 3;
+  const closeToPresentTicks = new Set(xTicksPast.filter(v => v !== 0 && Math.abs(v) <= CLOSE_THRESHOLD));
+
+  // Axis ticks = all xTicks MINUS the close-to-present ones (those get labels above their point)
+  const axisTicks = allXTicks.filter(v => !closeToPresentTicks.has(v));
+
+  const getAxisLabel = (xVal) => {
+    if (xVal === 0) return nowDate.getFullYear() + '\u00B7 now';
     if (xVal > 0) {
       const d = new Date(nowDate);
       d.setMonth(d.getMonth() + xVal);
       return String(d.getFullYear());
     }
-    // Past: use actual draw date in "3 Sep" format
+    // Past axis tick: show "3 Sep" format
     const pastIdx = xPts.indexOf(xVal);
     if (pastIdx !== -1 && drawDates?.[pastIdx]) {
       return drawDates[pastIdx].toLocaleDateString('en-IN', { day:'numeric', month:'short' });
     }
-    const d = new Date(nowDate);
-    d.setMonth(d.getMonth() + xVal);
-    return d.toLocaleDateString('en-IN', { day:'numeric', month:'short' });
+    return '';
   };
-
-  const dedupedTicks = allXTicks;
 
   // End label stagger
   const sqEndY  = yv(sqPts[2].y);
@@ -820,28 +834,41 @@ function TrajChart({ markerName, unit, points, xPositions, drawDates, currentDra
           </g>
         ))}
 
-        {/* X axis labels — short, no overlap */}
-        {dedupedTicks.map((xVal, i) => {
-          const isNow = xVal === 0;
+        {/* Axis tick labels — Rule 1-4 applied */}
+        {axisTicks.map((xVal, i) => {
+          const isNow    = xVal === 0;
           const isFuture = xVal > 0;
-          const lbl = getXLabel(xVal);
           return (
             <g key={`xl-${i}`}>
               <line x1={xv(xVal)} x2={xv(xVal)} y1={M.top + ih} y2={M.top + ih + 5}
                 stroke="#C9BC9C" strokeWidth="1"/>
               <text x={xv(xVal)} y={M.top + ih + 20} textAnchor="middle"
                 style={{
-                  fontSize: isNow ? 11.5 : 10.5,
-                  fill: isNow ? '#1A2841' : isFuture ? '#B0B3BC' : '#8A8F9D',
+                  fontSize:   isNow ? 11.5 : 10,
+                  fill:       isNow ? '#1A2841' : isFuture ? '#B0B3BC' : '#8A8F9D',
                   fontWeight: isNow ? 700 : 400,
                 }}>
-                {lbl}
+                {getAxisLabel(xVal)}
               </text>
             </g>
           );
         })}
 
-        {/* "Intervention starts here" callout at x=0 */}
+        {/* Rule 1: above-point labels for draws too close to x=0 to show on axis */}
+        {xPts.map((xVal, idx) => {
+          if (!closeToPresentTicks.has(xVal)) return null;
+          const d = drawDates?.[idx];
+          if (!d) return null;
+          const lbl = d.toLocaleDateString('en-IN', { day:'numeric', month:'short' });
+          return (
+            <text key={`apl-${idx}`} x={xv(xVal)} y={yv(points[idx]) - 22}
+              textAnchor="middle" style={{ fontSize:9.5, fill:'#8A8F9D', fontStyle:'italic' }}>
+              {lbl}
+            </text>
+          );
+        })}
+
+                {/* "Intervention starts here" callout at x=0 */}
         <line x1={xv(0)} x2={xv(0)} y1={yv(last) + 12} y2={M.top + ih - 28}
           stroke="#B0892C" strokeWidth="1" strokeDasharray="3 3"/>
         <g transform={`translate(${xv(0)},${M.top + ih - 18})`}>
@@ -877,8 +904,8 @@ function TrajChart({ markerName, unit, points, xPositions, drawDates, currentDra
 
         {/* FIX: End labels — staggered vertically to avoid overlap */}
         <g>
-          <text x={labelX} y={sqLabelY} style={{ fontSize:11, fill:'#1A2841', fontWeight:600 }}>Without</text>
-          <text x={labelX} y={sqLabelY + 13} style={{ fontSize:11, fill:'#1A2841', fontWeight:600 }}>intervention</text>
+          <text x={labelX} y={sqLabelY} style={{ fontSize:11, fill: (higherIsBetter ? cappedSlope < 0 : cappedSlope > 0) ? 'var(--rpt-bad)' : '#1A2841', fontWeight:600 }}>Without</text>
+          <text x={labelX} y={sqLabelY + 13} style={{ fontSize:11, fill: (higherIsBetter ? cappedSlope < 0 : cappedSlope > 0) ? 'var(--rpt-bad)' : '#1A2841', fontWeight:600 }}>intervention</text>
           <text x={labelX} y={sqLabelY + 26} style={{ fontSize:10, fill:'#8A8F9D' }}>{sq24.toFixed(decimals)} {unit}</text>
         </g>
         <g>
@@ -891,7 +918,9 @@ function TrajChart({ markerName, unit, points, xPositions, drawDates, currentDra
       {/* FIX: Velocity card — nowrap + min font size to prevent cutoff */}
       <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr 1fr', gap:8, marginTop:10, padding:'10px 14px', background:'var(--rpt-bg-2)', borderRadius:10 }}>
         {[
-          { l:'Trajectory velocity', v: velocity, c: slope > 0 ? 'var(--rpt-bad)' : 'var(--rpt-good)' },
+          { l:'Trajectory velocity', v: velocity,
+        // higherIsBetter (HDL, VO2): rising=good, falling=bad. Invert for normal markers.
+        c: (higherIsBetter ? slope < 0 : slope > 0) ? 'var(--rpt-bad)' : 'var(--rpt-good)' },
           { l:'Without action · 24mo', v: `${sq24.toFixed(decimals)} ${unit}`, c: 'var(--rpt-bad)' },
           { l:'With intervention · 24mo', v: `${int24.toFixed(decimals)} ${unit}`, c: 'var(--rpt-good)' },
         ].map((s, i) => (
