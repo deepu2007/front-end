@@ -743,7 +743,7 @@ function TrajChart({ markerName, unit, points, xPositions, drawDates, currentDra
   const axisTicks = allXTicks.filter(v => !closeToPresentTicks.has(v));
 
   const getAxisLabel = (xVal) => {
-    if (xVal === 0) return nowDate.getFullYear() + '\u00B7 now';
+    if (xVal === 0) return nowDate.toLocaleDateString('en-IN', { day:'numeric', month:'short', year:'numeric' });
     if (xVal > 0) {
       const d = new Date(nowDate);
       d.setMonth(d.getMonth() + xVal);
