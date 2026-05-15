@@ -1769,8 +1769,8 @@ export default function TriageReportModal({ triageResult, healthRecord, patient,
             <span>Generated <strong>{fmtLong(triageResult.createdAt)}</strong></span>
           </div>
           <div className="rpt-chrome-actions">
-            <button className="rpt-btn primary" onClick={handleDownload}>⬇ Download PDF</button>
-            <button className="rpt-btn ghost" onClick={onClose} title="Close (Esc)">✕</button>
+            <button type="button" className="rpt-btn primary" onClick={handleDownload}>⬇ Download PDF</button>
+            <button type="button" className="rpt-btn ghost" onClick={onClose} title="Close (Esc)">✕</button>
           </div>
         </div>
 
@@ -1822,7 +1822,7 @@ export default function TriageReportModal({ triageResult, healthRecord, patient,
           {/* Tabs */}
           <div className="rpt-tabs">
             {TABS.map(t => (
-              <button key={t.id} className={`rpt-tab ${tab === t.id ? 'active' : ''}`} onClick={() => setTab(t.id)}>
+              <button type="button" key={t.id} className={`rpt-tab ${tab === t.id ? 'active' : ''}`} onClick={() => setTab(t.id)}>
                 <span className="rpt-tab-n">{t.n}</span>
                 <span>{t.label}</span>
               </button>
