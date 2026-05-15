@@ -1,0 +1,570 @@
+/* Lab test booking flow */
+.lab-booking {
+  --lab-step-size: 32px;
+}
+
+.lab-booking-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 300px;
+  gap: 22px;
+  align-items: start;
+}
+
+.lab-booking-main {
+  min-width: 0;
+}
+
+.lab-booking-aside {
+  position: sticky;
+  top: calc(var(--topbar-h) + 20px);
+}
+
+/* Progress stepper */
+.lab-stepper {
+  display: flex;
+  align-items: flex-start;
+  gap: 0;
+  margin-bottom: 22px;
+  padding: 18px 20px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  overflow-x: auto;
+}
+
+.lab-stepper-item {
+  display: flex;
+  align-items: center;
+  flex: 1;
+  min-width: 120px;
+}
+
+.lab-stepper-item:last-child .lab-stepper-line {
+  display: none;
+}
+
+.lab-stepper-node {
+  width: var(--lab-step-size);
+  height: var(--lab-step-size);
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  font-weight: 700;
+  flex-shrink: 0;
+  border: 2px solid var(--border);
+  background: var(--bg-subtle);
+  color: var(--text-muted);
+  transition: all 0.2s;
+}
+
+.lab-stepper-item.is-complete .lab-stepper-node {
+  background: var(--green);
+  border-color: var(--green);
+  color: #fff;
+}
+
+.lab-stepper-item.is-active .lab-stepper-node {
+  background: var(--brand-dark);
+  border-color: var(--brand-dark);
+  color: #fff;
+  box-shadow: 0 0 0 4px var(--blue-bg);
+}
+
+.lab-stepper-text {
+  margin-left: 10px;
+  min-width: 0;
+}
+
+.lab-stepper-label {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-primary);
+  line-height: 1.2;
+}
+
+.lab-stepper-hint {
+  font-size: 11px;
+  color: var(--text-muted);
+  margin-top: 2px;
+}
+
+.lab-stepper-item.is-active .lab-stepper-label {
+  color: var(--brand-dark);
+}
+
+.lab-stepper-line {
+  flex: 1;
+  height: 2px;
+  background: var(--border);
+  margin: 0 12px;
+  align-self: center;
+  min-width: 16px;
+}
+
+.lab-stepper-item.is-complete .lab-stepper-line {
+  background: var(--green);
+}
+
+/* Step sections */
+.lab-booking-step .form-section-title {
+  border-bottom: none;
+  padding-bottom: 0;
+  margin-bottom: 6px;
+}
+
+.lab-booking-step .form-section-subtitle {
+  font-size: 13px;
+  color: var(--text-muted);
+  margin-bottom: 18px;
+  line-height: 1.5;
+}
+
+.lab-booking-step.is-locked {
+  opacity: 0.55;
+  pointer-events: none;
+}
+
+.lab-booking-step.is-done .form-section {
+  border-color: rgba(45, 122, 79, 0.25);
+}
+
+.lab-step-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--brand-dark);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 800;
+  margin-right: 4px;
+}
+
+.lab-step-badge.is-done {
+  background: var(--green);
+}
+
+/* Patient card */
+.lab-patient-card {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  background: linear-gradient(135deg, var(--blue-bg) 0%, var(--bg-surface) 100%);
+  border-radius: var(--radius-md);
+  padding: 16px 18px;
+  border: 1.5px solid rgba(13, 30, 53, 0.12);
+}
+
+.lab-patient-avatar {
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, var(--brand-dark), var(--brand-accent));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 18px;
+  font-weight: 700;
+  color: #fff;
+  flex-shrink: 0;
+}
+
+/* Plan cards */
+.lab-plan-card {
+  border: 1.5px solid var(--border);
+  background: var(--bg-surface);
+  border-radius: var(--radius-md);
+  padding: 18px;
+  transition: border-color 0.15s, box-shadow 0.15s, background 0.15s;
+  cursor: pointer;
+}
+
+.lab-plan-card:hover {
+  border-color: var(--border-strong);
+  box-shadow: var(--shadow-sm);
+}
+
+.lab-plan-card.is-selected {
+  border-color: var(--brand-dark);
+  background: var(--blue-bg);
+  box-shadow: 0 0 0 1px var(--brand-dark);
+}
+
+.lab-plan-price {
+  font-size: 20px;
+  font-weight: 800;
+  color: var(--brand-dark);
+  line-height: 1.1;
+}
+
+.lab-plan-actions {
+  display: flex;
+  gap: 10px;
+  margin-top: 14px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+/* Address segment */
+.lab-segment {
+  display: inline-flex;
+  padding: 4px;
+  background: var(--bg-subtle);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  gap: 4px;
+  margin-bottom: 18px;
+}
+
+.lab-segment button {
+  border: none;
+  background: transparent;
+  padding: 8px 14px;
+  border-radius: var(--radius-sm);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: all 0.15s;
+}
+
+.lab-segment button.is-active {
+  background: var(--bg-surface);
+  color: var(--brand-dark);
+  box-shadow: var(--shadow-sm);
+}
+
+.address-card.is-selected {
+  border-color: var(--brand-dark);
+  box-shadow: 0 0 0 2px var(--blue-bg);
+}
+
+.address-card.is-selected::after {
+  content: '✓';
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--brand-dark);
+  color: #fff;
+  font-size: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+}
+
+/* Slots */
+.lab-slots-panel {
+  background: var(--bg-subtle);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 16px;
+  margin-top: 8px;
+}
+
+.lab-slot-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
+  gap: 10px;
+}
+
+.lab-slot-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-height: 52px;
+  padding: 10px 8px;
+  border: 1.5px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface);
+  font-family: var(--font-body);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-primary);
+  cursor: pointer;
+  transition: all 0.15s;
+}
+
+.lab-slot-btn:hover:not(:disabled) {
+  border-color: var(--brand-dark);
+  background: var(--blue-bg);
+}
+
+.lab-slot-btn.is-selected {
+  border-color: var(--brand-dark);
+  background: var(--brand-dark);
+  color: #fff;
+}
+
+.lab-slot-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+  text-decoration: line-through;
+}
+
+.lab-slot-btn .lab-slot-check {
+  font-size: 10px;
+  opacity: 0.9;
+}
+
+/* Date row */
+.lab-date-row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 12px;
+  align-items: end;
+}
+
+.lab-field-hint {
+  font-size: 12px;
+  color: var(--text-muted);
+  margin-top: 6px;
+  line-height: 1.4;
+}
+
+/* Order summary sidebar */
+.lab-summary-card {
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  box-shadow: var(--shadow-md);
+}
+
+.lab-summary-header {
+  padding: 16px 18px;
+  background: var(--brand-dark);
+  color: #fff;
+}
+
+.lab-summary-header h3 {
+  font-size: 14px;
+  font-weight: 700;
+  margin: 0;
+}
+
+.lab-summary-header p {
+  font-size: 12px;
+  opacity: 0.75;
+  margin: 4px 0 0;
+}
+
+.lab-summary-body {
+  padding: 16px 18px;
+}
+
+.lab-summary-row {
+  display: flex;
+  gap: 10px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--bg-subtle);
+}
+
+.lab-summary-row:last-child {
+  border-bottom: none;
+}
+
+.lab-summary-icon {
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-subtle);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+  flex-shrink: 0;
+}
+
+.lab-summary-row.is-done .lab-summary-icon {
+  background: var(--green-bg);
+}
+
+.lab-summary-label {
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: var(--text-muted);
+}
+
+.lab-summary-value {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-primary);
+  margin-top: 2px;
+  line-height: 1.35;
+}
+
+.lab-summary-value.is-muted {
+  font-weight: 500;
+  color: var(--text-muted);
+  font-style: italic;
+}
+
+.lab-summary-total {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 14px 18px;
+  background: var(--green-bg);
+  border-top: 1px solid rgba(45, 122, 79, 0.2);
+}
+
+.lab-summary-total-label {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--green);
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+}
+
+.lab-summary-total-amount {
+  font-size: 22px;
+  font-weight: 800;
+  color: var(--green);
+}
+
+.lab-summary-footer {
+  padding: 14px 18px 18px;
+  border-top: 1px solid var(--border);
+}
+
+.lab-summary-footer .btn {
+  width: 100%;
+}
+
+.lab-summary-checklist {
+  list-style: none;
+  margin: 0 0 12px;
+  padding: 0;
+  font-size: 12px;
+}
+
+.lab-summary-checklist li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 0;
+  color: var(--text-muted);
+}
+
+.lab-summary-checklist li.is-done {
+  color: var(--green);
+  font-weight: 600;
+}
+
+/* Review grid */
+.lab-review-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 12px;
+}
+
+.lab-review-item {
+  background: var(--bg-subtle);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 14px;
+}
+
+.lab-review-item .lab-review-label {
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: var(--text-muted);
+}
+
+.lab-review-item .lab-review-value {
+  font-size: 14px;
+  font-weight: 700;
+  margin-top: 6px;
+  line-height: 1.4;
+}
+
+.lab-review-item .lab-review-meta {
+  font-size: 12px;
+  color: var(--text-muted);
+  margin-top: 4px;
+}
+
+/* Sticky footer on mobile */
+.lab-booking-footer {
+  position: sticky;
+  bottom: 0;
+  z-index: 40;
+  margin: 0 -4px;
+  padding: 16px 4px 4px;
+  background: linear-gradient(180deg, transparent 0%, var(--bg-canvas) 24%);
+}
+
+.lab-booking-footer .form-actions {
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 14px 16px;
+  margin-top: 0;
+  box-shadow: var(--shadow-lg);
+  flex-wrap: wrap;
+}
+
+.lab-hint-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px;
+  background: var(--amber-bg);
+  border: 1px solid rgba(184, 132, 58, 0.35);
+  border-radius: var(--radius-sm);
+  font-size: 13px;
+  color: var(--text-secondary);
+  line-height: 1.45;
+  margin-bottom: 16px;
+}
+
+.lab-hint-banner strong {
+  color: var(--text-primary);
+}
+
+@media (max-width: 1024px) {
+  .lab-booking-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .lab-booking-aside {
+    position: static;
+    order: -1;
+  }
+
+  .lab-stepper-item {
+    min-width: 100px;
+  }
+}
+
+@media (max-width: 640px) {
+  .lab-review-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .lab-date-row {
+    grid-template-columns: 1fr;
+  }
+
+  .lab-stepper-label {
+    font-size: 12px;
+  }
+
+  .lab-stepper-hint {
+    display: none;
+  }
+}
