@@ -42,7 +42,13 @@ const buildMarkers = (claudeResult) => {
     value: m.value,
     unit: m.unit || '',
     range: m.reference || m.ref || '—',
-    status: m.status === 'critical' ? 'bad' : m.status === 'elevated' ? 'warn' : m.status === 'normal' ? 'good' : 'warn',
+    // Map Claude's status strings to our 3 tiers: bad / warn / good
+    // Claude returns: critical, elevated, borderline, normal, optimal, low, high, abnormal
+    status: (['critical','very high','very low','dangerously'].some(s => String(m.status||'').toLowerCase().includes(s))
+      ? 'bad'
+      : (['elevated','borderline','high','low','above','below','abnormal','outside'].some(s => String(m.status||'').toLowerCase().includes(s))
+        ? 'warn'
+        : 'good')),
     delta: m.delta || null,
   }));
 };
@@ -1234,89 +1240,285 @@ function TrajectoryTab({ triage, markers, history, healthRecord }) {
 // ── Tab 05 — Convergence ──────────────────────────────────────────────────────
 
 function ConvergenceTab({ triage, markers }) {
-  // Each marker belongs to exactly ONE system — first match wins (priority order).
-  // This prevents duplicate display of the same marker across systems.
+  // ── System definitions matching previu.health design ──────────────────────
   const SYSTEMS = [
-    { label:'Metabolic',     keys:['glucose','hba1c','insulin','homa','leptin','fasting'], color:'#3A7A4C', icon:'⚗️',
-      desc:'Blood sugar control, insulin sensitivity, energy metabolism' },
-    { label:'Cardiovascular',keys:['ldl','hdl','triglyceride','cholesterol','apob','troponin','bnp','homocysteine'], color:'#8C2A2F', icon:'❤️',
-      desc:'Lipid profile, cardiac stress markers, vascular risk' },
-    { label:'Inflammatory',  keys:['crp','hs-crp','il-6','ferritin','fibrinogen','esr','wbc'], color:'#B0432C', icon:'🔥',
-      desc:'Systemic inflammation, immune activation' },
-    { label:'Renal',         keys:['egfr','creatinine','urea','uacr','cystatin','kidney'], color:'#2A3E63', icon:'🫘',
-      desc:'Kidney filtration, electrolyte regulation' },
-    { label:'Hepatic',       keys:['alt','ast','ggt','bilirubin','albumin','liver'], color:'#7A5A10', icon:'🧫',
-      desc:'Liver enzymes, protein synthesis' },
-    { label:'Thyroid',       keys:['tsh','t3','t4','thyroid','free t'], color:'#4A3A8A', icon:'🦋',
-      desc:'Thyroid hormone levels, metabolic rate regulation' },
+    { label:'Inflammation',       keys:['crp','hs-crp','il-6','ferritin','fibrinogen','esr','wbc'],
+      color:'#B0432C', icon:'🔥', desc:'hs-CRP, IL-6, TNF-α, Fibrinogen' },
+    { label:'Glucose Metabolism', keys:['glucose','hba1c','insulin','homa','leptin','fasting'],
+      color:'#3A7A4C', icon:'💧', desc:'Fasting glucose, HbA1c, Insulin, HOMA-IR' },
+    { label:'Cardiovascular',     keys:['ldl','hdl','triglyceride','cholesterol','apob','troponin','bnp','homocysteine'],
+      color:'#8C2A2F', icon:'❤️', desc:'ApoB, hs-CRP, Lp(a), BP, Triglycerides' },
+    { label:'Thyroid',            keys:['tsh','t3','t4','thyroid','free t'],
+      color:'#4A3A8A', icon:'🦋', desc:'TSH, Free T3, Free T4' },
+    { label:'Renal',              keys:['egfr','creatinine','urea','uacr','cystatin'],
+      color:'#2A3E63', icon:'🫘', desc:'eGFR, Creatinine, Urea, UACR' },
+    { label:'Hepatic',            keys:['alt','ast','ggt','bilirubin','albumin','liver'],
+      color:'#7A5A10', icon:'🧫', desc:'ALT, AST, GGT, Albumin' },
+    { label:'Other Systems',      keys:[],
+      color:'#7A7466', icon:'🔬', desc:'Liver enzymes, Vitamin D, Cortisol, Uric acid' },
   ];
 
-  // Assign each marker to exactly one system — first matching system wins
+  // Root drivers that emerge from system combinations (matching previu.health)
+  const ROOT_DRIVERS = [
+    { label:'Chronic Inflammation',    icon:'🌡️', color:'#B0432C',
+      triggers:['Inflammation','Cardiovascular'],
+      desc:'Persistent low-grade inflammation driving systemic risk' },
+    { label:'Insulin Resistance',      icon:'⚙️', color:'#3A7A4C',
+      triggers:['Glucose Metabolism','Cardiovascular'],
+      desc:'Impaired glucose uptake affecting multiple pathways' },
+    { label:'Metabolic Overload',      icon:'⚖️', color:'#B0892C',
+      triggers:['Glucose Metabolism','Hepatic','Cardiovascular'],
+      desc:'Excess metabolic burden on liver and vascular system' },
+    { label:'Stress & Recovery Deficit', icon:'🔋', color:'#4A3A8A',
+      triggers:['Thyroid','Inflammation'],
+      desc:'HPA axis dysregulation affecting recovery' },
+  ];
+
+  // Outcome risks (matching previu.health)
+  const OUTCOMES = [
+    { label:'Cardiovascular Disease', icon:'💙', color:'#8C2A2F',
+      drivers:['Chronic Inflammation','Insulin Resistance','Metabolic Overload'] },
+    { label:'Type 2 Diabetes',        icon:'💊', color:'#3A7A4C',
+      drivers:['Insulin Resistance','Metabolic Overload'] },
+    { label:'Metabolic Syndrome',     icon:'⚡', color:'#B0892C',
+      drivers:['Metabolic Overload','Insulin Resistance'] },
+    { label:'Thyroid Dysfunction',    icon:'🦋', color:'#4A3A8A',
+      drivers:['Stress & Recovery Deficit'] },
+  ];
+
+  // Assign each marker to exactly one system
   const assigned = new Set();
   const grouped = SYSTEMS.map(sys => {
     const matched = markers.filter(m => {
       const name = m.name?.toLowerCase() || '';
       if (assigned.has(m.name)) return false;
+      if (sys.keys.length === 0) return false; // Other handled below
       const matches = sys.keys.some(k => name.includes(k));
       if (matches) assigned.add(m.name);
       return matches;
     });
     return { ...sys, markers: matched };
   });
-
-  // Any unmatched markers go to "Other"
   const unmatched = markers.filter(m => !assigned.has(m.name));
+  const otherSys = { ...SYSTEMS[SYSTEMS.length - 1], markers: unmatched };
   const allGroups = [
     ...grouped.filter(g => g.markers.length > 0),
-    ...(unmatched.length > 0 ? [{ label:'Other', icon:'📋', color:'#7A7466', desc:'Additional markers', markers: unmatched }] : [])
+    ...(unmatched.length > 0 ? [otherSys] : []),
   ];
 
-  const abnormal = markers.filter(m => m.status !== 'good');
-  const convergingSystems = allGroups.filter(g => g.markers.some(m => m.status !== 'good'));
+  // Which systems have abnormal markers
+  const affectedSystems = new Set(
+    allGroups.filter(g => g.markers.some(m => m.status !== 'good')).map(g => g.label)
+  );
+
+  // Which root drivers are active
+  const activeDrivers = ROOT_DRIVERS.filter(d =>
+    d.triggers.some(t => affectedSystems.has(t))
+  );
+
+  // Which outcomes are at risk
+  const activeOutcomes = OUTCOMES.filter(o =>
+    o.drivers.some(d => activeDrivers.some(ad => ad.label === d))
+  );
+
+  const abnormal   = markers.filter(m => m.status !== 'good');
   const outOfRange = markers.filter(m => m.status === 'bad');
   const borderline = markers.filter(m => m.status === 'warn');
 
+  // SVG flow diagram dimensions
+  const FW = 860, FH = Math.max(allGroups.length, 4) * 52 + 40;
+  const colX = { bio:10, pat:210, root:490, out:720 };
+  const bioY = (i) => 30 + i * (FH / Math.max(allGroups.length, 1));
+  const rootY = (i) => 30 + i * (FH / Math.max(activeDrivers.length, 1));
+  const outY  = (i) => 30 + i * (FH / Math.max(activeOutcomes.length, 1));
+
   return (
     <div>
-      {/* Header */}
-      <div style={{ marginBottom:20 }}>
-        <div style={{ fontSize:10, textTransform:'uppercase', letterSpacing:'.16em', color:'var(--rpt-gold)', fontWeight:600, marginBottom:8, fontFamily:'var(--rpt-fs)' }}>
-          System-level pattern analysis
+      {/* Editorial header — matches previu.health */}
+      <div style={{ marginBottom:28 }}>
+        <div style={{ display:'flex', alignItems:'center', gap:10, marginBottom:12 }}>
+          <div style={{ fontSize:9.5, fontWeight:700, textTransform:'uppercase', letterSpacing:'.18em',
+            color:'var(--rpt-surface)', background:'var(--rpt-navy)', padding:'3px 10px', borderRadius:4,
+            fontFamily:'var(--rpt-fs)' }}>TIER 02</div>
+          <div style={{ fontSize:9.5, fontWeight:600, textTransform:'uppercase', letterSpacing:'.18em',
+            color:'var(--rpt-gold-deep)', fontFamily:'var(--rpt-fs)' }}>CONVERGENCE INTELLIGENCE</div>
         </div>
-        <div style={{ fontFamily:'var(--rpt-ff)', fontSize:26, fontWeight:500, color:'var(--rpt-navy)', lineHeight:1.1, marginBottom:6 }}>
-          {convergingSystems.length > 1
-            ? `${convergingSystems.length} systems showing concurrent signals`
-            : convergingSystems.length === 1
-            ? `${convergingSystems[0].label} system shows abnormal signals`
-            : 'All systems within normal range'}
+        <div style={{ fontFamily:'var(--rpt-ff)', fontWeight:500, lineHeight:1.1 }}>
+          <div style={{ fontSize:30, color:'var(--rpt-navy)' }}>Biomarkers don't move alone.</div>
+          <div style={{ fontSize:30, color:'var(--rpt-gold-deep)', fontStyle:'italic' }}>We read the pattern beneath.</div>
         </div>
-        <div style={{ fontSize:13, color:'var(--rpt-ink-3)', lineHeight:1.55 }}>
-          {outOfRange.length} out of range · {borderline.length} borderline · {markers.length - outOfRange.length - borderline.length} optimal
-          {' · '}{markers.length} markers assessed across {allGroups.length} physiological systems
+        <div style={{ width:48, height:2.5, background:'var(--rpt-gold)', marginTop:12, marginBottom:14, borderRadius:2 }}/>
+        <div style={{ display:'flex', gap:32, flexWrap:'wrap' }}>
+          <div style={{ fontSize:13, color:'var(--rpt-ink-3)', lineHeight:1.6, maxWidth:260 }}>
+            Your biomarkers do not change in isolation. Inflammation, glucose, and cardiovascular risk move together long before symptoms appear.
+          </div>
+          <div style={{ fontSize:13, color:'var(--rpt-ink-3)', lineHeight:1.6, maxWidth:260 }}>
+            {outOfRange.length > 0 && <><strong style={{ color:'var(--rpt-bad)' }}>{outOfRange.length} critical</strong> · </>}
+            {borderline.length > 0 && <><strong style={{ color:'var(--rpt-gold-deep)' }}>{borderline.length} borderline</strong> · </>}
+            <strong style={{ color:'var(--rpt-good)' }}>{markers.filter(m=>m.status==='good').length} optimal</strong>
+            {' across '}<strong>{markers.length}</strong> markers in <strong>{allGroups.length}</strong> systems.
+            {activeDrivers.length > 0 && <><br/><strong style={{ color:'var(--rpt-navy)' }}>{activeDrivers.length} root driver{activeDrivers.length !== 1 ? 's' : ''}</strong> identified.</>}
+          </div>
         </div>
       </div>
 
-      {/* Convergent pattern box — only when 2+ systems affected */}
-      {convergingSystems.length >= 2 && (
-        <div className="rpt-ai" style={{ marginTop:0, marginBottom:20 }}>
+      {/* Flow diagram — Biomarkers → Patterns → Root Drivers → Outcome Risks */}
+      <div style={{ background:'var(--rpt-surface)', border:'1px solid var(--rpt-line)', borderRadius:16,
+        padding:'20px 24px', marginBottom:20, overflowX:'auto' }}>
+
+        {/* Column headers */}
+        <div style={{ display:'grid', gridTemplateColumns:'190px 1fr 190px 170px', gap:0, marginBottom:16 }}>
+          {[
+            { t:'BIOMARKERS', s:'Multiple systems', c:'var(--rpt-navy)' },
+            { t:'PATTERNS', s:'Hidden connections', c:'var(--rpt-ink-3)', center:true },
+            { t:'ROOT DRIVERS', s:"What's really causing", c:'var(--rpt-gold-deep)' },
+            { t:'OUTCOME RISKS', s:'Where it can lead', c:'var(--rpt-navy)' },
+          ].map((col,i) => (
+            <div key={i} style={{ textAlign: col.center ? 'center' : 'left', padding:'0 8px' }}>
+              <div style={{ fontSize:11, fontWeight:700, letterSpacing:'.1em', color:col.c,
+                textTransform:'uppercase', fontFamily:'var(--rpt-fs)' }}>{col.t}</div>
+              <div style={{ fontSize:10.5, color:'var(--rpt-ink-4)', marginTop:2 }}>{col.s}</div>
+            </div>
+          ))}
+        </div>
+
+        {/* Main layout */}
+        <div style={{ display:'grid', gridTemplateColumns:'190px 1fr 190px 170px', gap:0, alignItems:'start' }}>
+
+          {/* Column 1: Biomarker systems */}
+          <div style={{ display:'flex', flexDirection:'column', gap:8 }}>
+            {allGroups.map((g, i) => {
+              const hasIssue = g.markers.some(m => m.status !== 'good');
+              const worstStatus = g.markers.some(m=>m.status==='bad') ? 'bad'
+                                : g.markers.some(m=>m.status==='warn') ? 'warn' : 'good';
+              return (
+                <div key={i} style={{ display:'flex', alignItems:'center', gap:8,
+                  padding:'8px 10px', borderRadius:9,
+                  background: hasIssue ? (worstStatus==='bad' ? 'var(--rpt-bad-tint)' : 'var(--rpt-warn-tint)') : 'var(--rpt-bg-2)',
+                  border:`1px solid ${hasIssue ? (worstStatus==='bad' ? 'var(--rpt-bad)' : 'var(--rpt-gold)') : 'var(--rpt-line)'}`,
+                  opacity: hasIssue ? 1 : 0.6,
+                }}>
+                  <div style={{ width:28, height:28, borderRadius:'50%', background:'var(--rpt-surface)',
+                    display:'flex', alignItems:'center', justifyContent:'center', fontSize:13, flexShrink:0 }}>
+                    {g.icon}
+                  </div>
+                  <div>
+                    <div style={{ fontSize:11, fontWeight:700, color: hasIssue ? (worstStatus==='bad' ? 'var(--rpt-bad)' : 'var(--rpt-gold-deep)') : 'var(--rpt-ink-3)',
+                      textTransform:'uppercase', letterSpacing:'.05em', fontFamily:'var(--rpt-fs)' }}>
+                      {g.label}
+                    </div>
+                    <div style={{ fontSize:10, color:'var(--rpt-ink-4)', marginTop:1 }}>
+                      {g.markers.map(m => m.name).join(', ') || g.desc}
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Column 2: SVG connecting lines */}
+          <div style={{ position:'relative', minHeight: allGroups.length * 52 + 20 }}>
+            <svg width="100%" height={allGroups.length * 52 + 20} style={{ display:'block', overflow:'visible' }}>
+              {allGroups.map((g, bi) => {
+                const hasIssue = g.markers.some(m => m.status !== 'good');
+                if (!hasIssue) return null;
+                const byH = bi * 52 + 22;
+                return activeDrivers.map((d, di) => {
+                  const active = d.triggers.some(t => t === g.label);
+                  if (!active) return null;
+                  const dyH = di * (allGroups.length * 52 / Math.max(activeDrivers.length,1)) + 22;
+                  const stroke = g.markers.some(m=>m.status==='bad') ? '#B0432C' : '#B0892C';
+                  return (
+                    <path key={`${bi}-${di}`}
+                      d={`M 0 ${byH} C 50% ${byH} 50% ${dyH} 100% ${dyH}`}
+                      fill="none" stroke={stroke} strokeWidth="1.5" opacity="0.5"/>
+                  );
+                });
+              })}
+            </svg>
+          </div>
+
+          {/* Column 3: Root drivers */}
+          <div style={{ display:'flex', flexDirection:'column', gap:10 }}>
+            {activeDrivers.length > 0 ? activeDrivers.map((d, i) => (
+              <div key={i} style={{ display:'flex', alignItems:'center', gap:8,
+                padding:'8px 10px', borderRadius:9,
+                background:'var(--rpt-surface)', border:`1px solid ${d.color}30` }}>
+                <div style={{ width:28, height:28, borderRadius:'50%',
+                  background:`${d.color}18`, border:`1px solid ${d.color}`,
+                  display:'flex', alignItems:'center', justifyContent:'center', fontSize:13, flexShrink:0 }}>
+                  {d.icon}
+                </div>
+                <div>
+                  <div style={{ fontSize:11, fontWeight:700, color:d.color,
+                    textTransform:'uppercase', letterSpacing:'.04em', fontFamily:'var(--rpt-fs)' }}>
+                    {d.label}
+                  </div>
+                  <div style={{ fontSize:9.5, color:'var(--rpt-ink-4)', marginTop:1, lineHeight:1.3 }}>
+                    {d.desc}
+                  </div>
+                </div>
+              </div>
+            )) : (
+              <div style={{ fontSize:12, color:'var(--rpt-ink-4)', padding:'8px 10px' }}>
+                No convergent root drivers identified
+              </div>
+            )}
+          </div>
+
+          {/* Column 4: Outcome risks */}
+          <div style={{ display:'flex', flexDirection:'column', gap:10, paddingLeft:12,
+            borderLeft:'1px solid var(--rpt-line)' }}>
+            {activeOutcomes.length > 0 ? activeOutcomes.map((o, i) => (
+              <div key={i} style={{ display:'flex', alignItems:'center', gap:8,
+                padding:'7px 10px', borderRadius:9,
+                background:'var(--rpt-surface)', border:`1px solid ${o.color}25` }}>
+                <div style={{ width:26, height:26, borderRadius:'50%',
+                  background:`${o.color}15`, border:`1px solid ${o.color}60`,
+                  display:'flex', alignItems:'center', justifyContent:'center', fontSize:12, flexShrink:0 }}>
+                  {o.icon}
+                </div>
+                <div style={{ fontSize:11, fontWeight:600, color:o.color,
+                  textTransform:'uppercase', letterSpacing:'.04em', fontFamily:'var(--rpt-fs)', lineHeight:1.2 }}>
+                  {o.label}
+                </div>
+                <div style={{ marginLeft:'auto' }}>
+                  <svg width="16" height="10">
+                    <line x1="0" y1="5" x2="12" y2="5" stroke={o.color} strokeWidth="1.5"/>
+                    <path d="M10 2 L14 5 L10 8" fill="none" stroke={o.color} strokeWidth="1.5"/>
+                  </svg>
+                </div>
+              </div>
+            )) : (
+              <div style={{ fontSize:12, color:'var(--rpt-ink-4)', padding:'7px 10px' }}>
+                No elevated outcome risks
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* Convergent pattern box */}
+      {affectedSystems.size >= 2 && (
+        <div className="rpt-ai" style={{ marginBottom:16 }}>
           <div className="rpt-ai-glyph">⚡</div>
           <div>
             <div className="rpt-ai-lbl">Convergent Pattern Detected</div>
             <div className="rpt-ai-title">
-              {convergingSystems.map(g => g.label).join(' + ')}
+              {[...affectedSystems].join(' + ')}
             </div>
             <div className="rpt-ai-body">
-              {convergingSystems.length >= 3
-                ? `${convergingSystems.length} physiological systems are simultaneously showing borderline-to-abnormal markers. Multi-system convergence suggests systemic dysfunction — this pattern is more significant than any single marker in isolation.`
-                : `${convergingSystems.map(g => g.label).join(' and ')} pathways are both showing abnormal signals. Monitor both systems closely and consider whether they share a common root cause.`}
+              {affectedSystems.size >= 3
+                ? `${affectedSystems.size} physiological systems are simultaneously showing borderline-to-abnormal markers. Multi-system convergence suggests systemic dysfunction — this pattern is more significant than any single marker in isolation.`
+                : `${[...affectedSystems].join(' and ')} pathways are both showing out-of-range signals. Monitor both systems closely and consider whether they share a common root cause.`}
             </div>
           </div>
         </div>
       )}
 
-      {/* System cards grid */}
-      <div style={{ display:'grid', gridTemplateColumns:'repeat(2,1fr)', gap:12 }}>
-        {allGroups.map((g, i) => {
+      {/* Marker detail grid */}
+      <div style={{ display:'grid', gridTemplateColumns:'repeat(2,1fr)', gap:10, marginBottom:16 }}>
+        {allGroups.filter(g => g.markers.length > 0).map((g, i) => {
           const abnInGroup  = g.markers.filter(m => m.status !== 'good');
           const badInGroup  = g.markers.filter(m => m.status === 'bad');
           const warnInGroup = g.markers.filter(m => m.status === 'warn');
@@ -1325,71 +1527,53 @@ function ConvergenceTab({ triage, markers }) {
                             : warnInGroup.length > 0 ? 'var(--rpt-warn)'
                             : 'var(--rpt-good)';
           return (
-            <div key={i} style={{
-              background:'var(--rpt-surface)', border:'1px solid var(--rpt-line)',
+            <div key={i} style={{ background:'var(--rpt-surface)', border:'1px solid var(--rpt-line)',
               borderLeft:`3px solid ${allOk ? 'var(--rpt-good)' : borderColor}`,
-              borderRadius:11, padding:'14px 16px',
-            }}>
-              {/* System header */}
-              <div style={{ display:'flex', alignItems:'flex-start', justifyContent:'space-between', marginBottom:8 }}>
-                <div style={{ display:'flex', alignItems:'center', gap:8 }}>
-                  <span style={{ fontSize:16 }}>{g.icon}</span>
+              borderRadius:10, padding:'12px 14px' }}>
+              <div style={{ display:'flex', alignItems:'center', justifyContent:'space-between', marginBottom:8 }}>
+                <div style={{ display:'flex', alignItems:'center', gap:7 }}>
+                  <span style={{ fontSize:14 }}>{g.icon}</span>
                   <div>
-                    <div style={{ fontFamily:'var(--rpt-ff)', fontSize:16, color:'var(--rpt-navy)', fontWeight:500, lineHeight:1.1 }}>{g.label}</div>
-                    <div style={{ fontSize:10.5, color:'var(--rpt-ink-4)', marginTop:2 }}>{g.desc}</div>
+                    <div style={{ fontFamily:'var(--rpt-ff)', fontSize:15, color:'var(--rpt-navy)', fontWeight:500 }}>{g.label}</div>
+                    <div style={{ fontSize:10, color:'var(--rpt-ink-4)', marginTop:1 }}>{g.desc}</div>
                   </div>
                 </div>
                 <div style={{ textAlign:'right', flexShrink:0, marginLeft:8 }}>
                   {allOk
                     ? <Badge level="low" label="All optimal" />
                     : <Badge level={badInGroup.length > 0 ? 'high' : 'moderate'}
-                        label={`${abnInGroup.length} abnormal`} />
-                  }
-                  <div style={{ fontSize:10, color:'var(--rpt-ink-4)', marginTop:3 }}>
-                    {g.markers.length} marker{g.markers.length !== 1 ? 's' : ''}
-                  </div>
+                        label={badInGroup.length > 0 ? `${badInGroup.length} critical` : `${warnInGroup.length} borderline`}/>}
+                  <div style={{ fontSize:9.5, color:'var(--rpt-ink-4)', marginTop:2 }}>{g.markers.length} marker{g.markers.length!==1?'s':''}</div>
                 </div>
               </div>
-
-              {/* Marker chips */}
-              {g.markers.length > 0 && (
-                <div style={{ display:'flex', flexWrap:'wrap', gap:5 }}>
-                  {g.markers.map((m, j) => (
-                    <span key={j} style={{
-                      fontSize:10.5, fontWeight:600,
-                      padding:'3px 9px', borderRadius:99,
-                      background: m.status === 'bad' ? 'var(--rpt-bad-tint)'
-                                : m.status === 'warn' ? 'var(--rpt-warn-tint)'
-                                : 'var(--rpt-good-tint)',
-                      color: m.status === 'bad' ? 'var(--rpt-bad)'
-                           : m.status === 'warn' ? 'var(--rpt-gold-deep)'
-                           : 'var(--rpt-good)',
-                    }}>
-                      {m.name}
-                      {m.value != null && (
-                        <span style={{ fontWeight:400, opacity:0.8 }}> {m.value}{m.unit}</span>
-                      )}
-                    </span>
-                  ))}
-                </div>
-              )}
+              <div style={{ display:'flex', flexWrap:'wrap', gap:5 }}>
+                {g.markers.map((m, j) => (
+                  <span key={j} style={{ fontSize:10.5, fontWeight:600, padding:'3px 9px', borderRadius:99,
+                    background: m.status==='bad' ? 'var(--rpt-bad-tint)' : m.status==='warn' ? 'var(--rpt-warn-tint)' : 'var(--rpt-good-tint)',
+                    color: m.status==='bad' ? 'var(--rpt-bad)' : m.status==='warn' ? 'var(--rpt-gold-deep)' : 'var(--rpt-good)' }}>
+                    {m.name}{m.value!=null && <span style={{ fontWeight:400, opacity:0.8 }}> {m.value}{m.unit}</span>}
+                  </span>
+                ))}
+              </div>
             </div>
           );
         })}
       </div>
 
-      {/* Summary footer */}
+      {/* Pattern summary footer */}
       {abnormal.length > 0 && (
-        <div style={{ marginTop:16, padding:'12px 16px', background:'var(--rpt-surface-2)', border:'1px solid var(--rpt-line)', borderRadius:10, fontSize:12.5, color:'var(--rpt-ink-3)', lineHeight:1.6 }}>
-          <strong style={{ color:'var(--rpt-navy)' }}>Pattern summary:</strong>{' '}
-          {outOfRange.length > 0 && <span><strong style={{ color:'var(--rpt-bad)' }}>{outOfRange.length} marker{outOfRange.length !== 1 ? 's' : ''} out of range</strong> ({outOfRange.map(m => m.name).join(', ')}). </span>}
-          {borderline.length > 0 && <span><strong style={{ color:'var(--rpt-gold-deep)' }}>{borderline.length} borderline</strong> ({borderline.map(m => m.name).join(', ')}). </span>}
+        <div style={{ padding:'12px 16px', background:'var(--rpt-surface-2)', border:'1px solid var(--rpt-line)',
+          borderRadius:10, fontSize:12.5, color:'var(--rpt-ink-3)', lineHeight:1.6 }}>
+          <strong style={{ color:'var(--rpt-navy)' }}>Pattern summary: </strong>
+          {outOfRange.length > 0 && <span><strong style={{ color:'var(--rpt-bad)' }}>{outOfRange.length} critical</strong>: {outOfRange.map(m=>m.name).join(', ')}. </span>}
+          {borderline.length > 0 && <span><strong style={{ color:'var(--rpt-gold-deep)' }}>{borderline.length} borderline</strong>: {borderline.map(m=>m.name).join(', ')}. </span>}
           {triage.claudeRecommendation && <span>{triage.claudeRecommendation}</span>}
         </div>
       )}
     </div>
   );
 }
+
 
 // ── Tab 06 — Action Plan ──────────────────────────────────────────────────────
 
