@@ -1767,9 +1767,7 @@ function ConvergenceTab({ triage, markers }) {
 // Backward compat: if triageResult.actionPlanJson is null (pre-V6 record),
 // falls back to building the plan live from triage fields — same as the old behaviour.
 
-function ActionPlanTab({ triage, missing, patientId, recordId }) {
-  const { user } = useAuth();
-  const navigatorId = user?.id || null;
+function ActionPlanTab({ triage, missing, patientId, recordId, navigatorId }) {
   const saveTimerRef = useRef(null);
 
   // Resolve action plan items — prefer stored (post-V6), fall back to live build
@@ -2162,6 +2160,10 @@ ${[
 
 export default function TriageReportModal({ triageResult, healthRecord, patient, triageHistory = [], onClose }) {
   const [tab, setTab] = useState('overview');
+  // Read navigatorId here at modal level — always mounted, always inside AuthProvider context.
+  // Passed down as prop to ActionPlanTab so it doesn't need its own useAuth() call.
+  const { user } = useAuth();
+  const navigatorId = user?.id || null;
 
   useEffect(() => { injectCss(); }, []);
 
@@ -2323,7 +2325,7 @@ export default function TriageReportModal({ triageResult, healthRecord, patient,
             {tab === 'risk'        && <RiskTab        triage={triageResult} markers={markers} />}
             {tab === 'trajectory'  && <TrajectoryTab  triage={triageResult} markers={markers} history={triageHistory} healthRecord={healthRecord} />}
             {tab === 'convergence' && <ConvergenceTab triage={triageResult} markers={markers} />}
-            {tab === 'actions'     && <ActionPlanTab  triage={triageResult} missing={allMissing} patientId={patient?.id} recordId={healthRecord?.id} />}
+            {tab === 'actions'     && <ActionPlanTab  triage={triageResult} missing={allMissing} patientId={patient?.id} recordId={healthRecord?.id} navigatorId={navigatorId} />}
           </div>
 
           {/* Footer */}
