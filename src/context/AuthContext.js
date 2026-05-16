@@ -11,12 +11,27 @@ export function AuthProvider({ children }) {
   const [loading, setLoading] = useState(false);
   const [error, setError]     = useState('');
 
+  // Decode the JWT payload to extract the user id (sub claim).
+  // The backend does not return id in the login response body,
+  // so we read it from the token itself — safe, no secret needed for decode.
+  const decodeJwtId = (token) => {
+    try {
+      const payload = JSON.parse(atob(token.split('.')[1]));
+      // Spring Boot sets sub = email, but may also set userId/id claim
+      // Try id first, fall back to sub (email used as identifier)
+      return payload.id || payload.userId || payload.sub || null;
+    } catch {
+      return null;
+    }
+  };
+
   const login = async (email, password) => {
     setLoading(true);
     setError('');
     try {
       const res = await authAPI.login(email, password);
-      const { token, email: userEmail, firstName, lastName, role, id } = res.data;
+      const { token, email: userEmail, firstName, lastName, role } = res.data;
+      const id = decodeJwtId(token);
       const userData = { id, email: userEmail, name: `${firstName} ${lastName}`, firstName, lastName, role };
       localStorage.setItem('previu_token', token);
       localStorage.setItem('previu_user', JSON.stringify(userData));
