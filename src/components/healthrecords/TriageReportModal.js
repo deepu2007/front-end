@@ -4,10 +4,10 @@
 // PDF download opens a dedicated print window (not window.print on the main page).
 // Biomarker hero cards match the template's bm-card design.
 
-import React, { useState, useEffect, useCallback, useContext, useRef } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { createPortal } from 'react-dom';
-import { AuthContext } from '../../context/AuthContext';
 import { healthRecordAPI } from '../../services/api';
+import { useAuth } from '../../context/AuthContext';
 import {
   buildActionPlan,
   deserializeActionPlan,
@@ -1768,7 +1768,7 @@ function ConvergenceTab({ triage, markers }) {
 // falls back to building the plan live from triage fields — same as the old behaviour.
 
 function ActionPlanTab({ triage, missing, patientId, recordId }) {
-  const { user } = useContext(AuthContext);
+  const { user } = useAuth();
   const navigatorId = user?.id || null;
   const saveTimerRef = useRef(null);
 
