@@ -17,6 +17,7 @@ import { healthRecordAPI } from '../../services/api';
 // `api` is the default axios instance export — same file, used for /triage/cardiac
 // which is not part of healthRecordAPI (different controller on backend)
 import api from '../../services/api';
+import { buildActionPlan, serializeActionPlan } from '../../utils/triageUtils';
 
 // ── pdf.js loader (same as LabTriageEngine.js) ─────────────────────────────────
 
@@ -161,6 +162,28 @@ export function useAutoTriage() {
       // ── Step 5: Save triage result ────────────────────────────────────────────
       safeSetStage('SAVING');
 
+      // Build the action plan from this triage result so it is stored atomically.
+      // Uses the same logic as ActionPlanTab in TriageReportModal — buildActionPlan()
+      // is the single source of truth for both.
+      const missingC   = claudeResult.missing_markers ?? [];
+      const missingRf  = rfResult.missingKeys ?? [];
+      const allMissing = [...new Set([
+        ...missingC.map(m => m.toLowerCase()),
+        ...missingRf.map(m => m.toLowerCase()),
+      ])].map(m => missingC.find(x => x.toLowerCase() === m) || missingRf.find(x => x.toLowerCase() === m) || m);
+
+      // consensusScore mirrors the backend: max(claude, rf)
+      const consensusScore = Math.max(claudeResult.risk_score ?? 0, rfResult.riskScore ?? 0);
+      const hasAcuteAlert  = !!(claudeResult.acute_alert_detail || consensusScore >= 85);
+
+      // Build action plan — same shape ActionPlanTab renders
+      const partialTriage = {
+        hasAcuteAlert,
+        acuteAlertDetail: claudeResult.acute_alert_detail || null,
+        claudeRecommendation: claudeResult.recommendation || claudeResult.clinical_recommendation || null,
+      };
+      const actionPlan = buildActionPlan(partialTriage, allMissing);
+
       const triagePayload = {
         triggeredBy: 'AUTO_UPLOAD',
 
@@ -169,7 +192,7 @@ export function useAutoTriage() {
         claudeRiskScore:      claudeResult.risk_score,
         claudeKeyFindings:    claudeResult.key_findings,
         claudeRecommendation: claudeResult.recommendation,
-        claudeMissingMarkers: claudeResult.missing_markers ?? [],
+        claudeMissingMarkers: missingC,
         claudeRawResponse:    JSON.stringify(claudeResult),
 
         // Random Forest output
@@ -178,8 +201,11 @@ export function useAutoTriage() {
         rfConfidence:   rfResult.confidence,
         rfTreesUsed:    rfResult.treesUsed,
         rfTotalTrees:   rfResult.totalTrees,
-        rfMissingKeys:  rfResult.missingKeys ?? [],
+        rfMissingKeys:  missingRf,
         rfFeatureFlagsJson: JSON.stringify(rfResult.featureFlags ?? []),
+
+        // Action plan — stored atomically with the triage result (V6)
+        actionPlanJson: serializeActionPlan(actionPlan),
       };
 
       const triageResponse = await healthRecordAPI.saveTriage(patientId, record.id, triagePayload);
