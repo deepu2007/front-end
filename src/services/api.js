@@ -255,8 +255,16 @@ export const healthRecordAPI = {
   // Returns all triage results for longitudinal trend view.
   getTriageHistory: (patientId) =>
     api.get(`/patients/${patientId}/triage-history`),
- 
 
+  // PATCH /api/patients/{patientId}/health-records/{recordId}/triage/action-plan-checks
+  // Persists navigator checkbox state on every toggle from TriageReportModal.
+  // Debounced 800ms on the frontend — safe to call frequently.
+  // Returns the updated TriageResultDTO.Response so frontend can sync state.
+  updateActionPlanChecks: (patientId, recordId, actionPlanCheckedJson) =>
+    api.patch(
+      `/patients/${patientId}/health-records/${recordId}/triage/action-plan-checks`,
+      { actionPlanCheckedJson }
+    ),
 
 };
 

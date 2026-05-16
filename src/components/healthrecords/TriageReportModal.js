@@ -4,8 +4,18 @@
 // PDF download opens a dedicated print window (not window.print on the main page).
 // Biomarker hero cards match the template's bm-card design.
 
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useContext, useRef } from 'react';
 import { createPortal } from 'react-dom';
+import { AuthContext } from '../../context/AuthContext';
+import { healthRecordAPI } from '../../services/api';
+import {
+  buildActionPlan,
+  deserializeActionPlan,
+  deserializeCheckedState,
+  toggleCheckedState,
+  groupByPriority,
+  serializeActionPlan,
+} from '../../utils/triageUtils';
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -1753,22 +1763,46 @@ function ConvergenceTab({ triage, markers }) {
 
 
 // ── Tab 06 — Action Plan ──────────────────────────────────────────────────────
+// Persistent: checkbox state is saved to backend on every toggle (debounced 800ms).
+// Backward compat: if triageResult.actionPlanJson is null (pre-V6 record),
+// falls back to building the plan live from triage fields — same as the old behaviour.
 
-function ActionPlanTab({ triage, missing }) {
-  const [done, setDone] = useState({});
+function ActionPlanTab({ triage, missing, patientId, recordId }) {
+  const { user } = useContext(AuthContext);
+  const navigatorId = user?.id || null;
+  const saveTimerRef = useRef(null);
 
-  const actions = [];
+  // Resolve action plan items — prefer stored (post-V6), fall back to live build
+  const actions = React.useMemo(() => {
+    if (triage?.actionPlanJson) return deserializeActionPlan(triage.actionPlanJson);
+    return buildActionPlan(triage, missing);
+  }, [triage, missing]);
 
-  if (triage.hasAcuteAlert) {
-    actions.push({ id:'acute', priority:'P1', category:'Urgent', title:'Immediate clinical review required', body: triage.acuteAlertDetail || 'Acute markers detected.', window:'Today', tags:['Urgent'] });
-  }
-  if (triage.claudeRecommendation) {
-    actions.push({ id:'rec', priority: triage.hasAcuteAlert ? 'P2' : 'P1', category:'Recommendation', title:'Follow clinical recommendation', body: triage.claudeRecommendation, window:'This week', tags:['Clinical'] });
-  }
-  if (missing.length > 0) {
-    actions.push({ id:'miss', priority:'P2', category:'Diagnostics', title:'Order missing markers', body:`The following markers were absent: ${missing.join(', ')}. A full panel improves scoring accuracy.`, window:'Next visit', tags:['Lab Panel'] });
-  }
-  actions.push({ id:'follow', priority:'P3', category:'Monitoring', title:'Schedule 90-day re-panel', body:'Re-test to track response to interventions and compute trajectory across draws.', window:'90 days', tags:['Follow-up'] });
+  // Checkbox state — initialised from stored backend state
+  const [done, setDone] = useState(() => deserializeCheckedState(triage?.actionPlanCheckedJson));
+
+  // Persist checkbox state to backend — debounced 800ms
+  const persistState = useCallback((newState) => {
+    if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
+    saveTimerRef.current = setTimeout(async () => {
+      if (!patientId || !recordId) return;
+      try {
+        await healthRecordAPI.updateActionPlanChecks(patientId, recordId, JSON.stringify(newState));
+      } catch (err) {
+        // Non-blocking — navigator can keep working; state syncs on next open
+        console.warn('[ActionPlanTab] Checkbox save failed:', err?.response?.data || err.message);
+      }
+    }, 800);
+  }, [patientId, recordId]);
+
+  const handleToggle = useCallback((itemId) => {
+    setDone(prev => {
+      const currentlyChecked = prev[itemId]?.checked || false;
+      const newState = toggleCheckedState(prev, itemId, !currentlyChecked, navigatorId);
+      persistState(newState);
+      return newState;
+    });
+  }, [navigatorId, persistState]);
 
   const groups = [
     { p:'P1', label:'Immediate', desc:'Act within 48 hours', cls:'p1', items: actions.filter(a=>a.priority==='P1') },
@@ -1776,11 +1810,13 @@ function ActionPlanTab({ triage, missing }) {
     { p:'P3', label:'Ongoing', desc:'Schedule and monitor', cls:'p3', items: actions.filter(a=>a.priority==='P3') },
   ].filter(g => g.items.length > 0);
 
+  const checkedCount = Object.values(done).filter(v => v?.checked).length;
+
   return (
     <div>
       <div className="rpt-sh" style={{ marginTop:0, marginBottom:14 }}>
         <div className="rpt-st">Action Plan <span className="a">· {actions.length} steps</span></div>
-        <div className="rpt-ss">{Object.keys(done).length} of {actions.length} completed</div>
+        <div className="rpt-ss">{checkedCount} of {actions.length} completed</div>
       </div>
       {groups.map(g => (
         <div key={g.p} style={{ marginBottom:22 }}>
@@ -1791,22 +1827,33 @@ function ActionPlanTab({ triage, missing }) {
               <div style={{ fontSize:10.5, color:'var(--rpt-ink-4)' }}>{g.desc}</div>
             </div>
           </div>
-          {g.items.map(a => (
-            <div key={a.id} className="rpt-action" style={{ opacity: done[a.id] ? .55 : 1 }}>
-              <div
-                onClick={() => setDone(d => ({ ...d, [a.id]: !d[a.id] }))}
-                style={{ width:22, height:22, borderRadius:'50%', border:`1.5px solid ${done[a.id] ? 'var(--rpt-gold)' : 'var(--rpt-line-strong)'}`, background: done[a.id] ? 'var(--rpt-gold)' : 'var(--rpt-surface)', cursor:'pointer', display:'grid', placeItems:'center', marginTop:2, flexShrink:0 }}>
-                {done[a.id] && <span style={{ color:'#fff', fontSize:12, fontWeight:700 }}>✓</span>}
+          {g.items.map(a => {
+            const isChecked = done[a.id]?.checked || false;
+            const checkedAt = done[a.id]?.checkedAt;
+            return (
+              <div key={a.id} className="rpt-action" style={{ opacity: isChecked ? .55 : 1, cursor:'pointer' }}
+                   onClick={() => handleToggle(a.id)}>
+                <div
+                  role="checkbox" aria-checked={isChecked} tabIndex={0}
+                  onKeyDown={e => e.key === ' ' && handleToggle(a.id)}
+                  style={{ width:22, height:22, borderRadius:'50%', border:`1.5px solid ${isChecked ? 'var(--rpt-gold)' : 'var(--rpt-line-strong)'}`, background: isChecked ? 'var(--rpt-gold)' : 'var(--rpt-surface)', cursor:'pointer', display:'grid', placeItems:'center', marginTop:2, flexShrink:0 }}>
+                  {isChecked && <span style={{ color:'#fff', fontSize:12, fontWeight:700 }}>✓</span>}
+                </div>
+                <div>
+                  <div className="rpt-acat">{a.category}</div>
+                  <div className="rpt-atitle" style={{ textDecoration: isChecked ? 'line-through' : 'none' }}>{a.title}</div>
+                  <div className="rpt-abody">{a.body}</div>
+                  {isChecked && checkedAt && (
+                    <div style={{ fontSize:11, color:'var(--rpt-good)', marginTop:4, fontWeight:500 }}>
+                      ✓ Completed {new Date(checkedAt).toLocaleDateString('en-IN', { day:'numeric', month:'short', year:'numeric' })}
+                    </div>
+                  )}
+                  <div className="rpt-chips">{a.tags.map((t,i) => <span key={i} className="rpt-chip">{t}</span>)}</div>
+                </div>
+                <div className="rpt-awin">Window<strong>{a.window}</strong></div>
               </div>
-              <div>
-                <div className="rpt-acat">{a.category}</div>
-                <div className="rpt-atitle" style={{ textDecoration: done[a.id] ? 'line-through' : 'none' }}>{a.title}</div>
-                <div className="rpt-abody">{a.body}</div>
-                <div className="rpt-chips">{a.tags.map((t,i) => <span key={i} className="rpt-chip">{t}</span>)}</div>
-              </div>
-              <div className="rpt-awin">Window<strong>{a.window}</strong></div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       ))}
       <div style={{ background:'var(--rpt-surface-2)', border:'1px solid var(--rpt-line)', borderRadius:11, padding:'12px 16px', marginTop:8, fontSize:12.5, color:'var(--rpt-ink-3)', lineHeight:1.55 }}>
@@ -2276,7 +2323,7 @@ export default function TriageReportModal({ triageResult, healthRecord, patient,
             {tab === 'risk'        && <RiskTab        triage={triageResult} markers={markers} />}
             {tab === 'trajectory'  && <TrajectoryTab  triage={triageResult} markers={markers} history={triageHistory} healthRecord={healthRecord} />}
             {tab === 'convergence' && <ConvergenceTab triage={triageResult} markers={markers} />}
-            {tab === 'actions'     && <ActionPlanTab  triage={triageResult} missing={allMissing} />}
+            {tab === 'actions'     && <ActionPlanTab  triage={triageResult} missing={allMissing} patientId={patient?.id} recordId={healthRecord?.id} />}
           </div>
 
           {/* Footer */}
