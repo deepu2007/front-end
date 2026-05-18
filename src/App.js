@@ -23,6 +23,7 @@ import LabTriagePage       from './pages/LabTriagePage';
 import LabTestListPage         from './pages/LabTestListPage';
 import LabTestFormPage         from './pages/LabTestFormPage';
 import LabTestOrderDetailPage  from './pages/LabTestOrderDetailPage';
+import PreCallBriefingPage    from './pages/PreCallBriefingPage';
 
 function PrivateRoute({ children }) {
   const { user } = useAuth();
@@ -52,6 +53,10 @@ function AppRoutes() {
 
       <Route path="/patients/:id" element={
         <PrivateRoute><PatientDetailPage /></PrivateRoute>
+      } />
+
+      <Route path="/patients/:id/pre-call-briefing" element={
+        <PrivateRoute><PreCallBriefingPage /></PrivateRoute>
       } />
 
       <Route path="/patients/:id/edit" element={
