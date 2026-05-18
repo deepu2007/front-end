@@ -26,6 +26,7 @@ export default function PatientDetailPage() {
   const [addresses,    setAddresses]    = useState([]);
   const [records,      setRecords]      = useState([]);
   const [activeTab,    setActiveTab]    = useState(searchParams.get('tab') || 'Overview');
+  const autoOpenRecordId = searchParams.get('recordId') || null;
   const [loading,      setLoading]      = useState(true);
 
   useEffect(() => {
@@ -239,7 +240,7 @@ export default function PatientDetailPage() {
       {/* ── HEALTH RECORDS ── */}
       {activeTab === 'Health Records' && (
         <div className="fade-in-up">
-          <HealthRecordsTab patient={patient} />
+          <HealthRecordsTab patient={patient} autoOpenRecordId={autoOpenRecordId} />
         </div>
       )}
 
