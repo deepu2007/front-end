@@ -1,0 +1,325 @@
+// src/pages/PreCallBriefingPage.js
+//
+// Navigator Pre-Call Briefing — accessed via /patients/:id/pre-call-briefing
+// Aggregates everything a navigator needs before a patient call in one clean view.
+//
+// Sections:
+//   1. Patient header + risk level
+//   2. Acute alert banner (if present)
+//   3. Triage summary card (score, level, draw date, trajectory)
+//   4. Pending action items (unchecked P1s)
+//   5. Lifestyle recommendation snippet
+//   6. Next appointment
+
+import React, { useState, useEffect } from 'react';
+import { useParams, useNavigate } from 'react-router-dom';
+import { preCallBriefingAPI } from '../services/api';
+
+// ── Risk level config ─────────────────────────────────────────────────────────
+const RISK_CONFIG = {
+  HIGH:     { color: '#c0392b', bg: '#fff0ee', label: 'HIGH RISK',     ring: '#e74c3c' },
+  MODERATE: { color: '#b8843a', bg: '#fff8ee', label: 'MODERATE RISK', ring: '#b8843a' },
+  LOW:      { color: '#2d7a4f', bg: '#eef8f2', label: 'LOW RISK',      ring: '#2d7a4f' },
+  UNKNOWN:  { color: '#888',    bg: '#f5f5f5', label: 'UNKNOWN',       ring: '#ccc'    },
+};
+
+const TRAJECTORY_CONFIG = {
+  IMPROVING:         { icon: '↓', color: '#2d7a4f', label: 'Improving' },
+  STABLE:            { icon: '→', color: '#b8843a', label: 'Stable'    },
+  WORSENING:         { icon: '↑', color: '#c0392b', label: 'Worsening' },
+  INSUFFICIENT_DATA: { icon: '–', color: '#aaa',    label: 'First draw' },
+};
+
+// ── Main component ────────────────────────────────────────────────────────────
+export default function PreCallBriefingPage() {
+  const { id: patientId } = useParams();
+  const navigate = useNavigate();
+  const [briefing, setBriefing] = useState(null);
+  const [loading, setLoading]   = useState(true);
+  const [error, setError]       = useState(null);
+
+  useEffect(() => {
+    if (!patientId) return;
+    setLoading(true);
+    preCallBriefingAPI.get(patientId)
+      .then(res => setBriefing(res.data))
+      .catch(err => setError(err.response?.data?.message || 'Failed to load briefing'))
+      .finally(() => setLoading(false));
+  }, [patientId]);
+
+  if (loading) return (
+    <div className="pcb-loading">
+      <div className="pcb-spinner" />
+      <p>Preparing briefing…</p>
+    </div>
+  );
+
+  if (error) return (
+    <div className="pcb-error">
+      <p>⚠️ {error}</p>
+      <button type="button" onClick={() => navigate(-1)} className="pcb-back-btn">Go back</button>
+    </div>
+  );
+
+  if (!briefing) return null;
+
+  const risk       = RISK_CONFIG[briefing.consensusRiskLevel] || RISK_CONFIG.UNKNOWN;
+  const trajectory = TRAJECTORY_CONFIG[briefing.trajectoryDirection] || TRAJECTORY_CONFIG.INSUFFICIENT_DATA;
+
+  return (
+    <div className="pcb-root">
+
+      {/* ── Header ── */}
+      <div className="pcb-header">
+        <div className="pcb-header-left">
+          <button type="button" className="pcb-back-btn" onClick={() => navigate(`/patients/${patientId}`)}>
+            ← Back to patient
+          </button>
+          <div className="pcb-header-label">PRE-CALL BRIEFING</div>
+          <div className="pcb-patient-name">{briefing.patientName}</div>
+          <div className="pcb-patient-meta">
+            {[briefing.age && `${briefing.age}y`, briefing.gender, briefing.bloodType]
+              .filter(Boolean).join(' · ')}
+          </div>
+        </div>
+        <div className="pcb-risk-badge" style={{ background: risk.bg, color: risk.color, borderColor: risk.ring }}>
+          <div className="pcb-risk-score">{briefing.consensusRiskScore ?? '—'}<span>/100</span></div>
+          <div className="pcb-risk-label">{risk.label}</div>
+        </div>
+      </div>
+
+      {/* ── Acute alert banner ── */}
+      {briefing.hasAcuteAlert && (
+        <div className="pcb-acute-banner">
+          <span className="pcb-acute-icon">🚨</span>
+          <div>
+            <div className="pcb-acute-title">Acute Alert — Immediate Review Required</div>
+            <div className="pcb-acute-body">{briefing.acuteAlertDetail}</div>
+          </div>
+        </div>
+      )}
+
+      {/* ── No triage state ── */}
+      {!briefing.triageAvailable && (
+        <div className="pcb-card pcb-no-triage">
+          <div className="pcb-no-triage-icon">🩸</div>
+          <div className="pcb-no-triage-title">No triage results yet</div>
+          <div className="pcb-no-triage-body">Upload a blood test PDF in Health Records to generate the patient's first triage report.</div>
+        </div>
+      )}
+
+      {/* ── Main grid ── */}
+      {briefing.triageAvailable && (
+        <div className="pcb-grid">
+
+          {/* ── Left column ── */}
+          <div className="pcb-col-left">
+
+            {/* Triage summary card */}
+            <div className="pcb-card">
+              <div className="pcb-card-title">Latest Triage</div>
+              <div className="pcb-triage-row">
+                <div className="pcb-triage-cell">
+                  <div className="pcb-triage-cell-label">Draw Date</div>
+                  <div className="pcb-triage-cell-value">
+                    {briefing.lastDrawDate
+                      ? new Date(briefing.lastDrawDate).toLocaleDateString('en-IN', { day:'numeric', month:'short', year:'numeric' })
+                      : '—'}
+                  </div>
+                </div>
+                <div className="pcb-triage-cell">
+                  <div className="pcb-triage-cell-label">Trajectory</div>
+                  <div className="pcb-triage-cell-value" style={{ color: trajectory.color }}>
+                    {trajectory.icon} {trajectory.label}
+                    {briefing.previousConsensusScore != null && briefing.consensusRiskScore != null && (
+                      <span className="pcb-trajectory-delta">
+                        {' '}({briefing.previousConsensusScore} → {briefing.consensusRiskScore})
+                      </span>
+                    )}
+                  </div>
+                </div>
+                <div className="pcb-triage-cell">
+                  <div className="pcb-triage-cell-label">Previous Draw</div>
+                  <div className="pcb-triage-cell-value">
+                    {briefing.previousDrawDate
+                      ? new Date(briefing.previousDrawDate).toLocaleDateString('en-IN', { day:'numeric', month:'short', year:'numeric' })
+                      : 'First draw'}
+                  </div>
+                </div>
+              </div>
+              <button
+                type="button"
+                className="pcb-view-report-btn"
+                onClick={() => navigate(`/patients/${patientId}`, { state: { openReport: briefing.latestTriageId } })}
+              >
+                View Full Report →
+              </button>
+            </div>
+
+            {/* Pending action items */}
+            <div className="pcb-card">
+              <div className="pcb-card-title">
+                Pending Actions
+                {briefing.pendingActions?.length > 0 && (
+                  <span className="pcb-pending-count">{briefing.pendingActions.length}</span>
+                )}
+              </div>
+              {!briefing.pendingActions || briefing.pendingActions.length === 0 ? (
+                <div className="pcb-all-done">
+                  <span>✓</span> All action items completed
+                </div>
+              ) : (
+                <ul className="pcb-action-list">
+                  {briefing.pendingActions.map((item, i) => (
+                    <li key={item.id || i} className={`pcb-action-item pcb-action-${item.priority?.toLowerCase()}`}>
+                      <div className="pcb-action-header">
+                        <span className={`pcb-priority-badge pcb-priority-${item.priority?.toLowerCase()}`}>
+                          {item.priority}
+                        </span>
+                        <span className="pcb-action-category">{item.category}</span>
+                        <span className="pcb-action-window">{item.window}</span>
+                      </div>
+                      <div className="pcb-action-title">{item.title}</div>
+                      <div className="pcb-action-body">{item.body}</div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+
+          </div>
+
+          {/* ── Right column ── */}
+          <div className="pcb-col-right">
+
+            {/* Next appointment */}
+            <div className="pcb-card">
+              <div className="pcb-card-title">Next Appointment</div>
+              {briefing.nextAppointment ? (
+                <div className="pcb-appt">
+                  <div className="pcb-appt-date">
+                    {new Date(briefing.nextAppointment.scheduledAt).toLocaleDateString('en-IN', {
+                      weekday:'long', day:'numeric', month:'long', year:'numeric',
+                    })}
+                  </div>
+                  <div className="pcb-appt-time">
+                    {new Date(briefing.nextAppointment.scheduledAt).toLocaleTimeString('en-IN', {
+                      hour:'2-digit', minute:'2-digit',
+                    })}
+                  </div>
+                  {briefing.nextAppointment.doctorName && (
+                    <div className="pcb-appt-doctor">Dr. {briefing.nextAppointment.doctorName}</div>
+                  )}
+                  {briefing.nextAppointment.appointmentType && (
+                    <div className="pcb-appt-type">{briefing.nextAppointment.appointmentType}</div>
+                  )}
+                </div>
+              ) : (
+                <div className="pcb-no-appt">No upcoming appointments scheduled.</div>
+              )}
+            </div>
+
+            {/* Lifestyle snippet */}
+            <div className="pcb-card">
+              <div className="pcb-card-title">
+                Lifestyle Recommendation
+                <span className="pcb-layer-badge">Layer 3</span>
+              </div>
+              {briefing.lifestyleAvailable ? (
+                <>
+                  <p className="pcb-lifestyle-text">{briefing.lifestyleSnippet}</p>
+                  <button
+                    type="button"
+                    className="pcb-view-report-btn"
+                    onClick={() => navigate(`/patients/${patientId}`, { state: { openTab: 'lifestyle' } })}
+                  >
+                    Read full recommendation →
+                  </button>
+                </>
+              ) : (
+                <div className="pcb-no-lifestyle">
+                  Lifestyle recommendation not yet generated.
+                  Upload a new blood test to trigger Layer 3 analysis.
+                </div>
+              )}
+            </div>
+
+          </div>
+        </div>
+      )}
+
+      <style>{PCB_CSS}</style>
+    </div>
+  );
+}
+
+// ── CSS ───────────────────────────────────────────────────────────────────────
+const PCB_CSS = `
+.pcb-root { max-width: 1100px; margin: 0 auto; padding: 32px 24px 60px; font-family: var(--font-body, 'DM Sans', sans-serif); }
+.pcb-loading, .pcb-error { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 300px; gap: 16px; color: #666; }
+.pcb-spinner { width: 32px; height: 32px; border: 3px solid #e0dbd4; border-top-color: #b8843a; border-radius: 50%; animation: pcb-spin .8s linear infinite; }
+@keyframes pcb-spin { to { transform: rotate(360deg); } }
+
+.pcb-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 24px; gap: 20px; flex-wrap: wrap; }
+.pcb-header-label { font-size: 10px; font-weight: 700; letter-spacing: .12em; color: #b8843a; text-transform: uppercase; margin-bottom: 6px; }
+.pcb-back-btn { background: none; border: 1px solid #e0dbd4; border-radius: 8px; padding: 6px 14px; font-size: 13px; color: #0d1e35; cursor: pointer; margin-bottom: 12px; }
+.pcb-back-btn:hover { background: #f5f1eb; }
+.pcb-patient-name { font-size: 28px; font-weight: 700; color: #0d1e35; line-height: 1.2; }
+.pcb-patient-meta { font-size: 14px; color: #888; margin-top: 4px; }
+.pcb-risk-badge { border: 2px solid; border-radius: 16px; padding: 16px 24px; text-align: center; min-width: 130px; }
+.pcb-risk-score { font-size: 36px; font-weight: 800; line-height: 1; }
+.pcb-risk-score span { font-size: 14px; font-weight: 400; }
+.pcb-risk-label { font-size: 11px; font-weight: 700; letter-spacing: .08em; margin-top: 4px; }
+
+.pcb-acute-banner { display: flex; align-items: flex-start; gap: 14px; background: #fff0ee; border: 2px solid #e74c3c; border-radius: 12px; padding: 16px 20px; margin-bottom: 24px; }
+.pcb-acute-icon { font-size: 24px; flex-shrink: 0; }
+.pcb-acute-title { font-size: 15px; font-weight: 700; color: #c0392b; margin-bottom: 4px; }
+.pcb-acute-body { font-size: 13px; color: #0d1e35; line-height: 1.5; }
+
+.pcb-grid { display: grid; grid-template-columns: 1fr 380px; gap: 20px; align-items: start; }
+@media (max-width: 900px) { .pcb-grid { grid-template-columns: 1fr; } }
+
+.pcb-card { background: #fff; border: 1px solid #e8e3db; border-radius: 14px; padding: 20px 22px; margin-bottom: 20px; box-shadow: 0 1px 4px rgba(0,0,0,.05); }
+.pcb-card-title { font-size: 11px; font-weight: 700; letter-spacing: .09em; text-transform: uppercase; color: #b8843a; margin-bottom: 16px; display: flex; align-items: center; gap: 8px; }
+.pcb-layer-badge { background: #e8f4fd; color: #1a6fa8; font-size: 9px; padding: 2px 7px; border-radius: 99px; font-weight: 700; letter-spacing: .05em; }
+
+.pcb-triage-row { display: flex; gap: 0; border: 1px solid #f0ece4; border-radius: 10px; overflow: hidden; margin-bottom: 16px; }
+.pcb-triage-cell { flex: 1; padding: 12px 14px; border-right: 1px solid #f0ece4; }
+.pcb-triage-cell:last-child { border-right: none; }
+.pcb-triage-cell-label { font-size: 10px; color: #aaa; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; margin-bottom: 4px; }
+.pcb-triage-cell-value { font-size: 14px; font-weight: 600; color: #0d1e35; }
+.pcb-trajectory-delta { font-size: 11px; font-weight: 400; color: #aaa; }
+
+.pcb-view-report-btn { background: #0d1e35; color: #fff; border: none; border-radius: 8px; padding: 9px 18px; font-size: 13px; font-weight: 600; cursor: pointer; width: 100%; }
+.pcb-view-report-btn:hover { background: #1a2f4a; }
+
+.pcb-pending-count { background: #c0392b; color: #fff; border-radius: 99px; font-size: 10px; padding: 2px 7px; font-weight: 700; }
+.pcb-all-done { color: #2d7a4f; font-size: 14px; font-weight: 500; padding: 8px 0; }
+.pcb-action-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+.pcb-action-item { border-radius: 10px; padding: 12px 14px; border: 1px solid; }
+.pcb-action-p1 { border-color: #f5c6c0; background: #fff8f7; }
+.pcb-action-p2 { border-color: #f0dfc0; background: #fffaf2; }
+.pcb-action-p3 { border-color: #c8e6d8; background: #f4fbf6; }
+.pcb-action-header { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+.pcb-priority-badge { font-size: 10px; font-weight: 700; padding: 2px 7px; border-radius: 4px; }
+.pcb-priority-p1 { background: #c0392b; color: #fff; }
+.pcb-priority-p2 { background: #b8843a; color: #fff; }
+.pcb-priority-p3 { background: #2d7a4f; color: #fff; }
+.pcb-action-category { font-size: 10px; color: #888; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; }
+.pcb-action-window { font-size: 10px; color: #aaa; margin-left: auto; }
+.pcb-action-title { font-size: 14px; font-weight: 600; color: #0d1e35; margin-bottom: 4px; }
+.pcb-action-body { font-size: 12px; color: #666; line-height: 1.5; }
+
+.pcb-appt-date { font-size: 16px; font-weight: 600; color: #0d1e35; margin-bottom: 2px; }
+.pcb-appt-time { font-size: 22px; font-weight: 700; color: #b8843a; margin-bottom: 6px; }
+.pcb-appt-doctor { font-size: 13px; color: #555; margin-bottom: 2px; }
+.pcb-appt-type { font-size: 11px; color: #aaa; text-transform: uppercase; letter-spacing: .06em; }
+.pcb-no-appt, .pcb-no-lifestyle { font-size: 13px; color: #aaa; line-height: 1.5; }
+
+.pcb-lifestyle-text { font-size: 14px; color: #0d1e35; line-height: 1.6; margin: 0 0 14px; }
+
+.pcb-no-triage { text-align: center; padding: 40px 20px; }
+.pcb-no-triage-icon { font-size: 40px; margin-bottom: 12px; }
+.pcb-no-triage-title { font-size: 18px; font-weight: 600; color: #0d1e35; margin-bottom: 8px; }
+.pcb-no-triage-body { font-size: 13px; color: #888; line-height: 1.5; max-width: 360px; margin: 0 auto; }
+`;

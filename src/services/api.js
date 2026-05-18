@@ -129,6 +129,16 @@ export const recordAPI = {
     api.delete(`/patients/${patientId}/records/${recordId}`),
 };
 
+// ─── Pre-Call Briefing ─────────────────────────────────────────────────────
+// GET /api/patients/{patientId}/pre-call-briefing
+// Returns aggregated navigator briefing: triage summary, pending actions,
+// lifestyle snippet, next appointment, trajectory direction.
+export const preCallBriefingAPI = {
+  get: (patientId) =>
+    api.get(`/patients/${patientId}/pre-call-briefing`),
+};
+
+
 // ─── Stats ────────────────────────────────────────────────────────────────
 // GET /api/stats/dashboard
 // GET /api/stats/appointments?date=YYYY-MM-DD
