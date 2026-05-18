@@ -46,7 +46,7 @@ export default function AppointmentsPage() {
       </div>
 
       <div className="table-wrap fade-in-up delay-2">
-        <table>
+        <table className="appointments-table">
           <thead>
             <tr>
               <th>Date & Time</th><th>Patient</th><th>Doctor</th><th>Type</th><th>Mode</th><th>Status</th><th>Actions</th>
