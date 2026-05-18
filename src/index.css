@@ -1582,3 +1582,12 @@ tbody tr:hover td { background: var(--bg-hover); }
 @media (min-width: 769px) {
   .topbar-avatar-desktop { display: none; }
 }
+
+/* ─── Pre-Call Briefing — hide "View Full Report" buttons on mobile ──────── */
+/* Full report requires the desktop TriageReportModal; enable once modal is   */
+/* made mobile-friendly (Sprint 6 TODO).                                      */
+@media (max-width: 768px) {
+  .pcb-view-report-btn {
+    display: none !important;
+  }
+}

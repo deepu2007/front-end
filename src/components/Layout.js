@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState, useCallback } from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 
@@ -28,19 +28,15 @@ function PreviuLogo({ size = 32 }) {
           <stop offset="100%" stopColor="#156b30"/>
         </linearGradient>
       </defs>
-      {/* Vertical stem of P */}
       <path d="M20 10 L20 90 L38 90 L38 62 Q55 68 65 58 Q82 48 82 35 Q82 15 62 10 Z" fill="url(#pg2)"/>
-      {/* Rounded top-right of P (lighter) */}
       <path d="M38 10 Q80 10 80 35 Q80 55 50 60 L38 58 Z" fill="url(#pg1)" opacity="0.9"/>
-      {/* Play triangle cutout (white) */}
       <path d="M44 28 L62 38 L44 48 Z" fill="white"/>
-      {/* Dark fold shadow on stem */}
       <path d="M20 10 L38 10 L38 90 L20 90 Z" fill="#156b30" opacity="0.3"/>
     </svg>
   );
 }
 
-export function Topbar({ breadcrumbs = [] }) {
+export function Topbar({ breadcrumbs = [], onMenuToggle }) {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
 
@@ -50,6 +46,15 @@ export function Topbar({ breadcrumbs = [] }) {
 
   return (
     <header className="topbar">
+      <button
+        className="hamburger-btn"
+        onClick={onMenuToggle}
+        aria-label="Toggle navigation menu"
+        type="button"
+      >
+        ☰
+      </button>
+
       <div className="topbar-logo">
         <PreviuLogo size={36} />
         <div>
@@ -89,13 +94,13 @@ export function Topbar({ breadcrumbs = [] }) {
   );
 }
 
-export function Sidebar() {
+export function Sidebar({ isOpen, onClose }) {
   const { user } = useAuth();
   const isAdmin = user?.role === 'ADMIN';
   let lastSection = null;
 
   return (
-    <aside className="sidebar">
+    <aside className={`sidebar${isOpen ? ' open' : ''}`}>
       {NAV.filter(item => !item.adminOnly || isAdmin).map((item) => {
         const showSection = item.section && item.section !== lastSection;
         if (item.section) lastSection = item.section;
@@ -108,6 +113,7 @@ export function Sidebar() {
             <NavLink
               to={item.to}
               className={({ isActive }) => `nav-item${isActive ? ' active' : ''}`}
+              onClick={onClose}
             >
               <span className="nav-icon">{item.icon}</span>
               {item.label}
@@ -120,10 +126,17 @@ export function Sidebar() {
 }
 
 export function AppShell({ children, breadcrumbs }) {
+  const [menuOpen, setMenuOpen] = useState(false);
+  const toggleMenu = useCallback(() => setMenuOpen(prev => !prev), []);
+  const closeMenu  = useCallback(() => setMenuOpen(false), []);
+
   return (
     <div className="app-shell">
-      <Topbar breadcrumbs={breadcrumbs} />
-      <Sidebar />
+      <Topbar breadcrumbs={breadcrumbs} onMenuToggle={toggleMenu} />
+      <Sidebar isOpen={menuOpen} onClose={closeMenu} />
+      {menuOpen && (
+        <div className="sidebar-overlay" onClick={closeMenu} aria-hidden="true" />
+      )}
       <main className="main-content">
         {children}
       </main>
