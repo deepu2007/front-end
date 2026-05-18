@@ -150,7 +150,7 @@ export default function PreCallBriefingPage() {
               <button
                 type="button"
                 className="pcb-view-report-btn"
-                onClick={() => navigate(`/patients/${patientId}`, { state: { openReport: briefing.latestTriageId } })}
+                onClick={() => navigate(`/patients/${patientId}?tab=Health+Records`)}
               >
                 View Full Report →
               </button>
@@ -231,7 +231,7 @@ export default function PreCallBriefingPage() {
                   <button
                     type="button"
                     className="pcb-view-report-btn"
-                    onClick={() => navigate(`/patients/${patientId}`, { state: { openTab: 'lifestyle' } })}
+                    onClick={() => navigate(`/patients/${patientId}?tab=Health+Records`)}
                   >
                     Read full recommendation →
                   </button>
