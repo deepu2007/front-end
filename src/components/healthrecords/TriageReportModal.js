@@ -308,6 +308,43 @@ const REPORT_CSS = `
   .rpt-ai, .rpt-acute { -webkit-print-color-adjust:exact; print-color-adjust:exact; }
   @page { margin:1.5cm 2cm; }
 }
+/* ── Lifestyle Tab (Tab 07) ── */
+.rpt-ls-root { padding: 0 0 40px; }
+.rpt-ls-badge-row { display: flex; gap: 8px; margin-bottom: 20px; flex-wrap: wrap; }
+.rpt-ls-badge {
+  font-size: 10px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase;
+  padding: 4px 10px; border-radius: 99px;
+}
+.rpt-ls-badge--layer3 { background: #e8f4fd; color: #1a6fa8; }
+.rpt-ls-badge--v57 { background: #f0f7ee; color: #2d7a4f; }
+.rpt-ls-card {
+  background: #fff; border: 1px solid var(--rpt-line);
+  border-radius: 14px; padding: 24px 28px;
+  box-shadow: 0 2px 8px rgba(0,0,0,.05); margin-bottom: 18px;
+}
+.rpt-ls-para {
+  font-family: var(--rpt-ff-body, Georgia, serif);
+  font-size: 15px; line-height: 1.7; color: var(--rpt-navy);
+  margin: 0 0 16px;
+}
+.rpt-ls-para:last-child { margin-bottom: 0; }
+.rpt-ls-disclaimer {
+  background: var(--rpt-surface-2); border: 1px solid var(--rpt-line);
+  border-radius: 10px; padding: 12px 16px;
+  font-size: 12px; color: var(--rpt-ink-3); line-height: 1.55;
+}
+.rpt-ls-empty { text-align: center; padding: 60px 24px; }
+.rpt-ls-empty-icon { font-size: 48px; margin-bottom: 16px; }
+.rpt-ls-empty-title {
+  font-family: var(--rpt-ff); font-size: 18px; font-weight: 600;
+  color: var(--rpt-navy); margin-bottom: 12px;
+}
+.rpt-ls-empty-body {
+  font-size: 14px; color: var(--rpt-ink-3); line-height: 1.6;
+  max-width: 420px; margin: 0 auto 12px;
+}
+.rpt-ls-empty-note { font-size: 12px; color: var(--rpt-ink-4); margin-top: 8px; }
+
 `;
 
 let _cssInjected = false;
@@ -2158,6 +2195,78 @@ ${[
 
 // ── Main Modal ────────────────────────────────────────────────────────────────
 
+// ── Tab 07 — Lifestyle Recommendation ────────────────────────────────────────
+// Displays the Layer 3 lifestyle recommendation generated async by
+// LifestyleRecommendationService.java after each triage save.
+//
+// States:
+//   1. Loading    — triage was just saved, async generation in progress
+//   2. Available  — lifestyleRecommendation is populated
+//   3. Unavailable — older record before Layer 3 was built (pre-Sprint 2)
+
+function LifestyleTab({ triage }) {
+  const hasRecommendation = triage?.lifestyleRecommendation && triage.lifestyleRecommendation.trim().length > 0;
+  const generatedAt = triage?.lifestyleGeneratedAt;
+
+  if (!hasRecommendation) {
+    return (
+      <div className="rpt-ls-empty">
+        <div className="rpt-ls-empty-icon">🌱</div>
+        <div className="rpt-ls-empty-title">Lifestyle Recommendation Generating…</div>
+        <div className="rpt-ls-empty-body">
+          The personalised lifestyle plan is being prepared by the AI engine.
+          This typically takes 10–30 seconds after a new triage is saved.
+          Reopen this report in a moment to see the recommendations.
+        </div>
+        <div className="rpt-ls-empty-note">
+          For older records, rerun triage to generate a lifestyle recommendation.
+        </div>
+      </div>
+    );
+  }
+
+  // Split into paragraphs for readable rendering
+  const paragraphs = triage.lifestyleRecommendation
+    .split(/\n\n+/)
+    .map(p => p.trim())
+    .filter(Boolean);
+
+  return (
+    <div className="rpt-ls-root">
+      <div className="rpt-sh" style={{ marginTop:0, marginBottom:18 }}>
+        <div className="rpt-st">
+          Lifestyle Recommendation
+          <span className="a"> · Personalised</span>
+        </div>
+        {generatedAt && (
+          <div className="rpt-ss">
+            Generated {new Date(generatedAt).toLocaleDateString('en-IN', {
+              day: 'numeric', month: 'short', year: 'numeric',
+            })}
+          </div>
+        )}
+      </div>
+
+      <div className="rpt-ls-badge-row">
+        <span className="rpt-ls-badge rpt-ls-badge--layer3">Layer 3 · AI Lifestyle Engine</span>
+        <span className="rpt-ls-badge rpt-ls-badge--v57">v5.7 Protocol</span>
+      </div>
+
+      <div className="rpt-ls-card">
+        {paragraphs.map((para, i) => (
+          <p key={i} className="rpt-ls-para">{para}</p>
+        ))}
+      </div>
+
+      <div className="rpt-ls-disclaimer">
+        <strong>Navigator note:</strong> This recommendation is AI-generated based on blood marker
+        results and the v5.7 Intervention Prioritization protocol. Share with the patient during
+        the navigator call. Clinical escalation decisions remain with the supervising physician.
+      </div>
+    </div>
+  );
+}
+
 export default function TriageReportModal({ triageResult, healthRecord, patient, triageHistory = [], onClose }) {
   const [tab, setTab] = useState('overview');
   // Read navigatorId here at modal level — always mounted, always inside AuthProvider context.
@@ -2235,6 +2344,7 @@ export default function TriageReportModal({ triageResult, healthRecord, patient,
     { id:'trajectory',  n:'04', label:'Trajectory' },
     { id:'convergence', n:'05', label:'Convergence' },
     { id:'actions',     n:'06', label:'Action Plan' },
+    { id:'lifestyle',   n:'07', label:'Lifestyle' },
   ];
 
   const modal = (
@@ -2326,6 +2436,7 @@ export default function TriageReportModal({ triageResult, healthRecord, patient,
             {tab === 'trajectory'  && <TrajectoryTab  triage={triageResult} markers={markers} history={triageHistory} healthRecord={healthRecord} />}
             {tab === 'convergence' && <ConvergenceTab triage={triageResult} markers={markers} />}
             {tab === 'actions'     && <ActionPlanTab  triage={triageResult} missing={allMissing} patientId={patient?.id} recordId={healthRecord?.id} navigatorId={navigatorId} />}
+            {tab === 'lifestyle'   && <LifestyleTab   triage={triageResult} />}
           </div>
 
           {/* Footer */}
