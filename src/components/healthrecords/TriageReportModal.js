@@ -17,6 +17,7 @@ import {
   serializeActionPlan,
 } from '../../utils/triageUtils';
 import { buildWhatsAppDraft, openWhatsAppDraft } from '../../utils/whatsappUtils';
+import { watiAPI } from '../../services/api';
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -1908,6 +1909,8 @@ function ActionPlanTab({ triage, missing, patientId, recordId, navigatorId, pati
   // WhatsApp draft state
   const [showWaDraft, setShowWaDraft] = useState(false);
   const [waDraft, setWaDraft]         = useState('');
+  const [waSending, setWaSending]     = useState(false);
+  const [waSent, setWaSent]           = useState(false);
 
   const handleOpenWaDraft = useCallback(() => {
     const draft = buildWhatsAppDraft(patient, triage, actions, drawDate);
@@ -1915,8 +1918,25 @@ function ActionPlanTab({ triage, missing, patientId, recordId, navigatorId, pati
     setShowWaDraft(true);
   }, [patient, triage, actions, drawDate]);
 
-  const handleSendWhatsApp = useCallback(() => {
-    openWhatsAppDraft(patient?.phone || patient?.mobile || null, waDraft);
+  const handleSendWhatsApp = useCallback(async () => {
+    setWaSending(true);
+    const phone = patient?.phone || patient?.mobile || null;
+
+    // 1. Send via WATI backend (session message — delivers in WhatsApp)
+    if (phone) {
+      try {
+        await watiAPI.sendActionPlan(phone, patient?.firstName || 'Patient', waDraft);
+        setWaSent(true);
+        setTimeout(() => setWaSent(false), 3000);
+      } catch (err) {
+        // WATI send failed — still open WhatsApp Web as fallback
+        console.warn('[WhatsApp] WATI send failed, falling back to wa.me:', err?.response?.data || err.message);
+      }
+    }
+
+    // 2. Always open WhatsApp Web so navigator can confirm delivery
+    openWhatsAppDraft(phone, waDraft);
+    setWaSending(false);
   }, [patient, waDraft]);
 
   return (
@@ -1957,8 +1977,9 @@ function ActionPlanTab({ triage, missing, patientId, recordId, navigatorId, pati
               <button type="button" className="rpt-wa-cancel-btn" onClick={() => setShowWaDraft(false)}>
                 Cancel
               </button>
-              <button type="button" className="rpt-wa-send-btn" onClick={handleSendWhatsApp}>
-                Open in WhatsApp →
+              <button type="button" className="rpt-wa-send-btn"
+                onClick={handleSendWhatsApp} disabled={waSending}>
+                {waSending ? 'Sending…' : waSent ? '✓ Sent!' : 'Open in WhatsApp →'}
               </button>
             </div>
           </div>
@@ -2316,9 +2337,42 @@ ${[
 //   2. Available  — lifestyleRecommendation is populated
 //   3. Unavailable — older record before Layer 3 was built (pre-Sprint 2)
 
-function LifestyleTab({ triage }) {
-  const hasRecommendation = triage?.lifestyleRecommendation && triage.lifestyleRecommendation.trim().length > 0;
-  const generatedAt = triage?.lifestyleGeneratedAt;
+function LifestyleTab({ triage, patientId, recordId }) {
+  const [liveRec, setLiveRec]     = useState(triage?.lifestyleRecommendation || null);
+  const [liveGenAt, setLiveGenAt] = useState(triage?.lifestyleGeneratedAt || null);
+  const pollRef                   = useRef(null);
+  const attemptsRef               = useRef(0);
+  const MAX_ATTEMPTS              = 12; // 12 × 10s = 2 minutes max polling
+
+  // Auto-poll every 10s when lifestyle is null — it generates ~65s after triage save
+  useEffect(() => {
+    if (liveRec) return; // already have it — no polling needed
+    if (!patientId || !recordId) return;
+
+    pollRef.current = setInterval(async () => {
+      attemptsRef.current += 1;
+      if (attemptsRef.current > MAX_ATTEMPTS) {
+        clearInterval(pollRef.current);
+        return;
+      }
+      try {
+        const res = await healthRecordAPI.getTriageResult(patientId, recordId);
+        const rec = res?.data?.lifestyleRecommendation;
+        if (rec && rec.trim().length > 0) {
+          setLiveRec(rec);
+          setLiveGenAt(res?.data?.lifestyleGeneratedAt || null);
+          clearInterval(pollRef.current);
+        }
+      } catch {
+        // Non-blocking — keep polling
+      }
+    }, 10_000); // poll every 10 seconds
+
+    return () => clearInterval(pollRef.current);
+  }, [patientId, recordId, liveRec]);
+
+  const hasRecommendation = liveRec && liveRec.trim().length > 0;
+  const generatedAt = liveGenAt;
 
   if (!hasRecommendation) {
     return (
@@ -2327,18 +2381,18 @@ function LifestyleTab({ triage }) {
         <div className="rpt-ls-empty-title">Lifestyle Recommendation Generating…</div>
         <div className="rpt-ls-empty-body">
           The personalised lifestyle plan is being prepared by the AI engine.
-          This typically takes 10–30 seconds after a new triage is saved.
-          Reopen this report in a moment to see the recommendations.
+          This typically takes 90 seconds after a new triage is saved.
+          This tab will update automatically — no need to reopen the report.
         </div>
         <div className="rpt-ls-empty-note">
-          For older records, rerun triage to generate a lifestyle recommendation.
+          {attemptsRef.current > 0 && `Checking for update… (attempt ${attemptsRef.current}/${MAX_ATTEMPTS})`}
         </div>
       </div>
     );
   }
 
   // Split into paragraphs for readable rendering
-  const paragraphs = triage.lifestyleRecommendation
+  const paragraphs = liveRec
     .split(/\n\n+/)
     .map(p => p.trim())
     .filter(Boolean);
@@ -2548,7 +2602,7 @@ export default function TriageReportModal({ triageResult, healthRecord, patient,
             {tab === 'trajectory'  && <TrajectoryTab  triage={triageResult} markers={markers} history={triageHistory} healthRecord={healthRecord} />}
             {tab === 'convergence' && <ConvergenceTab triage={triageResult} markers={markers} />}
             {tab === 'actions'     && <ActionPlanTab  triage={triageResult} missing={allMissing} patientId={patient?.id} recordId={healthRecord?.id} navigatorId={navigatorId} patient={patient} drawDate={healthRecord?.drawDate} />}
-            {tab === 'lifestyle'   && <LifestyleTab   triage={triageResult} />}
+            {tab === 'lifestyle'   && <LifestyleTab   triage={triageResult} patientId={patient?.id} recordId={healthRecord?.id} />}
           </div>
 
           {/* Footer */}
