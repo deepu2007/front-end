@@ -1591,3 +1591,338 @@ tbody tr:hover td { background: var(--bg-hover); }
     display: none !important;
   }
 }
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   SPRINT 5 — COMPREHENSIVE MOBILE FIXES
+   All issues found in full code audit. Desktop layout untouched.
+   Breakpoint: 768px (existing standard)
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+/* ─── 1. Dashboard — greeting banner padding ────────────────────────────── */
+@media (max-width: 768px) {
+  /* Greeting banner has padding: 28px 32px inline — shrink on mobile */
+  .fade-in-up[style*="padding: '28px 32px'"],
+  .fade-in-up[style*="padding:\"28px 32px\""] {
+    padding: 20px 18px !important;
+  }
+
+  /* Section labels above stats rows */
+  div[style*="fontSize: 11"][style*="letterSpacing: 1"] {
+    font-size: 10px !important;
+  }
+}
+
+/* ─── 2. Dashboard — 2-col tables grid → single column ─────────────────── */
+@media (max-width: 768px) {
+  div[style*="gridTemplateColumns: '1fr 1fr'"][style*="gap: 22"] {
+    grid-template-columns: 1fr !important;
+  }
+}
+
+/* ─── 3. Patient Detail — Overview 3-col card grid ─────────────────────── */
+/* Inline style: gridTemplateColumns: '1fr 1fr 1fr' — CSS attr selector    */
+@media (max-width: 768px) {
+  div[style*="gridTemplateColumns"][style*="1fr 1fr 1fr"] {
+    grid-template-columns: 1fr !important;
+  }
+
+  /* Upcoming appointments card: gridColumn: '1/3' → reset */
+  div[style*="gridColumn: '1/3'"],
+  div[style*="grid-column: 1/3"] {
+    grid-column: auto !important;
+  }
+}
+
+/* ─── 4. Patient Detail — Appointments tab: 4-col stat cards ───────────── */
+@media (max-width: 768px) {
+  div[style*="gridTemplateColumns: 'repeat(4, 1fr)'"],
+  div[style*="grid-template-columns: repeat(4, 1fr)"] {
+    grid-template-columns: 1fr 1fr !important;
+  }
+}
+
+/* ─── 5. Patient Detail — hero: name too large, meta wraps badly ─────────── */
+@media (max-width: 768px) {
+  .patient-name-lg  { font-size: 18px; }
+  .patient-meta-lg  { font-size: 12px; line-height: 1.5; }
+  .patient-avatar-lg { width: 52px; height: 52px; font-size: 20px; }
+
+  /* Hero actions: min button width so 3 btns don't become tiny slivers */
+  .patient-hero-actions .btn {
+    flex: 1 1 auto;
+    min-width: 90px;
+    font-size: 12px;
+    padding: 7px 10px;
+    white-space: nowrap;
+  }
+}
+
+/* ─── 6. Stats row — 4-col → 2-col on mobile ───────────────────────────── */
+@media (max-width: 768px) {
+  .stats-row {
+    grid-template-columns: 1fr 1fr !important;
+    gap: 10px;
+  }
+
+  .stat-value { font-size: 24px; }
+}
+
+/* ─── 7. TriageReportModal — full mobile experience ────────────────────── */
+@media (max-width: 768px) {
+  /* Shell fills full screen */
+  .rpt-overlay {
+    padding: 0 !important;
+    align-items: flex-end !important;
+  }
+
+  .rpt-shell {
+    max-width: 100vw !important;
+    width: 100vw !important;
+    height: 95vh !important;
+    border-radius: 20px 20px 0 0 !important;
+  }
+
+  /* Chrome: hide meta labels, keep close button */
+  .rpt-chrome-meta { display: none !important; }
+
+  .rpt-chrome {
+    padding: 12px 16px !important;
+  }
+
+  /* Patient header: stack vertically */
+  .rpt-ph {
+    grid-template-columns: 1fr !important;
+    gap: 14px !important;
+    padding: 14px 16px !important;
+  }
+
+  .rpt-ph-right {
+    flex-wrap: wrap !important;
+    gap: 12px !important;
+    padding-left: 0 !important;
+  }
+
+  .rpt-sum-stats {
+    border-left: none !important;
+    padding-left: 0 !important;
+    gap: 12px !important;
+    border-top: 1px solid var(--rpt-line, #e8e3db);
+    padding-top: 12px !important;
+    flex-wrap: wrap !important;
+  }
+
+  /* Scrollable tabs row */
+  .rpt-tabs {
+    overflow-x: auto !important;
+    -webkit-overflow-scrolling: touch !important;
+    scrollbar-width: none !important;
+    flex-wrap: nowrap !important;
+    gap: 0 !important;
+  }
+
+  .rpt-tabs::-webkit-scrollbar { display: none; }
+
+  .rpt-tab {
+    flex-shrink: 0 !important;
+    padding: 10px 12px 12px !important;
+    font-size: 10px !important;
+  }
+
+  /* Content padding */
+  .rpt-content {
+    padding: 16px 14px 40px !important;
+  }
+
+  /* Biomarker grid: 4-col → 2-col */
+  .rpt-bm-grid {
+    grid-template-columns: repeat(2, 1fr) !important;
+  }
+
+  /* Risk grid already has 720px breakpoint → enforce at 768 too */
+  .rpt-risk-grid {
+    grid-template-columns: 1fr !important;
+  }
+
+  /* Marker row: 4-col → 2-col + wrap */
+  .rpt-mr {
+    grid-template-columns: 1fr 1fr !important;
+    gap: 8px !important;
+  }
+
+  /* Acute alert: stack icon + text */
+  .rpt-acute {
+    grid-template-columns: 1fr !important;
+    gap: 8px !important;
+  }
+
+  /* Action plan tab: 4-col convergence → 2-col */
+  div[style*="gridTemplateColumns:'repeat(4,1fr)'"],
+  div[style*="gridTemplateColumns: 'repeat(4,1fr)'"] {
+    grid-template-columns: 1fr 1fr !important;
+  }
+
+  /* Inline 3-col grids inside modal content → single col */
+  .rpt-content div[style*="gridTemplateColumns:'1fr 1fr 1fr'"],
+  .rpt-content div[style*="gridTemplateColumns: '1fr 1fr 1fr'"] {
+    grid-template-columns: 1fr !important;
+  }
+
+  /* Ring score: reduce size */
+  .rpt-ring-score { font-size: 28px !important; }
+
+  /* Convergence flow: 4 → 2 columns */
+  .rpt-conv-grid {
+    grid-template-columns: 1fr 1fr !important;
+  }
+}
+
+/* ─── 8. Appointments table — hide low-priority columns ────────────────── */
+/* Current rule hides col 4+5 but Appointments has 7 cols:                  */
+/* Date | Patient | Doctor | Type | Mode | Status | Actions                 */
+/* Keep: Date, Patient, Status, Actions. Hide: Doctor, Type, Mode           */
+@media (max-width: 768px) {
+  /* Override the generic table hide that was incorrectly shared */
+  /* Target appointments page specifically via page-level wrapper */
+  .appointments-table tbody td:nth-child(3),
+  .appointments-table tbody td:nth-child(4),
+  .appointments-table tbody td:nth-child(5) {
+    display: none;
+  }
+
+  .appointments-table thead th:nth-child(3),
+  .appointments-table thead th:nth-child(4),
+  .appointments-table thead th:nth-child(5) {
+    display: none;
+  }
+}
+
+/* ─── 9. Patient list table — thead to match hidden tbody cols ──────────── */
+@media (max-width: 768px) {
+  /* The existing rule hides tbody td:nth-child(2,3,5,6) but NOT thead th  */
+  .table-wrap thead th:nth-child(2),
+  .table-wrap thead th:nth-child(3),
+  .table-wrap thead th:nth-child(5),
+  .table-wrap thead th:nth-child(6) {
+    display: none;
+  }
+}
+
+/* ─── 10. Address cards — 2-col grid → 1-col ───────────────────────────── */
+@media (max-width: 768px) {
+  div[style*="gridTemplateColumns: '1fr 1fr'"][style*="gap: 18"] {
+    grid-template-columns: 1fr !important;
+  }
+}
+
+/* ─── 11. Profile page — 2-col info grid → 1-col ───────────────────────── */
+@media (max-width: 768px) {
+  /* Profile info grid: gridTemplateColumns: '1fr 1fr' gap:18 */
+  div[style*="gridTemplateColumns: '1fr 1fr'"][style*="gap: 18"] {
+    grid-template-columns: 1fr !important;
+  }
+
+  /* Profile page banner: reduce font sizes */
+  div[style*="fontSize: 24"][style*="fontFamily"][style*="font-display"] {
+    font-size: 20px !important;
+  }
+}
+
+/* ─── 12. Users page — stats row inline override + table improvements ───── */
+@media (max-width: 768px) {
+  .stats-row[style*="gridTemplateColumns: 'repeat(4,1fr)'"],
+  .stats-row[style*="grid-template-columns: repeat(4,1fr)"] {
+    grid-template-columns: 1fr 1fr !important;
+  }
+}
+
+/* ─── 13. Inline-style flex rows that need to stack on mobile ────────────── */
+@media (max-width: 768px) {
+  /* Appointment stats 4-col inside PatientDetailPage */
+  div[style*="gridTemplateColumns: 'repeat(4, 1fr)'"][style*="gap: 14"] {
+    grid-template-columns: 1fr 1fr !important;
+  }
+}
+
+/* ─── 14. HealthRecordsTab — upload modal fits small screens ────────────── */
+/* The modal uses inline maxWidth: 500 — already responsive. But ensure    */
+/* it doesn't get clipped on very small phones (360px wide).               */
+@media (max-width: 420px) {
+  /* Inner upload card: remove horizontal padding so form breathes */
+  div[style*="maxWidth: 500"][style*="borderRadius: 14"] {
+    border-radius: 0 !important;
+    max-height: 100vh !important;
+  }
+}
+
+/* ─── 15. LoginPage — ensure card never overflows ───────────────────────── */
+@media (max-width: 768px) {
+  .login-page {
+    padding: 12px;
+    min-height: 100dvh;
+  }
+
+  .login-card {
+    width: 100%;
+    max-width: 100%;
+  }
+}
+
+/* ─── 16. BookAppointmentPage / SlotPicker — slot grid ──────────────────── */
+@media (max-width: 768px) {
+  .slot-grid {
+    grid-template-columns: repeat(3, 1fr) !important;
+    gap: 6px !important;
+  }
+
+  .slot {
+    font-size: 11px !important;
+    padding: 7px 4px !important;
+  }
+}
+
+/* ─── 17. Lab Test Form — stepper scrolls horizontally ──────────────────── */
+@media (max-width: 768px) {
+  .lab-stepper {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    padding-bottom: 4px;
+  }
+
+  .lab-stepper::-webkit-scrollbar { display: none; }
+
+  .lab-stepper-item {
+    flex-shrink: 0;
+    min-width: 80px;
+  }
+}
+
+/* ─── 18. Table action cell — prevent td overflow on narrow screens ──────── */
+@media (max-width: 768px) {
+  .table-wrap td:last-child {
+    white-space: nowrap;
+  }
+
+  /* Pagination: smaller touch targets that still fit */
+  .pagination { gap: 4px; }
+  .page-btn { min-width: 32px; height: 32px; font-size: 12px; }
+}
+
+/* ─── 19. General — prevent horizontal scroll on any page ───────────────── */
+@media (max-width: 768px) {
+  .main-content {
+    overflow-x: hidden;
+  }
+
+  /* Any card or section that might bleed out */
+  .card, .form-section, .table-wrap {
+    min-width: 0;
+  }
+}
+
+/* ─── 20. Doctors page — inline form fits mobile ────────────────────────── */
+@media (max-width: 768px) {
+  #doctor-form .form-grid {
+    grid-template-columns: 1fr !important;
+  }
+}
