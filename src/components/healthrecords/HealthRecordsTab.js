@@ -509,14 +509,39 @@ export default function HealthRecordsTab({ patient, autoOpenRecordId = null }) {
   useEffect(() => { loadRecords(); }, [loadRecords]);
 
   // Auto-open report when navigating from Pre-Call Briefing with a recordId.
-  // Waits until records are loaded, finds the matching record, then calls handleShowReport.
+  // Uses a ref to ensure it fires exactly once after records load.
+  const autoOpenFiredRef = useRef(false);
   useEffect(() => {
-    if (!autoOpenRecordId || loading || records.length === 0) return;
+    if (!autoOpenRecordId) return;
+    if (autoOpenFiredRef.current) return;   // already fired — don't re-run
+    if (loading || records.length === 0) return;
+
     const record = records.find(r => r.id === autoOpenRecordId);
-    if (record && record.latestTriage) {
-      handleShowReport(record);
-    }
-  }, [autoOpenRecordId, loading, records, handleShowReport]);
+    if (!record) return;                     // record not found in list yet
+
+    autoOpenFiredRef.current = true;         // mark fired before async call
+
+    // Inline the fetch — avoids stale handleShowReport closure dependency
+    const pid = record.patientId || patientId;
+    Promise.all([
+      healthRecordAPI.getTriageResult(pid, record.id),
+      healthRecordAPI.getTriageHistory(pid).catch(() => ({ data: [] })),
+    ]).then(([triageRes, historyRes]) => {
+      setReportRecord(record);
+      setReportTriage(triageRes.data);
+      const history = (historyRes.data || [])
+        .filter(t => t.healthRecordId !== record.id)
+        .slice(0, 2);
+      setTriageHistory(history);
+    }).catch(() => {
+      // Fallback — open with summary data if full fetch fails
+      if (record.latestTriage) {
+        setReportRecord(record);
+        setReportTriage(record.latestTriage);
+        setTriageHistory([]);
+      }
+    });
+  }, [autoOpenRecordId, loading, records, patientId]);
 
   const handleUploaded = async (newRecord, file) => {
     // Add record to list immediately so user sees it right away
