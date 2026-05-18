@@ -16,6 +16,7 @@ import {
   groupByPriority,
   serializeActionPlan,
 } from '../../utils/triageUtils';
+import { buildWhatsAppDraft, openWhatsAppDraft } from '../../utils/whatsappUtils';
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -308,6 +309,63 @@ const REPORT_CSS = `
   .rpt-ai, .rpt-acute { -webkit-print-color-adjust:exact; print-color-adjust:exact; }
   @page { margin:1.5cm 2cm; }
 }
+
+/* ── WhatsApp Draft ── */
+.rpt-wa-btn {
+  display: inline-flex; align-items: center; gap: 6px;
+  background: #25d366; color: #fff;
+  border: none; border-radius: 8px;
+  padding: 5px 12px; font-size: 12px; font-weight: 600;
+  cursor: pointer; transition: background .15s; flex-shrink: 0;
+}
+.rpt-wa-btn:hover { background: #1ebe5b; }
+
+.rpt-wa-overlay {
+  position: fixed; inset: 0;
+  background: rgba(13,30,53,.55);
+  display: flex; align-items: center; justify-content: center;
+  z-index: 9999; padding: 20px;
+}
+.rpt-wa-modal {
+  background: #fff; border-radius: 16px;
+  width: 100%; max-width: 540px;
+  box-shadow: 0 24px 60px rgba(0,0,0,.25);
+  display: flex; flex-direction: column; overflow: hidden;
+}
+.rpt-wa-modal-header {
+  padding: 20px 22px 14px;
+  border-bottom: 1px solid #f0ece4;
+}
+.rpt-wa-modal-title {
+  font-size: 17px; font-weight: 700; color: #0d1e35; margin-bottom: 4px;
+}
+.rpt-wa-modal-sub {
+  font-size: 12px; color: #888; line-height: 1.4;
+}
+.rpt-wa-textarea {
+  flex: 1; padding: 16px 18px;
+  border: none; outline: none; resize: vertical;
+  font-family: 'DM Mono', 'Courier New', monospace;
+  font-size: 13px; line-height: 1.6; color: #0d1e35;
+  background: #fafaf8; min-height: 260px;
+  border-bottom: 1px solid #f0ece4;
+}
+.rpt-wa-modal-footer {
+  display: flex; justify-content: flex-end; gap: 10px;
+  padding: 14px 20px;
+}
+.rpt-wa-cancel-btn {
+  background: none; border: 1px solid #e0dbd4;
+  border-radius: 8px; padding: 8px 18px;
+  font-size: 13px; color: #666; cursor: pointer;
+}
+.rpt-wa-cancel-btn:hover { background: #f5f1eb; }
+.rpt-wa-send-btn {
+  background: #25d366; color: #fff; border: none;
+  border-radius: 8px; padding: 8px 20px;
+  font-size: 13px; font-weight: 700; cursor: pointer;
+}
+.rpt-wa-send-btn:hover { background: #1ebe5b; }
 /* ── Lifestyle Tab (Tab 07) ── */
 .rpt-ls-root { padding: 0 0 40px; }
 .rpt-ls-badge-row { display: flex; gap: 8px; margin-bottom: 20px; flex-wrap: wrap; }
@@ -1804,7 +1862,7 @@ function ConvergenceTab({ triage, markers }) {
 // Backward compat: if triageResult.actionPlanJson is null (pre-V6 record),
 // falls back to building the plan live from triage fields — same as the old behaviour.
 
-function ActionPlanTab({ triage, missing, patientId, recordId, navigatorId }) {
+function ActionPlanTab({ triage, missing, patientId, recordId, navigatorId, patient, drawDate }) {
   const saveTimerRef = useRef(null);
 
   // Resolve action plan items — prefer stored (post-V6), fall back to live build
@@ -1847,12 +1905,66 @@ function ActionPlanTab({ triage, missing, patientId, recordId, navigatorId }) {
 
   const checkedCount = Object.values(done).filter(v => v?.checked).length;
 
+  // WhatsApp draft state
+  const [showWaDraft, setShowWaDraft] = useState(false);
+  const [waDraft, setWaDraft]         = useState('');
+
+  const handleOpenWaDraft = useCallback(() => {
+    const draft = buildWhatsAppDraft(patient, triage, actions, drawDate);
+    setWaDraft(draft);
+    setShowWaDraft(true);
+  }, [patient, triage, actions, drawDate]);
+
+  const handleSendWhatsApp = useCallback(() => {
+    openWhatsAppDraft(patient?.phone || patient?.mobile || null, waDraft);
+  }, [patient, waDraft]);
+
   return (
     <div>
       <div className="rpt-sh" style={{ marginTop:0, marginBottom:14 }}>
         <div className="rpt-st">Action Plan <span className="a">· {actions.length} steps</span></div>
-        <div className="rpt-ss">{checkedCount} of {actions.length} completed</div>
+        <div style={{ display:'flex', alignItems:'center', gap:10 }}>
+          <div className="rpt-ss">{checkedCount} of {actions.length} completed</div>
+          <button
+            type="button"
+            className="rpt-wa-btn"
+            onClick={handleOpenWaDraft}
+            title="Draft a WhatsApp message for this patient"
+          >
+            <span>💬</span> WhatsApp Draft
+          </button>
+        </div>
       </div>
+
+      {/* WhatsApp draft modal */}
+      {showWaDraft && (
+        <div className="rpt-wa-overlay" onClick={() => setShowWaDraft(false)}>
+          <div className="rpt-wa-modal" onClick={e => e.stopPropagation()}>
+            <div className="rpt-wa-modal-header">
+              <div className="rpt-wa-modal-title">💬 WhatsApp Draft</div>
+              <div className="rpt-wa-modal-sub">
+                Review and edit before sending. Opens WhatsApp — you send it.
+              </div>
+            </div>
+            <textarea
+              className="rpt-wa-textarea"
+              value={waDraft}
+              onChange={e => setWaDraft(e.target.value)}
+              rows={16}
+              spellCheck
+            />
+            <div className="rpt-wa-modal-footer">
+              <button type="button" className="rpt-wa-cancel-btn" onClick={() => setShowWaDraft(false)}>
+                Cancel
+              </button>
+              <button type="button" className="rpt-wa-send-btn" onClick={handleSendWhatsApp}>
+                Open in WhatsApp →
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {groups.map(g => (
         <div key={g.p} style={{ marginBottom:22 }}>
           <div style={{ display:'flex', alignItems:'center', gap:10, marginBottom:10 }}>
@@ -2435,7 +2547,7 @@ export default function TriageReportModal({ triageResult, healthRecord, patient,
             {tab === 'risk'        && <RiskTab        triage={triageResult} markers={markers} />}
             {tab === 'trajectory'  && <TrajectoryTab  triage={triageResult} markers={markers} history={triageHistory} healthRecord={healthRecord} />}
             {tab === 'convergence' && <ConvergenceTab triage={triageResult} markers={markers} />}
-            {tab === 'actions'     && <ActionPlanTab  triage={triageResult} missing={allMissing} patientId={patient?.id} recordId={healthRecord?.id} navigatorId={navigatorId} />}
+            {tab === 'actions'     && <ActionPlanTab  triage={triageResult} missing={allMissing} patientId={patient?.id} recordId={healthRecord?.id} navigatorId={navigatorId} patient={patient} drawDate={healthRecord?.drawDate} />}
             {tab === 'lifestyle'   && <LifestyleTab   triage={triageResult} />}
           </div>
 

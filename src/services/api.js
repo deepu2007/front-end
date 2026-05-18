@@ -1,6 +1,6 @@
 import axios from 'axios';
 
-const API_BASE = process.env.REACT_APP_API_URL || 'https://previu.up.railway.app/api';
+const API_BASE = process.env.REACT_APP_API_URL || 'https://previuagenticplatform-production.up.railway.app/api';
 
 const api = axios.create({
   baseURL: API_BASE,
@@ -138,6 +138,26 @@ export const preCallBriefingAPI = {
     api.get(`/patients/${patientId}/pre-call-briefing`),
 };
 
+// ─── WATI WhatsApp ─────────────────────────────────────────────────────────
+// All WATI calls are proxied through the Spring Boot backend.
+// The WATI API key (wati.api.token) never leaves the backend.
+//
+// POST /api/whatsapp/send-action-plan
+//   body: { toPhone, patientName, messageText }
+//   → backend calls WhatsAppTool.send() → WATI /api/v1/sendSessionMessage
+//   → returns { success: true }
+//
+// POST /api/whatsapp/send-template
+//   body: { toPhone, templateName, broadcastName, parameters }
+//   → backend calls WhatsAppTool.sendTemplate() — used for 30/90-day check-ins
+export const watiAPI = {
+  sendActionPlan: (toPhone, patientName, messageText) =>
+    api.post('/whatsapp/send-action-plan', { toPhone, patientName, messageText }),
+
+  sendTemplate: (toPhone, templateName, broadcastName, parameters) =>
+    api.post('/whatsapp/send-template', { toPhone, templateName, broadcastName, parameters }),
+};
+
 
 // ─── Stats ────────────────────────────────────────────────────────────────
 // GET /api/stats/dashboard
@@ -253,8 +273,6 @@ export const healthRecordAPI = {
   delete: (patientId, recordId) =>
     api.delete(`/patients/${patientId}/health-records/${recordId}`),
 
-   // ADD to healthRecordAPI in src/services/api.js
- 
   // GET /api/patients/{patientId}/health-records/{id}/triage/latest
   // Returns the FULL triage result (all fields including claudeRawResponse,
   // rfFeatureFlags etc.) for rendering the TriageReportModal.
@@ -277,7 +295,5 @@ export const healthRecordAPI = {
     ),
 
 };
-
-
 
 export default api;
