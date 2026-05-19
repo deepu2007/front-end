@@ -198,6 +198,26 @@ export const labTestAPI = {
     api.get(`/labtest/orders/${encodeURIComponent(orderId)}`, { params }),
 };
 
+// ─── Lab Test Orders (persisted bookings) ─────────────────────────────────
+// GET  /api/lab-test-orders — listing: testCode, partnerOrderId, patient*, plan, noOfTests, price, createdAt, status
+// POST /api/lab-test-orders
+// PUT  /api/lab-test-orders/{id}
+export const labTestOrderAPI = {
+  list: (params) =>
+    api.get('/lab-test-orders', {
+      params: {
+        patientId: params?.patientId,
+        status:    params?.status,
+        search:    params?.search,
+        page:      params?.page ?? 0,
+        size:      params?.size ?? 20,
+      },
+    }),
+  get: (id) => api.get(`/lab-test-orders/${id}`),
+  create: (data) => api.post('/lab-test-orders', data),
+  update: (id, data) => api.put(`/lab-test-orders/${id}`, data),
+};
+
 // ─── Navigators (User Management) ─────────────────────────────────────────
 // GET    /api/navigators
 // GET    /api/navigators/{id}

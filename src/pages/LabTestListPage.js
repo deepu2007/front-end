@@ -1,9 +1,17 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { AppShell } from '../components/Layout';
+import { labTestOrderAPI } from '../services/api';
 
 const BREADCRUMBS = [{ label: 'Lab Tests' }];
-const STORAGE_KEY = 'previu_lab_tests';
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+const asUuidOrNull = (v) => {
+  if (v == null || v === '') return null;
+  const s = String(v);
+  return UUID_RE.test(s) ? s : null;
+};
 
 const STATUS_COLORS = {
   ORDERED:    'badge-pending',
@@ -11,22 +19,6 @@ const STATUS_COLORS = {
   COMPLETED:  'badge-active',
   CANCELLED:  'badge-inactive',
 };
-
-export function loadLabTests() {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    return raw ? JSON.parse(raw) : [];
-  } catch {
-    return [];
-  }
-}
-
-export function saveLabTest(test) {
-  const list = loadLabTests();
-  const next = [test, ...list];
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
-  return next;
-}
 
 /** Normalize Thyrocare create-order API body (may be only `{ orderId }`). */
 export function parsePartnerCreateOrderResponse(data) {
@@ -119,45 +111,111 @@ export function buildLabTestStorageRecord({
   };
 }
 
+/** Payload for POST /api/lab-test-orders */
+export function buildLabTestOrderApiPayload(stored, { collectionAddressId = null, navigatorId = null } = {}) {
+  const parseTime = (t) => {
+    if (!t) return null;
+    const s = String(t);
+    return s.length === 5 ? `${s}:00` : s;
+  };
+  const externalPatientRef =
+    stored.partner?.createOrderRequest?.patients?.[0]?.attributes?.externalPatientId
+    || String(stored.patientId || '')
+    || null;
+
+  return {
+    patientId: asUuidOrNull(stored.patientId),
+    navigatorId: asUuidOrNull(navigatorId),
+    testCode: stored.testCode,
+    status: stored.status || 'ORDERED',
+    patientName: stored.patientName,
+    patientCode: stored.patientCode,
+    patientPhone: stored.patientPhone,
+    patientEmail: stored.patientEmail,
+    externalPatientRef: externalPatientRef || '',
+    planId: stored.planId,
+    planName: stored.plan || stored.planName,
+    noOfTests: stored.noOfTests ?? stored.testsIncluded?.length ?? null,
+    price: stored.price,
+    currency: stored.currency || 'INR',
+    fastingRequired: stored.fastingRequired,
+    appointmentDate: stored.appointmentDate || null,
+    appointmentTime: parseTime(stored.appointmentTime),
+    appointmentEndTime: parseTime(stored.appointmentEndTime),
+    appointmentTimeZone: stored.appointmentTimeZone || 'Asia/Kolkata',
+    collectionAddressId: asUuidOrNull(collectionAddressId),
+    partnerProvider: stored.partner?.provider || 'thyrocare',
+    partnerOrderId: stored.partnerOrderId || stored.partner?.orderId,
+    partnerOrderStatus: stored.partnerOrderStatus || stored.partner?.status || stored.status,
+    partnerRefOrderNo: stored.partner?.refOrderNo || stored.testCode,
+    razorpayPaymentId: stored.razorpayPaymentId || stored.payment?.paymentId,
+    razorpayOrderId: stored.razorpayOrderId || stored.payment?.orderId,
+    razorpaySignature: stored.razorpaySignature || stored.payment?.signature,
+  };
+}
+
 export default function LabTestListPage() {
   const navigate = useNavigate();
   const [tests, setTests]         = useState([]);
+  const [total, setTotal]         = useState(0);
+  const [stats, setStats]         = useState({ total: 0, ordered: 0, completed: 0, createdToday: 0 });
   const [loading, setLoading]     = useState(true);
+  const [listError, setListError] = useState('');
   const [search, setSearch]       = useState('');
   const [statusFilter, setStatus] = useState('ALL');
 
-  useEffect(() => {
-    setTests(loadLabTests());
-    setLoading(false);
-  }, []);
-
-  const filtered = tests.filter(t => {
-    if (statusFilter !== 'ALL' && t.status !== statusFilter) return false;
-    if (search) {
-      const q = search.toLowerCase();
-      return (
-        t.patientName?.toLowerCase().includes(q) ||
-        t.patientCode?.toLowerCase().includes(q) ||
-        t.plan?.toLowerCase().includes(q) ||
-        t.testCode?.toLowerCase().includes(q) ||
-        t.partnerOrderId?.toLowerCase().includes(q) ||
-        t.partner?.orderId?.toLowerCase().includes(q)
+  const fetchTests = useCallback(async () => {
+    setLoading(true);
+    setListError('');
+    try {
+      const res = await labTestOrderAPI.list({
+        status: statusFilter === 'ALL' ? undefined : statusFilter,
+        search: search.trim() || undefined,
+        page: 0,
+        size: 20,
+      });
+      const items = res.data?.items || [];
+      setTests(items);
+      setTotal(res.data?.total ?? 0);
+      const s = res.data?.stats;
+      if (s) {
+        setStats({
+          total: s.total ?? 0,
+          ordered: s.ordered ?? 0,
+          completed: s.completed ?? 0,
+          createdToday: s.createdToday ?? 0,
+        });
+      } else {
+        setStats({
+          total: items.length,
+          ordered: items.filter(t => t.status === 'ORDERED').length,
+          completed: items.filter(t => t.status === 'COMPLETED').length,
+          createdToday: items.filter(t => {
+            if (!t.createdAt) return false;
+            return new Date(t.createdAt).toDateString() === new Date().toDateString();
+          }).length,
+        });
+      }
+    } catch (err) {
+      setTests([]);
+      setTotal(0);
+      setStats({ total: 0, ordered: 0, completed: 0, createdToday: 0 });
+      setListError(
+        err.response?.data?.message
+          || err.message
+          || 'Could not load lab test orders.',
       );
+    } finally {
+      setLoading(false);
     }
-    return true;
-  });
+  }, [search, statusFilter]);
 
-  const stats = {
-    total:     tests.length,
-    ordered:   tests.filter(t => t.status === 'ORDERED').length,
-    completed: tests.filter(t => t.status === 'COMPLETED').length,
-    today:     tests.filter(t => {
-      if (!t.createdAt) return false;
-      const d = new Date(t.createdAt);
-      const now = new Date();
-      return d.toDateString() === now.toDateString();
-    }).length,
-  };
+  useEffect(() => {
+    const timer = setTimeout(() => { fetchTests(); }, search ? 300 : 0);
+    return () => clearTimeout(timer);
+  }, [fetchTests, search]);
+
+  const filtered = tests;
 
   return (
     <AppShell breadcrumbs={BREADCRUMBS}>
@@ -191,10 +249,16 @@ export default function LabTestListPage() {
         </div>
         <div className="stat-card">
           <div className="stat-label">Created Today</div>
-          <div className="stat-value" style={{ color: 'var(--brand-blue)' }}>{stats.today}</div>
+          <div className="stat-value" style={{ color: 'var(--brand-blue)' }}>{stats.createdToday}</div>
           <div className="stat-change">new orders</div>
         </div>
       </div>
+
+      {listError && (
+        <div className="alert alert-error fade-in-up delay-1" style={{ marginBottom: 16 }}>
+          ⚠️ {listError}
+        </div>
+      )}
 
       <div className="toolbar fade-in-up delay-2">
         <div className="search-input-wrap">
@@ -270,7 +334,7 @@ export default function LabTestListPage() {
                     {t.patientCode || ''}{t.patientPhone ? ` · ${t.patientPhone}` : ''}
                   </div>
                 </td>
-                <td>{t.plan || '—'}</td>
+                <td>{t.plan || t.planName || '—'}</td>
                 <td>{t.noOfTests ?? t.testsIncluded?.length ?? '—'}</td>
                 <td>
                   {t.price != null
@@ -315,7 +379,7 @@ export default function LabTestListPage() {
         </table>
         <div className="table-footer">
           <span>
-            {loading ? 'Loading…' : `Showing ${filtered.length} of ${tests.length} lab test${tests.length !== 1 ? 's' : ''}`}
+            {loading ? 'Loading…' : `Showing ${filtered.length} of ${total || tests.length} lab test${(total || tests.length) !== 1 ? 's' : ''}`}
           </span>
         </div>
       </div>
