@@ -1,8 +1,7 @@
 // src/pages/PatientLoginPage.jsx
-// Route: /login  (patients)
-// Two-step: phone entry → OTP entry
-// On success stores previu_token + previu_patient → redirects to /chat
-// Styled to match WelcomePage (same dark gradient, white card, Previu brand)
+// Route: /login
+// Two tabs: OTP (WhatsApp) and Password
+// After password login with mustChangePassword=true, shows change-password screen
 
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -10,173 +9,290 @@ import { useNavigate } from 'react-router-dom';
 const API_BASE = process.env.REACT_APP_API_URL
   || 'https://previuagenticplatform-production.up.railway.app/api';
 
-export default function PatientLoginPage() {
-  const navigate = useNavigate();
+// ── Shared styles ────────────────────────────────────────────────────────────
+const inputStyle = {
+  width: '100%', boxSizing: 'border-box',
+  border: '1.5px solid var(--border)',
+  borderRadius: 'var(--radius-md)',
+  padding: '12px 14px', fontSize: 15,
+  fontFamily: 'var(--font-body)',
+  color: 'var(--text-primary)',
+  background: 'var(--bg-subtle)',
+  outline: 'none', transition: 'border-color 0.2s',
+};
 
-  // 'phone' | 'otp'
-  const [step, setStep]         = useState('phone');
-  const [phone, setPhone]       = useState('');
-  const [otp, setOtp]           = useState('');
-  const [loading, setLoading]   = useState(false);
-  const [error, setError]       = useState('');
-  const [resendTimer, setResendTimer] = useState(0);
+const primaryBtn = (disabled) => ({
+  width: '100%', border: 'none',
+  borderRadius: 'var(--radius-md)',
+  padding: '13px 18px', fontSize: 15, fontWeight: 600,
+  color: '#fff', cursor: disabled ? 'not-allowed' : 'pointer',
+  fontFamily: 'var(--font-body)', marginTop: 8,
+  background: disabled ? '#aaa' : 'var(--brand-accent)',
+  transition: 'background 0.15s',
+});
 
-  // ── Step 1: send OTP ────────────────────────────────────────────────────
-  async function handleSendOtp(e) {
+function ErrorMsg({ msg }) {
+  if (!msg) return null;
+  return <div style={{ fontSize: 13, color: '#c0392b', marginTop: 8 }}>{msg}</div>;
+}
+
+// ── Change Password screen ───────────────────────────────────────────────────
+function ChangePasswordScreen({ phone, onDone }) {
+  const [pw, setPw]         = useState('');
+  const [confirm, setConfirm] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [error, setError]   = useState('');
+
+  async function handleSubmit(e) {
+    e.preventDefault();
+    if (pw.length < 8) { setError('Password must be at least 8 characters.'); return; }
+    if (pw !== confirm) { setError('Passwords do not match.'); return; }
+    setError(''); setLoading(true);
+    try {
+      const res = await fetch(`${API_BASE}/patient-auth/change-password`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${localStorage.getItem('previu_token')}`,
+        },
+        body: JSON.stringify({ phone, newPassword: pw }),
+      });
+      if (!res.ok) { setError('Could not update password. Please try again.'); return; }
+      onDone();
+    } catch { setError('Something went wrong.'); }
+    finally { setLoading(false); }
+  }
+
+  return (
+    <form onSubmit={handleSubmit}>
+      <div style={{ fontSize: 22, fontWeight: 700, color: 'var(--text-primary)', fontFamily: 'var(--font-display)', marginBottom: 6 }}>
+        Set your password
+      </div>
+      <div style={{ fontSize: 13, color: 'var(--text-secondary)', marginBottom: 24, lineHeight: 1.6 }}>
+        Your account was set up by a navigator. Please set a new password to continue.
+      </div>
+      <label style={{ fontSize: 13, fontWeight: 500, color: 'var(--text-secondary)', display: 'block', marginBottom: 6 }}>New password</label>
+      <input type="password" value={pw} onChange={e => setPw(e.target.value)}
+        placeholder="Min. 8 characters" style={inputStyle} required
+        onFocus={e => (e.target.style.borderColor = '#1a7a3c')}
+        onBlur={e => (e.target.style.borderColor = 'var(--border)')} />
+      <label style={{ fontSize: 13, fontWeight: 500, color: 'var(--text-secondary)', display: 'block', marginTop: 14, marginBottom: 6 }}>Confirm password</label>
+      <input type="password" value={confirm} onChange={e => setConfirm(e.target.value)}
+        placeholder="Repeat password" style={inputStyle} required
+        onFocus={e => (e.target.style.borderColor = '#1a7a3c')}
+        onBlur={e => (e.target.style.borderColor = 'var(--border)')} />
+      <ErrorMsg msg={error} />
+      <button type="submit" style={primaryBtn(loading || pw.length < 8)} disabled={loading || pw.length < 8}>
+        {loading ? 'Saving…' : 'Save password & continue →'}
+      </button>
+    </form>
+  );
+}
+
+// ── OTP tab ──────────────────────────────────────────────────────────────────
+function OtpTab({ onSuccess }) {
+  const [step, setStep]       = useState('phone'); // 'phone' | 'otp'
+  const [phone, setPhone]     = useState('');
+  const [otp, setOtp]         = useState('');
+  const [loading, setLoading] = useState(false);
+  const [error, setError]     = useState('');
+  const [resend, setResend]   = useState(0);
+
+  function startTimer() {
+    setResend(30);
+    const id = setInterval(() => setResend(t => { if (t <= 1) { clearInterval(id); return 0; } return t - 1; }), 1000);
+  }
+
+  async function sendOtp(e) {
     e.preventDefault();
     const cleaned = phone.replace(/\D/g, '');
-    if (cleaned.length < 10) {
-      setError('Please enter a valid phone number.');
-      return;
-    }
-    setError('');
-    setLoading(true);
+    if (cleaned.length < 10) { setError('Please enter a valid phone number.'); return; }
+    setError(''); setLoading(true);
     try {
       const res = await fetch(`${API_BASE}/patient-auth/send-otp`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ phone: cleaned }),
       });
       const data = await res.json();
-      if (!res.ok) {
-        setError(data.message || 'Phone number not found. Please check and try again.');
-        return;
-      }
-      setStep('otp');
-      startResendTimer();
-    } catch {
-      setError('Something went wrong. Please try again.');
-    } finally {
-      setLoading(false);
-    }
+      if (!res.ok) { setError(data.message || 'Phone number not found. Please try again.'); return; }
+      setStep('otp'); startTimer();
+    } catch { setError('Something went wrong. Please try again.'); }
+    finally { setLoading(false); }
   }
 
-  // ── Step 2: verify OTP ──────────────────────────────────────────────────
-  async function handleVerifyOtp(e) {
+  async function verifyOtp(e) {
     e.preventDefault();
-    if (otp.length !== 6) {
-      setError('Please enter the 6-digit code sent to your WhatsApp.');
-      return;
-    }
-    setError('');
-    setLoading(true);
+    if (otp.length !== 6) { setError('Please enter the 6-digit code.'); return; }
+    setError(''); setLoading(true);
     try {
-      const cleaned = phone.replace(/\D/g, '');
       const res = await fetch(`${API_BASE}/patient-auth/verify-otp`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ phone: cleaned, otp }),
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ phone: phone.replace(/\D/g, ''), otp }),
       });
       const data = await res.json();
-      if (!res.ok) {
-        setError(data.message || 'Incorrect code. Please try again.');
-        return;
-      }
-      // Same storage shape as WelcomePage session resolve
-      localStorage.setItem('previu_token', data.token);
-      const nameParts = (data.name || '').trim().split(' ');
-      localStorage.setItem('previu_patient', JSON.stringify({
-        id:        data.patientId,
-        firstName: nameParts[0] || 'Patient',
-        lastName:  nameParts.slice(1).join(' ') || '',
-        phone:     data.phone,
-        email:     data.email || '',
-      }));
-      navigate('/chat');
-    } catch {
-      setError('Something went wrong. Please try again.');
-    } finally {
-      setLoading(false);
-    }
+      if (!res.ok) { setError(data.error || 'Incorrect code. Please try again.'); return; }
+      onSuccess(data);
+    } catch { setError('Something went wrong. Please try again.'); }
+    finally { setLoading(false); }
   }
 
-  // ── Resend timer ────────────────────────────────────────────────────────
-  function startResendTimer() {
-    setResendTimer(30);
-    const interval = setInterval(() => {
-      setResendTimer(t => {
-        if (t <= 1) { clearInterval(interval); return 0; }
-        return t - 1;
-      });
-    }, 1000);
-  }
-
-  async function handleResend() {
-    if (resendTimer > 0) return;
-    setError('');
+  async function resendOtp() {
+    if (resend > 0) return;
     setLoading(true);
     try {
-      const cleaned = phone.replace(/\D/g, '');
       await fetch(`${API_BASE}/patient-auth/send-otp`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ phone: cleaned }),
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ phone: phone.replace(/\D/g, '') }),
       });
-      startResendTimer();
-    } catch {
-      setError('Could not resend. Please try again.');
-    } finally {
-      setLoading(false);
-    }
+      startTimer();
+    } catch { setError('Could not resend. Please try again.'); }
+    finally { setLoading(false); }
   }
 
-  // ── Shared styles ────────────────────────────────────────────────────────
-  const cardStyle = {
-    background: 'var(--bg-surface)',
-    border: '1px solid var(--border)',
-    borderRadius: 'var(--radius-lg)',
-    padding: '40px 36px',
-    width: '100%',
-    maxWidth: 400,
-    boxShadow: 'var(--shadow-md)',
-  };
+  if (step === 'phone') return (
+    <form onSubmit={sendOtp}>
+      <label style={{ fontSize: 13, fontWeight: 500, color: 'var(--text-secondary)', display: 'block', marginBottom: 6 }}>Phone number</label>
+      <input type="tel" value={phone} onChange={e => setPhone(e.target.value)}
+        placeholder="e.g. 9876543210" style={inputStyle} autoFocus required
+        onFocus={e => (e.target.style.borderColor = '#1a7a3c')}
+        onBlur={e => (e.target.style.borderColor = 'var(--border)')} />
+      <ErrorMsg msg={error} />
+      <button type="submit" style={primaryBtn(loading)} disabled={loading}>
+        {loading ? 'Sending…' : 'Send OTP on WhatsApp →'}
+      </button>
+    </form>
+  );
 
-  const inputStyle = {
-    width: '100%',
-    border: '1.5px solid var(--border)',
-    borderRadius: 'var(--radius-md)',
-    padding: '12px 14px',
-    fontSize: 15,
-    fontFamily: 'var(--font-body)',
-    color: 'var(--text-primary)',
-    background: 'var(--bg-subtle)',
-    outline: 'none',
-    boxSizing: 'border-box',
-    transition: 'border-color 0.2s',
-  };
+  return (
+    <form onSubmit={verifyOtp}>
+      <button type="button" onClick={() => { setStep('phone'); setOtp(''); setError(''); }}
+        style={{ background: 'none', border: 'none', color: 'var(--text-muted)', fontSize: 13, cursor: 'pointer', padding: 0, marginBottom: 16 }}>
+        ← Back
+      </button>
+      <div style={{ fontSize: 13, color: 'var(--text-secondary)', marginBottom: 16, lineHeight: 1.6 }}>
+        Code sent to <strong style={{ color: 'var(--text-primary)' }}>{phone}</strong> on WhatsApp.
+      </div>
+      <label style={{ fontSize: 13, fontWeight: 500, color: 'var(--text-secondary)', display: 'block', marginBottom: 6 }}>6-digit code</label>
+      <input type="text" inputMode="numeric" pattern="[0-9]*" maxLength={6}
+        value={otp} onChange={e => setOtp(e.target.value.replace(/\D/g, '').slice(0, 6))}
+        placeholder="— — — — — —"
+        style={{ ...inputStyle, fontSize: 22, letterSpacing: 8, textAlign: 'center' }}
+        autoFocus required
+        onFocus={e => (e.target.style.borderColor = '#1a7a3c')}
+        onBlur={e => (e.target.style.borderColor = 'var(--border)')} />
+      <ErrorMsg msg={error} />
+      <button type="submit" style={primaryBtn(loading || otp.length !== 6)} disabled={loading || otp.length !== 6}>
+        {loading ? 'Verifying…' : 'Verify & continue →'}
+      </button>
+      <div style={{ marginTop: 14, textAlign: 'center', fontSize: 13, color: 'var(--text-muted)' }}>
+        Didn't receive it?{' '}
+        <button type="button" onClick={resendOtp} disabled={resend > 0}
+          style={{ background: 'none', border: 'none', padding: 0, fontSize: 13, fontWeight: 600,
+            color: resend > 0 ? 'var(--text-muted)' : '#1a7a3c', cursor: resend > 0 ? 'default' : 'pointer' }}>
+          {resend > 0 ? `Resend in ${resend}s` : 'Resend code'}
+        </button>
+      </div>
+    </form>
+  );
+}
 
-  const primaryBtn = {
-    width: '100%',
-    background: loading ? 'var(--brand-accent-muted, #c9963a)' : 'var(--brand-accent)',
-    border: 'none',
-    borderRadius: 'var(--radius-md)',
-    padding: '13px 18px',
-    fontSize: 15,
-    fontWeight: 600,
-    color: '#fff',
-    cursor: loading ? 'not-allowed' : 'pointer',
-    fontFamily: 'var(--font-body)',
-    transition: 'background 0.15s',
-    marginTop: 8,
-  };
+// ── Password tab ─────────────────────────────────────────────────────────────
+function PasswordTab({ onSuccess }) {
+  const [phone, setPhone]     = useState('');
+  const [password, setPassword] = useState('');
+  const [showPw, setShowPw]   = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [error, setError]     = useState('');
+
+  async function handleSubmit(e) {
+    e.preventDefault();
+    const cleaned = phone.replace(/\D/g, '');
+    if (cleaned.length < 10) { setError('Please enter a valid phone number.'); return; }
+    if (!password) { setError('Please enter your password.'); return; }
+    setError(''); setLoading(true);
+    try {
+      const res = await fetch(`${API_BASE}/patient-auth/login`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ phone: cleaned, password }),
+      });
+      const data = await res.json();
+      if (!res.ok) { setError(data.error || 'Incorrect phone or password.'); return; }
+      onSuccess(data);
+    } catch { setError('Something went wrong. Please try again.'); }
+    finally { setLoading(false); }
+  }
+
+  return (
+    <form onSubmit={handleSubmit}>
+      <label style={{ fontSize: 13, fontWeight: 500, color: 'var(--text-secondary)', display: 'block', marginBottom: 6 }}>Phone number</label>
+      <input type="tel" value={phone} onChange={e => setPhone(e.target.value)}
+        placeholder="e.g. 9876543210" style={inputStyle} autoFocus required
+        onFocus={e => (e.target.style.borderColor = '#1a7a3c')}
+        onBlur={e => (e.target.style.borderColor = 'var(--border)')} />
+
+      <label style={{ fontSize: 13, fontWeight: 500, color: 'var(--text-secondary)', display: 'block', marginTop: 14, marginBottom: 6 }}>Password</label>
+      <div style={{ position: 'relative' }}>
+        <input type={showPw ? 'text' : 'password'} value={password}
+          onChange={e => setPassword(e.target.value)}
+          placeholder="Your password" style={{ ...inputStyle, paddingRight: 44 }} required
+          onFocus={e => (e.target.style.borderColor = '#1a7a3c')}
+          onBlur={e => (e.target.style.borderColor = 'var(--border)')} />
+        <button type="button" onClick={() => setShowPw(s => !s)}
+          style={{ position: 'absolute', right: 12, top: '50%', transform: 'translateY(-50%)',
+            background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-muted)', fontSize: 13 }}>
+          {showPw ? 'Hide' : 'Show'}
+        </button>
+      </div>
+
+      <ErrorMsg msg={error} />
+      <button type="submit" style={primaryBtn(loading)} disabled={loading}>
+        {loading ? 'Signing in…' : 'Sign in →'}
+      </button>
+    </form>
+  );
+}
+
+// ── Main page ────────────────────────────────────────────────────────────────
+export default function PatientLoginPage() {
+  const navigate = useNavigate();
+  const [tab, setTab]     = useState('otp'); // 'otp' | 'password'
+  const [screen, setScreen] = useState('login'); // 'login' | 'change-password'
+  const [pendingPhone, setPendingPhone] = useState('');
+
+  function handleAuthSuccess(data) {
+    localStorage.setItem('previu_token', data.token);
+    const nameParts = (data.name || '').trim().split(' ');
+    localStorage.setItem('previu_patient', JSON.stringify({
+      id:        data.patientId,
+      firstName: nameParts[0] || 'Patient',
+      lastName:  nameParts.slice(1).join(' ') || '',
+      phone:     data.phone,
+      email:     data.email || '',
+    }));
+
+    if (data.mustChangePassword) {
+      setPendingPhone(data.phone);
+      setScreen('change-password');
+    } else {
+      navigate('/chat');
+    }
+  }
 
   return (
     <div style={{
       minHeight: '100vh',
       background: 'linear-gradient(135deg, var(--brand-dark) 0%, #0a1a2e 60%, #152844 100%)',
       display: 'flex', alignItems: 'center', justifyContent: 'center',
-      padding: '24px 16px',
-      fontFamily: 'var(--font-body)',
+      padding: '24px 16px', fontFamily: 'var(--font-body)',
     }}>
-      <div style={cardStyle}>
-
+      <div style={{
+        background: 'var(--bg-surface)', border: '1px solid var(--border)',
+        borderRadius: 'var(--radius-lg)', padding: '40px 36px',
+        width: '100%', maxWidth: 400, boxShadow: 'var(--shadow-md)',
+      }}>
         {/* Logo */}
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 28 }}>
-          <div style={{
-            width: 40, height: 40, background: 'var(--brand-dark)',
-            borderRadius: 'var(--radius-sm)',
-            display: 'flex', alignItems: 'center', justifyContent: 'center',
-          }}>
+          <div style={{ width: 40, height: 40, background: 'var(--brand-dark)', borderRadius: 'var(--radius-sm)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
             <svg width="22" height="28" viewBox="0 0 80 100" fill="none">
               <path d="M6 4 L6 96 L24 96 L24 58 C24 58 66 60 68 36 C70 14 46 4 24 4 Z" fill="#1a7a3c"/>
               <path d="M24 4 C44 4 64 12 64 36 C64 54 46 58 24 58 Z" fill="#5ecf6e"/>
@@ -184,125 +300,48 @@ export default function PatientLoginPage() {
             </svg>
           </div>
           <div>
-            <div style={{
-              fontSize: 15, fontWeight: 800, color: 'var(--brand-dark)',
-              letterSpacing: 3, textTransform: 'uppercase',
-            }}>PREVIU</div>
-            <div style={{
-              fontSize: 10, color: 'var(--text-muted)',
-              textTransform: 'uppercase', letterSpacing: '1.2px',
-              fontWeight: 500, marginTop: 1,
-            }}>Patient Portal</div>
+            <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--brand-dark)', letterSpacing: 3, textTransform: 'uppercase' }}>PREVIU</div>
+            <div style={{ fontSize: 10, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '1.2px', fontWeight: 500, marginTop: 1 }}>Patient Portal</div>
           </div>
         </div>
 
-        {step === 'phone' ? (
-          <form onSubmit={handleSendOtp}>
-            <div style={{
-              fontSize: 22, fontWeight: 700, color: 'var(--text-primary)',
-              fontFamily: 'var(--font-display)', marginBottom: 6,
-            }}>Welcome back</div>
-            <div style={{ fontSize: 13, color: 'var(--text-secondary)', marginBottom: 24, lineHeight: 1.6 }}>
-              Enter your registered phone number and we'll send you a one-time code on WhatsApp.
+        {screen === 'change-password' ? (
+          <ChangePasswordScreen phone={pendingPhone} onDone={() => navigate('/chat')} />
+        ) : (
+          <>
+            <div style={{ fontSize: 22, fontWeight: 700, color: 'var(--text-primary)', fontFamily: 'var(--font-display)', marginBottom: 20 }}>
+              Welcome back
             </div>
 
-            <label style={{ fontSize: 13, fontWeight: 500, color: 'var(--text-secondary)', display: 'block', marginBottom: 6 }}>
-              Phone number
-            </label>
-            <input
-              type="tel"
-              value={phone}
-              onChange={e => setPhone(e.target.value)}
-              placeholder="e.g. 9876543210"
-              style={inputStyle}
-              onFocus={e => (e.target.style.borderColor = '#1a7a3c')}
-              onBlur={e => (e.target.style.borderColor = 'var(--border)')}
-              autoFocus
-              required
-            />
+            {/* Tabs */}
+            <div style={{ display: 'flex', borderBottom: '1px solid var(--border)', marginBottom: 24 }}>
+              {[{ id: 'otp', label: 'WhatsApp OTP' }, { id: 'password', label: 'Password' }].map(t => (
+                <button key={t.id} type="button" onClick={() => setTab(t.id)}
+                  style={{
+                    flex: 1, background: 'none', border: 'none', borderBottom: tab === t.id ? '2px solid #1a7a3c' : '2px solid transparent',
+                    padding: '10px 0', fontSize: 14, fontWeight: tab === t.id ? 600 : 400,
+                    color: tab === t.id ? '#1a7a3c' : 'var(--text-muted)',
+                    cursor: 'pointer', marginBottom: -1, transition: 'all 0.15s',
+                    fontFamily: 'var(--font-body)',
+                  }}>
+                  {t.label}
+                </button>
+              ))}
+            </div>
 
-            {error && (
-              <div style={{ fontSize: 13, color: '#c0392b', marginTop: 8 }}>{error}</div>
-            )}
+            {tab === 'otp'
+              ? <OtpTab      onSuccess={handleAuthSuccess} />
+              : <PasswordTab onSuccess={handleAuthSuccess} />
+            }
 
-            <button type="submit" style={primaryBtn} disabled={loading}>
-              {loading ? 'Sending code…' : 'Send OTP on WhatsApp →'}
-            </button>
-
-            {/* Nav login link */}
+            {/* Staff link */}
             <div style={{ marginTop: 24, textAlign: 'center', fontSize: 12, color: 'var(--text-muted)' }}>
               Are you a navigator or doctor?{' '}
               <a href="/nav-login" style={{ color: 'var(--brand-dark)', fontWeight: 600, textDecoration: 'none' }}>
                 Staff login →
               </a>
             </div>
-          </form>
-        ) : (
-          <form onSubmit={handleVerifyOtp}>
-            <button
-              type="button"
-              onClick={() => { setStep('phone'); setOtp(''); setError(''); }}
-              style={{
-                background: 'none', border: 'none', color: 'var(--text-muted)',
-                fontSize: 13, cursor: 'pointer', padding: 0, marginBottom: 16,
-                display: 'flex', alignItems: 'center', gap: 4,
-              }}
-            >
-              ← Back
-            </button>
-
-            <div style={{
-              fontSize: 22, fontWeight: 700, color: 'var(--text-primary)',
-              fontFamily: 'var(--font-display)', marginBottom: 6,
-            }}>Enter your code</div>
-            <div style={{ fontSize: 13, color: 'var(--text-secondary)', marginBottom: 24, lineHeight: 1.6 }}>
-              We sent a 6-digit code to your WhatsApp at{' '}
-              <strong style={{ color: 'var(--text-primary)' }}>{phone}</strong>.
-            </div>
-
-            <label style={{ fontSize: 13, fontWeight: 500, color: 'var(--text-secondary)', display: 'block', marginBottom: 6 }}>
-              6-digit code
-            </label>
-            <input
-              type="text"
-              inputMode="numeric"
-              pattern="[0-9]*"
-              maxLength={6}
-              value={otp}
-              onChange={e => setOtp(e.target.value.replace(/\D/g, '').slice(0, 6))}
-              placeholder="— — — — — —"
-              style={{ ...inputStyle, fontSize: 22, letterSpacing: 8, textAlign: 'center' }}
-              onFocus={e => (e.target.style.borderColor = '#1a7a3c')}
-              onBlur={e => (e.target.style.borderColor = 'var(--border)')}
-              autoFocus
-              required
-            />
-
-            {error && (
-              <div style={{ fontSize: 13, color: '#c0392b', marginTop: 8 }}>{error}</div>
-            )}
-
-            <button type="submit" style={primaryBtn} disabled={loading || otp.length !== 6}>
-              {loading ? 'Verifying…' : 'Verify & continue →'}
-            </button>
-
-            <div style={{ marginTop: 16, textAlign: 'center', fontSize: 13, color: 'var(--text-muted)' }}>
-              Didn't receive it?{' '}
-              <button
-                type="button"
-                onClick={handleResend}
-                disabled={resendTimer > 0}
-                style={{
-                  background: 'none', border: 'none', padding: 0,
-                  color: resendTimer > 0 ? 'var(--text-muted)' : '#1a7a3c',
-                  fontWeight: 600, cursor: resendTimer > 0 ? 'default' : 'pointer',
-                  fontSize: 13,
-                }}
-              >
-                {resendTimer > 0 ? `Resend in ${resendTimer}s` : 'Resend code'}
-              </button>
-            </div>
-          </form>
+          </>
         )}
 
         <div style={{ marginTop: 28, textAlign: 'center', fontSize: 11, color: 'var(--text-muted)' }}>
