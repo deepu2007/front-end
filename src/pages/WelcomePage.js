@@ -1,23 +1,57 @@
 // WelcomePage.js
-// Route: /welcome?phone={{phone}}
-// Matches Previu design system exactly (index.css)
+// Route: /welcome?token={{sessionToken}}
+// CHANGED: on successful session resolve, stores previu_patient + previu_token
+// to localStorage so the ChatWidget can identify the patient without re-auth.
 
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
+import ChatWidget from '../components/features/chat/ChatWidget';
 
 export default function WelcomePage() {
   const navigate = useNavigate();
   const token = new URLSearchParams(window.location.search).get('token') || '';
-  const [phone, setPhone] = useState('');
-  const [loading, setLoading] = useState(true);
+  const [phone, setPhone]           = useState('');
+  const [patientReady, setPatientReady] = useState(false); // NEW: controls ChatWidget visibility
+  const [loading, setLoading]       = useState(true);
   const [tokenError, setTokenError] = useState('');
 
   useEffect(() => {
-    if (!token) { setTokenError('Invalid link. Please request a new one from WhatsApp.'); setLoading(false); return; }
+    if (!token) {
+      setTokenError('Invalid link. Please request a new one from WhatsApp.');
+      setLoading(false);
+      return;
+    }
+
     fetch(`https://previuagenticplatform-production.up.railway.app/api/public/session/${token}`)
       .then(r => r.ok ? r.json() : Promise.reject(r.status))
-      .then(data => { setPhone(data.phone); setLoading(false); })
-      .catch(() => { setTokenError('This link has expired or is invalid. Please message us on WhatsApp for a new one.'); setLoading(false); });
+      .then(data => {
+        setPhone(data.phone);
+
+        // ── NEW: persist patient identity + JWT for ChatWidget ──────────────
+        // data now includes: phone, name, patientId, token (patient JWT)
+        // These keys match what ChatWidget and chatService.js read.
+        if (data.token) {
+          localStorage.setItem('previu_token', data.token);
+        }
+        if (data.patientId) {
+          const nameParts = (data.name || '').trim().split(' ');
+          localStorage.setItem('previu_patient', JSON.stringify({
+            id:        data.patientId,
+            firstName: nameParts[0] || data.name || 'Patient',
+            lastName:  nameParts.slice(1).join(' ') || '',
+            phone:     data.phone,
+            email:     data.email || '',   // included if backend adds it
+          }));
+          setPatientReady(true); // show chat bubble only once we have an identity
+        }
+        // ────────────────────────────────────────────────────────────────────
+
+        setLoading(false);
+      })
+      .catch(() => {
+        setTokenError('This link has expired or is invalid. Please message us on WhatsApp for a new one.');
+        setLoading(false);
+      });
   }, [token]);
 
   if (loading) return (
@@ -196,6 +230,9 @@ export default function WelcomePage() {
         </div>
 
       </div>
+
+      {/* ── NEW: Chat widget — only shown once patientId is resolved ── */}
+      {patientReady && <ChatWidget />}
     </div>
   );
 }

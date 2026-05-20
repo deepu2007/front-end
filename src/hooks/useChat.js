@@ -1,0 +1,122 @@
+// src/hooks/useChat.js
+// FIXED:
+//   - Tool status cards no longer duplicated across loop iterations
+//   - Line breaks preserved in streamed assistant text
+
+import { useState, useCallback } from 'react';
+import { sendChatMessage } from '../services/chatService';
+
+const TOOL_LABELS = {
+  book_appointment: { emoji: '📅', label: 'Checking appointments' },
+  order_lab_test:   { emoji: '🧪', label: 'Looking up lab tests' },
+  update_profile:   { emoji: '👤', label: 'Updating your profile' },
+};
+
+export function useChat(patient) {
+  const [apiMessages, setApiMessages]       = useState([]);
+  const [displayMessages, setDisplayMessages] = useState([]);
+  const [isLoading, setIsLoading]           = useState(false);
+  const [error, setError]                   = useState(null);
+
+  const sendMessage = useCallback(async (text) => {
+    if (!text.trim() || isLoading) return;
+    setError(null);
+
+    // Add user message
+    const userMsg = { role: 'user', content: text };
+    const nextApiMessages = [...apiMessages, userMsg];
+    setApiMessages(nextApiMessages);
+    setDisplayMessages(prev => [...prev, { role: 'user', text }]);
+
+    // Add empty assistant bubble — we'll stream into it
+    setDisplayMessages(prev => [
+      ...prev,
+      { role: 'assistant', text: '', streaming: true, toolStatuses: [] },
+    ]);
+
+    setIsLoading(true);
+
+    // Track which tools have already been shown to avoid duplicates
+    const shownTools = new Set();
+
+    try {
+      await sendChatMessage({
+        messages: nextApiMessages,
+        patient,
+
+        onChunk: (chunk) => {
+          setDisplayMessages(prev => {
+            const next = [...prev];
+            const last = next[next.length - 1];
+            if (last?.role === 'assistant') {
+              next[next.length - 1] = { ...last, text: last.text + chunk };
+            }
+            return next;
+          });
+        },
+
+        onToolUse: ({ toolName }) => {
+          // Only add each tool once per message turn
+          if (shownTools.has(toolName)) return;
+          shownTools.add(toolName);
+
+          setDisplayMessages(prev => {
+            const next = [...prev];
+            const last = next[next.length - 1];
+            if (last?.role === 'assistant') {
+              next[next.length - 1] = {
+                ...last,
+                toolStatuses: [
+                  ...(last.toolStatuses ?? []),
+                  { toolName, status: 'running' },
+                ],
+              };
+            }
+            return next;
+          });
+        },
+      });
+
+      // Mark streaming done and sync final text to apiMessages
+      setDisplayMessages(prev => {
+        const next = [...prev];
+        const last = next[next.length - 1];
+        if (last?.role === 'assistant') {
+          next[next.length - 1] = { ...last, streaming: false };
+          // Sync to apiMessages
+          setApiMessages(api => [
+            ...api,
+            { role: 'assistant', content: last.text },
+          ]);
+        }
+        return next;
+      });
+
+    } catch (err) {
+      setDisplayMessages(prev => {
+        const next = [...prev];
+        const last = next[next.length - 1];
+        if (last?.role === 'assistant') {
+          next[next.length - 1] = {
+            ...last,
+            streaming: false,
+            text: last.text || 'Sorry, something went wrong. Please try again.',
+            error: true,
+          };
+        }
+        return next;
+      });
+      setError(err.message);
+    } finally {
+      setIsLoading(false);
+    }
+  }, [apiMessages, isLoading, patient]);
+
+  const clearChat = useCallback(() => {
+    setApiMessages([]);
+    setDisplayMessages([]);
+    setError(null);
+  }, []);
+
+  return { displayMessages, isLoading, error, sendMessage, clearChat, TOOL_LABELS };
+}
