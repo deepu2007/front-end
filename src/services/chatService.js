@@ -1,23 +1,16 @@
 // src/services/chatService.js
-// FIXED: single-turn protocol — one Anthropic call per request.
-// Tool calls are forwarded to frontend, executed via toolRouter,
-// then result sent back as next message. Eliminates 429 rate limit loops.
+// UPDATED: handles date_validation_error SSE event from backend
 
 import { executeToolCall } from './toolRouter';
 
 const API_BASE = process.env.REACT_APP_API_URL
   || 'https://previuagenticplatform-production.up.railway.app/api';
 
-/**
- * Sends one turn to the backend chat proxy and streams the response.
- * If Claude returns a tool_use, executes it client-side and loops once more.
- */
 export async function sendChatMessage({ messages, patient, onChunk, onToolUse }) {
   const jwt = localStorage.getItem('previu_token');
   let conversationMessages = [...messages];
   let fullText = '';
 
-  // Max 5 tool-call iterations to prevent infinite loops
   for (let i = 0; i < 5; i++) {
     const response = await fetch(`${API_BASE}/chat/message`, {
       method: 'POST',
@@ -33,12 +26,18 @@ export async function sendChatMessage({ messages, patient, onChunk, onToolUse })
       throw new Error(err?.message ?? `Chat API error ${response.status}`);
     }
 
-    const { text, toolUseBlocks, stopReason } =
+    const { text, toolUseBlocks, stopReason, dateValidationError } =
       await parseStream(response.body, onChunk);
 
     fullText += text;
 
-    // Add assistant turn to history
+    // Date validation blocked the tool call — surface error to user
+    if (dateValidationError) {
+      onChunk('\n' + dateValidationError);
+      fullText += '\n' + dateValidationError;
+      break;
+    }
+
     const assistantContent = [];
     if (text) assistantContent.push({ type: 'text', text });
     for (const tb of toolUseBlocks) assistantContent.push(tb);
@@ -46,10 +45,8 @@ export async function sendChatMessage({ messages, patient, onChunk, onToolUse })
       conversationMessages.push({ role: 'assistant', content: assistantContent });
     }
 
-    // No tool calls → done
     if (stopReason !== 'tool_use' || toolUseBlocks.length === 0) break;
 
-    // Execute tool calls against Previu APIs
     const toolResults = [];
     for (const toolBlock of toolUseBlocks) {
       if (onToolUse) onToolUse({ toolName: toolBlock.name, input: toolBlock.input });
@@ -68,7 +65,6 @@ export async function sendChatMessage({ messages, patient, onChunk, onToolUse })
       });
     }
 
-    // Add tool results and loop for Claude's follow-up response
     conversationMessages.push({ role: 'user', content: toolResults });
   }
 
@@ -80,8 +76,9 @@ async function parseStream(body, onChunk) {
   const decoder = new TextDecoder();
   let buffer    = '';
   let text      = '';
-  const toolUseBlocks = [];
-  let stopReason      = 'end_turn';
+  const toolUseBlocks    = [];
+  let stopReason         = 'end_turn';
+  let dateValidationError = null;
 
   while (true) {
     const { done, value } = await reader.read();
@@ -101,12 +98,13 @@ async function parseStream(body, onChunk) {
 
       switch (event.type) {
         case 'text_delta':
-          text += event.text;
-          if (onChunk) onChunk(event.text);
+          // Strip markdown bold/italic before passing to UI
+          const cleaned = stripMarkdown(event.text);
+          text += cleaned;
+          if (onChunk) onChunk(cleaned);
           break;
 
         case 'tool_use':
-          // Complete tool_use block forwarded from backend
           toolUseBlocks.push({
             type:  'tool_use',
             id:    event.id,
@@ -120,6 +118,10 @@ async function parseStream(body, onChunk) {
           if (event.stop_reason) stopReason = event.stop_reason;
           break;
 
+        case 'date_validation_error':
+          dateValidationError = event.message;
+          break;
+
         case 'error':
           throw new Error(event.message ?? 'Stream error');
 
@@ -129,5 +131,17 @@ async function parseStream(body, onChunk) {
     }
   }
 
-  return { text, toolUseBlocks, stopReason };
+  return { text, toolUseBlocks, stopReason, dateValidationError };
+}
+
+/**
+ * Strip common markdown syntax from Claude's text output.
+ * Converts **bold** → bold, *italic* → italic, removes # headers.
+ */
+function stripMarkdown(text) {
+  return text
+    .replace(/\*\*(.*?)\*\*/g, '$1')   // **bold** → bold
+    .replace(/\*(.*?)\*/g,     '$1')   // *italic* → italic
+    .replace(/^#{1,6}\s+/gm,   '')     // # Heading → Heading
+    .replace(/`(.*?)`/g,       '$1');  // `code` → code
 }
