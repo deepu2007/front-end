@@ -3,7 +3,9 @@ import { useNavigate } from 'react-router-dom';
 import { AppShell } from '../components/Layout';
 import { patientAPI, labTestAPI, addressAPI } from '../services/api';
 import { openRazorpayCheckout } from '../services/razorpay';
-import { saveLabTest, buildLabTestStorageRecord } from './LabTestListPage';
+import { buildLabTestStorageRecord, buildLabTestOrderApiPayload } from './LabTestListPage';
+import { labTestOrderAPI } from '../services/api';
+import { useAuth } from '../context/AuthContext';
 import './LabTestFormPage.css';
 
 // ─── Helpers ───────────────────────────────────────────────────────────────
@@ -294,6 +296,7 @@ const slotIsAvailable = (s) =>
 // ─── Page ──────────────────────────────────────────────────────────────────
 export default function LabTestFormPage() {
   const navigate = useNavigate();
+  const { user } = useAuth();
 
   // Patient search
   const [patientQuery,    setPatientQuery]    = useState('');
@@ -640,7 +643,18 @@ export default function LabTestFormPage() {
         appointmentDate,
       });
 
-      saveLabTest(stored);
+      const apiBody = buildLabTestOrderApiPayload(stored, {
+        collectionAddressId: selectedSavedAddressId,
+        navigatorId: user?.id,
+      });
+
+      if (!apiBody.patientId) {
+        setError('Patient ID is missing or invalid. Cannot save lab test order.');
+        setPaying(false);
+        return;
+      }
+
+      await labTestOrderAPI.create(apiBody);
       navigate(`/lab-tests/orders/${partnerOrderId}`);
     } catch (err) {
       setError(formatLabTestApiErrorBody(err.response?.data) || err.message || 'Payment or order creation failed.');

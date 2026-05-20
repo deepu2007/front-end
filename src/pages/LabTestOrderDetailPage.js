@@ -2,7 +2,6 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { AppShell } from '../components/Layout';
 import { labTestAPI } from '../services/api';
-import { loadLabTests } from './LabTestListPage';
 import './LabTestOrderDetailPage.css';
 
 const formatApiError = (data) => {
@@ -39,18 +38,10 @@ const statusBadgeClass = (status) => {
   return 'badge-confirmed';
 };
 
-export function findLocalLabTestByOrderId(orderId) {
-  if (!orderId) return null;
-  return loadLabTests().find(
-    (t) => t.partnerOrderId === orderId || t.partner?.orderId === orderId,
-  ) || null;
-}
-
 export default function LabTestOrderDetailPage() {
   const { orderId } = useParams();
   const navigate = useNavigate();
   const [order, setOrder] = useState(null);
-  const [localRecord, setLocalRecord] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [refreshing, setRefreshing] = useState(false);
@@ -73,7 +64,6 @@ export default function LabTestOrderDetailPage() {
   }, [orderId]);
 
   useEffect(() => {
-    setLocalRecord(findLocalLabTestByOrderId(orderId));
     fetchOrder(false);
   }, [orderId, fetchOrder]);
 
@@ -156,11 +146,11 @@ export default function LabTestOrderDetailPage() {
               >
                 {refreshing ? 'Refreshing…' : '↻ Refresh status'}
               </button>
-              {localRecord?.patientId && (
+              {patient?.attributes?.externalPatientId && (
                 <button
                   type="button"
                   className="btn btn-ghost btn-sm"
-                  onClick={() => navigate(`/patients/${localRecord.patientId}`)}
+                  onClick={() => navigate(`/patients/${patient.attributes.externalPatientId}`)}
                 >
                   View patient profile →
                 </button>
@@ -345,23 +335,6 @@ export default function LabTestOrderDetailPage() {
                   </div>
                 )}
 
-                {localRecord && (
-                  <div className="lab-order-card">
-                    <div className="lab-order-card-title">Saved in Previu</div>
-                    <dl className="lab-order-kv">
-                      <div className="lab-order-kv-row">
-                        <dt>Test code</dt>
-                        <dd className="mono">{localRecord.testCode || '—'}</dd>
-                      </div>
-                      {localRecord.razorpayPaymentId && (
-                        <div className="lab-order-kv-row">
-                          <dt>Razorpay</dt>
-                          <dd style={{ fontSize: 11 }} className="mono">{localRecord.razorpayPaymentId}</dd>
-                        </div>
-                      )}
-                    </dl>
-                  </div>
-                )}
               </div>
             </div>
           </>
