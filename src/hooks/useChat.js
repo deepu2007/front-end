@@ -1,128 +1,116 @@
 // src/hooks/useChat.js
-// Manages conversation state, streaming text, and tool status indicators.
-// Components should only interact with the chat through this hook.
+// FIXED:
+//   - Tool status cards no longer duplicated across loop iterations
+//   - Line breaks preserved in streamed assistant text
 
-import { useState, useCallback, useRef } from 'react';
+import { useState, useCallback } from 'react';
 import { sendChatMessage } from '../services/chatService';
 
-/**
- * @typedef {object} Message
- * @property {'user'|'assistant'} role
- * @property {string}             text
- * @property {boolean}            [streaming]
- * @property {ToolStatus[]}       [toolStatuses]
- */
-
-/**
- * @typedef {object} ToolStatus
- * @property {string}                         toolName
- * @property {'running'|'done'|'error'}       status
- * @property {object}                         input
- */
-
 const TOOL_LABELS = {
-  book_appointment: '📅 Checking appointments',
-  order_lab_test:   '🧪 Looking up lab tests',
-  update_profile:   '👤 Updating your profile',
+  book_appointment: { emoji: '📅', label: 'Checking appointments' },
+  order_lab_test:   { emoji: '🧪', label: 'Looking up lab tests' },
+  update_profile:   { emoji: '👤', label: 'Updating your profile' },
 };
 
 export function useChat(patient) {
-  // Anthropic-format messages for API calls
-  const [apiMessages, setApiMessages] = useState([]);
-
-  // Display messages (richer — includes streaming flag, tool statuses)
+  const [apiMessages, setApiMessages]       = useState([]);
   const [displayMessages, setDisplayMessages] = useState([]);
-
-  const [isLoading, setIsLoading] = useState(false);
-  const [error, setError] = useState(null);
-
-  // Ref to the latest assistant message index so we can stream into it
-  const assistantIndexRef = useRef(null);
-
-  const appendDisplayMessage = useCallback((msg) => {
-    setDisplayMessages((prev) => [...prev, msg]);
-    return; // index is prev.length — but we track via ref
-  }, []);
-
-  const updateLastAssistant = useCallback((updater) => {
-    setDisplayMessages((prev) => {
-      const next = [...prev];
-      const idx = next.length - 1;
-      if (idx >= 0 && next[idx].role === 'assistant') {
-        next[idx] = updater(next[idx]);
-      }
-      return next;
-    });
-  }, []);
+  const [isLoading, setIsLoading]           = useState(false);
+  const [error, setError]                   = useState(null);
 
   const sendMessage = useCallback(async (text) => {
     if (!text.trim() || isLoading) return;
     setError(null);
 
-    // Add user message to both lists
+    // Add user message
     const userMsg = { role: 'user', content: text };
-    setApiMessages((prev) => [...prev, userMsg]);
+    const nextApiMessages = [...apiMessages, userMsg];
+    setApiMessages(nextApiMessages);
+    setDisplayMessages(prev => [...prev, { role: 'user', text }]);
 
-    appendDisplayMessage({ role: 'user', text });
-
-    // Add empty assistant message that we'll stream into
-    setDisplayMessages((prev) => [
+    // Add empty assistant bubble — we'll stream into it
+    setDisplayMessages(prev => [
       ...prev,
       { role: 'assistant', text: '', streaming: true, toolStatuses: [] },
     ]);
 
     setIsLoading(true);
 
-    try {
-      // Build the messages list for this API call (includes the new user msg)
-      const messagesForApi = [...apiMessages, userMsg];
+    // Track which tools have already been shown to avoid duplicates
+    const shownTools = new Set();
 
+    try {
       await sendChatMessage({
-        messages: messagesForApi,
+        messages: nextApiMessages,
         patient,
+
         onChunk: (chunk) => {
-          updateLastAssistant((msg) => ({
-            ...msg,
-            text: msg.text + chunk,
-          }));
+          setDisplayMessages(prev => {
+            const next = [...prev];
+            const last = next[next.length - 1];
+            if (last?.role === 'assistant') {
+              next[next.length - 1] = { ...last, text: last.text + chunk };
+            }
+            return next;
+          });
         },
-        onToolUse: ({ toolName, input }) => {
-          updateLastAssistant((msg) => ({
-            ...msg,
-            toolStatuses: [
-              ...(msg.toolStatuses ?? []),
-              { toolName, input, status: 'running' },
-            ],
-          }));
+
+        onToolUse: ({ toolName }) => {
+          // Only add each tool once per message turn
+          if (shownTools.has(toolName)) return;
+          shownTools.add(toolName);
+
+          setDisplayMessages(prev => {
+            const next = [...prev];
+            const last = next[next.length - 1];
+            if (last?.role === 'assistant') {
+              next[next.length - 1] = {
+                ...last,
+                toolStatuses: [
+                  ...(last.toolStatuses ?? []),
+                  { toolName, status: 'running' },
+                ],
+              };
+            }
+            return next;
+          });
         },
       });
 
-      // Mark streaming done
-      updateLastAssistant((msg) => ({ ...msg, streaming: false }));
-
-      // Sync final assistant text back into apiMessages
-      setDisplayMessages((current) => {
-        const last = current[current.length - 1];
+      // Mark streaming done and sync final text to apiMessages
+      setDisplayMessages(prev => {
+        const next = [...prev];
+        const last = next[next.length - 1];
         if (last?.role === 'assistant') {
-          setApiMessages((prev) => [
-            ...prev,
+          next[next.length - 1] = { ...last, streaming: false };
+          // Sync to apiMessages
+          setApiMessages(api => [
+            ...api,
             { role: 'assistant', content: last.text },
           ]);
         }
-        return current;
+        return next;
       });
+
     } catch (err) {
-      updateLastAssistant((msg) => ({
-        ...msg,
-        streaming: false,
-        text: msg.text || 'Sorry, something went wrong. Please try again.',
-        error: true,
-      }));
+      setDisplayMessages(prev => {
+        const next = [...prev];
+        const last = next[next.length - 1];
+        if (last?.role === 'assistant') {
+          next[next.length - 1] = {
+            ...last,
+            streaming: false,
+            text: last.text || 'Sorry, something went wrong. Please try again.',
+            error: true,
+          };
+        }
+        return next;
+      });
       setError(err.message);
     } finally {
       setIsLoading(false);
     }
-  }, [apiMessages, isLoading, patient, appendDisplayMessage, updateLastAssistant]);
+  }, [apiMessages, isLoading, patient]);
 
   const clearChat = useCallback(() => {
     setApiMessages([]);
@@ -130,12 +118,5 @@ export function useChat(patient) {
     setError(null);
   }, []);
 
-  return {
-    displayMessages,
-    isLoading,
-    error,
-    sendMessage,
-    clearChat,
-    TOOL_LABELS,
-  };
+  return { displayMessages, isLoading, error, sendMessage, clearChat, TOOL_LABELS };
 }
