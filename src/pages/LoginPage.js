@@ -54,6 +54,12 @@ export default function LoginPage() {
   const [phone, setPhone]     = useState('');
   const [otp, setOtp]         = useState('');
   const [otpSent, setOtpSent] = useState(false);
+  const [resendTimer, setResendTimer] = useState(0);
+
+  function startResendTimer() {
+    setResendTimer(30);
+    const id = setInterval(() => setResendTimer(t => { if (t <= 1) { clearInterval(id); return 0; } return t - 1; }), 1000);
+  }
 
   const handleGoogleLogin = useGoogleLogin({
     onSuccess: async (tokenResponse) => {
@@ -73,13 +79,19 @@ export default function LoginPage() {
   const handleRequestOtp = async (e) => {
     e.preventDefault();
     const ok = await requestOTP(phone);
-    if (ok) setOtpSent(true);
+    if (ok) { setOtpSent(true); startResendTimer(); }
   };
 
   const handleVerifyOtp = async (e) => {
     e.preventDefault();
     const ok = await verifyOTP(phone, otp);
     if (ok) navigate('/dashboard');
+  };
+
+  const handleResendOtp = async () => {
+    if (resendTimer > 0) return;
+    const ok = await requestOTP(phone);
+    if (ok) startResendTimer();
   };
 
   const switchTab = (tab) => {
@@ -205,6 +217,19 @@ export default function LoginPage() {
               <button className="login-btn" type="submit" disabled={loading || otp.length !== 6}>
                 {loading ? 'Verifying…' : 'Verify OTP →'}
               </button>
+              <div style={{ marginTop: 14, textAlign: 'center', fontSize: 13, color: 'var(--text-secondary)' }}>
+                Didn't receive it?{' '}
+                <button
+                  type="button"
+                  onClick={handleResendOtp}
+                  disabled={resendTimer > 0}
+                  style={{ background: 'none', border: 'none', padding: 0, fontSize: 13, fontWeight: 600,
+                    color: resendTimer > 0 ? 'var(--text-secondary)' : '#25D366',
+                    cursor: resendTimer > 0 ? 'default' : 'pointer' }}
+                >
+                  {resendTimer > 0 ? `Resend in ${resendTimer}s` : 'Resend code'}
+                </button>
+              </div>
             </form>
           )
         )}
@@ -265,7 +290,14 @@ export default function LoginPage() {
           For @previu.health Google accounts only
         </div>
 
-        <div style={{ textAlign: 'center', marginTop: 24, fontSize: 12, color: 'var(--text-muted)' }}>
+        <div style={{ marginTop: 20, textAlign: 'center', fontSize: 12, color: 'var(--text-muted)' }}>
+          Are you a customer?{' '}
+          <a href="/login" style={{ color: 'var(--brand-blue)', fontWeight: 600, textDecoration: 'none' }}>
+            Customer login →
+          </a>
+        </div>
+
+        <div style={{ textAlign: 'center', marginTop: 12, fontSize: 12, color: 'var(--text-muted)' }}>
           Secured by Previu Health · v2.0
         </div>
       </div>
