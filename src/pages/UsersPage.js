@@ -14,7 +14,7 @@ const ROLE_LABELS = {
 
 const EMPTY_FORM = {
   firstName: '', lastName: '', email: '',
-  password: '', role: 'HEALTH_NAVIGATOR',
+  password: '', role: 'HEALTH_NAVIGATOR', phone: '',
 };
 
 export default function UsersPage() {
@@ -57,7 +57,7 @@ export default function UsersPage() {
 
   const openEdit = (u) => {
     setEditId(u.id);
-    setForm({ firstName: u.firstName, lastName: u.lastName, email: u.email, password: '', role: u.role });
+    setForm({ firstName: u.firstName, lastName: u.lastName, email: u.email, password: '', role: u.role, phone: u.phone || '' });
     setError(''); setSuccess('');
     setShowForm(true);
     setTimeout(() => document.getElementById('user-form')?.scrollIntoView({ behavior: 'smooth' }), 100);
@@ -77,6 +77,7 @@ export default function UsersPage() {
           firstName: form.firstName,
           lastName:  form.lastName,
           role:      form.role,
+          phone:     form.phone || '',
         });
         setSuccess('User updated successfully!');
       } else {
@@ -325,6 +326,14 @@ export default function UsersPage() {
                     <option key={r} value={r}>{ROLE_LABELS[r]?.label || r}</option>
                   ))}
                 </select>
+              </div>
+              <div className="form-group">
+                <label className="form-label">WhatsApp Number</label>
+                <input className="form-input" type="tel" value={form.phone} onChange={set('phone')}
+                  placeholder="+91 98765 43210" autoComplete="tel" />
+                <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 4 }}>
+                  Used for WhatsApp OTP login
+                </div>
               </div>
               {!editId && (
                 <>
