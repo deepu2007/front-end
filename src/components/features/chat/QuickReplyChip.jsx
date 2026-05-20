@@ -2,7 +2,7 @@
 import React from 'react';
 
 const SUGGESTIONS = [
-  { label: '📅 Book an appointment', text: 'I'd like to book an appointment with a doctor.' },
+  { label: '📅 Book an appointment', text: "I'd like to book an appointment with a doctor." },
   { label: '🧪 Order a lab test',    text: 'I want to order a lab test.' },
   { label: '👤 Update my profile',   text: 'I need to update my contact details.' },
   { label: '📋 My appointments',     text: 'Can you show me my upcoming appointments?' },
