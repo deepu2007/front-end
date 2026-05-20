@@ -105,14 +105,14 @@ export default function LoginPage() {
           <div className="login-tagline">Patient Management Platform</div>
         </div>
 
-        {/* <div style={{
+        <div style={{
           display: 'inline-flex', alignItems: 'center', gap: 6,
           background: 'var(--amber-bg)', borderRadius: 99,
           padding: '5px 14px', fontSize: 12, color: 'var(--brand-accent)',
           fontWeight: 700, marginBottom: 20,
         }}>
           🧭 Navigator Portal
-        </div> */}
+        </div> 
 
         <div className="login-title">Welcome back</div>
         <div className="login-sub">Sign in to access the platform</div>
@@ -167,7 +167,7 @@ export default function LoginPage() {
                 disabled={loading || !phone.trim()}
                 style={{ background: 'linear-gradient(135deg, #25D366 0%, #128C7E 100%)' }}
               >
-                {loading ? 'Sending…' : '📱 Send OTP on WhatsApp'}
+                {loading ? 'Sending…' : 'Send OTP on WhatsApp'}
               </button>
             </form>
           ) : (
