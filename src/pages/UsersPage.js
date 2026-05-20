@@ -330,7 +330,7 @@ export default function UsersPage() {
               <div className="form-group">
                 <label className="form-label">WhatsApp Number</label>
                 <input className="form-input" type="tel" value={form.phone} onChange={set('phone')}
-                  placeholder="+91 98765 43210" autoComplete="tel" />
+                  placeholder="e.g. 9876543210" autoComplete="tel" />
                 <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 4 }}>
                   Used for WhatsApp OTP login
                 </div>

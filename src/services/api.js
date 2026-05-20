@@ -1,6 +1,12 @@
+// src/services/api.js
+// CHANGE: 401 interceptor redirects to /nav-login (not /login)
+// so an expired navigator session lands on the correct login page.
+// Everything else is identical to the original.
+
 import axios from 'axios';
 
-const API_BASE = process.env.REACT_APP_API_URL || 'https://previuagenticplatform-production.up.railway.app/api';
+const API_BASE = process.env.REACT_APP_API_URL
+  || 'https://previuagenticplatform-production.up.railway.app/api';
 
 const api = axios.create({
   baseURL: API_BASE,
@@ -14,14 +20,15 @@ api.interceptors.request.use((config) => {
   return config;
 });
 
-// Auto-logout on 401
+// Auto-logout on 401 — redirects navigator to /nav-login, not /login
 api.interceptors.response.use(
   (res) => res,
   (err) => {
     if (err.response?.status === 401) {
       localStorage.removeItem('previu_token');
       localStorage.removeItem('previu_user');
-      window.location.href = '/login';
+      // CHANGED: was '/login' — now '/nav-login' so navigators land correctly
+      window.location.href = '/nav-login';
     }
     return Promise.reject(err);
   }
@@ -42,13 +49,6 @@ export const authAPI = {
 };
 
 // ─── Patients ─────────────────────────────────────────────────────────────
-// GET    /api/patients?page=0&size=10
-// GET    /api/patients/search?searchTerm=xxx
-// GET    /api/patients/{id}
-// POST   /api/patients
-// PUT    /api/patients/{id}
-// DELETE /api/patients/{id}
-// GET    /api/patients/stats/total-active
 export const patientAPI = {
   list: (params) => {
     if (params?.search) {
@@ -60,67 +60,41 @@ export const patientAPI = {
       params: { page: params?.page || 0, size: params?.size || 10 }
     });
   },
-  get: (id) =>
-    api.get(`/patients/${id}`),
-  create: (data) =>
-    api.post('/patients', data),
-  update: (id, data) =>
-    api.put(`/patients/${id}`, data),
-  delete: (id) =>
-    api.delete(`/patients/${id}`),
-  stats: () =>
-    api.get('/patients/stats/total-active'),
+  get:    (id)       => api.get(`/patients/${id}`),
+  create: (data)     => api.post('/patients', data),
+  update: (id, data) => api.put(`/patients/${id}`, data),
+  delete: (id)       => api.delete(`/patients/${id}`),
+  stats:  ()         => api.get('/patients/stats/total-active'),
 };
 
 // ─── Addresses ────────────────────────────────────────────────────────────
-// GET    /api/patients/{patientId}/addresses
-// POST   /api/patients/{patientId}/addresses
-// PUT    /api/patients/{patientId}/addresses/{addressId}
-// DELETE /api/patients/{patientId}/addresses/{addressId}
 export const addressAPI = {
-  listByPatient: (patientId) =>
-    api.get(`/patients/${patientId}/addresses`),
-  create: (patientId, data) =>
-    api.post(`/patients/${patientId}/addresses`, data),
-  update: (patientId, addressId, data) =>
-    api.put(`/patients/${patientId}/addresses/${addressId}`, data),
-  delete: (patientId, addressId) =>
-    api.delete(`/patients/${patientId}/addresses/${addressId}`),
+  listByPatient: (patientId)              => api.get(`/patients/${patientId}/addresses`),
+  create:        (patientId, data)        => api.post(`/patients/${patientId}/addresses`, data),
+  update:        (patientId, addressId, data) => api.put(`/patients/${patientId}/addresses/${addressId}`, data),
+  delete:        (patientId, addressId)   => api.delete(`/patients/${patientId}/addresses/${addressId}`),
 };
 
 // ─── Appointments ──────────────────────────────────────────────────────────
-// POST   /api/appointments
-// GET    /api/appointments/{id}
-// GET    /api/appointments/patient/{patientId}
-// GET    /api/appointments/patient/{patientId}/upcoming
-// PATCH  /api/appointments/{id}/status
-// DELETE /api/appointments/{id}
 export const appointmentAPI = {
-  listByPatient: (patientId) =>
-    api.get(`/appointments/patient/${patientId}`),
-  listUpcomingByPatient: (patientId) =>
-    api.get(`/appointments/patient/${patientId}/upcoming`),
-  list: (params) =>
-    api.get('/appointments', { params }),
-  get: (id) =>
-    api.get(`/appointments/${id}`),
-  create: (data) =>
-    api.post('/appointments', data),
-  updateStatus: (id, status) =>
-    api.patch(`/appointments/${id}/status`, { status }),
-  cancel: (id) =>
-    api.delete(`/appointments/${id}`),
+  listByPatient:         (patientId) => api.get(`/appointments/patient/${patientId}`),
+  listUpcomingByPatient: (patientId) => api.get(`/appointments/patient/${patientId}/upcoming`),
+  list:         (params)     => api.get('/appointments', { params }),
+  get:          (id)         => api.get(`/appointments/${id}`),
+  create:       (data)       => api.post('/appointments', data),
+  updateStatus: (id, status) => api.patch(`/appointments/${id}/status`, { status }),
+  cancel:       (id)         => api.delete(`/appointments/${id}`),
   availableSlots: (doctorId, date) =>
     api.get('/appointments/available-slots', { params: { doctorId, date } }),
 };
 
 // ─── Doctors ───────────────────────────────────────────────────────────────
 export const doctorAPI = {
-  list: (params) => api.get('/doctors', { params }),
-  get: (id) => api.get(`/doctors/${id}`),
-  create: (data) => api.post('/doctors', data),
-  update: (id, data) => api.put(`/doctors/${id}`, data),
-  delete: (id) => api.delete(`/doctors/${id}`),
+  list:   (params)     => api.get('/doctors', { params }),
+  get:    (id)         => api.get(`/doctors/${id}`),
+  create: (data)       => api.post('/doctors', data),
+  update: (id, data)   => api.put(`/doctors/${id}`, data),
+  delete: (id)         => api.delete(`/doctors/${id}`),
 };
 
 // ─── Health Records ────────────────────────────────────────────────────────
@@ -136,50 +110,26 @@ export const recordAPI = {
 };
 
 // ─── Pre-Call Briefing ─────────────────────────────────────────────────────
-// GET /api/patients/{patientId}/pre-call-briefing
-// Returns aggregated navigator briefing: triage summary, pending actions,
-// lifestyle snippet, next appointment, trajectory direction.
 export const preCallBriefingAPI = {
-  get: (patientId) =>
-    api.get(`/patients/${patientId}/pre-call-briefing`),
+  get: (patientId) => api.get(`/patients/${patientId}/pre-call-briefing`),
 };
 
 // ─── WATI WhatsApp ─────────────────────────────────────────────────────────
-// All WATI calls are proxied through the Spring Boot backend.
-// The WATI API key (wati.api.token) never leaves the backend.
-//
-// POST /api/whatsapp/send-action-plan
-//   body: { toPhone, patientName, messageText }
-//   → backend calls WhatsAppTool.send() → WATI /api/v1/sendSessionMessage
-//   → returns { success: true }
-//
-// POST /api/whatsapp/send-template
-//   body: { toPhone, templateName, broadcastName, parameters }
-//   → backend calls WhatsAppTool.sendTemplate() — used for 30/90-day check-ins
 export const watiAPI = {
   sendActionPlan: (toPhone, patientName, messageText) =>
     api.post('/whatsapp/send-action-plan', { toPhone, patientName, messageText }),
-
   sendTemplate: (toPhone, templateName, broadcastName, parameters) =>
     api.post('/whatsapp/send-template', { toPhone, templateName, broadcastName, parameters }),
 };
 
-
 // ─── Stats ────────────────────────────────────────────────────────────────
-// GET /api/stats/dashboard
-// GET /api/stats/appointments?date=YYYY-MM-DD
-// GET /api/stats/patients
 export const statsAPI = {
-  dashboard: () => api.get('/stats/dashboard'),
+  dashboard:    ()     => api.get('/stats/dashboard'),
   appointments: (date) => api.get('/stats/appointments', { params: date ? { date } : {} }),
-  patients: () => api.get('/stats/patients'),
+  patients:     ()     => api.get('/stats/patients'),
 };
 
-// ─── Lab Tests (Partner Catalog) ──────────────────────────────────────────
-// GET /api/labtest/catalog/list?minPrice=0&maxPrice=10000&gender=MALE&page=1&pageSize=10
-// Response: { isLastPage, nextPage, skuList: [{ id, name, noOfTestsIncluded,
-//   testsIncluded: [{ name, code, groupName }], rate: { sellingPrice, listingPrice, currency },
-//   flags: { isFastingRequired, isHomeCollectible }, ... }] }
+// ─── Lab Tests ─────────────────────────────────────────────────────────────
 export const labTestAPI = {
   catalogList: (params) =>
     api.get('/labtest/catalog/list', {
@@ -191,17 +141,9 @@ export const labTestAPI = {
         pageSize: params?.pageSize ?? 5,
       },
     }),
-
-  // POST /api/labtest/slots/search
-  // body: { appointmentDate, pincode, patients: [{ name, gender, age, ageType, items: [{id,type,name}] }] }
-  slotsSearch: (payload) => api.post('/labtest/slots/search', payload),
-
-  // POST /api/labtest/orders → { orderId, orderNo, status, message, refOrderNo }
-  createOrder: (payload) => api.post('/labtest/orders', payload),
-
-  // GET /api/labtest/orders/{orderId} → Thyrocare order details (tracking, patients, price, …)
-  getOrder: (orderId, params) =>
-    api.get(`/labtest/orders/${encodeURIComponent(orderId)}`, { params }),
+  slotsSearch:  (payload)          => api.post('/labtest/slots/search', payload),
+  createOrder:  (payload)          => api.post('/labtest/orders', payload),
+  getOrder:     (orderId, params)  => api.get(`/labtest/orders/${encodeURIComponent(orderId)}`, { params }),
 };
 
 // ─── Lab Test Orders (persisted bookings) ─────────────────────────────────
@@ -232,94 +174,53 @@ export const labTestOrderAPI = {
 // PATCH  /api/navigators/{id}/toggle-active
 // PATCH  /api/navigators/{id}/change-password
 export const navigatorAPI = {
-  list: ()       => api.get('/navigators'),
-  get:  (id)     => api.get(`/navigators/${id}`),
-  create: (data) => api.post('/navigators', data),
-  update: (id, data) => api.put(`/navigators/${id}`, data),
-  toggleActive: (id) => api.patch(`/navigators/${id}/toggle-active`),
+  list:           ()         => api.get('/navigators'),
+  get:            (id)       => api.get(`/navigators/${id}`),
+  create:         (data)     => api.post('/navigators', data),
+  update:         (id, data) => api.put(`/navigators/${id}`, data),
+  toggleActive:   (id)       => api.patch(`/navigators/${id}/toggle-active`),
   changePassword: (id, data) => api.patch(`/navigators/${id}/change-password`, data),
 };
 
+// ─── Health Records (extended) ─────────────────────────────────────────────
 export const healthRecordAPI = {
-
-  // GET /api/patients/{patientId}/health-records
-  // Returns all latest records, ordered by draw date desc.
-  // Does NOT include download URLs — use getDownloadUrl for that.
-  list: (patientId, page, size) => {
+  list:          (patientId, page, size) => {
     const params = {};
     if (page !== undefined) params.page = page;
     if (size !== undefined) params.size = size;
     return api.get(`/patients/${patientId}/health-records`, { params });
   },
-
-  // GET /api/patients/{patientId}/health-records/{id}
-  get: (patientId, recordId) =>
-    api.get(`/patients/${patientId}/health-records/${recordId}`),
-
-  // GET /api/patients/{patientId}/health-records/{id}/download
-  // Returns { downloadUrl, expiresAt, fileName }
-  // downloadUrl is a pre-signed Railway bucket URL valid for 15 minutes.
-  // Open in a new tab: window.open(res.data.downloadUrl, '_blank', 'noopener')
-  getDownloadUrl: (patientId, recordId) =>
-    api.get(`/patients/${patientId}/health-records/${recordId}/download`),
-
-  // POST /api/patients/{patientId}/health-records (multipart)
-  // extractedText: optional — if you've already run pdf.js client-side,
-  // send the text here so the backend skips the EXTRACTING state entirely.
+  get:              (patientId, recordId)  => api.get(`/patients/${patientId}/health-records/${recordId}`),
+  getDownloadUrl:   (patientId, recordId)  => api.get(`/patients/${patientId}/health-records/${recordId}/download`),
   upload: (patientId, file, { recordType, drawDate, labName, notes, extractedText } = {}) => {
     const form = new FormData();
     form.append('file', file);
-    if (recordType)     form.append('recordType', recordType);
-    if (drawDate)       form.append('drawDate', drawDate);         // YYYY-MM-DD
-    if (labName)        form.append('labName', labName);
-    if (notes)          form.append('notes', notes);
-    if (extractedText)  form.append('extractedText', extractedText);
+    if (recordType)    form.append('recordType', recordType);
+    if (drawDate)      form.append('drawDate', drawDate);
+    if (labName)       form.append('labName', labName);
+    if (notes)         form.append('notes', notes);
+    if (extractedText) form.append('extractedText', extractedText);
     return api.post(`/patients/${patientId}/health-records`, form, {
       headers: { 'Content-Type': 'multipart/form-data' },
     });
   },
-
-  // PATCH /api/patients/{patientId}/health-records/{id}/extracted-text
-  // Call after pdf.js finishes client-side extraction.
-  saveExtractedText: (patientId, recordId, extractedText) =>
+  saveExtractedText:    (patientId, recordId, extractedText) =>
     api.patch(`/patients/${patientId}/health-records/${recordId}/extracted-text`, { extractedText }),
-
-  // PATCH /api/patients/{patientId}/health-records/{id}
-  // Update metadata only (draw date, lab name, notes, or corrected extracted text).
-  update: (patientId, recordId, data) =>
+  update:               (patientId, recordId, data) =>
     api.patch(`/patients/${patientId}/health-records/${recordId}`, data),
-
-  // POST /api/patients/{patientId}/health-records/{id}/triage
-  // Persist triage results after both Claude AI + RF model have run.
-  // Called from LabTriageEngine.js after a successful analysis.
-  saveTriage: (patientId, recordId, triageData) =>
+  saveTriage:           (patientId, recordId, triageData) =>
     api.post(`/patients/${patientId}/health-records/${recordId}/triage`, triageData),
-
-  // DELETE /api/patients/{patientId}/health-records/{id}
-  delete: (patientId, recordId) =>
+  delete:               (patientId, recordId) =>
     api.delete(`/patients/${patientId}/health-records/${recordId}`),
-
-  // GET /api/patients/{patientId}/health-records/{id}/triage/latest
-  // Returns the FULL triage result (all fields including claudeRawResponse,
-  // rfFeatureFlags etc.) for rendering the TriageReportModal.
-  getTriageResult: (patientId, recordId) =>
+  getTriageResult:      (patientId, recordId) =>
     api.get(`/patients/${patientId}/health-records/${recordId}/triage/latest`),
- 
-  // GET /api/patients/{patientId}/triage-history
-  // Returns all triage results for longitudinal trend view.
-  getTriageHistory: (patientId) =>
+  getTriageHistory:     (patientId) =>
     api.get(`/patients/${patientId}/triage-history`),
-
-  // PATCH /api/patients/{patientId}/health-records/{recordId}/triage/action-plan-checks
-  // Persists navigator checkbox state on every toggle from TriageReportModal.
-  // Debounced 800ms on the frontend — safe to call frequently.
-  // Returns the updated TriageResultDTO.Response so frontend can sync state.
   updateActionPlanChecks: (patientId, recordId, actionPlanCheckedJson) =>
     api.patch(
       `/patients/${patientId}/health-records/${recordId}/triage/action-plan-checks`,
       { actionPlanCheckedJson }
     ),
-
 };
 
 export default api;

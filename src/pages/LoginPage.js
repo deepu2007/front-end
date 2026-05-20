@@ -36,8 +36,8 @@ function GoogleIcon() {
 }
 
 const TABS = [
-  { id: 'email',    label: '✉️ Email & Password' },
-  { id: 'otp',      label: '📱 WhatsApp OTP' },
+  { id: 'email',    label: 'Email & Password' },
+  { id: 'otp',      label: 'WhatsApp' },
 ];
 
 export default function LoginPage() {
@@ -154,7 +154,7 @@ export default function LoginPage() {
                 <input
                   className="login-input"
                   type="tel"
-                  placeholder="+91 98765 43210"
+                  placeholder="98765 43210"
                   value={phone}
                   onChange={e => { setPhone(e.target.value); setError(''); }}
                   required

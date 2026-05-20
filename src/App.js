@@ -1,34 +1,42 @@
+// src/App.js
+// CHANGES:
+//   - /login  → PatientLoginPage  (phone + OTP)
+//   - /nav-login → existing LoginPage (email + password, unchanged)
+//   - PrivateRoute redirects to /nav-login when navigator session missing
+
 import React from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { GoogleOAuthProvider } from '@react-oauth/google';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import './index.css';
 
+import LoginPage            from './pages/LoginPage';           // now at /nav-login
+import PatientLoginPage     from './pages/PatientLoginPage';    // new, at /login
+import DashboardPage        from './pages/DashboardPage';
+import PatientListPage      from './pages/PatientListPage';
+import PatientDetailPage    from './pages/PatientDetailPage';
+import PatientFormPage      from './pages/PatientFormPage';
+import AppointmentsPage     from './pages/AppointmentsPage';
+import BookAppointmentPage  from './pages/BookAppointmentPage';
+import AddressPage          from './pages/AddressPage';
+import DoctorsPage          from './pages/DoctorsPage';
+import UsersPage            from './pages/UsersPage';
+import ProfilePage          from './pages/ProfilePage';
+import SlotPicker           from './pages/SlotPicker';
+import WelcomePage          from './pages/WelcomePage';
+import RegisterPage         from './pages/RegisterPage';
+import LabTriagePage        from './pages/LabTriagePage';
+import LabTestListPage      from './pages/LabTestListPage';
+import LabTestFormPage      from './pages/LabTestFormPage';
+import LabTestOrderDetailPage from './pages/LabTestOrderDetailPage';
+import PreCallBriefingPage  from './pages/PreCallBriefingPage';
+import ChatPage             from './pages/ChatPage';
 
-// Pages
-import LoginPage           from './pages/LoginPage';
-import DashboardPage       from './pages/DashboardPage';
-import PatientListPage     from './pages/PatientListPage';
-import PatientDetailPage   from './pages/PatientDetailPage';
-import PatientFormPage     from './pages/PatientFormPage';
-import AppointmentsPage    from './pages/AppointmentsPage';
-import BookAppointmentPage from './pages/BookAppointmentPage';
-import AddressPage         from './pages/AddressPage';
-import DoctorsPage         from './pages/DoctorsPage';
-import UsersPage           from './pages/UsersPage';
-import ProfilePage         from './pages/ProfilePage';
-import SlotPicker          from './pages/SlotPicker';
-import WelcomePage         from './pages/WelcomePage';
-import RegisterPage        from './pages/RegisterPage';
-import LabTriagePage       from './pages/LabTriagePage';
-import LabTestListPage         from './pages/LabTestListPage';
-import LabTestFormPage         from './pages/LabTestFormPage';
-import LabTestOrderDetailPage  from './pages/LabTestOrderDetailPage';
-import PreCallBriefingPage    from './pages/PreCallBriefingPage';
-
+// PrivateRoute guards navigator/doctor pages.
+// Redirects to /nav-login (NOT /login) on missing session.
 function PrivateRoute({ children }) {
   const { user } = useAuth();
-  return user ? children : <Navigate to="/login" replace />;
+  return user ? children : <Navigate to="/nav-login" replace />;
 }
 
 function AppRoutes() {
@@ -36,74 +44,47 @@ function AppRoutes() {
 
   return (
     <Routes>
-      <Route path="/login" element={user ? <Navigate to="/dashboard" replace /> : <LoginPage />} />
+      {/* ── Patient login (phone + OTP) ── */}
+      <Route path="/login" element={<PatientLoginPage />} />
 
+      {/* ── Navigator / Doctor login (email + password) ── */}
+      <Route
+        path="/nav-login"
+        element={user ? <Navigate to="/dashboard" replace /> : <LoginPage />}
+      />
+
+      {/* ── Root redirect ── */}
       <Route path="/" element={<Navigate to="/dashboard" replace />} />
 
-      <Route path="/dashboard" element={
-        <PrivateRoute><DashboardPage /></PrivateRoute>
-      } />
-
-      <Route path="/patients" element={
-        <PrivateRoute><PatientListPage /></PrivateRoute>
-      } />
-
-      <Route path="/patients/new" element={
-        <PrivateRoute><PatientFormPage /></PrivateRoute>
-      } />
-
-      <Route path="/patients/:id" element={
-        <PrivateRoute><PatientDetailPage /></PrivateRoute>
-      } />
-
-      <Route path="/patients/:id/pre-call-briefing" element={
-        <PrivateRoute><PreCallBriefingPage /></PrivateRoute>
-      } />
-
-      <Route path="/patients/:id/edit" element={
-        <PrivateRoute><PatientFormPage /></PrivateRoute>
-      } />
-
-      <Route path="/patients/:id/addresses" element={
-        <PrivateRoute><AddressPage /></PrivateRoute>
-      } />
-
-      <Route path="/appointments" element={
-        <PrivateRoute><AppointmentsPage /></PrivateRoute>
-      } />
-
-      <Route path="/appointments/new" element={
-        <PrivateRoute><BookAppointmentPage /></PrivateRoute>
-      } />
-
-      <Route path="/lab-triage" element={
-        <PrivateRoute><LabTriagePage /></PrivateRoute>
-      } />
-
-      <Route path="/lab-tests" element={
-        <PrivateRoute><LabTestListPage /></PrivateRoute>
-      } />
-
-      <Route path="/lab-tests/new" element={
-        <PrivateRoute><LabTestFormPage /></PrivateRoute>
-      } />
-
-      <Route path="/lab-tests/orders/:orderId" element={
-        <PrivateRoute><LabTestOrderDetailPage /></PrivateRoute>
-      } />
-
-      {/* Placeholders */}
+      {/* ── Navigator / Doctor protected routes ── */}
+      <Route path="/dashboard" element={<PrivateRoute><DashboardPage /></PrivateRoute>} />
+      <Route path="/patients"  element={<PrivateRoute><PatientListPage /></PrivateRoute>} />
+      <Route path="/patients/new" element={<PrivateRoute><PatientFormPage /></PrivateRoute>} />
+      <Route path="/patients/:id" element={<PrivateRoute><PatientDetailPage /></PrivateRoute>} />
+      <Route path="/patients/:id/pre-call-briefing" element={<PrivateRoute><PreCallBriefingPage /></PrivateRoute>} />
+      <Route path="/patients/:id/edit" element={<PrivateRoute><PatientFormPage /></PrivateRoute>} />
+      <Route path="/patients/:id/addresses" element={<PrivateRoute><AddressPage /></PrivateRoute>} />
+      <Route path="/appointments" element={<PrivateRoute><AppointmentsPage /></PrivateRoute>} />
+      <Route path="/appointments/new" element={<PrivateRoute><BookAppointmentPage /></PrivateRoute>} />
+      <Route path="/lab-triage" element={<PrivateRoute><LabTriagePage /></PrivateRoute>} />
+      <Route path="/lab-tests" element={<PrivateRoute><LabTestListPage /></PrivateRoute>} />
+      <Route path="/lab-tests/new" element={<PrivateRoute><LabTestFormPage /></PrivateRoute>} />
+      <Route path="/lab-tests/orders/:orderId" element={<PrivateRoute><LabTestOrderDetailPage /></PrivateRoute>} />
       <Route path="/records"  element={<PrivateRoute><Placeholder title="Health Records" /></PrivateRoute>} />
       <Route path="/doctors"  element={<PrivateRoute><DoctorsPage /></PrivateRoute>} />
       <Route path="/settings" element={<PrivateRoute><Placeholder title="Settings" /></PrivateRoute>} />
       <Route path="/users"    element={<PrivateRoute><UsersPage /></PrivateRoute>} />
       <Route path="/profile"  element={<PrivateRoute><ProfilePage /></PrivateRoute>} />
 
-      {/* Public routes — patients access via WhatsApp link */}
-      <Route path="/welcome" element={<WelcomePage />} />
-      <Route path="/book" element={<SlotPicker />} />
+      {/* ── Patient public routes (WhatsApp link entry) ── */}
+      <Route path="/welcome"  element={<WelcomePage />} />
+      <Route path="/book"     element={<SlotPicker />} />
       <Route path="/register" element={<RegisterPage />} />
 
+      {/* ── Patient chat (direct login entry) ── */}
+      <Route path="/chat" element={<ChatPage />} />
+
+      {/* ── Fallback ── */}
       <Route path="*" element={<Navigate to="/dashboard" replace />} />
     </Routes>
   );
