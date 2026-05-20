@@ -25,20 +25,70 @@ export function AuthProvider({ children }) {
     }
   };
 
+  const storeSession = (token, email, firstName, lastName, role) => {
+    const id = decodeJwtId(token);
+    const userData = { id, email, name: `${firstName} ${lastName}`, firstName, lastName, role };
+    localStorage.setItem('previu_token', token);
+    localStorage.setItem('previu_user', JSON.stringify(userData));
+    setUser(userData);
+  };
+
   const login = async (email, password) => {
     setLoading(true);
     setError('');
     try {
       const res = await authAPI.login(email, password);
       const { token, email: userEmail, firstName, lastName, role } = res.data;
-      const id = decodeJwtId(token);
-      const userData = { id, email: userEmail, name: `${firstName} ${lastName}`, firstName, lastName, role };
-      localStorage.setItem('previu_token', token);
-      localStorage.setItem('previu_user', JSON.stringify(userData));
-      setUser(userData);
+      storeSession(token, userEmail, firstName, lastName, role);
       return true;
     } catch (err) {
       setError(err.response?.data?.message || 'Invalid email or password');
+      return false;
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const googleLogin = async (accessToken) => {
+    setLoading(true);
+    setError('');
+    try {
+      const res = await authAPI.googleLogin(accessToken);
+      const { token, email, firstName, lastName, role } = res.data;
+      storeSession(token, email, firstName, lastName, role);
+      return true;
+    } catch (err) {
+      setError(err.response?.data?.message || 'Google sign-in failed. Ensure you use a @previu.health account.');
+      return false;
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const requestOTP = async (phone) => {
+    setLoading(true);
+    setError('');
+    try {
+      await authAPI.requestOTP(phone);
+      return true;
+    } catch (err) {
+      setError(err.response?.data?.message || 'Failed to send OTP. Check your number and try again.');
+      return false;
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const verifyOTP = async (phone, otp) => {
+    setLoading(true);
+    setError('');
+    try {
+      const res = await authAPI.verifyOTP(phone, otp);
+      const { token, email, firstName, lastName, role } = res.data;
+      storeSession(token, email, firstName, lastName, role);
+      return true;
+    } catch (err) {
+      setError(err.response?.data?.message || 'Invalid or expired OTP.');
       return false;
     } finally {
       setLoading(false);
@@ -52,7 +102,7 @@ export function AuthProvider({ children }) {
   };
 
   return (
-    <AuthContext.Provider value={{ user, login, logout, loading, error, setError }}>
+    <AuthContext.Provider value={{ user, login, googleLogin, requestOTP, verifyOTP, logout, loading, error, setError }}>
       {children}
     </AuthContext.Provider>
   );

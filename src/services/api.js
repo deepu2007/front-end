@@ -36,8 +36,16 @@ api.interceptors.response.use(
 
 // ─── Auth ─────────────────────────────────────────────────────────────────
 export const authAPI = {
-  login:    (email, password) => api.post('/auth/login', { email, password }),
-  register: (data)            => api.post('/auth/register', data),
+  login: (email, password) =>
+    api.post('/auth/login', { email, password }),
+  register: (data) =>
+    api.post('/auth/register', data),
+  googleLogin: (accessToken) =>
+    api.post('/auth/social/google', { accessToken }),
+  requestOTP: (phone) =>
+    api.post('/auth/social/otp/request', { phone }),
+  verifyOTP: (phone, otp) =>
+    api.post('/auth/social/otp/verify', { phone, otp }),
 };
 
 // ─── Patients ─────────────────────────────────────────────────────────────
