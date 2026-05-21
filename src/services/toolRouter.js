@@ -227,16 +227,16 @@ function buildSafeSlotRequest(slotSearchRequest, toolInput) {
 
     req.patients = [{
       name:    toolInput.patientName || 'Patient',
-      gender:  (toolInput.gender || 'male').toLowerCase(),
+      gender:  (toolInput.gender || 'MALE').toUpperCase(),  // Thyrocare requires MALE/FEMALE/OTHER
       age:     toolInput.age || 30,
       ageType: 'years',
       items:   testCode ? [{ id: testCode, type: testType, name: testName }] : [],
     }];
   } else {
-    // Normalise existing patients — gender must be lowercase for Thyrocare
+    // Normalise existing patients — gender must be UPPERCASE for Thyrocare (MALE/FEMALE/OTHER)
     req.patients = req.patients.map(p => ({
       ...p,
-      gender: p.gender ? p.gender.toLowerCase() : 'male',
+      gender: p.gender ? p.gender.toUpperCase() : 'MALE',
     }));
   }
 
