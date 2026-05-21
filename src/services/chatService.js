@@ -194,7 +194,6 @@ async function parseStream(body, onChunk) {
   let buffer    = '';
   let text      = '';
   const toolUseBlocks   = [];
-  let currentToolBlock  = null;
   let stopReason        = 'end_turn';
 
   while (true) {
@@ -219,15 +218,14 @@ async function parseStream(body, onChunk) {
           if (onChunk) onChunk(event.text);
           break;
 
-        case 'tool_use_start':
-          // Backend signals a tool call is starting
-          currentToolBlock = {
+        case 'tool_use':
+          // Backend sends complete tool_use block
+          toolUseBlocks.push({
             type:  'tool_use',
             id:    event.id    ?? `tool_${Date.now()}`,
             name:  event.name  ?? '',
             input: event.input ?? {},
-          };
-          toolUseBlocks.push(currentToolBlock);
+          });
           stopReason = 'tool_use';
           break;
 
