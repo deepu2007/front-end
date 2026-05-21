@@ -126,8 +126,12 @@ async function handleOrderLabTest(input, jwt) {
 
     case 'search_slots': {
       if (!slotSearchRequest) return { error: 'slotSearchRequest body is required.' };
+
+      // Guard: Thyrocare requires patients[] array — build one if Claude omitted it
+      const safeSlotRequest = buildSafeSlotRequest(slotSearchRequest, input);
+
       // POST /labtest/slots/search
-      return apiPost('/labtest/slots/search', slotSearchRequest, jwt);
+      return apiPost('/labtest/slots/search', safeSlotRequest, jwt);
     }
 
     case 'create_order': {
@@ -198,6 +202,45 @@ async function handleUpdateProfile(input, jwt) {
     default:
       return { error: `Unknown action: ${action}` };
   }
+}
+
+// ─── Slot request builder ─────────────────────────────────────────────────────
+// Thyrocare requires patients[] array in slot search.
+// Claude sometimes omits it or sends wrong fields — this builds a valid shape.
+
+function buildSafeSlotRequest(slotSearchRequest, toolInput) {
+  const req = { ...slotSearchRequest };
+
+  // Remove fields Thyrocare doesn't recognise
+  delete req.preferredTime;
+
+  if (!req.patients || !Array.isArray(req.patients) || req.patients.length === 0) {
+    // Extract test info from top-level fields if present
+    const testCode = req.testCode || req.itemId || '';
+    const testName = req.testName || testCode || 'Lab Test';
+    const testType = req.testType || 'Package';
+
+    delete req.testCode;
+    delete req.testName;
+    delete req.testType;
+    delete req.itemId;
+
+    req.patients = [{
+      name:    toolInput.patientName || 'Patient',
+      gender:  (toolInput.gender || 'male').toLowerCase(),
+      age:     toolInput.age || 30,
+      ageType: 'years',
+      items:   testCode ? [{ id: testCode, type: testType, name: testName }] : [],
+    }];
+  } else {
+    // Normalise existing patients — gender must be lowercase for Thyrocare
+    req.patients = req.patients.map(p => ({
+      ...p,
+      gender: p.gender ? p.gender.toLowerCase() : 'male',
+    }));
+  }
+
+  return req;
 }
 
 // ─── Order request sanitiser ─────────────────────────────────────────────────
