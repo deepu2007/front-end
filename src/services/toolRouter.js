@@ -138,8 +138,13 @@ async function handleOrderLabTest(input, jwt) {
         };
       }
       if (!orderRequest) return { error: 'orderRequest body is required.' };
+
+      // Sanitise orderRequest — CreateOrderRequest$OrderPrice expects String not Number.
+      // Claude sometimes sends price as integer (e.g. 1600) instead of string ("1600").
+      const sanitisedOrder = sanitiseOrderRequest(orderRequest);
+
       // POST /labtest/orders
-      return apiPost('/labtest/orders', orderRequest, jwt);
+      return apiPost('/labtest/orders', sanitisedOrder, jwt);
     }
 
     default:
@@ -193,6 +198,34 @@ async function handleUpdateProfile(input, jwt) {
     default:
       return { error: `Unknown action: ${action}` };
   }
+}
+
+// ─── Order request sanitiser ─────────────────────────────────────────────────
+// CreateOrderRequest$OrderPrice expects all price/amount fields as Strings.
+// Claude occasionally sends them as Numbers — this coerces them safely.
+
+function sanitiseOrderRequest(order) {
+  if (!order || typeof order !== 'object') return order;
+
+  const coerce = (obj) => {
+    if (!obj || typeof obj !== 'object') return obj;
+    const result = Array.isArray(obj) ? [] : {};
+    for (const [key, val] of Object.entries(obj)) {
+      // Price/amount/rate fields must be strings
+      const priceKeys = ['amount', 'price', 'sellingPrice', 'listingPrice',
+                         'rate', 'totalAmount', 'discount', 'tax'];
+      if (priceKeys.includes(key) && typeof val === 'number') {
+        result[key] = String(val);
+      } else if (val && typeof val === 'object') {
+        result[key] = coerce(val);
+      } else {
+        result[key] = val;
+      }
+    }
+    return result;
+  };
+
+  return coerce(order);
 }
 
 // ─── Public dispatcher ────────────────────────────────────────────────────────
