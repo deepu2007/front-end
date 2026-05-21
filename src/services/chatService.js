@@ -28,8 +28,8 @@ export async function sendChatMessage({ messages, patient, onChunk, onToolUse })
   let conversationMessages = pruneCatalogFromHistory([...messages]);
   let fullText = '';
 
-  // Agentic loop — keep going until no more tool calls
-  while (true) {
+  // Max 3 tool-call iterations — prevents runaway retries on Thyrocare/API errors
+  for (let i = 0; i < 3; i++) {
     const response = await fetch(`${API_BASE}/chat/message`, {
       method: 'POST',
       headers: {
