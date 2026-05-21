@@ -2,7 +2,7 @@
 
 > Single source of truth for the Previu Patient Management Platform frontend.
 > Read this at the start of every new chat session.
-> Last updated: 18 May 2026
+> Last updated: 21 May 2026
 
 ---
 
@@ -36,7 +36,7 @@
 | Fonts | DM Sans (body), Playfair Display (headings), DM Mono |
 | Backend | Spring Boot 3.2, Java 17 |
 | Database | PostgreSQL (Railway managed) |
-| Auth | JWT (BCrypt passwords) |
+| Auth | JWT (BCrypt passwords) — navigator: `previu_token` + `previu_user`; patient: `previu_token` + `previu_patient` |
 | AI / LLM | Anthropic Claude Sonnet 4 (proxied via Spring Boot — never called from browser) |
 | ML Model | Random Forest — 50 pure-JS decision trees, runs in-browser (RFModel.js) |
 | File storage | Railway native bucket (collected-pantry-wz6wibew) — S3-compatible via t3.storageapi.dev |
@@ -55,14 +55,25 @@ previu-frontend/
 ├── src/
 │   ├── index.css              ← Full design system + mobile responsive
 │   ├── index.js
-│   ├── App.js                 ← All routes — /patients/:id/pre-call-briefing added Sprint 3
+│   ├── App.js                 ← All routes — see Routing section below
 │   ├── context/
-│   │   └── AuthContext.js     ← useAuth() hook — exports hook ONLY, not context object
+│   │   └── AuthContext.js     ← useAuth() hook — navigator JWT auth only
 │   │                            {id, email, name, firstName, lastName, role}
 │   │                            id decoded from JWT sub claim via decodeJwtId() (Sprint 1)
+│   │                            401 interceptor in api.js redirects to /nav-login
 │   ├── services/
-│   │   └── api.js             ← healthRecordAPI, preCallBriefingAPI, watiAPI (Sprint 4)
-│   │                            API_BASE fallback: previuagenticplatform-production.up.railway.app
+│   │   ├── api.js             ← All Axios API calls (navigator portal)
+│   │   │                        JWT key: previu_token, user key: previu_user
+│   │   │                        API_BASE: REACT_APP_API_URL env var
+│   │   │                        healthRecordAPI, preCallBriefingAPI, watiAPI,
+│   │   │                        labTestAPI, patientAPI, appointmentAPI, etc.
+│   │   ├── chatService.js     ← NEW Sprint 6 — patient chat SSE streaming
+│   │   │                        calls /api/chat/message (Spring Boot proxy)
+│   │   │                        single-turn protocol, strips markdown
+│   │   └── toolRouter.js      ← NEW Sprint 6 — executes Claude tool_use blocks
+│   │                            book_appointment / order_lab_test / update_profile
+│   ├── hooks/
+│   │   └── useChat.js         ← NEW Sprint 6 — chat state, streaming, tool deduplication
 │   ├── utils/
 │   │   ├── triageUtils.js     ← Sprint 1 — pure action plan logic, no React imports
 │   │   └── whatsappUtils.js   ← Sprint 4 — buildWhatsAppDraft, formatPhoneForWhatsApp,
@@ -74,17 +85,31 @@ previu-frontend/
 │   │   │   ├── LabTriageTab.js
 │   │   │   ├── RFModel.js     ← Pure-JS Random Forest (50 trees, in-browser)
 │   │   │   └── labtriage.css
-│   │   └── healthrecords/
-│   │       ├── HealthRecordsTab.js  ← autoOpenRecordId prop (Sprint 4) — auto-opens
-│   │       │                          report modal when navigating from Pre-Call Briefing
-│   │       ├── useAutoTriage.js     ← 6-step pipeline, sends actionPlanJson in Step 5
-│   │       └── TriageReportModal.js ← 7 tabs + PDF + WhatsApp Draft (Sprint 4)
+│   │   ├── healthrecords/
+│   │   │   ├── HealthRecordsTab.js  ← autoOpenRecordId prop (Sprint 4)
+│   │   │   ├── useAutoTriage.js     ← 6-step pipeline
+│   │   │   └── TriageReportModal.js ← 7 tabs + PDF + WhatsApp Draft (Sprint 4)
+│   │   └── features/
+│   │       └── chat/               ← NEW Sprint 6 — patient chat UI
+│   │           ├── ChatWidget.jsx  ← floating bubble (bottom-right) for patient pages
+│   │           ├── ChatWindow.jsx  ← full chat UI — green header, message list, input
+│   │           ├── MessageBubble.jsx ← bubbles with timestamps, avatar, pre-wrap text
+│   │           ├── ToolStatusCard.jsx ← green pill showing tool-call status
+│   │           └── QuickReplyChip.jsx ← suggested action chips
 │   └── pages/
-│       ├── LoginPage.js
+│       ├── LoginPage.js            ← navigator email + password (now at /nav-login)
+│       ├── PatientLoginPage.jsx    ← NEW Sprint 6 — patient login at /login
+│       │                             two tabs: OTP (WhatsApp) + Password
+│       │                             mustChangePassword: inline change-password screen
+│       │                             on success: stores previu_token + previu_patient → /chat
+│       ├── ChatPage.jsx            ← NEW Sprint 6 — standalone full-screen chat at /chat
+│       ├── WelcomePage.js          ← UPDATED Sprint 6 — patient WhatsApp session token entry
+│       │                             now stores previu_token + previu_patient after resolve
+│       │                             mounts ChatWidget once patientId confirmed
 │       ├── DashboardPage.js
 │       ├── PatientListPage.js
-│       ├── PatientDetailPage.js  ← "📋 View Call Brief" button (Sprint 4)
-│       │                           reads ?recordId param, passes to HealthRecordsTab
+│       ├── PatientDetailPage.js    ← "📋 View Call Brief" button (Sprint 4)
+│       │                             reads ?recordId param, passes to HealthRecordsTab
 │       ├── PatientFormPage.js
 │       ├── AppointmentsPage.js
 │       ├── BookAppointmentPage.js
@@ -93,14 +118,44 @@ previu-frontend/
 │       ├── UsersPage.js
 │       ├── ProfilePage.js
 │       ├── LabTriagePage.js
-│       ├── LabTestListPage.js
-│       ├── LabTestFormPage.js
-│       ├── LabTestOrderDetailPage.js
-│       └── PreCallBriefingPage.js  ← Sprint 3 — navigator pre-call briefing UI
+│       ├── LabTestListPage.js      ← Sprint 5
+│       ├── LabTestFormPage.js      ← Sprint 5
+│       ├── LabTestOrderDetailPage.js ← Sprint 5
+│       ├── SlotPicker.js           ← patient appointment booking via WhatsApp link
+│       ├── RegisterPage.js         ← patient self-registration
+│       └── PreCallBriefingPage.js  ← Sprint 3
 ├── vercel.json
 ├── package.json
 └── .env.example
 ```
+
+---
+
+## 🔀 Routing
+
+| Route | Component | Access |
+|---|---|---|
+| `/login` | `PatientLoginPage` | Public — OTP or password |
+| `/nav-login` | `LoginPage` | Public — navigator email/password |
+| `/chat` | `ChatPage` | Patient JWT (`previu_token`) |
+| `/welcome` | `WelcomePage` | Public — WhatsApp session token |
+| `/book` | `SlotPicker` | Public |
+| `/register` | `RegisterPage` | Public |
+| `/dashboard` | `DashboardPage` | Navigator JWT (PrivateRoute) |
+| `/patients` and all other `/` routes | various | Navigator JWT (PrivateRoute) |
+
+`PrivateRoute` checks `useAuth()` → redirects to `/nav-login` (NOT `/login`) on missing session.
+`api.js` 401 interceptor → redirects to `/nav-login` (NOT `/login`).
+
+---
+
+## 🔑 localStorage Keys
+
+| Key | Contains | Set by | Read by |
+|---|---|---|---|
+| `previu_token` | JWT string | Navigator login, PatientLoginPage, WelcomePage | api.js interceptor, chatService.js, toolRouter.js |
+| `previu_user` | Navigator user object | AuthContext (navigator login) | AuthContext |
+| `previu_patient` | `{id, firstName, lastName, phone, email}` | WelcomePage, PatientLoginPage | ChatPage, ChatWidget, useChat |
 
 ---
 
@@ -113,6 +168,13 @@ previu-frontend/
 --brand-green:  #2d7a4f   /* logo green */
 --bg-canvas:    #f0ece4   /* warm cream */
 --bg-surface:   #ffffff   /* cards */
+```
+
+**Chat UI colors (Previu green theme):**
+```css
+green:      #1a7a3c
+greenDark:  #0f5a2a
+greenLight: #e8f5ec
 ```
 
 **Fonts:** DM Sans, Playfair Display, DM Mono
@@ -151,15 +213,41 @@ preCallBriefingAPI.get(patientId)
 ### watiAPI (Sprint 4)
 ```js
 watiAPI.sendActionPlan(toPhone, patientName, messageText)
-  // POST /api/whatsapp/send-action-plan
   // ⚠ Uses sendSessionMessage — requires active 24-hour WATI session
-  // Falls back to WhatsApp Web if no active session
-  // TODO: switch to sendTemplate once navigator_action_plan template approved
-
 watiAPI.sendTemplate(toPhone, templateName, broadcastName, parameters)
-  // POST /api/whatsapp/send-template
-  // Use for template-based sends (e.g. booking_confirmed)
 ```
+
+### labTestAPI (Sprint 5)
+```js
+labTestAPI.catalogList(params)        // GET /api/labtest/catalog/list
+labTestAPI.slotsSearch(payload)       // POST /api/labtest/slots/search
+labTestAPI.createOrder(payload)       // POST /api/labtest/orders
+labTestAPI.getOrder(orderId, params)  // GET /api/labtest/orders/{orderId}
+```
+
+---
+
+## 💬 Patient Chat Architecture — NEW Sprint 6
+
+```
+Patient logs in (/login) or arrives via WhatsApp (/welcome?token=xxx)
+  → previu_token (patient JWT) + previu_patient stored in localStorage
+
+ChatWidget (floating bubble, bottom-right) mounts on WelcomePage after patientId resolved
+ChatPage (/chat) — standalone full-screen version
+
+Flow:
+  useChat hook → chatService.js
+  → POST /api/chat/message (Spring Boot proxy — Anthropic never called from browser)
+  → SSE stream: text_delta / tool_use / stop / error events
+  → on tool_use: toolRouter.js calls Previu REST APIs with patient JWT
+  → tool result sent back as next message in loop (max 5 iterations)
+```
+
+**Single-turn protocol**: one Anthropic call per `/api/chat/message` request.
+**Tools**: `book_appointment`, `order_lab_test`, `update_profile` (all require `confirmed=true` before write).
+**Appointment date rule**: today to +7 days only (validated backend + system prompt).
+**Markdown**: stripped in `chatService.js` before display.
 
 ---
 
@@ -172,23 +260,16 @@ watiAPI.sendTemplate(toPhone, templateName, broadcastName, parameters)
 | 03 Disease Risk | `risk` | CVD / Metabolic / Renal risk % cards |
 | 04 Trajectory | `trajectory` | SVG TrajChart per marker, Bézier curves, projection dots |
 | 05 Convergence | `convergence` | 4-col flow: Biomarkers→Patterns→Root Drivers→Outcomes |
-| 06 Action Plan | `actions` | P1/P2/P3 checklist + persistent checkboxes + **WhatsApp Draft** (Sprint 4) |
+| 06 Action Plan | `actions` | P1/P2/P3 checklist + persistent checkboxes + WhatsApp Draft (Sprint 4) |
 | 07 Lifestyle | `lifestyle` | Layer 3 AI recommendation — generating / available / legacy |
 
 ### ActionPlanTab — WhatsApp Draft (Sprint 4)
 ```
 Navigator clicks "💬 WhatsApp Draft"
   → buildWhatsAppDraft(patient, triage, actions, drawDate) from whatsappUtils.js
-  → Draft modal opens — editable textarea, spell check enabled
-  → Navigator reviews + edits
-
-Navigator clicks "Open in WhatsApp →"
-  → watiAPI.sendActionPlan(phone, firstName, waDraft) — WATI backend send
-  → openWhatsAppDraft(phone, waDraft) — WhatsApp Web always opens as fallback
-  → Button shows "Sending…" → "✓ Sent!" for 3 seconds
-
-Patient.phone field used for toPhone.
-If WATI session not active → WATI fails silently, WhatsApp Web opens (navigator sends manually).
+  → Draft modal — editable textarea
+  → Navigator clicks "Open in WhatsApp →"
+  → watiAPI.sendActionPlan() + openWhatsAppDraft() (WhatsApp Web fallback)
 ```
 
 ### Key technical decisions
@@ -201,17 +282,15 @@ If WATI session not active → WATI fails silently, WhatsApp Web opens (navigato
 
 ## 🧠 triageUtils.js — src/utils/triageUtils.js (Sprint 1)
 
-Pure functions — no React imports. Single source of truth for action plan logic.
-
+Pure functions — no React imports.
 ```js
 buildActionPlan(triage, missing)
-serializeActionPlan(actionPlan)       // null for empty array
-deserializeActionPlan(actionPlanJson) // [] for null/malformed
-deserializeCheckedState(checkedJson)  // {} for null/malformed
-toggleCheckedState(state, id, checked, navigatorId) // immutable
-groupByPriority(items)                // { P1, P2, P3 }
+serializeActionPlan(actionPlan)
+deserializeActionPlan(actionPlanJson)
+deserializeCheckedState(checkedJson)
+toggleCheckedState(state, id, checked, navigatorId)
+groupByPriority(items)
 ```
-
 **Action item IDs:** `"acute"` `"rec"` `"miss"` `"follow"`
 
 ---
@@ -219,19 +298,11 @@ groupByPriority(items)                // { P1, P2, P3 }
 ## 🧠 whatsappUtils.js — src/utils/whatsappUtils.js (Sprint 4)
 
 Pure functions — no React imports.
-
 ```js
 buildWhatsAppDraft(patient, triage, actionItems, drawDate)
-  // Builds full message: greeting, plain-language risk framing,
-  // P1/P2/P3 items with 🔴🟡🟢 emojis, closing line
-  // v5.7 Agent 06 rules: plain language, non-catastrophic, max 3 P1 items
-
-formatPhoneForWhatsApp(phone)
-  // Handles 10-digit India numbers → adds 91 prefix
-  // Returns null for invalid numbers
-
-buildWhatsAppLink(phone, message)  // wa.me URL
-openWhatsAppDraft(phone, message)  // window.open with noopener,noreferrer
+formatPhoneForWhatsApp(phone)   // 10-digit India → 91 prefix
+buildWhatsAppLink(phone, message)
+openWhatsAppDraft(phone, message)
 ```
 
 ---
@@ -251,22 +322,11 @@ Upload → Step 1: pdf.js extract → Step 2: PATCH extracted text
 ## 📋 PreCallBriefingPage (Sprint 3)
 
 **Route:** `/patients/:id/pre-call-briefing`
-**Navigation:** "📋 View Call Brief" button on PatientDetailPage header
-
-**Sections:** patient header + risk badge, acute alert banner, triage card
-(draw date, trajectory, delta), pending P1/P2/P3 actions, next appointment,
-lifestyle snippet
 
 **"View Full Report →"** navigates to:
 `/patients/{id}?tab=Health+Records&recordId={healthRecordId}`
-→ `PatientDetailPage` reads `?recordId` param
-→ passes `autoOpenRecordId` to `HealthRecordsTab`
-→ `HealthRecordsTab` useEffect fires once after records load → auto-opens report modal
-
-**autoOpenRecordId useEffect pattern (critical):**
-- Uses `autoOpenFiredRef` — fires exactly once, prevents re-trigger on re-renders
-- Inlines fetch logic — does NOT depend on `handleShowReport` (unstable reference)
-- Stable dep array: `[autoOpenRecordId, loading, records, patientId]`
+→ `PatientDetailPage` reads `?recordId` → passes `autoOpenRecordId` to `HealthRecordsTab`
+→ `HealthRecordsTab` useEffect fires once (via `autoOpenFiredRef`) → auto-opens report modal
 
 ---
 
@@ -283,11 +343,13 @@ npx vercel deploy build --prod
 **Vercel:**
 ```
 REACT_APP_API_URL = https://previuagenticplatform-production.up.railway.app/api
+# NOTE: REACT_APP_ANTHROPIC_API_KEY is NOT needed — Anthropic called server-side only
 ```
 
 **Railway:**
 ```
-JWT_SECRET, SPRING_DATASOURCE_URL, calendly.api.token, anthropic.api.key
+JWT_SECRET, SPRING_DATASOURCE_URL, calendly.api.token
+ANTHROPIC_API_KEY    ← used by ChatService (server-side only)
 AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY
 AWS_ENDPOINT_URL = https://t3.storageapi.dev
 AWS_S3_BUCKET_NAME = collected-pantry-wz6wibew
@@ -303,11 +365,10 @@ wati.api.endpoint, wati.api.token
 - `aws.endpoint-url` hardcoded in `application.properties`
 - V4 + V5 Flyway migrations manual — `validate-on-migrate=false` permanent
 - `target/` must stay in `.dockerignore` and `.gitignore`
-- Backend login does NOT return `id` — decoded from JWT `sub` (= email)
-- **WhatsApp Draft**: WATI `sendSessionMessage` requires active 24-hour session.
-  If patient has not messaged WATI number recently, message is not delivered.
-  Fallback: WhatsApp Web opens for navigator to send manually.
-  Fix: use `sendTemplate("navigator_action_plan")` once approved — works anytime.
+- Backend navigator login does NOT return `id` — decoded from JWT `sub` (= email)
+- **WhatsApp Draft**: WATI `sendSessionMessage` requires active 24-hour session. Fallback: WhatsApp Web.
+- **Thyrocare sandbox** (`api-sandbox.thyrocare.com`) times out intermittently → 502. Retry resolves it.
+- **WATI OTP template** (`patient_otp`): body must start with plain text, not a variable — WhatsApp rejects otherwise.
 
 ---
 
@@ -328,18 +389,37 @@ wati.api.endpoint, wati.api.token
 ### Sprint 4 — WhatsApp Action Plan + Navigation (May 2026)
 - [x] whatsappUtils.js — buildWhatsAppDraft, formatPhoneForWhatsApp
 - [x] TriageReportModal ActionPlanTab — WhatsApp Draft button + modal
-- [x] watiAPI.sendActionPlan + WATI backend endpoint wired
+- [x] watiAPI.sendActionPlan + WATI backend endpoint
 - [x] PatientDetailPage — "📋 View Call Brief" button
 - [x] PreCallBriefingPage — View Full Report → auto-opens report modal
 - [x] HealthRecordsTab — autoOpenRecordId prop + fired-once useEffect
+
+### Sprint 5 — Lab Test Integration UI (May 2026)
+- [x] LabTestListPage, LabTestFormPage, LabTestOrderDetailPage
+- [x] labTestAPI in api.js (catalogList, slotsSearch, createOrder, getOrder)
+
+### Sprint 6 — Patient Chat + Auth (May 2026)
+- [x] PatientLoginPage — /login with OTP tab + Password tab
+- [x] mustChangePassword inline change-password screen
+- [x] LoginPage moved to /nav-login; api.js 401 → /nav-login
+- [x] WelcomePage updated — stores previu_token + previu_patient after session resolve
+- [x] ChatWidget — floating green bubble, mounts on WelcomePage
+- [x] ChatWindow, MessageBubble (timestamps, avatar), ToolStatusCard, QuickReplyChip
+- [x] useChat hook — streaming, tool status deduplication
+- [x] chatService.js — SSE proxy to /api/chat/message, markdown stripping
+- [x] toolRouter.js — book_appointment, order_lab_test, update_profile
+- [x] ChatPage — standalone /chat route
 
 ---
 
 ## 🔧 Remaining TODO
 
 - [ ] WhatsApp: switch to sendTemplate("navigator_action_plan") once approved
+- [ ] Add `selfRegistered=true` + `password` fields to RegisterPage form submission
+- [ ] Add "Forgot password" patient flow (OTP-based reset)
 - [ ] Draw dates in Trajectory PDF section (buildPrintHtml())
 - [ ] Export patients CSV — button exists, not wired
 - [ ] Settings page — navigator profile edit
 - [ ] Radiology triage — Claude Vision for X-ray/MRI
-- [ ] Sprint 5 — Wearable Integration (Terra Phase 1)
+- [ ] Sprint 7 — Wearable Integration (Terra Phase 1)
+- [ ] Frontend: display source="previu" stale-data warning on lab order detail page
