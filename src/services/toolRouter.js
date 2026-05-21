@@ -75,6 +75,13 @@ async function handleBookAppointment(input, jwt) {
       if (!doctorId || !appointmentDate) {
         return { error: 'doctorId and appointmentDate (YYYY-MM-DD) are required.' };
       }
+      // Guard: doctorId must be a valid UUID — Claude must call list_doctors first
+      const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+      if (!uuidRegex.test(doctorId)) {
+        return {
+          error: `Invalid doctorId "${doctorId}". Call list_doctors first and use the UUID "id" field from the response. Never guess or invent a doctor ID.`,
+        };
+      }
       return apiGet(`/appointments/available-slots?doctorId=${doctorId}&date=${appointmentDate}`, jwt);
     }
 
@@ -87,6 +94,13 @@ async function handleBookAppointment(input, jwt) {
       }
       if (!doctorId || !appointmentDate || !appointmentTime) {
         return { error: 'doctorId, appointmentDate, and appointmentTime are required.' };
+      }
+      // Guard: doctorId must be a valid UUID
+      const uuidRegex2 = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+      if (!uuidRegex2.test(doctorId)) {
+        return {
+          error: `Invalid doctorId "${doctorId}". Call list_doctors first and use the UUID "id" field from the response.`,
+        };
       }
       // POST /appointments — matches appointmentAPI.create(data)
       return apiPost('/appointments', {
@@ -229,7 +243,7 @@ function buildSafeSlotRequest(slotSearchRequest, toolInput) {
       name:    toolInput.patientName || 'Patient',
       gender:  (toolInput.gender || 'MALE').toUpperCase(),  // Thyrocare requires MALE/FEMALE/OTHER
       age:     toolInput.age || 30,
-      ageType: 'years',
+      ageType: 'YEAR',
       items:   testCode ? [{ id: testCode, type: testType, name: testName }] : [],
     }];
   } else {
