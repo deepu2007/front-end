@@ -1,22 +1,18 @@
 // src/components/features/chat/MessageBubble.jsx
-// Redesigned: assistant avatar, timestamps, better bubble styling,
-// professional spacing matching reference screenshot
+// UPDATED: navy user bubbles, gold accents, cream background — matches navigator portal
 
 import React from 'react';
 import ToolStatusCard from './ToolStatusCard';
 
 const C = {
-  green:        '#1a7a3c',
-  greenLight:   '#e8f5ec',
-  greenBorder:  '#b7dfc4',
-  white:        '#ffffff',
-  gray100:      '#f0f2f5',
-  gray200:      '#e4e6ea',
-  gray400:      '#9ca3af',
-  textPrimary:  '#1a1a2e',
-  textMuted:    '#6b7280',
-  userBubble:   '#1a7a3c',
-  assistBubble: '#ffffff',
+  navy:          '#0d1e35',
+  gold:          '#b8843a',
+  goldLight:     '#f5ede0',
+  goldBorder:    '#e8d0aa',
+  white:         '#ffffff',
+  gray200:       '#e8e4dc',
+  textPrimary:   '#1a1a2e',
+  textMuted:     '#9c9488',
 };
 
 const TOOL_LABELS = {
@@ -29,8 +25,8 @@ function AssistantAvatar({ size = 32 }) {
   return (
     <div style={{
       width: size, height: size, borderRadius: '50%',
-      background: C.greenLight,
-      border: `2px solid ${C.greenBorder}`,
+      background: C.goldLight,
+      border: `2px solid ${C.goldBorder}`,
       display: 'flex', alignItems: 'center', justifyContent: 'center',
       fontSize: size * 0.45, flexShrink: 0, alignSelf: 'flex-end',
     }}>
@@ -53,18 +49,15 @@ export default function MessageBubble({ message, timestamp, compact }) {
       marginBottom: compact ? 10 : 14,
       animation: 'slide-up 0.18s ease',
     }}>
-
       {/* Assistant avatar */}
       {!isUser && <AssistantAvatar size={avatarSz} />}
 
-      {/* Column: tool cards + bubble + timestamp */}
       <div style={{
         display: 'flex', flexDirection: 'column',
         alignItems: isUser ? 'flex-end' : 'flex-start',
         maxWidth: compact ? '82%' : '75%',
         gap: 4,
       }}>
-
         {/* Tool status cards */}
         {!isUser && toolStatuses.length > 0 && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 4, width: '100%' }}>
@@ -86,13 +79,15 @@ export default function MessageBubble({ message, timestamp, compact }) {
             borderRadius: isUser
               ? '18px 18px 4px 18px'
               : '18px 18px 18px 4px',
-            background: isUser ? C.userBubble : C.assistBubble,
+            // User: navy (matches app header/sidebar)
+            // Assistant: white card with warm border (matches app cards)
+            background: isUser ? C.navy : C.white,
             color: isUser ? C.white : C.textPrimary,
             fontSize: compact ? 13 : 14,
             lineHeight: 1.65,
             boxShadow: isUser
-              ? '0 1px 6px rgba(26,122,60,0.25)'
-              : '0 1px 3px rgba(0,0,0,0.08)',
+              ? '0 1px 6px rgba(13,30,53,0.25)'
+              : '0 1px 3px rgba(0,0,0,0.06)',
             border: isUser ? 'none' : `1px solid ${C.gray200}`,
             whiteSpace: 'pre-wrap',
             wordBreak: 'break-word',
@@ -102,7 +97,7 @@ export default function MessageBubble({ message, timestamp, compact }) {
             {streaming && (
               <span style={{
                 display: 'inline-block', width: 7, height: 13,
-                background: isUser ? 'rgba(255,255,255,0.7)' : C.green,
+                background: isUser ? 'rgba(255,255,255,0.7)' : C.gold,
                 borderRadius: 1, marginLeft: 3, verticalAlign: 'middle',
                 animation: 'cursor-blink 0.9s step-end infinite',
               }} />
@@ -123,7 +118,7 @@ export default function MessageBubble({ message, timestamp, compact }) {
         )}
       </div>
 
-      {/* Spacer for user side (no avatar) */}
+      {/* Spacer for user side */}
       {isUser && <div style={{ width: avatarSz, flexShrink: 0 }} />}
     </div>
   );

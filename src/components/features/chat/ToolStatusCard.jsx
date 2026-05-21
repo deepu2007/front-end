@@ -1,5 +1,5 @@
 // src/components/features/chat/ToolStatusCard.jsx
-// Redesigned: cleaner pill style, Previu green theme
+// UPDATED: gold accent colors matching Previu brand
 
 import React from 'react';
 
@@ -12,10 +12,11 @@ export default function ToolStatusCard({ toolName, status, labels }) {
       display: 'inline-flex', alignItems: 'center', gap: 7,
       padding: '5px 12px',
       borderRadius: 20,
-      background: running ? '#e8f5ec' : '#f0fdf4',
-      border: `1px solid ${running ? '#b7dfc4' : '#86efac'}`,
+      // Gold tint — matches brand-accent light usage in the app
+      background: running ? '#f5ede0' : '#f0fdf4',
+      border: `1px solid ${running ? '#e8d0aa' : '#86efac'}`,
       fontSize: 12, fontWeight: 500,
-      color: running ? '#166534' : '#15803d',
+      color: running ? '#7a5520' : '#15803d',
       width: 'fit-content',
     }}>
       <span style={{ fontSize: 13 }}>{meta.emoji}</span>
@@ -25,7 +26,7 @@ export default function ToolStatusCard({ toolName, status, labels }) {
           {[0, 0.2, 0.4].map((delay, i) => (
             <span key={i} style={{
               width: 4, height: 4, borderRadius: '50%',
-              background: '#1a7a3c',
+              background: '#b8843a',   // brand-accent gold
               animation: `dot-bounce 1s ease-in-out ${delay}s infinite`,
             }} />
           ))}
@@ -33,6 +34,13 @@ export default function ToolStatusCard({ toolName, status, labels }) {
       )}
       {status === 'done'  && <span style={{ color: '#15803d' }}>✓</span>}
       {status === 'error' && <span style={{ color: '#dc2626' }}>✗</span>}
+
+      <style>{`
+        @keyframes dot-bounce {
+          0%,80%,100% { transform: translateY(0); }
+          40%          { transform: translateY(-4px); }
+        }
+      `}</style>
     </div>
   );
 }

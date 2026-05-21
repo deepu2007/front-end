@@ -1,5 +1,5 @@
 // src/components/features/chat/QuickReplyChip.jsx
-// Redesigned: cleaner chips, Previu green theme
+// UPDATED: gold accent colors matching Previu brand
 
 import React from 'react';
 
@@ -25,9 +25,9 @@ export default function QuickReplyChip({ onSelect, disabled, compact }) {
           style={{
             padding: compact ? '7px 12px' : '8px 14px',
             borderRadius: 20,
-            border: '1.5px solid #b7dfc4',
-            background: disabled ? '#f8f9fa' : '#e8f5ec',
-            color: disabled ? '#9ca3af' : '#166534',
+            border: '1.5px solid #e8d0aa',           // gold border
+            background: disabled ? '#f5f3ef' : '#f5ede0',  // gold light bg
+            color: disabled ? '#9c9488' : '#7a5520',       // gold text
             fontSize: compact ? 12 : 13,
             fontWeight: 500,
             cursor: disabled ? 'not-allowed' : 'pointer',
@@ -37,16 +37,16 @@ export default function QuickReplyChip({ onSelect, disabled, compact }) {
           }}
           onMouseEnter={e => {
             if (!disabled) {
-              e.currentTarget.style.background   = '#d1fae5';
-              e.currentTarget.style.borderColor  = '#1a7a3c';
-              e.currentTarget.style.color        = '#1a7a3c';
+              e.currentTarget.style.background   = '#eddbb8';
+              e.currentTarget.style.borderColor  = '#b8843a';
+              e.currentTarget.style.color        = '#5a3d10';
             }
           }}
           onMouseLeave={e => {
             if (!disabled) {
-              e.currentTarget.style.background   = '#e8f5ec';
-              e.currentTarget.style.borderColor  = '#b7dfc4';
-              e.currentTarget.style.color        = '#166534';
+              e.currentTarget.style.background   = '#f5ede0';
+              e.currentTarget.style.borderColor  = '#e8d0aa';
+              e.currentTarget.style.color        = '#7a5520';
             }
           }}
         >

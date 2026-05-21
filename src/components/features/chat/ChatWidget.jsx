@@ -1,5 +1,5 @@
 // src/components/features/chat/ChatWidget.jsx
-// Updated: bubble uses Previu green, slide-up animation, unread dot
+// UPDATED: navy bubble with gold border — matches Previu navigator portal
 
 import React, { useState, useMemo } from 'react';
 import ChatWindow from './ChatWindow';
@@ -13,8 +13,8 @@ function getPatientFromStorage() {
 }
 
 export default function ChatWidget() {
-  const [open, setOpen]   = useState(false);
-  const patient           = useMemo(() => getPatientFromStorage(), []);
+  const [open, setOpen] = useState(false);
+  const patient         = useMemo(() => getPatientFromStorage(), []);
   const { displayMessages, isLoading, error, sendMessage, clearChat } = useChat(patient);
 
   if (!patient) return null;
@@ -27,11 +27,12 @@ export default function ChatWidget() {
           position: 'fixed', bottom: 90, right: 20,
           width: 370, height: 560,
           borderRadius: 16,
-          boxShadow: '0 12px 40px rgba(0,0,0,0.18), 0 2px 8px rgba(0,0,0,0.08)',
+          boxShadow: '0 12px 40px rgba(13,30,53,0.22), 0 2px 8px rgba(0,0,0,0.08)',
           overflow: 'hidden',
           display: 'flex', flexDirection: 'column',
           zIndex: 9999,
           animation: 'widget-slide-up 0.22s cubic-bezier(0.34,1.56,0.64,1)',
+          border: '1px solid rgba(184,132,58,0.2)',  // subtle gold border
         }}>
           {error && (
             <div style={{
@@ -53,7 +54,7 @@ export default function ChatWidget() {
         </div>
       )}
 
-      {/* Floating bubble */}
+      {/* Floating bubble — navy with gold border */}
       <button
         onClick={() => setOpen(o => !o)}
         aria-label={open ? 'Close chat' : 'Open Previu Assistant'}
@@ -61,22 +62,23 @@ export default function ChatWidget() {
           position: 'fixed', bottom: 24, right: 24,
           width: 56, height: 56, borderRadius: '50%', border: 'none',
           background: open
-            ? '#0f5a2a'
-            : 'linear-gradient(135deg, #1a7a3c 0%, #0f5a2a 100%)',
+            ? '#071428'
+            : 'linear-gradient(135deg, #0d1e35 0%, #071428 100%)',
           color: '#fff',
           cursor: 'pointer',
           display: 'flex', alignItems: 'center', justifyContent: 'center',
-          boxShadow: '0 4px 16px rgba(26,122,60,0.45)',
+          // Gold ring — matches brand-accent
+          boxShadow: '0 4px 16px rgba(13,30,53,0.4), 0 0 0 2px #b8843a',
           zIndex: 10000,
           transition: 'transform 0.18s ease, box-shadow 0.18s ease',
         }}
         onMouseEnter={e => {
           e.currentTarget.style.transform  = 'scale(1.08)';
-          e.currentTarget.style.boxShadow  = '0 6px 24px rgba(26,122,60,0.55)';
+          e.currentTarget.style.boxShadow  = '0 6px 24px rgba(13,30,53,0.5), 0 0 0 2px #b8843a';
         }}
         onMouseLeave={e => {
           e.currentTarget.style.transform  = 'scale(1)';
-          e.currentTarget.style.boxShadow  = '0 4px 16px rgba(26,122,60,0.45)';
+          e.currentTarget.style.boxShadow  = '0 4px 16px rgba(13,30,53,0.4), 0 0 0 2px #b8843a';
         }}
       >
         {open
@@ -97,7 +99,8 @@ export default function ChatWidget() {
         <div style={{
           position: 'fixed', bottom: 70, right: 20,
           width: 10, height: 10, borderRadius: '50%',
-          background: '#ef4444', border: '2px solid #fff',
+          background: '#b8843a',   // gold dot — brand-accent
+          border: '2px solid #fff',
           zIndex: 10001,
         }} />
       )}
