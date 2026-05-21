@@ -228,11 +228,21 @@ function buildSafeSlotRequest(slotSearchRequest, toolInput) {
   // Remove fields Thyrocare doesn't recognise
   delete req.preferredTime;
 
+  // Valid Thyrocare item types
+  const VALID_TYPES = ['OFFER', 'PSKU', 'SSKU', 'OSKU'];
+
+  const normaliseType = (t) => {
+    if (!t) return 'SSKU';
+    const upper = t.toUpperCase();
+    // Map common aliases
+    if (upper === 'PACKAGE' || upper === 'SKU') return 'SSKU';
+    return VALID_TYPES.includes(upper) ? upper : 'SSKU';
+  };
+
   if (!req.patients || !Array.isArray(req.patients) || req.patients.length === 0) {
-    // Extract test info from top-level fields if present
     const testCode = req.testCode || req.itemId || '';
     const testName = req.testName || testCode || 'Lab Test';
-    const testType = req.testType || 'Package';
+    const testType = normaliseType(req.testType);  // normalise, default SSKU
 
     delete req.testCode;
     delete req.testName;
@@ -241,16 +251,21 @@ function buildSafeSlotRequest(slotSearchRequest, toolInput) {
 
     req.patients = [{
       name:    toolInput.patientName || 'Patient',
-      gender:  (toolInput.gender || 'MALE').toUpperCase(),  // Thyrocare requires MALE/FEMALE/OTHER
+      gender:  (toolInput.gender || 'MALE').toUpperCase(),
       age:     toolInput.age || 30,
       ageType: 'YEAR',
       items:   testCode ? [{ id: testCode, type: testType, name: testName }] : [],
     }];
   } else {
-    // Normalise existing patients — gender must be UPPERCASE for Thyrocare (MALE/FEMALE/OTHER)
+    // Normalise existing patients
     req.patients = req.patients.map(p => ({
       ...p,
       gender: p.gender ? p.gender.toUpperCase() : 'MALE',
+      ageType: p.ageType ? p.ageType.toUpperCase() : 'YEAR',
+      items: Array.isArray(p.items) ? p.items.map(item => ({
+        ...item,
+        type: normaliseType(item.type),  // fix Package → SSKU etc.
+      })) : p.items,
     }));
   }
 
