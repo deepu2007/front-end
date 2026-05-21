@@ -1,26 +1,30 @@
 // src/components/features/chat/ChatWindow.jsx
-// Redesigned: timestamps, date separators, assistant avatar,
-// professional spacing — Previu green/white color scheme
+// UPDATED: colors aligned to Previu design system from navigator portal
+// Navy header (#0d1e35), gold accents (#b8843a), cream canvas (#f0ece4)
 
 import React, { useEffect, useRef, useState } from 'react';
 import MessageBubble from './MessageBubble';
 import QuickReplyChip from './QuickReplyChip';
 
-// Previu green palette (matches navigator portal)
+// Previu design tokens — exact match to navigator portal (index.css)
 const C = {
-  green:       '#1a7a3c',
-  greenDark:   '#0f5a2a',
-  greenLight:  '#e8f5ec',
-  greenBorder: '#b7dfc4',
-  white:       '#ffffff',
-  gray50:      '#f8f9fa',
-  gray100:     '#f0f2f5',
-  gray200:     '#e4e6ea',
-  gray400:     '#9ca3af',
-  gray600:     '#6b7280',
-  gray900:     '#111827',
-  textPrimary: '#1a1a2e',
-  textMuted:   '#6b7280',
+  navy:          '#0d1e35',   // brand-dark — header, sidebar
+  navyDeep:      '#071428',   // slightly darker for gradients
+  gold:          '#b8843a',   // brand-accent — primary CTA
+  goldHover:     '#a0722e',   // gold hover state
+  goldLight:     '#f5ede0',   // gold tint for backgrounds
+  goldBorder:    '#e8d0aa',   // gold border
+  cream:         '#f0ece4',   // bg-canvas — app background
+  white:         '#ffffff',
+  gray100:       '#f5f3ef',   // subtle warm gray
+  gray200:       '#e8e4dc',   // border
+  gray400:       '#9c9488',   // muted text
+  gray600:       '#6b6560',   // secondary text
+  textPrimary:   '#1a1a2e',   // main text
+  textSecondary: '#4a4540',   // secondary text
+  textMuted:     '#9c9488',   // muted
+  userBubble:    '#0d1e35',   // navy for user messages
+  assistBubble:  '#ffffff',   // white for assistant
 };
 
 function formatTime(date) {
@@ -31,7 +35,6 @@ function formatDateLabel(date) {
   const today     = new Date();
   const yesterday = new Date(today);
   yesterday.setDate(yesterday.getDate() - 1);
-
   if (date.toDateString() === today.toDateString())     return 'Today';
   if (date.toDateString() === yesterday.toDateString()) return 'Yesterday';
   return date.toLocaleDateString([], { day: 'numeric', month: 'short', year: 'numeric' });
@@ -47,7 +50,7 @@ function DateSeparator({ label }) {
       <span style={{
         fontSize: 11, fontWeight: 600, color: C.textMuted,
         textTransform: 'uppercase', letterSpacing: '0.8px',
-        background: C.gray50, padding: '3px 10px',
+        background: C.cream, padding: '3px 10px',
         borderRadius: 20, border: `1px solid ${C.gray200}`,
       }}>
         {label}
@@ -60,13 +63,12 @@ function DateSeparator({ label }) {
 export default function ChatWindow({
   displayMessages, isLoading, onSend, onClear, patient, onClose, compact,
 }) {
-  const [input, setInput]     = useState('');
-  const bottomRef             = useRef(null);
-  const textareaRef           = useRef(null);
-  const isEmpty               = displayMessages.length === 0;
+  const [input, setInput]   = useState('');
+  const bottomRef           = useRef(null);
+  const textareaRef         = useRef(null);
+  const isEmpty             = displayMessages.length === 0;
+  const [msgTimestamps]     = useState(() => new Map());
 
-  // Attach timestamps to messages on first render
-  const [msgTimestamps] = useState(() => new Map());
   displayMessages.forEach((_, i) => {
     if (!msgTimestamps.has(i)) msgTimestamps.set(i, new Date());
   });
@@ -90,7 +92,6 @@ export default function ChatWindow({
     }
   }
 
-  // Group messages by date for separators
   let lastDateLabel = null;
 
   return (
@@ -102,20 +103,19 @@ export default function ChatWindow({
       overflow: 'hidden',
     }}>
 
-      {/* ── Header ── */}
+      {/* ── Header — navy matching sidebar/topbar ── */}
       <div style={{
         display: 'flex', alignItems: 'center', justifyContent: 'space-between',
         padding: compact ? '12px 16px' : '14px 20px',
-        background: C.green,
+        background: C.navy,
         flexShrink: 0,
       }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          {/* Avatar */}
           <div style={{
             width: compact ? 34 : 40, height: compact ? 34 : 40,
             borderRadius: '50%',
-            background: 'rgba(255,255,255,0.2)',
-            border: '2px solid rgba(255,255,255,0.4)',
+            background: 'rgba(184,132,58,0.2)',   // gold tint
+            border: `2px solid ${C.gold}`,
             display: 'flex', alignItems: 'center', justifyContent: 'center',
             fontSize: compact ? 16 : 20, flexShrink: 0,
           }}>
@@ -123,8 +123,8 @@ export default function ChatWindow({
           </div>
           <div>
             <div style={{
-              fontWeight: 700, fontSize: compact ? 13 : 15, color: C.white,
-              letterSpacing: '0.1px',
+              fontWeight: 700, fontSize: compact ? 13 : 15,
+              color: C.white, letterSpacing: '0.1px',
             }}>
               Previu Assistant
             </div>
@@ -134,7 +134,7 @@ export default function ChatWindow({
                 background: '#4ade80',
                 boxShadow: '0 0 0 2px rgba(74,222,128,0.3)',
               }} />
-              <span style={{ fontSize: 11, color: 'rgba(255,255,255,0.8)' }}>
+              <span style={{ fontSize: 11, color: 'rgba(255,255,255,0.7)' }}>
                 {patient ? `Hi ${patient.firstName}` : 'Online'}
               </span>
             </div>
@@ -143,17 +143,21 @@ export default function ChatWindow({
 
         <div style={{ display: 'flex', gap: 4 }}>
           <button onClick={onClear} title="Clear chat" style={{
-            background: 'rgba(255,255,255,0.15)', border: 'none',
-            color: C.white, cursor: 'pointer', fontSize: 11,
-            padding: '4px 10px', borderRadius: 6, fontWeight: 500,
+            background: 'rgba(255,255,255,0.1)',
+            border: '1px solid rgba(255,255,255,0.15)',
+            color: 'rgba(255,255,255,0.8)',
+            cursor: 'pointer', fontSize: 11, fontWeight: 500,
+            padding: '4px 10px', borderRadius: 6,
             fontFamily: 'inherit',
           }}>
             Clear
           </button>
           {onClose && (
             <button onClick={onClose} title="Close" style={{
-              background: 'rgba(255,255,255,0.15)', border: 'none',
-              color: C.white, cursor: 'pointer', fontSize: 16,
+              background: 'rgba(255,255,255,0.1)',
+              border: '1px solid rgba(255,255,255,0.15)',
+              color: 'rgba(255,255,255,0.8)',
+              cursor: 'pointer', fontSize: 16,
               padding: '4px 8px', borderRadius: 6, lineHeight: 1,
             }}>
               ✕
@@ -162,28 +166,26 @@ export default function ChatWindow({
         </div>
       </div>
 
-      {/* ── Message list ── */}
+      {/* ── Message list — cream canvas background ── */}
       <div style={{
-        flex: 1, overflowY: 'auto', padding: compact ? '12px 14px' : '16px 20px',
+        flex: 1, overflowY: 'auto',
+        padding: compact ? '12px 14px' : '16px 20px',
         display: 'flex', flexDirection: 'column',
-        background: C.gray50,
+        background: C.cream,
       }}>
-
-        {/* Empty state */}
         {isEmpty && (
-          <div style={{
-            margin: 'auto', textAlign: 'center', maxWidth: 260,
-          }}>
+          <div style={{ margin: 'auto', textAlign: 'center', maxWidth: 260 }}>
             <div style={{
               width: 64, height: 64, borderRadius: '50%',
-              background: C.greenLight, border: `2px solid ${C.greenBorder}`,
+              background: C.goldLight,
+              border: `2px solid ${C.goldBorder}`,
               display: 'flex', alignItems: 'center', justifyContent: 'center',
               fontSize: 28, margin: '0 auto 14px',
             }}>
               🩺
             </div>
             <div style={{
-              fontWeight: 700, color: C.textPrimary, marginBottom: 6, fontSize: 15,
+              fontWeight: 700, color: C.navy, marginBottom: 6, fontSize: 15,
             }}>
               How can I help you today?
             </div>
@@ -210,13 +212,12 @@ export default function ChatWindow({
             </React.Fragment>
           );
         })}
-
         <div ref={bottomRef} />
       </div>
 
       {/* ── Quick replies ── */}
       {isEmpty && (
-        <div style={{ padding: compact ? '0 14px' : '0 20px', background: C.gray50 }}>
+        <div style={{ padding: compact ? '0 14px' : '0 20px', background: C.cream }}>
           <QuickReplyChip onSelect={onSend} disabled={isLoading} compact={compact} />
         </div>
       )}
@@ -243,19 +244,19 @@ export default function ChatWindow({
             padding: compact ? '9px 14px' : '11px 16px',
             fontSize: compact ? 13 : 14,
             fontFamily: 'inherit', outline: 'none',
-            background: C.gray50, color: C.textPrimary,
+            background: C.gray100, color: C.textPrimary,
             lineHeight: 1.5, maxHeight: 100, overflowY: 'auto',
             transition: 'border-color 0.2s, box-shadow 0.2s',
           }}
           onFocus={e => {
-            e.target.style.borderColor = C.green;
-            e.target.style.boxShadow   = `0 0 0 3px ${C.greenLight}`;
+            e.target.style.borderColor = C.gold;
+            e.target.style.boxShadow   = `0 0 0 3px ${C.goldLight}`;
             e.target.style.background  = C.white;
           }}
           onBlur={e => {
             e.target.style.borderColor = C.gray200;
             e.target.style.boxShadow   = 'none';
-            e.target.style.background  = C.gray50;
+            e.target.style.background  = C.gray100;
           }}
         />
         <button
@@ -263,14 +264,16 @@ export default function ChatWindow({
           disabled={!input.trim() || isLoading}
           style={{
             width: 40, height: 40, borderRadius: '50%', border: 'none',
-            background: !input.trim() || isLoading ? C.gray200 : C.green,
+            background: !input.trim() || isLoading
+              ? C.gray200
+              : `linear-gradient(135deg, ${C.gold} 0%, ${C.goldHover} 100%)`,
             color: !input.trim() || isLoading ? C.gray400 : C.white,
             cursor: !input.trim() || isLoading ? 'not-allowed' : 'pointer',
             fontSize: 18, display: 'flex', alignItems: 'center',
             justifyContent: 'center', flexShrink: 0,
             transition: 'all 0.2s',
             boxShadow: !input.trim() || isLoading
-              ? 'none' : '0 2px 8px rgba(26,122,60,0.35)',
+              ? 'none' : '0 2px 8px rgba(184,132,58,0.4)',
           }}
           aria-label="Send"
         >
