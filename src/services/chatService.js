@@ -1,24 +1,45 @@
 // src/services/chatService.js
-// UPDATED: handles date_validation_error SSE event from backend
+// UPDATED: calls /api/chat/message on your Spring Boot backend instead of
+// calling Anthropic directly from the browser (fixes CORS preflight 400 error).
+// The Anthropic API key stays on the server — never exposed to the browser.
 
 import { executeToolCall } from './toolRouter';
 
 const API_BASE = process.env.REACT_APP_API_URL
   || 'https://previuagenticplatform-production.up.railway.app/api';
 
+/**
+ * Main entry point — sends messages to the Spring Boot chat proxy.
+ * The proxy handles Anthropic streaming and tool_use detection server-side,
+ * forwarding SSE text deltas back to the browser.
+ * Tool calls (Previu API calls) are still executed client-side via toolRouter.js.
+ *
+ * @param {object[]} messages  Anthropic-format conversation history
+ * @param {object}   patient   Patient identity from localStorage
+ * @param {function} onChunk   Called with each streamed text delta string
+ * @param {function} onToolUse Called when a tool call starts { toolName, input }
+ * @returns {Promise<string>}  Final full assistant text
+ */
 export async function sendChatMessage({ messages, patient, onChunk, onToolUse }) {
   const jwt = localStorage.getItem('previu_token');
-  let conversationMessages = [...messages];
+
+  // Prune catalog from incoming history before first send —
+  // if the patient already picked a test, we don't need the full list anymore
+  let conversationMessages = pruneCatalogFromHistory([...messages]);
   let fullText = '';
 
-  for (let i = 0; i < 5; i++) {
+  // Agentic loop — keep going until no more tool calls
+  while (true) {
     const response = await fetch(`${API_BASE}/chat/message`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
         ...(jwt ? { Authorization: `Bearer ${jwt}` } : {}),
       },
-      body: JSON.stringify({ messages: conversationMessages, patient }),
+      body: JSON.stringify({
+        messages: conversationMessages,
+        patient,
+      }),
     });
 
     if (!response.ok) {
@@ -26,27 +47,20 @@ export async function sendChatMessage({ messages, patient, onChunk, onToolUse })
       throw new Error(err?.message ?? `Chat API error ${response.status}`);
     }
 
-    const { text, toolUseBlocks, stopReason, dateValidationError } =
-      await parseStream(response.body, onChunk);
-
+    // Parse the SSE stream from the backend
+    const { text, toolUseBlocks, stopReason } = await parseStream(response.body, onChunk);
     fullText += text;
 
-    // Date validation blocked the tool call — surface error to user
-    if (dateValidationError) {
-      onChunk('\n' + dateValidationError);
-      fullText += '\n' + dateValidationError;
-      break;
-    }
-
+    // Build assistant message for next turn
     const assistantContent = [];
     if (text) assistantContent.push({ type: 'text', text });
     for (const tb of toolUseBlocks) assistantContent.push(tb);
-    if (assistantContent.length > 0) {
-      conversationMessages.push({ role: 'assistant', content: assistantContent });
-    }
+    conversationMessages.push({ role: 'assistant', content: assistantContent });
 
+    // No tool calls — done
     if (stopReason !== 'tool_use' || toolUseBlocks.length === 0) break;
 
+    // Execute tool calls against Previu APIs
     const toolResults = [];
     for (const toolBlock of toolUseBlocks) {
       if (onToolUse) onToolUse({ toolName: toolBlock.name, input: toolBlock.input });
@@ -61,14 +75,117 @@ export async function sendChatMessage({ messages, patient, onChunk, onToolUse })
       toolResults.push({
         type:        'tool_result',
         tool_use_id: toolBlock.id,
-        content:     JSON.stringify(result),
+        content:     trimToolResult(toolBlock.name, toolBlock.input, result),
       });
     }
 
     conversationMessages.push({ role: 'user', content: toolResults });
+
+    // After adding new tool results, prune any now-redundant catalog results
+    // from earlier in the conversation to keep token count low
+    conversationMessages = pruneCatalogFromHistory(conversationMessages);
   }
 
   return fullText;
+}
+
+/**
+ * Parses the SSE stream from the Spring Boot proxy.
+ * The proxy forwards Anthropic SSE events with the same shape:
+ *   data: {"type":"text_delta","text":"..."}
+ *   data: {"type":"tool_use_start","name":"..."}
+ *   data: [DONE]
+ */
+/**
+ * Prunes catalog tool_results from conversation history once a test has been
+ * selected. Detected by the presence of a search_slots or create_order tool_use
+ * anywhere later in the history — meaning the patient already picked a test.
+ *
+ * Replaces the full catalog result with a one-line summary to save tokens
+ * while keeping the conversation structurally valid for Anthropic.
+ */
+function pruneCatalogFromHistory(messages) {
+  // Check if a slot search or order has happened — means catalog was already used
+  const patientSelectedTest = messages.some(msg => {
+    if (msg.role !== 'assistant') return false;
+    const content = Array.isArray(msg.content) ? msg.content : [];
+    return content.some(block =>
+      block.type === 'tool_use' &&
+      block.name === 'order_lab_test' &&
+      (block.input?.action === 'search_slots' || block.input?.action === 'create_order')
+    );
+  });
+
+  if (!patientSelectedTest) return messages; // catalog still needed
+
+  // Replace catalog tool_result content with a compact summary
+  return messages.map(msg => {
+    if (msg.role !== 'user') return msg;
+    const content = Array.isArray(msg.content) ? msg.content : [];
+    const hasCatalog = content.some(block => {
+      if (block.type !== 'tool_result') return false;
+      try {
+        const parsed = JSON.parse(block.content);
+        return parsed?.skuList !== undefined;
+      } catch { return false; }
+    });
+
+    if (!hasCatalog) return msg;
+
+    // Replace catalog content with minimal summary
+    return {
+      ...msg,
+      content: content.map(block => {
+        if (block.type !== 'tool_result') return block;
+        try {
+          const parsed = JSON.parse(block.content);
+          if (parsed?.skuList === undefined) return block;
+          return {
+            ...block,
+            content: JSON.stringify({
+              note: 'Catalog already shown to patient — test selected, proceeding with order.',
+              totalTests: parsed.skuList?.length ?? 0,
+            }),
+          };
+        } catch { return block; }
+      }),
+    };
+  });
+}
+
+/**
+ * Trims tool results before storing in conversation history.
+ * The Thyrocare catalog response can be 8,000+ tokens — we only need
+ * a summary for Claude to work with, not every test's full details.
+ */
+function trimToolResult(toolName, input, result) {
+  if (!result || typeof result !== 'object') return JSON.stringify(result);
+
+  // Trim catalog list — keep only id, name, price, fasting flag per item
+  if (toolName === 'order_lab_test' && input?.action === 'list_catalog') {
+    const skuList = result.skuList ?? result.data ?? [];
+    const trimmed = skuList.slice(0, 20).map(sku => ({
+      id:    sku.id,
+      name:  sku.name,
+      tests: sku.noOfTestsIncluded,
+      price: sku.rate?.sellingPrice ?? sku.rate?.listingPrice,
+      fasting: sku.flags?.isFastingRequired,
+      homeCollectible: sku.flags?.isHomeCollectible,
+    }));
+    return JSON.stringify({
+      isLastPage: result.isLastPage,
+      nextPage:   result.nextPage,
+      totalShown: trimmed.length,
+      skuList:    trimmed,
+    });
+  }
+
+  // For all other results, stringify as-is but cap at 3000 chars
+  const str = JSON.stringify(result);
+  if (str.length > 3000) {
+    return str.slice(0, 3000) + '... [truncated]';
+  }
+  return str;
 }
 
 async function parseStream(body, onChunk) {
@@ -76,9 +193,9 @@ async function parseStream(body, onChunk) {
   const decoder = new TextDecoder();
   let buffer    = '';
   let text      = '';
-  const toolUseBlocks    = [];
-  let stopReason         = 'end_turn';
-  let dateValidationError = null;
+  const toolUseBlocks   = [];
+  let currentToolBlock  = null;
+  let stopReason        = 'end_turn';
 
   while (true) {
     const { done, value } = await reader.read();
@@ -86,7 +203,7 @@ async function parseStream(body, onChunk) {
 
     buffer += decoder.decode(value, { stream: true });
     const lines = buffer.split('\n');
-    buffer = lines.pop();
+    buffer = lines.pop(); // keep incomplete line
 
     for (const line of lines) {
       if (!line.startsWith('data: ')) continue;
@@ -98,28 +215,20 @@ async function parseStream(body, onChunk) {
 
       switch (event.type) {
         case 'text_delta':
-          // Strip markdown bold/italic before passing to UI
-          const cleaned = stripMarkdown(event.text);
-          text += cleaned;
-          if (onChunk) onChunk(cleaned);
+          text += event.text;
+          if (onChunk) onChunk(event.text);
           break;
 
-        case 'tool_use':
-          toolUseBlocks.push({
+        case 'tool_use_start':
+          // Backend signals a tool call is starting
+          currentToolBlock = {
             type:  'tool_use',
-            id:    event.id,
-            name:  event.name,
+            id:    event.id    ?? `tool_${Date.now()}`,
+            name:  event.name  ?? '',
             input: event.input ?? {},
-          });
+          };
+          toolUseBlocks.push(currentToolBlock);
           stopReason = 'tool_use';
-          break;
-
-        case 'stop':
-          if (event.stop_reason) stopReason = event.stop_reason;
-          break;
-
-        case 'date_validation_error':
-          dateValidationError = event.message;
           break;
 
         case 'error':
@@ -131,17 +240,5 @@ async function parseStream(body, onChunk) {
     }
   }
 
-  return { text, toolUseBlocks, stopReason, dateValidationError };
-}
-
-/**
- * Strip common markdown syntax from Claude's text output.
- * Converts **bold** → bold, *italic* → italic, removes # headers.
- */
-function stripMarkdown(text) {
-  return text
-    .replace(/\*\*(.*?)\*\*/g, '$1')   // **bold** → bold
-    .replace(/\*(.*?)\*/g,     '$1')   // *italic* → italic
-    .replace(/^#{1,6}\s+/gm,   '')     // # Heading → Heading
-    .replace(/`(.*?)`/g,       '$1');  // `code` → code
+  return { text, toolUseBlocks, stopReason };
 }
