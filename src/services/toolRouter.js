@@ -157,12 +157,11 @@ async function handleOrderLabTest(input, jwt) {
       }
       if (!orderRequest) return { error: 'orderRequest body is required.' };
 
-      // Sanitise orderRequest — CreateOrderRequest$OrderPrice expects String not Number.
-      // Claude sometimes sends price as integer (e.g. 1600) instead of string ("1600").
-      const sanitisedOrder = sanitiseOrderRequest(orderRequest);
+      // Sanitise price fields and build all required Thyrocare fields
+      const completeOrder = buildCompleteOrderRequest(orderRequest, input);
 
       // POST /labtest/orders
-      return apiPost('/labtest/orders', sanitisedOrder, jwt);
+      return apiPost('/labtest/orders', completeOrder, jwt);
     }
 
     default:
@@ -222,22 +221,20 @@ async function handleUpdateProfile(input, jwt) {
 // Thyrocare requires patients[] array in slot search.
 // Claude sometimes omits it or sends wrong fields — this builds a valid shape.
 
+// Valid Thyrocare item types — used by both slot and order builders
+const VALID_TYPES = ['OFFER', 'PSKU', 'SSKU', 'OSKU'];
+function normaliseType(t) {
+  if (!t) return 'SSKU';
+  const upper = t.toUpperCase();
+  if (upper === 'PACKAGE' || upper === 'SKU') return 'SSKU';
+  return VALID_TYPES.includes(upper) ? upper : 'SSKU';
+}
+
 function buildSafeSlotRequest(slotSearchRequest, toolInput) {
   const req = { ...slotSearchRequest };
 
   // Remove fields Thyrocare doesn't recognise
   delete req.preferredTime;
-
-  // Valid Thyrocare item types
-  const VALID_TYPES = ['OFFER', 'PSKU', 'SSKU', 'OSKU'];
-
-  const normaliseType = (t) => {
-    if (!t) return 'SSKU';
-    const upper = t.toUpperCase();
-    // Map common aliases
-    if (upper === 'PACKAGE' || upper === 'SKU') return 'SSKU';
-    return VALID_TYPES.includes(upper) ? upper : 'SSKU';
-  };
 
   if (!req.patients || !Array.isArray(req.patients) || req.patients.length === 0) {
     const testCode = req.testCode || req.itemId || '';
@@ -270,6 +267,120 @@ function buildSafeSlotRequest(slotSearchRequest, toolInput) {
   }
 
   return req;
+}
+
+// ─── Complete order request builder ──────────────────────────────────────────
+// Thyrocare requires many fields Claude may not populate.
+// This fills in defaults and required structural fields from patient context.
+
+function buildCompleteOrderRequest(orderRequest, toolInput) {
+  const o = { ...orderRequest };
+
+  // ── origin (required) ───────────────────────────────────────────────────
+  if (!o.origin) {
+    o.origin = {
+      platform:   'All',
+      appId:      'PREVIU',
+      portalType: 'B2C',
+      enteredBy:  'patient',
+      source:     'B2C-CREATE-ORDER-API',
+    };
+  }
+
+  // ── address (required) ──────────────────────────────────────────────────
+  if (!o.address) {
+    o.address = {
+      addressLine1: 'Home Collection',
+      city:         'Bangalore',
+      state:        'Karnataka',
+      country:      'India',
+      pincode:      toolInput.slotSearchRequest?.pincode ?? '560001',
+    };
+  }
+
+  // ── appointment (required) ──────────────────────────────────────────────
+  if (!o.appointment) {
+    o.appointment = {
+      date:      toolInput.slotSearchRequest?.appointmentDate ?? new Date().toISOString().slice(0, 10),
+      startTime: '09:00',
+      timeZone:  'IST',
+    };
+  }
+
+  // ── price (required) ────────────────────────────────────────────────────
+  if (!o.price) {
+    o.price = {
+      discounts: [{ type: 'HOME_VISIT_DISCOUNT', amount: '' }],
+      incentivePasson: { type: 'FLAT', value: '0' },
+    };
+  }
+
+  // ── paymentDetails (required) ───────────────────────────────────────────
+  if (!o.paymentDetails) {
+    o.paymentDetails = { payType: 'POSTPAID' };
+  }
+
+  // ── attributes (required) ───────────────────────────────────────────────
+  if (!o.attributes) {
+    o.attributes = {
+      remarks:                  '',
+      phleboNotes:              '',
+      campId:                   null,
+      isReportHardCopyRequired: false,
+      refOrderNo:               `PRV-${(input.patientId || '').slice(-8)}-${Date.now()}`,
+      collectionType:           'HOME_COLLECTION',
+      alertMessage:             [''],
+    };
+  }
+
+  // ── referredBy (optional but expected) ─────────────────────────────────
+  if (!o.referredBy) {
+    o.referredBy = { doctorId: '', doctorName: '' };
+  }
+
+  // ── config ───────────────────────────────────────────────────────────────
+  if (!o.config) {
+    o.config = {
+      communication: {
+        shareReport:  true,
+        shareReceipt: true,
+        shareModes:   { whatsapp: true, email: true },
+      },
+    };
+  }
+
+  // ── orderOptions ─────────────────────────────────────────────────────────
+  if (!o.orderOptions) {
+    o.orderOptions = { isPdpcOrder: false };
+  }
+
+  // ── patients — ensure age is string, items have origin ──────────────────
+  if (Array.isArray(o.patients)) {
+    o.patients = o.patients.map(p => ({
+      ...p,
+      age:     String(p.age ?? '30'),         // Thyrocare requires string
+      ageType: (p.ageType ?? 'YEAR').toUpperCase(),
+      gender:  (p.gender  ?? 'MALE').toUpperCase(),
+      attributes: p.attributes ?? {
+        ulcUniqueCode:      '',
+        patientAddress:     'Home Collection',
+        externalPatientId:  '',
+      },
+      documents: p.documents ?? [{
+        attributes:    '{}',
+        documentPath:  '',
+        documentType:  '',
+      }],
+      items: Array.isArray(p.items) ? p.items.map(item => ({
+        ...item,
+        type:   normaliseType(item.type),
+        origin: item.origin ?? { enteredBy: 'patient', platform: 'ALL' },
+      })) : p.items,
+    }));
+  }
+
+  // ── sanitise any numeric price fields to strings ─────────────────────────
+  return sanitiseOrderRequest(o);
 }
 
 // ─── Order request sanitiser ─────────────────────────────────────────────────
