@@ -5,10 +5,15 @@ import React, { useMemo } from 'react';
 import { PatientAppShell } from '../components/PatientLayout';
 import ChatWindow from '../components/features/chat/ChatWindow';
 import { useChat } from '../hooks/useChat';
-import { usePatient } from '../context/PatientContext';
+
+// Read patient directly from localStorage — works both with and without PatientProvider
+function getPatient() {
+  try { return JSON.parse(localStorage.getItem('previu_patient')); }
+  catch { return null; }
+}
 
 export default function ChatPage() {
-  const { patient } = usePatient();
+  const patient = useMemo(() => getPatient(), []);
   const { displayMessages, isLoading, error, sendMessage, clearChat } = useChat(patient);
 
   if (!patient) {
