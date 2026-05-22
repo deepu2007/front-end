@@ -28,8 +28,9 @@ export async function sendChatMessage({ messages, patient, onChunk, onToolUse })
   let conversationMessages = pruneCatalogFromHistory([...messages]);
   let fullText = '';
 
-  // Max 3 tool-call iterations — prevents runaway retries on Thyrocare/API errors
-  for (let i = 0; i < 3; i++) {
+  // Max 5 tool-call iterations per user message.
+  // Breaks early if a tool result contains an error to prevent runaway retries.
+  for (let i = 0; i < 5; i++) {
     const response = await fetch(`${API_BASE}/chat/message`, {
       method: 'POST',
       headers: {
@@ -80,6 +81,13 @@ export async function sendChatMessage({ messages, patient, onChunk, onToolUse })
     }
 
     conversationMessages.push({ role: 'user', content: toolResults });
+
+    // Break early if all tool results are errors — no point looping
+    const allErrors = toolResults.every(r => {
+      try { return JSON.parse(r.content)?.error || JSON.parse(r.content)?.status >= 400; }
+      catch { return false; }
+    });
+    if (allErrors) break;
 
     // After adding new tool results, prune any now-redundant catalog results
     // from earlier in the conversation to keep token count low
