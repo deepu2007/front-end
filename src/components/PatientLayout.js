@@ -13,6 +13,7 @@ const PATIENT_NAV = [
   { to: '/patient/appointments/book', icon: '➕', label: 'Book Appointment',  section: null },
   { to: '/patient/lab-tests',         icon: '🧪', label: 'My Lab Tests',      section: null },
   { to: '/patient/lab-tests/order',   icon: '🔬', label: 'Order Lab Test',    section: null },
+  { to: '/patient/settings',          icon: '⚙️', label: 'Settings',          section: 'Account' },
 ];
 
 function PreviuLogo({ size = 32 }) {

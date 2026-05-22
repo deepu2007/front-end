@@ -37,6 +37,7 @@ import PatientAppointmentsPage  from './pages/PatientAppointmentsPage';
 import PatientBookAppointmentPage from './pages/PatientBookAppointmentPage';
 import PatientLabTestsPage      from './pages/PatientLabTestsPage';
 import PatientOrderLabTestPage  from './pages/PatientOrderLabTestPage';
+import PatientSettingsPage      from './pages/PatientSettingsPage';
 import { PatientProvider }      from './context/PatientContext';
 
 // PrivateRoute guards navigator/doctor pages.
@@ -112,6 +113,8 @@ function AppRoutes() {
         element={<PatientRoute><PatientLabTestsPage /></PatientRoute>} />
       <Route path="/patient/lab-tests/order"
         element={<PatientRoute><PatientOrderLabTestPage /></PatientRoute>} />
+      <Route path="/patient/settings"
+        element={<PatientRoute><PatientSettingsPage /></PatientRoute>} />
 
       {/* ── Fallback ── */}
       <Route path="*" element={<Navigate to="/dashboard" replace />} />
