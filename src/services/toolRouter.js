@@ -347,6 +347,10 @@ function buildCompleteOrderRequest(orderRequest, toolInput) {
     };
   }
 
+  // ── always overwrite refOrderNo — Claude may send a too-long value ───────────────
+  if (!o.attributes) o.attributes = {};
+  o.attributes.refOrderNo = `PRV-${(toolInput.patientId || '').slice(-8)}-${String(Date.now()).slice(-6)}`;
+
   // ── referredBy (optional but expected) ─────────────────────────────────
   if (!o.referredBy) {
     o.referredBy = { doctorId: '', doctorName: '' };
@@ -387,7 +391,11 @@ function buildCompleteOrderRequest(orderRequest, toolInput) {
         documentType:  '',
       }],
       items: Array.isArray(p.items) ? p.items.map(item => ({
-        ...item,
+        // Whitelist only fields Thyrocare accepts — spreading the full item
+        // leaks catalog booleans (homeCollectible: false, etc.) which cause
+        // "Invalid Test : false" rejections from Thyrocare
+        id:     item.id,
+        name:   item.name,
         type:   normaliseType(item.type),
         origin: item.origin ?? { enteredBy: 'patient', platform: 'ALL' },
       })) : p.items,
