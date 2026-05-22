@@ -6,7 +6,7 @@ import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { PatientAppShell } from '../components/PatientLayout';
 import { usePatient } from '../context/PatientContext';
-import { labTestAPI } from '../services/api';
+import api from '../services/api';
 
 const STATUS_COLORS = {
   CONFIRMED:    { bg: '#e8f5ec', color: '#166534' },
@@ -87,22 +87,10 @@ export default function PatientLabTestsPage() {
 
   useEffect(() => {
     if (!patient?.id) return;
-    // Fetch orders for this patient
-    labTestAPI.catalogList({ patientId: patient.id, pageSize: 0 })
-      .catch(() => null)
-      .finally(() => {
-        // Use the lab-test-orders endpoint filtered by patientId
-        fetch(`${process.env.REACT_APP_API_URL || 'https://previuagenticplatform-production.up.railway.app/api'}/lab-test-orders?patientId=${patient.id}&page=0&size=20`, {
-          headers: {
-            Authorization: `Bearer ${localStorage.getItem('previu_token')}`,
-            'Content-Type': 'application/json',
-          },
-        })
-          .then(r => r.ok ? r.json() : Promise.reject(r.status))
-          .then(data => setOrders(data.content ?? data.orders ?? data ?? []))
-          .catch(() => setError('Could not load lab test orders.'))
-          .finally(() => setLoading(false));
-      });
+    api.get(`/lab-test-orders?patientId=${patient.id}&page=0&size=20`)
+      .then(res => setOrders(res.data?.content ?? res.data?.orders ?? res.data ?? []))
+      .catch(() => setError('Could not load lab test orders.'))
+      .finally(() => setLoading(false));
   }, [patient?.id]);
 
   return (
