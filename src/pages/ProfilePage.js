@@ -1,3 +1,7 @@
+// src/pages/ProfilePage.js
+// Navigator settings — profile edit + change password
+// Uses NavigatorManagementService endpoints via api.js
+
 import React, { useState } from 'react';
 import { AppShell } from '../components/Layout';
 import { useAuth } from '../context/AuthContext';
@@ -13,40 +17,77 @@ const ROLE_LABELS = {
 export default function ProfilePage() {
   const { user, login } = useAuth();
 
-  const [pwForm,   setPwForm]   = useState({ currentPassword: '', newPassword: '', confirmPassword: '' });
-  const [saving,   setSaving]   = useState(false);
-  const [error,    setError]    = useState('');
-  const [success,  setSuccess]  = useState('');
-  const [showPw,   setShowPw]   = useState(false);
-  const [tab,      setTab]      = useState('profile');
+  const [tab,     setTab]     = useState('profile');
+  const [saving,  setSaving]  = useState(false);
+  const [error,   setError]   = useState('');
+  const [success, setSuccess] = useState('');
+  const [showPw,  setShowPw]  = useState(false);
+
+  // Profile edit form
+  const [profileForm, setProfileForm] = useState({
+    firstName: user?.firstName || '',
+    lastName:  user?.lastName  || '',
+    phone:     user?.phone     || '',
+  });
+
+  // Password form
+  const [pwForm, setPwForm] = useState({
+    currentPassword: '',
+    newPassword:     '',
+    confirmPassword: '',
+  });
 
   const initials = user?.name?.split(' ').map(n => n[0]).join('').toUpperCase().slice(0, 2) || 'NA';
+  const setProfile = k => e => setProfileForm(f => ({ ...f, [k]: e.target.value }));
+  const setPw      = k => e => setPwForm(f => ({ ...f, [k]: e.target.value }));
 
-  const setPw = k => e => setPwForm(f => ({ ...f, [k]: e.target.value }));
-
-  const handleChangePassword = async e => {
+  // ── Update profile ────────────────────────────────────────────────────────
+  const handleUpdateProfile = async e => {
     e.preventDefault();
-    if (pwForm.newPassword !== pwForm.confirmPassword) {
-      setError('Passwords do not match'); return;
-    }
-    if (pwForm.newPassword.length < 8) {
-      setError('Password must be at least 8 characters'); return;
+    if (!profileForm.firstName.trim() || !profileForm.lastName.trim()) {
+      setError('First and last name are required.'); return;
     }
     setSaving(true); setError(''); setSuccess('');
     try {
-      // Find user ID from the API
-      // Use stored user ID if available, otherwise find by email
       let userId = user?.id;
       if (!userId) {
         const res = await navigatorAPI.list();
-        const me = res.data.find(u => u.email === user.email);
+        const me  = res.data.find(u => u.email === user.email);
         if (!me) throw new Error('User not found');
         userId = me.id;
       }
+      await navigatorAPI.update(userId, {
+        firstName: profileForm.firstName.trim(),
+        lastName:  profileForm.lastName.trim(),
+        phone:     profileForm.phone.trim() || null,
+      });
+      setSuccess('Profile updated successfully!');
+    } catch (err) {
+      setError(err.response?.data?.message || 'Failed to update profile.');
+    } finally { setSaving(false); }
+  };
 
+  // ── Change password ───────────────────────────────────────────────────────
+  const handleChangePassword = async e => {
+    e.preventDefault();
+    if (pwForm.newPassword !== pwForm.confirmPassword) {
+      setError('Passwords do not match.'); return;
+    }
+    if (pwForm.newPassword.length < 8) {
+      setError('Password must be at least 8 characters.'); return;
+    }
+    setSaving(true); setError(''); setSuccess('');
+    try {
+      let userId = user?.id;
+      if (!userId) {
+        const res = await navigatorAPI.list();
+        const me  = res.data.find(u => u.email === user.email);
+        if (!me) throw new Error('User not found');
+        userId = me.id;
+      }
       await navigatorAPI.changePassword(userId, {
         currentPassword: pwForm.currentPassword,
-        newPassword: pwForm.newPassword,
+        newPassword:     pwForm.newPassword,
       });
       setSuccess('Password changed successfully!');
       setPwForm({ currentPassword: '', newPassword: '', confirmPassword: '' });
@@ -55,16 +96,18 @@ export default function ProfilePage() {
     } finally { setSaving(false); }
   };
 
+  function switchTab(t) { setTab(t); setError(''); setSuccess(''); }
+
   return (
-    <AppShell breadcrumbs={[{ label: 'Profile' }]}>
+    <AppShell breadcrumbs={[{ label: 'Profile & Settings' }]}>
       <div className="page-header fade-in-up">
         <div>
-          <div className="page-title">My Profile</div>
-          <div className="page-subtitle">View and manage your account</div>
+          <div className="page-title">Profile & Settings</div>
+          <div className="page-subtitle">Manage your account details and security</div>
         </div>
       </div>
 
-      {/* Profile hero card */}
+      {/* Hero card */}
       <div className="fade-in-up delay-1" style={{
         background: 'linear-gradient(135deg, var(--brand-dark) 0%, #1a3050 100%)',
         borderRadius: 'var(--radius-lg)', padding: '28px 32px',
@@ -100,38 +143,102 @@ export default function ProfilePage() {
 
       {/* Tabs */}
       <div className="tabs-bar fade-in-up delay-2">
-        <button className={`tab-btn ${tab === 'profile' ? 'active' : ''}`}
-          onClick={() => setTab('profile')}>👤 Profile Details</button>
-        <button className={`tab-btn ${tab === 'password' ? 'active' : ''}`}
-          onClick={() => setTab('password')}>🔑 Change Password</button>
+        <button className={`tab-btn ${tab === 'profile'  ? 'active' : ''}`} onClick={() => switchTab('profile')}>
+          👤 Profile Details
+        </button>
+        <button className={`tab-btn ${tab === 'edit'     ? 'active' : ''}`} onClick={() => switchTab('edit')}>
+          ✏️ Edit Profile
+        </button>
+        <button className={`tab-btn ${tab === 'password' ? 'active' : ''}`} onClick={() => switchTab('password')}>
+          🔑 Change Password
+        </button>
       </div>
 
-      {/* Profile Details */}
+      {/* Alerts */}
+      {error   && <div className="alert alert-error"   style={{ margin: '16px 0' }}>⚠️ {error}</div>}
+      {success && <div className="alert alert-success" style={{ margin: '16px 0' }}>✓ {success}</div>}
+
+      {/* ── Tab: Profile Details ── */}
       {tab === 'profile' && (
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 18 }}
           className="fade-in-up">
           <div className="card">
             <div className="card-title">👤 Personal Information</div>
-            <InfoRow label="First Name"  value={user?.firstName} />
-            <InfoRow label="Last Name"   value={user?.lastName} />
-            <InfoRow label="Full Name"   value={user?.name} />
-            <InfoRow label="Email"       value={user?.email} />
+            <InfoRow label="First Name" value={user?.firstName} />
+            <InfoRow label="Last Name"  value={user?.lastName} />
+            <InfoRow label="Full Name"  value={user?.name} />
+            <InfoRow label="Email"      value={user?.email} />
+            <InfoRow label="Phone"      value={user?.phone} />
           </div>
           <div className="card">
             <div className="card-title">🔐 Account Details</div>
-            <InfoRow label="Role"        value={ROLE_LABELS[user?.role] || user?.role} />
-            <InfoRow label="Account"     value="Active" highlight />
-            <InfoRow label="Platform"    value="Previu Health Navigator" />
+            <InfoRow label="Role"     value={ROLE_LABELS[user?.role] || user?.role} />
+            <InfoRow label="Account"  value="Active" highlight />
+            <InfoRow label="Platform" value="Previu Health Navigator" />
           </div>
         </div>
       )}
 
-      {/* Change Password */}
+      {/* ── Tab: Edit Profile ── */}
+      {tab === 'edit' && (
+        <div className="form-section fade-in-up" style={{ maxWidth: 480 }}>
+          <div className="form-section-title">✏️ Edit Profile</div>
+          <form onSubmit={handleUpdateProfile}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+                <div className="form-group">
+                  <label className="form-label">First Name <span className="required">*</span></label>
+                  <input className="form-input" style={{ width: '100%' }}
+                    type="text" value={profileForm.firstName}
+                    onChange={setProfile('firstName')}
+                    placeholder="First name" required />
+                </div>
+                <div className="form-group">
+                  <label className="form-label">Last Name <span className="required">*</span></label>
+                  <input className="form-input" style={{ width: '100%' }}
+                    type="text" value={profileForm.lastName}
+                    onChange={setProfile('lastName')}
+                    placeholder="Last name" required />
+                </div>
+              </div>
+              <div className="form-group">
+                <label className="form-label">Phone</label>
+                <input className="form-input" style={{ width: '100%' }}
+                  type="tel" value={profileForm.phone}
+                  onChange={setProfile('phone')}
+                  placeholder="e.g. +919876543210" />
+              </div>
+              <div className="form-group">
+                <label className="form-label">Email</label>
+                <input className="form-input" style={{ width: '100%', opacity: 0.6 }}
+                  type="email" value={user?.email || ''} disabled
+                  title="Email cannot be changed" />
+                <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 4 }}>
+                  Email cannot be changed. Contact admin if needed.
+                </div>
+              </div>
+            </div>
+            <div className="form-actions">
+              <button className="btn btn-primary" type="submit" disabled={saving}>
+                {saving ? 'Saving…' : '✓ Save Changes'}
+              </button>
+              <button className="btn btn-ghost" type="button"
+                onClick={() => setProfileForm({
+                  firstName: user?.firstName || '',
+                  lastName:  user?.lastName  || '',
+                  phone:     user?.phone     || '',
+                })}>
+                Reset
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* ── Tab: Change Password ── */}
       {tab === 'password' && (
         <div className="form-section fade-in-up" style={{ maxWidth: 480 }}>
           <div className="form-section-title">🔑 Change Password</div>
-          {error   && <div className="alert alert-error"  style={{ marginBottom: 16 }}>⚠️ {error}</div>}
-          {success && <div className="alert alert-success" style={{ marginBottom: 16 }}>✓ {success}</div>}
           <form onSubmit={handleChangePassword}>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
               <div className="form-group">

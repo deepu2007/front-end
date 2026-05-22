@@ -1,0 +1,315 @@
+// src/pages/PatientSettingsPage.jsx
+// Route: /patient/settings
+// Patient can update name, email and change password.
+// Uses PUT /api/patients/{id} and POST /api/patient-auth/change-password
+
+import React, { useState } from 'react';
+import { PatientAppShell } from '../components/PatientLayout';
+import { usePatient } from '../context/PatientContext';
+import api from '../services/api';
+
+const API_BASE = process.env.REACT_APP_API_URL
+  || 'https://previuagenticplatform-production.up.railway.app/api';
+
+const inputStyle = (extra = {}) => ({
+  width: '100%', boxSizing: 'border-box',
+  border: '1.5px solid var(--border)',
+  borderRadius: 'var(--radius-md)',
+  padding: '11px 14px', fontSize: 14,
+  fontFamily: 'var(--font-body)',
+  color: 'var(--text-primary)',
+  background: 'var(--bg-subtle)',
+  outline: 'none',
+  transition: 'border-color 0.2s',
+  ...extra,
+});
+
+const labelStyle = {
+  fontSize: 13, fontWeight: 500,
+  color: 'var(--text-secondary)',
+  display: 'block', marginBottom: 6,
+};
+
+function Section({ title, children }) {
+  return (
+    <div style={{
+      background: 'var(--bg-surface)',
+      border: '1px solid var(--border)',
+      borderRadius: 'var(--radius-lg)',
+      padding: '24px 28px',
+      marginBottom: 20,
+      boxShadow: 'var(--shadow-sm)',
+    }}>
+      <div style={{
+        fontSize: 15, fontWeight: 700,
+        color: 'var(--text-primary)',
+        marginBottom: 20,
+        paddingBottom: 12,
+        borderBottom: '1px solid var(--border)',
+      }}>
+        {title}
+      </div>
+      {children}
+    </div>
+  );
+}
+
+export default function PatientSettingsPage() {
+  const { patient } = usePatient();
+
+  // Profile form
+  const [profileForm, setProfileForm] = useState({
+    firstName: patient?.firstName || '',
+    lastName:  patient?.lastName  || '',
+    email:     patient?.email     || '',
+  });
+  const [profileSaving, setProfileSaving] = useState(false);
+  const [profileMsg,    setProfileMsg]    = useState({ type: '', text: '' });
+
+  // Password form
+  const [pwForm, setPwForm] = useState({
+    newPassword:     '',
+    confirmPassword: '',
+  });
+  const [showPw,   setShowPw]   = useState(false);
+  const [pwSaving, setPwSaving] = useState(false);
+  const [pwMsg,    setPwMsg]    = useState({ type: '', text: '' });
+
+  const setProfile = k => e => setProfileForm(f => ({ ...f, [k]: e.target.value }));
+  const setPw      = k => e => setPwForm(f => ({ ...f, [k]: e.target.value }));
+
+  const initials = `${patient?.firstName?.[0] ?? ''}${patient?.lastName?.[0] ?? ''}`.toUpperCase();
+
+  // ── Update profile ──────────────────────────────────────────────────────
+  async function handleUpdateProfile(e) {
+    e.preventDefault();
+    if (!profileForm.firstName.trim() || !profileForm.lastName.trim()) {
+      setProfileMsg({ type: 'error', text: 'First and last name are required.' }); return;
+    }
+    setProfileSaving(true); setProfileMsg({ type: '', text: '' });
+    try {
+      await api.put(`/patients/${patient.id}`, {
+        firstName: profileForm.firstName.trim(),
+        lastName:  profileForm.lastName.trim(),
+        email:     profileForm.email.trim() || undefined,
+      });
+      // Update localStorage
+      const updated = { ...patient,
+        firstName: profileForm.firstName.trim(),
+        lastName:  profileForm.lastName.trim(),
+        email:     profileForm.email.trim(),
+      };
+      localStorage.setItem('previu_patient', JSON.stringify(updated));
+      setProfileMsg({ type: 'success', text: 'Profile updated successfully!' });
+    } catch (err) {
+      setProfileMsg({ type: 'error',
+        text: err.response?.data?.message || 'Failed to update profile. Please try again.' });
+    } finally { setProfileSaving(false); }
+  }
+
+  // ── Change password ─────────────────────────────────────────────────────
+  async function handleChangePassword(e) {
+    e.preventDefault();
+    if (pwForm.newPassword.length < 8) {
+      setPwMsg({ type: 'error', text: 'Password must be at least 8 characters.' }); return;
+    }
+    if (pwForm.newPassword !== pwForm.confirmPassword) {
+      setPwMsg({ type: 'error', text: 'Passwords do not match.' }); return;
+    }
+    setPwSaving(true); setPwMsg({ type: '', text: '' });
+    try {
+      const token = localStorage.getItem('previu_token');
+      const res = await fetch(`${API_BASE}/patient-auth/change-password`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ phone: patient.phone, newPassword: pwForm.newPassword }),
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.message || 'Failed to change password.');
+      }
+      setPwMsg({ type: 'success', text: 'Password changed successfully!' });
+      setPwForm({ newPassword: '', confirmPassword: '' });
+    } catch (err) {
+      setPwMsg({ type: 'error', text: err.message || 'Failed to change password.' });
+    } finally { setPwSaving(false); }
+  }
+
+  return (
+    <PatientAppShell breadcrumbs={[{ label: 'Settings' }]}>
+
+      {/* Profile hero */}
+      <div style={{
+        display: 'flex', alignItems: 'center', gap: 16,
+        marginBottom: 28,
+        background: 'linear-gradient(135deg, var(--brand-dark) 0%, #1a3050 100%)',
+        borderRadius: 'var(--radius-lg)', padding: '22px 28px',
+      }}>
+        <div style={{
+          width: 56, height: 56, borderRadius: '50%', flexShrink: 0,
+          background: 'linear-gradient(135deg, var(--brand-accent), #8a6020)',
+          display: 'flex', alignItems: 'center', justifyContent: 'center',
+          fontSize: 22, fontWeight: 800, color: '#fff',
+          boxShadow: '0 0 0 3px rgba(184,132,58,0.3)',
+        }}>
+          {initials}
+        </div>
+        <div>
+          <div style={{ fontFamily: 'var(--font-display)', fontSize: 20,
+            fontWeight: 700, color: '#fff', marginBottom: 3 }}>
+            {patient?.firstName} {patient?.lastName}
+          </div>
+          <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.6)' }}>
+            {patient?.phone} {patient?.email ? `· ${patient.email}` : ''}
+          </div>
+        </div>
+      </div>
+
+      {/* ── Edit Profile ── */}
+      <Section title="✏️ Edit Profile">
+        {profileMsg.text && (
+          <div style={{
+            padding: '10px 14px', borderRadius: 8, fontSize: 13, marginBottom: 16,
+            background: profileMsg.type === 'success' ? '#f0fdf4' : '#fee2e2',
+            color:      profileMsg.type === 'success' ? '#166534' : '#c0392b',
+            border:     `1px solid ${profileMsg.type === 'success' ? '#86efac' : '#fca5a5'}`,
+          }}>
+            {profileMsg.type === 'success' ? '✓ ' : '⚠️ '}{profileMsg.text}
+          </div>
+        )}
+        <form onSubmit={handleUpdateProfile}>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14, marginBottom: 14 }}>
+            <div>
+              <label style={labelStyle}>First Name <span style={{ color: '#c0392b' }}>*</span></label>
+              <input
+                style={inputStyle()}
+                type="text" value={profileForm.firstName}
+                onChange={setProfile('firstName')}
+                placeholder="First name" required
+                onFocus={e => (e.target.style.borderColor = 'var(--brand-accent)')}
+                onBlur={e  => (e.target.style.borderColor = 'var(--border)')}
+              />
+            </div>
+            <div>
+              <label style={labelStyle}>Last Name <span style={{ color: '#c0392b' }}>*</span></label>
+              <input
+                style={inputStyle()}
+                type="text" value={profileForm.lastName}
+                onChange={setProfile('lastName')}
+                placeholder="Last name" required
+                onFocus={e => (e.target.style.borderColor = 'var(--brand-accent)')}
+                onBlur={e  => (e.target.style.borderColor = 'var(--border)')}
+              />
+            </div>
+          </div>
+          <div style={{ marginBottom: 20 }}>
+            <label style={labelStyle}>Email</label>
+            <input
+              style={inputStyle()}
+              type="email" value={profileForm.email}
+              onChange={setProfile('email')}
+              placeholder="your@email.com"
+              onFocus={e => (e.target.style.borderColor = 'var(--brand-accent)')}
+              onBlur={e  => (e.target.style.borderColor = 'var(--border)')}
+            />
+          </div>
+          <div style={{ marginBottom: 20 }}>
+            <label style={labelStyle}>Phone</label>
+            <input
+              style={inputStyle({ opacity: 0.6 })}
+              type="tel" value={patient?.phone || ''} disabled
+              title="Phone number cannot be changed — it is your login ID"
+            />
+            <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 4 }}>
+              Phone number is your login ID and cannot be changed.
+            </div>
+          </div>
+          <button
+            type="submit"
+            disabled={profileSaving}
+            style={{
+              padding: '11px 24px', borderRadius: 'var(--radius-md)',
+              background: profileSaving ? 'var(--text-muted)' : 'var(--brand-accent)',
+              border: 'none', color: '#fff', fontWeight: 600, fontSize: 14,
+              cursor: profileSaving ? 'not-allowed' : 'pointer', fontFamily: 'inherit',
+            }}
+          >
+            {profileSaving ? 'Saving…' : '✓ Save Changes'}
+          </button>
+        </form>
+      </Section>
+
+      {/* ── Change Password ── */}
+      <Section title="🔑 Change Password">
+        {pwMsg.text && (
+          <div style={{
+            padding: '10px 14px', borderRadius: 8, fontSize: 13, marginBottom: 16,
+            background: pwMsg.type === 'success' ? '#f0fdf4' : '#fee2e2',
+            color:      pwMsg.type === 'success' ? '#166534' : '#c0392b',
+            border:     `1px solid ${pwMsg.type === 'success' ? '#86efac' : '#fca5a5'}`,
+          }}>
+            {pwMsg.type === 'success' ? '✓ ' : '⚠️ '}{pwMsg.text}
+          </div>
+        )}
+        <form onSubmit={handleChangePassword} style={{ maxWidth: 380 }}>
+          <div style={{ marginBottom: 14 }}>
+            <label style={labelStyle}>New Password <span style={{ color: '#c0392b' }}>*</span></label>
+            <div style={{ position: 'relative' }}>
+              <input
+                style={inputStyle({ paddingRight: 56 })}
+                type={showPw ? 'text' : 'password'}
+                value={pwForm.newPassword}
+                onChange={setPw('newPassword')}
+                placeholder="Min 8 characters" required minLength={8}
+                onFocus={e => (e.target.style.borderColor = 'var(--brand-accent)')}
+                onBlur={e  => (e.target.style.borderColor = 'var(--border)')}
+              />
+              <button type="button" onClick={() => setShowPw(p => !p)}
+                style={{
+                  position: 'absolute', right: 12, top: '50%',
+                  transform: 'translateY(-50%)',
+                  background: 'none', border: 'none', cursor: 'pointer',
+                  color: 'var(--text-muted)', fontSize: 13, fontWeight: 500,
+                }}>
+                {showPw ? 'Hide' : 'Show'}
+              </button>
+            </div>
+          </div>
+          <div style={{ marginBottom: 20 }}>
+            <label style={labelStyle}>Confirm Password <span style={{ color: '#c0392b' }}>*</span></label>
+            <input
+              style={inputStyle()}
+              type={showPw ? 'text' : 'password'}
+              value={pwForm.confirmPassword}
+              onChange={setPw('confirmPassword')}
+              placeholder="Repeat password" required
+              onFocus={e => (e.target.style.borderColor = 'var(--brand-accent)')}
+              onBlur={e  => (e.target.style.borderColor = 'var(--border)')}
+            />
+            {pwForm.confirmPassword && pwForm.newPassword !== pwForm.confirmPassword && (
+              <div style={{ fontSize: 12, color: '#c0392b', marginTop: 4 }}>
+                Passwords do not match
+              </div>
+            )}
+          </div>
+          <button
+            type="submit"
+            disabled={pwSaving || (pwForm.confirmPassword && pwForm.newPassword !== pwForm.confirmPassword)}
+            style={{
+              padding: '11px 24px', borderRadius: 'var(--radius-md)',
+              background: pwSaving ? 'var(--text-muted)' : 'var(--brand-dark)',
+              border: 'none', color: '#fff', fontWeight: 600, fontSize: 14,
+              cursor: pwSaving ? 'not-allowed' : 'pointer', fontFamily: 'inherit',
+            }}
+          >
+            {pwSaving ? 'Saving…' : '🔑 Change Password'}
+          </button>
+        </form>
+      </Section>
+
+    </PatientAppShell>
+  );
+}
