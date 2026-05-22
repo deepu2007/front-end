@@ -341,7 +341,7 @@ function buildCompleteOrderRequest(orderRequest, toolInput) {
       phleboNotes:              '',
       campId:                   null,
       isReportHardCopyRequired: false,
-      refOrderNo:               `PRV-${(toolInput.patientId || '').slice(-8)}-${Date.now()}`,
+      refOrderNo:               `PRV-${(toolInput.patientId || '').slice(-8)}-${String(Date.now()).slice(-6)}`, // max 25 chars
       collectionType:           'HOME_COLLECTION',
       alertMessage:             [''],
     };
