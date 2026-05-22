@@ -1,28 +1,14 @@
 // src/pages/ChatPage.jsx
-// UPDATED: reads previu_patient (not 'patient') to match api.js localStorage keys.
-// Route target: /chat  — used if you want a standalone full-screen chat page.
-// For the floating widget on /welcome, use ChatWidget instead.
+// UPDATED: wrapped in PatientAppShell so header + sidebar show post patient login.
 
 import React, { useMemo } from 'react';
+import { PatientAppShell } from '../components/PatientLayout';
 import ChatWindow from '../components/features/chat/ChatWindow';
 import { useChat } from '../hooks/useChat';
-
-/**
- * Read the patient identity stored by WelcomePage after session resolve.
- * Key: previu_patient — matches the key used in api.js (previu_token / previu_user pattern).
- */
-function getPatientFromStorage() {
-  try {
-    const raw = localStorage.getItem('previu_patient');
-    if (raw) return JSON.parse(raw);
-    return null;
-  } catch {
-    return null;
-  }
-}
+import { usePatient } from '../context/PatientContext';
 
 export default function ChatPage() {
-  const patient = useMemo(() => getPatientFromStorage(), []);
+  const { patient } = usePatient();
   const { displayMessages, isLoading, error, sendMessage, clearChat } = useChat(patient);
 
   if (!patient) {
@@ -40,26 +26,30 @@ export default function ChatPage() {
   }
 
   return (
-    <div style={{
-      display: 'flex', flexDirection: 'column',
-      height: '100vh', maxWidth: 720, margin: '0 auto',
-      boxShadow: '0 0 40px rgba(0,0,0,0.08)',
-    }}>
+    <PatientAppShell breadcrumbs={[{ label: 'Chat Assistant' }]}>
       {error && (
         <div style={{
           padding: '10px 16px', background: '#fee2e2', color: '#c0392b',
           fontSize: 13, textAlign: 'center', borderBottom: '1px solid #fca5a5',
+          margin: '-24px -24px 24px',
         }}>
           {error} — please try again.
         </div>
       )}
-      <ChatWindow
-        displayMessages={displayMessages}
-        isLoading={isLoading}
-        onSend={sendMessage}
-        onClear={clearChat}
-        patient={patient}
-      />
-    </div>
+      <div style={{
+        height: 'calc(100vh - 64px)',  // full height minus topbar
+        display: 'flex', flexDirection: 'column',
+        margin: '-24px',               // cancel AppShell padding
+        overflow: 'hidden',
+      }}>
+        <ChatWindow
+          displayMessages={displayMessages}
+          isLoading={isLoading}
+          onSend={sendMessage}
+          onClear={clearChat}
+          patient={patient}
+        />
+      </div>
+    </PatientAppShell>
   );
 }

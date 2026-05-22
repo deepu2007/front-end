@@ -1,0 +1,286 @@
+// src/pages/PatientBookAppointmentPage.jsx
+// Route: /patient/appointments/book
+// Patient selects a doctor, date and available slot then confirms booking.
+
+import React, { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { PatientAppShell } from '../components/PatientLayout';
+import { usePatient } from '../context/PatientContext';
+import { doctorAPI, appointmentAPI } from '../services/api';
+
+// Date helpers
+function today() { return new Date().toISOString().slice(0, 10); }
+function maxDate() {
+  const d = new Date(); d.setDate(d.getDate() + 7);
+  return d.toISOString().slice(0, 10);
+}
+function formatDate(iso) {
+  return new Date(iso).toLocaleDateString('en-IN', {
+    weekday: 'short', day: 'numeric', month: 'short', year: 'numeric',
+  });
+}
+
+export default function PatientBookAppointmentPage() {
+  const { patient } = usePatient();
+  const navigate    = useNavigate();
+
+  const [doctors, setDoctors]     = useState([]);
+  const [slots, setSlots]         = useState([]);
+  const [loadingDocs, setLoadingDocs]   = useState(true);
+  const [loadingSlots, setLoadingSlots] = useState(false);
+  const [submitting, setSubmitting]     = useState(false);
+  const [success, setSuccess]           = useState(false);
+  const [error, setError]               = useState('');
+
+  const [selectedDoctor, setSelectedDoctor] = useState('');
+  const [selectedDate, setSelectedDate]     = useState(today());
+  const [selectedSlot, setSelectedSlot]     = useState('');
+  const [apptType, setApptType]             = useState('CONSULTATION');
+
+  // Load doctors
+  useEffect(() => {
+    doctorAPI.list()
+      .then(res => setDoctors((res.data ?? []).filter(d => d.isAvailable)))
+      .catch(() => setError('Could not load doctors.'))
+      .finally(() => setLoadingDocs(false));
+  }, []);
+
+  // Load slots when doctor + date change
+  useEffect(() => {
+    if (!selectedDoctor || !selectedDate) { setSlots([]); return; }
+    setLoadingSlots(true);
+    setSelectedSlot('');
+    appointmentAPI.availableSlots(selectedDoctor, selectedDate)
+      .then(res => setSlots(res.data ?? []))
+      .catch(() => setSlots([]))
+      .finally(() => setLoadingSlots(false));
+  }, [selectedDoctor, selectedDate]);
+
+  async function handleBook() {
+    if (!selectedDoctor || !selectedDate || !selectedSlot) {
+      setError('Please select a doctor, date and time slot.');
+      return;
+    }
+    setError('');
+    setSubmitting(true);
+    try {
+      await appointmentAPI.create({
+        patientId:       patient.id,
+        doctorId:        selectedDoctor,
+        appointmentDate: selectedDate,
+        appointmentTime: selectedSlot,
+        appointmentType: apptType,
+      });
+      setSuccess(true);
+    } catch (e) {
+      setError(e?.response?.data?.message ?? 'Could not book appointment. Please try again.');
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  if (success) {
+    return (
+      <PatientAppShell breadcrumbs={[
+        { label: 'My Appointments', to: '/patient/appointments' },
+        { label: 'Booking Confirmed' },
+      ]}>
+        <div style={{ maxWidth: 480, margin: '60px auto', textAlign: 'center' }}>
+          <div style={{ fontSize: 56, marginBottom: 16 }}>✅</div>
+          <h2 style={{ fontFamily: 'var(--font-display)', fontSize: 22,
+            color: 'var(--text-primary)', marginBottom: 8 }}>
+            Appointment Confirmed!
+          </h2>
+          <p style={{ color: 'var(--text-secondary)', fontSize: 14, marginBottom: 28 }}>
+            Your appointment on <strong>{formatDate(selectedDate)}</strong> at{' '}
+            <strong>{selectedSlot}</strong> has been booked.
+          </p>
+          <div style={{ display: 'flex', gap: 12, justifyContent: 'center' }}>
+            <button
+              onClick={() => navigate('/patient/appointments')}
+              style={{
+                padding: '10px 20px', borderRadius: 'var(--radius-md)',
+                background: 'var(--brand-accent)', border: 'none',
+                color: '#fff', fontWeight: 600, fontSize: 14,
+                cursor: 'pointer', fontFamily: 'inherit',
+              }}
+            >
+              View Appointments
+            </button>
+            <button
+              onClick={() => { setSuccess(false); setSelectedSlot(''); setSelectedDoctor(''); }}
+              style={{
+                padding: '10px 20px', borderRadius: 'var(--radius-md)',
+                border: '1px solid var(--border)',
+                background: 'var(--bg-subtle)', color: 'var(--text-secondary)',
+                fontSize: 14, cursor: 'pointer', fontFamily: 'inherit',
+              }}
+            >
+              Book Another
+            </button>
+          </div>
+        </div>
+      </PatientAppShell>
+    );
+  }
+
+  const inputStyle = {
+    width: '100%', boxSizing: 'border-box',
+    border: '1.5px solid var(--border)',
+    borderRadius: 'var(--radius-md)',
+    padding: '10px 14px', fontSize: 14,
+    fontFamily: 'var(--font-body)',
+    color: 'var(--text-primary)',
+    background: 'var(--bg-subtle)',
+    outline: 'none',
+  };
+
+  return (
+    <PatientAppShell breadcrumbs={[
+      { label: 'My Appointments', to: '/patient/appointments' },
+      { label: 'Book Appointment' },
+    ]}>
+      <div style={{ maxWidth: 560 }}>
+        <h1 style={{ fontFamily: 'var(--font-display)', fontSize: 24, fontWeight: 700,
+          color: 'var(--text-primary)', marginBottom: 6 }}>
+          Book an Appointment
+        </h1>
+        <p style={{ fontSize: 14, color: 'var(--text-secondary)', marginBottom: 28 }}>
+          Choose a doctor and a convenient time slot.
+        </p>
+
+        {error && (
+          <div style={{ padding: '10px 14px', background: '#fee2e2', borderRadius: 8,
+            color: '#c0392b', fontSize: 13, marginBottom: 20 }}>
+            {error}
+          </div>
+        )}
+
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+
+          {/* Doctor */}
+          <div>
+            <label style={{ fontSize: 13, fontWeight: 500, color: 'var(--text-secondary)',
+              display: 'block', marginBottom: 6 }}>
+              Select Doctor
+            </label>
+            {loadingDocs ? (
+              <div style={{ fontSize: 13, color: 'var(--text-muted)' }}>Loading doctors…</div>
+            ) : (
+              <select
+                value={selectedDoctor}
+                onChange={e => setSelectedDoctor(e.target.value)}
+                style={inputStyle}
+              >
+                <option value="">— Choose a doctor —</option>
+                {doctors.map(d => (
+                  <option key={d.id} value={d.id}>
+                    Dr. {d.firstName} {d.lastName}
+                    {d.specialty ? ` · ${d.specialty}` : ''}
+                  </option>
+                ))}
+              </select>
+            )}
+          </div>
+
+          {/* Appointment Type */}
+          <div>
+            <label style={{ fontSize: 13, fontWeight: 500, color: 'var(--text-secondary)',
+              display: 'block', marginBottom: 6 }}>
+              Appointment Type
+            </label>
+            <select
+              value={apptType}
+              onChange={e => setApptType(e.target.value)}
+              style={inputStyle}
+            >
+              <option value="CONSULTATION">Consultation</option>
+              <option value="FOLLOW_UP">Follow Up</option>
+              <option value="REVIEW">Review</option>
+            </select>
+          </div>
+
+          {/* Date */}
+          <div>
+            <label style={{ fontSize: 13, fontWeight: 500, color: 'var(--text-secondary)',
+              display: 'block', marginBottom: 6 }}>
+              Preferred Date
+            </label>
+            <input
+              type="date"
+              value={selectedDate}
+              min={today()}
+              max={maxDate()}
+              onChange={e => setSelectedDate(e.target.value)}
+              style={inputStyle}
+            />
+            <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 4 }}>
+              Bookings available up to 7 days from today
+            </div>
+          </div>
+
+          {/* Slots */}
+          {selectedDoctor && selectedDate && (
+            <div>
+              <label style={{ fontSize: 13, fontWeight: 500, color: 'var(--text-secondary)',
+                display: 'block', marginBottom: 6 }}>
+                Available Time Slots
+              </label>
+              {loadingSlots ? (
+                <div style={{ fontSize: 13, color: 'var(--text-muted)' }}>Loading slots…</div>
+              ) : slots.length === 0 ? (
+                <div style={{ fontSize: 13, color: 'var(--text-muted)',
+                  padding: '12px 14px', background: 'var(--bg-subtle)',
+                  borderRadius: 'var(--radius-md)', border: '1px solid var(--border)' }}>
+                  No slots available for this date. Try another date.
+                </div>
+              ) : (
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                  {slots.map(slot => (
+                    <button
+                      key={slot}
+                      type="button"
+                      onClick={() => setSelectedSlot(slot)}
+                      style={{
+                        padding: '8px 16px', borderRadius: 20, fontSize: 13,
+                        fontWeight: 500, cursor: 'pointer', fontFamily: 'inherit',
+                        border: selectedSlot === slot
+                          ? '2px solid var(--brand-accent)'
+                          : '1.5px solid var(--border)',
+                        background: selectedSlot === slot
+                          ? 'var(--brand-accent)' : 'var(--bg-surface)',
+                        color: selectedSlot === slot ? '#fff' : 'var(--text-primary)',
+                        transition: 'all 0.15s',
+                      }}
+                    >
+                      {slot}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Confirm button */}
+          <button
+            type="button"
+            onClick={handleBook}
+            disabled={submitting || !selectedDoctor || !selectedDate || !selectedSlot}
+            style={{
+              padding: '12px 24px', borderRadius: 'var(--radius-md)',
+              background: (!selectedDoctor || !selectedDate || !selectedSlot || submitting)
+                ? 'var(--text-muted)' : 'var(--brand-accent)',
+              border: 'none', color: '#fff', fontWeight: 600, fontSize: 15,
+              cursor: (!selectedDoctor || !selectedDate || !selectedSlot || submitting)
+                ? 'not-allowed' : 'pointer',
+              fontFamily: 'inherit', marginTop: 8,
+              transition: 'background 0.2s',
+            }}
+          >
+            {submitting ? 'Booking…' : 'Confirm Appointment'}
+          </button>
+        </div>
+      </div>
+    </PatientAppShell>
+  );
+}

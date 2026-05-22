@@ -32,11 +32,28 @@ import LabTestOrderDetailPage from './pages/LabTestOrderDetailPage';
 import PreCallBriefingPage  from './pages/PreCallBriefingPage';
 import ChatPage             from './pages/ChatPage';
 
+// ── Patient portal pages ──
+import PatientAppointmentsPage  from './pages/PatientAppointmentsPage';
+import PatientBookAppointmentPage from './pages/PatientBookAppointmentPage';
+import PatientLabTestsPage      from './pages/PatientLabTestsPage';
+import PatientOrderLabTestPage  from './pages/PatientOrderLabTestPage';
+import { PatientProvider }      from './context/PatientContext';
+
 // PrivateRoute guards navigator/doctor pages.
 // Redirects to /nav-login (NOT /login) on missing session.
 function PrivateRoute({ children }) {
   const { user } = useAuth();
   return user ? children : <Navigate to="/nav-login" replace />;
+}
+
+// PatientRoute guards patient portal pages.
+// Redirects to /login if previu_patient not in localStorage.
+function PatientRoute({ children }) {
+  const patient = (() => {
+    try { return JSON.parse(localStorage.getItem('previu_patient')); }
+    catch { return null; }
+  })();
+  return patient ? children : <Navigate to="/login" replace />;
 }
 
 function AppRoutes() {
@@ -82,7 +99,19 @@ function AppRoutes() {
       <Route path="/register" element={<RegisterPage />} />
 
       {/* ── Patient chat (direct login entry) ── */}
-      <Route path="/chat" element={<ChatPage />} />
+      <Route path="/chat" element={<PatientRoute><ChatPage /></PatientRoute>} />
+
+      {/* ── Patient portal routes ── */}
+      <Route path="/patient/chat"
+        element={<PatientRoute><ChatPage /></PatientRoute>} />
+      <Route path="/patient/appointments"
+        element={<PatientRoute><PatientAppointmentsPage /></PatientRoute>} />
+      <Route path="/patient/appointments/book"
+        element={<PatientRoute><PatientBookAppointmentPage /></PatientRoute>} />
+      <Route path="/patient/lab-tests"
+        element={<PatientRoute><PatientLabTestsPage /></PatientRoute>} />
+      <Route path="/patient/lab-tests/order"
+        element={<PatientRoute><PatientOrderLabTestPage /></PatientRoute>} />
 
       {/* ── Fallback ── */}
       <Route path="*" element={<Navigate to="/dashboard" replace />} />
@@ -108,7 +137,9 @@ export default function App() {
     <GoogleOAuthProvider clientId={process.env.REACT_APP_GOOGLE_CLIENT_ID || ''}>
       <BrowserRouter>
         <AuthProvider>
-          <AppRoutes />
+          <PatientProvider>
+            <AppRoutes />
+          </PatientProvider>
         </AuthProvider>
       </BrowserRouter>
     </GoogleOAuthProvider>
