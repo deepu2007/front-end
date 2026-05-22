@@ -1,0 +1,398 @@
+// src/pages/PatientOrderLabTestPage.jsx
+// Route: /patient/lab-tests/order
+// Patient browses the Thyrocare catalog, picks a test, enters details and places order.
+
+import React, { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { PatientAppShell } from '../components/PatientLayout';
+import { usePatient } from '../context/PatientContext';
+import { labTestAPI } from '../services/api';
+
+function today() { return new Date().toISOString().slice(0, 10); }
+function maxDate() {
+  const d = new Date(); d.setDate(d.getDate() + 7);
+  return d.toISOString().slice(0, 10);
+}
+
+const STEPS = ['Choose Test', 'Select Slot', 'Confirm Order'];
+
+export default function PatientOrderLabTestPage() {
+  const { patient } = usePatient();
+  const navigate    = useNavigate();
+
+  const [step, setStep]         = useState(0);
+  const [catalog, setCatalog]   = useState([]);
+  const [slots, setSlots]       = useState([]);
+  const [loading, setLoading]   = useState(true);
+  const [loadingSlots, setLoadingSlots] = useState(false);
+  const [submitting, setSubmitting]     = useState(false);
+  const [success, setSuccess]           = useState(null);
+  const [error, setError]               = useState('');
+  const [search, setSearch]             = useState('');
+
+  const [selectedTest, setSelectedTest] = useState(null);
+  const [pincode, setPincode]           = useState('');
+  const [date, setDate]                 = useState(today());
+  const [selectedSlot, setSelectedSlot] = useState('');
+  const [address, setAddress]           = useState({ addressLine1: '', city: '', state: '', pincode: '' });
+
+  // Load catalog
+  useEffect(() => {
+    labTestAPI.catalogList({ page: 1, pageSize: 20 })
+      .then(res => setCatalog(res.data?.skuList ?? []))
+      .catch(() => setError('Could not load test catalog.'))
+      .finally(() => setLoading(false));
+  }, []);
+
+  // Load slots when test + date + pincode set
+  async function searchSlots() {
+    if (!selectedTest || !date || !pincode) return;
+    setLoadingSlots(true);
+    setError('');
+    try {
+      const res = await labTestAPI.slotsSearch({
+        appointmentDate: date,
+        pincode,
+        patients: [{
+          name:    `${patient.firstName} ${patient.lastName}`,
+          gender:  'MALE',
+          age:     30,
+          ageType: 'YEAR',
+          items:   [{ id: selectedTest.id, type: selectedTest.type ?? 'SSKU', name: selectedTest.name }],
+        }],
+      });
+      const slotsData = res.data?.slots ?? res.data ?? [];
+      setSlots(Array.isArray(slotsData) ? slotsData : []);
+      setStep(1);
+    } catch (e) {
+      setError(e?.response?.data?.message ?? 'Could not load slots. Please try a different date or pincode.');
+    } finally {
+      setLoadingSlots(false);
+    }
+  }
+
+  async function placeOrder() {
+    setSubmitting(true);
+    setError('');
+    try {
+      const res = await labTestAPI.createOrder({
+        email:         patient.email || '',
+        contactNumber: patient.phone || '',
+        appointment: { date, startTime: selectedSlot, timeZone: 'IST' },
+        address: {
+          addressLine1: address.addressLine1 || 'Home Collection',
+          city:         address.city || 'Bangalore',
+          state:        address.state || 'Karnataka',
+          country:      'India',
+          pincode:      pincode || address.pincode,
+        },
+        origin: { platform: 'All', appId: 'PREVIU', portalType: 'B2C',
+          enteredBy: 'patient', source: 'B2C-CREATE-ORDER-API' },
+        paymentDetails: { payType: 'POSTPAID' },
+        referredBy: { doctorId: '', doctorName: '' },
+        attributes: { remarks: '', phleboNotes: '', campId: null,
+          isReportHardCopyRequired: false, refOrderNo: `PRV-${patient.id?.slice(-8)}-${Date.now()}`,
+          collectionType: 'HOME_COLLECTION', alertMessage: [''] },
+        config: { communication: { shareReport: true, shareReceipt: true,
+          shareModes: { whatsapp: true, email: true } } },
+        orderOptions: { isPdpcOrder: false },
+        price: { discounts: [{ type: 'HOME_VISIT_DISCOUNT', amount: '' }],
+          incentivePasson: { type: 'FLAT', value: '0' } },
+        patients: [{
+          name:          `${patient.firstName} ${patient.lastName}`,
+          gender:        'MALE',
+          age:           '30',
+          ageType:       'YEAR',
+          contactNumber: patient.phone || '',
+          email:         patient.email || '',
+          attributes:    { ulcUniqueCode: '', patientAddress: 'Home', externalPatientId: '' },
+          documents:     [{ attributes: '{}', documentPath: '', documentType: '' }],
+          items: [{
+            id:     selectedTest.id,
+            type:   selectedTest.type ?? 'SSKU',
+            name:   selectedTest.name,
+            origin: { enteredBy: 'patient', platform: 'ALL' },
+          }],
+        }],
+      });
+      setSuccess(res.data);
+    } catch (e) {
+      setError(e?.response?.data?.message ?? 'Could not place order. Please try again.');
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  const filteredCatalog = catalog.filter(t =>
+    t.name?.toLowerCase().includes(search.toLowerCase())
+  );
+
+  const inputStyle = {
+    width: '100%', boxSizing: 'border-box',
+    border: '1.5px solid var(--border)', borderRadius: 'var(--radius-md)',
+    padding: '10px 14px', fontSize: 14, fontFamily: 'var(--font-body)',
+    color: 'var(--text-primary)', background: 'var(--bg-subtle)', outline: 'none',
+  };
+
+  if (success) return (
+    <PatientAppShell breadcrumbs={[
+      { label: 'My Lab Tests', to: '/patient/lab-tests' },
+      { label: 'Order Placed' },
+    ]}>
+      <div style={{ maxWidth: 480, margin: '60px auto', textAlign: 'center' }}>
+        <div style={{ fontSize: 56, marginBottom: 16 }}>✅</div>
+        <h2 style={{ fontFamily: 'var(--font-display)', fontSize: 22,
+          color: 'var(--text-primary)', marginBottom: 8 }}>
+          Order Placed!
+        </h2>
+        <p style={{ color: 'var(--text-secondary)', fontSize: 14, marginBottom: 8 }}>
+          Your order <strong>{success.orderNo ?? success.orderId}</strong> has been confirmed.
+        </p>
+        <p style={{ color: 'var(--text-muted)', fontSize: 13, marginBottom: 28 }}>
+          A technician will collect your sample at home on <strong>{date}</strong> at <strong>{selectedSlot}</strong>.
+        </p>
+        <button
+          onClick={() => navigate('/patient/lab-tests')}
+          style={{
+            padding: '10px 24px', borderRadius: 'var(--radius-md)',
+            background: 'var(--brand-accent)', border: 'none',
+            color: '#fff', fontWeight: 600, fontSize: 14,
+            cursor: 'pointer', fontFamily: 'inherit',
+          }}
+        >
+          View My Orders
+        </button>
+      </div>
+    </PatientAppShell>
+  );
+
+  return (
+    <PatientAppShell breadcrumbs={[
+      { label: 'My Lab Tests', to: '/patient/lab-tests' },
+      { label: 'Order Lab Test' },
+    ]}>
+      <div style={{ maxWidth: 640 }}>
+        <h1 style={{ fontFamily: 'var(--font-display)', fontSize: 24, fontWeight: 700,
+          color: 'var(--text-primary)', marginBottom: 6 }}>
+          Order a Lab Test
+        </h1>
+
+        {/* Step indicator */}
+        <div style={{ display: 'flex', gap: 0, marginBottom: 28, borderBottom: '1px solid var(--border)' }}>
+          {STEPS.map((s, i) => (
+            <div key={i} style={{
+              padding: '10px 16px', fontSize: 13, fontWeight: step === i ? 600 : 400,
+              color: step === i ? 'var(--brand-accent)' : 'var(--text-muted)',
+              borderBottom: step === i ? '2px solid var(--brand-accent)' : '2px solid transparent',
+              marginBottom: -1, cursor: i < step ? 'pointer' : 'default',
+            }} onClick={() => i < step && setStep(i)}>
+              {i + 1}. {s}
+            </div>
+          ))}
+        </div>
+
+        {error && (
+          <div style={{ padding: '10px 14px', background: '#fee2e2', borderRadius: 8,
+            color: '#c0392b', fontSize: 13, marginBottom: 20 }}>
+            {error}
+          </div>
+        )}
+
+        {/* Step 0: Choose test */}
+        {step === 0 && (
+          <div>
+            <input
+              type="text" placeholder="Search tests…"
+              value={search} onChange={e => setSearch(e.target.value)}
+              style={{ ...inputStyle, marginBottom: 16 }}
+            />
+            {loading ? (
+              <div style={{ color: 'var(--text-muted)', fontSize: 14 }}>Loading catalog…</div>
+            ) : (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 10, maxHeight: 360, overflowY: 'auto' }}>
+                {filteredCatalog.map(test => (
+                  <div
+                    key={test.id}
+                    onClick={() => setSelectedTest(test)}
+                    style={{
+                      padding: '14px 16px', borderRadius: 'var(--radius-md)',
+                      border: selectedTest?.id === test.id
+                        ? '2px solid var(--brand-accent)'
+                        : '1.5px solid var(--border)',
+                      background: selectedTest?.id === test.id
+                        ? '#f5ede0' : 'var(--bg-surface)',
+                      cursor: 'pointer', transition: 'all 0.15s',
+                    }}
+                  >
+                    <div style={{ fontWeight: 600, fontSize: 14,
+                      color: 'var(--text-primary)', marginBottom: 3 }}>
+                      {test.name}
+                    </div>
+                    <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+                      {test.noOfTestsIncluded} tests ·{' '}
+                      ₹{test.rate?.sellingPrice ?? test.rate?.listingPrice}
+                      {test.flags?.isFastingRequired ? ' · Fasting required' : ''}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {selectedTest && (
+              <div style={{ marginTop: 20, display: 'flex', flexDirection: 'column', gap: 14 }}>
+                <div style={{ display: 'flex', gap: 12 }}>
+                  <div style={{ flex: 1 }}>
+                    <label style={{ fontSize: 13, fontWeight: 500, color: 'var(--text-secondary)',
+                      display: 'block', marginBottom: 6 }}>
+                      Collection Date
+                    </label>
+                    <input type="date" value={date} min={today()} max={maxDate()}
+                      onChange={e => setDate(e.target.value)} style={inputStyle} />
+                  </div>
+                  <div style={{ flex: 1 }}>
+                    <label style={{ fontSize: 13, fontWeight: 500, color: 'var(--text-secondary)',
+                      display: 'block', marginBottom: 6 }}>
+                      Pincode
+                    </label>
+                    <input type="text" placeholder="e.g. 560078" value={pincode}
+                      onChange={e => setPincode(e.target.value)} style={inputStyle} />
+                  </div>
+                </div>
+                <button type="button" onClick={searchSlots}
+                  disabled={!pincode || loadingSlots}
+                  style={{
+                    padding: '11px 24px', borderRadius: 'var(--radius-md)',
+                    background: !pincode || loadingSlots ? 'var(--text-muted)' : 'var(--brand-accent)',
+                    border: 'none', color: '#fff', fontWeight: 600, fontSize: 14,
+                    cursor: !pincode || loadingSlots ? 'not-allowed' : 'pointer',
+                    fontFamily: 'inherit',
+                  }}>
+                  {loadingSlots ? 'Searching slots…' : 'Find Available Slots →'}
+                </button>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Step 1: Select slot */}
+        {step === 1 && (
+          <div>
+            <div style={{ marginBottom: 16, padding: '12px 16px',
+              background: '#f5ede0', borderRadius: 8,
+              fontSize: 13, color: '#7a5520' }}>
+              <strong>{selectedTest?.name}</strong> · ₹{selectedTest?.rate?.sellingPrice}
+              {' · '}{date}
+            </div>
+
+            {slots.length === 0 ? (
+              <div style={{ color: 'var(--text-muted)', fontSize: 14,
+                padding: '20px 0', textAlign: 'center' }}>
+                No slots found. Try a different date or pincode.
+                <button type="button" onClick={() => setStep(0)}
+                  style={{ display: 'block', margin: '12px auto 0',
+                    background: 'none', border: 'none', color: 'var(--brand-accent)',
+                    cursor: 'pointer', fontWeight: 600, fontSize: 13 }}>
+                  ← Go back
+                </button>
+              </div>
+            ) : (
+              <>
+                <label style={{ fontSize: 13, fontWeight: 500, color: 'var(--text-secondary)',
+                  display: 'block', marginBottom: 10 }}>
+                  Available Collection Slots
+                </label>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 20 }}>
+                  {slots.map((slot, i) => {
+                    const label = typeof slot === 'string' ? slot : slot.startTime ?? JSON.stringify(slot);
+                    return (
+                      <button key={i} type="button" onClick={() => setSelectedSlot(label)}
+                        style={{
+                          padding: '8px 16px', borderRadius: 20, fontSize: 13,
+                          fontWeight: 500, cursor: 'pointer', fontFamily: 'inherit',
+                          border: selectedSlot === label
+                            ? '2px solid var(--brand-accent)' : '1.5px solid var(--border)',
+                          background: selectedSlot === label ? 'var(--brand-accent)' : 'var(--bg-surface)',
+                          color: selectedSlot === label ? '#fff' : 'var(--text-primary)',
+                        }}>
+                        {label}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* Address */}
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 12, marginBottom: 20 }}>
+                  <label style={{ fontSize: 13, fontWeight: 500,
+                    color: 'var(--text-secondary)' }}>
+                    Collection Address
+                  </label>
+                  <input placeholder="Address line 1" value={address.addressLine1}
+                    onChange={e => setAddress(a => ({ ...a, addressLine1: e.target.value }))}
+                    style={inputStyle} />
+                  <div style={{ display: 'flex', gap: 10 }}>
+                    <input placeholder="City" value={address.city}
+                      onChange={e => setAddress(a => ({ ...a, city: e.target.value }))}
+                      style={{ ...inputStyle, flex: 1 }} />
+                    <input placeholder="State" value={address.state}
+                      onChange={e => setAddress(a => ({ ...a, state: e.target.value }))}
+                      style={{ ...inputStyle, flex: 1 }} />
+                  </div>
+                </div>
+
+                <button type="button" onClick={() => setStep(2)}
+                  disabled={!selectedSlot}
+                  style={{
+                    padding: '11px 24px', borderRadius: 'var(--radius-md)',
+                    background: !selectedSlot ? 'var(--text-muted)' : 'var(--brand-accent)',
+                    border: 'none', color: '#fff', fontWeight: 600, fontSize: 14,
+                    cursor: !selectedSlot ? 'not-allowed' : 'pointer', fontFamily: 'inherit',
+                  }}>
+                  Continue to Confirm →
+                </button>
+              </>
+            )}
+          </div>
+        )}
+
+        {/* Step 2: Confirm */}
+        {step === 2 && (
+          <div>
+            <div style={{ background: 'var(--bg-surface)', border: '1px solid var(--border)',
+              borderRadius: 'var(--radius-lg)', padding: '20px 24px',
+              display: 'flex', flexDirection: 'column', gap: 12, marginBottom: 24 }}>
+              <h3 style={{ fontSize: 15, fontWeight: 600, color: 'var(--text-primary)',
+                marginBottom: 4 }}>
+                Order Summary
+              </h3>
+              {[
+                ['Test',            selectedTest?.name],
+                ['Date',            date],
+                ['Time',            selectedSlot],
+                ['Pincode',         pincode],
+                ['Amount',          `₹${selectedTest?.rate?.sellingPrice}`],
+                ['Payment',         'Post-paid (pay on collection)'],
+                ['Collection type', 'Home Collection'],
+              ].map(([k, v]) => (
+                <div key={k} style={{ display: 'flex', justifyContent: 'space-between',
+                  fontSize: 14, borderBottom: '1px solid var(--border)', paddingBottom: 8 }}>
+                  <span style={{ color: 'var(--text-muted)' }}>{k}</span>
+                  <span style={{ fontWeight: 500, color: 'var(--text-primary)' }}>{v}</span>
+                </div>
+              ))}
+            </div>
+
+            <button type="button" onClick={placeOrder} disabled={submitting}
+              style={{
+                padding: '12px 28px', borderRadius: 'var(--radius-md)',
+                background: submitting ? 'var(--text-muted)' : 'var(--brand-accent)',
+                border: 'none', color: '#fff', fontWeight: 600, fontSize: 15,
+                cursor: submitting ? 'not-allowed' : 'pointer', fontFamily: 'inherit',
+              }}>
+              {submitting ? 'Placing Order…' : 'Place Order'}
+            </button>
+          </div>
+        )}
+      </div>
+    </PatientAppShell>
+  );
+}
