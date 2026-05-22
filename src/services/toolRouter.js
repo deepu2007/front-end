@@ -273,6 +273,20 @@ function buildSafeSlotRequest(slotSearchRequest, toolInput) {
 // Thyrocare requires many fields Claude may not populate.
 // This fills in defaults and required structural fields from patient context.
 
+// ─── Contact number normaliser ────────────────────────────────────────────────────────────────────────────
+// Thyrocare requires '+CC-XXXXXXXXXX' e.g. '+91-9686836124'.
+// Previu stores phones as '919686836124', '+919686836124', or '9686836124'.
+function normaliseContactNumber(raw) {
+  if (!raw) return raw;
+  const digits = String(raw).replace(/\D/g, '');           // strip all non-digits
+  const tenDigit = digits.length === 12 && digits.startsWith('91')
+    ? digits.slice(2)                                       // 919686836124 → 9686836124
+    : digits.length === 10
+      ? digits                                              // 9686836124   → 9686836124
+      : digits;
+  return `+91-${tenDigit}`;                                // → +91-9686836124
+}
+
 function buildCompleteOrderRequest(orderRequest, toolInput) {
   const o = { ...orderRequest };
 
@@ -361,6 +375,7 @@ function buildCompleteOrderRequest(orderRequest, toolInput) {
       age:     String(p.age ?? '30'),         // Thyrocare requires string
       ageType: (p.ageType ?? 'YEAR').toUpperCase(),
       gender:  (p.gender  ?? 'MALE').toUpperCase(),
+      contactNumber: normaliseContactNumber(p.contactNumber),
       attributes: p.attributes ?? {
         ulcUniqueCode:      '',
         patientAddress:     'Home Collection',
@@ -378,6 +393,9 @@ function buildCompleteOrderRequest(orderRequest, toolInput) {
       })) : p.items,
     }));
   }
+
+  // ── normalise top-level contactNumber ───────────────────────────────────
+  if (o.contactNumber) o.contactNumber = normaliseContactNumber(o.contactNumber);
 
   // ── sanitise any numeric price fields to strings ─────────────────────────
   return sanitiseOrderRequest(o);
