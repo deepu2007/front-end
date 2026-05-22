@@ -350,6 +350,11 @@ function buildCompleteOrderRequest(orderRequest, toolInput) {
   // ── always overwrite refOrderNo — Claude may send a too-long value ───────────────
   if (!o.attributes) o.attributes = {};
   o.attributes.refOrderNo = `PRV-${(toolInput.patientId || '').slice(-8)}-${String(Date.now()).slice(-6)}`;
+  o.attributes.isReportHardCopyRequired = false; // Thyrocare requires explicit false — must not be omitted
+
+  // ── always set isPdpcOrder — Thyrocare requires explicit false ────────────────
+  if (!o.orderOptions) o.orderOptions = {};
+  o.orderOptions.isPdpcOrder = false;
 
   // ── referredBy (optional but expected) ─────────────────────────────────
   if (!o.referredBy) {
@@ -414,6 +419,9 @@ function buildCompleteOrderRequest(orderRequest, toolInput) {
 // Thyrocare rejects ANY `false` value anywhere in the order payload with
 // "Invalid Test : false". Strip all false booleans recursively; omitting
 // them is safe as Thyrocare treats missing optional flags as false by default.
+// Fields Thyrocare requires as explicit false — must never be stripped
+const REQUIRED_FALSE_FIELDS = new Set(['isReportHardCopyRequired', 'isPdpcOrder']);
+
 function stripFalseValues(obj) {
   if (Array.isArray(obj)) {
     return obj.map(stripFalseValues);
@@ -421,7 +429,7 @@ function stripFalseValues(obj) {
   if (obj && typeof obj === 'object') {
     const result = {};
     for (const [key, val] of Object.entries(obj)) {
-      if (val === false) continue;           // drop false booleans
+      if (val === false && !REQUIRED_FALSE_FIELDS.has(key)) continue; // drop optional false booleans
       result[key] = stripFalseValues(val);
     }
     return result;
