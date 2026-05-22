@@ -291,6 +291,15 @@ function normaliseContactNumber(raw) {
   return `+91-${tenDigit}`;                                // → +91-9686836124
 }
 
+// Patient-level contactNumber — Thyrocare expects plain 10-digit (no +91- prefix)
+function normalisePatientContactNumber(raw) {
+  if (!raw) return raw;
+  const digits = String(raw).replace(/\D/g, '');           // strip all non-digits
+  if (digits.length === 12 && digits.startsWith('91')) return digits.slice(2); // 919686836124 → 9686836124
+  if (digits.length === 10) return digits;                  // already 10-digit
+  return digits;
+}
+
 function buildCompleteOrderRequest(orderRequest, toolInput) {
   const o = { ...orderRequest };
 
@@ -312,7 +321,7 @@ function buildCompleteOrderRequest(orderRequest, toolInput) {
       city:         'Bangalore',
       state:        'Karnataka',
       country:      'India',
-      pincode:      toolInput.slotSearchRequest?.pincode ?? '560001',
+      pincode:      String(toolInput.slotSearchRequest?.pincode ?? '560001'), // Thyrocare requires string
     };
   }
 
@@ -388,7 +397,7 @@ function buildCompleteOrderRequest(orderRequest, toolInput) {
       age:     String(p.age ?? '30'),         // Thyrocare requires string
       ageType: (p.ageType ?? 'YEAR').toUpperCase(),
       gender:  (p.gender  ?? 'MALE').toUpperCase(),
-      contactNumber: normaliseContactNumber(p.contactNumber),
+      contactNumber: normalisePatientContactNumber(p.contactNumber), // plain 10-digit at patient level
       attributes: p.attributes ?? {
         ulcUniqueCode:      '',
         patientAddress:     'Home Collection',
