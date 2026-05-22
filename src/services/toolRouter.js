@@ -406,7 +406,27 @@ function buildCompleteOrderRequest(orderRequest, toolInput) {
   if (o.contactNumber) o.contactNumber = normaliseContactNumber(o.contactNumber);
 
   // ── sanitise any numeric price fields to strings ─────────────────────────
-  return sanitiseOrderRequest(o);
+  // ── strip all boolean false values — Thyrocare rejects them as "Invalid Test : false"
+  return stripFalseValues(sanitiseOrderRequest(o));
+}
+
+// ─── Boolean false stripper ──────────────────────────────────────────────────
+// Thyrocare rejects ANY `false` value anywhere in the order payload with
+// "Invalid Test : false". Strip all false booleans recursively; omitting
+// them is safe as Thyrocare treats missing optional flags as false by default.
+function stripFalseValues(obj) {
+  if (Array.isArray(obj)) {
+    return obj.map(stripFalseValues);
+  }
+  if (obj && typeof obj === 'object') {
+    const result = {};
+    for (const [key, val] of Object.entries(obj)) {
+      if (val === false) continue;           // drop false booleans
+      result[key] = stripFalseValues(val);
+    }
+    return result;
+  }
+  return obj;
 }
 
 // ─── Order request sanitiser ─────────────────────────────────────────────────
