@@ -274,7 +274,7 @@ export default function PatientLoginPage() {
       setPendingPhone(data.phone);
       setScreen('change-password');
     } else {
-      navigate('/chat');
+      navigate('/patient/chat');
     }
   }
 
@@ -306,7 +306,7 @@ export default function PatientLoginPage() {
         </div>
 
         {screen === 'change-password' ? (
-          <ChangePasswordScreen phone={pendingPhone} onDone={() => navigate('/chat')} />
+          <ChangePasswordScreen phone={pendingPhone} onDone={() => navigate('/patient/chat')} />
         ) : (
           <>
             <div style={{ fontSize: 22, fontWeight: 700, color: 'var(--text-primary)', fontFamily: 'var(--font-display)', marginBottom: 20 }}>
