@@ -226,8 +226,12 @@ const VALID_TYPES = ['OFFER', 'PSKU', 'SSKU', 'OSKU'];
 function normaliseType(t) {
   if (!t) return 'SSKU';
   const upper = t.toUpperCase();
+  // Only fix known-bad aliases — never overwrite a valid type from the catalog
   if (upper === 'PACKAGE' || upper === 'SKU') return 'SSKU';
-  return VALID_TYPES.includes(upper) ? upper : 'SSKU';
+  if (VALID_TYPES.includes(upper)) return upper;  // trust catalog value as-is
+  // Unknown type — log and fall back to SSKU
+  console.warn('[toolRouter] Unknown item type "' + t + '" — defaulting to SSKU');
+  return 'SSKU';
 }
 
 function buildSafeSlotRequest(slotSearchRequest, toolInput) {

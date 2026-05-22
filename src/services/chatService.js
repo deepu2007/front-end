@@ -174,6 +174,7 @@ function trimToolResult(toolName, input, result) {
     const skuList = result.skuList ?? result.data ?? [];
     const trimmed = skuList.slice(0, 20).map(sku => ({
       id:    sku.id,
+      type:  sku.type,   // MUST be passed to order — Thyrocare requires the exact type from catalog
       name:  sku.name,
       tests: sku.noOfTestsIncluded,
       price: sku.rate?.sellingPrice ?? sku.rate?.listingPrice,
