@@ -336,8 +336,22 @@ export default function LabTestFormPage() {
   /** Cleared when plan is cleared; avoids duplicate auto slot-search for the same (plan + gender). */
   const lastAutoSlotKeyRef = useRef('');
 
-  const [paying,        setPaying]        = useState(false);
-  const [error,         setError]         = useState('');
+  const [error,            setError]            = useState('');
+
+  // ── Post-payment phase state ──────────────────────────────────────────────
+  /** 'idle' | 'paying' | 'saving' | 'retry' | 'refund' */
+  const [orderPhase,       setOrderPhase]       = useState('idle');
+  /** Number of failed POST /lab-test-orders attempts (0 = none yet). */
+  const [orderAttempt,     setOrderAttempt]     = useState(0);
+  /** Razorpay response — stored after payment so the refund handler can use it. */
+  const [savedRzp,         setSavedRzp]         = useState(null);
+  /** Request body preserved for manual retries (ref = synchronous, no batching). */
+  const savedApiBodyRef   = useRef(null);
+  const savedPartnerIdRef = useRef(null);
+  /** True while a refund API call is in flight. */
+  const [refundRequesting, setRefundRequesting] = useState(false);
+  /** Populated only when refund API call fails (success navigates away). */
+  const [refundResult,     setRefundResult]     = useState(null);
 
   // ── Patient search ───────────────────────────────────────────────────────
   const searchPatients = useCallback(async (q) => {
@@ -417,7 +431,7 @@ export default function LabTestFormPage() {
       .finally(() => setAddressesLoading(false));
   }, [selectedPatient]);
 
-  // ── Catalog fetch ─────────────────────────────────────────────────────
+  // ── Catalog fetch ─────────────────────────────────────────────────────────
   const fetchCatalog = useCallback(async (targetPage, append) => {
     if (!selectedPatient) return;
     setCatalogLoading(true);
@@ -437,7 +451,11 @@ export default function LabTestFormPage() {
       setIsLastPage(Boolean(data.isLastPage));
       setPage(targetPage);
     } catch (err) {
-      setCatalogError(err.response?.data?.message || 'Failed to load lab test plans from catalog.');
+      setCatalogError(
+        formatLabTestApiErrorBody(err.response?.data) ||
+        err.response?.data?.message ||
+        'Failed to load lab test plans from catalog.'
+      );
       if (!append) setSkuList([]);
     } finally {
       setCatalogLoading(false);
@@ -590,15 +608,51 @@ export default function LabTestFormPage() {
     return Math.max(100, Math.round(Number(v || 0) * 100));
   };
 
-  // ── Razorpay → Create Order ────────────────────────────────────────────
+  // ── Save order to backend (single attempt — no Razorpay involved) ─────────
+  const runOrderSave = async (apiBody, failsSoFar) => {
+    setOrderPhase('saving');
+    setError('');
+    try {
+      await labTestOrderAPI.create(apiBody);
+      navigate('/lab-tests');
+    } catch {
+      const newFailCount = failsSoFar + 1;
+      setOrderAttempt(newFailCount);
+      if (newFailCount >= 3) {
+        setOrderPhase('refund');
+        setError(
+          'Order could not be saved after 3 attempts. Your payment was received — ' +
+          'please use the Refund button below.'
+        );
+      } else {
+        setOrderPhase('retry');
+        setError(
+          `Order save failed (attempt ${newFailCount}/3). ` +
+          `${3 - newFailCount} retry attempt${3 - newFailCount === 1 ? '' : 's'} remaining.`
+        );
+      }
+    }
+  };
+
+  // ── Razorpay → Thyrocare → first save attempt ────────────────────────────
   const handleProceedToPayment = async () => {
     setError('');
+    setOrderPhase('idle');
+    setOrderAttempt(0);
+    setRefundResult(null);
+    setSavedRzp(null);
+    savedApiBodyRef.current  = null;
+    savedPartnerIdRef.current = null;
+
     const payload = buildOrderPayload();
     if (!payload) { setError('Please complete patient, plan, and slot.'); return; }
 
-    setPaying(true);
+    setOrderPhase('paying');
+
+    // ── Step 1: Razorpay checkout ──────────────────────────────────────────
+    let rzpResp;
     try {
-      const rzpResp = await openRazorpayCheckout({
+      rzpResp = await openRazorpayCheckout({
         amount:      priceInPaise(),
         currency:    selectedSku?.rate?.currency || 'INR',
         name:        'Previu Health',
@@ -617,48 +671,114 @@ export default function LabTestFormPage() {
         },
         themeColor: '#1a7a3a',
       });
+    } catch (err) {
+      setError(err.message || 'Payment failed.');
+      setOrderPhase('idle');
+      return;
+    }
 
-      if (!rzpResp) {
-        setPaying(false);
-        return;
-      }
+    if (!rzpResp) {
+      setOrderPhase('idle');
+      return;
+    }
 
+    setSavedRzp(rzpResp);
+
+    // ── Step 2: Lab-partner order (Thyrocare) — best-effort, failure still saves Previu record ─
+    let partnerOrderId = null;
+    let apiBody = null;
+
+    try {
       const orderRes = await labTestAPI.createOrder(payload);
       const partnerBody = orderRes.data || {};
-      const partnerOrderId = partnerBody.orderId || partnerBody.order_id;
-
-      if (!partnerOrderId) {
-        setError('Order was paid but Thyrocare did not return an order ID. Please contact support.');
-        setPaying(false);
-        return;
-      }
+      partnerOrderId = partnerBody.orderId || partnerBody.order_id || null;
 
       const stored = buildLabTestStorageRecord({
         createOrderPayload: payload,
-        partnerResponse: partnerBody,
-        razorpay: rzpResp,
-        patient: selectedPatient,
-        sku: selectedSku,
-        slot: selectedSlot,
+        partnerResponse:    partnerBody,
+        razorpay:           rzpResp,
+        patient:            selectedPatient,
+        sku:                selectedSku,
+        slot:               selectedSlot,
         appointmentDate,
       });
 
-      const apiBody = buildLabTestOrderApiPayload(stored, {
+      apiBody = buildLabTestOrderApiPayload(stored, {
         collectionAddressId: selectedSavedAddressId,
-        navigatorId: user?.id,
+        navigatorId:         user?.id,
+      });
+    } catch (err) {
+      // Thyrocare failed — still attempt to save the Previu order without a partner order ID
+      const msg = formatLabTestApiErrorBody(err.response?.data) || err.message || 'Lab-partner order creation failed.';
+      setError('Payment received — ' + msg + ' Saving order record...');
+
+      const stored = buildLabTestStorageRecord({
+        createOrderPayload: payload,
+        partnerResponse:    {},
+        razorpay:           rzpResp,
+        patient:            selectedPatient,
+        sku:                selectedSku,
+        slot:               selectedSlot,
+        appointmentDate,
       });
 
-      if (!apiBody.patientId) {
-        setError('Patient ID is missing or invalid. Cannot save lab test order.');
-        setPaying(false);
-        return;
-      }
+      apiBody = buildLabTestOrderApiPayload(stored, {
+        collectionAddressId: selectedSavedAddressId,
+        navigatorId:         user?.id,
+      });
+    }
 
-      await labTestOrderAPI.create(apiBody);
-      navigate(`/lab-tests/orders/${partnerOrderId}`);
+    if (!apiBody?.patientId) {
+      setError('Patient ID is missing or invalid. Cannot save lab test order.');
+      setOrderPhase('idle');
+      return;
+    }
+
+    // Store for manual retries (refs update synchronously — no React batching)
+    savedApiBodyRef.current  = apiBody;
+    savedPartnerIdRef.current = partnerOrderId;
+
+    // ── Step 3: First save attempt ────────────────────────────────────────
+    await runOrderSave(apiBody, 0);
+  };
+
+  // ── Manual retry — calls POST /api/lab-test-orders only (no Razorpay) ──────
+  const handleRetry = () => {
+    if (savedApiBodyRef.current) {
+      runOrderSave(savedApiBodyRef.current, orderAttempt);
+    }
+  };
+
+  // ── Refund handler ────────────────────────────────────────────────────────
+  const handleRequestRefund = async () => {
+    setRefundRequesting(true);
+    setRefundResult(null);
+    try {
+      await labTestOrderAPI.refundRequest({
+        patientId:         selectedPatient?.id,
+        razorpayPaymentId: savedRzp?.razorpay_payment_id,
+        razorpayOrderId:   savedRzp?.razorpay_order_id,
+        razorpaySignature: savedRzp?.razorpay_signature,
+        amount:            selectedSku?.rate?.sellingPrice ?? selectedSku?.rate?.listingPrice,
+        currency:          selectedSku?.rate?.currency || 'INR',
+        planId:            selectedSku?.id,
+        planName:          selectedSku?.name,
+        noOfTests:         selectedSku?.noOfTestsIncluded ?? selectedSku?.testsIncluded?.length,
+        patientName:       `${selectedPatient?.firstName || ''} ${selectedPatient?.lastName || ''}`.trim(),
+        patientPhone:      selectedPatient?.phone,
+        patientEmail:      selectedPatient?.email,
+        reason:            'Order creation failed after retries',
+      });
+      navigate('/lab-tests');
     } catch (err) {
-      setError(formatLabTestApiErrorBody(err.response?.data) || err.message || 'Payment or order creation failed.');
-      setPaying(false);
+      setRefundResult({
+        success: false,
+        message:
+          formatLabTestApiErrorBody(err.response?.data) ||
+          err.message ||
+          'Failed to submit refund request. Please contact support directly.',
+      });
+      setRefundRequesting(false);
     }
   };
 
@@ -763,6 +883,70 @@ export default function LabTestFormPage() {
       </div>
 
       {error && <div className="alert alert-error fade-in-up">⚠️ {error}</div>}
+
+      {/* ── Saving spinner (first attempt or manual retry in flight) ──── */}
+      {orderPhase === 'saving' && (
+        <div className="alert fade-in-up" style={{
+          background: 'var(--blue-bg, #e8f4fd)',
+          border: '1.5px solid var(--brand-blue, #1a7a9a)',
+          color: 'var(--brand-blue, #1a7a9a)',
+          display: 'flex', alignItems: 'center', gap: 12,
+        }}>
+          <div className="spinner" style={{ width: 16, height: 16, borderWidth: 2, borderColor: 'var(--brand-blue, #1a7a9a)', borderTopColor: 'transparent' }} />
+          {orderAttempt === 0 ? 'Payment successful! Saving your order…' : `Retrying… (attempt ${orderAttempt + 1}/3)`}
+        </div>
+      )}
+
+      {/* ── Refund section — shown after all 3 retries fail ── */}
+      {orderPhase === 'refund' && (
+        <div className="fade-in-up" style={{
+          background: 'var(--bg-surface)',
+          border: '2px solid #e74c3c',
+          borderRadius: 'var(--radius-md)',
+          padding: '20px 24px',
+          marginBottom: 16,
+        }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 12 }}>
+            <span style={{ fontSize: 22 }}>💳</span>
+            <div>
+              <div style={{ fontWeight: 700, fontSize: 15, color: 'var(--text-primary)' }}>
+                Payment received — order save failed
+              </div>
+              <div style={{ fontSize: 13, color: 'var(--text-muted)', marginTop: 2 }}>
+                {savedRzp?.razorpay_payment_id
+                  ? `Razorpay Payment ID: ${savedRzp.razorpay_payment_id}`
+                  : 'Your payment was captured by Razorpay.'}
+              </div>
+            </div>
+          </div>
+
+          <p style={{ fontSize: 13, color: 'var(--text-secondary)', marginBottom: 16, lineHeight: 1.6 }}>
+            All save attempts failed. Click <strong>Request Refund</strong> to initiate a refund —
+            you will be redirected once the request is submitted.
+            <br />
+            <strong style={{ color: '#c0392b' }}>Do not navigate away before clicking the button below.</strong>
+          </p>
+          {refundResult && (
+            <div className="alert alert-error" style={{ marginBottom: 12 }}>
+              ⚠️ {refundResult.message}
+            </div>
+          )}
+          <button
+            type="button"
+            className="btn btn-primary"
+            onClick={handleRequestRefund}
+            disabled={refundRequesting}
+            style={{ background: '#e74c3c', borderColor: '#e74c3c', minWidth: 160 }}
+          >
+            {refundRequesting
+              ? <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <div className="spinner" style={{ width: 14, height: 14, borderWidth: 2 }} />
+                  Requesting…
+                </span>
+              : '↩ Request Refund'}
+          </button>
+        </div>
+      )}
 
       <BookingStepper currentStep={currentStep} />
 
@@ -929,7 +1113,16 @@ export default function LabTestFormPage() {
             </div>
             */}
 
-            {catalogError && <div className="alert alert-error" style={{ marginBottom: 14 }}>⚠️ {catalogError}</div>}
+            {catalogError && (
+              <div className="alert alert-error" style={{ marginBottom: 14, display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                <span style={{ flex: 1 }}>⚠️ {catalogError}</span>
+                {!catalogLoading && (
+                  <button type="button" className="btn btn-ghost btn-sm" onClick={() => fetchCatalog(1, false)}>
+                    ↺ Retry
+                  </button>
+                )}
+              </div>
+            )}
 
             {catalogLoading && skuList.length === 0 ? (
               <div className="loading-state" style={{ padding: '40px 0' }}>
@@ -1389,28 +1582,53 @@ export default function LabTestFormPage() {
 
         <div className="lab-booking-footer">
         <div className="form-actions fade-in-up delay-4">
-          <button
-            className="btn btn-primary btn-lg"
-            type="submit"
-            disabled={paying || !selectedPatient || !selectedSku || !selectedSlot}
-          >
-            {paying
-              ? 'Processing payment…'
-              : selectedSku
-                ? `💳 Pay ${formatPrice(selectedSku.rate)} & Create Order`
-                : '💳 Proceed to Payment'}
-          </button>
-          <button className="btn btn-ghost" type="button" onClick={() => navigate('/lab-tests')}>
-            Cancel
-          </button>
-          {(!selectedPatient || !selectedSku || !selectedSlot) && (
-            <div style={{ fontSize: 12, color: 'var(--text-muted)', alignSelf: 'center' }}>
-              ℹ {!selectedPatient
-                  ? 'Select a patient'
-                  : !selectedSku
-                    ? 'Select a plan'
-                    : 'Select an appointment slot'} to continue
-            </div>
+          {orderPhase === 'retry' ? (
+            <>
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div style={{ fontWeight: 600, fontSize: 14, color: 'var(--text-primary)' }}>
+                  Order save failed — attempt {orderAttempt}/3
+                </div>
+                <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 3 }}>
+                  Payment was captured. {3 - orderAttempt} retry attempt{3 - orderAttempt === 1 ? '' : 's'} remaining.
+                </div>
+              </div>
+              <button type="button" className="btn btn-secondary btn-lg" onClick={handleRetry}>
+                ↺ Retry ({3 - orderAttempt} left)
+              </button>
+              <button className="btn btn-ghost" type="button" onClick={() => navigate('/lab-tests')}>
+                Cancel
+              </button>
+            </>
+          ) : (
+            <>
+              <button
+                className="btn btn-primary btn-lg"
+                type="submit"
+                disabled={orderPhase !== 'idle' || !selectedPatient || !selectedSku || !selectedSlot}
+              >
+                {orderPhase === 'paying'
+                  ? 'Processing payment…'
+                  : orderPhase === 'saving'
+                    ? 'Saving order…'
+                    : orderPhase === 'refund'
+                      ? 'Order failed — use refund above'
+                      : selectedSku
+                        ? `💳 Pay ${formatPrice(selectedSku.rate)} & Create Order`
+                        : '💳 Proceed to Payment'}
+              </button>
+              <button className="btn btn-ghost" type="button" onClick={() => navigate('/lab-tests')}>
+                Cancel
+              </button>
+              {(!selectedPatient || !selectedSku || !selectedSlot) && (
+                <div style={{ fontSize: 12, color: 'var(--text-muted)', alignSelf: 'center' }}>
+                  ℹ {!selectedPatient
+                      ? 'Select a patient'
+                      : !selectedSku
+                        ? 'Select a plan'
+                        : 'Select an appointment slot'} to continue
+                </div>
+              )}
+            </>
           )}
         </div>
         </div>

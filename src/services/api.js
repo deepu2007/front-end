@@ -164,6 +164,7 @@ export const labTestOrderAPI = {
   get: (id) => api.get(`/lab-test-orders/${id}`),
   create: (data) => api.post('/lab-test-orders', data),
   update: (id, data) => api.put(`/lab-test-orders/${id}`, data),
+  refundRequest: (data) => api.post('/lab-test-orders/refund-request', data),
 };
 
 // ─── Navigators (User Management) ─────────────────────────────────────────
