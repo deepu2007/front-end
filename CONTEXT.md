@@ -2,7 +2,7 @@
 
 > Single source of truth for the Previu Patient Management Platform frontend.
 > Read this at the start of every new chat session.
-> Last updated: 22 May 2026
+> Last updated: 26 May 2026
 
 ---
 
@@ -60,7 +60,7 @@ previu-frontend/
 │   │   ├── AuthContext.js     ← useAuth() — navigator JWT auth
 │   │   │                        {id, email, name, firstName, lastName, role}
 │   │   │                        401 interceptor in api.js → /nav-login
-│   │   └── PatientContext.js  ← NEW Sprint 7 — usePatient() — patient session
+│   │   └── PatientContext.js  ← Sprint 7 — usePatient() — patient session
 │   │                            reads previu_patient from localStorage
 │   │                            logout() clears previu_token + previu_patient → /login
 │   ├── services/
@@ -69,13 +69,26 @@ previu-frontend/
 │   │   │                        labTestAPI, patientAPI, appointmentAPI, doctorAPI, etc.
 │   │   ├── chatService.js     ← Patient chat SSE streaming
 │   │   │                        pruneCatalogFromHistory() — removes catalog once test selected
-│   │   │                        trimToolResult() — caps catalog at 20 items, 3000 char limit
+│   │   │                        trimToolResult() — catalog trimmed to 20 items
+│   │   │                        ⚠ trimToolResult MUST include sku.type — Thyrocare requires
+│   │   │                          exact type from catalog in order items (Sprint 7.1 fix)
 │   │   │                        loop cap: 5 iterations, early break on all-error results
 │   │   └── toolRouter.js      ← Claude tool_use executor
 │   │                            book_appointment: UUID validation for doctorId
 │   │                            order_lab_test: buildSafeSlotRequest(), buildCompleteOrderRequest()
-│   │                            normaliseType(): Package→SSKU, all case variants
-│   │                            refOrderNo: PRV-{patientId}-{timestamp}
+│   │                            normaliseContactNumber(): top-level → +91-XXXXXXXXXX
+│   │                            normalisePatientContactNumber(): patient-level → plain 10-digit
+│   │                            normaliseType(): trusts valid catalog types (OFFER/SSKU/PSKU/OSKU)
+│   │                              only remaps known-bad aliases: Package/SKU → SSKU
+│   │                            stripFalseValues(): strips all false booleans recursively
+│   │                              REQUIRED_FALSE_FIELDS whitelist preserves:
+│   │                              isReportHardCopyRequired + isPdpcOrder
+│   │                            refOrderNo: PRV-{last8ofPatientId}-{last6ofTimestamp}
+│   │                              always-overwritten (Claude bypasses if(!o.attributes) guard)
+│   │                              max 19 chars — within Thyrocare 25-char limit
+│   │                            item fields whitelisted: id, type, name, origin only
+│   │                            documents default: {attributes:'{}', documentPath:'N/A', documentType:'N/A'}
+│   │                            pincode always coerced to String()
 │   ├── hooks/
 │   │   └── useChat.js         ← Chat state, streaming, tool deduplication
 │   ├── utils/
@@ -83,7 +96,7 @@ previu-frontend/
 │   │   └── whatsappUtils.js
 │   ├── components/
 │   │   ├── Layout.js          ← Navigator AppShell (Topbar + Sidebar)
-│   │   ├── PatientLayout.js   ← NEW Sprint 7 — Patient AppShell
+│   │   ├── PatientLayout.js   ← Sprint 7 — Patient AppShell
 │   │   │                        same CSS classes as Layout.js
 │   │   │                        PATIENT_NAV: Chat, Appointments, Book, Lab Tests,
 │   │   │                        Order Lab Test, Settings
@@ -105,13 +118,13 @@ previu-frontend/
 │       ├── WelcomePage.js          ← /welcome — WhatsApp token entry, mounts ChatWidget
 │       ├── ProfilePage.js          ← UPDATED Sprint 7 — 3 tabs: Details, Edit Profile, Password
 │       │                             Edit Profile: PUT /api/navigators/{id}
-│       ├── PatientAppointmentsPage.jsx  ← NEW /patient/appointments
-│       ├── PatientBookAppointmentPage.jsx ← NEW /patient/appointments/book
-│       ├── PatientLabTestsPage.jsx      ← NEW /patient/lab-tests
+│       ├── PatientAppointmentsPage.jsx  ← /patient/appointments
+│       ├── PatientBookAppointmentPage.jsx ← /patient/appointments/book
+│       ├── PatientLabTestsPage.jsx      ← /patient/lab-tests
 │       │                                  uses api.get('/lab-test-orders?patientId=...')
-│       ├── PatientOrderLabTestPage.jsx  ← NEW /patient/lab-tests/order
+│       ├── PatientOrderLabTestPage.jsx  ← /patient/lab-tests/order
 │       │                                  3-step: choose test → slots → confirm
-│       ├── PatientSettingsPage.jsx      ← NEW /patient/settings
+│       ├── PatientSettingsPage.jsx      ← /patient/settings
 │       │                                  Edit Profile: PUT /api/patients/{id}
 │       │                                  Change Password: POST /api/patient-auth/change-password
 │       ├── DashboardPage.js
@@ -252,7 +265,6 @@ ChatWidget (WelcomePage floating bubble) or ChatPage (/patient/chat)
 - [x] toolRouter: normaliseType() module-scoped, UUID doctorId validation
 - [x] chatService: pruneCatalogFromHistory() + trimToolResult()
 - [x] chatService: loop cap 5, early break on errors
-- [x] Fix: Thyrocare ageType YEAR, gender UPPERCASE, type SSKU not Package
 - [x] Fix: OTP login normalisePhone() in all PatientAuthService methods
 - [x] Fix: password login normalisePhone() in loginWithPassword() + setPassword()
 - [x] Fix: buildAuthResponse() uses storedPhone (DB value) as JWT subject
@@ -260,10 +272,25 @@ ChatWidget (WelcomePage floating bubble) or ChatPage (/patient/chat)
 - [x] Fix: SocialAuthService uses sendTemplate("patient_otp_auth") not send()
 - [x] Fix: OtpTokenRepository main branch restored (findByPhone + deleteByPhone)
 
+### Sprint 7.1 — Thyrocare Lab Order Fixes (26 May 2026)
+- [x] Fix: `toolRouter.js` — `input` → `toolInput` in `buildCompleteOrderRequest` (ReferenceError silently crashed tool loop)
+- [x] Fix: `toolRouter.js` — `normaliseContactNumber()` for top-level `+91-XXXXXXXXXX` format
+- [x] Fix: `toolRouter.js` — `normalisePatientContactNumber()` added — patient-level plain 10-digit (no +91- prefix)
+- [x] Fix: `toolRouter.js` — `refOrderNo` truncated to `PRV-{8}-{6}` = 19 chars (Thyrocare max 25)
+- [x] Fix: `toolRouter.js` — `refOrderNo` always-overwritten unconditionally (Claude bypassed `if(!o.attributes)` guard)
+- [x] Fix: `toolRouter.js` — item fields whitelisted to `id, type, name, origin` only (catalog booleans leaked in via `...item` spread)
+- [x] Fix: `toolRouter.js` — `stripFalseValues()` recursive cleaner — Thyrocare rejects any `false` in payload
+- [x] Fix: `toolRouter.js` — `REQUIRED_FALSE_FIELDS` whitelist preserves `isReportHardCopyRequired` + `isPdpcOrder` through strip
+- [x] Fix: `toolRouter.js` — `normaliseType()` now trusts valid catalog types; only remaps `Package/SKU → SSKU`; warns on unknown
+- [x] Fix: `toolRouter.js` — `pincode` always coerced to `String()`
+- [x] Fix: `toolRouter.js` — documents default `documentPath/documentType` changed from `''` to `'N/A'`
+- [x] Fix: `chatService.js` — `trimToolResult()` now includes `sku.type` field (was stripped; Claude defaulted to SSKU)
+
 ---
 
 ## 🔧 Remaining TODO
 
+- [ ] **OPEN:** Verify `AAROGYAM11` is valid Thyrocare order item ID — call `GET /api/labtest/catalog/list` and check raw `id` + `type` per SKU. Thyrocare OFFER-type IDs look like `PROJ1019763`, not `AAROGYAM11`
 - [ ] navigatorAPI.update(id, data) — add to api.js + SecurityConfig HEALTH_NAVIGATOR role
 - [ ] WATI: create + approve `patient_credentials` template (3 params: name, phone, password)
 - [ ] Add "Forgot password" patient flow (OTP-based reset)
