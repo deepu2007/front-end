@@ -9,11 +9,15 @@ import { usePatient } from '../context/PatientContext';
 import api from '../services/api';
 
 const STATUS_COLORS = {
-  CONFIRMED:    { bg: '#e8f5ec', color: '#166534' },
-  PENDING:      { bg: '#fef9c3', color: '#713f12' },
-  COMPLETED:    { bg: '#f0f4ff', color: '#3730a3' },
-  CANCELLED:    { bg: '#fee2e2', color: '#c0392b' },
+  ORDERED:          { bg: '#fef9c3', color: '#713f12' },
+  CONFIRMED:        { bg: '#e8f5ec', color: '#166534' },
+  PENDING:          { bg: '#fef9c3', color: '#713f12' },
+  COMPLETED:        { bg: '#f0f4ff', color: '#3730a3' },
+  CANCELLED:        { bg: '#fee2e2', color: '#c0392b' },
+  FAILED:           { bg: '#fee2e2', color: '#c0392b' },
   SAMPLE_COLLECTED: { bg: '#e8f5ec', color: '#166534' },
+  REFUND_REQUESTED: { bg: '#fff7ed', color: '#9a3412' },
+  REFUNDED:         { bg: '#f1f5f9', color: '#475569' },
 };
 
 function statusStyle(status) {
@@ -21,9 +25,9 @@ function statusStyle(status) {
 }
 
 function OrderCard({ order }) {
-  const s   = statusStyle(order.status);
-  const dt  = order.appointmentDate
-    ? new Date(order.appointmentDate).toLocaleDateString('en-IN', {
+  const s  = statusStyle(order.status);
+  const dt = order.createdAt
+    ? new Date(order.createdAt).toLocaleDateString('en-IN', {
         day: 'numeric', month: 'short', year: 'numeric',
       })
     : '—';
@@ -40,10 +44,11 @@ function OrderCard({ order }) {
         alignItems: 'flex-start', flexWrap: 'wrap', gap: 10, marginBottom: 12 }}>
         <div>
           <div style={{ fontWeight: 600, fontSize: 15, color: 'var(--text-primary)', marginBottom: 3 }}>
-            {order.orderNo ?? order.id?.slice(0, 8) ?? 'Order'}
+            {order.plan ?? order.testCode ?? order.id?.slice(0, 8) ?? 'Order'}
           </div>
           <div style={{ fontSize: 13, color: 'var(--text-secondary)' }}>
-            {dt}{order.appointmentTime ? ` · ${order.appointmentTime}` : ''}
+            {dt}
+            {order.partnerOrderId ? ` · Ref: ${order.partnerOrderId}` : ''}
           </div>
         </div>
         <span style={{
@@ -54,26 +59,23 @@ function OrderCard({ order }) {
         </span>
       </div>
 
-      {/* Tests */}
-      {order.patients?.[0]?.items?.length > 0 && (
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>
-          {order.patients[0].items.map((item, i) => (
-            <span key={i} style={{
-              padding: '3px 10px', borderRadius: 20, fontSize: 12,
-              background: 'var(--bg-subtle)', color: 'var(--text-secondary)',
-              border: '1px solid var(--border)',
-            }}>
-              {item.name ?? item.id}
-            </span>
-          ))}
-        </div>
-      )}
-
-      {order.price?.totalAmount && (
-        <div style={{ marginTop: 10, fontSize: 13, color: 'var(--text-muted)' }}>
-          Amount: ₹{order.price.totalAmount}
-        </div>
-      )}
+      <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap', marginTop: 8 }}>
+        {order.noOfTests != null && (
+          <div style={{ fontSize: 13, color: 'var(--text-secondary)' }}>
+            Tests: <strong>{order.noOfTests}</strong>
+          </div>
+        )}
+        {order.price != null && (
+          <div style={{ fontSize: 13, color: 'var(--text-secondary)' }}>
+            Amount: <strong>₹{order.price}</strong>
+          </div>
+        )}
+        {order.currency && (
+          <div style={{ fontSize: 13, color: 'var(--text-secondary)' }}>
+            {order.currency}
+          </div>
+        )}
+      </div>
     </div>
   );
 }
@@ -88,7 +90,7 @@ export default function PatientLabTestsPage() {
   useEffect(() => {
     if (!patient?.id) return;
     api.get(`/lab-test-orders?patientId=${patient.id}&page=0&size=20`)
-      .then(res => setOrders(res.data?.content ?? res.data?.orders ?? res.data ?? []))
+      .then(res => setOrders(res.data?.items ?? res.data?.content ?? res.data?.orders ?? []))
       .catch(() => setError('Could not load lab test orders.'))
       .finally(() => setLoading(false));
   }, [patient?.id]);
