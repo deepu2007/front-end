@@ -114,6 +114,11 @@ export const preCallBriefingAPI = {
   get: (patientId) => api.get(`/patients/${patientId}/pre-call-briefing`),
 };
 
+// ─── Payments ─────────────────────────────────────────────────────────────
+export const paymentAPI = {
+  sendPaymentLink: (data) => api.post('/payments/send-payment-link', data),
+};
+
 // ─── WATI WhatsApp ─────────────────────────────────────────────────────────
 export const watiAPI = {
   sendActionPlan: (toPhone, patientName, messageText) =>

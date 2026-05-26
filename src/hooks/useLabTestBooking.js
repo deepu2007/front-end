@@ -1,0 +1,636 @@
+import { useState, useEffect, useRef, useCallback } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { patientAPI, labTestAPI, addressAPI, labTestOrderAPI, paymentAPI } from '../services/api';
+import { openRazorpayCheckout } from '../services/razorpay';
+import { useAuth } from '../context/AuthContext';
+import {
+  ageFromDob,
+  defaultCatalogGenderFromPatient,
+  formatLabTestApiErrorBody,
+  formatSlotsSearchError,
+  EMPTY_NEW_ADDR,
+  mapPatientRecordToLabAddress,
+  newAddrFormToLabAddress,
+  extractSlots,
+  slotStart,
+  tomorrowISO,
+  generateTestCode,
+  buildLabTestStorageRecord,
+  buildLabTestOrderApiPayload,
+} from '../utils/labTestUtils';
+
+export function useLabTestBooking() {
+  const navigate = useNavigate();
+  const { user } = useAuth();
+
+  // ── Patient search ─────────────────────────────────────────────────────────
+  const [patientQuery,    setPatientQuery]    = useState('');
+  const [patientResults,  setPatientResults]  = useState([]);
+  const [selectedPatient, setSelectedPatient] = useState(null);
+  const [searchLoading,   setSearchLoading]   = useState(false);
+  const [showDropdown,    setShowDropdown]    = useState(false);
+  const searchRef = useRef(null);
+
+  // ── Catalog / Plans ────────────────────────────────────────────────────────
+  const [skuList,        setSkuList]        = useState([]);
+  const [catalogLoading, setCatalogLoading] = useState(false);
+  const [catalogError,   setCatalogError]   = useState('');
+  const [page,           setPage]           = useState(1);
+  const [isLastPage,     setIsLastPage]     = useState(true);
+  const [priceMin,       setPriceMin]       = useState(0);
+  const [priceMax,       setPriceMax]       = useState(10000);
+  const [expandedSku,    setExpandedSku]    = useState(null);
+  const [selectedSku,    setSelectedSku]    = useState(null);
+
+  // ── Address & Slot ─────────────────────────────────────────────────────────
+  const [address,                 setAddress]                = useState(() => mapPatientRecordToLabAddress(null));
+  const [patientAddresses,        setPatientAddresses]       = useState([]);
+  const [addressesLoading,        setAddressesLoading]       = useState(false);
+  const [addressMode,             setAddressMode]            = useState('saved');
+  const [selectedSavedAddressId,  setSelectedSavedAddressId] = useState(null);
+  const [newAddrForm,             setNewAddrForm]            = useState(() => ({ ...EMPTY_NEW_ADDR }));
+  const [savingPatientAddress,    setSavingPatientAddress]   = useState(false);
+  const [addressFormMessage,      setAddressFormMessage]     = useState('');
+  const [appointmentDate,         setAppointmentDate]        = useState(tomorrowISO());
+  const [slots,                   setSlots]                  = useState([]);
+  const [slotsLoading,            setSlotsLoading]           = useState(false);
+  const [slotsError,              setSlotsError]             = useState('');
+  const [selectedSlot,            setSelectedSlot]           = useState(null);
+
+  // Prevents duplicate auto slot-searches for the same (plan + gender)
+  const lastAutoSlotKeyRef = useRef('');
+
+  // ── Post-payment phase ─────────────────────────────────────────────────────
+  const [error,            setError]            = useState('');
+  const [orderPhase,       setOrderPhase]       = useState('idle');
+  const [orderAttempt,     setOrderAttempt]     = useState(0);
+  const [savedRzp,         setSavedRzp]         = useState(null);
+  const savedApiBodyRef    = useRef(null);
+  const savedPartnerIdRef  = useRef(null);
+  const [refundRequesting, setRefundRequesting] = useState(false);
+  const [refundResult,     setRefundResult]     = useState(null);
+
+  // ── Patient search logic ───────────────────────────────────────────────────
+  const searchPatients = useCallback(async (q) => {
+    if (q.length < 2) { setPatientResults([]); setShowDropdown(false); return; }
+    setSearchLoading(true);
+    try {
+      const res = await patientAPI.list({ search: q, size: 8 });
+      const list = Array.isArray(res.data)
+        ? res.data
+        : (res.data?.patients || res.data?.content || []);
+      setPatientResults(list);
+      setShowDropdown(true);
+    } catch {
+      setPatientResults([]);
+    } finally {
+      setSearchLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    const t = setTimeout(() => searchPatients(patientQuery), 300);
+    return () => clearTimeout(t);
+  }, [patientQuery, searchPatients]);
+
+  useEffect(() => {
+    const handler = (e) => {
+      if (searchRef.current && !searchRef.current.contains(e.target)) setShowDropdown(false);
+    };
+    document.addEventListener('mousedown', handler);
+    return () => document.removeEventListener('mousedown', handler);
+  }, []);
+
+  // ── Patient change → reset downstream + load addresses ────────────────────
+  useEffect(() => {
+    if (!selectedPatient) {
+      setPatientAddresses([]);
+      setSelectedSavedAddressId(null);
+      setAddressMode('saved');
+      setNewAddrForm({ ...EMPTY_NEW_ADDR });
+      setAddress(mapPatientRecordToLabAddress(null));
+      setAddressFormMessage('');
+      setSkuList([]); setSelectedSku(null); setExpandedSku(null);
+      setSlots([]); setSelectedSlot(null);
+      return;
+    }
+    setSelectedSku(null); setExpandedSku(null);
+    setSlots([]); setSelectedSlot(null);
+    setAddressFormMessage('');
+
+    setAddressesLoading(true);
+    addressAPI.listByPatient(selectedPatient.id)
+      .then((r) => {
+        const list = Array.isArray(r.data) ? r.data : (r.data?.content || []);
+        setPatientAddresses(list);
+        if (list.length > 0) {
+          setAddressMode('saved');
+          const pick = list.find((a) => a.isDefault) || list[0];
+          setSelectedSavedAddressId(pick.id);
+          setAddress(mapPatientRecordToLabAddress(pick));
+          setNewAddrForm({ ...EMPTY_NEW_ADDR });
+        } else {
+          setAddressMode('new');
+          setSelectedSavedAddressId(null);
+          const blank = { ...EMPTY_NEW_ADDR };
+          setNewAddrForm(blank);
+          setAddress(newAddrFormToLabAddress(blank));
+        }
+      })
+      .catch(() => {
+        setPatientAddresses([]);
+        setAddressMode('new');
+        setSelectedSavedAddressId(null);
+        const blank = { ...EMPTY_NEW_ADDR };
+        setNewAddrForm(blank);
+        setAddress(newAddrFormToLabAddress(blank));
+      })
+      .finally(() => setAddressesLoading(false));
+  }, [selectedPatient]);
+
+  // ── Catalog fetch ──────────────────────────────────────────────────────────
+  const fetchCatalog = useCallback(async (targetPage, append) => {
+    if (!selectedPatient) return;
+    setCatalogLoading(true);
+    setCatalogError('');
+    try {
+      const gender = defaultCatalogGenderFromPatient(selectedPatient.gender);
+      const res = await labTestAPI.catalogList({
+        minPrice: Number(priceMin) || 0,
+        maxPrice: Number(priceMax) || 10000,
+        gender,
+        page: targetPage,
+        pageSize: 3,
+      });
+      const data = res.data || {};
+      const incoming = Array.isArray(data.skuList) ? data.skuList : [];
+      setSkuList(prev => append ? [...prev, ...incoming] : incoming);
+      setIsLastPage(Boolean(data.isLastPage));
+      setPage(targetPage);
+    } catch (err) {
+      setCatalogError(
+        formatLabTestApiErrorBody(err.response?.data) ||
+        err.response?.data?.message ||
+        'Failed to load lab test plans from catalog.'
+      );
+      if (!append) setSkuList([]);
+    } finally {
+      setCatalogLoading(false);
+    }
+  }, [selectedPatient, priceMin, priceMax]);
+
+  useEffect(() => {
+    if (selectedPatient) fetchCatalog(1, false);
+  }, [selectedPatient, fetchCatalog]);
+
+  // ── Slot search ────────────────────────────────────────────────────────────
+  const handleSearchSlots = useCallback(async () => {
+    if (!selectedSku)      { setSlotsError('Select a plan first.');        return; }
+    if (!selectedPatient)  { setSlotsError('Select a patient first.');     return; }
+    if (!appointmentDate)  { setSlotsError('Pick an appointment date.');   return; }
+    if (!address.pincode)  { setSlotsError('Enter a pincode.');            return; }
+    setSlotsLoading(true);
+    setSlotsError('');
+    setSelectedSlot(null);
+    try {
+      const age    = ageFromDob(selectedPatient.dateOfBirth) ?? 30;
+      const gender = defaultCatalogGenderFromPatient(selectedPatient.gender);
+      const payload = {
+        appointmentDate,
+        pincode: Number(address.pincode),
+        patients: [{
+          name:    `${selectedPatient.firstName || ''} ${selectedPatient.lastName || ''}`.trim(),
+          gender,
+          age:     String(age),
+          ageType: 'YEAR',
+          items: [{
+            id:   selectedSku.id,
+            type: selectedSku.type || 'SSKU',
+            name: selectedSku.name,
+          }],
+        }],
+      };
+      const res    = await labTestAPI.slotsSearch(payload);
+      const apiErr = formatLabTestApiErrorBody(res.data);
+      if (apiErr) {
+        setSlotsError(apiErr);
+        setSlots([]);
+      } else {
+        setSlots(extractSlots(res.data));
+      }
+    } catch (err) {
+      setSlotsError(formatSlotsSearchError(err));
+      setSlots([]);
+    } finally {
+      setSlotsLoading(false);
+    }
+  }, [selectedSku, selectedPatient, appointmentDate, address.pincode]);
+
+  // Auto-search slots once per (plan + mapped patient gender) when prerequisites are ready
+  useEffect(() => {
+    if (!selectedSku?.id) {
+      lastAutoSlotKeyRef.current = '';
+      return;
+    }
+    if (!selectedPatient || !appointmentDate || !address.pincode) return;
+    const gender = defaultCatalogGenderFromPatient(selectedPatient.gender);
+    const key = `${selectedSku.id}|${gender}`;
+    if (lastAutoSlotKeyRef.current === key) return;
+    lastAutoSlotKeyRef.current = key;
+    void handleSearchSlots();
+  }, [selectedSku, selectedPatient, appointmentDate, address.pincode, handleSearchSlots]);
+
+  // ── Build Thyrocare CreateOrderRequest payload ─────────────────────────────
+  const buildOrderPayload = () => {
+    if (!selectedPatient || !selectedSku || !selectedSlot) return null;
+    const age      = ageFromDob(selectedPatient.dateOfBirth) ?? 30;
+    const fullName = `${selectedPatient.firstName || ''} ${selectedPatient.lastName || ''}`.trim();
+    const start    = slotStart(selectedSlot);
+
+    return {
+      address: {
+        houseNo:      address.houseNo      || '',
+        street:       address.street       || '',
+        addressLine1: address.addressLine1 || '',
+        addressLine2: address.addressLine2 || '',
+        landmark:     address.landmark     || '',
+        city:         address.city         || '',
+        state:        address.state        || '',
+        country:      address.country      || 'India',
+        pincode:      Number(address.pincode) || 0,
+      },
+      email:         selectedPatient.email || '',
+      contactNumber: '+91-' + (selectedPatient.phone.replace(/^\+91/, '') || ''),
+      appointment: {
+        date:      appointmentDate,
+        startTime: start,
+        timeZone:  'Asia/Kolkata',
+      },
+      origin: {
+        platform:   'WEB',
+        appId:      'previu',
+        portalType: 'NAVIGATOR',
+        enteredBy:  'navigator',
+        source:     'previu-portal',
+      },
+      referredBy:     { doctorId: '', doctorName: '' },
+      paymentDetails: { payType: 'POSTPAID' },
+      attributes: {
+        remarks:                  '',
+        phleboNotes:              '',
+        campId:                   '',
+        isReportHardCopyRequired: false,
+        refOrderNo:               generateTestCode(),
+        collectionType:           'HOME_COLLECTION',
+        alertMessage:             [],
+      },
+      config: {
+        communication: {
+          shareReport:  true,
+          shareReceipt: true,
+          shareModes:   { whatsapp: true, email: true },
+        },
+      },
+      patients: [{
+        name:          fullName,
+        gender:        defaultCatalogGenderFromPatient(selectedPatient.gender),
+        age:           age,
+        ageType:       'YEAR',
+        contactNumber: '+91-' + (selectedPatient.phone.replace(/^\+91/, '') || ''),
+        email:         selectedPatient.email || '',
+        attributes: {
+          ulcUniqueCode:     '',
+          patientAddress:    [address.addressLine1, address.city, address.state, address.pincode].filter(Boolean).join(', '),
+          externalPatientId: String(selectedPatient.id || ''),
+        },
+        items: [{
+          id:     selectedSku.id,
+          type:   selectedSku.type || 'SSKU',
+          name:   selectedSku.name,
+          origin: { enteredBy: 'navigator', platform: 'WEB' },
+        }],
+        documents: [],
+      }],
+      price: {
+        discounts: [],
+        incentivePasson: { type: 'FLAT', value: '0' },
+      },
+      orderOptions: { isPdpcOrder: true },
+    };
+  };
+
+  const priceInPaise = () => {
+    const v = selectedSku?.rate?.sellingPrice ?? selectedSku?.rate?.listingPrice;
+    return Math.max(100, Math.round(Number(v || 0) * 100));
+  };
+
+  // ── Save order record to Previu backend (single attempt) ───────────────────
+  const runOrderSave = async (apiBody, failsSoFar) => {
+    setOrderPhase('saving');
+    setError('');
+    try {
+      await labTestOrderAPI.create(apiBody);
+      navigate('/lab-tests');
+    } catch {
+      const newFailCount = failsSoFar + 1;
+      setOrderAttempt(newFailCount);
+      if (newFailCount >= 3) {
+        setOrderPhase('refund');
+        setError(
+          'Order could not be saved after 3 attempts. Your payment was received — ' +
+          'please use the Refund button below.'
+        );
+      } else {
+        setOrderPhase('retry');
+        setError(
+          `Order save failed (attempt ${newFailCount}/3). ` +
+          `${3 - newFailCount} retry attempt${3 - newFailCount === 1 ? '' : 's'} remaining.`
+        );
+      }
+    }
+  };
+
+  // ── Full payment flow: WhatsApp link → Razorpay popup → Thyrocare → save ────
+  const handleProceedToPayment = async () => {
+    setError('');
+    setOrderPhase('idle');
+    setOrderAttempt(0);
+    setRefundResult(null);
+    setSavedRzp(null);
+    savedApiBodyRef.current   = null;
+    savedPartnerIdRef.current = null;
+
+    const payload = buildOrderPayload();
+    if (!payload) { setError('Please complete patient, plan, and slot.'); return; }
+
+    setOrderPhase('paying');
+
+    // ── Step 1: Send WhatsApp payment link to patient (before popup opens) ────
+    const patientName = `${selectedPatient.firstName || ''} ${selectedPatient.lastName || ''}`.trim();
+    try {
+      await paymentAPI.sendPaymentLink({
+        patientName,
+        patientPhone: selectedPatient.phone || '',
+        patientEmail: selectedPatient.email || '',
+        planName:     selectedSku.name || '',
+        amount:       priceInPaise(),
+        currency:     selectedSku?.rate?.currency || 'INR',
+      });
+    } catch {
+      // Non-fatal — continue to popup regardless
+    }
+
+    // ── Step 2: Razorpay checkout popup ───────────────────────────────────────
+    let rzpResp;
+    try {
+      rzpResp = await openRazorpayCheckout({
+        amount:      priceInPaise(),
+        currency:    selectedSku?.rate?.currency || 'INR',
+        name:        'Previu Health',
+        description: selectedSku?.name || 'Lab Test',
+        prefill: {
+          name:    `${selectedPatient.firstName || ''} ${selectedPatient.lastName || ''}`.trim(),
+          email:   selectedPatient.email || '',
+          contact: selectedPatient.phone || '',
+        },
+        notes: {
+          patientId: String(selectedPatient.id || ''),
+          planId:    selectedSku.id,
+          planName:  selectedSku.name,
+          slotDate:  appointmentDate,
+          slotStart: slotStart(selectedSlot),
+        },
+        themeColor: '#1a7a3a',
+      });
+    } catch (err) {
+      setError(err.message || 'Payment failed.');
+      setOrderPhase('idle');
+      return;
+    }
+
+    if (!rzpResp) { setOrderPhase('idle'); return; }
+
+    setSavedRzp(rzpResp);
+
+    // ── Step 3: Create Thyrocare partner order + save to Previu DB ────────────
+    let partnerOrderId = null;
+    let apiBody        = null;
+
+    try {
+      const orderRes    = await labTestAPI.createOrder(payload);
+      const partnerBody = orderRes.data || {};
+      partnerOrderId    = partnerBody.orderId || partnerBody.order_id || null;
+
+      const stored = buildLabTestStorageRecord({
+        createOrderPayload: payload,
+        partnerResponse:    partnerBody,
+        razorpay:           rzpResp,
+        patient:            selectedPatient,
+        sku:                selectedSku,
+        slot:               selectedSlot,
+        appointmentDate,
+      });
+
+      apiBody = buildLabTestOrderApiPayload(stored, {
+        collectionAddressId: selectedSavedAddressId,
+        navigatorId:         user?.id,
+      });
+    } catch (err) {
+      const msg = formatLabTestApiErrorBody(err.response?.data) || err.message || 'Lab-partner order creation failed.';
+      setError('Payment received — ' + msg + ' Saving order record...');
+
+      const stored = buildLabTestStorageRecord({
+        createOrderPayload: payload,
+        partnerResponse:    {},
+        razorpay:           rzpResp,
+        patient:            selectedPatient,
+        sku:                selectedSku,
+        slot:               selectedSlot,
+        appointmentDate,
+      });
+
+      apiBody = buildLabTestOrderApiPayload(stored, {
+        collectionAddressId: selectedSavedAddressId,
+        navigatorId:         user?.id,
+      });
+    }
+
+    if (!apiBody?.patientId) {
+      setError('Patient ID is missing or invalid. Cannot save lab test order.');
+      setOrderPhase('idle');
+      return;
+    }
+
+    savedApiBodyRef.current   = apiBody;
+    savedPartnerIdRef.current = partnerOrderId;
+
+    await runOrderSave(apiBody, 0);
+  };
+
+  // ── Manual retry — POST /api/lab-test-orders only, no Razorpay ────────────
+  const handleRetry = () => {
+    if (savedApiBodyRef.current) runOrderSave(savedApiBodyRef.current, orderAttempt);
+  };
+
+  // ── Refund handler ─────────────────────────────────────────────────────────
+  const handleRequestRefund = async () => {
+    setRefundRequesting(true);
+    setRefundResult(null);
+    try {
+      await labTestOrderAPI.refundRequest({
+        patientId:         selectedPatient?.id,
+        razorpayPaymentId: savedRzp?.razorpay_payment_id,
+        razorpayOrderId:   savedRzp?.razorpay_order_id,
+        razorpaySignature: savedRzp?.razorpay_signature,
+        amount:            selectedSku?.rate?.sellingPrice ?? selectedSku?.rate?.listingPrice,
+        currency:          selectedSku?.rate?.currency || 'INR',
+        planId:            selectedSku?.id,
+        planName:          selectedSku?.name,
+        noOfTests:         selectedSku?.noOfTestsIncluded ?? selectedSku?.testsIncluded?.length,
+        patientName:       `${selectedPatient?.firstName || ''} ${selectedPatient?.lastName || ''}`.trim(),
+        patientPhone:      selectedPatient?.phone,
+        patientEmail:      selectedPatient?.email,
+        reason:            'Order creation failed after retries',
+      });
+      navigate('/lab-tests');
+    } catch (err) {
+      setRefundResult({
+        success: false,
+        message:
+          formatLabTestApiErrorBody(err.response?.data) ||
+          err.message ||
+          'Failed to submit refund request. Please contact support directly.',
+      });
+      setRefundRequesting(false);
+    }
+  };
+
+  // ── Address helpers ────────────────────────────────────────────────────────
+  const clearSlotsAfterAddressChange = () => {
+    setSelectedSlot(null);
+    lastAutoSlotKeyRef.current = '';
+  };
+
+  const selectSavedAddress = (addr) => {
+    if (!addr) return;
+    setSelectedSavedAddressId(addr.id);
+    setAddress(mapPatientRecordToLabAddress(addr));
+    clearSlotsAfterAddressChange();
+  };
+
+  const switchToSavedAddresses = () => {
+    if (!patientAddresses.length) return;
+    setAddressMode('saved');
+    const pick = patientAddresses.find((a) => a.id === selectedSavedAddressId)
+      || patientAddresses.find((a) => a.isDefault)
+      || patientAddresses[0];
+    selectSavedAddress(pick);
+  };
+
+  const switchToNewAddressForm = () => {
+    setAddressMode('new');
+    setSelectedSavedAddressId(null);
+    const blank = { ...EMPTY_NEW_ADDR };
+    setNewAddrForm(blank);
+    setAddress(newAddrFormToLabAddress(blank));
+    clearSlotsAfterAddressChange();
+  };
+
+  const setNewAddr = (k) => (e) => {
+    const value = e.target.type === 'checkbox' ? e.target.checked : e.target.value;
+    setNewAddrForm((f) => {
+      const next = { ...f, [k]: value };
+      setAddress(newAddrFormToLabAddress(next));
+      return next;
+    });
+    clearSlotsAfterAddressChange();
+  };
+
+  const handleSaveNewAddressToPatient = async () => {
+    if (!selectedPatient) return;
+    const f = newAddrForm;
+    if (!f.street?.trim() || !f.city?.trim() || !String(f.zipCode || '').trim()) {
+      setAddressFormMessage('Street, city, and PIN code are required to save.');
+      return;
+    }
+    setSavingPatientAddress(true);
+    setAddressFormMessage('');
+    try {
+      await addressAPI.create(selectedPatient.id, f);
+      const r    = await addressAPI.listByPatient(selectedPatient.id);
+      const list = Array.isArray(r.data) ? r.data : (r.data?.content || []);
+      setPatientAddresses(list);
+      setAddressMode('saved');
+      const pick = list.find((a) => a.isDefault) || list[list.length - 1];
+      if (pick) selectSavedAddress(pick);
+      setAddressFormMessage('Address saved to patient profile.');
+    } catch (err) {
+      setAddressFormMessage(
+        err.response?.data?.message
+          || (err.response?.data?.errors ? JSON.stringify(err.response.data.errors) : '')
+          || 'Failed to save address.',
+      );
+    } finally {
+      setSavingPatientAddress(false);
+    }
+  };
+
+  const handleLoadMore = () => {
+    if (isLastPage || catalogLoading) return;
+    fetchCatalog(page + 1, true);
+  };
+
+  const currentStep = !selectedPatient ? 1 : !selectedSku ? 2 : !selectedSlot ? 3 : 4;
+
+  return {
+    // Patient search
+    patientQuery, setPatientQuery,
+    patientResults,
+    selectedPatient, setSelectedPatient,
+    searchLoading,
+    showDropdown, setShowDropdown,
+    searchRef,
+    // Catalog
+    skuList,
+    catalogLoading,
+    catalogError,
+    isLastPage,
+    expandedSku, setExpandedSku,
+    selectedSku, setSelectedSku,
+    fetchCatalog,
+    handleLoadMore,
+    // Address
+    address,
+    patientAddresses,
+    addressesLoading,
+    addressMode,
+    selectedSavedAddressId,
+    newAddrForm,
+    savingPatientAddress,
+    addressFormMessage,
+    selectSavedAddress,
+    switchToSavedAddresses,
+    switchToNewAddressForm,
+    setNewAddr,
+    handleSaveNewAddressToPatient,
+    // Slots
+    appointmentDate, setAppointmentDate,
+    slots,
+    slotsLoading,
+    slotsError,
+    selectedSlot, setSelectedSlot,
+    handleSearchSlots,
+    // Order / payment
+    error, setError,
+    orderPhase,
+    orderAttempt,
+    savedRzp,
+    refundRequesting,
+    refundResult,
+    handleProceedToPayment,
+    handleRetry,
+    handleRequestRefund,
+    // Derived
+    currentStep,
+  };
+}

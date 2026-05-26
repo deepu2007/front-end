@@ -2,178 +2,20 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { AppShell } from '../components/Layout';
 import { labTestOrderAPI } from '../services/api';
-
-const VIEW_ORDER_LOCK_MS = 5 * 60 * 1000; // 5 minutes
-
-/** Returns minutes remaining before the order is viewable, or 0 if already unlocked. */
-const minsUntilViewable = (createdAt) => {
-  if (!createdAt) return 0;
-  const elapsed = Date.now() - new Date(createdAt).getTime();
-  const remaining = VIEW_ORDER_LOCK_MS - elapsed;
-  return remaining > 0 ? Math.ceil(remaining / 60_000) : 0;
-};
+import { STATUS_COLORS, minsUntilViewable } from '../utils/labTestUtils';
 
 const BREADCRUMBS = [{ label: 'Lab Tests' }];
 
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-
-const asUuidOrNull = (v) => {
-  if (v == null || v === '') return null;
-  const s = String(v);
-  return UUID_RE.test(s) ? s : null;
-};
-
-const STATUS_COLORS = {
-  ORDERED:    'badge-pending',
-  COLLECTED:  'badge-confirmed',
-  COMPLETED:  'badge-active',
-  CANCELLED:  'badge-inactive',
-};
-
-/** Normalize Thyrocare create-order API body (may be only `{ orderId }`). */
-export function parsePartnerCreateOrderResponse(data) {
-  if (!data || typeof data !== 'object') return {};
-  const nested = data.data && typeof data.data === 'object' ? data.data : null;
-  const src = nested || data;
-  return {
-    orderId: src.orderId || src.order_id || null,
-    orderNo: src.orderNo || src.order_no || null,
-    status: src.status || null,
-    message: src.message || null,
-    refOrderNo: src.refOrderNo || src.ref_order_no || null,
-    raw: data,
-  };
-}
-
-/**
- * Record persisted after Razorpay + Thyrocare create order.
- * Includes the request payload sent to the partner and the partner response.
- */
-export function buildLabTestStorageRecord({
-  createOrderPayload,
-  partnerResponse,
-  razorpay,
-  patient,
-  sku,
-  slot,
-  appointmentDate,
-}) {
-  const partner = parsePartnerCreateOrderResponse(partnerResponse);
-  const refOrderNo =
-    partner.refOrderNo
-    || createOrderPayload?.attributes?.refOrderNo
-    || null;
-  const price =
-    sku?.rate?.sellingPrice ?? sku?.rate?.listingPrice ?? null;
-
-  return {
-    id: `lt_${Date.now()}`,
-    testCode: refOrderNo,
-    patientId: patient?.id ?? null,
-    patientName: `${patient?.firstName || ''} ${patient?.lastName || ''}`.trim(),
-    patientCode: patient?.patientCode || (patient?.id ? `PRV-${String(patient.id).padStart(5, '0')}` : ''),
-    patientPhone: patient?.phone || '',
-    patientEmail: patient?.email || '',
-    plan: sku?.name || '',
-    planId: sku?.id || '',
-    planType: sku?.type || '',
-    noOfTests: sku?.noOfTestsIncluded ?? sku?.testsIncluded?.length ?? null,
-    testsIncluded: sku?.testsIncluded || [],
-    price,
-    currency: sku?.rate?.currency || 'INR',
-    fastingRequired: sku?.flags?.isFastingRequired ? 'Yes' : 'No',
-    priority: 'Routine',
-    status: 'ORDERED',
-    appointmentDate: appointmentDate || createOrderPayload?.appointment?.date || '',
-    appointmentTime:
-      createOrderPayload?.appointment?.startTime
-      || slot?.startTime
-      || slot?.slotTime
-      || slot?.time
-      || '',
-    appointmentEndTime: slot?.endTime || slot?.toTime || '',
-    appointmentTimeZone: createOrderPayload?.appointment?.timeZone || 'Asia/Kolkata',
-    collectionAddress: createOrderPayload?.address || null,
-    partnerOrderId: partner.orderId,
-    partnerOrderNo: partner.orderNo,
-    partnerOrderStatus: partner.status,
-    partnerOrderMessage: partner.message,
-    razorpayPaymentId: razorpay?.razorpay_payment_id || null,
-    razorpayOrderId: razorpay?.razorpay_order_id || null,
-    razorpaySignature: razorpay?.razorpay_signature || null,
-    partner: {
-      provider: 'thyrocare',
-      orderId: partner.orderId,
-      orderNo: partner.orderNo,
-      status: partner.status,
-      message: partner.message,
-      refOrderNo,
-      createOrderRequest: createOrderPayload,
-      createOrderResponse: partner.raw,
-    },
-    payment: {
-      provider: 'razorpay',
-      paymentId: razorpay?.razorpay_payment_id || null,
-      orderId: razorpay?.razorpay_order_id || null,
-      signature: razorpay?.razorpay_signature || null,
-    },
-    createdAt: new Date().toISOString(),
-  };
-}
-
-/** Payload for POST /api/lab-test-orders */
-export function buildLabTestOrderApiPayload(stored, { collectionAddressId = null, navigatorId = null } = {}) {
-  const parseTime = (t) => {
-    if (!t) return null;
-    const s = String(t);
-    return s.length === 5 ? `${s}:00` : s;
-  };
-  const externalPatientRef =
-    stored.partner?.createOrderRequest?.patients?.[0]?.attributes?.externalPatientId
-    || String(stored.patientId || '')
-    || null;
-
-  return {
-    patientId: asUuidOrNull(stored.patientId),
-    navigatorId: asUuidOrNull(navigatorId),
-    testCode: stored.testCode,
-    status: stored.status || 'ORDERED',
-    patientName: stored.patientName,
-    patientCode: stored.patientCode,
-    patientPhone: stored.patientPhone,
-    patientEmail: stored.patientEmail,
-    externalPatientRef: externalPatientRef || '',
-    planId: stored.planId,
-    planName: stored.plan || stored.planName,
-    noOfTests: stored.noOfTests ?? stored.testsIncluded?.length ?? null,
-    price: stored.price,
-    currency: stored.currency || 'INR',
-    fastingRequired: stored.fastingRequired,
-    appointmentDate: stored.appointmentDate || null,
-    appointmentTime: parseTime(stored.appointmentTime),
-    appointmentEndTime: parseTime(stored.appointmentEndTime),
-    appointmentTimeZone: stored.appointmentTimeZone || 'Asia/Kolkata',
-    collectionAddressId: asUuidOrNull(collectionAddressId),
-    partnerProvider: stored.partner?.provider || 'thyrocare',
-    partnerOrderId: stored.partnerOrderId || stored.partner?.orderId,
-    partnerOrderStatus: stored.partnerOrderStatus || stored.partner?.status || stored.status,
-    partnerRefOrderNo: stored.partner?.refOrderNo || stored.testCode,
-    razorpayPaymentId: stored.razorpayPaymentId || stored.payment?.paymentId,
-    razorpayOrderId: stored.razorpayOrderId || stored.payment?.orderId,
-    razorpaySignature: stored.razorpaySignature || stored.payment?.signature,
-  };
-}
-
 export default function LabTestListPage() {
   const navigate = useNavigate();
-  const [tests, setTests]         = useState([]);
-  const [total, setTotal]         = useState(0);
-  const [stats, setStats]         = useState({ total: 0, ordered: 0, completed: 0, createdToday: 0 });
-  const [loading, setLoading]     = useState(true);
-  const [listError, setListError] = useState('');
-  const [search, setSearch]       = useState('');
-  const [statusFilter, setStatus] = useState('ALL');
-  const [, setTick]               = useState(0); // drives countdown re-renders
+  const [tests,       setTests]       = useState([]);
+  const [total,       setTotal]       = useState(0);
+  const [stats,       setStats]       = useState({ total: 0, ordered: 0, completed: 0, createdToday: 0 });
+  const [loading,     setLoading]     = useState(true);
+  const [listError,   setListError]   = useState('');
+  const [search,      setSearch]      = useState('');
+  const [statusFilter, setStatus]     = useState('ALL');
+  const [, setTick] = useState(0); // drives countdown re-renders
 
   // Re-render every 30s so countdown labels stay accurate while the page is open
   useEffect(() => {
@@ -185,11 +27,11 @@ export default function LabTestListPage() {
     setLoading(true);
     setListError('');
     try {
-      const res = await labTestOrderAPI.list({
+      const res   = await labTestOrderAPI.list({
         status: statusFilter === 'ALL' ? undefined : statusFilter,
         search: search.trim() || undefined,
-        page: 0,
-        size: 20,
+        page:   0,
+        size:   20,
       });
       const items = res.data?.items || [];
       setTests(items);
@@ -197,16 +39,16 @@ export default function LabTestListPage() {
       const s = res.data?.stats;
       if (s) {
         setStats({
-          total: s.total ?? 0,
-          ordered: s.ordered ?? 0,
-          completed: s.completed ?? 0,
+          total:        s.total        ?? 0,
+          ordered:      s.ordered      ?? 0,
+          completed:    s.completed    ?? 0,
           createdToday: s.createdToday ?? 0,
         });
       } else {
         setStats({
-          total: items.length,
-          ordered: items.filter(t => t.status === 'ORDERED').length,
-          completed: items.filter(t => t.status === 'COMPLETED').length,
+          total:        items.length,
+          ordered:      items.filter(t => t.status === 'ORDERED').length,
+          completed:    items.filter(t => t.status === 'COMPLETED').length,
           createdToday: items.filter(t => {
             if (!t.createdAt) return false;
             return new Date(t.createdAt).toDateString() === new Date().toDateString();
@@ -403,7 +245,9 @@ export default function LabTestListPage() {
         </table>
         <div className="table-footer">
           <span>
-            {loading ? 'Loading…' : `Showing ${filtered.length} of ${total || tests.length} lab test${(total || tests.length) !== 1 ? 's' : ''}`}
+            {loading
+              ? 'Loading…'
+              : `Showing ${filtered.length} of ${total || tests.length} lab test${(total || tests.length) !== 1 ? 's' : ''}`}
           </span>
         </div>
       </div>
