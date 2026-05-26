@@ -3,6 +3,16 @@ import { useNavigate } from 'react-router-dom';
 import { AppShell } from '../components/Layout';
 import { labTestOrderAPI } from '../services/api';
 
+const VIEW_ORDER_LOCK_MS = 5 * 60 * 1000; // 5 minutes
+
+/** Returns minutes remaining before the order is viewable, or 0 if already unlocked. */
+const minsUntilViewable = (createdAt) => {
+  if (!createdAt) return 0;
+  const elapsed = Date.now() - new Date(createdAt).getTime();
+  const remaining = VIEW_ORDER_LOCK_MS - elapsed;
+  return remaining > 0 ? Math.ceil(remaining / 60_000) : 0;
+};
+
 const BREADCRUMBS = [{ label: 'Lab Tests' }];
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -163,6 +173,13 @@ export default function LabTestListPage() {
   const [listError, setListError] = useState('');
   const [search, setSearch]       = useState('');
   const [statusFilter, setStatus] = useState('ALL');
+  const [, setTick]               = useState(0); // drives countdown re-renders
+
+  // Re-render every 30s so countdown labels stay accurate while the page is open
+  useEffect(() => {
+    const id = setInterval(() => setTick(n => n + 1), 30_000);
+    return () => clearInterval(id);
+  }, []);
 
   const fetchTests = useCallback(async () => {
     setLoading(true);
@@ -353,15 +370,22 @@ export default function LabTestListPage() {
                 </td>
                 <td>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 6, alignItems: 'flex-start' }}>
-                    {(t.partnerOrderId || t.partner?.orderId) && (
-                      <button
-                        type="button"
-                        className="btn btn-primary btn-sm"
-                        onClick={() => navigate(`/lab-tests/orders/${t.partnerOrderId || t.partner.orderId}`)}
-                      >
-                        View order →
-                      </button>
-                    )}
+                    {(t.partnerOrderId || t.partner?.orderId) && (() => {
+                      const minsLeft = minsUntilViewable(t.createdAt);
+                      const locked   = minsLeft > 0;
+                      return (
+                        <button
+                          type="button"
+                          className="btn btn-primary btn-sm"
+                          onClick={() => navigate(`/lab-tests/orders/${t.partnerOrderId || t.partner.orderId}`)}
+                          disabled={locked}
+                          title={locked ? `Thyrocare is processing this order. Try again in ~${minsLeft} min.` : undefined}
+                          style={locked ? { opacity: 0.5, cursor: 'not-allowed' } : undefined}
+                        >
+                          {locked ? `⏳ ~${minsLeft}m` : 'View order →'}
+                        </button>
+                      );
+                    })()}
                     {t.patientId && (
                       <button
                         type="button"
