@@ -114,6 +114,11 @@ export const preCallBriefingAPI = {
   get: (patientId) => api.get(`/patients/${patientId}/pre-call-briefing`),
 };
 
+// ─── Payments ─────────────────────────────────────────────────────────────
+export const paymentAPI = {
+  sendPaymentLink: (data) => api.post('/payments/send-payment-link', data),
+};
+
 // ─── WATI WhatsApp ─────────────────────────────────────────────────────────
 export const watiAPI = {
   sendActionPlan: (toPhone, patientName, messageText) =>
@@ -164,6 +169,7 @@ export const labTestOrderAPI = {
   get: (id) => api.get(`/lab-test-orders/${id}`),
   create: (data) => api.post('/lab-test-orders', data),
   update: (id, data) => api.put(`/lab-test-orders/${id}`, data),
+  refundRequest: (data) => api.post('/lab-test-orders/refund-request', data),
 };
 
 // ─── Navigators (User Management) ─────────────────────────────────────────
