@@ -2,41 +2,8 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { AppShell } from '../components/Layout';
 import { labTestAPI } from '../services/api';
+import { formatApiError, formatMoney, formatDateTime, statusBadgeClass } from '../utils/labTestUtils';
 import './LabTestOrderDetailPage.css';
-
-const formatApiError = (data) => {
-  if (!data || typeof data !== 'object') return '';
-  if (Array.isArray(data.errors) && data.errors.length) {
-    return data.errors.map((e) => e?.message || e?.code || '').filter(Boolean).join(' ');
-  }
-  return typeof data.message === 'string' ? data.message : '';
-};
-
-const formatMoney = (v, currency = 'INR') => {
-  if (v == null || v === '') return '—';
-  const n = Number(v);
-  if (Number.isNaN(n)) return String(v);
-  const sym = currency === 'INR' ? '₹' : `${currency} `;
-  return `${sym}${n.toLocaleString('en-IN')}`;
-};
-
-const formatDateTime = (iso) => {
-  if (!iso) return '';
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return iso;
-  return d.toLocaleString('en-IN', {
-    day: 'numeric', month: 'short', year: 'numeric',
-    hour: '2-digit', minute: '2-digit',
-  });
-};
-
-const statusBadgeClass = (status) => {
-  const s = String(status || '').toUpperCase();
-  if (s.includes('COMPLETED')) return 'badge-active';
-  if (s.includes('CANCEL')) return 'badge-inactive';
-  if (s.includes('PLACED') || s.includes('ORDER')) return 'badge-pending';
-  return 'badge-confirmed';
-};
 
 export default function LabTestOrderDetailPage() {
   const { orderId } = useParams();
