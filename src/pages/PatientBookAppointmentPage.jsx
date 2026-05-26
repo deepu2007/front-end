@@ -51,7 +51,13 @@ export default function PatientBookAppointmentPage() {
     setLoadingSlots(true);
     setSelectedSlot('');
     appointmentAPI.availableSlots(selectedDoctor, selectedDate)
-      .then(res => setSlots(res.data ?? []))
+      .then(res => {
+        const d = res.data;
+        if (Array.isArray(d)) setSlots(d);
+        else if (Array.isArray(d?.slots)) setSlots(d.slots);
+        else if (Array.isArray(d?.availableSlots)) setSlots(d.availableSlots);
+        else setSlots([]);
+      })
       .catch(() => setSlots([]))
       .finally(() => setLoadingSlots(false));
   }, [selectedDoctor, selectedDate]);
