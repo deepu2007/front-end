@@ -24,7 +24,7 @@ function statusStyle(status) {
   return STATUS_COLORS[status?.toUpperCase()] ?? { bg: '#f1f5f9', color: '#475569' };
 }
 
-function OrderCard({ order }) {
+function OrderCard({ order, onClick }) {
   const s  = statusStyle(order.status);
   const dt = order.createdAt
     ? new Date(order.createdAt).toLocaleDateString('en-IN', {
@@ -33,13 +33,26 @@ function OrderCard({ order }) {
     : '—';
 
   return (
-    <div style={{
-      background: 'var(--bg-surface)',
-      border: '1px solid var(--border)',
-      borderRadius: 'var(--radius-lg)',
-      padding: '20px 24px',
-      boxShadow: 'var(--shadow-sm)',
-    }}>
+    <div
+      onClick={onClick}
+      style={{
+        background: 'var(--bg-surface)',
+        border: '1px solid var(--border)',
+        borderRadius: 'var(--radius-lg)',
+        padding: '20px 24px',
+        boxShadow: 'var(--shadow-sm)',
+        cursor: 'pointer',
+        transition: 'box-shadow 0.15s, border-color 0.15s',
+      }}
+      onMouseEnter={e => {
+        e.currentTarget.style.boxShadow = '0 4px 16px rgba(0,0,0,0.10)';
+        e.currentTarget.style.borderColor = 'var(--brand-accent)';
+      }}
+      onMouseLeave={e => {
+        e.currentTarget.style.boxShadow = 'var(--shadow-sm)';
+        e.currentTarget.style.borderColor = 'var(--border)';
+      }}
+    >
       <div style={{ display: 'flex', justifyContent: 'space-between',
         alignItems: 'flex-start', flexWrap: 'wrap', gap: 10, marginBottom: 12 }}>
         <div>
@@ -51,15 +64,18 @@ function OrderCard({ order }) {
             {order.partnerOrderId ? ` · Ref: ${order.partnerOrderId}` : ''}
           </div>
         </div>
-        <span style={{
-          padding: '4px 12px', borderRadius: 20, fontSize: 12, fontWeight: 600,
-          background: s.bg, color: s.color,
-        }}>
-          {order.status ?? 'Unknown'}
-        </span>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <span style={{
+            padding: '4px 12px', borderRadius: 20, fontSize: 12, fontWeight: 600,
+            background: s.bg, color: s.color,
+          }}>
+            {order.status ?? 'Unknown'}
+          </span>
+          <span style={{ fontSize: 18, color: 'var(--text-muted)' }}>›</span>
+        </div>
       </div>
 
-      <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap', marginTop: 8 }}>
+      <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap' }}>
         {order.noOfTests != null && (
           <div style={{ fontSize: 13, color: 'var(--text-secondary)' }}>
             Tests: <strong>{order.noOfTests}</strong>
@@ -149,7 +165,13 @@ export default function PatientLabTestsPage() {
 
       {!loading && orders.length > 0 && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-          {orders.map((o, i) => <OrderCard key={o.id ?? i} order={o} />)}
+          {orders.map((o, i) => (
+            <OrderCard
+              key={o.id ?? i}
+              order={o}
+              onClick={() => navigate(`/patient/lab-tests/${o.id}`)}
+            />
+          ))}
         </div>
       )}
     </PatientAppShell>
