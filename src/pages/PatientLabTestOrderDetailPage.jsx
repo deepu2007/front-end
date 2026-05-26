@@ -1,0 +1,320 @@
+// src/pages/PatientLabTestOrderDetailPage.jsx
+// Route: /patient/lab-tests/:orderId
+// Shows full detail of a single lab test order for the patient portal.
+// Data source: GET /api/lab-test-orders/{id} → LabTestOrderDTO.Response
+
+import React, { useEffect, useState, useCallback } from 'react';
+import { useParams, useNavigate } from 'react-router-dom';
+import { PatientAppShell } from '../components/PatientLayout';
+import { labTestOrderAPI } from '../services/api';
+
+// ── Status colours (matches PatientLabTestsPage) ──────────────────────────
+const STATUS_COLORS = {
+  ORDERED:          { bg: '#fef9c3', color: '#713f12' },
+  CONFIRMED:        { bg: '#e8f5ec', color: '#166534' },
+  PENDING:          { bg: '#fef9c3', color: '#713f12' },
+  COMPLETED:        { bg: '#f0f4ff', color: '#3730a3' },
+  CANCELLED:        { bg: '#fee2e2', color: '#c0392b' },
+  FAILED:           { bg: '#fee2e2', color: '#c0392b' },
+  SAMPLE_COLLECTED: { bg: '#e8f5ec', color: '#166534' },
+  REFUND_REQUESTED: { bg: '#fff7ed', color: '#9a3412' },
+  REFUNDED:         { bg: '#f1f5f9', color: '#475569' },
+};
+
+function statusStyle(status) {
+  return STATUS_COLORS[status?.toUpperCase()] ?? { bg: '#f1f5f9', color: '#475569' };
+}
+
+// ── Small helpers ─────────────────────────────────────────────────────────
+function fmt(date) {
+  if (!date) return '—';
+  return new Date(date).toLocaleDateString('en-IN', {
+    day: 'numeric', month: 'short', year: 'numeric',
+  });
+}
+
+function fmtTime(t) {
+  if (!t) return null;
+  // t may be "HH:mm:ss" or "HH:mm"
+  const [h, m] = t.split(':');
+  const hour = parseInt(h, 10);
+  const ampm = hour >= 12 ? 'PM' : 'AM';
+  const h12  = hour % 12 || 12;
+  return `${h12}:${m} ${ampm}`;
+}
+
+function fmtMoney(amount, currency = 'INR') {
+  if (amount == null) return '—';
+  const sym = currency === 'INR' ? '₹' : currency;
+  return `${sym}${Number(amount).toLocaleString('en-IN')}`;
+}
+
+// ── Section card wrapper ──────────────────────────────────────────────────
+function Card({ title, children, style }) {
+  return (
+    <div style={{
+      background: 'var(--bg-surface)',
+      border: '1px solid var(--border)',
+      borderRadius: 'var(--radius-lg)',
+      padding: '20px 24px',
+      boxShadow: 'var(--shadow-sm)',
+      ...style,
+    }}>
+      {title && (
+        <div style={{
+          fontSize: 11, fontWeight: 700, letterSpacing: '0.08em',
+          color: 'var(--text-muted)', textTransform: 'uppercase', marginBottom: 16,
+        }}>
+          {title}
+        </div>
+      )}
+      {children}
+    </div>
+  );
+}
+
+// ── Key-value row ─────────────────────────────────────────────────────────
+function KV({ label, value }) {
+  if (!value && value !== 0) return null;
+  return (
+    <div style={{ display: 'flex', justifyContent: 'space-between',
+      alignItems: 'flex-start', gap: 12, paddingBottom: 10,
+      borderBottom: '1px solid var(--border)', marginBottom: 10 }}>
+      <span style={{ fontSize: 13, color: 'var(--text-muted)', flexShrink: 0 }}>{label}</span>
+      <span style={{ fontSize: 13, color: 'var(--text-primary)', fontWeight: 500,
+        textAlign: 'right', wordBreak: 'break-all' }}>{value}</span>
+    </div>
+  );
+}
+
+// ── Status timeline step ──────────────────────────────────────────────────
+const STATUS_STEPS = [
+  'ORDERED', 'CONFIRMED', 'SAMPLE_COLLECTED', 'COMPLETED',
+];
+
+function StatusTimeline({ currentStatus }) {
+  const upper = currentStatus?.toUpperCase();
+  const isCancelled  = upper === 'CANCELLED' || upper === 'FAILED';
+  const isRefund     = upper === 'REFUND_REQUESTED' || upper === 'REFUNDED';
+  const currentIndex = STATUS_STEPS.indexOf(upper);
+
+  if (isCancelled || isRefund) {
+    const s = statusStyle(upper);
+    return (
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10,
+        padding: '12px 16px', borderRadius: 8, background: s.bg }}>
+        <span style={{ fontSize: 18 }}>{isCancelled ? '✕' : '↩'}</span>
+        <span style={{ fontSize: 14, fontWeight: 600, color: s.color }}>
+          {upper === 'REFUND_REQUESTED' ? 'Refund Requested'
+            : upper === 'REFUNDED' ? 'Refunded'
+            : upper === 'FAILED' ? 'Order Failed'
+            : 'Order Cancelled'}
+        </span>
+      </div>
+    );
+  }
+
+  return (
+    <div style={{ display: 'flex', alignItems: 'center', gap: 0 }}>
+      {STATUS_STEPS.map((step, i) => {
+        const done    = currentIndex >= i;
+        const current = currentIndex === i;
+        const labels  = {
+          ORDERED: 'Ordered',
+          CONFIRMED: 'Confirmed',
+          SAMPLE_COLLECTED: 'Sample Collected',
+          COMPLETED: 'Completed',
+        };
+        return (
+          <React.Fragment key={step}>
+            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', flex: 1 }}>
+              <div style={{
+                width: 28, height: 28, borderRadius: '50%',
+                background: done ? 'var(--brand-accent)' : 'var(--border)',
+                border: current ? '3px solid var(--brand-accent)' : '2px solid transparent',
+                display: 'flex', alignItems: 'center', justifyContent: 'center',
+                boxShadow: current ? '0 0 0 3px rgba(184,132,58,0.2)' : 'none',
+                transition: 'all 0.2s',
+              }}>
+                {done && (
+                  <svg width="12" height="12" viewBox="0 0 12 12" fill="none">
+                    <path d="M2 6l3 3 5-5" stroke="#fff" strokeWidth="2"
+                      strokeLinecap="round" strokeLinejoin="round"/>
+                  </svg>
+                )}
+              </div>
+              <div style={{ fontSize: 11, marginTop: 6, textAlign: 'center',
+                color: done ? 'var(--brand-accent)' : 'var(--text-muted)',
+                fontWeight: done ? 600 : 400, lineHeight: 1.3, maxWidth: 70 }}>
+                {labels[step]}
+              </div>
+            </div>
+            {i < STATUS_STEPS.length - 1 && (
+              <div style={{
+                height: 2, flex: 1, marginBottom: 22,
+                background: currentIndex > i ? 'var(--brand-accent)' : 'var(--border)',
+                transition: 'background 0.2s',
+              }} />
+            )}
+          </React.Fragment>
+        );
+      })}
+    </div>
+  );
+}
+
+// ── Main page ─────────────────────────────────────────────────────────────
+export default function PatientLabTestOrderDetailPage() {
+  const { orderId } = useParams();
+  const navigate    = useNavigate();
+  const [order, setOrder]   = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError]   = useState('');
+
+  const fetchOrder = useCallback(async () => {
+    if (!orderId) return;
+    setLoading(true);
+    setError('');
+    try {
+      const res = await labTestOrderAPI.get(orderId);
+      setOrder(res.data || null);
+    } catch (err) {
+      setError(err.response?.data?.message || 'Could not load order details.');
+    } finally {
+      setLoading(false);
+    }
+  }, [orderId]);
+
+  useEffect(() => { fetchOrder(); }, [fetchOrder]);
+
+  return (
+    <PatientAppShell breadcrumbs={[
+      { label: 'My Lab Tests', to: '/patient/lab-tests' },
+      { label: order?.planName ?? order?.testCode ?? 'Order Detail' },
+    ]}>
+      {/* Back link */}
+      <button
+        onClick={() => navigate('/patient/lab-tests')}
+        style={{
+          background: 'none', border: 'none', cursor: 'pointer',
+          color: 'var(--brand-accent)', fontSize: 13, fontWeight: 600,
+          padding: 0, marginBottom: 20, display: 'flex', alignItems: 'center', gap: 6,
+        }}
+      >
+        ← Back to My Lab Tests
+      </button>
+
+      {loading && (
+        <div style={{ textAlign: 'center', padding: '60px 0', color: 'var(--text-muted)' }}>
+          Loading order…
+        </div>
+      )}
+
+      {error && (
+        <div style={{ padding: 16, background: '#fee2e2', borderRadius: 8,
+          color: '#c0392b', fontSize: 14, marginBottom: 20 }}>
+          {error}
+          <button onClick={fetchOrder} style={{ marginLeft: 12, background: 'none',
+            border: 'none', color: '#c0392b', cursor: 'pointer', fontWeight: 600,
+            textDecoration: 'underline' }}>
+            Retry
+          </button>
+        </div>
+      )}
+
+      {!loading && order && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+
+          {/* ── Hero header ── */}
+          <Card>
+            <div style={{ display: 'flex', justifyContent: 'space-between',
+              alignItems: 'flex-start', flexWrap: 'wrap', gap: 12, marginBottom: 20 }}>
+              <div>
+                <h1 style={{ fontFamily: 'var(--font-display)', fontSize: 22, fontWeight: 700,
+                  color: 'var(--text-primary)', margin: 0, marginBottom: 4 }}>
+                  {order.planName ?? order.testCode ?? 'Lab Test Order'}
+                </h1>
+                <div style={{ fontSize: 13, color: 'var(--text-muted)' }}>
+                  {order.testCode && <span>Code: <strong>{order.testCode}</strong></span>}
+                  {order.partnerOrderId && (
+                    <span style={{ marginLeft: 10 }}>
+                      · Thyrocare Ref: <strong>{order.partnerOrderId}</strong>
+                    </span>
+                  )}
+                  {order.partnerRefOrderNo && (
+                    <span style={{ marginLeft: 10 }}>
+                      · Ref: <strong>{order.partnerRefOrderNo}</strong>
+                    </span>
+                  )}
+                </div>
+              </div>
+              <span style={{
+                padding: '6px 14px', borderRadius: 20, fontSize: 13, fontWeight: 700,
+                ...statusStyle(order.status),
+              }}>
+                {order.status ?? 'Unknown'}
+              </span>
+            </div>
+
+            {/* Status timeline */}
+            <StatusTimeline currentStatus={order.status} />
+          </Card>
+
+          {/* ── 2-col grid for details ── */}
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 16 }}>
+
+            {/* Test details */}
+            <Card title="Test Details">
+              <KV label="Plan"         value={order.planName} />
+              <KV label="Plan ID"      value={order.planId} />
+              <KV label="No. of Tests" value={order.noOfTests} />
+              <KV label="Fasting"      value={order.fastingRequired === 'Yes' ? 'Required' : order.fastingRequired === 'No' ? 'Not required' : order.fastingRequired} />
+              <KV label="Ordered on"   value={fmt(order.orderAudit?.createdTs)} />
+              <KV label="Partner"      value={order.partnerProvider} />
+              <KV label="Partner Status" value={order.partnerOrderStatus} />
+            </Card>
+
+            {/* Appointment */}
+            <Card title="Appointment">
+              <KV label="Date"       value={fmt(order.appointmentDate)} />
+              <KV label="Time"       value={fmtTime(order.appointmentTime)} />
+              <KV label="End Time"   value={fmtTime(order.appointmentEndTime)} />
+              <KV label="Time Zone"  value={order.appointmentTimeZone} />
+              {!order.appointmentDate && (
+                <div style={{ fontSize: 13, color: 'var(--text-muted)', fontStyle: 'italic' }}>
+                  Appointment details not available yet.
+                </div>
+              )}
+            </Card>
+
+            {/* Payment */}
+            <Card title="Payment">
+              <KV label="Amount"     value={fmtMoney(order.price, order.currency)} />
+              <KV label="Currency"   value={order.currency} />
+              <KV label="Payment ID" value={order.razorpayPaymentId} />
+              <KV label="Order ID"   value={order.razorpayOrderId} />
+            </Card>
+
+            {/* Patient info */}
+            <Card title="Patient Details">
+              <KV label="Name"   value={order.patientName} />
+              <KV label="Phone"  value={order.patientPhone} />
+              <KV label="Email"  value={order.patientEmail} />
+              <KV label="Code"   value={order.patientCode} />
+            </Card>
+
+          </div>
+
+          {/* Help note */}
+          <div style={{ padding: '14px 18px', background: 'var(--bg-canvas)',
+            borderRadius: 8, fontSize: 13, color: 'var(--text-muted)',
+            border: '1px solid var(--border)' }}>
+            💬 For any queries about your order, please contact your health navigator or
+            use the <strong>Chat Assistant</strong>.
+          </div>
+
+        </div>
+      )}
+    </PatientAppShell>
+  );
+}
