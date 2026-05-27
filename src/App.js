@@ -41,6 +41,10 @@ import PatientSettingsPage      from './pages/PatientSettingsPage';
 import PatientLabTestOrderDetailPage from './pages/PatientLabTestOrderDetailPage';
 import { PatientProvider }      from './context/PatientContext';
 
+// ── Doctor portal pages ──
+import DoctorPatientsPage       from './pages/DoctorPatientsPage';
+import DoctorPatientDetailPage  from './pages/DoctorPatientDetailPage';
+
 // PrivateRoute guards navigator/doctor pages.
 // Redirects to /nav-login (NOT /login) on missing session.
 function PrivateRoute({ children }) {
@@ -94,6 +98,12 @@ function AppRoutes() {
       <Route path="/settings" element={<PrivateRoute><Placeholder title="Settings" /></PrivateRoute>} />
       <Route path="/users"    element={<PrivateRoute><UsersPage /></PrivateRoute>} />
       <Route path="/profile"  element={<PrivateRoute><ProfilePage /></PrivateRoute>} />
+
+      {/* ── Doctor portal routes ── */}
+      <Route path="/doctor/patients"
+        element={<PrivateRoute><DoctorPatientsPage /></PrivateRoute>} />
+      <Route path="/doctor/patients/:patientId"
+        element={<PrivateRoute><DoctorPatientDetailPage /></PrivateRoute>} />
 
       {/* ── Patient public routes (WhatsApp link entry) ── */}
       <Route path="/welcome"  element={<WelcomePage />} />
