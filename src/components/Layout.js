@@ -3,15 +3,16 @@ import { NavLink, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 
 const NAV = [
-  { to: '/dashboard',    icon: '📊', label: 'Dashboard',     section: null },
-  { to: '/patients',     icon: '👥', label: 'Patients',       section: 'Clinical' },
-  { to: '/appointments', icon: '📅', label: 'Appointments',   section: null },
-  { to: '/lab-tests',    icon: '🧪', label: 'Lab Tests',      section: null },
+  { to: '/dashboard',       icon: '📊', label: 'Dashboard',     section: null },
+  { to: '/doctor/patients', icon: '🩺', label: 'My Patients',   section: 'Clinical', doctorOnly: true },
+  { to: '/patients',        icon: '👥', label: 'Patients',       section: 'Clinical' },
+  { to: '/appointments',    icon: '📅', label: 'Appointments',   section: null },
+  { to: '/lab-tests',       icon: '🧪', label: 'Lab Tests',      section: null },
   // { to: '/lab-triage',   icon: '🔬', label: 'Lab Triage',     section: null },
-  { to: '/records',      icon: '📋', label: 'Health Records', section: null },
-  { to: '/doctors',      icon: '🏥', label: 'Doctors',        section: 'Management' },
-  { to: '/users',        icon: '👤', label: 'Users',           section: null, adminOnly: true },
-  { to: '/settings',     icon: '⚙️', label: 'Settings',       section: null },
+  { to: '/records',         icon: '📋', label: 'Health Records', section: null },
+  { to: '/doctors',         icon: '🏥', label: 'Doctors',        section: 'Management' },
+  { to: '/users',           icon: '👤', label: 'Users',           section: null, adminOnly: true },
+  { to: '/settings',        icon: '⚙️', label: 'Settings',       section: null },
 ];
 
 
@@ -96,12 +97,19 @@ export function Topbar({ breadcrumbs = [], onMenuToggle }) {
 
 export function Sidebar({ isOpen, onClose }) {
   const { user } = useAuth();
-  const isAdmin = user?.role === 'ADMIN';
+  const isAdmin  = user?.role === 'ADMIN';
+  const isDoctor = user?.role === 'DOCTOR';
   let lastSection = null;
 
   return (
     <aside className={`sidebar${isOpen ? ' open' : ''}`}>
-      {NAV.filter(item => !item.adminOnly || isAdmin).map((item) => {
+      {NAV
+        .filter(item => {
+          if (item.adminOnly  && !isAdmin)  return false;
+          if (item.doctorOnly && !isDoctor) return false;
+          return true;
+        })
+        .map((item) => {
         const showSection = item.section && item.section !== lastSection;
         if (item.section) lastSection = item.section;
 
