@@ -5,9 +5,9 @@ export const doctorPatientAPI = {
   // GET /api/doctor/patients?doctorId=&page=&size=&search=
   list: (params) => api.get('/doctor/patients', { params }),
 
-  // GET /api/doctor/patients/{patientId}?doctorId=
-  getDetail: (patientId, doctorId) =>
-    api.get(`/doctor/patients/${patientId}`, { params: { doctorId } }),
+  // GET /api/doctor/patients/{patientId}?doctorEmail=
+  getDetail: (patientId, doctorEmail) =>
+    api.get(`/doctor/patients/${patientId}`, { params: { doctorEmail } }),
 };
 
 // ── Triage reports (read-only from triage_results) ───────────────────────────
