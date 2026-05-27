@@ -1,0 +1,229 @@
+import React, { useState, useEffect, useCallback } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { useAuth } from '../context/AuthContext';
+import { doctorPatientAPI } from '../services/doctorApi';
+import './DoctorPortal.css';
+
+const PRIORITY_META = {
+  HIGH:     { label: 'High priority', cls: 'badge-red' },
+  MODERATE: { label: 'Moderate',      cls: 'badge-amber' },
+  LOW:      { label: 'Low risk',      cls: 'badge-green' },
+  UNKNOWN:  { label: 'Unknown',       cls: 'badge-blue' },
+};
+
+const STATUS_META = {
+  ACTIVE:      { label: 'Active',      cls: 'badge-green' },
+  FOLLOW_UP:   { label: 'Follow-up',   cls: 'badge-amber' },
+  LAB_PENDING: { label: 'Lab pending', cls: 'badge-blue' },
+};
+
+const AVATAR_PALETTES = [
+  { bg: '#e8f5ee', color: '#1a7a4a' },
+  { bg: '#eff4fb', color: '#185fa5' },
+  { bg: '#faeeda', color: '#92600a' },
+  { bg: '#fdf0f0', color: '#9b2c2c' },
+  { bg: '#e1f5ee', color: '#0f6e56' },
+  { bg: '#fbeaf0', color: '#993556' },
+];
+
+function avatarPalette(name = '') {
+  return AVATAR_PALETTES[(name.charCodeAt(0) || 0) % AVATAR_PALETTES.length];
+}
+function initials(first = '', last = '') {
+  return `${first[0] || ''}${last[0] || ''}`.toUpperCase();
+}
+function fmtDate(iso) {
+  if (!iso) return '—';
+  return new Date(iso).toLocaleDateString('en-IN', {
+    day: 'numeric', month: 'short', year: '2-digit',
+  });
+}
+
+export default function DoctorPatientsPage() {
+  const navigate  = useNavigate();
+  const { user }  = useAuth();
+
+  const [patients,   setPatients]   = useState([]);
+  const [loading,    setLoading]    = useState(true);
+  const [error,      setError]      = useState(null);
+  const [search,     setSearch]     = useState('');
+  const [page,       setPage]       = useState(0);
+  const [totalPages, setTotalPages] = useState(1);
+  const [totalCount, setTotalCount] = useState(0);
+  const [stats,      setStats]      = useState({ total: 0, thisMonth: 0, pendingFollowUp: 0, highPriority: 0 });
+
+  const fetchPatients = useCallback(async (pageNum, q) => {
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await doctorPatientAPI.list({
+        doctorId: user?.id,
+        page: pageNum,
+        size: 10,
+        search: q,
+      });
+      const d = res.data;
+      setPatients(d.content || []);
+      setTotalPages(d.totalPages || 1);
+      setTotalCount(d.totalElements || 0);
+      if (d.stats) setStats(d.stats);
+    } catch {
+      setError('Could not load patients. Please try again.');
+    } finally {
+      setLoading(false);
+    }
+  }, [user?.id]);
+
+  useEffect(() => { fetchPatients(0, ''); }, [fetchPatients]);
+
+  // Debounce search
+  useEffect(() => {
+    const t = setTimeout(() => { setPage(0); fetchPatients(0, search); }, 300);
+    return () => clearTimeout(t);
+  }, [search, fetchPatients]);
+
+  const goToPage = (n) => { setPage(n); fetchPatients(n, search); };
+
+  return (
+    <div className="dp-page">
+      {/* Header */}
+      <div className="dp-page-header">
+        <div>
+          <h1 className="dp-page-title">My Patients</h1>
+          <p className="dp-page-sub">All patients with prior appointments</p>
+        </div>
+      </div>
+
+      {/* Stats */}
+      <div className="dp-stat-strip">
+        <div className="dp-stat-card">
+          <div className="dp-stat-val">{stats.total}</div>
+          <div className="dp-stat-lbl">Total patients</div>
+        </div>
+        <div className="dp-stat-card">
+          <div className="dp-stat-val">{stats.thisMonth}</div>
+          <div className="dp-stat-lbl">This month</div>
+        </div>
+        <div className="dp-stat-card">
+          <div className="dp-stat-val">{stats.pendingFollowUp}</div>
+          <div className="dp-stat-lbl">Pending follow-ups</div>
+        </div>
+        <div className={`dp-stat-card ${stats.highPriority > 0 ? 'dp-stat-card--alert' : ''}`}>
+          <div className={`dp-stat-val ${stats.highPriority > 0 ? 'dp-stat-val--red' : ''}`}>
+            {stats.highPriority}
+          </div>
+          <div className="dp-stat-lbl">High priority</div>
+        </div>
+      </div>
+
+      {/* Search */}
+      <div className="dp-search-wrap">
+        <svg className="dp-search-icon" width="16" height="16" viewBox="0 0 24 24"
+          fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+        </svg>
+        <input
+          className="dp-search-input"
+          type="text"
+          placeholder="Search by name, ID or condition…"
+          value={search}
+          onChange={e => setSearch(e.target.value)}
+        />
+      </div>
+
+      {/* Error */}
+      {error && <div className="dp-error">{error}</div>}
+
+      {/* Loading skeletons */}
+      {loading ? (
+        <div className="dp-skeleton-list">
+          {[...Array(5)].map((_, i) => <div key={i} className="dp-skeleton-row" />)}
+        </div>
+      ) : patients.length === 0 ? (
+        <div className="dp-empty">
+          No patients found{search ? ` matching "${search}"` : ''}.
+        </div>
+      ) : (
+        <>
+          {/* Desktop table header — hidden on mobile via CSS */}
+          <div className="dp-table-header" aria-hidden="true">
+            <div className="dp-th">Patient</div>
+            <div className="dp-th">Last visit</div>
+            <div className="dp-th">Condition</div>
+            <div className="dp-th">Triage</div>
+            <div className="dp-th">Status</div>
+          </div>
+
+          <div className="dp-list" role="list">
+            {patients.map(p => {
+              const pal      = avatarPalette(p.firstName);
+              const priority = PRIORITY_META[p.triagePriority] || PRIORITY_META.UNKNOWN;
+              const status   = STATUS_META[p.status]           || STATUS_META.ACTIVE;
+              return (
+                <div
+                  key={p.id}
+                  className="dp-row"
+                  role="listitem"
+                  tabIndex={0}
+                  onClick={() => navigate(`/doctor/patients/${p.id}`)}
+                  onKeyDown={e => e.key === 'Enter' && navigate(`/doctor/patients/${p.id}`)}
+                  aria-label={`View ${p.firstName} ${p.lastName}`}
+                >
+                  {/* Name */}
+                  <div className="dp-name-cell">
+                    <div className="dp-avatar"
+                      style={{ background: pal.bg, color: pal.color }}
+                      aria-hidden="true">
+                      {initials(p.firstName, p.lastName)}
+                    </div>
+                    <div>
+                      <div className="dp-name">{p.firstName} {p.lastName}</div>
+                      <div className="dp-pid">PRV-{p.shortId}</div>
+                    </div>
+                  </div>
+                  {/* Last visit — desktop only */}
+                  <div className="dp-cell dp-cell--date">
+                    <div>{fmtDate(p.lastVisitDate)}</div>
+                    <div className="dp-cell-sub">{p.visitCount} visit{p.visitCount !== 1 ? 's' : ''}</div>
+                  </div>
+                  {/* Condition — desktop only */}
+                  <div className="dp-cell dp-cell--condition">{p.primaryCondition || '—'}</div>
+                  {/* Badges — always visible on mobile, column on desktop */}
+                  <div className="dp-cell dp-cell--badges">
+                    <span className={`dp-badge ${priority.cls}`}>{priority.label}</span>
+                    <span className={`dp-badge ${status.cls}`}>{status.label}</span>
+                  </div>
+                  {/* Chevron */}
+                  <div className="dp-cell dp-cell--chevron" aria-hidden="true">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none"
+                      stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                      <polyline points="9 18 15 12 9 6"/>
+                    </svg>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Pagination */}
+          <div className="dp-pagination">
+            <span className="dp-pagination-info">
+              Showing {patients.length} of {totalCount}
+            </span>
+            <div className="dp-pagination-btns">
+              <button className="dp-btn-page" disabled={page === 0}
+                onClick={() => goToPage(page - 1)}>← Prev</button>
+              {[...Array(Math.min(totalPages, 5))].map((_, i) => (
+                <button key={i}
+                  className={`dp-btn-page ${i === page ? 'dp-btn-page--active' : ''}`}
+                  onClick={() => goToPage(i)}>{i + 1}</button>
+              ))}
+              <button className="dp-btn-page" disabled={page >= totalPages - 1}
+                onClick={() => goToPage(page + 1)}>Next →</button>
+            </div>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
