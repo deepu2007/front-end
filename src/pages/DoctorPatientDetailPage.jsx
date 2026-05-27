@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { AppShell } from '../components/Layout';
 import {
   doctorPatientAPI,
   triageReportAPI,
@@ -358,7 +359,7 @@ export default function DoctorPatientDetailPage() {
       setError(null);
       try {
         const [patRes, triRes, actRes, noteRes] = await Promise.all([
-          doctorPatientAPI.getDetail(patientId, user?.id),
+          doctorPatientAPI.getDetail(patientId, user?.email),
           triageReportAPI.listByPatient(patientId),
           doctorActionItemAPI.listByPatient(patientId),
           doctorNoteAPI.listByPatient(patientId),
@@ -374,7 +375,7 @@ export default function DoctorPatientDetailPage() {
       }
     }
     load();
-  }, [patientId, user?.id]);
+  }, [patientId, user?.email]);
 
   // Scroll active tab into view on mobile
   useEffect(() => {
@@ -396,7 +397,7 @@ export default function DoctorPatientDetailPage() {
   const handleAddItem = useCallback(async ({ description, priority }) => {
     const res = await doctorActionItemAPI.create({
       patientId,
-      doctorId: user?.id,
+      doctorEmail: user?.email,
       description,
       priority,
     });
@@ -406,31 +407,39 @@ export default function DoctorPatientDetailPage() {
   const handleAddNote = useCallback(async (content) => {
     const res = await doctorNoteAPI.create({
       patientId,
-      doctorId: user?.id,
+      doctorEmail: user?.email,
       content,
     });
     setNotes(prev => [res.data, ...prev]);
-  }, [patientId, user?.id]);
+  }, [patientId, user?.email]);
 
   if (loading) return (
-    <div className="dp-detail-loading">
-      <div className="dp-skel dp-skel--hero" />
-      <div className="dp-skel dp-skel--tabs" />
-      <div className="dp-skel dp-skel--body" />
-    </div>
+    <AppShell breadcrumbs={[{ label: 'My Patients', to: '/doctor/patients' }, { label: 'Patient' }]}>
+      <div className="dp-detail-loading">
+        <div className="dp-skel dp-skel--hero" />
+        <div className="dp-skel dp-skel--tabs" />
+        <div className="dp-skel dp-skel--body" />
+      </div>
+    </AppShell>
   );
 
   if (error || !patient) return (
-    <div className="dp-error-state">
-      <p>{error || 'Patient not found.'}</p>
-      <button className="dp-btn dp-btn-primary"
-        onClick={() => navigate('/doctor/patients')}>Back to patients</button>
-    </div>
+    <AppShell breadcrumbs={[{ label: 'My Patients', to: '/doctor/patients' }, { label: 'Patient' }]}>
+      <div className="dp-error-state">
+        <p>{error || 'Patient not found.'}</p>
+        <button className="dp-btn dp-btn-primary"
+          onClick={() => navigate('/doctor/patients')}>Back to patients</button>
+      </div>
+    </AppShell>
   );
 
   const pendingActions = doctorItems.filter(i => !i.completed).length;
 
   return (
+    <AppShell breadcrumbs={[
+      { label: 'My Patients', to: '/doctor/patients' },
+      { label: `${patient.firstName} ${patient.lastName}` }
+    ]}>
     <div className="dp-detail-page">
 
       {/* Back row */}
@@ -547,5 +556,6 @@ export default function DoctorPatientDetailPage() {
         )}
       </div>
     </div>
+    </AppShell>
   );
 }

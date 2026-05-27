@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { doctorPatientAPI } from '../services/doctorApi';
+import { AppShell } from '../components/Layout';
 import './DoctorPortal.css';
 
 const PRIORITY_META = {
@@ -57,7 +58,7 @@ export default function DoctorPatientsPage() {
     setError(null);
     try {
       const res = await doctorPatientAPI.list({
-        doctorId: user?.id,
+        doctorEmail: user?.email,
         page: pageNum,
         size: 10,
         search: q,
@@ -85,6 +86,7 @@ export default function DoctorPatientsPage() {
   const goToPage = (n) => { setPage(n); fetchPatients(n, search); };
 
   return (
+    <AppShell breadcrumbs={[{ label: 'My Patients' }]}>
     <div className="dp-page">
       {/* Header */}
       <div className="dp-page-header">
@@ -225,5 +227,6 @@ export default function DoctorPatientsPage() {
         </>
       )}
     </div>
+    </AppShell>
   );
 }
