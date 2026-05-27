@@ -74,7 +74,7 @@ export default function PatientBookAppointmentPage() {
         patientId:       patient.id,
         doctorId:        selectedDoctor,
         appointmentDate: selectedDate,
-        appointmentTime: selectedSlot,
+        appointmentTime: typeof selectedSlot === 'string' ? selectedSlot : selectedSlot?.startTime,
         appointmentType: apptType,
       });
       setSuccess(true);
@@ -99,7 +99,7 @@ export default function PatientBookAppointmentPage() {
           </h2>
           <p style={{ color: 'var(--text-secondary)', fontSize: 14, marginBottom: 28 }}>
             Your appointment on <strong>{formatDate(selectedDate)}</strong> at{' '}
-            <strong>{selectedSlot}</strong> has been booked.
+            <strong>{typeof selectedSlot === 'string' ? selectedSlot : selectedSlot?.formattedTime ?? selectedSlot?.startTime}</strong> has been booked.
           </p>
           <div style={{ display: 'flex', gap: 12, justifyContent: 'center' }}>
             <button
@@ -242,26 +242,38 @@ export default function PatientBookAppointmentPage() {
                 </div>
               ) : (
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-                  {slots.map(slot => (
-                    <button
-                      key={slot}
-                      type="button"
-                      onClick={() => setSelectedSlot(slot)}
-                      style={{
-                        padding: '8px 16px', borderRadius: 20, fontSize: 13,
-                        fontWeight: 500, cursor: 'pointer', fontFamily: 'inherit',
-                        border: selectedSlot === slot
-                          ? '2px solid var(--brand-accent)'
-                          : '1.5px solid var(--border)',
-                        background: selectedSlot === slot
-                          ? 'var(--brand-accent)' : 'var(--bg-surface)',
-                        color: selectedSlot === slot ? '#fff' : 'var(--text-primary)',
-                        transition: 'all 0.15s',
-                      }}
-                    >
-                      {slot}
-                    </button>
-                  ))}
+                  {slots.map((slot, i) => {
+                    // Slot may be a string "HH:mm" or an object {startTime, formattedTime, available}
+                    const slotKey   = typeof slot === 'string' ? slot : (slot.startTime ?? i);
+                    const slotLabel = typeof slot === 'string' ? slot : (slot.formattedTime ?? slot.startTime ?? String(i));
+                    const isSelected = typeof slot === 'string'
+                      ? selectedSlot === slot
+                      : selectedSlot?.startTime === slot.startTime;
+                    const isUnavailable = typeof slot === 'object' && slot.available === false;
+                    return (
+                      <button
+                        key={slotKey}
+                        type="button"
+                        disabled={isUnavailable}
+                        onClick={() => setSelectedSlot(slot)}
+                        style={{
+                          padding: '8px 16px', borderRadius: 20, fontSize: 13,
+                          fontWeight: 500, fontFamily: 'inherit',
+                          cursor: isUnavailable ? 'not-allowed' : 'pointer',
+                          opacity: isUnavailable ? 0.45 : 1,
+                          border: isSelected
+                            ? '2px solid var(--brand-accent)'
+                            : '1.5px solid var(--border)',
+                          background: isSelected
+                            ? 'var(--brand-accent)' : 'var(--bg-surface)',
+                          color: isSelected ? '#fff' : 'var(--text-primary)',
+                          transition: 'all 0.15s',
+                        }}
+                      >
+                        {slotLabel}
+                      </button>
+                    );
+                  })}
                 </div>
               )}
             </div>
