@@ -350,3 +350,4 @@ ChatWidget (WelcomePage floating bubble) or ChatPage (/patient/chat)
 - [ ] Doctor portal: primaryCondition field returns null — add to patients table or derive from triage results
 - [ ] Doctor portal: Triage Reports page (/doctor/triage-reports) — currently a placeholder
 - [ ] Doctor portal: Priority 2 — mobile bottom tab bar for DOCTOR role (DoctorLayout component)
+- [ ] Doctor portal: Full triage tabs (Disease Risk, All Markers, Trajectory, Convergence) in patient detail — requires adding `claudeRawResponse` to `TriageReportDto` and reusing existing `LabTriageEngine.js`. Currently showing Overview, Key Findings, Action Plan, Lifestyle only. `claudeRawResponse` already exists on `TriageResult.java` — just needs passing through the DTO and rendering via `LabTriageEngine.js`.

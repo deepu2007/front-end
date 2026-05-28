@@ -75,14 +75,30 @@ function AppRoutes() {
       {/* ── Navigator / Doctor login (email + password) ── */}
       <Route
         path="/nav-login"
-        element={user ? <Navigate to="/dashboard" replace /> : <LoginPage />}
+        element={
+          user
+            ? user.role === 'DOCTOR'
+              ? <Navigate to="/doctor/patients" replace />
+              : <Navigate to="/dashboard" replace />
+            : <LoginPage />
+        }
       />
 
-      {/* ── Root redirect ── */}
-      <Route path="/" element={<Navigate to="/dashboard" replace />} />
+      {/* ── Root redirect — doctors land on My Patients, everyone else on Dashboard ── */}
+      <Route path="/" element={
+        user?.role === 'DOCTOR'
+          ? <Navigate to="/doctor/patients" replace />
+          : <Navigate to="/dashboard" replace />
+      } />
 
       {/* ── Navigator / Doctor protected routes ── */}
-      <Route path="/dashboard" element={<PrivateRoute><DashboardPage /></PrivateRoute>} />
+      <Route path="/dashboard" element={
+        <PrivateRoute>
+          {user?.role === 'DOCTOR'
+            ? <Navigate to="/doctor/patients" replace />
+            : <DashboardPage />}
+        </PrivateRoute>
+      } />
       <Route path="/patients"  element={<PrivateRoute><PatientListPage /></PrivateRoute>} />
       <Route path="/patients/new" element={<PrivateRoute><PatientFormPage /></PrivateRoute>} />
       <Route path="/patients/:id" element={<PrivateRoute><PatientDetailPage /></PrivateRoute>} />
@@ -136,7 +152,11 @@ function AppRoutes() {
         element={<PatientRoute><PatientSettingsPage /></PatientRoute>} />
 
       {/* ── Fallback ── */}
-      <Route path="*" element={<Navigate to="/dashboard" replace />} />
+      <Route path="*" element={
+        user?.role === 'DOCTOR'
+          ? <Navigate to="/doctor/patients" replace />
+          : <Navigate to="/dashboard" replace />
+      } />
     </Routes>
   );
 }
