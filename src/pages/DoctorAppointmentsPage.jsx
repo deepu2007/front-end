@@ -1,0 +1,189 @@
+import React, { useState, useEffect, useCallback } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { useAuth } from '../context/AuthContext';
+import { AppShell } from '../components/Layout';
+import api from '../services/api';
+import './DoctorPortal.css';
+
+const STATUS_META = {
+  SCHEDULED:  { label: 'Scheduled',  cls: 'badge-blue'  },
+  CONFIRMED:  { label: 'Confirmed',  cls: 'badge-green' },
+  COMPLETED:  { label: 'Completed',  cls: 'badge-green' },
+  CANCELLED:  { label: 'Cancelled',  cls: 'badge-red'   },
+  PENDING:    { label: 'Pending',    cls: 'badge-amber' },
+  NO_SHOW:    { label: 'No show',    cls: 'badge-red'   },
+};
+
+function fmtDate(iso) {
+  if (!iso) return '—';
+  return new Date(iso).toLocaleDateString('en-IN', {
+    day: 'numeric', month: 'short', year: '2-digit',
+  });
+}
+function fmtTime(iso) {
+  if (!iso) return '';
+  return new Date(iso).toLocaleTimeString('en-IN', {
+    hour: '2-digit', minute: '2-digit',
+  });
+}
+function initials(first = '', last = '') {
+  return `${first[0] || ''}${last[0] || ''}`.toUpperCase();
+}
+
+const AVATAR_PALETTES = [
+  { bg: '#e8f5ee', color: '#1a7a4a' },
+  { bg: '#eff4fb', color: '#185fa5' },
+  { bg: '#faeeda', color: '#92600a' },
+  { bg: '#fdf0f0', color: '#9b2c2c' },
+  { bg: '#e1f5ee', color: '#0f6e56' },
+  { bg: '#fbeaf0', color: '#993556' },
+];
+function avatarPalette(name = '') {
+  return AVATAR_PALETTES[(name.charCodeAt(0) || 0) % AVATAR_PALETTES.length];
+}
+
+export default function DoctorAppointmentsPage() {
+  const navigate = useNavigate();
+  const { user }  = useAuth();
+
+  const [appointments, setAppointments] = useState([]);
+  const [loading,      setLoading]      = useState(true);
+  const [error,        setError]        = useState(null);
+  const [filter,       setFilter]       = useState('upcoming'); // upcoming | past | all
+
+  const fetchAppointments = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      // Fetch all appointments then filter by doctor email server-side
+      // GET /api/appointments?doctorEmail=&filter=
+      const res = await api.get('/doctor/appointments', {
+        params: {
+          doctorEmail: user?.email,
+          filter,
+        },
+      });
+      // Handle both paged and plain array responses
+      const data = res.data;
+      setAppointments(data.content || data || []);
+    } catch {
+      setError('Could not load appointments. Please try again.');
+    } finally {
+      setLoading(false);
+    }
+  }, [user?.email, filter]);
+
+  useEffect(() => { fetchAppointments(); }, [fetchAppointments]);
+
+  // Backend returns pre-filtered list; use directly
+  const displayed = appointments;
+
+  return (
+    <AppShell breadcrumbs={[{ label: 'Appointments' }]}>
+      <div className="dp-page">
+
+        {/* Header */}
+        <div className="dp-page-header">
+          <div>
+            <h1 className="dp-page-title">Appointments</h1>
+            <p className="dp-page-sub">Your scheduled appointments</p>
+          </div>
+          <button
+            className="dp-btn dp-btn-primary"
+            onClick={() => navigate('/appointments/new')}
+          >
+            + New Appointment
+          </button>
+        </div>
+
+        {/* Filter tabs */}
+        <div className="dp-appt-filter-row">
+          {['upcoming', 'past', 'all'].map(f => (
+            <button
+              key={f}
+              className={`dp-appt-filter-btn ${filter === f ? 'dp-appt-filter-btn--active' : ''}`}
+              onClick={() => setFilter(f)}
+            >
+              {f.charAt(0).toUpperCase() + f.slice(1)}
+              {f === filter && appointments.length > 0 && (
+                <span className="dp-tab-badge">{appointments.length}</span>
+              )}
+            </button>
+          ))}
+        </div>
+
+        {/* Error */}
+        {error && <div className="dp-error">{error}</div>}
+
+        {/* Loading */}
+        {loading ? (
+          <div className="dp-skeleton-list">
+            {[...Array(4)].map((_, i) => <div key={i} className="dp-skeleton-row" />)}
+          </div>
+        ) : displayed.length === 0 ? (
+          <div className="dp-empty">
+            No {filter === 'all' ? '' : filter} appointments found.
+          </div>
+        ) : (
+          <div className="dp-appt-list" role="list">
+            {displayed.map(a => {
+              const pal    = avatarPalette(a.patient?.firstName || '');
+              const status = STATUS_META[a.status] || STATUS_META.SCHEDULED;
+              return (
+                <div
+                  key={a.id}
+                  className="dp-appt-card"
+                  role="listitem"
+                  onClick={() => navigate(`/doctor/patients/${a.patient?.id}`)}
+                  tabIndex={0}
+                  onKeyDown={e => e.key === 'Enter' && navigate(`/doctor/patients/${a.patient?.id}`)}
+                >
+                  <div className="dp-appt-date-col">
+                    <div className="dp-appt-day">
+                      {a.appointmentDate
+                        ? new Date(a.appointmentDate).toLocaleDateString('en-IN', { day: 'numeric' })
+                        : '—'}
+                    </div>
+                    <div className="dp-appt-month">
+                      {a.appointmentDate
+                        ? new Date(a.appointmentDate).toLocaleDateString('en-IN', { month: 'short' })
+                        : ''}
+                    </div>
+                  </div>
+                  <div className="dp-appt-divider" />
+                  <div className="dp-appt-body">
+                    <div className="dp-appt-patient-row">
+                      <div className="dp-avatar dp-avatar--sm"
+                        style={{ background: pal.bg, color: pal.color }}
+                        aria-hidden="true">
+                        {initials(a.patient?.firstName, a.patient?.lastName)}
+                      </div>
+                      <div>
+                        <div className="dp-appt-patient-name">
+                          {a.patient?.firstName} {a.patient?.lastName}
+                        </div>
+                        <div className="dp-appt-meta">
+                          {a.appointmentType || 'Consultation'}
+                          {a.appointmentTime && ` · ${a.appointmentTime}`}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                  <div className="dp-appt-status">
+                    <span className={`dp-badge ${status.cls}`}>{status.label}</span>
+                  </div>
+                  <div className="dp-cell dp-cell--chevron" aria-hidden="true">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none"
+                      stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                      <polyline points="9 18 15 12 9 6"/>
+                    </svg>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    </AppShell>
+  );
+}

@@ -94,6 +94,12 @@ export default function DoctorPatientsPage() {
           <h1 className="dp-page-title">My Patients</h1>
           <p className="dp-page-sub">All patients with prior appointments</p>
         </div>
+        <button
+          className="dp-btn dp-btn-primary"
+          onClick={() => navigate('/appointments/new')}
+        >
+          + New Appointment
+        </button>
       </div>
 
       {/* Stats */}
@@ -156,6 +162,9 @@ export default function DoctorPatientsPage() {
             <div className="dp-th">Status</div>
           </div>
 
+          {/* Mobile section label — hidden on desktop via CSS */}
+          <div className="dp-section-label" aria-hidden="true">Recent visits</div>
+
           <div className="dp-list" role="list">
             {patients.map(p => {
               const pal      = avatarPalette(p.firstName);
@@ -180,7 +189,12 @@ export default function DoctorPatientsPage() {
                     </div>
                     <div>
                       <div className="dp-name">{p.firstName} {p.lastName}</div>
-                      <div className="dp-pid">PRV-{p.shortId}</div>
+                      <div className="dp-pid">
+                        PRV-{p.shortId}
+                        {p.primaryCondition && (
+                          <span className="dp-pid-condition"> · {p.primaryCondition}</span>
+                        )}
+                      </div>
                     </div>
                   </div>
                   {/* Last visit — desktop only */}

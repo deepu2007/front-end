@@ -169,6 +169,22 @@
 .dp-cell--date, .dp-cell--condition { display: none; }
 .dp-cell--chevron { grid-column: 2; grid-row: 1 / span 2; color: var(--dp-muted); align-self: center; display: flex; }
 
+/* Section label — mobile only, hidden on desktop */
+.dp-section-label {
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: .07em;
+  color: var(--dp-text-lt);
+  padding: 4px 0 2px;
+  font-family: 'DM Sans', sans-serif;
+}
+
+/* Condition shown inline in subtitle on mobile */
+.dp-pid-condition {
+  color: var(--dp-muted);
+}
+
 /* Pagination */
 .dp-pagination      { display: flex; flex-direction: column; align-items: center; gap: 10px; }
 .dp-pagination-info { font-size: 12px; color: var(--dp-muted); }
@@ -326,6 +342,9 @@
     background: #f8f6f2;
     border-radius: var(--dp-r-md) var(--dp-r-md) 0 0;
   }
+
+  /* Hide mobile-only section label on desktop */
+  .dp-section-label { display: none; }
   .dp-th { font-size: 11px; font-weight: 500; color: var(--dp-text-lt); text-transform: uppercase; letter-spacing: .06em; font-family: 'DM Sans', sans-serif; }
 
   .dp-list { border: 1px solid var(--dp-border); border-top: none; border-radius: 0 0 var(--dp-r-md) var(--dp-r-md); overflow: hidden; gap: 0; }
@@ -351,3 +370,92 @@
 
   .dp-add-item { flex-wrap: nowrap; }
 }
+
+/* ══════════════════════════════════════════════════════════════════════════
+   DoctorAppointmentsPage
+   ══════════════════════════════════════════════════════════════════════════ */
+
+.dp-appt-filter-row {
+  display: flex;
+  gap: 8px;
+  border-bottom: 1px solid var(--dp-border);
+  padding-bottom: 0;
+}
+.dp-appt-filter-btn {
+  padding: 9px 16px;
+  font-size: 13px;
+  color: var(--dp-muted);
+  background: none;
+  border: none;
+  border-bottom: 2px solid transparent;
+  cursor: pointer;
+  font-family: 'DM Sans', sans-serif;
+  margin-bottom: -1px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  transition: color .15s;
+  min-height: 44px;
+  text-transform: capitalize;
+}
+.dp-appt-filter-btn--active {
+  color: var(--dp-navy);
+  border-bottom-color: var(--dp-gold);
+  font-weight: 500;
+}
+
+.dp-appt-list { display: flex; flex-direction: column; gap: 8px; }
+
+.dp-appt-card {
+  background: var(--dp-surface);
+  border: 1px solid var(--dp-border);
+  border-radius: var(--dp-r-md);
+  padding: 14px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  cursor: pointer;
+  transition: background .12s;
+  min-height: 44px;
+}
+.dp-appt-card:hover  { background: #faf8f4; }
+.dp-appt-card:focus  { outline: 2px solid var(--dp-gold); outline-offset: 2px; }
+
+.dp-appt-date-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 36px;
+  flex-shrink: 0;
+}
+.dp-appt-day   { font-size: 20px; font-weight: 700; color: var(--dp-navy); line-height: 1; }
+.dp-appt-month { font-size: 11px; color: var(--dp-muted); margin-top: 2px; text-transform: uppercase; }
+
+.dp-appt-divider {
+  width: 1px;
+  height: 36px;
+  background: var(--dp-border);
+  flex-shrink: 0;
+}
+
+.dp-appt-body { flex: 1; min-width: 0; }
+
+.dp-appt-patient-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.dp-avatar--sm {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  font-weight: 600;
+  flex-shrink: 0;
+}
+.dp-appt-patient-name { font-size: 14px; font-weight: 500; color: var(--dp-navy); }
+.dp-appt-meta         { font-size: 12px; color: var(--dp-muted); margin-top: 2px; }
+.dp-appt-status       { flex-shrink: 0; }
