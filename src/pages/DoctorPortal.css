@@ -531,3 +531,64 @@
   flex-wrap: wrap;
   gap: 6px;
 }
+
+/* ══════════════════════════════════════════════════════════════════════════
+   Prescription tab — side-by-side split layout
+   ══════════════════════════════════════════════════════════════════════════ */
+
+.dp-split-wrap {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+  align-items: start;
+}
+@media (max-width: 768px) {
+  .dp-split-wrap { grid-template-columns: 1fr; }
+}
+
+.dp-split-panel {
+  background: var(--dp-surface);
+  border: 1px solid var(--dp-border);
+  border-radius: var(--dp-r-md);
+  overflow: hidden;
+}
+
+.dp-split-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 11px 14px;
+  border-bottom: 1px solid var(--dp-border);
+  background: #faf8f4;
+}
+.dp-split-title { font-size: 13px; font-weight: 500; color: var(--dp-navy); }
+.dp-split-sub   { font-size: 11px; color: var(--dp-muted); margin-left: auto; }
+
+.dp-split-body {
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+/* AI recommendation items — gold left border */
+.dp-ai-item {
+  border-left: 3px solid var(--dp-gold);
+  border-radius: 0 var(--dp-r-sm) var(--dp-r-sm) 0;
+  background: var(--dp-cream);
+  padding: 10px 12px;
+}
+.dp-ai-item-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+.dp-ai-item-title  { font-size: 13px; font-weight: 500; color: var(--dp-navy); }
+.dp-ai-item-body   { font-size: 12px; color: var(--dp-muted); line-height: 1.55; margin-bottom: 6px; }
+.dp-ai-item-footer { display: flex; gap: 5px; flex-wrap: wrap; align-items: center; }
+.dp-ai-item-category {
+  font-size: 10px; font-weight: 600; text-transform: uppercase;
+  letter-spacing: .06em; color: var(--dp-gold);
+}
