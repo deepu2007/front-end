@@ -14,6 +14,20 @@ const ROLE_LABELS = {
   SUPPORT_STAFF:    'Support Staff',
 };
 
+// JWT subject is email for navigator accounts — user.id may be the email string
+// rather than a UUID. Validate before using directly.
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+function isValidUUID(val) { return val && UUID_REGEX.test(val); }
+
+async function resolveNavigatorId(user) {
+  if (isValidUUID(user?.id)) return user.id;
+  // Fallback: look up by email
+  const res = await navigatorAPI.list();
+  const me  = res.data.find(u => u.email === user.email);
+  if (!me) throw new Error('User not found');
+  return me.id;
+}
+
 export default function ProfilePage() {
   const { user, login } = useAuth();
 
@@ -49,13 +63,7 @@ export default function ProfilePage() {
     }
     setSaving(true); setError(''); setSuccess('');
     try {
-      let userId = user?.id;
-      if (!userId) {
-        const res = await navigatorAPI.list();
-        const me  = res.data.find(u => u.email === user.email);
-        if (!me) throw new Error('User not found');
-        userId = me.id;
-      }
+      const userId = await resolveNavigatorId(user);
       await navigatorAPI.update(userId, {
         firstName: profileForm.firstName.trim(),
         lastName:  profileForm.lastName.trim(),
@@ -78,13 +86,7 @@ export default function ProfilePage() {
     }
     setSaving(true); setError(''); setSuccess('');
     try {
-      let userId = user?.id;
-      if (!userId) {
-        const res = await navigatorAPI.list();
-        const me  = res.data.find(u => u.email === user.email);
-        if (!me) throw new Error('User not found');
-        userId = me.id;
-      }
+      const userId = await resolveNavigatorId(user);
       await navigatorAPI.changePassword(userId, {
         currentPassword: pwForm.currentPassword,
         newPassword:     pwForm.newPassword,
