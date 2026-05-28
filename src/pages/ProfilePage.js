@@ -64,12 +64,28 @@ export default function ProfilePage() {
     setSaving(true); setError(''); setSuccess('');
     try {
       const userId = await resolveNavigatorId(user);
-      await navigatorAPI.update(userId, {
+      const res = await navigatorAPI.update(userId, {
         firstName: profileForm.firstName.trim(),
         lastName:  profileForm.lastName.trim(),
         phone:     profileForm.phone.trim() || null,
       });
-      setSuccess('Profile updated successfully!');
+      // Update previu_user in localStorage so AuthContext reflects changes immediately
+      const updated = res.data;
+      const stored  = JSON.parse(localStorage.getItem('previu_user') || '{}');
+      localStorage.setItem('previu_user', JSON.stringify({
+        ...stored,
+        firstName: updated.firstName,
+        lastName:  updated.lastName,
+        name:      updated.name || `${updated.firstName} ${updated.lastName}`,
+        phone:     updated.phone,
+      }));
+      // Refresh form state so displayed values update immediately
+      setProfileForm({
+        firstName: updated.firstName || '',
+        lastName:  updated.lastName  || '',
+        phone:     updated.phone     || '',
+      });
+      setSuccess('Profile updated successfully. Refresh the page to see changes in the header.');
     } catch (err) {
       setError(err.response?.data?.message || 'Failed to update profile.');
     } finally { setSaving(false); }
