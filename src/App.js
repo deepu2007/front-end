@@ -8,6 +8,7 @@ import React from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { GoogleOAuthProvider } from '@react-oauth/google';
 import { AuthProvider, useAuth } from './context/AuthContext';
+import { AppShell } from './components/Layout';
 import './index.css';
 
 import LoginPage            from './pages/LoginPage';           // now at /nav-login
@@ -96,7 +97,7 @@ function AppRoutes() {
       <Route path="/lab-tests/orders/:orderId" element={<PrivateRoute><LabTestOrderDetailPage /></PrivateRoute>} />
       <Route path="/records"  element={<PrivateRoute><Placeholder title="Health Records" /></PrivateRoute>} />
       <Route path="/doctors"  element={<PrivateRoute><DoctorsPage /></PrivateRoute>} />
-      <Route path="/settings" element={<PrivateRoute><Placeholder title="Settings" /></PrivateRoute>} />
+      <Route path="/settings" element={<PrivateRoute><ProfilePage /></PrivateRoute>} />
       <Route path="/users"    element={<PrivateRoute><UsersPage /></PrivateRoute>} />
       <Route path="/profile"  element={<PrivateRoute><ProfilePage /></PrivateRoute>} />
 
@@ -141,7 +142,6 @@ function AppRoutes() {
 }
 
 function Placeholder({ title }) {
-  const { AppShell } = require('./components/Layout');
   return (
     <AppShell breadcrumbs={[{ label: title }]}>
       <div className="empty-state" style={{ paddingTop: 80 }}>
