@@ -177,7 +177,6 @@ function PreviousReports({ reports, fields }) {
  * My Action Plan — doctor's own items from doctor_action_items table.
  */
 function ActionPlanTab({ triageReports, doctorItems, onToggleItem, onAddItem }) {
- * Action plan tab — two distinct sections:
   const [newDesc,     setNewDesc]     = useState('');
   const [newPriority, setNewPriority] = useState('ROUTINE');
   const [adding,      setAdding]      = useState(false);
