@@ -2,7 +2,7 @@
 
 > Single source of truth for the Previu Patient Management Platform frontend.
 > Read this at the start of every new chat session.
-> Last updated: 26 May 2026
+> Last updated: 28 May 2026
 
 ---
 
@@ -67,6 +67,13 @@ previu-frontend/
 │   │   ├── api.js             ← All Axios API calls (navigator portal)
 │   │   │                        navigatorAPI.update(id, data) ← ADD if missing
 │   │   │                        labTestAPI, patientAPI, appointmentAPI, doctorAPI, etc.
+│   │   ├── doctorApi.js       ← Sprint 8 — Doctor portal API calls
+│   │   │                        doctorPatientAPI.list(params) — GET /api/doctor/patients?doctorEmail=
+│   │   │                        doctorPatientAPI.getDetail(patientId, doctorEmail)
+│   │   │                        triageReportAPI.listByPatient(patientId) — read-only from triage_results
+│   │   │                        doctorActionItemAPI.listByPatient / create / update
+│   │   │                        doctorNoteAPI.listByPatient / create
+│   │   │                        ⚠ All calls use doctorEmail not doctorId — JWT subject is email
 │   │   ├── chatService.js     ← Patient chat SSE streaming
 │   │   │                        pruneCatalogFromHistory() — removes catalog once test selected
 │   │   │                        trimToolResult() — catalog trimmed to 20 items
@@ -142,7 +149,18 @@ previu-frontend/
 │       ├── LabTestOrderDetailPage.js
 │       ├── SlotPicker.js
 │       ├── RegisterPage.js
-│       └── PreCallBriefingPage.js
+│       ├── PreCallBriefingPage.js
+│       ├── DoctorPatientsPage.jsx      ← Sprint 8 — /doctor/patients
+│       │                                  patient list with stat strip, search, table/card layout
+│       │                                  uses doctorEmail param (not doctorId — JWT subject is email)
+│       ├── DoctorPatientDetailPage.jsx ← Sprint 8 — /doctor/patients/:patientId
+│       │                                  tabbed: Overview, Triage reports, Action plan, Notes
+│       │                                  AI action plan (read-only, gold) + Doctor action plan (interactive, navy)
+│       │                                  stripMarkdown() + ExpandableText for Claude triage text
+│       ├── DoctorAppointmentsPage.jsx  ← Sprint 8 — /doctor/appointments
+│       │                                  Upcoming/Past/All filter tabs
+│       │                                  filtered by logged-in doctor only
+│       └── DoctorPortal.css            ← Sprint 8 — shared styles for all doctor portal pages
 ├── vercel.json
 ├── package.json
 └── .env.example
@@ -154,6 +172,10 @@ previu-frontend/
 
 | Route | Component | Access |
 |---|---|---|
+| `/doctor/patients` | `DoctorPatientsPage` | PrivateRoute (DOCTOR role) |
+| `/doctor/patients/:patientId` | `DoctorPatientDetailPage` | PrivateRoute (DOCTOR role) |
+| `/doctor/appointments` | `DoctorAppointmentsPage` | PrivateRoute (DOCTOR role) |
+| `/doctor/triage-reports` | `Placeholder` | PrivateRoute (DOCTOR role) |
 | `/login` | `PatientLoginPage` | Public — OTP or password |
 | `/nav-login` | `LoginPage` | Public — navigator email/password |
 | `/patient/chat` | `ChatPage` | PatientRoute |
@@ -222,6 +244,17 @@ api.put(`/patients/${id}`, data)
 
 // Navigator profile update — ADD IF MISSING
 navigatorAPI.update(id, data)  // PUT /api/navigators/{id}
+
+// Doctor portal (Sprint 8) — all in doctorApi.js
+doctorPatientAPI.list({ doctorEmail, page, size, search })
+doctorPatientAPI.getDetail(patientId, doctorEmail)
+triageReportAPI.listByPatient(patientId)
+doctorActionItemAPI.listByPatient(patientId)
+doctorActionItemAPI.create({ patientId, doctorEmail, description, priority })
+doctorActionItemAPI.update(id, { completed })
+doctorNoteAPI.listByPatient(patientId)
+doctorNoteAPI.create({ patientId, doctorEmail, content })
+// GET /api/doctor/appointments?doctorEmail=&filter=upcoming|past|all  (via api.get)
 ```
 
 ---
@@ -286,6 +319,21 @@ ChatWidget (WelcomePage floating bubble) or ChatPage (/patient/chat)
 - [x] Fix: `toolRouter.js` — documents default `documentPath/documentType` changed from `''` to `'N/A'`
 - [x] Fix: `chatService.js` — `trimToolResult()` now includes `sku.type` field (was stripped; Claude defaulted to SSKU)
 
+### Sprint 8 — Doctor Portal (28 May 2026)
+- [x] DoctorPatientsPage — patient list, stat strip, debounced search, table (desktop) / cards (mobile)
+- [x] DoctorPatientDetailPage — tabbed detail: Overview, Triage reports, Action plan, Notes
+- [x] Action plan: AI action plan (read-only, gold left border) + Doctor action plan (interactive, navy left border)
+- [x] stripMarkdown() helper — strips **bold** from Claude-generated triage text
+- [x] ExpandableText component — truncates triage text at 220 chars with Read more toggle
+- [x] DoctorAppointmentsPage — /doctor/appointments with Upcoming/Past/All filter tabs
+- [x] doctorApi.js — full API service layer for doctor portal
+- [x] Layout.js — role-based sidebar: DOCTOR sees My Patients, Appointments, Triage Reports, Settings only
+- [x] Layout.js — hideForDoctor flag hides navigator-only items (Dashboard, Patients, Lab Tests, Health Records, Doctors)
+- [x] App.js — /doctor/patients, /doctor/patients/:patientId, /doctor/appointments, /doctor/triage-reports routes
+- [x] DoctorPortal.css — mobile-first stylesheet, 768px desktop breakpoint, Previu navy+gold tokens
+- [x] Fix: doctorEmail used throughout (not doctorId) — navigator JWT subject is email not UUID
+- [x] Fix: AppShell wrapper added to all doctor portal pages for consistent nav/sidebar
+
 ---
 
 ## 🔧 Remaining TODO
@@ -297,5 +345,8 @@ ChatWidget (WelcomePage floating bubble) or ChatPage (/patient/chat)
 - [ ] Draw dates in Trajectory PDF section
 - [ ] Export patients CSV — button exists, not wired
 - [ ] Radiology triage — Claude Vision
-- [ ] Sprint 8 — Wearable Integration (Terra Phase 1)
+- [ ] Sprint 9 — Wearable Integration (Terra Phase 1)
 - [ ] Frontend: display source="previu" stale-data warning on lab order detail page
+- [ ] Doctor portal: primaryCondition field returns null — add to patients table or derive from triage results
+- [ ] Doctor portal: Triage Reports page (/doctor/triage-reports) — currently a placeholder
+- [ ] Doctor portal: Priority 2 — mobile bottom tab bar for DOCTOR role (DoctorLayout component)
