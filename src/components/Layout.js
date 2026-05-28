@@ -15,7 +15,6 @@ const NAV = [
   // ── Doctor only ──────────────────────────────────────────────────────────
   { to: '/doctor/patients',      icon: '👥', label: 'My Patients',    section: 'Clinical', doctorOnly: true },
   { to: '/doctor/appointments',  icon: '📅', label: 'Appointments',   section: null,       doctorOnly: true },
-  { to: '/doctor/triage-reports',icon: '📋', label: 'Triage Reports', section: null,       doctorOnly: true },
 
   // ── Shared ───────────────────────────────────────────────────────────────
   { to: '/settings', icon: '⚙️', label: 'Settings', section: null },
