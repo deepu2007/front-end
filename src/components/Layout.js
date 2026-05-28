@@ -3,16 +3,22 @@ import { NavLink, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 
 const NAV = [
-  { to: '/dashboard',       icon: '📊', label: 'Dashboard',     section: null },
-  { to: '/doctor/patients', icon: '👥', label: 'My Patients',   section: 'Clinical', doctorOnly: true },
-  { to: '/patients',        icon: '👥', label: 'Patients',       section: 'Clinical', hideForDoctor: true },
-  { to: '/appointments',    icon: '📅', label: 'Appointments',   section: null },
-  { to: '/lab-tests',       icon: '🧪', label: 'Lab Tests',      section: null },
-  // { to: '/lab-triage',   icon: '🔬', label: 'Lab Triage',     section: null },
-  { to: '/records',         icon: '📋', label: 'Health Records', section: null },
-  { to: '/doctors',         icon: '🏥', label: 'Doctors',        section: 'Management' },
-  { to: '/users',           icon: '👤', label: 'Users',           section: null, adminOnly: true },
-  { to: '/settings',        icon: '⚙️', label: 'Settings',       section: null },
+  // ── Navigator + Admin only ───────────────────────────────────────────────
+  { to: '/dashboard',       icon: '📊', label: 'Dashboard',      section: null,         hideForDoctor: true },
+  { to: '/patients',        icon: '👥', label: 'Patients',        section: 'Clinical',   hideForDoctor: true },
+  { to: '/appointments',    icon: '📅', label: 'Appointments',    section: null,         hideForDoctor: true },
+  { to: '/lab-tests',       icon: '🧪', label: 'Lab Tests',       section: null,         hideForDoctor: true },
+  { to: '/records',         icon: '📋', label: 'Health Records',  section: null,         hideForDoctor: true },
+  { to: '/doctors',         icon: '🏥', label: 'Doctors',         section: 'Management', hideForDoctor: true },
+  { to: '/users',           icon: '👤', label: 'Users',           section: null,         adminOnly: true },
+
+  // ── Doctor only ──────────────────────────────────────────────────────────
+  { to: '/doctor/patients',      icon: '👥', label: 'My Patients',    section: 'Clinical', doctorOnly: true },
+  { to: '/doctor/appointments',  icon: '📅', label: 'Appointments',   section: null,       doctorOnly: true },
+  { to: '/doctor/triage-reports',icon: '📋', label: 'Triage Reports', section: null,       doctorOnly: true },
+
+  // ── Shared ───────────────────────────────────────────────────────────────
+  { to: '/settings', icon: '⚙️', label: 'Settings', section: null },
 ];
 
 
