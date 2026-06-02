@@ -8,7 +8,7 @@
 // separated by a clear visual divider.
 // Notes: doctor clinical notes, add/view inline.
 
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
   OverviewTab, MarkersTab, RiskTab, TrajectoryTab,
   ConvergenceTab, ActionPlanTab, LifestyleTab,
@@ -507,6 +507,27 @@ export default function DoctorTriageView({
 
   useEffect(() => { injectCss(); }, []);
 
+  const tabBarRef  = useRef(null);
+
+  const handleTabKeyDown = useCallback((e, currentIdx) => {
+    let nextIdx = null;
+    if (e.key === 'ArrowRight') nextIdx = (currentIdx + 1) % SUB_TABS.length;
+    if (e.key === 'ArrowLeft')  nextIdx = (currentIdx - 1 + SUB_TABS.length) % SUB_TABS.length;
+    if (e.key === 'Home')       nextIdx = 0;
+    if (e.key === 'End')        nextIdx = SUB_TABS.length - 1;
+    if (nextIdx !== null) {
+      e.preventDefault();
+      setSubTab(SUB_TABS[nextIdx].id);
+      tabBarRef.current?.querySelectorAll('[role="tab"]')[nextIdx]?.focus();
+    }
+  }, []);
+
+  // Scroll active tab into view on mobile
+  useEffect(() => {
+    const active = tabBarRef.current?.querySelector('[aria-selected="true"]');
+    active?.scrollIntoView({ inline: 'center', behavior: 'smooth', block: 'nearest' });
+  }, [subTab]);
+
   if (!report) return (
     <div style={{ padding:'40px 16px', textAlign:'center', color:'var(--rpt-ink-4)' }}>
       <div style={{ fontSize:36, marginBottom:12 }}>🧬</div>
@@ -549,50 +570,71 @@ export default function DoctorTriageView({
 
       <ReportHeader report={report} patient={patientAdapted} />
 
-      {/* Sub-tab bar */}
-      <div className="rpt-tabs">
-        {SUB_TABS.map(t => (
-          <button
-            key={t.id}
-            type="button"
-            className={`rpt-tab${subTab === t.id ? ' active' : ''}`}
-            onClick={() => setSubTab(t.id)}
-            style={{ position: 'relative' }}
-          >
-            <span className="rpt-tab-n">{t.n}</span>
-            <span>{t.label}</span>
-            {/* Badge on Action Plan tab showing pending doctor prescriptions */}
-            {t.id === 'actions' && pendingCount > 0 && (
-              <span style={{
-                position: 'absolute', top: 6, right: 2,
-                background: 'var(--rpt-bad)', color: '#fff',
-                borderRadius: '50%', width: 14, height: 14,
-                fontSize: 9, fontWeight: 700,
-                display: 'flex', alignItems: 'center', justifyContent: 'center',
-                fontFamily: 'var(--rpt-fs)',
-              }}>
-                {pendingCount > 9 ? '9+' : pendingCount}
-              </span>
-            )}
-            {/* Badge on Notes tab */}
-            {t.id === 'notes' && notes.length > 0 && (
-              <span style={{
-                position: 'absolute', top: 6, right: 2,
-                background: 'var(--rpt-navy)', color: 'var(--rpt-gold)',
-                borderRadius: '50%', width: 14, height: 14,
-                fontSize: 9, fontWeight: 700,
-                display: 'flex', alignItems: 'center', justifyContent: 'center',
-                fontFamily: 'var(--rpt-fs)',
-              }}>
-                {notes.length > 9 ? '9+' : notes.length}
-              </span>
-            )}
-          </button>
-        ))}
+      {/* Sub-tab bar — role="tablist" for WCAG 2.1 AA.
+          overflow-x:auto + fade mask signals more tabs on mobile. */}
+      <div style={{ position: 'relative' }}>
+        <div
+          ref={tabBarRef}
+          className="rpt-tabs"
+          role="tablist"
+          aria-label="Triage report sections"
+          style={{ overflowX: 'auto', scrollbarWidth: 'none', msOverflowStyle: 'none' }}
+        >
+          {SUB_TABS.map((t, idx) => (
+            <button
+              key={t.id}
+              type="button"
+              role="tab"
+              aria-selected={subTab === t.id}
+              aria-controls={`rpt-panel-${t.id}`}
+              id={`rpt-tab-${t.id}`}
+              tabIndex={subTab === t.id ? 0 : -1}
+              className={`rpt-tab${subTab === t.id ? ' active' : ''}`}
+              onClick={() => setSubTab(t.id)}
+              onKeyDown={(e) => handleTabKeyDown(e, idx)}
+              style={{ position: 'relative', flexShrink: 0 }}
+            >
+              <span className="rpt-tab-n">{t.n}</span>
+              <span>{t.label}</span>
+              {t.id === 'actions' && pendingCount > 0 && (
+                <span aria-label={`${pendingCount} pending`} style={{
+                  position:'absolute', top:6, right:2,
+                  background:'var(--rpt-bad)', color:'#fff',
+                  borderRadius:'50%', width:14, height:14, fontSize:9, fontWeight:700,
+                  display:'flex', alignItems:'center', justifyContent:'center',
+                  fontFamily:'var(--rpt-fs)',
+                }}>
+                  {pendingCount > 9 ? '9+' : pendingCount}
+                </span>
+              )}
+              {t.id === 'notes' && notes.length > 0 && (
+                <span aria-label={`${notes.length} notes`} style={{
+                  position:'absolute', top:6, right:2,
+                  background:'var(--rpt-navy)', color:'var(--rpt-gold)',
+                  borderRadius:'50%', width:14, height:14, fontSize:9, fontWeight:700,
+                  display:'flex', alignItems:'center', justifyContent:'center',
+                  fontFamily:'var(--rpt-fs)',
+                }}>
+                  {notes.length > 9 ? '9+' : notes.length}
+                </span>
+              )}
+            </button>
+          ))}
+        </div>
+        {/* Right-fade mask — signals more tabs exist on mobile */}
+        <div style={{
+          position:'absolute', top:0, right:0, bottom:1, width:32,
+          pointerEvents:'none',
+          background:'linear-gradient(to right, transparent, var(--rpt-bg, #f0ece4))',
+        }} aria-hidden="true" />
       </div>
 
       {/* Tab content */}
-      <div>
+      <div
+        role="tabpanel"
+        id={`rpt-panel-${subTab}`}
+        aria-labelledby={`rpt-tab-${subTab}`}
+      >
         {subTab === 'overview'    && <OverviewTab    triage={triageResult} markers={markers} missing={allMissing} />}
         {subTab === 'markers'     && <MarkersTab     markers={markers} rfMarkers={rfMarkers} triage={triageResult} />}
         {subTab === 'risk'        && <RiskTab        triage={triageResult} markers={markers} />}
@@ -625,3 +667,4 @@ export default function DoctorTriageView({
     </div>
   );
 }
+

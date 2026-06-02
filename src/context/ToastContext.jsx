@@ -1,0 +1,146 @@
+// src/context/ToastContext.jsx
+//
+// Lightweight toast system — no external library.
+// Supports success, error, warning, info variants.
+// Auto-dismisses after 4s (errors after 6s).
+// Usage:
+//   const { toast } = useToast();
+//   toast.success('Note saved');
+//   toast.error('Could not save — please try again');
+
+import React, {
+  createContext, useContext, useState, useCallback, useRef,
+} from 'react';
+
+const ToastContext = createContext(null);
+
+let _id = 0;
+
+const VARIANT = {
+  success: { bg: '#e8f5ee', border: '#a8dfc0', color: '#1a6b3a', icon: '✓' },
+  error:   { bg: '#fdf0f0', border: '#f0b0b0', color: '#9b2c2c', icon: '✕' },
+  warning: { bg: '#fef3e2', border: '#f5d08a', color: '#92600a', icon: '⚠' },
+  info:    { bg: '#eff4fb', border: '#b5d4f4', color: '#185fa5', icon: 'ℹ' },
+};
+
+function ToastItem({ toast, onDismiss }) {
+  const v = VARIANT[toast.variant] || VARIANT.info;
+  return (
+    <div
+      role="alert"
+      aria-live={toast.variant === 'error' ? 'assertive' : 'polite'}
+      style={{
+        display: 'flex', alignItems: 'flex-start', gap: 10,
+        background: v.bg, border: `1px solid ${v.border}`,
+        borderRadius: 10, padding: '12px 14px',
+        boxShadow: '0 4px 16px rgba(13,30,53,0.10)',
+        minWidth: 260, maxWidth: 380,
+        animation: 'toast-in 0.2s ease',
+        fontFamily: "'DM Sans', sans-serif",
+      }}
+    >
+      {/* Icon */}
+      <span style={{
+        width: 20, height: 20, borderRadius: '50%',
+        background: v.border, color: v.color,
+        display: 'flex', alignItems: 'center', justifyContent: 'center',
+        fontSize: 11, fontWeight: 700, flexShrink: 0, marginTop: 1,
+      }}>
+        {v.icon}
+      </span>
+
+      {/* Message */}
+      <div style={{ flex: 1, fontSize: 13, color: v.color, lineHeight: 1.5 }}>
+        {toast.message}
+      </div>
+
+      {/* Dismiss */}
+      <button
+        onClick={() => onDismiss(toast.id)}
+        aria-label="Dismiss notification"
+        style={{
+          background: 'none', border: 'none', cursor: 'pointer',
+          color: v.color, opacity: 0.6, fontSize: 16, lineHeight: 1,
+          padding: '0 0 0 4px', flexShrink: 0,
+        }}
+      >
+        ×
+      </button>
+    </div>
+  );
+}
+
+export function ToastProvider({ children }) {
+  const [toasts, setToasts] = useState([]);
+  const timers = useRef({});
+
+  const dismiss = useCallback((id) => {
+    clearTimeout(timers.current[id]);
+    delete timers.current[id];
+    setToasts(prev => prev.filter(t => t.id !== id));
+  }, []);
+
+  const add = useCallback((message, variant = 'info') => {
+    const id = ++_id;
+    setToasts(prev => [...prev, { id, message, variant }]);
+    // Errors stay longer — give the user time to read and retry
+    const duration = variant === 'error' ? 6000 : 4000;
+    timers.current[id] = setTimeout(() => dismiss(id), duration);
+  }, [dismiss]);
+
+  const toast = {
+    success: (msg) => add(msg, 'success'),
+    error:   (msg) => add(msg, 'error'),
+    warning: (msg) => add(msg, 'warning'),
+    info:    (msg) => add(msg, 'info'),
+  };
+
+  // Listen for session-expiry events fired by the Axios 401 interceptor.
+  // The interceptor can't use React hooks so it dispatches a CustomEvent instead.
+  React.useEffect(() => {
+    const handler = () => add('Your session expired — please sign in again', 'warning');
+    window.addEventListener('previu:session-expired', handler);
+    return () => window.removeEventListener('previu:session-expired', handler);
+  }, [add]);
+
+  return (
+    <ToastContext.Provider value={{ toast }}>
+      {children}
+
+      {/* Toast stack — fixed bottom-right, safe area aware */}
+      {toasts.length > 0 && (
+        <div
+          aria-label="Notifications"
+          style={{
+            position: 'fixed',
+            bottom: 'calc(16px + env(safe-area-inset-bottom))',
+            right: 16,
+            zIndex: 9999,
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 8,
+            // On mobile with bottom tab bar, lift above it
+            paddingBottom: 'env(safe-area-inset-bottom)',
+          }}
+        >
+          {toasts.map(t => (
+            <ToastItem key={t.id} toast={t} onDismiss={dismiss} />
+          ))}
+        </div>
+      )}
+
+      <style>{`
+        @keyframes toast-in {
+          from { opacity: 0; transform: translateY(8px); }
+          to   { opacity: 1; transform: translateY(0); }
+        }
+      `}</style>
+    </ToastContext.Provider>
+  );
+}
+
+export const useToast = () => {
+  const ctx = useContext(ToastContext);
+  if (!ctx) throw new Error('useToast must be used inside ToastProvider');
+  return ctx;
+};

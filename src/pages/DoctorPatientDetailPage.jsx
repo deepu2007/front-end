@@ -1,7 +1,9 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { useToast } from '../context/ToastContext';
 import { AppShell } from '../components/Layout';
+import ErrorBoundary from '../components/ErrorBoundary';
 import {
   doctorPatientAPI,
   triageReportAPI,
@@ -441,6 +443,7 @@ export default function DoctorPatientDetailPage() {
   const { patientId } = useParams();
   const navigate      = useNavigate();
   const { user }      = useAuth();
+  const { toast }     = useToast();
 
   const [patient,       setPatient]       = useState(null);
   const [triageReports, setTriageReports] = useState([]);
@@ -473,35 +476,55 @@ export default function DoctorPatientDetailPage() {
     load();
   }, [patientId, user?.email]);
 
+  // Dynamic page title — updates browser tab and back-button label
+  useEffect(() => {
+    if (patient) {
+      document.title = `${patient.firstName} ${patient.lastName} — Previu`;
+      return () => { document.title = 'Previu — Patient Management'; };
+    }
+  }, [patient]);
+
   const handleToggleItem = useCallback(async (id, completed) => {
     // Optimistic update
     setDoctorItems(prev => prev.map(i => i.id === id ? { ...i, completed } : i));
     try {
       await doctorActionItemAPI.update(id, { completed });
+      // No success toast for toggle — the checkbox state IS the feedback
     } catch {
-      // Rollback on failure
+      // Rollback on failure + inform user
       setDoctorItems(prev => prev.map(i => i.id === id ? { ...i, completed: !completed } : i));
+      toast.error("Couldn't save — please try again");
     }
-  }, []);
+  }, [toast]);
 
   const handleAddItem = useCallback(async ({ description, priority }) => {
-    const res = await doctorActionItemAPI.create({
-      patientId,
-      doctorEmail: user?.email,
-      description,
-      priority,
-    });
-    setDoctorItems(prev => [res.data, ...prev]);
-  }, [patientId, user?.id]);
+    try {
+      const res = await doctorActionItemAPI.create({
+        patientId,
+        doctorEmail: user?.email,
+        description,
+        priority,
+      });
+      setDoctorItems(prev => [res.data, ...prev]);
+      toast.success('Prescription item added');
+    } catch {
+      toast.error("Couldn't add item — please try again");
+    }
+  }, [patientId, user?.email, toast]);
 
   const handleAddNote = useCallback(async (content) => {
-    const res = await doctorNoteAPI.create({
-      patientId,
-      doctorEmail: user?.email,
-      content,
-    });
-    setNotes(prev => [res.data, ...prev]);
-  }, [patientId, user?.email]);
+    try {
+      const res = await doctorNoteAPI.create({
+        patientId,
+        doctorEmail: user?.email,
+        content,
+      });
+      setNotes(prev => [res.data, ...prev]);
+      toast.success('Note saved');
+    } catch {
+      toast.error("Couldn't save note — please try again");
+    }
+  }, [patientId, user?.email, toast]);
 
   if (loading) return (
     <AppShell breadcrumbs={[{ label: 'My Patients', to: '/doctor/patients' }, { label: 'Patient' }]}>
@@ -574,19 +597,22 @@ export default function DoctorPatientDetailPage() {
       {/* Tabs */}
       {/* Triage Report — all tabs inside DoctorTriageView */}
       <div className="dp-detail-content">
-        <DoctorTriageView
-          report={triageReports[0] || null}
-          patient={patient}
-          allReports={triageReports}
-          doctorItems={doctorItems}
-          notes={notes}
-          onToggleItem={handleToggleItem}
-          onAddItem={handleAddItem}
-          onAddNote={handleAddNote}
-        />
+        <ErrorBoundary label="Triage report">
+          <DoctorTriageView
+            report={triageReports[0] || null}
+            patient={patient}
+            allReports={triageReports}
+            doctorItems={doctorItems}
+            notes={notes}
+            onToggleItem={handleToggleItem}
+            onAddItem={handleAddItem}
+            onAddNote={handleAddNote}
+          />
+        </ErrorBoundary>
       </div>
     </div>
     </AppShell>
   );
 }
+
 

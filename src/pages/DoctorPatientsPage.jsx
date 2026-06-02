@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { useToast } from '../context/ToastContext';
 import { doctorPatientAPI } from '../services/doctorApi';
 import { AppShell } from '../components/Layout';
 import './DoctorPortal.css';
@@ -43,6 +44,13 @@ function fmtDate(iso) {
 export default function DoctorPatientsPage() {
   const navigate  = useNavigate();
   const { user }  = useAuth();
+  const { toast } = useToast();
+
+  // Dynamic page title
+  useEffect(() => {
+    document.title = 'My Patients — Previu';
+    return () => { document.title = 'Previu — Patient Management'; };
+  }, []);
 
   const [patients,   setPatients]   = useState([]);
   const [loading,    setLoading]    = useState(true);
@@ -70,6 +78,7 @@ export default function DoctorPatientsPage() {
       if (d.stats) setStats(d.stats);
     } catch {
       setError('Could not load patients. Please try again.');
+      toast.error('Could not load patients — check your connection and try again');
     } finally {
       setLoading(false);
     }
@@ -270,5 +279,6 @@ export default function DoctorPatientsPage() {
     </AppShell>
   );
 }
+
 
 

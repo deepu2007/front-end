@@ -8,6 +8,7 @@ import React from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { GoogleOAuthProvider } from '@react-oauth/google';
 import { AuthProvider, useAuth } from './context/AuthContext';
+import { ToastProvider } from './context/ToastContext';
 import { AppShell } from './components/Layout';
 import './index.css';
 
@@ -180,11 +181,14 @@ export default function App() {
     <GoogleOAuthProvider clientId={process.env.REACT_APP_GOOGLE_CLIENT_ID || ''}>
       <BrowserRouter>
         <AuthProvider>
-          <PatientProvider>
-            <AppRoutes />
-          </PatientProvider>
+          <ToastProvider>
+            <PatientProvider>
+              <AppRoutes />
+            </PatientProvider>
+          </ToastProvider>
         </AuthProvider>
       </BrowserRouter>
     </GoogleOAuthProvider>
   );
 }
+
