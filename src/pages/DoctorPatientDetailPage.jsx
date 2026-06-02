@@ -794,12 +794,6 @@ export default function DoctorPatientDetailPage() {
             <span className="dp-badge badge-blue">{patient.visitCount} visit{patient.visitCount !== 1 ? 's' : ''}</span>)}
         </div>
         <div className="dp-hero-actions">
-          <button className="dp-btn dp-btn-gold"
-            onClick={() => navigate('/appointments/book', {
-              state: { patientId, patientName: `${patient.firstName} ${patient.lastName}` }
-            })}>
-            Book appointment
-          </button>
           <button className="dp-btn dp-btn-ghost">Chat</button>
         </div>
       </div>
@@ -1020,3 +1014,4 @@ export default function DoctorPatientDetailPage() {
     </AppShell>
   );
 }
+
