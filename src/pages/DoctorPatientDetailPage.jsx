@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { AppShell } from '../components/Layout';
@@ -58,12 +58,6 @@ function ExpandableText({ text, maxLines = 3 }) {
 }
 
 // ── Constants ─────────────────────────────────────────────────────────────────
-
-const TABS = [
-  { id: 'triage',     label: 'Triage Report' },
-  { id: 'my-actions', label: 'Prescription'  },
-  { id: 'notes',      label: 'Notes'         },
-];
 
 const PRIORITY_WINDOW_MAP = {
   P1: { label: 'This week',  cls: 'badge-red' },
@@ -441,215 +435,13 @@ function PreviousReports({ reports, fields }) {
     </div>
   );
 }
-
-
-/**
- * Prescription tab — side-by-side split layout.
- * Left panel:  AI recommendations (read-only, from triage_results.action_plan_json)
- * Right panel: Prescription — doctor's own action items (doctor_action_items table)
- */
-function ActionPlanTab({ triageReports, doctorItems, onToggleItem, onAddItem }) {
-  const [newDesc,     setNewDesc]     = useState('');
-  const [newPriority, setNewPriority] = useState('ROUTINE');
-  const [adding,      setAdding]      = useState(false);
-
-  const latestTriage = triageReports[0];
-  const aiItems = latestTriage?.actionPlan || [];
-  const pendingCount = doctorItems.filter(i => !i.completed).length;
-
-  const handleAdd = async () => {
-    const trimmed = newDesc.trim();
-    if (!trimmed) return;
-    setAdding(true);
-    await onAddItem({ description: trimmed, priority: newPriority });
-    setNewDesc('');
-    setNewPriority('ROUTINE');
-    setAdding(false);
-  };
-
-  return (
-    <div className="dp-split-wrap">
-
-      {/* ── LEFT: AI recommendations ─────────────────────────────── */}
-      <div className="dp-split-panel">
-        <div className="dp-split-header">
-          <div className="dp-section-dot dp-section-dot--ai" aria-hidden="true" />
-          <span className="dp-split-title">AI recommendations</span>
-          <span className="dp-split-sub">
-            Read only{latestTriage ? ` · ${fmtDate(latestTriage.createdAt)}` : ''}
-          </span>
-        </div>
-        <div className="dp-split-body">
-          {aiItems.length === 0 ? (
-            <p className="dp-empty-sec">No AI recommendations yet. Run a triage first.</p>
-          ) : (
-            aiItems.map((item, idx) => {
-              const pw = PRIORITY_WINDOW_MAP[item.priority] || PRIORITY_WINDOW_MAP.P3;
-              return (
-                <div key={item.id || idx} className="dp-ai-item">
-                  <div className="dp-ai-item-top">
-                    <span className="dp-ai-item-title">{item.title}</span>
-                    <span className={`dp-badge ${pw.cls}`}>{pw.label}</span>
-                  </div>
-                  <p className="dp-ai-item-body">{item.body}</p>
-                  <div className="dp-ai-item-footer">
-                    <span className="dp-ai-item-category">{item.category}</span>
-                    {item.tags?.map(tag => (
-                      <span key={tag} className="dp-tag">{tag}</span>
-                    ))}
-                  </div>
-                </div>
-              );
-            })
-          )}
-        </div>
-      </div>
-
-      {/* ── RIGHT: Prescription ──────────────────────────────────── */}
-      <div className="dp-split-panel">
-        <div className="dp-split-header">
-          <div className="dp-section-dot dp-section-dot--doctor" aria-hidden="true" />
-          <span className="dp-split-title">Prescription</span>
-          <span className="dp-split-sub">{pendingCount} pending</span>
-        </div>
-        <div className="dp-split-body">
-          {doctorItems.length === 0 && (
-            <p className="dp-empty-sec">No items yet. Add the first one below.</p>
-          )}
-          {doctorItems.map(item => (
-            <div key={item.id}
-              className={`dp-doctor-item ${item.completed ? 'dp-doctor-item--done' : ''}`}>
-              <button
-                className={`dp-check ${item.completed ? 'dp-check--done' : ''}`}
-                onClick={() => onToggleItem(item.id, !item.completed)}
-                aria-label={item.completed ? 'Mark incomplete' : 'Mark complete'}
-              >
-                {item.completed && (
-                  <svg width="11" height="11" viewBox="0 0 24 24" fill="none"
-                    stroke="white" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
-                    <polyline points="20 6 9 17 4 12"/>
-                  </svg>
-                )}
-              </button>
-              <div className="dp-doctor-item-body">
-                <div className={`dp-doctor-item-text ${item.completed ? 'dp-doctor-item-text--done' : ''}`}>
-                  {item.description}
-                </div>
-                <div className="dp-doctor-item-meta">
-                  <span className={`dp-badge ${
-                    item.priority === 'URGENT' ? 'badge-red'
-                    : item.priority === 'HIGH' ? 'badge-amber'
-                    : item.completed ? 'badge-green'
-                    : 'badge-blue'
-                  }`}>
-                    {item.completed ? 'Done'
-                      : item.priority === 'URGENT' ? 'Urgent'
-                      : item.priority === 'HIGH' ? 'This week'
-                      : 'Routine'}
-                  </span>
-                  {item.dueDate && <span className="dp-due">Due {fmtDate(item.dueDate)}</span>}
-                  {item.source === 'AI_ACCEPTED' && <span className="dp-ai-badge">From AI</span>}
-                </div>
-              </div>
-            </div>
-          ))}
-
-          {/* Add prescription item */}
-          <div className="dp-add-item">
-            <input
-              className="dp-add-item-input"
-              type="text"
-              placeholder="Add a prescription item…"
-              value={newDesc}
-              onChange={e => setNewDesc(e.target.value)}
-              onKeyDown={e => e.key === 'Enter' && handleAdd()}
-            />
-            <select
-              className="dp-priority-select"
-              value={newPriority}
-              onChange={e => setNewPriority(e.target.value)}
-              aria-label="Priority"
-            >
-              <option value="URGENT">Urgent</option>
-              <option value="HIGH">This week</option>
-              <option value="ROUTINE">Routine</option>
-            </select>
-            <button
-              className="dp-btn dp-btn-primary dp-btn-sm"
-              onClick={handleAdd}
-              disabled={adding || !newDesc.trim()}
-            >
-              {adding ? '…' : 'Add'}
-            </button>
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-/** Notes panel — chronological list + add-note form */
-function NotesPanel({ notes, onAdd }) {
-  const [text,   setText]   = useState('');
-  const [saving, setSaving] = useState(false);
-
-  const handleSave = async () => {
-    const trimmed = text.trim();
-    if (!trimmed) return;
-    setSaving(true);
-    await onAdd(trimmed);
-    setText('');
-    setSaving(false);
-  };
-
-  return (
-    <div className="dp-tab-pane">
-      <div className="dp-notes-list">
-        {notes.length === 0 && (
-          <p className="dp-empty-sec">No notes yet. Add the first one below.</p>
-        )}
-        {notes.map(n => (
-          <div key={n.id} className="dp-note">
-            <div className="dp-note-header">
-              <span className="dp-note-author">{n.authorName}</span>
-              <span className="dp-note-date">{fmtDateTime(n.createdAt)}</span>
-            </div>
-            <p className="dp-note-body">{n.content}</p>
-          </div>
-        ))}
-      </div>
-      <div className="dp-add-note">
-        <textarea
-          className="dp-add-note-ta"
-          placeholder="Add a clinical note…"
-          value={text}
-          onChange={e => setText(e.target.value)}
-          rows={3}
-        />
-        <div className="dp-add-note-footer">
-          <span className="dp-add-note-hint">Visible to care team</span>
-          <button
-            className="dp-btn dp-btn-primary dp-btn-sm"
-            onClick={handleSave}
-            disabled={saving || !text.trim()}
-          >
-            {saving ? 'Saving…' : 'Save note'}
-          </button>
-        </div>
-      </div>
-    </div>
-  );
-}
-
 // ── Main page ─────────────────────────────────────────────────────────────────
 
 export default function DoctorPatientDetailPage() {
   const { patientId } = useParams();
   const navigate      = useNavigate();
   const { user }      = useAuth();
-  const tabBarRef     = useRef(null);
 
-  const [activeTab,     setActiveTab]     = useState('triage');
   const [patient,       setPatient]       = useState(null);
   const [triageReports, setTriageReports] = useState([]);
   const [doctorItems,   setDoctorItems]   = useState([]);
@@ -680,12 +472,6 @@ export default function DoctorPatientDetailPage() {
     }
     load();
   }, [patientId, user?.email]);
-
-  // Scroll active tab into view on mobile
-  useEffect(() => {
-    const el = tabBarRef.current?.querySelector('.dp-tab--active');
-    el?.scrollIntoView({ inline: 'center', behavior: 'smooth', block: 'nearest' });
-  }, [activeTab]);
 
   const handleToggleItem = useCallback(async (id, completed) => {
     // Optimistic update
@@ -737,8 +523,6 @@ export default function DoctorPatientDetailPage() {
     </AppShell>
   );
 
-  const pendingActions = doctorItems.filter(i => !i.completed).length;
-
   return (
     <AppShell breadcrumbs={[
       { label: 'My Patients', to: '/doctor/patients' },
@@ -788,61 +572,21 @@ export default function DoctorPatientDetailPage() {
       </div>
 
       {/* Tabs */}
-      <div className="dp-tab-bar" ref={tabBarRef} role="tablist">
-        {TABS.map(t => (
-          <button key={t.id} role="tab"
-            aria-selected={activeTab === t.id}
-            className={`dp-tab ${activeTab === t.id ? 'dp-tab--active' : ''}`}
-            onClick={() => setActiveTab(t.id)}>
-            {t.label}
-            {t.id === 'my-actions' && pendingActions > 0 && (
-              <span className="dp-tab-badge">{pendingActions}</span>
-            )}
-          </button>
-        ))}
-      </div>
-
-      {/* Tab content */}
-      <div className="dp-detail-content" role="tabpanel">
-
-        {/* TRIAGE REPORT — full 7-tab Nav-style report rendered inline */}
-        {activeTab === 'triage' && (
-          <div className="dp-tab-pane" style={{ padding: 0 }}>
-            {triageReports.length === 0 ? (
-              <div style={{ padding: '40px 16px', textAlign: 'center', color: '#8a8f9d' }}>
-                <div style={{ fontSize: 36, marginBottom: 12 }}>🧬</div>
-                <div style={{ fontFamily: "'Cormorant Garamond', serif", fontSize: 18,
-                  color: '#1a2841', marginBottom: 8 }}>No triage reports yet</div>
-                <div style={{ fontSize: 13 }}>
-                  Run a triage from the navigator portal to generate the first report.
-                </div>
-              </div>
-            ) : (
-              <DoctorTriageView
-                report={triageReports[0]}
-                patient={patient}
-                allReports={triageReports}
-              />
-            )}
-          </div>
-        )}
-
-        {/* PRESCRIPTION — doctor's own action items */}
-        {activeTab === 'my-actions' && (
-          <ActionPlanTab
-            triageReports={triageReports}
-            doctorItems={doctorItems}
-            onToggleItem={handleToggleItem}
-            onAddItem={handleAddItem}
-          />
-        )}
-
-        {/* NOTES */}
-        {activeTab === 'notes' && (
-          <NotesPanel notes={notes} onAdd={handleAddNote} />
-        )}
+      {/* Triage Report — all tabs inside DoctorTriageView */}
+      <div className="dp-detail-content">
+        <DoctorTriageView
+          report={triageReports[0] || null}
+          patient={patient}
+          allReports={triageReports}
+          doctorItems={doctorItems}
+          notes={notes}
+          onToggleItem={handleToggleItem}
+          onAddItem={handleAddItem}
+          onAddNote={handleAddNote}
+        />
       </div>
     </div>
     </AppShell>
   );
 }
+
