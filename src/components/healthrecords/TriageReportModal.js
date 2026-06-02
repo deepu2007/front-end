@@ -2617,3 +2617,28 @@ export default function TriageReportModal({ triageResult, healthRecord, patient,
 
   return createPortal(modal, document.body);
 }
+
+
+// ── Named exports for doctor portal inline rendering ─────────────────────────
+// These allow DoctorTriageView to render tab content directly without the
+// portal overlay. Each export is the raw tab component — no modal chrome.
+export {
+  OverviewTab,
+  MarkersTab,
+  RiskTab,
+  TrajectoryTab,
+  ConvergenceTab,
+  ActionPlanTab,
+  LifestyleTab,
+  Badge,
+  ScoreBar,
+  BmCard,
+  injectCss,
+  buildMarkers,
+  parseJson,
+  parseList,
+  rl,
+  riskColor,
+  fmtDate,
+  fmtLong,
+};
