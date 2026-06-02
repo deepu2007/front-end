@@ -69,18 +69,22 @@ const buildMarkers = (claudeResult) => {
 
 const REPORT_CSS = `
 :root {
-  --rpt-bg:#F4EEE3; --rpt-bg-2:#EEE6D6; --rpt-surface:#FBF7EE; --rpt-surface-2:#F7F1E2;
-  --rpt-line:#E2D7BF; --rpt-line-soft:#EDE4CF; --rpt-line-strong:#C9BC9C;
-  --rpt-ink:#1A2841; --rpt-ink-2:#2D3A52; --rpt-ink-3:#5A6478; --rpt-ink-4:#8A8F9D; --rpt-ink-5:#B0B3BC;
-  --rpt-gold:#B0892C; --rpt-gold-deep:#8A6A1F; --rpt-gold-tint:#EFE3C0; --rpt-gold-soft:#F4EBCF;
-  --rpt-navy:#1A2841; --rpt-navy-soft:#324769;
-  --rpt-good:#3A7A4C; --rpt-good-tint:#DAE7D8;
-  --rpt-warn:#B0892C; --rpt-warn-tint:#EFE3C0;
-  --rpt-bad:#B0432C;  --rpt-bad-tint:#ECCFC5;
-  --rpt-info:#324769; --rpt-info-tint:#DDE4EE;
-  --rpt-fs:"Inter Tight","Inter",-apple-system,sans-serif;
-  --rpt-ff:"Cormorant Garamond","Georgia",serif;
-  --rpt-fm:"JetBrains Mono",ui-monospace,Menlo,monospace;
+  --rpt-bg:#f0ece4; --rpt-bg-2:#e8e2d8; --rpt-surface:#ffffff; --rpt-surface-2:#f7f4ef;
+  --rpt-line:#ddd8cf; --rpt-line-soft:#e8e2d8; --rpt-line-strong:#b8b0a4;
+  --rpt-ink:#1a1a2e; --rpt-ink-2:#2d3748; --rpt-ink-3:#4a5568;
+  --rpt-ink-4:#8a8f9a; --rpt-ink-5:#b0b3bc;
+  /* Aligned with index.css brand tokens — was #b0892c (gold) and #1a2841 (navy) */
+  --rpt-gold:#b8843a; --rpt-gold-deep:#8a6020; --rpt-gold-tint:#f5ead8; --rpt-gold-soft:#fdf3e3;
+  --rpt-navy:#0d1e35; --rpt-navy-soft:#152844;
+  /* Aligned with dp-green #1a7a4a and dp-red #9b2c2c — was #3a7a4c and #b0432c */
+  --rpt-good:#1a7a4a; --rpt-good-tint:#e8f5ee;
+  --rpt-warn:#b8843a; --rpt-warn-tint:#fdf3e3;
+  --rpt-bad:#9b2c2c;  --rpt-bad-tint:#fdf0f0;
+  --rpt-info:#152844; --rpt-info-tint:#e8edf5;
+  /* Font stacks — Inter Tight + Cormorant Garamond now preloaded in index.html */
+  --rpt-fs:"Inter Tight","DM Sans",-apple-system,sans-serif;
+  --rpt-ff:"Cormorant Garamond","Playfair Display","Georgia",serif;
+  --rpt-fm:"JetBrains Mono","DM Mono",ui-monospace,Menlo,monospace;
 }
 .rpt-overlay {
   position:fixed; inset:0; background:rgba(26,40,65,.65);
@@ -409,10 +413,8 @@ const REPORT_CSS = `
 let _cssInjected = false;
 const injectCss = () => {
   if (_cssInjected) return;
-  const link = document.createElement('link');
-  link.rel = 'stylesheet';
-  link.href = 'https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600;700&family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500;1,600&family=JetBrains+Mono:wght@400;500&display=swap';
-  document.head.appendChild(link);
+  // Fonts (Inter Tight, Cormorant Garamond, JetBrains Mono) are preloaded
+  // in public/index.html — no runtime injection needed.
   const style = document.createElement('style');
   style.textContent = REPORT_CSS;
   document.head.appendChild(style);
@@ -2642,3 +2644,4 @@ export {
   fmtDate,
   fmtLong,
 };
+
