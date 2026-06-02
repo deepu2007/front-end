@@ -1,8 +1,9 @@
 # Previu Platform — Frontend Context
 
-> Single source of truth for the Previu Patient Management Platform frontend.
-> Read this at the start of every new chat session.
-> Last updated: 28 May 2026
+> Single source of truth for the **frontend** repo only.
+> Read this at the start of every new frontend chat session.
+> Last updated: 02 June 2026 (synced from repo)
+> Repo: https://github.com/deepu-previu/previu-frontend
 
 ---
 
@@ -11,343 +12,425 @@
 | Service | URL |
 |---|---|
 | Frontend (Vercel) | https://previu-nav-app.vercel.app |
-| Backend (Railway) | https://previuagenticplatform-production.up.railway.app |
 | Backend API base | https://previuagenticplatform-production.up.railway.app/api |
-| GitHub (backend) | https://github.com/deepu-previu/PreviuAgenticPlatform |
 | GitHub (frontend) | https://github.com/deepu-previu/previu-frontend |
+| GitHub (backend) | https://github.com/deepu-previu/PreviuAgenticPlatform |
 
 ---
 
-## 👤 Admin Users
+## 👤 Test Users
 
-| Name | Email | Password | Role |
-|---|---|---|---|
-| Deepu Nair | deepu@previu.health | Previu@2026 | ADMIN |
-| Rakesh Kumar | rakesh@previu.health | Previu@2026 | ADMIN |
+| Name | Email / Phone | Password | Role | Login URL |
+|---|---|---|---|---|
+| Deepu Nair | deepu@previu.health | Previu@2026 | ADMIN | /nav-login |
+| Rakesh Kumar | rakesh@previu.health | Previu@2026 | ADMIN | /nav-login |
+| Patient | phone + OTP | — | PATIENT | /login |
 
 ---
 
 ## 🏗 Tech Stack
 
-| Layer | Technology |
+| Layer | Detail |
 |---|---|
-| Frontend | React 18, React Router v6, Axios |
-| Styling | Custom CSS design system (no Tailwind/MUI) |
+| Framework | React 18.2 |
+| Routing | React Router v6.22 |
+| HTTP client | Axios 1.6.7 |
+| Styling | Custom CSS design system — no Tailwind, no MUI |
 | Fonts | DM Sans (body), Playfair Display (headings), DM Mono |
-| Backend | Spring Boot 3.2, Java 17 |
-| Database | PostgreSQL (Railway managed) |
-| Auth | JWT — navigator: `previu_token` + `previu_user`; patient: `previu_token` + `previu_patient` |
-| AI / LLM | Anthropic Claude Sonnet 4 (proxied via Spring Boot — never called from browser) |
-| ML Model | Random Forest — 50 pure-JS decision trees, runs in-browser (RFModel.js) |
-| File storage | Railway native bucket (collected-pantry-wz6wibew) — S3-compatible via t3.storageapi.dev |
-| Webhooks | WATI (WhatsApp), Calendly |
-| Deploy frontend | Vercel (manual CLI deploy — `npx vercel deploy build --prod`) |
-| Deploy backend | Railway (auto-deploy from GitHub push) |
-
----
-
-## 📁 Frontend File Structure
-
-```
-previu-frontend/
-├── public/
-│   └── index.html
-├── src/
-│   ├── index.css              ← Full design system + mobile responsive
-│   ├── index.js
-│   ├── App.js                 ← All routes + PatientProvider + PatientRoute guard
-│   ├── context/
-│   │   ├── AuthContext.js     ← useAuth() — navigator JWT auth
-│   │   │                        {id, email, name, firstName, lastName, role}
-│   │   │                        401 interceptor in api.js → /nav-login
-│   │   └── PatientContext.js  ← Sprint 7 — usePatient() — patient session
-│   │                            reads previu_patient from localStorage
-│   │                            logout() clears previu_token + previu_patient → /login
-│   ├── services/
-│   │   ├── api.js             ← All Axios API calls (navigator portal)
-│   │   │                        navigatorAPI.update(id, data) ← ADD if missing
-│   │   │                        labTestAPI, patientAPI, appointmentAPI, doctorAPI, etc.
-│   │   ├── doctorApi.js       ← Sprint 8 — Doctor portal API calls
-│   │   │                        doctorPatientAPI.list(params) — GET /api/doctor/patients?doctorEmail=
-│   │   │                        doctorPatientAPI.getDetail(patientId, doctorEmail)
-│   │   │                        triageReportAPI.listByPatient(patientId) — read-only from triage_results
-│   │   │                        doctorActionItemAPI.listByPatient / create / update
-│   │   │                        doctorNoteAPI.listByPatient / create
-│   │   │                        ⚠ All calls use doctorEmail not doctorId — JWT subject is email
-│   │   ├── chatService.js     ← Patient chat SSE streaming
-│   │   │                        pruneCatalogFromHistory() — removes catalog once test selected
-│   │   │                        trimToolResult() — catalog trimmed to 20 items
-│   │   │                        ⚠ trimToolResult MUST include sku.type — Thyrocare requires
-│   │   │                          exact type from catalog in order items (Sprint 7.1 fix)
-│   │   │                        loop cap: 5 iterations, early break on all-error results
-│   │   └── toolRouter.js      ← Claude tool_use executor
-│   │                            book_appointment: UUID validation for doctorId
-│   │                            order_lab_test: buildSafeSlotRequest(), buildCompleteOrderRequest()
-│   │                            normaliseContactNumber(): top-level → +91-XXXXXXXXXX
-│   │                            normalisePatientContactNumber(): patient-level → plain 10-digit
-│   │                            normaliseType(): trusts valid catalog types (OFFER/SSKU/PSKU/OSKU)
-│   │                              only remaps known-bad aliases: Package/SKU → SSKU
-│   │                            stripFalseValues(): strips all false booleans recursively
-│   │                              REQUIRED_FALSE_FIELDS whitelist preserves:
-│   │                              isReportHardCopyRequired + isPdpcOrder
-│   │                            refOrderNo: PRV-{last8ofPatientId}-{last6ofTimestamp}
-│   │                              always-overwritten (Claude bypasses if(!o.attributes) guard)
-│   │                              max 19 chars — within Thyrocare 25-char limit
-│   │                            item fields whitelisted: id, type, name, origin only
-│   │                            documents default: {attributes:'{}', documentPath:'N/A', documentType:'N/A'}
-│   │                            pincode always coerced to String()
-│   ├── hooks/
-│   │   └── useChat.js         ← Chat state, streaming, tool deduplication
-│   ├── utils/
-│   │   ├── triageUtils.js
-│   │   └── whatsappUtils.js
-│   ├── components/
-│   │   ├── Layout.js          ← Navigator AppShell (Topbar + Sidebar)
-│   │   ├── PatientLayout.js   ← Sprint 7 — Patient AppShell
-│   │   │                        same CSS classes as Layout.js
-│   │   │                        PATIENT_NAV: Chat, Appointments, Book, Lab Tests,
-│   │   │                        Order Lab Test, Settings
-│   │   ├── labtriage/
-│   │   ├── healthrecords/
-│   │   └── features/
-│   │       └── chat/
-│   │           ├── ChatWidget.jsx   ← floating bubble — navy + gold ring
-│   │           ├── ChatWindow.jsx   ← navy header, cream canvas, gold send button
-│   │           ├── MessageBubble.jsx ← navy user bubbles, timestamps, avatar
-│   │           ├── ToolStatusCard.jsx ← gold pill
-│   │           └── QuickReplyChip.jsx ← gold chips
-│   └── pages/
-│       ├── LoginPage.js            ← navigator at /nav-login
-│       ├── PatientLoginPage.jsx    ← patient at /login (OTP + Password tabs)
-│       │                             redirects to /patient/chat on success
-│       ├── ChatPage.jsx            ← /patient/chat — PatientAppShell + ChatWindow
-│       │                             reads patient from localStorage directly (no context dep)
-│       ├── WelcomePage.js          ← /welcome — WhatsApp token entry, mounts ChatWidget
-│       ├── ProfilePage.js          ← UPDATED Sprint 7 — 3 tabs: Details, Edit Profile, Password
-│       │                             Edit Profile: PUT /api/navigators/{id}
-│       ├── PatientAppointmentsPage.jsx  ← /patient/appointments
-│       ├── PatientBookAppointmentPage.jsx ← /patient/appointments/book
-│       ├── PatientLabTestsPage.jsx      ← /patient/lab-tests
-│       │                                  uses api.get('/lab-test-orders?patientId=...')
-│       ├── PatientOrderLabTestPage.jsx  ← /patient/lab-tests/order
-│       │                                  3-step: choose test → slots → confirm
-│       ├── PatientSettingsPage.jsx      ← /patient/settings
-│       │                                  Edit Profile: PUT /api/patients/{id}
-│       │                                  Change Password: POST /api/patient-auth/change-password
-│       ├── DashboardPage.js
-│       ├── PatientListPage.js
-│       ├── PatientDetailPage.js
-│       ├── PatientFormPage.js
-│       ├── AppointmentsPage.js
-│       ├── BookAppointmentPage.js
-│       ├── AddressPage.js
-│       ├── DoctorsPage.js
-│       ├── UsersPage.js
-│       ├── LabTriagePage.js
-│       ├── LabTestListPage.js
-│       ├── LabTestFormPage.js
-│       ├── LabTestOrderDetailPage.js
-│       ├── SlotPicker.js
-│       ├── RegisterPage.js
-│       ├── PreCallBriefingPage.js
-│       ├── DoctorPatientsPage.jsx      ← Sprint 8 — /doctor/patients
-│       │                                  patient list with stat strip, search, table/card layout
-│       │                                  uses doctorEmail param (not doctorId — JWT subject is email)
-│       ├── DoctorPatientDetailPage.jsx ← Sprint 8 — /doctor/patients/:patientId
-│       │                                  tabbed: Overview, Triage reports, Action plan, Notes
-│       │                                  AI action plan (read-only, gold) + Doctor action plan (interactive, navy)
-│       │                                  stripMarkdown() + ExpandableText for Claude triage text
-│       ├── DoctorAppointmentsPage.jsx  ← Sprint 8 — /doctor/appointments
-│       │                                  Upcoming/Past/All filter tabs
-│       │                                  filtered by logged-in doctor only
-│       └── DoctorPortal.css            ← Sprint 8 — shared styles for all doctor portal pages
-├── vercel.json
-├── package.json
-└── .env.example
-```
-
----
-
-## 🔀 Routing
-
-| Route | Component | Access |
-|---|---|---|
-| `/doctor/patients` | `DoctorPatientsPage` | PrivateRoute (DOCTOR role) |
-| `/doctor/patients/:patientId` | `DoctorPatientDetailPage` | PrivateRoute (DOCTOR role) |
-| `/doctor/appointments` | `DoctorAppointmentsPage` | PrivateRoute (DOCTOR role) |
-| `/doctor/triage-reports` | `Placeholder` | PrivateRoute (DOCTOR role) |
-| `/login` | `PatientLoginPage` | Public — OTP or password |
-| `/nav-login` | `LoginPage` | Public — navigator email/password |
-| `/patient/chat` | `ChatPage` | PatientRoute |
-| `/patient/appointments` | `PatientAppointmentsPage` | PatientRoute |
-| `/patient/appointments/book` | `PatientBookAppointmentPage` | PatientRoute |
-| `/patient/lab-tests` | `PatientLabTestsPage` | PatientRoute |
-| `/patient/lab-tests/order` | `PatientOrderLabTestPage` | PatientRoute |
-| `/patient/settings` | `PatientSettingsPage` | PatientRoute |
-| `/chat` | `ChatPage` | PatientRoute (legacy alias) |
-| `/welcome` | `WelcomePage` | Public |
-| `/dashboard` and all `/` routes | various | PrivateRoute (navigator JWT) |
-
-`PrivateRoute` → `/nav-login` on missing navigator session.
-`PatientRoute` → `/login` on missing `previu_patient` in localStorage.
-
----
-
-## 🔑 localStorage Keys
-
-| Key | Contains | Set by | Read by |
-|---|---|---|---|
-| `previu_token` | JWT string | Navigator login, PatientLoginPage, WelcomePage | api.js interceptor, chatService.js, toolRouter.js |
-| `previu_user` | Navigator user object | AuthContext | AuthContext |
-| `previu_patient` | `{id, firstName, lastName, phone, email}` | PatientLoginPage, WelcomePage | ChatPage, PatientLayout, PatientContext, PatientSettingsPage |
+| Auth | JWT stored in `localStorage` as `previu_token` |
+| Navigator session | `previu_token` + `previu_user` |
+| Patient session | `previu_token` + `previu_patient` |
+| ML Model | Random Forest — 50 pure-JS decision trees, in-browser (`RFModel.js`) |
+| Payments | Razorpay Standard Checkout (`razorpay.js`) |
+| Deploy | Vercel — `npx vercel deploy build --prod` |
 
 ---
 
 ## 🎨 Design System
 
-**Brand Colors (navigator portal + patient portal):**
 ```css
+/* index.css — global tokens */
 --brand-dark:   #0d1e35   /* navy — header, sidebar, user bubbles */
 --brand-accent: #b8843a   /* gold — send button, active tabs, chips */
 --bg-canvas:    #f0ece4   /* cream — message canvas */
 --bg-surface:   #ffffff   /* cards */
+
+/* DoctorPortal.css — mirrors above */
+--dp-navy:     #0d1e35
+--dp-navy-mid: #162b4a
+--dp-gold:     #b8843a
 ```
 
-**Fonts:** DM Sans, Playfair Display, DM Mono  
-**Mobile breakpoint:** 768px
+**Mobile breakpoint:** 768px — all pages are mobile-first.
 
 ---
 
-## 🔌 API — src/services/api.js
+## 📁 File Structure
 
-Key APIs used by patient portal (all go through Axios interceptor with `previu_token`):
+```
+previu-frontend/
+├── public/index.html
+├── src/
+│   ├── index.css                    ← Full design system + mobile responsive
+│   ├── index.js
+│   ├── App.js                       ← All routes, PatientProvider, PatientRoute, PrivateRoute
+│   │
+│   ├── context/
+│   │   ├── AuthContext.js           ← useAuth() — navigator/doctor JWT session
+│   │   │                              shape: {id, email, name, firstName, lastName, role}
+│   │   │                              401 interceptor in api.js → redirects to /nav-login
+│   │   └── PatientContext.js        ← usePatient() — patient session
+│   │                                  reads previu_patient from localStorage
+│   │                                  logout() clears previu_token + previu_patient → /login
+│   │
+│   ├── services/
+│   │   ├── api.js                   ← All Axios calls (navigator + patient portal)
+│   │   │                              Base URL: REACT_APP_API_URL or Railway URL
+│   │   │                              Request interceptor: attaches Bearer token
+│   │   │                              Response interceptor: 401 → clears storage → /nav-login
+│   │   ├── doctorApi.js             ← Doctor portal API (Sprint 8)
+│   │   ├── chatService.js           ← Patient chat SSE streaming
+│   │   ├── toolRouter.js            ← Claude tool_use executor (Thyrocare + appointments)
+│   │   └── razorpay.js              ← Razorpay Standard Checkout helper
+│   │                                  openRazorpayCheckout() — key from REACT_APP_RAZORPAY_KEY_ID
+│   │
+│   ├── hooks/
+│   │   ├── useChat.js               ← Chat state, streaming, tool call deduplication
+│   │   └── useLabTestBooking.js     ← Navigator lab test booking flow (multi-step)
+│   │
+│   ├── utils/
+│   │   ├── triageUtils.js
+│   │   ├── whatsappUtils.js
+│   │   └── labTestUtils.js          ← Slot helpers, order builders, STATUS_COLORS,
+│   │                                  ageFromDob, generateTestCode, VIEW_ORDER_LOCK_MS
+│   │
+│   ├── components/
+│   │   ├── Layout.js                ← Navigator + Doctor AppShell (Topbar + role-based Sidebar)
+│   │   │                              NAV array: hideForDoctor + doctorOnly flags
+│   │   │                              DOCTOR sidebar: My Patients, Appointments, Settings
+│   │   │                              ⚠ /doctor/triage-reports has NO sidebar nav item yet
+│   │   ├── PatientLayout.js         ← Patient AppShell
+│   │   │                              PATIENT_NAV items:
+│   │   │                              Chat Assistant (/patient/chat)
+│   │   │                              My Appointments (/patient/appointments)
+│   │   │                              Book Appointment (/patient/appointments/book)
+│   │   │                              My Lab Tests (/patient/lab-tests)
+│   │   │                              Order Lab Test (/patient/lab-tests/order)
+│   │   │                              Settings (/patient/settings)
+│   │   ├── labtriage/
+│   │   │   ├── LabTriageEngine.js   ← Core triage logic + UI (reused in doctor portal TODO)
+│   │   │   ├── LabTriageTab.js      ← Thin wrapper for PatientDetailPage tab
+│   │   │   ├── RFModel.js           ← 50-tree Random Forest, pure JS, in-browser
+│   │   │   └── labtriage.css
+│   │   ├── healthrecords/
+│   │   │   ├── HealthRecordsTab.js
+│   │   │   ├── TriageReportModal.js
+│   │   │   └── useAutoTriage.js
+│   │   └── features/
+│   │       ├── chat/
+│   │       │   ├── ChatWidget.jsx      ← Floating bubble (navy + gold ring)
+│   │       │   ├── ChatWindow.jsx      ← Navy header, cream canvas, gold send button
+│   │       │   ├── MessageBubble.jsx   ← Navy user bubbles, timestamps, avatar
+│   │       │   ├── ToolStatusCard.jsx  ← Gold pill — shows tool execution status
+│   │       │   └── QuickReplyChip.jsx  ← Gold chips for quick replies
+│   │       └── labtest/               ← Navigator lab test booking stepper components
+│   │           ├── BookingStepper.jsx
+│   │           ├── PatientSearchStep.jsx
+│   │           ├── PlanCatalogStep.jsx
+│   │           ├── AddressSlotStep.jsx
+│   │           ├── OrderSummary.jsx
+│   │           └── ReviewPayStep.jsx
+│   │
+│   └── pages/
+│       │
+│       ├── ── Auth ──────────────────────────────────────────────────────────
+│       ├── LoginPage.js                  ← /nav-login (navigator email + password)
+│       ├── RegisterPage.js               ← /register
+│       │
+│       ├── ── Navigator / Admin ─────────────────────────────────────────────
+│       ├── DashboardPage.js              ← /dashboard
+│       ├── PatientListPage.js            ← /patients
+│       ├── PatientDetailPage.js          ← /patients/:id (6 tabs incl. Lab Triage)
+│       ├── PatientFormPage.js            ← /patients/new + /patients/:id/edit
+│       ├── AppointmentsPage.js           ← /appointments
+│       ├── BookAppointmentPage.js        ← /appointments/new
+│       ├── AddressPage.js                ← /patients/:id/addresses
+│       ├── DoctorsPage.js                ← /doctors
+│       ├── UsersPage.js                  ← /users (ADMIN only)
+│       ├── ProfilePage.js                ← /settings + /profile
+│       │                                   3 tabs: Details | Edit Profile | Password
+│       │                                   Edit Profile: PUT /api/navigators/{id}
+│       ├── LabTriagePage.js              ← /lab-triage
+│       ├── LabTestListPage.js            ← /lab-tests
+│       ├── LabTestFormPage.js            ← /lab-tests/new
+│       ├── LabTestFormPage.css
+│       ├── LabTestOrderDetailPage.js     ← /lab-tests/orders/:orderId (navigator view)
+│       ├── LabTestOrderDetailPage.css
+│       ├── PreCallBriefingPage.js        ← /patients/:id/pre-call-briefing
+│       ├── SlotPicker.js                 ← /book (public)
+│       ├── WelcomePage.js                ← /welcome (WhatsApp entry, mounts ChatWidget)
+│       │
+│       ├── ── Doctor Portal ─────────────────────────────────────────────────
+│       ├── DoctorPatientsPage.jsx        ← /doctor/patients
+│       │                                   Stat strip + debounced search + table/cards
+│       ├── DoctorPatientDetailPage.jsx   ← /doctor/patients/:patientId
+│       │                                   Tabs: Overview | Key Findings | Disease Risk |
+│       │                                         AI Action Plan | Lifestyle | Prescription | Notes
+│       │                                   stripMarkdown() — strips **bold** from Claude text
+│       │                                   ExpandableText — 220 char preview + Read more
+│       ├── DoctorAppointmentsPage.jsx    ← /doctor/appointments
+│       │                                   Filter tabs: upcoming | past | all
+│       ├── DoctorPortal.css              ← Mobile-first, 768px breakpoint, navy+gold
+│       │
+│       ├── ── Patient Portal ────────────────────────────────────────────────
+│       ├── PatientLoginPage.jsx          ← /login (OTP + Password tabs)
+│       │                                   On success → /patient/chat
+│       ├── ChatPage.jsx                  ← /patient/chat and /chat (alias)
+│       │                                   Reads patient from localStorage directly
+│       ├── PatientAppointmentsPage.jsx   ← /patient/appointments
+│       ├── PatientBookAppointmentPage.jsx← /patient/appointments/book
+│       ├── PatientLabTestsPage.jsx       ← /patient/lab-tests
+│       ├── PatientLabTestOrderDetailPage.jsx ← /patient/lab-tests/:orderId
+│       │                                   GET /api/lab-test-orders/{id}
+│       ├── PatientOrderLabTestPage.jsx   ← /patient/lab-tests/order (3-step flow)
+│       └── PatientSettingsPage.jsx       ← /patient/settings
+│                                           Edit Profile: PUT /api/patients/{id}
+│                                           Change Password: POST /api/patient-auth/change-password
+```
+
+---
+
+## 🗺 Route Map
+
+| Path | Component | Guard | Role |
+|---|---|---|---|
+| `/nav-login` | LoginPage | — | Public |
+| `/login` | PatientLoginPage | — | Public |
+| `/welcome` | WelcomePage | — | Public |
+| `/book` | SlotPicker | — | Public |
+| `/register` | RegisterPage | — | Public |
+| `/` | Redirect → /dashboard or /doctor/patients | PrivateRoute | Any |
+| `/dashboard` | DashboardPage | PrivateRoute | NAVIGATOR/ADMIN |
+| `/patients` | PatientListPage | PrivateRoute | Any |
+| `/patients/:id` | PatientDetailPage | PrivateRoute | Any |
+| `/lab-triage` | LabTriagePage | PrivateRoute | Any |
+| `/lab-tests` | LabTestListPage | PrivateRoute | Any |
+| `/lab-tests/orders/:id` | LabTestOrderDetailPage | PrivateRoute | Any |
+| `/settings` | ProfilePage | PrivateRoute | Any |
+| `/users` | UsersPage | PrivateRoute | ADMIN |
+| `/doctor/patients` | DoctorPatientsPage | PrivateRoute | DOCTOR |
+| `/doctor/patients/:id` | DoctorPatientDetailPage | PrivateRoute | DOCTOR |
+| `/doctor/appointments` | DoctorAppointmentsPage | PrivateRoute | DOCTOR |
+| `/doctor/triage-reports` | Placeholder 🚧 | PrivateRoute | DOCTOR |
+| `/patient/chat` | ChatPage | PatientRoute | PATIENT |
+| `/chat` | ChatPage | PatientRoute | PATIENT |
+| `/patient/appointments` | PatientAppointmentsPage | PatientRoute | PATIENT |
+| `/patient/appointments/book` | PatientBookAppointmentPage | PatientRoute | PATIENT |
+| `/patient/lab-tests` | PatientLabTestsPage | PatientRoute | PATIENT |
+| `/patient/lab-tests/:orderId` | PatientLabTestOrderDetailPage | PatientRoute | PATIENT |
+| `/patient/lab-tests/order` | PatientOrderLabTestPage | PatientRoute | PATIENT |
+| `/patient/settings` | PatientSettingsPage | PatientRoute | PATIENT |
+
+**Route guards:**
+- `PrivateRoute` — checks `useAuth().user`; redirects to `/nav-login` if null
+- `PatientRoute` — checks `localStorage.previu_patient`; redirects to `/login` if null
+- DOCTOR role: root `/` and `/dashboard` redirect to `/doctor/patients`
+
+---
+
+## 🔌 API Reference — src/services/api.js
+
+All calls go through Axios instance with `previu_token` Bearer header and 401 auto-logout.
 
 ```js
-// Appointments
+// ── Patients ─────────────────────────────────────────────────────────────────
+patientAPI.list(params)                    // GET /api/patients (or /patients/search)
+patientAPI.get(id)                         // GET /api/patients/{id}
+patientAPI.create(data)                    // POST /api/patients
+patientAPI.update(id, data)               // PUT /api/patients/{id}
+patientAPI.delete(id)                      // DELETE /api/patients/{id}
+patientAPI.stats()                         // GET /api/patients/stats/total-active
+
+// ── Addresses ────────────────────────────────────────────────────────────────
+addressAPI.listByPatient(patientId)
+addressAPI.create(patientId, data)
+addressAPI.update(patientId, addressId, data)
+addressAPI.delete(patientId, addressId)
+
+// ── Appointments ─────────────────────────────────────────────────────────────
 appointmentAPI.listByPatient(patientId)
-appointmentAPI.availableSlots(doctorId, date)
+appointmentAPI.listUpcomingByPatient(patientId)
+appointmentAPI.list(params)
 appointmentAPI.create(data)
+appointmentAPI.updateStatus(id, status)
+appointmentAPI.cancel(id)
+appointmentAPI.availableSlots(doctorId, date)
 
-// Doctors
-doctorAPI.list()
+// ── Doctors ──────────────────────────────────────────────────────────────────
+doctorAPI.list(params)
+doctorAPI.get(id)
+doctorAPI.create(data)
+doctorAPI.update(id, data)
+doctorAPI.delete(id)
 
-// Lab tests
-labTestAPI.catalogList(params)
-labTestAPI.slotsSearch(payload)
-labTestAPI.createOrder(payload)
+// ── Health Records ────────────────────────────────────────────────────────────
+healthRecordAPI.list(patientId, page, size)
+healthRecordAPI.get(patientId, recordId)
+healthRecordAPI.getDownloadUrl(patientId, recordId)
+healthRecordAPI.upload(patientId, file, { recordType, drawDate, labName, notes, extractedText })
+healthRecordAPI.saveExtractedText(patientId, recordId, extractedText)
+healthRecordAPI.update(patientId, recordId, data)
+healthRecordAPI.saveTriage(patientId, recordId, triageData)
+healthRecordAPI.delete(patientId, recordId)
+healthRecordAPI.getTriageResult(patientId, recordId)
+healthRecordAPI.getTriageHistory(patientId)
+healthRecordAPI.updateActionPlanChecks(patientId, recordId, json)
 
-// Lab test orders (patient views their own)
-api.get(`/lab-test-orders?patientId=${id}&page=0&size=20`)
+// ── Lab Tests (Thyrocare proxy) ───────────────────────────────────────────────
+labTestAPI.catalogList(params)             // GET /api/labtest/catalog/list
+labTestAPI.slotsSearch(payload)            // POST /api/labtest/slots/search
+labTestAPI.createOrder(payload)            // POST /api/labtest/orders
+labTestAPI.getOrder(orderId, params)       // GET /api/labtest/orders/{orderId}
 
-// Patient profile update
-api.put(`/patients/${id}`, data)
+// ── Lab Test Orders (persisted) ───────────────────────────────────────────────
+labTestOrderAPI.list(params)               // GET /api/lab-test-orders
+labTestOrderAPI.get(id)                    // GET /api/lab-test-orders/{id}
+labTestOrderAPI.create(data)               // POST /api/lab-test-orders
+labTestOrderAPI.update(id, data)           // PUT /api/lab-test-orders/{id}
+labTestOrderAPI.refundRequest(data)        // POST /api/lab-test-orders/refund-request
 
-// Navigator profile update — ADD IF MISSING
-navigatorAPI.update(id, data)  // PUT /api/navigators/{id}
+// ── Navigators ────────────────────────────────────────────────────────────────
+navigatorAPI.list()
+navigatorAPI.get(id)
+navigatorAPI.create(data)
+navigatorAPI.update(id, data)              // PUT /api/navigators/{id} ✅ PRESENT
+navigatorAPI.toggleActive(id)
+navigatorAPI.changePassword(id, data)
 
-// Doctor portal (Sprint 8) — all in doctorApi.js
+// ── Pre-Call Briefing ─────────────────────────────────────────────────────────
+preCallBriefingAPI.get(patientId)
+
+// ── Payments ──────────────────────────────────────────────────────────────────
+paymentAPI.sendPaymentLink(data)
+
+// ── WATI WhatsApp ─────────────────────────────────────────────────────────────
+watiAPI.sendActionPlan(toPhone, patientName, messageText)
+watiAPI.sendTemplate(toPhone, templateName, broadcastName, parameters)
+
+// ── Stats ─────────────────────────────────────────────────────────────────────
+statsAPI.dashboard()
+statsAPI.appointments(date)
+statsAPI.patients()
+```
+
+---
+
+## 🔌 Doctor API — src/services/doctorApi.js
+
+```js
+// All calls pass doctorEmail (from useAuth().user.email) — NOT doctorId
 doctorPatientAPI.list({ doctorEmail, page, size, search })
 doctorPatientAPI.getDetail(patientId, doctorEmail)
 triageReportAPI.listByPatient(patientId)
 doctorActionItemAPI.listByPatient(patientId)
 doctorActionItemAPI.create({ patientId, doctorEmail, description, priority })
-doctorActionItemAPI.update(id, { completed })
+doctorActionItemAPI.update(id, { completed })          // PUT /api/doctor/action-items/{id}
 doctorNoteAPI.listByPatient(patientId)
 doctorNoteAPI.create({ patientId, doctorEmail, content })
-// GET /api/doctor/appointments?doctorEmail=&filter=upcoming|past|all  (via api.get)
+
+// DoctorAppointmentsPage uses api.get directly:
+api.get('/doctor/appointments', { params: { doctorEmail, filter } })
+// filter = 'upcoming' | 'past' | 'all'
 ```
+
+⚠ **Known stale comment in doctorApi.js:** `doctorPatientAPI.list` JSDoc says `doctorId` but actual param passed is `doctorEmail`.
 
 ---
 
 ## 💬 Patient Chat Architecture
 
 ```
-PatientLoginPage / WelcomePage → previu_token + previu_patient → localStorage
-ChatWidget (WelcomePage floating bubble) or ChatPage (/patient/chat)
-  → useChat → chatService.js
-  → POST /api/chat/message (SSE)
-  → tool_use → toolRouter.js → Previu APIs
-  → result → next /api/chat/message (max 5 iterations)
+PatientLoginPage / WelcomePage
+  → previu_token + previu_patient → localStorage
+  ↓
+ChatWidget (WelcomePage floating) or ChatPage (/patient/chat or /chat)
+  → useChat.js (state, streaming, tool deduplication)
+  → chatService.js
+  → POST /api/chat/message  (SSE — text/event-stream)
+  → on tool_use → toolRouter.js → Previu APIs
+  → tool_result → next POST /api/chat/message
+  → max 5 iterations, early break if all results are errors
 ```
 
 **Token optimisation:**
-- `pruneCatalogFromHistory()` — replaces catalog tool_result with summary once test selected
-- `trimToolResult()` — catalog trimmed to 20 items + essential fields only (~300 tokens vs 8k+)
-- History trimmed to last 10 messages in `ChatService.java`
+- `pruneCatalogFromHistory()` — replaces catalog tool_result with a summary once a test is selected
+- `trimToolResult()` — catalog trimmed to 20 items, essential fields only, **sku.type always included**
+- Backend `ChatService.java` trims conversation history to last 10 messages
 
 ---
 
-## ✅ Completed Features
+## ⚙️ toolRouter.js — Key Rules
 
-### Sprint 1–6 (unchanged — see history)
+| Rule | Detail |
+|---|---|
+| `normaliseContactNumber()` | Top-level contact → `+91-XXXXXXXXXX` |
+| `normalisePatientContactNumber()` | Patient-level contact → plain 10-digit (no prefix) |
+| `normaliseType()` | Trusts valid catalog types (OFFER/SSKU/PSKU/OSKU); remaps Package/SKU → SSKU only |
+| `stripFalseValues()` | Recursively strips all `false` booleans (Thyrocare rejects any `false`) |
+| `REQUIRED_FALSE_FIELDS` | Whitelist preserving `isReportHardCopyRequired` + `isPdpcOrder` through strip |
+| `refOrderNo` | Always overwritten: `PRV-{last8PatientId}-{last6Timestamp}` = max 19 chars |
+| Item fields | Whitelisted to `id, type, name, origin` only — no catalog boolean spread |
+| Documents default | `{ attributes: '{}', documentPath: 'N/A', documentType: 'N/A' }` |
+| `pincode` | Always coerced to `String()` |
+| UUID validation | `doctorId` for `book_appointment` validated as UUID before sending |
 
-### Sprint 7 — Patient Portal + Bug Fixes (May 2026)
-- [x] PatientContext + usePatient() hook
-- [x] PatientLayout — PatientAppShell matching navigator portal exactly
-- [x] PatientRoute guard in App.js + PatientProvider wrapping
-- [x] PatientAppointmentsPage (/patient/appointments)
-- [x] PatientBookAppointmentPage (/patient/appointments/book)
-- [x] PatientLabTestsPage (/patient/lab-tests) — uses api.get not raw fetch
-- [x] PatientOrderLabTestPage (/patient/lab-tests/order) — 3-step flow
-- [x] PatientSettingsPage (/patient/settings) — edit profile + change password
-- [x] PatientLoginPage redirect fixed /chat → /patient/chat
-- [x] ChatPage reads patient from localStorage directly (no context dependency)
-- [x] ProfilePage: Edit Profile tab added (navigator name + phone update)
-- [x] Chat UI: navy+gold design tokens matching navigator portal
-- [x] toolRouter: buildCompleteOrderRequest() with all Thyrocare fields
-- [x] toolRouter: normaliseType() module-scoped, UUID doctorId validation
-- [x] chatService: pruneCatalogFromHistory() + trimToolResult()
-- [x] chatService: loop cap 5, early break on errors
-- [x] Fix: OTP login normalisePhone() in all PatientAuthService methods
-- [x] Fix: password login normalisePhone() in loginWithPassword() + setPassword()
-- [x] Fix: buildAuthResponse() uses storedPhone (DB value) as JWT subject
-- [x] Fix: createPatient() normaliseForDuplicateCheck() before phone duplicate check
-- [x] Fix: SocialAuthService uses sendTemplate("patient_otp_auth") not send()
-- [x] Fix: OtpTokenRepository main branch restored (findByPhone + deleteByPhone)
+---
+
+## ✅ Completed Sprints
+
+### Sprint 7 — Patient Portal (May 2026)
+- [x] PatientContext + PatientLayout + PatientRoute guard
+- [x] PatientAppointmentsPage, PatientBookAppointmentPage
+- [x] PatientLabTestsPage, PatientOrderLabTestPage (3-step)
+- [x] PatientLabTestOrderDetailPage (/patient/lab-tests/:orderId)
+- [x] PatientSettingsPage (edit profile + change password)
+- [x] ChatPage at /patient/chat and /chat alias
+- [x] ProfilePage: Edit Profile tab (navigator name + phone)
+- [x] Chat UI: navy+gold design tokens
 
 ### Sprint 7.1 — Thyrocare Lab Order Fixes (26 May 2026)
-- [x] Fix: `toolRouter.js` — `input` → `toolInput` in `buildCompleteOrderRequest` (ReferenceError silently crashed tool loop)
-- [x] Fix: `toolRouter.js` — `normaliseContactNumber()` for top-level `+91-XXXXXXXXXX` format
-- [x] Fix: `toolRouter.js` — `normalisePatientContactNumber()` added — patient-level plain 10-digit (no +91- prefix)
-- [x] Fix: `toolRouter.js` — `refOrderNo` truncated to `PRV-{8}-{6}` = 19 chars (Thyrocare max 25)
-- [x] Fix: `toolRouter.js` — `refOrderNo` always-overwritten unconditionally (Claude bypassed `if(!o.attributes)` guard)
-- [x] Fix: `toolRouter.js` — item fields whitelisted to `id, type, name, origin` only (catalog booleans leaked in via `...item` spread)
-- [x] Fix: `toolRouter.js` — `stripFalseValues()` recursive cleaner — Thyrocare rejects any `false` in payload
-- [x] Fix: `toolRouter.js` — `REQUIRED_FALSE_FIELDS` whitelist preserves `isReportHardCopyRequired` + `isPdpcOrder` through strip
-- [x] Fix: `toolRouter.js` — `normaliseType()` now trusts valid catalog types; only remaps `Package/SKU → SSKU`; warns on unknown
-- [x] Fix: `toolRouter.js` — `pincode` always coerced to `String()`
-- [x] Fix: `toolRouter.js` — documents default `documentPath/documentType` changed from `''` to `'N/A'`
-- [x] Fix: `chatService.js` — `trimToolResult()` now includes `sku.type` field (was stripped; Claude defaulted to SSKU)
+- [x] All toolRouter.js normalisers and safeguards (see toolRouter Key Rules above)
+- [x] chatService.js trimToolResult() includes sku.type
 
 ### Sprint 8 — Doctor Portal (28 May 2026)
-- [x] DoctorPatientsPage — patient list, stat strip, debounced search, table (desktop) / cards (mobile)
-- [x] DoctorPatientDetailPage — tabbed detail: Overview, Triage reports, Action plan, Notes
-- [x] Action plan: AI action plan (read-only, gold left border) + Doctor action plan (interactive, navy left border)
-- [x] stripMarkdown() helper — strips **bold** from Claude-generated triage text
-- [x] ExpandableText component — truncates triage text at 220 chars with Read more toggle
-- [x] DoctorAppointmentsPage — /doctor/appointments with Upcoming/Past/All filter tabs
-- [x] doctorApi.js — full API service layer for doctor portal
-- [x] Layout.js — role-based sidebar: DOCTOR sees My Patients, Appointments, Triage Reports, Settings only
-- [x] Layout.js — hideForDoctor flag hides navigator-only items (Dashboard, Patients, Lab Tests, Health Records, Doctors)
-- [x] App.js — /doctor/patients, /doctor/patients/:patientId, /doctor/appointments, /doctor/triage-reports routes
-- [x] DoctorPortal.css — mobile-first stylesheet, 768px desktop breakpoint, Previu navy+gold tokens
-- [x] Fix: doctorEmail used throughout (not doctorId) — navigator JWT subject is email not UUID
-- [x] Fix: AppShell wrapper added to all doctor portal pages for consistent nav/sidebar
+- [x] DoctorPatientsPage — stat strip, debounced search, responsive table/cards
+- [x] DoctorPatientDetailPage — 7 tabs, stripMarkdown(), ExpandableText
+- [x] DoctorAppointmentsPage — Upcoming/Past/All filter
+- [x] doctorApi.js — full service layer
+- [x] Layout.js role-based sidebar (hideForDoctor / doctorOnly)
+- [x] DoctorPortal.css — mobile-first, navy+gold
+- [x] App.js doctor portal routes + DOCTOR root redirect
 
 ---
 
-## 🔧 Remaining TODO
+## 🔧 Remaining TODO (Frontend)
 
-- [ ] **OPEN:** Verify `AAROGYAM11` is valid Thyrocare order item ID — call `GET /api/labtest/catalog/list` and check raw `id` + `type` per SKU. Thyrocare OFFER-type IDs look like `PROJ1019763`, not `AAROGYAM11`
-- [ ] navigatorAPI.update(id, data) — add to api.js + SecurityConfig HEALTH_NAVIGATOR role
-- [ ] WATI: create + approve `patient_credentials` template (3 params: name, phone, password)
+- [ ] `/doctor/triage-reports` — placeholder in App.js; backend endpoint exists; **sidebar nav item not added to Layout.js yet**
+- [ ] Doctor portal: mobile bottom tab bar for DOCTOR role (DoctorLayout component)
+- [ ] Doctor portal: Full triage tabs in DoctorPatientDetailPage — add `claudeRawResponse` to TriageReportDto (backend), then render via existing `LabTriageEngine.js`
+- [ ] Doctor portal: AI-accept action plan items → `source=AI_ACCEPTED` flow
+- [ ] Fix stale comment in `doctorApi.js` — `doctorPatientAPI.list` says `doctorId` but passes `doctorEmail`
+- [ ] Frontend: stale-data warning when `source="previu"` on lab order detail page
+- [ ] Export patients CSV — button exists in PatientListPage, not wired
 - [ ] Add "Forgot password" patient flow (OTP-based reset)
-- [ ] Draw dates in Trajectory PDF section
-- [ ] Export patients CSV — button exists, not wired
-- [ ] Radiology triage — Claude Vision
-- [ ] Sprint 9 — Wearable Integration (Terra Phase 1)
-- [ ] Frontend: display source="previu" stale-data warning on lab order detail page
-- [ ] Doctor portal: primaryCondition field returns null — add to patients table or derive from triage results
-- [ ] Doctor portal: Triage Reports page (/doctor/triage-reports) — currently a placeholder
-- [ ] Doctor portal: Priority 2 — mobile bottom tab bar for DOCTOR role (DoctorLayout component)
-- [ ] Doctor portal: Full triage tabs (Disease Risk, All Markers, Trajectory, Convergence) in patient detail — requires adding `claudeRawResponse` to `TriageReportDto` and reusing existing `LabTriageEngine.js`. Currently showing Overview, Key Findings, Action Plan, Lifestyle only. `claudeRawResponse` already exists on `TriageResult.java` — just needs passing through the DTO and rendering via `LabTriageEngine.js`.
+- [ ] Sprint 9 — Wearable Integration (Terra Phase 1) — patient "Connect your wearable" UI
+
+---
+
+## 🌿 Environment Variables
+
+```bash
+REACT_APP_API_URL=https://previuagenticplatform-production.up.railway.app/api
+REACT_APP_GOOGLE_CLIENT_ID=<google-oauth-client-id>
+REACT_APP_RAZORPAY_KEY_ID=<rzp_test_... or rzp_live_...>
+```
