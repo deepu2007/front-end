@@ -106,6 +106,282 @@ function fmtDateTime(iso) {
   });
 }
 
+// ── Disease Risk helpers ──────────────────────────────────────────────────────
+
+const STATUS_DOT  = { normal: '🟢', elevated: '🟡', critical: '🔴', low: '🔵' };
+const RISK_EMOJI  = { low: '🟢', moderate: '🟡', high: '🔴' };
+const RISK_COLOR  = { low: '#1a6b3a', moderate: '#92600a', high: '#b22020' };
+const RISK_BG     = { low: '#e8f7ef', moderate: '#fef8ec', high: '#fef0f0' };
+const RISK_BORDER = { low: '#a8dfc0', moderate: '#f0d090', high: '#f0b0b0' };
+
+/**
+ * Parses claudeRawResponse — a JSON string stored by TriageService.
+ * Expected shape: { risk_level, risk_score, markers[], key_findings,
+ *                   recommendation, missing_markers[] }
+ * Returns null on parse failure so the caller can show a graceful fallback.
+ */
+function parseClaudeRaw(raw) {
+  if (!raw) return null;
+  try {
+    const clean = raw.replace(/```json|```/g, '').trim();
+    return JSON.parse(clean);
+  } catch {
+    return null;
+  }
+}
+
+function DiseaseRiskBadge({ level }) {
+  if (!level) return null;
+  return (
+    <span style={{
+      display: 'inline-flex', alignItems: 'center', gap: 6,
+      padding: '4px 12px', borderRadius: 100,
+      fontSize: 12, fontWeight: 700,
+      letterSpacing: 0.5, textTransform: 'uppercase',
+      background: RISK_BG[level] || '#f0ece4',
+      color: RISK_COLOR[level] || '#3d3830',
+      border: `1px solid ${RISK_BORDER[level] || '#ddd5c8'}`,
+    }}>
+      {RISK_EMOJI[level] || '⚪'} {level.toUpperCase()} RISK
+    </span>
+  );
+}
+
+function DiseaseScoreBar({ score, level }) {
+  const barColor = level === 'high'
+    ? 'linear-gradient(90deg,#d03030,#e86060)'
+    : level === 'moderate'
+    ? 'linear-gradient(90deg,#e6a020,#f0c050)'
+    : 'linear-gradient(90deg,#1a8040,#40b060)';
+  return (
+    <div style={{ margin: '8px 0 4px' }}>
+      <div style={{ height: 7, background: '#f0ece4', borderRadius: 100, overflow: 'hidden' }}>
+        <div style={{
+          height: '100%', borderRadius: 100,
+          width: `${score ?? 0}%`,
+          background: barColor,
+          transition: 'width 0.6s ease',
+        }} />
+      </div>
+    </div>
+  );
+}
+
+function DiseaseMarkersTable({ markers }) {
+  if (!markers?.length) return null;
+  return (
+    <div style={{ overflowX: 'auto', marginBottom: 16 }}>
+      <table className="lt-markers-table">
+        <thead>
+          <tr>
+            <th>Marker</th>
+            <th>Value</th>
+            <th>Reference</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          {markers.map((m, i) => (
+            <tr key={i}>
+              <td><strong>{m.name}</strong></td>
+              <td>
+                <span className="lt-marker-val">
+                  {typeof m.value === 'number' ? m.value.toFixed(2) : (m.value ?? '—')}
+                </span>
+              </td>
+              <td><span className="lt-marker-ref">{m.ref ?? m.reference ?? '—'}</span></td>
+              <td>
+                <span className={`lt-status ${m.status === 'low' ? 'low' : m.status}`}>
+                  {STATUS_DOT[m.status] ?? '⚪'} {(m.status ?? '—').toUpperCase()}
+                </span>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+/**
+ * FIX 2 — Disease Risk tab content.
+ *
+ * Parses the stored claudeRawResponse JSON from the triage report DTO and
+ * renders it with the same visual style as LabTriageEngine's Claude AI card.
+ * No API call — purely a read-only display of data already in the DTO.
+ *
+ * Also renders the RF summary from the scalar fields (rfRiskScore, rfRiskLevel
+ * derived from consensusRiskLevel) that are already in the TriageReportDto,
+ * since rfResult as a full object is not stored.
+ */
+function DiseaseRiskView({ report }) {
+  const parsed = parseClaudeRaw(report.claudeRawResponse);
+
+  if (!parsed) {
+    return (
+      <p className="dp-empty-sec">
+        Disease risk detail is not available for this report. Re-run triage to generate it.
+      </p>
+    );
+  }
+
+  const claudeLevel = parsed.risk_level?.toLowerCase();
+  const rfLevel     = report.consensusRiskLevel?.toLowerCase();
+  const agree       = claudeLevel === rfLevel;
+
+  return (
+    <div>
+      {/* Report meta */}
+      <div className="dp-triage-report-meta">
+        Disease Risk Analysis · {fmtDate(report.createdAt)}
+      </div>
+
+      {/* Agreement banner */}
+      <div style={{
+        padding: '10px 16px', borderRadius: 8, marginBottom: 20,
+        display: 'flex', alignItems: 'center', gap: 10,
+        background: agree ? '#e8f7ef' : '#fff8ec',
+        border: `1px solid ${agree ? '#a8dfc0' : '#f0d090'}`,
+        fontSize: 13,
+      }}>
+        <span style={{ fontSize: 18 }}>{agree ? '✅' : '⚠️'}</span>
+        <div>
+          <strong style={{ color: agree ? '#1a6b3a' : '#92600a' }}>
+            {agree ? 'Models agree' : 'Models differ'}
+          </strong>
+          <span style={{ color: '#7a6e62', marginLeft: 6 }}>
+            {agree
+              ? `Both Claude AI and Random Forest predict ${claudeLevel?.toUpperCase()} risk.`
+              : `Claude AI predicts ${claudeLevel?.toUpperCase()} risk; consensus is ${rfLevel?.toUpperCase()}. Consider running additional markers.`}
+          </span>
+        </div>
+      </div>
+
+      {/* Model cards — side by side */}
+      <div style={{ display: 'flex', gap: 16, marginBottom: 20, flexWrap: 'wrap' }}>
+
+        {/* Claude AI card */}
+        <div style={{
+          flex: '1 1 300px', border: '1px solid #ddd5c8', borderRadius: 12,
+          padding: '16px 18px', background: 'var(--bg-surface, #fff)',
+          borderTop: '3px solid var(--brand-dark, #0d1e35)',
+        }}>
+          <div style={{ marginBottom: 14 }}>
+            <div style={{ fontSize: 10, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '1px', color: '#7a6e62', marginBottom: 2 }}>
+              Large Language Model · Anthropic
+            </div>
+            <div style={{ fontFamily: "'Playfair Display', serif", fontSize: 17, color: 'var(--brand-dark, #0d1e35)' }}>
+              Claude AI
+            </div>
+            <div style={{ marginTop: 6 }}>
+              <DiseaseRiskBadge level={claudeLevel} />
+            </div>
+          </div>
+
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 12 }}>
+            <div>
+              <div style={{ fontFamily: "'Playfair Display', serif", fontSize: 32, color: 'var(--brand-dark, #0d1e35)', lineHeight: 1 }}>
+                {parsed.risk_score ?? report.claudeRiskScore ?? '—'}
+              </div>
+              <div style={{ fontSize: 11, color: '#7a6e62' }}>Risk Score / 100</div>
+            </div>
+            <div style={{ flex: 1 }}>
+              <DiseaseScoreBar score={parsed.risk_score ?? report.claudeRiskScore} level={claudeLevel} />
+              <div style={{ fontSize: 11, color: '#7a6e62', marginTop: 2 }}>
+                Accuracy ~82% · AUC 0.85
+              </div>
+            </div>
+          </div>
+
+          <DiseaseMarkersTable markers={parsed.markers?.map(m => ({ ...m, ref: m.reference }))} />
+
+          {parsed.key_findings && (
+            <div className="lt-findings" style={{ marginBottom: 10 }}>
+              <div className="lt-findings-title">Key Findings</div>
+              <div className="lt-findings-text">{parsed.key_findings}</div>
+            </div>
+          )}
+
+          {parsed.recommendation && (
+            <div className="lt-recommendation">
+              <div className="lt-recommendation-title">Recommendation</div>
+              <div className="lt-recommendation-text">{parsed.recommendation}</div>
+            </div>
+          )}
+
+          {parsed.missing_markers?.length > 0 && (
+            <div className="lt-missing" style={{ marginTop: 10 }}>
+              <span>⚠</span>
+              <span><strong>Missing:</strong> {parsed.missing_markers.join(', ')}</span>
+            </div>
+          )}
+        </div>
+
+        {/* Random Forest summary card — scalar fields only (full rfResult not stored) */}
+        <div style={{
+          flex: '1 1 300px', border: '1px solid #ddd5c8', borderRadius: 12,
+          padding: '16px 18px', background: 'var(--bg-surface, #fff)',
+          borderTop: '3px solid var(--brand-accent, #b8843a)',
+        }}>
+          <div style={{ marginBottom: 14 }}>
+            <div style={{ fontSize: 10, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '1px', color: '#7a6e62', marginBottom: 2 }}>
+              Ensemble ML · Cleveland Dataset
+            </div>
+            <div style={{ fontFamily: "'Playfair Display', serif", fontSize: 17, color: 'var(--brand-dark, #0d1e35)' }}>
+              Random Forest
+            </div>
+            <div style={{ marginTop: 6 }}>
+              <DiseaseRiskBadge level={rfLevel} />
+            </div>
+          </div>
+
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 16 }}>
+            <div>
+              <div style={{ fontFamily: "'Playfair Display', serif", fontSize: 32, color: 'var(--brand-dark, #0d1e35)', lineHeight: 1 }}>
+                {report.rfRiskScore ?? '—'}
+              </div>
+              <div style={{ fontSize: 11, color: '#7a6e62' }}>Risk Score / 100</div>
+            </div>
+            <div style={{ flex: 1 }}>
+              <DiseaseScoreBar score={report.rfRiskScore} level={rfLevel} />
+              <div style={{ fontSize: 11, color: '#7a6e62', marginTop: 2 }}>
+                Accuracy ~87% · AUC 0.91
+              </div>
+            </div>
+          </div>
+
+          <div style={{
+            padding: '10px 14px',
+            background: '#fdf6ec',
+            borderLeft: '3px solid var(--brand-accent, #b8843a)',
+            borderRadius: '0 8px 8px 0',
+          }}>
+            <div style={{ fontSize: 10, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '1px', color: 'var(--brand-accent, #b8843a)', marginBottom: 3 }}>
+              Consensus
+            </div>
+            <div style={{ fontSize: 13, color: 'var(--brand-dark, #0d1e35)', lineHeight: 1.55 }}>
+              {report.consensusRiskScore != null
+                ? `Consensus risk score: ${report.consensusRiskScore} / 100 · ${report.consensusRiskLevel}`
+                : 'Consensus score not available.'}
+            </div>
+          </div>
+
+          <div style={{ marginTop: 12, fontSize: 12, color: '#7a6e62', fontStyle: 'italic' }}>
+            Full RF feature breakdown is available when running a new triage from the navigator portal.
+          </div>
+        </div>
+
+      </div>
+
+      {/* Disclaimer */}
+      <div className="lt-disclaimer">
+        <strong>⚠ Disclaimer:</strong> Both models are for informational purposes only.
+        Not a substitute for clinical diagnosis. Always refer findings to a qualified physician.
+      </div>
+    </div>
+  );
+}
+
 // ── Sub-components ────────────────────────────────────────────────────────────
 
 const TRIAGE_REPORT_TABS = [
@@ -163,6 +439,11 @@ function PreviousReports({ reports, fields }) {
               ))}
               {fields.includes('lifestyle') && r.lifestyleRecommendation && (
                 <p className="dp-triage-body"><ExpandableText text={r.lifestyleRecommendation} /></p>
+              )}
+              {fields.includes('disease') && r.claudeRawResponse && (
+                <div style={{ marginTop: 12 }}>
+                  <DiseaseRiskView report={r} />
+                </div>
               )}
             </div>
           )}
@@ -644,14 +925,17 @@ export default function DoctorPatientDetailPage() {
           </div>
         )}
 
-        {/* DISEASE RISK */}
+        {/* DISEASE RISK — FIX 2: replaced placeholder with DiseaseRiskView */}
         {activeTab === 'disease' && (
           <div className="dp-tab-pane">
-            <p className="dp-empty-sec" style={{ fontStyle: 'italic' }}>
-              Disease Risk analysis (cardiovascular, metabolic, CKD) requires the full triage
-              raw response. This will be available in the next sprint when <code>claudeRawResponse</code> is
-              passed through the API and rendered via LabTriageEngine.
-            </p>
+            {triageReports.length === 0 ? (
+              <p className="dp-empty-sec">No triage reports yet.</p>
+            ) : (
+              <>
+                <DiseaseRiskView report={triageReports[0]} />
+                <PreviousReports reports={triageReports.slice(1)} fields={['disease']} />
+              </>
+            )}
           </div>
         )}
 
