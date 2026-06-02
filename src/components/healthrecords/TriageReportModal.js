@@ -2637,6 +2637,7 @@ export {
   BmCard,
   injectCss,
   buildMarkers,
+  buildPrintHtml,
   parseJson,
   parseList,
   rl,
@@ -2644,4 +2645,5 @@ export {
   fmtDate,
   fmtLong,
 };
+
 

@@ -1,9 +1,10 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { AppShell } from '../components/Layout';
 import ErrorBoundary from '../components/ErrorBoundary';
+import EmptyState from '../components/EmptyState';
 import {
   doctorPatientAPI,
   triageReportAPI,
@@ -444,6 +445,7 @@ export default function DoctorPatientDetailPage() {
   const navigate      = useNavigate();
   const { user }      = useAuth();
   const { toast }     = useToast();
+  const headingRef    = useRef(null);
 
   const [patient,       setPatient]       = useState(null);
   const [triageReports, setTriageReports] = useState([]);
@@ -484,16 +486,28 @@ export default function DoctorPatientDetailPage() {
     }
   }, [patient]);
 
+  // Focus management — move focus to patient name heading after navigation.
+  // Required for WCAG 2.4.3 (focus order) — screen reader users land at the
+  // heading instead of wherever focus was on the previous page.
+  useEffect(() => {
+    if (patient && headingRef.current) {
+      headingRef.current.focus();
+    }
+  }, [patient]);
+
   const handleToggleItem = useCallback(async (id, completed) => {
-    // Optimistic update
+    // Optimistic update — apply immediately so the UI feels instant
     setDoctorItems(prev => prev.map(i => i.id === id ? { ...i, completed } : i));
     try {
       await doctorActionItemAPI.update(id, { completed });
-      // No success toast for toggle — the checkbox state IS the feedback
+      // No success toast for toggle — checkbox state IS the feedback
     } catch {
-      // Rollback on failure + inform user
-      setDoctorItems(prev => prev.map(i => i.id === id ? { ...i, completed: !completed } : i));
+      // Show error toast first, then rollback after 3s so the user
+      // has time to read the message before the checkbox flips back
       toast.error("Couldn't save — please try again");
+      setTimeout(() => {
+        setDoctorItems(prev => prev.map(i => i.id === id ? { ...i, completed: !completed } : i));
+      }, 3000);
     }
   }, [toast]);
 
@@ -573,7 +587,14 @@ export default function DoctorPatientDetailPage() {
             {initials(patient.firstName, patient.lastName)}
           </div>
           <div className="dp-hero-info">
-            <h2 className="dp-hero-name">{patient.firstName} {patient.lastName}</h2>
+            <h2
+              className="dp-hero-name"
+              ref={headingRef}
+              tabIndex={-1}
+              style={{ outline: 'none' }}
+            >
+              {patient.firstName} {patient.lastName}
+            </h2>
             <div className="dp-hero-meta">
               {patient.age    && <span>{patient.age} yrs</span>}
               {patient.gender && <span>{patient.gender}</span>}
@@ -614,5 +635,6 @@ export default function DoctorPatientDetailPage() {
     </AppShell>
   );
 }
+
 
 

@@ -4,6 +4,7 @@ import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { doctorPatientAPI } from '../services/doctorApi';
 import { AppShell } from '../components/Layout';
+import EmptyState from '../components/EmptyState';
 import './DoctorPortal.css';
 
 const PRIORITY_META = {
@@ -151,9 +152,16 @@ export default function DoctorPatientsPage() {
           {[...Array(5)].map((_, i) => <div key={i} className="dp-skeleton-row" />)}
         </div>
       ) : patients.length === 0 ? (
-        <div className="dp-empty">
-          No patients found{search ? ` matching "${search}"` : ''}.
-        </div>
+        <EmptyState
+          icon="👥"
+          title={search ? 'No patients found' : 'No patients yet'}
+          message={
+            search
+              ? `No patients match "${search}". Try a different name, ID or condition.`
+              : 'Patients appear here once a navigator schedules an appointment for them. Contact your navigator to get started.'
+          }
+          action={search ? { label: 'Clear search', onClick: () => setSearch('') } : undefined}
+        />
       ) : (
         <>
           {/* Desktop table header — hidden on mobile via CSS */}
@@ -168,7 +176,7 @@ export default function DoctorPatientsPage() {
           {/* Mobile section label — hidden on desktop via CSS */}
           <div className="dp-section-label" aria-hidden="true">Recent visits</div>
 
-          <div className="dp-list" role="list">
+          <div className="dp-list" role="list" aria-label="Patient list">
             {patients.map(p => {
               const pal      = avatarPalette(p.firstName);
               const priority = PRIORITY_META[p.triagePriority] || PRIORITY_META.UNKNOWN;
@@ -182,15 +190,13 @@ export default function DoctorPatientsPage() {
               }[p.triagePriority] || 'none';
 
               return (
-                <div
+                <button
                   key={p.id}
                   className="dp-row"
-                  role="listitem"
-                  tabIndex={0}
-                  style={{ borderLeft: riskBorder }}
+                  type="button"
+                  style={{ borderLeft: riskBorder, width: '100%', textAlign: 'left' }}
                   onClick={() => navigate(`/doctor/patients/${p.id}`)}
-                  onKeyDown={e => e.key === 'Enter' && navigate(`/doctor/patients/${p.id}`)}
-                  aria-label={`View ${p.firstName} ${p.lastName}`}
+                  aria-label={`View ${p.firstName} ${p.lastName}, ${priority.label}`}
                 >
                   {/* Name */}
                   <div className="dp-name-cell">
@@ -251,7 +257,7 @@ export default function DoctorPatientsPage() {
                       <polyline points="9 18 15 12 9 6"/>
                     </svg>
                   </div>
-                </div>
+                </button>
               );
             })}
           </div>
@@ -279,6 +285,7 @@ export default function DoctorPatientsPage() {
     </AppShell>
   );
 }
+
 
 
 
