@@ -212,6 +212,29 @@ export default function DoctorPatientsPage() {
                     <span className={`dp-badge ${priority.cls}`}>{priority.label}</span>
                     <span className={`dp-badge ${status.cls}`}>{status.label}</span>
                   </div>
+                  {/* Risk score — right-aligned, prominent */}
+                  <div className="dp-cell dp-cell--score" style={{
+                    display: 'flex', flexDirection: 'column',
+                    alignItems: 'flex-end', flexShrink: 0,
+                  }}>
+                    {p.triageRiskScore != null ? (
+                      <>
+                        <span style={{
+                          fontSize: 20, fontWeight: 600, lineHeight: 1,
+                          color: p.triagePriority === 'HIGH'     ? 'var(--dp-red)'
+                               : p.triagePriority === 'MODERATE' ? 'var(--dp-amber)'
+                               : 'var(--dp-green)',
+                        }}>
+                          {p.triageRiskScore}
+                        </span>
+                        <span style={{ fontSize: 10, color: 'var(--dp-muted)', marginTop: 2 }}>
+                          risk score
+                        </span>
+                      </>
+                    ) : (
+                      <span style={{ fontSize: 11, color: 'var(--dp-muted)' }}>—</span>
+                    )}
+                  </div>
                   {/* Chevron */}
                   <div className="dp-cell dp-cell--chevron" aria-hidden="true">
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none"
@@ -247,4 +270,5 @@ export default function DoctorPatientsPage() {
     </AppShell>
   );
 }
+
 
