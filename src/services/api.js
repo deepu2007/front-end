@@ -20,7 +20,9 @@ api.interceptors.request.use((config) => {
   return config;
 });
 
-// Auto-logout on 401 — shows a toast then redirects to the correct login page.
+// Auto-logout on 401/403 — shows a toast then redirects to the correct login page.
+// Spring Security returns 401 for expired tokens and 403 for malformed/invalid tokens.
+// Both mean the session is gone — handle them identically.
 // Doctors and navigators → /nav-login
 // Patients → /login
 // The toast fires via a CustomEvent because we can't use React hooks in axios
@@ -28,19 +30,17 @@ api.interceptors.request.use((config) => {
 api.interceptors.response.use(
   (res) => res,
   (err) => {
-    if (err.response?.status === 401) {
-      // Determine which login page to redirect to based on stored user role
-      const stored = localStorage.getItem('previu_user');
+    const status = err.response?.status;
+    if (status === 401 || status === 403) {
+      const stored   = localStorage.getItem('previu_user');
       const isPatient = !!localStorage.getItem('previu_patient') && !stored;
 
       localStorage.removeItem('previu_token');
       localStorage.removeItem('previu_user');
       localStorage.removeItem('previu_patient');
 
-      // Fire a window event — ToastProvider listens and shows the message
       window.dispatchEvent(new CustomEvent('previu:session-expired'));
 
-      // Small delay so the toast renders before the page unloads
       setTimeout(() => {
         window.location.href = isPatient ? '/login' : '/nav-login';
       }, 1200);
@@ -245,4 +245,5 @@ export const healthRecordAPI = {
 };
 
 export default api;
+
 
