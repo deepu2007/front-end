@@ -92,35 +92,29 @@ export default function DoctorPatientsPage() {
       <div className="dp-page-header">
         <div>
           <h1 className="dp-page-title">My Patients</h1>
-          <p className="dp-page-sub">All patients with prior appointments</p>
+          <p className="dp-page-sub">Sorted by triage priority</p>
         </div>
-        <button
-          className="dp-btn dp-btn-primary"
-          onClick={() => navigate('/appointments/new')}
-        >
-          + New Appointment
-        </button>
       </div>
 
       {/* Stats */}
       <div className="dp-stat-strip">
+        <div className={`dp-stat-card ${stats.highPriority > 0 ? 'dp-stat-card--alert' : ''}`}>
+          <div className={`dp-stat-val ${stats.highPriority > 0 ? 'dp-stat-val--red' : ''}`}>
+            {stats.highPriority}
+          </div>
+          <div className="dp-stat-lbl">High risk</div>
+        </div>
+        <div className="dp-stat-card">
+          <div className="dp-stat-val">{stats.pendingFollowUp}</div>
+          <div className="dp-stat-lbl">Follow-up due</div>
+        </div>
         <div className="dp-stat-card">
           <div className="dp-stat-val">{stats.total}</div>
           <div className="dp-stat-lbl">Total patients</div>
         </div>
         <div className="dp-stat-card">
           <div className="dp-stat-val">{stats.thisMonth}</div>
-          <div className="dp-stat-lbl">This month</div>
-        </div>
-        <div className="dp-stat-card">
-          <div className="dp-stat-val">{stats.pendingFollowUp}</div>
-          <div className="dp-stat-lbl">Pending follow-ups</div>
-        </div>
-        <div className={`dp-stat-card ${stats.highPriority > 0 ? 'dp-stat-card--alert' : ''}`}>
-          <div className={`dp-stat-val ${stats.highPriority > 0 ? 'dp-stat-val--red' : ''}`}>
-            {stats.highPriority}
-          </div>
-          <div className="dp-stat-lbl">High priority</div>
+          <div className="dp-stat-lbl">New this month</div>
         </div>
       </div>
 
@@ -170,12 +164,21 @@ export default function DoctorPatientsPage() {
               const pal      = avatarPalette(p.firstName);
               const priority = PRIORITY_META[p.triagePriority] || PRIORITY_META.UNKNOWN;
               const status   = STATUS_META[p.status]           || STATUS_META.ACTIVE;
+
+              // Left border colour encodes risk level at a glance
+              const riskBorder = {
+                HIGH:     '2px solid var(--dp-red)',
+                MODERATE: '2px solid var(--dp-amber)',
+                LOW:      '2px solid var(--dp-green)',
+              }[p.triagePriority] || 'none';
+
               return (
                 <div
                   key={p.id}
                   className="dp-row"
                   role="listitem"
                   tabIndex={0}
+                  style={{ borderLeft: riskBorder }}
                   onClick={() => navigate(`/doctor/patients/${p.id}`)}
                   onKeyDown={e => e.key === 'Enter' && navigate(`/doctor/patients/${p.id}`)}
                   aria-label={`View ${p.firstName} ${p.lastName}`}
@@ -204,7 +207,7 @@ export default function DoctorPatientsPage() {
                   </div>
                   {/* Condition — desktop only */}
                   <div className="dp-cell dp-cell--condition">{p.primaryCondition || '—'}</div>
-                  {/* Badges — always visible on mobile, column on desktop */}
+                  {/* Triage + status badges */}
                   <div className="dp-cell dp-cell--badges">
                     <span className={`dp-badge ${priority.cls}`}>{priority.label}</span>
                     <span className={`dp-badge ${status.cls}`}>{status.label}</span>
@@ -244,3 +247,4 @@ export default function DoctorPatientsPage() {
     </AppShell>
   );
 }
+
