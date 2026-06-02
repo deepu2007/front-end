@@ -12,9 +12,10 @@ import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
   OverviewTab, MarkersTab, RiskTab, TrajectoryTab,
   ConvergenceTab, ActionPlanTab, LifestyleTab,
-  injectCss, buildMarkers, parseJson, parseList,
+  injectCss, buildMarkers, buildPrintHtml, parseJson, parseList,
   rl, fmtDate,
 } from '../healthrecords/TriageReportModal';
+import EmptyState from '../EmptyState';
 
 // ── Adapter: TriageReportDto → TriageReportModal prop shapes ──────────────────
 
@@ -54,7 +55,7 @@ const adaptPatient = (patient) => ({
 
 // ── Report header ─────────────────────────────────────────────────────────────
 
-function ReportHeader({ report, patient }) {
+function ReportHeader({ report, patient, onDownload }) {
   const score    = report.consensusRiskScore ?? 0;
   const rs       = 7, ringSize = 72;
   const r2       = (ringSize - rs) / 2;
@@ -102,7 +103,7 @@ function ReportHeader({ report, patient }) {
         )}
       </div>
 
-      <div style={{ display:'flex', gap:18, paddingLeft:18, borderLeft:'1px solid var(--rpt-line)' }}>
+      <div style={{ display:'flex', gap:18, paddingLeft:18, borderLeft:'1px solid var(--rpt-line)', alignItems:'center' }}>
         {[
           { l:'Claude AI',  v: report.claudeRiskScore },
           { l:'Rnd Forest', v: report.rfRiskScore     },
@@ -112,6 +113,23 @@ function ReportHeader({ report, patient }) {
             <div className="rpt-ss-v">{s.v ?? '—'}</div>
           </div>
         ))}
+        {onDownload && (
+          <button
+            onClick={onDownload}
+            title="Download PDF"
+            style={{
+              marginLeft: 8,
+              background: 'var(--rpt-navy)', color: '#FBF7EE',
+              border: 'none', borderRadius: 7,
+              padding: '7px 13px', fontSize: 12, fontWeight: 600,
+              cursor: 'pointer', fontFamily: 'var(--rpt-fs)',
+              display: 'flex', alignItems: 'center', gap: 5,
+              flexShrink: 0,
+            }}
+          >
+            ⬇ PDF
+          </button>
+        )}
       </div>
     </div>
   );
@@ -529,13 +547,11 @@ export default function DoctorTriageView({
   }, [subTab]);
 
   if (!report) return (
-    <div style={{ padding:'40px 16px', textAlign:'center', color:'var(--rpt-ink-4)' }}>
-      <div style={{ fontSize:36, marginBottom:12 }}>🧬</div>
-      <div style={{ fontFamily:'var(--rpt-ff)', fontSize:18, color:'var(--rpt-navy)', marginBottom:8 }}>
-        No triage report available
-      </div>
-      <div style={{ fontSize:13 }}>Run a triage from the navigator portal to generate the first report.</div>
-    </div>
+    <EmptyState
+      icon="🧬"
+      title="No triage report yet"
+      message="A triage report will appear here once a navigator runs one from the patient's health records."
+    />
   );
 
   const triageResult   = adaptReport(report);
@@ -563,12 +579,25 @@ export default function DoctorTriageView({
     fileName: `Report · ${fmtDate(report.createdAt)}`,
   };
 
+  // PDF download — opens a dedicated print window, same as the navigator portal.
+  // Reuses buildPrintHtml from TriageReportModal so the output is identical.
+  const handleDownload = useCallback(() => {
+    const win = window.open('', '_blank', 'width=1000,height=700');
+    if (!win) { return; }
+    const reportId = `PRV-${String(patientAdapted?.id || '').replace(/-/g, '').slice(0, 8).toUpperCase()}-${new Date(report.createdAt || Date.now()).toISOString().slice(0, 10).replace(/-/g, '')}`;
+    const html = buildPrintHtml(reportId, patientAdapted, triageResult, markers, allMissing, healthRecord, triageHistory);
+    win.document.open();
+    win.document.write(html);
+    win.document.close();
+    win.onload = () => setTimeout(() => { win.focus(); win.print(); }, 800);
+  }, [patientAdapted, triageResult, markers, allMissing, healthRecord, triageHistory, report.createdAt]);
+
   const pendingCount = doctorItems.filter(i => !i.completed).length;
 
   return (
     <div style={{ background:'var(--rpt-bg)', borderRadius:12, padding:'20px 24px' }}>
 
-      <ReportHeader report={report} patient={patientAdapted} />
+      <ReportHeader report={report} patient={patientAdapted} onDownload={handleDownload} />
 
       {/* Sub-tab bar — role="tablist" for WCAG 2.1 AA.
           overflow-x:auto + fade mask signals more tabs on mobile. */}
@@ -667,4 +696,5 @@ export default function DoctorTriageView({
     </div>
   );
 }
+
 
