@@ -1,0 +1,41 @@
+name: Doctor Portal Integration Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  # Run on a schedule — catches backend regressions even without a frontend push
+  schedule:
+    - cron: '0 6 * * *'   # 06:00 UTC daily = 11:30 IST
+  # Manual trigger from the Actions tab
+  workflow_dispatch:
+
+jobs:
+  integration:
+    name: Run integration tests
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Run tests
+        run: node tests/run.js
+        env:
+          PREVIU_API_URL:   ${{ secrets.PREVIU_API_URL }}
+          DOCTOR_EMAIL:     ${{ secrets.DOCTOR_EMAIL }}
+          DOCTOR_PASSWORD:  ${{ secrets.DOCTOR_PASSWORD }}
+
+      - name: Upload results on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-output
+          path: tests/
+          retention-days: 7
