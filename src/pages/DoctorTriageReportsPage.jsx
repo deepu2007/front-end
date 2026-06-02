@@ -1,0 +1,338 @@
+// src/pages/DoctorTriageReportsPage.jsx
+// Fix 5 — Triage Reports page for doctor portal.
+// Route: /doctor/triage-reports?patientId=<uuid>
+// Backend: GET /api/doctor/triage-reports?patientId=  (already live)
+
+import React, { useState, useEffect } from 'react';
+import { useSearchParams, useNavigate } from 'react-router-dom';
+import { useAuth } from '../context/AuthContext';
+import { AppShell } from '../components/Layout';
+import { triageReportAPI, doctorPatientAPI } from '../services/doctorApi';
+import './DoctorPortal.css';
+
+const RISK_BADGE = {
+  HIGH:     'badge-red',
+  MODERATE: 'badge-amber',
+  LOW:      'badge-green',
+  UNKNOWN:  'badge-blue',
+};
+
+const RISK_LABEL = {
+  HIGH: 'High', MODERATE: 'Moderate', LOW: 'Low', UNKNOWN: 'Unknown',
+};
+
+function fmtDate(iso) {
+  if (!iso) return '—';
+  return new Date(iso).toLocaleDateString('en-IN', {
+    day: 'numeric', month: 'short', year: 'numeric',
+  });
+}
+
+function fmtDateTime(iso) {
+  if (!iso) return '—';
+  return new Date(iso).toLocaleString('en-IN', {
+    day: 'numeric', month: 'short', year: '2-digit',
+    hour: '2-digit', minute: '2-digit',
+  });
+}
+
+// Skeleton loader — matches dp-skeleton-row style from DoctorPortal.css
+function SkeletonList() {
+  return (
+    <div className="dp-skeleton-list">
+      {[1, 2, 3].map(i => (
+        <div key={i} className="dp-skeleton-row" style={{ height: 88 }} />
+      ))}
+    </div>
+  );
+}
+
+// Single triage report card — expandable
+function TriageReportCard({ report, onViewDetail, patientId }) {
+  const [expanded, setExpanded] = useState(false);
+  const riskBadge = RISK_BADGE[report.consensusRiskLevel] || 'badge-blue';
+  const riskLabel = RISK_LABEL[report.consensusRiskLevel] || report.consensusRiskLevel;
+
+  return (
+    <div className="dp-triage-hist-item" style={{ marginBottom: 8 }}>
+      {/* Header row — always visible */}
+      <button
+        className="dp-triage-hist-toggle"
+        onClick={() => setExpanded(e => !e)}
+        aria-expanded={expanded}
+      >
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 3, flex: 1, textAlign: 'left' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+            <span style={{ fontWeight: 500, fontSize: 13, color: 'var(--dp-navy)' }}>
+              {report.triageType === 'BLOOD_TEST' ? 'Blood Test Triage'
+                : report.triageType === 'RADIOLOGY' ? 'Radiology'
+                : report.triageType || 'Triage'}
+            </span>
+            <span className={`dp-badge ${riskBadge}`}>{riskLabel}</span>
+            {report.hasAcuteAlert && (
+              <span className="dp-badge badge-red" style={{ gap: 4 }}>
+                ⚠ Acute alert
+              </span>
+            )}
+          </div>
+          <span style={{ fontSize: 11, color: 'var(--dp-text-lt)' }}>
+            {fmtDateTime(report.createdAt)}
+          </span>
+        </div>
+
+        {/* Score chips */}
+        <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexShrink: 0 }}>
+          {report.consensusRiskScore != null && (
+            <span style={{
+              fontSize: 18, fontWeight: 700, color: 'var(--dp-navy)',
+              fontFamily: "'Playfair Display', serif",
+            }}>
+              {report.consensusRiskScore}
+            </span>
+          )}
+          <span style={{ fontSize: 11, color: 'var(--dp-text-lt)' }}>
+            {expanded ? '▲' : '▼'}
+          </span>
+        </div>
+      </button>
+
+      {/* Expanded body */}
+      {expanded && (
+        <div className="dp-triage-hist-body">
+          {/* Score strip */}
+          <div className="dp-triage-scores-row">
+            <div className="dp-triage-score-card">
+              <div className="dp-triage-score-card-val"
+                style={{ color: { HIGH: '#9b2c2c', MODERATE: '#92600a', LOW: '#1a7a4a', UNKNOWN: '#6b7280' }[report.consensusRiskLevel] || '#6b7280' }}>
+                {report.consensusRiskScore ?? '—'}
+              </div>
+              <div className="dp-triage-score-card-lbl">Consensus</div>
+            </div>
+            {report.claudeRiskScore != null && (
+              <div className="dp-triage-score-card">
+                <div className="dp-triage-score-card-val">{report.claudeRiskScore}</div>
+                <div className="dp-triage-score-card-lbl">Claude AI</div>
+              </div>
+            )}
+            {report.rfRiskScore != null && (
+              <div className="dp-triage-score-card">
+                <div className="dp-triage-score-card-val">{report.rfRiskScore}</div>
+                <div className="dp-triage-score-card-lbl">Random Forest</div>
+              </div>
+            )}
+          </div>
+
+          {/* Acute alert */}
+          {report.hasAcuteAlert && report.acuteAlertDetail && (
+            <div className="dp-acute-alert dp-acute-alert--banner">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none"
+                stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/>
+                <line x1="12" y1="9" x2="12" y2="13"/>
+                <line x1="12" y1="17" x2="12.01" y2="17"/>
+              </svg>
+              <strong>Acute alert:</strong>&nbsp;{report.acuteAlertDetail}
+            </div>
+          )}
+
+          {/* Key findings preview */}
+          {report.claudeKeyFindings && (
+            <div className="dp-triage-section">
+              <div className="dp-triage-section-lbl">Key findings</div>
+              <p className="dp-triage-body">
+                {report.claudeKeyFindings.slice(0, 300)}
+                {report.claudeKeyFindings.length > 300 ? '…' : ''}
+              </p>
+            </div>
+          )}
+
+          {/* Action plan summary */}
+          {report.actionPlan?.length > 0 && (
+            <div className="dp-triage-section">
+              <div className="dp-triage-section-lbl">
+                Action plan · {report.actionPlan.length} item{report.actionPlan.length !== 1 ? 's' : ''}
+              </div>
+              {report.actionPlan.slice(0, 3).map((item, i) => (
+                <div key={i} style={{
+                  display: 'flex', gap: 8, alignItems: 'flex-start',
+                  fontSize: 12, color: 'var(--dp-muted)', marginBottom: 4,
+                }}>
+                  <span className={`dp-badge ${
+                    item.priority === 'P1' ? 'badge-red' :
+                    item.priority === 'P2' ? 'badge-amber' : 'badge-blue'
+                  }`} style={{ flexShrink: 0, marginTop: 1 }}>
+                    {item.priority}
+                  </span>
+                  <span>{item.title}</span>
+                </div>
+              ))}
+              {report.actionPlan.length > 3 && (
+                <p style={{ fontSize: 11, color: 'var(--dp-text-lt)', margin: 0 }}>
+                  +{report.actionPlan.length - 3} more items
+                </p>
+              )}
+            </div>
+          )}
+
+          {/* CTA — view full detail */}
+          <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 4 }}>
+            <button
+              className="dp-btn dp-btn-primary dp-btn-sm"
+              onClick={() => onViewDetail(patientId)}
+            >
+              View full report →
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ── Empty state — no patientId provided ──────────────────────────────────────
+function EmptyState() {
+  const navigate = useNavigate();
+  return (
+    <div style={{
+      display: 'flex', flexDirection: 'column', alignItems: 'center',
+      gap: 12, padding: '60px 16px', textAlign: 'center',
+    }}>
+      <div style={{ fontSize: 40 }}>🧬</div>
+      <div style={{ fontSize: 16, fontWeight: 500, color: 'var(--dp-navy)' }}>
+        No patient selected
+      </div>
+      <p style={{ fontSize: 13, color: 'var(--dp-muted)', maxWidth: 280, margin: 0, lineHeight: 1.5 }}>
+        Open a patient's detail page and their triage reports will appear here.
+      </p>
+      <button
+        className="dp-btn dp-btn-primary dp-btn-sm"
+        onClick={() => navigate('/doctor/patients')}
+      >
+        Go to My Patients
+      </button>
+    </div>
+  );
+}
+
+// ── Main page ─────────────────────────────────────────────────────────────────
+export default function DoctorTriageReportsPage() {
+  const [searchParams]  = useSearchParams();
+  const navigate        = useNavigate();
+  const { user }        = useAuth();
+  const patientId       = searchParams.get('patientId');
+
+  const [reports,       setReports]      = useState([]);
+  const [patientName,   setPatientName]  = useState('');
+  const [loading,       setLoading]      = useState(false);
+  const [error,         setError]        = useState(null);
+
+  useEffect(() => {
+    if (!patientId) return;
+    let cancelled = false;
+
+    async function load() {
+      setLoading(true);
+      setError(null);
+      try {
+        // Load reports + patient name in parallel
+        const [triRes, patRes] = await Promise.allSettled([
+          triageReportAPI.listByPatient(patientId),
+          doctorPatientAPI.getDetail(patientId, user?.email),
+        ]);
+
+        if (cancelled) return;
+
+        if (triRes.status === 'fulfilled') {
+          const data = triRes.value.data;
+          setReports(Array.isArray(data) ? data : data?.content || []);
+        } else {
+          setError('Could not load triage reports.');
+        }
+
+        if (patRes.status === 'fulfilled') {
+          const p = patRes.value.data;
+          setPatientName(p ? `${p.firstName} ${p.lastName}` : '');
+        }
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    }
+
+    load();
+    return () => { cancelled = true; };
+  }, [patientId, user?.email]);
+
+  const handleViewDetail = (pid) => {
+    navigate(`/doctor/patients/${pid}?tab=disease`);
+  };
+
+  const breadcrumbs = [
+    { label: 'My Patients', to: '/doctor/patients' },
+    ...(patientName ? [{ label: patientName, to: `/doctor/patients/${patientId}` }] : []),
+    { label: 'Triage Reports' },
+  ];
+
+  return (
+    <AppShell breadcrumbs={breadcrumbs}>
+      <div className="dp-page">
+
+        {/* Page header */}
+        <div className="dp-page-header">
+          <div>
+            <h1 className="dp-page-title">Triage Reports</h1>
+            {patientName && (
+              <p className="dp-page-sub">{patientName}</p>
+            )}
+          </div>
+          {patientId && (
+            <button
+              className="dp-btn dp-btn-primary dp-btn-sm"
+              onClick={() => navigate(`/doctor/patients/${patientId}`)}
+            >
+              ← Patient detail
+            </button>
+          )}
+        </div>
+
+        {/* States */}
+        {!patientId && <EmptyState />}
+
+        {patientId && loading && <SkeletonList />}
+
+        {patientId && !loading && error && (
+          <div className="dp-error">{error}</div>
+        )}
+
+        {patientId && !loading && !error && reports.length === 0 && (
+          <div className="dp-empty">
+            <div style={{ fontSize: 32, marginBottom: 8 }}>🧬</div>
+            <div>No triage reports found for this patient.</div>
+            <p style={{ fontSize: 12, marginTop: 6 }}>
+              Run a triage from the navigator portal to generate one.
+            </p>
+          </div>
+        )}
+
+        {/* Report list */}
+        {!loading && reports.length > 0 && (
+          <>
+            <div style={{ fontSize: 12, color: 'var(--dp-muted)' }}>
+              {reports.length} report{reports.length !== 1 ? 's' : ''} · most recent first
+            </div>
+            <div>
+              {reports.map(report => (
+                <TriageReportCard
+                  key={report.id}
+                  report={report}
+                  patientId={patientId}
+                  onViewDetail={handleViewDetail}
+                />
+              ))}
+            </div>
+          </>
+        )}
+
+      </div>
+    </AppShell>
+  );
+}
