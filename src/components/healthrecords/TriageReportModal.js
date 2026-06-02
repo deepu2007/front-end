@@ -883,8 +883,10 @@ function TrajChart({ markerName, unit, points, xPositions, drawDates, currentDra
         </div>
       </div>
 
-      {/* SVG */}
-      <svg viewBox={`0 0 ${W} ${H}`} style={{ width:'100%', height:'auto', display:'block', overflow:'visible' }}>
+      {/* SVG — horizontal scroll on mobile so labels don't clip at 390px */}
+      <div style={{ overflowX:'auto', overflowY:'visible', WebkitOverflowScrolling:'touch' }}>
+        <div style={{ minWidth: 560 }}>
+          <svg viewBox={`0 0 ${W} ${H}`} style={{ width:'100%', height:'auto', display:'block', overflow:'visible' }}>
         <defs>
           <clipPath id={`clip-${key}`}>
             <rect x={M.left} y={M.top - 20} width={iw} height={ih + 20}/>
@@ -1073,6 +1075,8 @@ function TrajChart({ markerName, unit, points, xPositions, drawDates, currentDra
           </text>
         </g>
       </svg>
+        </div>{/* minWidth wrapper */}
+      </div>{/* overflow scroll wrapper */}
 
       {/* Draw dates row */}
       {drawDates && drawDates.length > 0 && (
@@ -2378,7 +2382,7 @@ function LifestyleTab({ triage, patientId, recordId }) {
 
   if (!hasRecommendation) {
     return (
-      <div className="rpt-ls-empty">
+      <div className="rpt-ls-empty" aria-live="polite" aria-busy="true">
         <div className="rpt-ls-empty-icon">🌱</div>
         <div className="rpt-ls-empty-title">Lifestyle Recommendation Generating…</div>
         <div className="rpt-ls-empty-body">
@@ -2400,7 +2404,7 @@ function LifestyleTab({ triage, patientId, recordId }) {
     .filter(Boolean);
 
   return (
-    <div className="rpt-ls-root">
+    <div className="rpt-ls-root" aria-live="polite" aria-atomic="false">
       <div className="rpt-sh" style={{ marginTop:0, marginBottom:18 }}>
         <div className="rpt-st">
           Lifestyle Recommendation
@@ -2645,5 +2649,6 @@ export {
   fmtDate,
   fmtLong,
 };
+
 
 

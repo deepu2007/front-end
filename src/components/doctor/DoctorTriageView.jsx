@@ -64,6 +64,16 @@ function ReportHeader({ report, patient, onDownload }) {
   const rColor   = score >= 70 ? 'var(--rpt-bad)' : score >= 40 ? 'var(--rpt-warn)' : 'var(--rpt-good)';
   const reportId = `PRV-${String(patient?.id || '').replace(/-/g, '').slice(0, 8).toUpperCase()}-${new Date(report.createdAt || Date.now()).toISOString().slice(0, 10).replace(/-/g, '')}`;
 
+  // Data freshness — warn if triage is older than 90 days
+  const ageMs    = Date.now() - new Date(report.createdAt || 0).getTime();
+  const ageDays  = Math.floor(ageMs / (1000 * 60 * 60 * 24));
+  const isStale  = ageDays > 90;
+  const ageLabel = ageDays === 0 ? 'Today'
+    : ageDays === 1 ? 'Yesterday'
+    : ageDays < 30  ? `${ageDays} days ago`
+    : ageDays < 365 ? `${Math.floor(ageDays / 30)} months ago`
+    : `${Math.floor(ageDays / 365)} year${Math.floor(ageDays / 365) > 1 ? 's' : ''} ago`;
+
   return (
     <div style={{
       background:'var(--rpt-surface)', border:'1px solid var(--rpt-line)',
@@ -93,7 +103,32 @@ function ReportHeader({ report, patient, onDownload }) {
         <div style={{ fontSize:11 }}>
           Report <strong style={{ color:'var(--rpt-navy)' }}>{reportId}</strong>
         </div>
-        <div>Generated <strong>{fmtDate(report.createdAt)}</strong></div>
+        {/* Freshness indicator — shows age and stale warning */}
+        <div style={{ display:'flex', alignItems:'center', gap:6, flexWrap:'wrap' }}>
+          <span>Generated <strong>{fmtDate(report.createdAt)}</strong></span>
+          <span style={{
+            fontSize: 11, padding: '1px 7px', borderRadius: 99,
+            background: isStale ? 'var(--rpt-warn-tint)' : 'var(--rpt-good-tint)',
+            color: isStale ? 'var(--rpt-gold-deep, #8a6020)' : 'var(--rpt-good)',
+            fontWeight: 500,
+          }}>
+            {ageLabel}
+          </span>
+        </div>
+        {/* Stale warning — shown when >90 days old */}
+        {isStale && (
+          <div style={{
+            display: 'inline-flex', alignItems: 'center', gap: 5,
+            fontSize: 11, color: 'var(--rpt-gold-deep, #8a6020)',
+            background: 'var(--rpt-warn-tint)', padding: '3px 8px',
+            borderRadius: 6, fontWeight: 500, marginTop: 2,
+          }}
+            role="alert"
+            aria-live="polite"
+          >
+            ⚠ Data may be outdated — consider re-running triage
+          </div>
+        )}
         {report.hasAcuteAlert && (
           <div style={{ marginTop:4, display:'inline-flex', alignItems:'center', gap:6,
             background:'var(--rpt-bad-tint)', color:'var(--rpt-bad)',
@@ -146,20 +181,28 @@ const PRIORITY_MAP = {
   ROUTINE: { label:'Routine',   cls:'info', window:'Next visit'  },
 };
 
+const MAX_DESC = 200;
+
 function DoctorPrescriptionSection({ doctorItems, onToggleItem, onAddItem }) {
   const [newDesc,     setNewDesc]     = useState('');
   const [newPriority, setNewPriority] = useState('ROUTINE');
   const [adding,      setAdding]      = useState(false);
+  const [touched,     setTouched]     = useState(false);
 
   const pending   = doctorItems.filter(i => !i.completed);
   const completed = doctorItems.filter(i =>  i.completed);
+  const charsLeft = MAX_DESC - newDesc.length;
+  const isNearLimit = charsLeft <= 50;
+  const isEmpty   = touched && newDesc.trim().length === 0;
 
   const handleAdd = async () => {
+    setTouched(true);
     const trimmed = newDesc.trim();
     if (!trimmed) return;
     setAdding(true);
     await onAddItem({ description: trimmed, priority: newPriority });
     setNewDesc('');
+    setTouched(false);
     setAdding(false);
   };
 
@@ -207,10 +250,15 @@ function DoctorPrescriptionSection({ doctorItems, onToggleItem, onAddItem }) {
           type="text"
           placeholder="Add a prescription item…"
           value={newDesc}
-          onChange={e => setNewDesc(e.target.value)}
+          maxLength={MAX_DESC}
+          aria-label="Prescription item description"
+          aria-describedby={isEmpty ? 'rx-error' : isNearLimit ? 'rx-counter' : undefined}
+          aria-invalid={isEmpty}
+          onChange={e => { setNewDesc(e.target.value); setTouched(true); }}
           onKeyDown={e => e.key === 'Enter' && handleAdd()}
+          onBlur={() => setTouched(true)}
           style={{
-            flex: '1 1 240px', border: '1px solid var(--rpt-line-strong)',
+            flex: '1 1 240px', border: `1px solid ${isEmpty ? 'var(--rpt-bad)' : 'var(--rpt-line-strong)'}`,
             borderRadius: 7, padding: '8px 12px', fontSize: 13,
             fontFamily: 'var(--rpt-fs)', color: 'var(--rpt-navy)',
             background: 'var(--rpt-bg)', outline: 'none',
@@ -244,6 +292,26 @@ function DoctorPrescriptionSection({ doctorItems, onToggleItem, onAddItem }) {
         >
           {adding ? '…' : 'Add'}
         </button>
+      </div>
+
+      {/* Inline validation — empty error + character counter */}
+      <div style={{ display:'flex', justifyContent:'space-between', marginTop: 4, minHeight: 18 }}>
+        {isEmpty ? (
+          <span id="rx-error" role="alert" style={{
+            fontSize: 11, color: 'var(--rpt-bad)', fontFamily: 'var(--rpt-fs)',
+          }}>
+            Prescription item cannot be empty
+          </span>
+        ) : <span />}
+        {isNearLimit && !isEmpty && (
+          <span id="rx-counter" style={{
+            fontSize: 11, fontFamily: 'var(--rpt-fs)',
+            color: charsLeft <= 10 ? 'var(--rpt-bad)' : 'var(--rpt-gold-deep, #8a6020)',
+            marginLeft: 'auto',
+          }}>
+            {charsLeft} character{charsLeft !== 1 ? 's' : ''} remaining
+          </span>
+        )}
       </div>
 
       {/* ── Pending items ── */}
@@ -421,7 +489,8 @@ function DoctorNotesTab({ notes, onAdd }) {
         </div>
       </div>
 
-      {/* Notes list */}
+      {/* Notes list — aria-live announces new notes to screen readers */}
+      <div aria-live="polite" aria-relevant="additions">
       {notes.length === 0 ? (
         <div style={{
           textAlign: 'center', padding: '32px 16px',
@@ -466,6 +535,7 @@ function DoctorNotesTab({ notes, onAdd }) {
           </div>
         ))
       )}
+      </div>{/* aria-live notes wrapper */}
     </div>
   );
 }
@@ -696,5 +766,6 @@ export default function DoctorTriageView({
     </div>
   );
 }
+
 
 
