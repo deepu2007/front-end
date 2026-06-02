@@ -174,6 +174,20 @@ body {
   font-weight: 700;
   cursor: pointer;
   margin-left: 4px;
+  /* Button reset — AvatarMenu renders this as a <button> */
+  border: 2px solid rgba(255,255,255,0.15);
+  padding: 0;
+  flex-shrink: 0;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+.topbar-avatar:hover {
+  border-color: var(--brand-accent);
+}
+
+.topbar-avatar:focus-visible {
+  outline: 2px solid var(--brand-accent);
+  outline-offset: 2px;
 }
 
 /* ─── Sidebar ─────────────────────────────────────────────────────────────── */
@@ -1495,10 +1509,10 @@ tbody tr:hover td { background: var(--bg-hover); }
   }
 }
 
-/* ─── Topbar avatar hidden on mobile (shown in sidebar instead) ─────────── */
-@media (max-width: 768px) {
-  .topbar-avatar { display: none; }
-}
+/* ─── Topbar avatar — always visible (desktop + mobile) ─────────────────── */
+/* Avatar opens AvatarMenu dropdown (name, Settings, Sign out).              */
+/* Must stay visible on mobile — it's the logout path for doctors who have   */
+/* no sidebar on mobile. topbar-icon-btn (bell, help) remain hidden.         */
 
 /* ─── Named component overrides ─────────────────────────────────────────── */
 @media (max-width: 768px) {
@@ -1567,12 +1581,17 @@ tbody tr:hover td { background: var(--bg-hover); }
 }
 
 /* ─── Desktop fixes ──────────────────────────────────────────────────────── */
-/* Hide hamburger on desktop */
+/* Hide hamburger on desktop for non-doctor roles (sidebar always visible).  */
+/* Doctors on desktop also get a hamburger via .hamburger-btn--desktop-only. */
 .hamburger-btn { display: none; }
+.hamburger-btn--desktop-only { display: none; } /* shown at 768px+ below */
 
-/* Show hamburger only on mobile */
+/* Show hamburger on mobile for all roles */
 @media (max-width: 768px) {
   .hamburger-btn { display: flex; }
+  /* Doctor mobile: hamburger hidden — bottom tabs used instead.             */
+  /* The conditional render in Layout.js already handles this:               */
+  /* doctors get .hamburger-btn--desktop-only which is hidden on mobile.     */
 }
 
 /* Hide topbar avatar on desktop too — profile is in sidebar */
@@ -1924,5 +1943,105 @@ tbody tr:hover td { background: var(--bg-hover); }
 @media (max-width: 768px) {
   #doctor-form .form-grid {
     grid-template-columns: 1fr !important;
+  }
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   DOCTOR PORTAL — MOBILE BOTTOM TAB BAR + LOGOUT (Fix 4 + logout UX)
+   Shown only for DOCTOR role on mobile (<768px).
+   Desktop: sidebar shown as normal, bottom tabs hidden.
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+/* ─── Bottom tab bar — hidden by default (desktop) ──────────────────────── */
+.doctor-bottom-tabs {
+  display: none;
+}
+
+/* ─── Doctor main content on mobile: no left margin (no sidebar) ─────────── */
+/* Applied via .main-content--doctor class added in AppShell for DOCTOR role */
+.main-content--doctor {
+  /* Desktop: same as .main-content — sidebar margin applies */
+  margin-left: var(--sidebar-w);
+}
+
+/* ─── Desktop: show hamburger for doctor sidebar toggle ─────────────────── */
+@media (min-width: 769px) {
+  .hamburger-btn--desktop-only {
+    display: flex;
+    width: 36px;
+    height: 36px;
+    border: none;
+    background: none;
+    color: rgba(255,255,255,0.7);
+    font-size: 20px;
+    cursor: pointer;
+    align-items: center;
+    justify-content: center;
+    border-radius: var(--radius-sm);
+    margin-right: 4px;
+  }
+  .hamburger-btn--desktop-only:hover {
+    background: rgba(255,255,255,0.1);
+  }
+}
+
+/* ─── Mobile: bottom tabs active, sidebar margin removed ────────────────── */
+@media (max-width: 768px) {
+
+  /* Show the bottom tab bar */
+  .doctor-bottom-tabs {
+    display: flex;
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    height: 60px;
+    background: var(--brand-dark);
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+    z-index: 100;
+    /* Respect iPhone notch / home indicator */
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+
+  /* Each tab */
+  .doctor-tab-item {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    padding: 6px 4px;
+    color: rgba(255, 255, 255, 0.45);
+    text-decoration: none;
+    background: none;
+    border: none;
+    cursor: pointer;
+    font-family: var(--font-body);
+    transition: color 0.15s;
+    /* Minimum touch target */
+    min-height: 44px;
+  }
+
+  .doctor-tab-item--active {
+    color: var(--brand-accent);
+  }
+
+  /* Sign out tab — muted red so it reads as "destructive" without being alarming */
+  .doctor-tab-item--signout {
+    color: rgba(255, 130, 130, 0.55);
+  }
+  .doctor-tab-item--signout:active {
+    color: #f08080;
+  }
+
+  .doctor-tab-icon  { font-size: 20px; line-height: 1; }
+  .doctor-tab-label { font-size: 10px; font-weight: 500; line-height: 1; }
+
+  /* Remove sidebar left margin for doctors on mobile */
+  .main-content--doctor {
+    margin-left: 0;
+    /* Push content above the tab bar */
+    padding-bottom: calc(60px + env(safe-area-inset-bottom)) !important;
   }
 }

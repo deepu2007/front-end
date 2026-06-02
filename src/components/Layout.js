@@ -1,4 +1,4 @@
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useRef, useEffect } from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 
@@ -15,11 +15,18 @@ const NAV = [
   // ── Doctor only ──────────────────────────────────────────────────────────
   { to: '/doctor/patients',      icon: '👥', label: 'My Patients',    section: 'Clinical', doctorOnly: true },
   { to: '/doctor/appointments',  icon: '📅', label: 'Appointments',   section: null,       doctorOnly: true },
+  { to: '/doctor/triage-reports',icon: '🧬', label: 'Triage Reports', section: null,       doctorOnly: true },
 
   // ── Shared ───────────────────────────────────────────────────────────────
   { to: '/settings', icon: '⚙️', label: 'Settings', section: null },
 ];
 
+// Bottom tab items for doctor mobile — kept minimal (3 items max per HIG)
+const DOCTOR_BOTTOM_TABS = [
+  { to: '/doctor/patients',     icon: '👥', label: 'Patients'     },
+  { to: '/doctor/appointments', icon: '📅', label: 'Appointments' },
+  { to: '/settings',            icon: '⚙️', label: 'Settings'     },
+];
 
 function PreviuLogo({ size = 32 }) {
   return (
@@ -42,24 +49,145 @@ function PreviuLogo({ size = 32 }) {
   );
 }
 
-export function Topbar({ breadcrumbs = [], onMenuToggle }) {
+// ── Avatar dropdown — correct logout UX ──────────────────────────────────────
+// Best practice: avatar opens a dropdown with the user's name + role displayed,
+// then a labelled "Sign out" action. Clicking the avatar directly without
+// a confirmation is a common source of accidental logouts.
+function AvatarMenu({ user, logout }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef(null);
+
+  const initials = user
+    ? (user.firstName?.[0] || '') + (user.lastName?.[0] || '') || user.name?.split(' ').map(n => n[0]).join('').slice(0, 2)
+    : 'NA';
+
+  // Close on outside click
+  useEffect(() => {
+    if (!open) return;
+    function handleClick(e) {
+      if (ref.current && !ref.current.contains(e.target)) setOpen(false);
+    }
+    document.addEventListener('mousedown', handleClick);
+    return () => document.removeEventListener('mousedown', handleClick);
+  }, [open]);
+
+  // Close on Escape
+  useEffect(() => {
+    if (!open) return;
+    function handleKey(e) { if (e.key === 'Escape') setOpen(false); }
+    document.addEventListener('keydown', handleKey);
+    return () => document.removeEventListener('keydown', handleKey);
+  }, [open]);
+
+  const handleLogout = () => {
+    setOpen(false);
+    logout();
+  };
+
+  return (
+    <div ref={ref} style={{ position: 'relative' }}>
+      <button
+        className="topbar-avatar"
+        onClick={() => setOpen(o => !o)}
+        aria-label="Account menu"
+        aria-expanded={open}
+        aria-haspopup="true"
+        title={`${user?.name} · ${user?.role || 'Navigator'}`}
+      >
+        {initials.toUpperCase()}
+      </button>
+
+      {open && (
+        <div style={{
+          position: 'absolute', top: 'calc(100% + 8px)', right: 0,
+          background: '#fff', border: '1px solid #e5e1d8',
+          borderRadius: 10, minWidth: 200,
+          boxShadow: '0 4px 16px rgba(0,0,0,0.12)',
+          zIndex: 200, overflow: 'hidden',
+        }}>
+          {/* User identity */}
+          <div style={{
+            padding: '12px 16px',
+            borderBottom: '1px solid #f0ece4',
+            background: '#faf8f4',
+          }}>
+            <div style={{ fontWeight: 600, fontSize: 13, color: '#0d1e35' }}>
+              {user?.name || user?.email}
+            </div>
+            <div style={{ fontSize: 11, color: '#8b8070', marginTop: 2 }}>
+              {user?.role === 'DOCTOR' ? 'Doctor' :
+               user?.role === 'ADMIN' ? 'Admin' : 'Health Navigator'}
+            </div>
+            <div style={{ fontSize: 11, color: '#b8a898', marginTop: 1 }}>
+              {user?.email}
+            </div>
+          </div>
+
+          {/* Settings link */}
+          <NavLink
+            to="/settings"
+            onClick={() => setOpen(false)}
+            style={{ display: 'flex', alignItems: 'center', gap: 10,
+              padding: '11px 16px', fontSize: 13, color: '#0d1e35',
+              textDecoration: 'none', transition: 'background .12s',
+            }}
+            onMouseEnter={e => e.currentTarget.style.background = '#faf8f4'}
+            onMouseLeave={e => e.currentTarget.style.background = 'transparent'}
+          >
+            <span style={{ fontSize: 16 }}>⚙️</span> Settings
+          </NavLink>
+
+          <div style={{ height: 1, background: '#f0ece4' }} />
+
+          {/* Sign out — clearly labelled, gold left accent on hover */}
+          <button
+            onClick={handleLogout}
+            style={{
+              display: 'flex', alignItems: 'center', gap: 10,
+              width: '100%', padding: '11px 16px', fontSize: 13,
+              color: '#9b2c2c', background: 'none', border: 'none',
+              cursor: 'pointer', fontFamily: "'DM Sans', sans-serif",
+              textAlign: 'left', transition: 'background .12s',
+            }}
+            onMouseEnter={e => e.currentTarget.style.background = '#fdf0f0'}
+            onMouseLeave={e => e.currentTarget.style.background = 'transparent'}
+          >
+            <span style={{ fontSize: 16 }}>🚪</span> Sign out
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function Topbar({ breadcrumbs = [], onMenuToggle, isDoctor = false }) {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
 
-  const initials = user
-    ? user.name?.split(' ').map(n => n[0]).join('').toUpperCase().slice(0, 2)
-    : 'NA';
-
   return (
     <header className="topbar">
-      <button
-        className="hamburger-btn"
-        onClick={onMenuToggle}
-        aria-label="Toggle navigation menu"
-        type="button"
-      >
-        ☰
-      </button>
+      {/* Hamburger — hidden for doctor on mobile (they use bottom tabs instead) */}
+      {!isDoctor && (
+        <button
+          className="hamburger-btn"
+          onClick={onMenuToggle}
+          aria-label="Toggle navigation menu"
+          type="button"
+        >
+          ☰
+        </button>
+      )}
+      {/* On desktop, doctors get a hamburger too since sidebar is always visible */}
+      {isDoctor && (
+        <button
+          className="hamburger-btn hamburger-btn--desktop-only"
+          onClick={onMenuToggle}
+          aria-label="Toggle navigation menu"
+          type="button"
+        >
+          ☰
+        </button>
+      )}
 
       <div className="topbar-logo">
         <PreviuLogo size={36} />
@@ -87,21 +215,15 @@ export function Topbar({ breadcrumbs = [], onMenuToggle }) {
       <div className="topbar-actions">
         <button className="topbar-icon-btn" title="Notifications">🔔</button>
         <button className="topbar-icon-btn" title="Help">❓</button>
-        <div
-          className="topbar-avatar"
-          title={`${user?.name} · ${user?.role || 'Navigator'}`}
-          onClick={logout}
-          style={{ cursor: 'pointer' }}
-        >
-          {initials}
-        </div>
+        {/* Avatar with dropdown — replaces naked onClick logout */}
+        <AvatarMenu user={user} logout={logout} />
       </div>
     </header>
   );
 }
 
 export function Sidebar({ isOpen, onClose }) {
-  const { user } = useAuth();
+  const { user, logout } = useAuth();
   const isAdmin  = user?.role === 'ADMIN';
   const isDoctor = user?.role === 'DOCTOR';
   let lastSection = null;
@@ -116,44 +238,99 @@ export function Sidebar({ isOpen, onClose }) {
           return true;
         })
         .map((item) => {
-        const showSection = item.section && item.section !== lastSection;
-        if (item.section) lastSection = item.section;
+          const showSection = item.section && item.section !== lastSection;
+          if (item.section) lastSection = item.section;
 
-        return (
-          <React.Fragment key={item.to}>
-            {showSection && (
-              <div className="sidebar-section">{item.section}</div>
-            )}
-            <NavLink
-              to={item.to}
-              className={({ isActive }) => `nav-item${isActive ? ' active' : ''}`}
-              onClick={onClose}
-            >
-              <span className="nav-icon">{item.icon}</span>
-              {item.label}
-            </NavLink>
-          </React.Fragment>
-        );
-      })}
+          return (
+            <React.Fragment key={item.to}>
+              {showSection && (
+                <div className="sidebar-section">{item.section}</div>
+              )}
+              <NavLink
+                to={item.to}
+                className={({ isActive }) => `nav-item${isActive ? ' active' : ''}`}
+                onClick={onClose}
+              >
+                <span className="nav-icon">{item.icon}</span>
+                {item.label}
+              </NavLink>
+            </React.Fragment>
+          );
+        })}
+
+      {/* Sign out — anchored at bottom of sidebar for all roles.
+          Best practice: persistent, labelled, visually separated from nav items. */}
+      <div style={{ marginTop: 'auto', borderTop: '1px solid rgba(255,255,255,0.07)', paddingTop: 8 }}>
+        <button
+          onClick={logout}
+          className="nav-item"
+          style={{ width: '100%', background: 'none', border: 'none', cursor: 'pointer',
+            textAlign: 'left', color: 'rgba(255,100,100,0.7)', fontFamily: 'inherit' }}
+        >
+          <span className="nav-icon">🚪</span>
+          Sign out
+        </button>
+      </div>
     </aside>
+  );
+}
+
+// ── Doctor bottom tab bar — mobile only (<768px) ──────────────────────────────
+// Shown instead of sidebar for DOCTOR role on mobile.
+// Logout lives here as a visible icon, not buried in a hamburger.
+export function DoctorBottomTabBar() {
+  const { logout } = useAuth();
+
+  return (
+    <nav className="doctor-bottom-tabs" aria-label="Doctor navigation">
+      {DOCTOR_BOTTOM_TABS.map(tab => (
+        <NavLink
+          key={tab.to}
+          to={tab.to}
+          className={({ isActive }) =>
+            `doctor-tab-item${isActive ? ' doctor-tab-item--active' : ''}`
+          }
+        >
+          <span className="doctor-tab-icon" aria-hidden="true">{tab.icon}</span>
+          <span className="doctor-tab-label">{tab.label}</span>
+        </NavLink>
+      ))}
+
+      {/* Sign out — always visible in bottom tab bar for doctors.
+          Placing it here is consistent with iOS/Android app patterns
+          and ensures it's always one tap away without digging into menus. */}
+      <button
+        className="doctor-tab-item doctor-tab-item--signout"
+        onClick={logout}
+        aria-label="Sign out"
+      >
+        <span className="doctor-tab-icon" aria-hidden="true">🚪</span>
+        <span className="doctor-tab-label">Sign out</span>
+      </button>
+    </nav>
   );
 }
 
 export function AppShell({ children, breadcrumbs }) {
   const [menuOpen, setMenuOpen] = useState(false);
+  const { user } = useAuth();
+  const isDoctor = user?.role === 'DOCTOR';
+
   const toggleMenu = useCallback(() => setMenuOpen(prev => !prev), []);
   const closeMenu  = useCallback(() => setMenuOpen(false), []);
 
   return (
     <div className="app-shell">
-      <Topbar breadcrumbs={breadcrumbs} onMenuToggle={toggleMenu} />
+      <Topbar breadcrumbs={breadcrumbs} onMenuToggle={toggleMenu} isDoctor={isDoctor} />
       <Sidebar isOpen={menuOpen} onClose={closeMenu} />
       {menuOpen && (
         <div className="sidebar-overlay" onClick={closeMenu} aria-hidden="true" />
       )}
-      <main className="main-content">
+      <main className={`main-content${isDoctor ? ' main-content--doctor' : ''}`}>
         {children}
       </main>
+      {/* Bottom tab bar — doctors on mobile only */}
+      {isDoctor && <DoctorBottomTabBar />}
     </div>
   );
 }

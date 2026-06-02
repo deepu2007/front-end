@@ -46,6 +46,8 @@ import { PatientProvider }      from './context/PatientContext';
 import DoctorPatientsPage       from './pages/DoctorPatientsPage';
 import DoctorPatientDetailPage  from './pages/DoctorPatientDetailPage';
 import DoctorAppointmentsPage   from './pages/DoctorAppointmentsPage';
+import DoctorTriageReportsPage from './pages/DoctorTriageReportsPage';
+
 
 // PrivateRoute guards navigator/doctor pages.
 // Redirects to /nav-login (NOT /login) on missing session.
