@@ -8,6 +8,7 @@ import {
   doctorActionItemAPI,
   doctorNoteAPI,
 } from '../services/doctorApi';
+import DoctorTriageView from '../components/doctor/DoctorTriageView';
 import './DoctorPortal.css';
 
 // ── Markdown helpers ──────────────────────────────────────────────────────────
@@ -59,13 +60,9 @@ function ExpandableText({ text, maxLines = 3 }) {
 // ── Constants ─────────────────────────────────────────────────────────────────
 
 const TABS = [
-  { id: 'overview',    label: 'Overview' },
-  { id: 'findings',    label: 'Key Findings' },
-  { id: 'disease',     label: 'Disease Risk' },
-  { id: 'action-ai',  label: 'AI Action Plan' },
-  { id: 'lifestyle',   label: 'Lifestyle' },
-  { id: 'my-actions',  label: 'Prescription' },
-  { id: 'notes',       label: 'Notes' },
+  { id: 'triage',     label: 'Triage Report' },
+  { id: 'my-actions', label: 'Prescription'  },
+  { id: 'notes',      label: 'Notes'         },
 ];
 
 const PRIORITY_WINDOW_MAP = {
@@ -384,14 +381,6 @@ function DiseaseRiskView({ report }) {
 
 // ── Sub-components ────────────────────────────────────────────────────────────
 
-const TRIAGE_REPORT_TABS = [
-  { id: 'overview',    label: 'Overview' },
-  { id: 'findings',    label: 'Key Findings' },
-  { id: 'disease',     label: 'Disease Risk' },
-  { id: 'action',      label: 'Action Plan' },
-  { id: 'lifestyle',   label: 'Lifestyle' },
-];
-
 const PRIORITY_COLORS = {
   P1: { bg: '#9b2c2c', label: 'Immediate',   sub: 'Act within 48 hours' },
   P2: { bg: '#92600a', label: 'Short-term',  sub: 'Within 2 weeks' },
@@ -660,7 +649,7 @@ export default function DoctorPatientDetailPage() {
   const { user }      = useAuth();
   const tabBarRef     = useRef(null);
 
-  const [activeTab,     setActiveTab]     = useState('overview');
+  const [activeTab,     setActiveTab]     = useState('triage');
   const [patient,       setPatient]       = useState(null);
   const [triageReports, setTriageReports] = useState([]);
   const [doctorItems,   setDoctorItems]   = useState([]);
@@ -816,186 +805,29 @@ export default function DoctorPatientDetailPage() {
       {/* Tab content */}
       <div className="dp-detail-content" role="tabpanel">
 
-        {/* OVERVIEW — risk score + summary + upcoming */}
-        {activeTab === 'overview' && (
-          <div className="dp-tab-pane">
-            {triageReports.length > 0 ? (() => {
-              const r = triageReports[0];
-              const riskColor = { HIGH: '#9b2c2c', MODERATE: '#92600a', LOW: '#1a7a4a', UNKNOWN: '#6b7280' }[r.consensusRiskLevel] || '#6b7280';
-              return (
-                <>
-                  {/* Score strip */}
-                  <div className="dp-triage-scores-row">
-                    <div className="dp-triage-score-card">
-                      <div className="dp-triage-score-card-val" style={{ color: riskColor }}>{r.consensusRiskScore ?? '—'}</div>
-                      <div className="dp-triage-score-card-lbl">Consensus Score</div>
-                    </div>
-                    {r.claudeRiskScore != null && (
-                      <div className="dp-triage-score-card">
-                        <div className="dp-triage-score-card-val">{r.claudeRiskScore}</div>
-                        <div className="dp-triage-score-card-lbl">Claude AI</div>
-                      </div>
-                    )}
-                    {r.rfRiskScore != null && (
-                      <div className="dp-triage-score-card">
-                        <div className="dp-triage-score-card-val">{r.rfRiskScore}</div>
-                        <div className="dp-triage-score-card-lbl">Random Forest</div>
-                      </div>
-                    )}
-                  </div>
-                  {/* Summary */}
-                  {r.claudeKeyFindings && (
-                    <div className="dp-triage-section">
-                      <div className="dp-triage-section-lbl">Summary · {fmtDate(r.createdAt)}</div>
-                      <p className="dp-triage-body">
-                        <ExpandableText text={r.claudeKeyFindings} maxLines={3} />
-                      </p>
-                    </div>
-                  )}
-                  {/* Acute alert */}
-                  {r.hasAcuteAlert && (
-                    <div className="dp-acute-alert dp-acute-alert--banner">
-                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                        <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/>
-                        <line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>
-                      </svg>
-                      <strong>Acute Alert:</strong> {r.acuteAlertDetail}
-                    </div>
-                  )}
-                </>
-              );
-            })() : <p className="dp-empty-sec">No triage reports yet.</p>}
-            {/* Upcoming */}
-            <section>
-              <h3 className="dp-section-lbl">Upcoming</h3>
-              {patient.upcomingAppointment ? (
-                <div className="dp-upcoming">
-                  <div className="dp-upcoming-icon">📅</div>
-                  <div>
-                    <div className="dp-upcoming-title">{patient.upcomingAppointment.type}</div>
-                    <div className="dp-upcoming-date">{fmtDateTime(patient.upcomingAppointment.scheduledAt)}</div>
-                  </div>
-                </div>
-              ) : <p className="dp-empty-sec">No upcoming appointments.</p>}
-            </section>
-          </div>
-        )}
-
-        {/* KEY FINDINGS */}
-        {activeTab === 'findings' && (
-          <div className="dp-tab-pane">
-            {triageReports.length === 0 ? <p className="dp-empty-sec">No triage reports yet.</p> : (() => {
-              const r = triageReports[0];
-              return (
-                <>
-                  <div className="dp-triage-report-meta">
-                    Blood Test Triage · {fmtDate(r.createdAt)}
-                    <span className={`dp-badge ${RISK_BADGE[r.consensusRiskLevel] || 'badge-blue'}`} style={{ marginLeft: 10 }}>
-                      {r.consensusRiskLevel} · {r.consensusRiskScore}
-                    </span>
-                  </div>
-                  {r.claudeKeyFindings && (
-                    <div className="dp-triage-section">
-                      <div className="dp-triage-section-lbl">Clinical findings</div>
-                      <p className="dp-triage-body"><ExpandableText text={r.claudeKeyFindings} maxLines={20} /></p>
-                    </div>
-                  )}
-                  {r.claudeRecommendation && (
-                    <div className="dp-triage-section">
-                      <div className="dp-triage-section-lbl">Claude recommendation</div>
-                      <p className="dp-triage-body"><ExpandableText text={r.claudeRecommendation} maxLines={20} /></p>
-                    </div>
-                  )}
-                  {r.claudeMissingMarkers && (
-                    <div className="dp-triage-section">
-                      <div className="dp-triage-section-lbl">Missing markers</div>
-                      <p className="dp-triage-body">{r.claudeMissingMarkers}</p>
-                    </div>
-                  )}
-                  <PreviousReports reports={triageReports.slice(1)} fields={['findings']} />
-                </>
-              );
-            })()}
-          </div>
-        )}
-
-        {/* DISEASE RISK — FIX 2: replaced placeholder with DiseaseRiskView */}
-        {activeTab === 'disease' && (
-          <div className="dp-tab-pane">
+        {/* TRIAGE REPORT — full 7-tab Nav-style report rendered inline */}
+        {activeTab === 'triage' && (
+          <div className="dp-tab-pane" style={{ padding: 0 }}>
             {triageReports.length === 0 ? (
-              <p className="dp-empty-sec">No triage reports yet.</p>
+              <div style={{ padding: '40px 16px', textAlign: 'center', color: '#8a8f9d' }}>
+                <div style={{ fontSize: 36, marginBottom: 12 }}>🧬</div>
+                <div style={{ fontFamily: "'Cormorant Garamond', serif", fontSize: 18,
+                  color: '#1a2841', marginBottom: 8 }}>No triage reports yet</div>
+                <div style={{ fontSize: 13 }}>
+                  Run a triage from the navigator portal to generate the first report.
+                </div>
+              </div>
             ) : (
-              <>
-                <DiseaseRiskView report={triageReports[0]} />
-                <PreviousReports reports={triageReports.slice(1)} fields={['disease']} />
-              </>
+              <DoctorTriageView
+                report={triageReports[0]}
+                patient={patient}
+                allReports={triageReports}
+              />
             )}
           </div>
         )}
 
-        {/* AI ACTION PLAN */}
-        {activeTab === 'action-ai' && (
-          <div className="dp-tab-pane">
-            {triageReports.length === 0 ? <p className="dp-empty-sec">No triage reports yet.</p> : (() => {
-              const r = triageReports[0];
-              if (!r.actionPlan?.length) return <p className="dp-empty-sec">No action plan generated for this triage.</p>;
-              return (
-                <>
-                  <div className="dp-triage-report-meta">AI-generated · {fmtDate(r.createdAt)}</div>
-                  {r.actionPlan.map((item, idx) => {
-                    const pc = PRIORITY_COLORS[item.priority] || PRIORITY_COLORS.P3;
-                    return (
-                      <div key={item.id || idx} className="dp-action-plan-item">
-                        <div className="dp-action-plan-header">
-                          <div className="dp-action-plan-priority" style={{ background: pc.bg }}>{item.priority}</div>
-                          <div>
-                            <div className="dp-action-plan-phase">{pc.label}</div>
-                            <div className="dp-action-plan-sub">{pc.sub}</div>
-                          </div>
-                          <div className="dp-action-plan-window">{item.window}</div>
-                        </div>
-                        <div className="dp-action-plan-card">
-                          <div className="dp-action-plan-category">{item.category}</div>
-                          <div className="dp-action-plan-title">{item.title}</div>
-                          <p className="dp-action-plan-body">{item.body}</p>
-                          {item.tags?.length > 0 && (
-                            <div className="dp-chip-row">
-                              {item.tags.map(tag => <span key={tag} className="dp-tag">{tag}</span>)}
-                            </div>
-                          )}
-                        </div>
-                      </div>
-                    );
-                  })}
-                  <div className="dp-action-plan-note">
-                    AI-generated action plan. Always review with clinical judgment before acting.
-                  </div>
-                  <PreviousReports reports={triageReports.slice(1)} fields={['action']} />
-                </>
-              );
-            })()}
-          </div>
-        )}
-
-        {/* LIFESTYLE */}
-        {activeTab === 'lifestyle' && (
-          <div className="dp-tab-pane">
-            {triageReports.length === 0 ? <p className="dp-empty-sec">No triage reports yet.</p> : (() => {
-              const r = triageReports[0];
-              return r.lifestyleRecommendation ? (
-                <>
-                  <div className="dp-triage-report-meta">Lifestyle recommendation · {fmtDate(r.createdAt)}</div>
-                  <div className="dp-triage-section">
-                    <p className="dp-triage-body"><ExpandableText text={r.lifestyleRecommendation} maxLines={30} /></p>
-                  </div>
-                  <PreviousReports reports={triageReports.slice(1)} fields={['lifestyle']} />
-                </>
-              ) : <p className="dp-empty-sec">No lifestyle recommendation generated yet.</p>;
-            })()}
-          </div>
-        )}
-
-        {/* MY ACTION PLAN — doctor's own items */}
+        {/* PRESCRIPTION — doctor's own action items */}
         {activeTab === 'my-actions' && (
           <ActionPlanTab
             triageReports={triageReports}
@@ -1014,4 +846,3 @@ export default function DoctorPatientDetailPage() {
     </AppShell>
   );
 }
-
