@@ -20,15 +20,30 @@ api.interceptors.request.use((config) => {
   return config;
 });
 
-// Auto-logout on 401 — redirects navigator to /nav-login, not /login
+// Auto-logout on 401 — shows a toast then redirects to the correct login page.
+// Doctors and navigators → /nav-login
+// Patients → /login
+// The toast fires via a CustomEvent because we can't use React hooks in axios
+// interceptors. ToastContext listens for 'previu:session-expired' on window.
 api.interceptors.response.use(
   (res) => res,
   (err) => {
     if (err.response?.status === 401) {
+      // Determine which login page to redirect to based on stored user role
+      const stored = localStorage.getItem('previu_user');
+      const isPatient = !!localStorage.getItem('previu_patient') && !stored;
+
       localStorage.removeItem('previu_token');
       localStorage.removeItem('previu_user');
-      // CHANGED: was '/login' — now '/nav-login' so navigators land correctly
-      window.location.href = '/nav-login';
+      localStorage.removeItem('previu_patient');
+
+      // Fire a window event — ToastProvider listens and shows the message
+      window.dispatchEvent(new CustomEvent('previu:session-expired'));
+
+      // Small delay so the toast renders before the page unloads
+      setTimeout(() => {
+        window.location.href = isPatient ? '/login' : '/nav-login';
+      }, 1200);
     }
     return Promise.reject(err);
   }
@@ -230,3 +245,4 @@ export const healthRecordAPI = {
 };
 
 export default api;
+
