@@ -28,23 +28,24 @@ const DOCTOR_BOTTOM_TABS = [
   { to: '/settings',            icon: '⚙️', label: 'Settings'     },
 ];
 
-function PreviuLogo({ size = 32 }) {
+function PreviuLogo({ size = 36 }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <svg width={size} height={size} viewBox="0 0 40 40" fill="none"
+      xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      {/* Rounded square background — blue/purple gradient matching Figma */}
+      <rect width="40" height="40" rx="10" fill="url(#logo-bg)"/>
       <defs>
-        <linearGradient id="pg1" x1="20" y1="10" x2="80" y2="90" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#5dd172"/>
-          <stop offset="100%" stopColor="#1a7a3a"/>
-        </linearGradient>
-        <linearGradient id="pg2" x1="10" y1="10" x2="60" y2="80" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#3db85a"/>
-          <stop offset="100%" stopColor="#156b30"/>
+        <linearGradient id="logo-bg" x1="0" y1="0" x2="40" y2="40" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#5b6ef5"/>
+          <stop offset="100%" stopColor="#8b5cf6"/>
         </linearGradient>
       </defs>
-      <path d="M20 10 L20 90 L38 90 L38 62 Q55 68 65 58 Q82 48 82 35 Q82 15 62 10 Z" fill="url(#pg2)"/>
-      <path d="M38 10 Q80 10 80 35 Q80 55 50 60 L38 58 Z" fill="url(#pg1)" opacity="0.9"/>
-      <path d="M44 28 L62 38 L44 48 Z" fill="white"/>
-      <path d="M20 10 L38 10 L38 90 L20 90 Z" fill="#156b30" opacity="0.3"/>
+      {/* Waveform / pulse line matching Figma icon */}
+      <polyline
+        points="5,20 10,20 13,12 16,28 19,14 22,26 25,18 28,22 31,20 35,20"
+        stroke="white" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"
+        fill="none"
+      />
     </svg>
   );
 }
@@ -360,5 +361,6 @@ export function AppShell({ children, breadcrumbs }) {
     </div>
   );
 }
+
 
 
