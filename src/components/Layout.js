@@ -332,3 +332,4 @@ export function AppShell({ children, breadcrumbs }) {
     </div>
   );
 }
+

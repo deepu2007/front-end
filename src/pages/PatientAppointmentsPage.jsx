@@ -92,6 +92,9 @@ export default function PatientAppointmentsPage() {
   const [appointments, setAppointments] = useState([]);
   const [loading, setLoading]           = useState(true);
   const [error, setError]               = useState('');
+  // Inline confirmation — id of appointment pending cancel, null when none
+  const [confirmId, setConfirmId]       = useState(null);
+  const confirmAppt = appointments.find(a => a.id === confirmId);
 
   useEffect(() => {
     if (!patient?.id) return;
@@ -102,14 +105,19 @@ export default function PatientAppointmentsPage() {
   }, [patient?.id]);
 
   async function handleCancel(id) {
-    if (!window.confirm('Cancel this appointment?')) return;
+    setConfirmId(id);
+  }
+
+  async function confirmCancel() {
+    const id = confirmId;
+    setConfirmId(null);
     try {
       await appointmentAPI.cancel(id);
       setAppointments(prev =>
         prev.map(a => a.id === id ? { ...a, status: 'CANCELLED' } : a)
       );
     } catch {
-      alert('Could not cancel appointment. Please try again.');
+      setError('Could not cancel appointment. Please try again.');
     }
   }
 
@@ -118,6 +126,60 @@ export default function PatientAppointmentsPage() {
 
   return (
     <PatientAppShell breadcrumbs={[{ label: 'My Appointments' }]}>
+
+      {/* ── Inline cancel confirmation modal ── */}
+      {confirmId && confirmAppt && (
+        <div style={{
+          position: 'fixed', inset: 0, zIndex: 9999,
+          background: 'rgba(13,30,53,.5)',
+          display: 'flex', alignItems: 'center', justifyContent: 'center',
+          padding: 16,
+        }}>
+          <div style={{
+            background: 'var(--bg-surface)', borderRadius: 'var(--radius-lg)',
+            padding: '28px 24px', width: '100%', maxWidth: 380,
+            boxShadow: 'var(--shadow-lg)', fontFamily: 'var(--font-body)',
+          }}>
+            <div style={{ fontSize: 18, fontWeight: 700, color: 'var(--text-primary)',
+              fontFamily: 'var(--font-display)', marginBottom: 8 }}>
+              Cancel appointment?
+            </div>
+            <p style={{ fontSize: 13, color: 'var(--text-secondary)', lineHeight: 1.6, marginBottom: 20 }}>
+              Your appointment with{' '}
+              <strong>Dr. {confirmAppt.doctorName ?? confirmAppt.doctor?.firstName ?? '—'}</strong>
+              {confirmAppt.appointmentDate && (
+                <> on <strong>{new Date(confirmAppt.appointmentDate)
+                  .toLocaleDateString('en-IN', { weekday:'short', day:'numeric', month:'short' })}</strong></>
+              )} will be cancelled. This cannot be undone.
+            </p>
+            <div style={{ display: 'flex', gap: 10 }}>
+              <button
+                onClick={() => setConfirmId(null)}
+                style={{
+                  flex: 1, padding: '11px 0', borderRadius: 'var(--radius-md)',
+                  border: '1px solid var(--border)', background: 'var(--bg-subtle)',
+                  fontSize: 14, fontWeight: 500, cursor: 'pointer',
+                  fontFamily: 'var(--font-body)', color: 'var(--text-secondary)',
+                }}
+              >
+                Keep appointment
+              </button>
+              <button
+                onClick={confirmCancel}
+                style={{
+                  flex: 1, padding: '11px 0', borderRadius: 'var(--radius-md)',
+                  border: 'none', background: 'var(--red, #c0392b)',
+                  fontSize: 14, fontWeight: 600, cursor: 'pointer',
+                  fontFamily: 'var(--font-body)', color: '#fff',
+                }}
+              >
+                Yes, cancel
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 24 }}>
         <div>
           <h1 style={{ fontFamily: 'var(--font-display)', fontSize: 24, fontWeight: 700,
@@ -201,3 +263,4 @@ export default function PatientAppointmentsPage() {
     </PatientAppShell>
   );
 }
+
