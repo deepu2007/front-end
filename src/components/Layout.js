@@ -15,6 +15,7 @@ const NAV = [
   // ── Doctor only ──────────────────────────────────────────────────────────
   { to: '/doctor/patients',      icon: '👥', label: 'My Patients',    section: 'Clinical', doctorOnly: true },
   { to: '/doctor/appointments',  icon: '📅', label: 'Appointments',   section: null,       doctorOnly: true },
+  { to: '/doctor/analytics',     icon: '📊', label: 'Analytics',      section: null,       doctorOnly: true },
   // ── Shared ───────────────────────────────────────────────────────────────
   { to: '/settings', icon: '⚙️', label: 'Settings', section: null },
 ];
@@ -23,6 +24,7 @@ const NAV = [
 const DOCTOR_BOTTOM_TABS = [
   { to: '/doctor/patients',     icon: '👥', label: 'Patients'     },
   { to: '/doctor/appointments', icon: '📅', label: 'Appointments' },
+  { to: '/doctor/analytics',    icon: '📊', label: 'Analytics'    },
   { to: '/settings',            icon: '⚙️', label: 'Settings'     },
 ];
 
@@ -256,9 +258,35 @@ export function Sidebar({ isOpen, onClose }) {
           );
         })}
 
-      {/* Sign out — anchored at bottom of sidebar for all roles.
-          Best practice: persistent, labelled, visually separated from nav items. */}
-      <div style={{ marginTop: 'auto', borderTop: '1px solid rgba(255,255,255,0.07)', paddingTop: 8 }}>
+      {/* User card + sign out — Figma design shows avatar card with name/role at bottom */}
+      <div style={{ marginTop: 'auto', borderTop: '1px solid rgba(255,255,255,0.07)', paddingTop: 12 }}>
+        {/* Doctor / navigator identity card */}
+        <div style={{
+          display: 'flex', alignItems: 'center', gap: 10,
+          padding: '8px 12px', marginBottom: 4,
+        }}>
+          <div style={{
+            width: 36, height: 36, borderRadius: '50%',
+            background: 'linear-gradient(135deg, #1a9e75, #0d6efd)',
+            display: 'flex', alignItems: 'center', justifyContent: 'center',
+            fontSize: 13, fontWeight: 600, color: '#fff', flexShrink: 0,
+          }}>
+            {(user?.name || user?.email || 'U').charAt(0).toUpperCase()}
+          </div>
+          <div style={{ minWidth: 0 }}>
+            <div style={{
+              fontSize: 13, fontWeight: 500, color: '#fff',
+              overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
+            }}>
+              {user?.name || user?.email || 'User'}
+            </div>
+            <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.45)' }}>
+              {user?.role === 'DOCTOR' ? (user?.specialization || 'Doctor')
+                : user?.role === 'ADMIN' ? 'Admin'
+                : 'Health Navigator'}
+            </div>
+          </div>
+        </div>
         <button
           onClick={logout}
           className="nav-item"
@@ -332,4 +360,5 @@ export function AppShell({ children, breadcrumbs }) {
     </div>
   );
 }
+
 
