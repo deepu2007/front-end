@@ -21,12 +21,12 @@ const STATUS_META = {
 };
 
 const AVATAR_PALETTES = [
-  { bg: '#e8f5ee', color: '#1a7a4a' },
-  { bg: '#eff4fb', color: '#185fa5' },
-  { bg: '#faeeda', color: '#92600a' },
-  { bg: '#fdf0f0', color: '#9b2c2c' },
-  { bg: '#e1f5ee', color: '#0f6e56' },
-  { bg: '#fbeaf0', color: '#993556' },
+  { bg: '#fce4ec', color: '#c2185b' }, // pink   — A, G, M, S, Y
+  { bg: '#e3f2fd', color: '#1565c0' }, // blue   — B, H, N, T, Z
+  { bg: '#e8f5e9', color: '#2e7d32' }, // green  — C, I, O, U
+  { bg: '#fff3e0', color: '#e65100' }, // orange — D, J, P, V
+  { bg: '#ede7f6', color: '#4527a0' }, // purple — E, K, Q, W
+  { bg: '#fbe9e7', color: '#bf360c' }, // red    — F, L, R, X
 ];
 
 function avatarPalette(name = '') {
@@ -498,3 +498,4 @@ export default function DoctorPatientsPage() {
     </AppShell>
   );
 }
+
