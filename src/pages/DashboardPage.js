@@ -49,6 +49,13 @@ export default function DashboardPage() {
 
   const hour = new Date().getHours();
   const greeting = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
+  const roleFallback = user?.role === 'DOCTOR' ? 'Doctor' : 'Navigator';
+
+  // Dynamic page title
+  useEffect(() => {
+    document.title = 'Dashboard — Previu';
+    return () => { document.title = 'Previu — Patient Management'; };
+  }, []);
 
   const StatCard = ({ label, value, sub, color }) => (
     <div className="stat-card">
@@ -75,7 +82,7 @@ export default function DashboardPage() {
           height: 130, borderRadius: '50%', background: 'rgba(184,132,58,0.06)' }} />
         <div style={{ fontFamily: 'var(--font-display)', fontSize: 26, fontWeight: 700,
           color: '#fff', marginBottom: 6, position: 'relative' }}>
-          {greeting}, {user?.name?.split(' ')[0] || 'Navigator'} 👋
+          {greeting}, {user?.name?.split(' ')[0] || roleFallback} 👋
         </div>
         <div style={{ fontSize: 14, color: 'rgba(255,255,255,0.6)', position: 'relative' }}>
           {new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
@@ -207,3 +214,4 @@ export default function DashboardPage() {
     </AppShell>
   );
 }
+

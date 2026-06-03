@@ -1,7 +1,9 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { useToast } from '../context/ToastContext';
 import { AppShell } from '../components/Layout';
+import EmptyState from '../components/EmptyState';
 import api from '../services/api';
 import './DoctorPortal.css';
 
@@ -45,11 +47,18 @@ function avatarPalette(name = '') {
 export default function DoctorAppointmentsPage() {
   const navigate = useNavigate();
   const { user }  = useAuth();
+  const { toast } = useToast();
 
   const [appointments, setAppointments] = useState([]);
   const [loading,      setLoading]      = useState(true);
   const [error,        setError]        = useState(null);
-  const [filter,       setFilter]       = useState('upcoming'); // upcoming | past | all
+  const [filter,       setFilter]       = useState('upcoming');
+
+  // Dynamic page title
+  useEffect(() => {
+    document.title = 'Appointments — Previu';
+    return () => { document.title = 'Previu — Patient Management'; };
+  }, []);
 
   const fetchAppointments = useCallback(async () => {
     setLoading(true);
@@ -68,6 +77,7 @@ export default function DoctorAppointmentsPage() {
       setAppointments(data.content || data || []);
     } catch {
       setError('Could not load appointments. Please try again.');
+      toast.error('Could not load appointments — check your connection');
     } finally {
       setLoading(false);
     }
@@ -88,12 +98,6 @@ export default function DoctorAppointmentsPage() {
             <h1 className="dp-page-title">Appointments</h1>
             <p className="dp-page-sub">Your scheduled appointments</p>
           </div>
-          <button
-            className="dp-btn dp-btn-primary"
-            onClick={() => navigate('/appointments/new')}
-          >
-            + New Appointment
-          </button>
         </div>
 
         {/* Filter tabs */}
@@ -121,22 +125,24 @@ export default function DoctorAppointmentsPage() {
             {[...Array(4)].map((_, i) => <div key={i} className="dp-skeleton-row" />)}
           </div>
         ) : displayed.length === 0 ? (
-          <div className="dp-empty">
-            No {filter === 'all' ? '' : filter} appointments found.
-          </div>
+          <EmptyState
+            icon="📅"
+            title={filter === 'upcoming' ? 'No upcoming appointments' : filter === 'past' ? 'No past appointments' : 'No appointments yet'}
+            message="Appointments appear here once a navigator schedules one for your patients."
+          />
         ) : (
           <div className="dp-appt-list" role="list">
             {displayed.map(a => {
               const pal    = avatarPalette(a.patient?.firstName || '');
               const status = STATUS_META[a.status] || STATUS_META.SCHEDULED;
               return (
-                <div
+                <button
                   key={a.id}
                   className="dp-appt-card"
-                  role="listitem"
+                  type="button"
+                  style={{ width: '100%', textAlign: 'left' }}
                   onClick={() => navigate(`/doctor/patients/${a.patient?.id}`)}
-                  tabIndex={0}
-                  onKeyDown={e => e.key === 'Enter' && navigate(`/doctor/patients/${a.patient?.id}`)}
+                  aria-label={`View appointment with ${a.patient?.firstName} ${a.patient?.lastName}`}
                 >
                   <div className="dp-appt-date-col">
                     <div className="dp-appt-day">
@@ -178,7 +184,7 @@ export default function DoctorAppointmentsPage() {
                       <polyline points="9 18 15 12 9 6"/>
                     </svg>
                   </div>
-                </div>
+                </button>
               );
             })}
           </div>
@@ -187,3 +193,4 @@ export default function DoctorAppointmentsPage() {
     </AppShell>
   );
 }
+

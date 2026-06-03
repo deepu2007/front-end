@@ -8,12 +8,12 @@ import { NavLink, useNavigate } from 'react-router-dom';
 import { usePatient } from '../context/PatientContext';
 
 const PATIENT_NAV = [
-  { to: '/patient/chat',              icon: '💬', label: 'Chat Assistant',    section: null },
-  { to: '/patient/appointments',      icon: '📅', label: 'My Appointments',   section: 'Health' },
-  { to: '/patient/appointments/book', icon: '➕', label: 'Book Appointment',  section: null },
-  { to: '/patient/lab-tests',         icon: '🧪', label: 'My Lab Tests',      section: null },
-  { to: '/patient/lab-tests/order',   icon: '🔬', label: 'Order Lab Test',    section: null },
-  { to: '/patient/settings',          icon: '⚙️', label: 'Settings',          section: 'Account' },
+  { to: '/patient/chat',              icon: '💬', label: 'Chat Assistant',   section: null     },
+  { to: '/patient/appointments',      icon: '📅', label: 'My Appointments',  section: 'Health' },
+  { to: '/patient/appointments/book', icon: '➕', label: 'Book Appointment', section: null     },
+  // Lab Tests merges "My Lab Tests" and "Order Lab Test" — patients don't distinguish these
+  { to: '/patient/lab-tests',         icon: '🧪', label: 'Lab Tests',        section: null     },
+  { to: '/patient/settings',          icon: '⚙️', label: 'Settings',         section: 'Account'},
 ];
 
 function PreviuLogo({ size = 32 }) {
@@ -141,3 +141,4 @@ export function PatientAppShell({ children, breadcrumbs }) {
     </div>
   );
 }
+
