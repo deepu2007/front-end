@@ -36,8 +36,8 @@ function PreviuLogo({ size = 36 }) {
       <rect width="40" height="40" rx="10" fill="url(#logo-bg)"/>
       <defs>
         <linearGradient id="logo-bg" x1="0" y1="0" x2="40" y2="40" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#5b6ef5"/>
-          <stop offset="100%" stopColor="#8b5cf6"/>
+          <stop offset="0%" stopColor="var(--brand-logo-from, #5b6ef5)"/>
+          <stop offset="100%" stopColor="var(--brand-logo-to, #8b5cf6)"/>
         </linearGradient>
       </defs>
       {/* Waveform / pulse line matching Figma icon */}
@@ -101,7 +101,7 @@ function AvatarMenu({ user, logout }) {
       {open && (
         <div style={{
           position: 'absolute', top: 'calc(100% + 8px)', right: 0,
-          background: '#fff', border: '1px solid #e5e1d8',
+          background: 'var(--bg-surface)', border: '1px solid var(--border)',
           borderRadius: 10, minWidth: 200,
           boxShadow: '0 4px 16px rgba(0,0,0,0.12)',
           zIndex: 200, overflow: 'hidden',
@@ -109,17 +109,17 @@ function AvatarMenu({ user, logout }) {
           {/* User identity */}
           <div style={{
             padding: '12px 16px',
-            borderBottom: '1px solid #f0ece4',
-            background: '#faf8f4',
+            borderBottom: '1px solid var(--bg-canvas)',
+            background: 'var(--bg-subtle)',
           }}>
-            <div style={{ fontWeight: 600, fontSize: 13, color: '#0d1e35' }}>
+            <div style={{ fontWeight: 600, fontSize: 13, color: 'var(--text-primary)' }}>
               {user?.name || user?.email}
             </div>
-            <div style={{ fontSize: 11, color: '#8b8070', marginTop: 2 }}>
+            <div style={{ fontSize: 11, color: 'var(--text-secondary)', marginTop: 2 }}>
               {user?.role === 'DOCTOR' ? 'Doctor' :
                user?.role === 'ADMIN' ? 'Admin' : 'Health Navigator'}
             </div>
-            <div style={{ fontSize: 11, color: '#b8a898', marginTop: 1 }}>
+            <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 1 }}>
               {user?.email}
             </div>
           </div>
@@ -129,16 +129,16 @@ function AvatarMenu({ user, logout }) {
             to="/settings"
             onClick={() => setOpen(false)}
             style={{ display: 'flex', alignItems: 'center', gap: 10,
-              padding: '11px 16px', fontSize: 13, color: '#0d1e35',
+              padding: '11px 16px', fontSize: 13, color: 'var(--text-primary)',
               textDecoration: 'none', transition: 'background .12s',
             }}
-            onMouseEnter={e => e.currentTarget.style.background = '#faf8f4'}
+            onMouseEnter={e => e.currentTarget.style.background = 'var(--bg-subtle)'}
             onMouseLeave={e => e.currentTarget.style.background = 'transparent'}
           >
             <span style={{ fontSize: 16 }}>⚙️</span> Settings
           </NavLink>
 
-          <div style={{ height: 1, background: '#f0ece4' }} />
+          <div style={{ height: 1, background: 'var(--bg-canvas)' }} />
 
           {/* Sign out — clearly labelled, gold left accent on hover */}
           <button
@@ -146,11 +146,11 @@ function AvatarMenu({ user, logout }) {
             style={{
               display: 'flex', alignItems: 'center', gap: 10,
               width: '100%', padding: '11px 16px', fontSize: 13,
-              color: '#9b2c2c', background: 'none', border: 'none',
+              color: 'var(--red)', background: 'none', border: 'none',
               cursor: 'pointer', fontFamily: "'DM Sans', sans-serif",
               textAlign: 'left', transition: 'background .12s',
             }}
-            onMouseEnter={e => e.currentTarget.style.background = '#fdf0f0'}
+            onMouseEnter={e => e.currentTarget.style.background = 'var(--red-bg)'}
             onMouseLeave={e => e.currentTarget.style.background = 'transparent'}
           >
             <span style={{ fontSize: 16 }}>🚪</span> Sign out
@@ -361,6 +361,7 @@ export function AppShell({ children, breadcrumbs }) {
     </div>
   );
 }
+
 
 
 
