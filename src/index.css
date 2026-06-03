@@ -8,6 +8,8 @@
   --brand-gold:    #b8843a;   /* alias */
   --brand-light:   #f5ead8;   /* light gold tint */
   --brand-green:   #2d7a4f;   /* logo green */
+  --brand-logo-from: #5b6ef5; /* logo icon gradient start — blue-purple (Figma redesign) */
+  --brand-logo-to:   #8b5cf6; /* logo icon gradient end */
 
   /* Surface */
   --bg-canvas:     #f0ece4;   /* cream page background */
@@ -2045,3 +2047,4 @@ tbody tr:hover td { background: var(--bg-hover); }
     padding-bottom: calc(60px + env(safe-area-inset-bottom)) !important;
   }
 }
+

@@ -135,13 +135,13 @@ export default function DoctorPatientsPage() {
         {[
           {
             icon: (
-              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#185fa5"
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="var(--dp-blue)"
                 strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
                 <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/>
                 <path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>
               </svg>
             ),
-            iconBg: '#e6f1fb',
+            iconBg: 'var(--dp-blue-bg)',
             label: 'TOTAL PATIENTS',
             value: stats.total,
             delta: '+12.5%',
@@ -149,13 +149,13 @@ export default function DoctorPatientsPage() {
           },
           {
             icon: (
-              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#e24b4a"
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="var(--dp-red)"
                 strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
                 <circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/>
                 <line x1="12" y1="16" x2="12.01" y2="16"/>
               </svg>
             ),
-            iconBg: '#fcebeb',
+            iconBg: 'var(--dp-red-bg)',
             label: 'CRITICAL CASES',
             value: stats.highPriority,
             delta: '-25%',
@@ -163,12 +163,12 @@ export default function DoctorPatientsPage() {
           },
           {
             icon: (
-              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#1a7a4a"
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="var(--dp-green)"
                 strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
                 <polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/>
               </svg>
             ),
-            iconBg: '#eaf3de',
+            iconBg: 'var(--dp-green-bg)',
             label: 'NEW THIS MONTH',
             value: stats.thisMonth,
             delta: '+35%',
@@ -176,12 +176,12 @@ export default function DoctorPatientsPage() {
           },
           {
             icon: (
-              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#8b5cf6"
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="var(--brand-logo-to, #8b5cf6)"
                 strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
                 <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>
               </svg>
             ),
-            iconBg: '#f3f0ff',
+            iconBg: 'var(--purple-bg)',
             label: 'ACTIVE TREATMENT',
             value: stats.pendingFollowUp,
             delta: '+8.2%',
@@ -189,7 +189,7 @@ export default function DoctorPatientsPage() {
           },
         ].map((s, i) => (
           <div key={i} style={{
-            background: '#fff', border: '1px solid var(--dp-border)',
+            background: 'var(--dp-surface)', border: '1px solid var(--dp-border)',
             borderRadius: 12, padding: '18px 20px',
           }}>
             {/* Icon + three-dot menu */}
@@ -218,7 +218,7 @@ export default function DoctorPatientsPage() {
             <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
               <span style={{
                 fontSize: 12, fontWeight: 600,
-                color: s.deltaUp ? '#1a7a4a' : '#e24b4a',
+                color: s.deltaUp ? 'var(--dp-green)' : 'var(--dp-red)',
                 display: 'flex', alignItems: 'center', gap: 2,
               }}>
                 {s.deltaUp ? '↗' : '↘'} {s.delta}
@@ -231,7 +231,7 @@ export default function DoctorPatientsPage() {
 
       {/* ── Search + filters — matches Figma ── */}
       <div style={{
-        background: '#fff', border: '1px solid var(--dp-border)',
+        background: 'var(--dp-surface)', border: '1px solid var(--dp-border)',
         borderRadius: 12, padding: '16px 20px', marginBottom: 20,
       }}>
         {/* Search input */}
@@ -271,7 +271,7 @@ export default function DoctorPatientsPage() {
             style={{
               padding: '9px 32px 9px 14px', border: '1px solid var(--dp-border)',
               borderRadius: 8, fontSize: 13, color: 'var(--dp-text)',
-              background: '#fff', cursor: 'pointer', fontFamily: 'inherit',
+              background: 'var(--dp-surface)', cursor: 'pointer', fontFamily: 'inherit',
               appearance: 'none',
               backgroundImage: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%236b7280' stroke-width='2'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E")`,
               backgroundRepeat: 'no-repeat', backgroundPosition: 'right 10px center',
@@ -289,7 +289,7 @@ export default function DoctorPatientsPage() {
             style={{
               padding: '9px 32px 9px 14px', border: '1px solid var(--dp-border)',
               borderRadius: 8, fontSize: 13, color: 'var(--dp-text)',
-              background: '#fff', cursor: 'pointer', fontFamily: 'inherit',
+              background: 'var(--dp-surface)', cursor: 'pointer', fontFamily: 'inherit',
               appearance: 'none',
               backgroundImage: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%236b7280' stroke-width='2'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E")`,
               backgroundRepeat: 'no-repeat', backgroundPosition: 'right 10px center',
@@ -371,13 +371,13 @@ export default function DoctorPatientsPage() {
                   borderBottom: '1px solid var(--dp-border)',
                   borderLeft: riskBorder,
                   alignItems: 'center',
-                  background: '#fff',
+                  background: 'var(--dp-surface)',
                   transition: 'background .12s',
                   cursor: 'pointer',
                 }}
                 onClick={() => navigate(`/doctor/patients/${p.id}`)}
                 onMouseEnter={e => e.currentTarget.style.background = 'var(--dp-surface)'}
-                onMouseLeave={e => e.currentTarget.style.background = '#fff'}
+                onMouseLeave={e => e.currentTarget.style.background = 'var(--dp-surface)'}
                 role="row"
                 tabIndex={0}
                 onKeyDown={e => e.key === 'Enter' && navigate(`/doctor/patients/${p.id}`)}
@@ -436,15 +436,15 @@ export default function DoctorPatientsPage() {
                     display: 'inline-block', padding: '4px 12px', borderRadius: 6,
                     fontSize: 12, fontWeight: 600,
                     background:
-                      p.triagePriority === 'HIGH'     ? '#fcebeb'
-                    : p.triagePriority === 'MODERATE' ? '#fff3e0'
-                    : p.triagePriority === 'LOW'       ? '#eaf3de'
-                    :                                    '#f0f0f0',
+                      p.triagePriority === 'HIGH'     ? 'var(--dp-red-bg)'
+                    : p.triagePriority === 'MODERATE' ? 'var(--dp-amber-bg)'
+                    : p.triagePriority === 'LOW'       ? 'var(--dp-green-bg)'
+                    :                                    'var(--dp-surface)',
                     color:
-                      p.triagePriority === 'HIGH'     ? '#c62828'
-                    : p.triagePriority === 'MODERATE' ? '#e65100'
-                    : p.triagePriority === 'LOW'       ? '#2e7d32'
-                    :                                    '#666',
+                      p.triagePriority === 'HIGH'     ? 'var(--dp-red)'
+                    : p.triagePriority === 'MODERATE' ? 'var(--dp-amber)'
+                    : p.triagePriority === 'LOW'       ? 'var(--dp-green)'
+                    :                                    'var(--dp-muted)',
                   }}>
                     {p.triagePriority === 'HIGH'     ? 'Critical'
                    : p.triagePriority === 'MODERATE' ? 'Moderate'
@@ -498,4 +498,5 @@ export default function DoctorPatientsPage() {
     </AppShell>
   );
 }
+
 
