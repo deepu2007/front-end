@@ -2,7 +2,7 @@
 
 > Single source of truth for the **frontend** repo only.
 > Read this at the start of every new frontend chat session.
-> Last updated: 03 June 2026 (synced from repo)
+> Last updated: 05 June 2026 (IP architecture section added)
 > Repo: https://github.com/deepu-previu/previu-frontend
 
 ---
@@ -379,9 +379,54 @@ GitHub Actions secrets required: `PREVIU_API_URL`, `DOCTOR_EMAIL`, `DOCTOR_PASSW
 
 ---
 
+## 🧠 Intellectual Property — Frontend Responsibilities
+
+> The frontend is the user-facing expression of Previu's IP. Each UI layer maps to a backend IP layer. Reference: Clinical Architecture v9.7 (The Constitution). See backend CONTEXT.md for the full IP architecture.
+
+### What each frontend surface protects
+
+| IP Layer | Backend engine | Frontend surface | Sprint |
+|---|---|---|---|
+| Layer 1 — Convergence Engine | 7-layer reasoning pipeline | `DoctorTriageView` — convergence panel, risk bars, trajectory; `LabTriageEngine.js` in-browser RF model | ✅ Sprint 8 |
+| Layer 2 — India Thresholds | India-calibrated threshold library | Risk colour coding (GREEN/AMBER/RED/CRITICAL), threshold annotations on marker values | ✅ Active |
+| Layer 3 — Biomarker Fusion | Terra + lab + subjective | Patient "Connect your wearable" UI, wearable data badge on patient cards | 🔲 Sprint 9 |
+| Layer 4 — Navigator OS | Escalation automation | Alert banners, action plan checklist, Uthara lifestyle tab, WhatsApp delivery flow | ✅ Active |
+| Layer 5 — Longitudinal Graph | Time-series health record | Trajectory tab, "My Health Timeline" page (Sprint 10), draw-date labels on charts | 🔲 Sprint 10 |
+
+### Disease Risk tab — Layer 1 IP surface *(Sprint 8 outstanding)*
+
+`DoctorPatientDetailPage` Disease Risk tab must render from `claudeRawResponse` (available in `TriageReportDto`) using `LabTriageEngine.js`. This is the primary visual manifestation of the Convergence Engine.
+
+- Parse `claudeRawResponse` JSON for domain risk bars, key findings, convergence status
+- Show confidence level when available (backend TODO: add `confidenceLevel` enum to `TriageReportDto`)
+- Wrap in `<ErrorBoundary>` — Layer 1 rendering is high-risk
+
+### 6 AI Prohibition Zones — UI must enforce
+
+Never display in any patient-facing or doctor-facing surface:
+1. A cancer diagnosis from an elevated marker (state: "elevated marker requires investigation")
+2. A diabetes diagnosis from a single draw (state: "blood sugar regulation warrants investigation")
+3. A specific medication name in subscriber output
+4. Implied symptoms the patient has not reported
+5. Reassurance against serious symptoms without "Dr. review required" flag
+6. Level C/D evidence presented with same visual weight as Level A/B
+
+These are hardcoded clinical rules from The Constitution §Automation Principles. Any AI text rendered in the UI must be checked against these before display.
+
+### Longitudinal graph — Sprint 10 roadmap
+
+- `PatientHealthTimeline` page at `/patient/timeline` — emotional moat feature
+- Draw-date axis on `TrajectoryTab` charts (backend TODO: draw dates in PDF section)
+- "Your health story since [join date]" narrative copy in patient portal
+- FHIR export button in patient settings (compliance + trust signal)
+
+---
+
 ## 🔧 Remaining TODO (Frontend)
 
-- [ ] **Keyboard shortcuts** — `useKeyboardShortcuts` hook in `src/hooks/`: `j/k` patient nav, `/` search focus, `1–8` sub-tab switching — write to CONTEXT.md before implementing
+- [ ] **Sprint 10 — Longitudinal Health Graph UI** — `PatientHealthTimeline` at `/patient/timeline`; draw-date axis on TrajectoryTab; "My Health Timeline" narrative copy; FHIR export button in patient settings
+- [ ] **Disease Risk tab** — render from `claudeRawResponse` + `LabTriageEngine.js`; show confidence level badge; wrap in ErrorBoundary (IP Layer 1 surface — Sprint 8 outstanding)
+- [ ] **Wearable connect UI** — patient "Connect your wearable" flow using Terra widget session (Sprint 9); wearable data badge on patient summary cards
 - [ ] `PreCallBriefingPage.js` — renders without AppShell, navigator is stranded without nav chrome
 - [ ] Navigator login — "Forgot password?" span fires nothing; needs email reset flow
 - [ ] Patient login — no password recovery path (OTP reset flow)
