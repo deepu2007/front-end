@@ -514,10 +514,10 @@ function RecordRow({ record, onDownload, onDelete, onShowReport, onRerunTriage, 
         <button type="button" onClick={() => setEditing(e => !e)}
           title="Edit draw date or lab name"
           style={{
-            padding: '6px 8px', border: '1px solid #ddd5c8',
+            padding: '6px 10px', border: '1px solid #ddd5c8',
             borderRadius: 7, background: editing ? 'var(--bg-canvas)' : '#fff',
-            cursor: 'pointer', fontSize: 12, color: 'var(--text-secondary)',
-          }}>✏</button>
+            cursor: 'pointer', fontSize: 12, fontWeight: 600, color: 'var(--text-secondary)',
+          }}>✎ Edit</button>
         <button type="button" onClick={() => onDelete(record)} title="Delete" style={{
           padding: '6px 8px', border: '1px solid #f0b0b0',
           borderRadius: 7, background: '#fff', cursor: 'pointer',
