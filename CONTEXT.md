@@ -364,7 +364,7 @@ api.get('/doctor/appointments', { params: { doctorEmail, filter } })
 
 ## 🧪 Integration Tests — `tests/run.js`
 
-47 tests, Node 18+, no npm install needed. Runs on push to main + daily 06:00 UTC.
+52 tests, Node 18+, no npm install needed. Runs on push to main + daily 06:00 UTC.
 
 ```
 TC-01–TC-04   Auth + patient discovery
@@ -379,6 +379,8 @@ TC-29–TC-38   Sprint 2 — empty states, prescription lifecycle,
                focus management, sort regression
 TC-39–TC-47   Sprint 8 — CanonicalThreshold Registry, India thresholds,
                oncology hold, conditional pending, gender split, auth guard
+TC-48–TC-52   Sprint 9 — TriageActionOrchestrator: AUTO_TRIAGE action items,
+               V20 migration verify, 401 guard, format check, soft-pass
 ```
 
 GitHub Actions secrets required: `PREVIU_API_URL`, `DOCTOR_EMAIL`, `DOCTOR_PASSWORD`
