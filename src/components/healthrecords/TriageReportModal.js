@@ -4,7 +4,34 @@
 // PDF download opens a dedicated print window (not window.print on the main page).
 // Biomarker hero cards match the template's bm-card design.
 
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useCallback, useRef, Component } from 'react';
+
+// ErrorBoundary for Disease Risk tab — Layer 1 IP surface.
+// claudeRawResponse parsing involves multiple steps; any failure degrades gracefully.
+class RiskErrorBoundary extends Component {
+  constructor(props) { super(props); this.state = { hasError: false }; }
+  static getDerivedStateFromError() { return { hasError: true }; }
+  componentDidCatch(err, info) { console.error('RiskTab render error:', err, info); }
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div style={{
+          padding:'32px', textAlign:'center', borderRadius:8,
+          background:'var(--rpt-bg)', border:'1px solid var(--rpt-rule)',
+        }}>
+          <div style={{ fontSize:28, marginBottom:10 }}>&#9888;&#65039;</div>
+          <div style={{ fontWeight:700, color:'var(--rpt-navy)', marginBottom:6 }}>
+            Disease risk could not be rendered
+          </div>
+          <div style={{ fontSize:12, color:'var(--rpt-ink-4)' }}>
+            The AI analysis data could not be parsed. Please re-run triage to regenerate this report.
+          </div>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
 import { createPortal } from 'react-dom';
 import { healthRecordAPI } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
@@ -694,7 +721,7 @@ function RiskTab({ triage, markers }) {
       pct: Math.min(Math.round(metScore / Math.max(metDrivers.length,1) * 80), 90),
       band: metLevel === 'high' ? 'High' : metLevel === 'moderate' ? 'Elevated' : 'Low',
       color: metLevel,
-      window: 'Current presence',
+      window: 'Estimated risk',
       baseline: 'NCEP criteria',
       summary: `${metScore} of ${metDrivers.length} metabolic markers are outside optimal range.`,
       contributors: metDrivers.slice(0,4).map(m => ({ name:`${m.name} ${m.value ?? ''}`, w: statusCls(m.status) })),
@@ -719,20 +746,33 @@ function RiskTab({ triage, markers }) {
 
   // Fallback if no markers
   if (risks.length === 0) {
-    return (
-      <div className="rpt-placeholder">
-        <div className="rpt-placeholder-icon">📊</div>
-        <div className="rpt-placeholder-title">Disease risk not available</div>
-        <div className="rpt-placeholder-body">Insufficient marker data to compute individual disease risk scores. Please ensure marker data was extracted correctly.</div>
-      </div>
-    );
-  }
+  // Change 2: Confidence level derived from marker count
+  // Backend TODO: add confidenceLevel enum to TriageReportDto for ML-derived value
+  const totalMarkers = markers.length;
+  const confidenceLevel = totalMarkers >= 11 ? 'HIGH'
+                        : totalMarkers >= 6  ? 'MODERATE'
+                        : totalMarkers >= 3  ? 'LOW'
+                        : 'INSUFFICIENT';
+  const confColor = confidenceLevel === 'HIGH'     ? 'var(--rpt-good)'
+                  : confidenceLevel === 'MODERATE' ? '#b8843a'
+                  : confidenceLevel === 'LOW'      ? 'var(--rpt-warn)'
+                  :                                  'var(--rpt-bad)';
 
   return (
     <div>
       <div className="rpt-sh" style={{ marginTop:0 }}>
         <div className="rpt-st">Disease Risk <span className="a">· AI-estimated from markers</span></div>
-        <div className="rpt-ss">{risks.length} risk categories computed</div>
+        <div style={{ display:'flex', alignItems:'center', gap:10 }}>
+          <div className="rpt-ss">{risks.length} risk categories computed</div>
+          <span style={{
+            padding:'2px 9px', borderRadius:100, fontSize:10, fontWeight:700,
+            letterSpacing:'0.5px', textTransform:'uppercase',
+            background: confColor + '22', color: confColor,
+            border: '1px solid ' + confColor + '50',
+          }}>
+            {confidenceLevel} CONFIDENCE · {totalMarkers} markers
+          </span>
+        </div>
       </div>
       <div className="rpt-risk-grid">
         {risks.map((r,i) => (
@@ -758,6 +798,16 @@ function RiskTab({ triage, markers }) {
                 ))}
               </div>
             )}
+            {/* Change 4: Per-card Constitution disclaimer — AI Prohibition Zone */}
+            <div style={{
+              marginTop:10, paddingTop:8,
+              borderTop:'1px solid var(--rpt-rule)',
+              fontSize:10, color:'var(--rpt-ink-4)',
+              fontStyle:'italic', lineHeight:1.5,
+            }}>
+              AI-estimated from available markers only. Not a clinical diagnosis.
+              Physician confirmation required before any treatment decision.
+            </div>
           </div>
         ))}
       </div>
@@ -2604,7 +2654,7 @@ export default function TriageReportModal({ triageResult, healthRecord, patient,
           <div className="rpt-tab-panel">
             {tab === 'overview'    && <OverviewTab    triage={triageResult} markers={markers} missing={allMissing} />}
             {tab === 'markers'     && <MarkersTab     markers={markers} rfMarkers={rfMarkers} triage={triageResult} />}
-            {tab === 'risk'        && <RiskTab        triage={triageResult} markers={markers} />}
+            {tab === 'risk'        && <RiskErrorBoundary><RiskTab triage={triageResult} markers={markers} /></RiskErrorBoundary>}
             {tab === 'trajectory'  && <TrajectoryTab  triage={triageResult} markers={markers} history={triageHistory} healthRecord={healthRecord} />}
             {tab === 'convergence' && <ConvergenceTab triage={triageResult} markers={markers} />}
             {tab === 'actions'     && <ActionPlanTab  triage={triageResult} missing={allMissing} patientId={patient?.id} recordId={healthRecord?.id} navigatorId={navigatorId} patient={patient} drawDate={healthRecord?.drawDate} />}
