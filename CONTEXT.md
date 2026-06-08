@@ -2,7 +2,7 @@
 
 > Single source of truth for the **frontend** repo only.
 > Read this at the start of every new frontend chat session.
-> Last updated: 05 June 2026 (IP architecture section added)
+> Last updated: 08 June 2026 (Sprint 8 complete — triage engine, Re-run flow, health records UX)
 > Repo: https://github.com/deepu-previu/previu-frontend
 
 ---
@@ -147,6 +147,10 @@ previu-frontend/
 │   │   │                             → 1.2s delay → role-aware redirect
 │   │   │                             (doctor/navigator → /nav-login, patient → /login)
 │   │   ├── doctorApi.js
+│   │   ├── thresholdApi.js         ← NEW Sprint 8: classifyMarkers(), buildClassifyPayload(),
+│   │   │                             buildClassifyPayloadFromClaude(), severityToStatus(),
+│   │   │                             buildRegistryResultMap()
+│   │   │                             Calls POST /api/threshold/classify
 │   │   ├── chatService.js
 │   │   ├── toolRouter.js
 │   │   └── razorpay.js
@@ -360,7 +364,7 @@ api.get('/doctor/appointments', { params: { doctorEmail, filter } })
 
 ## 🧪 Integration Tests — `tests/run.js`
 
-38 tests, Node 18+, no npm install needed. Runs on push to main + daily 06:00 UTC.
+47 tests, Node 18+, no npm install needed. Runs on push to main + daily 06:00 UTC.
 
 ```
 TC-01–TC-04   Auth + patient discovery
@@ -373,6 +377,8 @@ TC-18–TC-28   Sprint 1 — session expiry (401|403), mutation handlers,
 TC-29–TC-38   Sprint 2 — empty states, prescription lifecycle,
                toggle round-trip, PDF field completeness, aria fields,
                focus management, sort regression
+TC-39–TC-47   Sprint 8 — CanonicalThreshold Registry, India thresholds,
+               oncology hold, conditional pending, gender split, auth guard
 ```
 
 GitHub Actions secrets required: `PREVIU_API_URL`, `DOCTOR_EMAIL`, `DOCTOR_PASSWORD`
@@ -426,6 +432,9 @@ These are hardcoded clinical rules from The Constitution §Automation Principles
 
 - [ ] **Sprint 10 — Longitudinal Health Graph UI** — `PatientHealthTimeline` at `/patient/timeline`; draw-date axis on TrajectoryTab; "My Health Timeline" narrative copy; FHIR export button in patient settings
 - [ ] **Disease Risk tab** — render from `claudeRawResponse` + `LabTriageEngine.js`; show confidence level badge; wrap in ErrorBoundary (IP Layer 1 surface — Sprint 8 outstanding)
+- [x] **LabTriageEngine.js expanded** — full preventive panel (15 markers, 6 domains). Registry wired via thresholdApi.js. Session persistence (sessionStorage). Re-run on existing records.
+- [x] **HealthRecordsTab.js** — Re-run/Run Triage/Re-upload buttons by status+hasExtractedText. Inline draw date + lab name edit. All 5 records visible (was is_latest filtered).
+- [x] **useAutoTriage.js** — accepts preExtractedText 5th param, skips Steps 1+2 on re-run path.
 - [ ] **Wearable connect UI** — patient "Connect your wearable" flow using Terra widget session (Sprint 9); wearable data badge on patient summary cards
 - [ ] `PreCallBriefingPage.js` — renders without AppShell, navigator is stranded without nav chrome
 - [ ] Navigator login — "Forgot password?" span fires nothing; needs email reset flow
@@ -442,6 +451,23 @@ These are hardcoded clinical rules from The Constitution §Automation Principles
 - [ ] Analytics page at `/doctor/analytics` — nav item present, page not yet built (stub needed)
 - [ ] Sprint 9 — Wearable Integration (Terra/Health Connect) — patient "Connect your wearable" UI
 - [ ] Fix stale comment in `doctorApi.js` — `doctorPatientAPI.list` says `doctorId` but passes `doctorEmail`
+
+---
+
+## 📐 Conventions & Decisions (Frontend)
+
+> Newest first. One entry per decision.
+
+### Sprint 8 — 08 June 2026
+
+- **`thresholdApi.js` is the registry API layer** — all classify calls go through this service, never direct `api.post()`. Maintains `buildClassifyPayload` and `buildClassifyPayloadFromClaude` for text vs manual modes.
+- **LabTriageEngine session persistence** — `sessionStorage` keyed by `patientId` (`previu_triage_{id}`). Saves `mode`, `reportText`, `markerValues`, `extractedText`. Clears on `handleClearSession()`. Never persists `File` objects.
+- **Re-run button logic** — driven by `processingStatus` + `hasExtractedText` from DTO. Never derive from `extractedText` presence in list payload (omitted for efficiency). Three states: Re-run (TRIAGED+text), Run Triage (EXTRACTED+text), Re-upload (EXTRACTED+no text).
+- **`handleRerunTriage` fetches full record** — list DTO omits `extractedText`. Re-run calls `healthRecordAPI.get(patientId, record.id)` to get the text, then passes as 5th arg to `runAutoTriage`.
+- **`useAutoTriage` preExtractedText param** — 5th optional param. When provided, Steps 1 (PDF extract) and 2 (saveExtractedText PATCH) are skipped. Stage jumps straight to `CLAUDE`.
+- **Draw date edit is inline** — no modal. `RecordRow` local state (`editing`, `editDate`, `editLab`). Save calls `onUpdateMeta` prop → `handleUpdateMeta` in parent → `healthRecordAPI.update()` → local state update. No full reload.
+- **Edit button uses text not emoji** — `✎ Edit` not `✏`. Pencil emoji renders as `–` in some browsers.
+- **`RFModel.parseMarkersForRF` extended** — TSH, VitD, B12, Haemoglobin, FBS added. These are display-only in RF (contribution=0); severity comes from registry. RF tree logic unchanged.
 
 ---
 
