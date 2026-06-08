@@ -5,6 +5,19 @@
 // Biomarker hero cards match the template's bm-card design.
 
 import React, { useState, useEffect, useCallback, useRef, Component } from 'react';
+import { createPortal } from 'react-dom';
+import { healthRecordAPI } from '../../services/api';
+import { useAuth } from '../../context/AuthContext';
+import {
+  buildActionPlan,
+  deserializeActionPlan,
+  deserializeCheckedState,
+  toggleCheckedState,
+  groupByPriority,
+  serializeActionPlan,
+} from '../../utils/triageUtils';
+import { buildWhatsAppDraft, openWhatsAppDraft } from '../../utils/whatsappUtils';
+import { watiAPI } from '../../services/api';
 
 // ErrorBoundary for Disease Risk tab — Layer 1 IP surface.
 // claudeRawResponse parsing involves multiple steps; any failure degrades gracefully.
@@ -32,19 +45,6 @@ class RiskErrorBoundary extends Component {
     return this.props.children;
   }
 }
-import { createPortal } from 'react-dom';
-import { healthRecordAPI } from '../../services/api';
-import { useAuth } from '../../context/AuthContext';
-import {
-  buildActionPlan,
-  deserializeActionPlan,
-  deserializeCheckedState,
-  toggleCheckedState,
-  groupByPriority,
-  serializeActionPlan,
-} from '../../utils/triageUtils';
-import { buildWhatsAppDraft, openWhatsAppDraft } from '../../utils/whatsappUtils';
-import { watiAPI } from '../../services/api';
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
