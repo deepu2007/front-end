@@ -381,7 +381,7 @@ function UploadModal({ patientId, patient, onClose, onUploaded }) {
 
 // ── Record Row ────────────────────────────────────────────────────────────────
 
-function RecordRow({ record, onDownload, onDelete, onShowReport }) {
+function RecordRow({ record, onDownload, onDelete, onShowReport, onRerunTriage, isRerunning }) {
   const [downloading, setDownloading] = useState(false);
   const typeConfig = getTypeConfig(record.recordType);
 
@@ -448,6 +448,24 @@ function RecordRow({ record, onDownload, onDelete, onShowReport }) {
             📊 View Report
           </button>
         )}
+        {/* Re-run Triage — only for blood tests with stored extracted text */}
+        {record.recordType === 'BLOOD_TEST' && record.extractedText && (
+          <button
+            type="button"
+            onClick={() => onRerunTriage(record)}
+            disabled={isRerunning}
+            title={isRerunning ? 'Re-triage in progress…' : 'Re-run triage on this report'}
+            style={{
+              padding: '6px 10px', border: '1px solid #a8dfc0',
+              borderRadius: 7, background: isRerunning ? 'var(--green-bg)' : '#fff',
+              cursor: isRerunning ? 'not-allowed' : 'pointer',
+              fontSize: 12, fontWeight: 600, color: 'var(--green)',
+              opacity: isRerunning ? 0.7 : 1, whiteSpace: 'nowrap',
+            }}
+          >
+            {isRerunning ? '⏳ Re-running…' : '🔄 Re-run'}
+          </button>
+        )}
         <button type="button" onClick={handleDownload} disabled={downloading} style={{
           padding: '6px 10px', border: '1px solid #ddd5c8',
           borderRadius: 7, background: '#fff', cursor: 'pointer',
@@ -482,6 +500,8 @@ export default function HealthRecordsTab({ patient, autoOpenRecordId = null }) {
 
   // Auto-triage: tracks current triaging record + pipeline stage
   const [triagingRecordId, setTriagingRecordId] = useState(null);
+  // Re-run triage: tracks which existing record is being re-triaged
+  const [rerunningRecordId, setRerunningRecordId] = useState(null);
   const { stage: autoTriageStage, triageError: autoTriageError, isTriaging, runAutoTriage, reset: resetTriage } = useAutoTriage();
   const triageClearTimer = useRef(null);
 
@@ -630,6 +650,57 @@ export default function HealthRecordsTab({ patient, autoOpenRecordId = null }) {
     }
   };
 
+  /**
+   * Re-run triage on an existing health record using its stored extractedText.
+   * Uses the same runAutoTriage pipeline as the initial upload.
+   * Available only for BLOOD_TEST records that have extractedText stored.
+   */
+  const handleRerunTriage = useCallback(async (record) => {
+    if (!record.extractedText) {
+      setError('No extracted text available for this record — please re-upload to re-triage.');
+      return;
+    }
+    if (rerunningRecordId) return; // prevent double-fire
+
+    setRerunningRecordId(record.id);
+    setTriagingRecordId(record.id);
+    resetTriage();
+    setError('');
+
+    try {
+      const triageResult = await runAutoTriage(record, null, patient, patientId, record.extractedText);
+
+      if (triageResult) {
+        setRecords(prev => prev.map(r =>
+          r.id === record.id
+            ? {
+                ...r,
+                processingStatus: 'TRIAGED',
+                latestTriage: {
+                  id:                 triageResult.id,
+                  consensusRiskLevel: triageResult.consensusRiskLevel,
+                  consensusRiskScore: triageResult.consensusRiskScore,
+                  hasAcuteAlert:      triageResult.hasAcuteAlert,
+                  acuteAlertDetail:   triageResult.acuteAlertDetail,
+                  createdAt:          triageResult.createdAt,
+                },
+              }
+            : r
+        ));
+      }
+    } catch (err) {
+      setError(`Re-run triage failed: ${err.message || 'Please try again.'}`);
+    } finally {
+      setRerunningRecordId(null);
+      // Clear triaging indicator after 3 seconds
+      if (triageClearTimer.current) clearTimeout(triageClearTimer.current);
+      triageClearTimer.current = setTimeout(() => {
+        setTriagingRecordId(null);
+        resetTriage();
+      }, 3000);
+    }
+  }, [rerunningRecordId, patient, patientId, runAutoTriage, resetTriage]);
+
   const filteredRecords = filterType === 'ALL'
     ? records
     : records.filter(r => r.recordType === filterType);
@@ -769,7 +840,14 @@ export default function HealthRecordsTab({ patient, autoOpenRecordId = null }) {
           <div style={{ background: '#fff', border: '1px solid #ede7dc', borderRadius: 10, overflow: 'hidden' }}>
             {grouped[date].map(record => (
               <div key={record.id}>
-                <RecordRow record={record} onDownload={handleDownload} onDelete={handleDelete} onShowReport={handleShowReport} />
+                <RecordRow
+                  record={record}
+                  onDownload={handleDownload}
+                  onDelete={handleDelete}
+                  onShowReport={handleShowReport}
+                  onRerunTriage={handleRerunTriage}
+                  isRerunning={rerunningRecordId === record.id}
+                />
                 {triagingRecordId === record.id && (
                   <div style={{ padding: '0 14px 10px' }}>
                     <TriageProgressBanner
