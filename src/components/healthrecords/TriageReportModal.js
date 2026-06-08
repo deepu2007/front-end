@@ -746,6 +746,15 @@ function RiskTab({ triage, markers }) {
 
   // Fallback if no markers
   if (risks.length === 0) {
+    return (
+      <div className="rpt-placeholder">
+        <div className="rpt-placeholder-icon">&#x1F4CA;</div>
+        <div className="rpt-placeholder-title">Disease risk not available</div>
+        <div className="rpt-placeholder-body">Insufficient marker data to compute individual disease risk scores. Please ensure marker data was extracted correctly.</div>
+      </div>
+    );
+  }
+
   // Change 2: Confidence level derived from marker count
   // Backend TODO: add confidenceLevel enum to TriageReportDto for ML-derived value
   const totalMarkers = markers.length;
