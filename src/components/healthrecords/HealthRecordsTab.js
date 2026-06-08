@@ -381,7 +381,7 @@ function UploadModal({ patientId, patient, onClose, onUploaded }) {
 
 // ── Record Row ────────────────────────────────────────────────────────────────
 
-function RecordRow({ record, onDownload, onDelete, onShowReport, onRerunTriage, isRerunning }) {
+function RecordRow({ record, onDownload, onDelete, onShowReport, onRerunTriage, isRerunning, onReupload }) {
   const [downloading, setDownloading] = useState(false);
   const typeConfig = getTypeConfig(record.recordType);
 
@@ -448,26 +448,47 @@ function RecordRow({ record, onDownload, onDelete, onShowReport, onRerunTriage, 
             📊 View Report
           </button>
         )}
-        {/* Re-run Triage — for blood tests that are EXTRACTED or already TRIAGED.
-             extractedText may not be in the list DTO — condition uses processingStatus
-             which IS always present. Full record is fetched in handleRerunTriage. */}
+        {/* Re-run / Re-upload — for blood tests that have been through extraction.
+             hasExtractedText (from backend DTO) tells us which action to show:
+               true  → text is in DB → show 🔄 Re-run Triage
+               false → text lost (e.g. 529 before saveExtractedText) → show ↑ Re-upload
+        */}
         {record.recordType === 'BLOOD_TEST' &&
          ['EXTRACTED', 'TRIAGED', 'NEEDS_MANUAL_REVIEW'].includes(record.processingStatus) && (
-          <button
-            type="button"
-            onClick={() => onRerunTriage(record)}
-            disabled={isRerunning}
-            title={isRerunning ? 'Re-triage in progress…' : 'Re-run triage on this report'}
-            style={{
-              padding: '6px 10px', border: '1px solid #a8dfc0',
-              borderRadius: 7, background: isRerunning ? 'var(--green-bg)' : '#fff',
-              cursor: isRerunning ? 'not-allowed' : 'pointer',
-              fontSize: 12, fontWeight: 600, color: 'var(--green)',
-              opacity: isRerunning ? 0.7 : 1, whiteSpace: 'nowrap',
-            }}
-          >
-            {isRerunning ? '⏳ Re-running…' : '🔄 Re-run'}
-          </button>
+          record.hasExtractedText
+            ? (
+              <button
+                type="button"
+                onClick={() => onRerunTriage(record)}
+                disabled={isRerunning}
+                title={isRerunning ? 'Re-triage in progress…' : 'Re-run triage using stored report text'}
+                style={{
+                  padding: '6px 10px', border: '1px solid #a8dfc0',
+                  borderRadius: 7, background: isRerunning ? 'var(--green-bg)' : '#fff',
+                  cursor: isRerunning ? 'not-allowed' : 'pointer',
+                  fontSize: 12, fontWeight: 600, color: 'var(--green)',
+                  opacity: isRerunning ? 0.7 : 1, whiteSpace: 'nowrap',
+                }}
+              >
+                {isRerunning ? '⏳ Re-running…' : '🔄 Re-run'}
+              </button>
+            )
+            : (
+              <button
+                type="button"
+                onClick={() => onReupload(record)}
+                title="Text extraction was incomplete — re-upload the PDF to triage"
+                style={{
+                  padding: '6px 10px', border: '1px solid var(--amber)',
+                  borderRadius: 7, background: '#fff',
+                  cursor: 'pointer',
+                  fontSize: 12, fontWeight: 600, color: 'var(--amber)',
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                ↑ Re-upload
+              </button>
+            )
         )}
         <button type="button" onClick={handleDownload} disabled={downloading} style={{
           padding: '6px 10px', border: '1px solid #ddd5c8',
@@ -654,6 +675,17 @@ export default function HealthRecordsTab({ patient, autoOpenRecordId = null }) {
   };
 
   /**
+   * Open the upload modal pre-populated with this record's metadata for re-upload.
+   * Used when extractedText is missing (triage failed before saveExtractedText was called).
+   * Currently opens the upload modal — navigator re-selects the file and submits.
+   */
+  const handleReupload = useCallback((_record) => {
+    // Open the upload modal — navigator re-uploads the same file
+    // Future: pre-populate recordType and drawDate from _record
+    setShowUpload(true);
+  }, []);
+
+  /**
    * Re-run triage on an existing health record using its stored extractedText.
    * Uses the same runAutoTriage pipeline as the initial upload.
    * Available only for BLOOD_TEST records that have extractedText stored.
@@ -667,25 +699,25 @@ export default function HealthRecordsTab({ patient, autoOpenRecordId = null }) {
     setError('');
 
     try {
-      // extractedText may not be in the list DTO — fetch the full record if needed.
-      // This is the case for records uploaded before extractedText was added to the DTO,
-      // or when the list endpoint omits it for payload efficiency.
-      let extractedText = record.extractedText;
-      if (!extractedText) {
-        try {
-          const fullRecord = await healthRecordAPI.get(patientId, record.id);
-          extractedText = fullRecord.data.extractedText;
-        } catch {
-          setError('Could not load report text — please try again.');
-          setRerunningRecordId(null);
-          setTriagingRecordId(null);
-          resetTriage();
-          return;
-        }
+      // Fetch the full record to get extractedText.
+      // The list DTO omits extractedText for payload efficiency —
+      // hasExtractedText (boolean) tells us it exists, then we fetch it.
+      let extractedText = null;
+      try {
+        const fullRecord = await healthRecordAPI.get(patientId, record.id);
+        extractedText = fullRecord.data.extractedText;
+      } catch {
+        setError('Could not load report text — please try again.');
+        setRerunningRecordId(null);
+        setTriagingRecordId(null);
+        resetTriage();
+        return;
       }
 
       if (!extractedText) {
-        setError('No extracted text for this record — please re-upload to re-triage.');
+        // Shouldn't happen since hasExtractedText=true gated the button,
+        // but handle gracefully in case of race condition.
+        setError('No extracted text found — please re-upload the PDF.');
         setRerunningRecordId(null);
         setTriagingRecordId(null);
         resetTriage();
@@ -871,6 +903,7 @@ export default function HealthRecordsTab({ patient, autoOpenRecordId = null }) {
                   onShowReport={handleShowReport}
                   onRerunTriage={handleRerunTriage}
                   isRerunning={rerunningRecordId === record.id}
+                  onReupload={handleReupload}
                 />
                 {triagingRecordId === record.id && (
                   <div style={{ padding: '0 14px 10px' }}>
