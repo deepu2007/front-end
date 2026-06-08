@@ -448,48 +448,41 @@ function RecordRow({ record, onDownload, onDelete, onShowReport, onRerunTriage, 
             📊 View Report
           </button>
         )}
-        {/* Re-run / Re-upload — for blood tests that have been through extraction.
-             hasExtractedText (from backend DTO) tells us which action to show:
-               true  → text is in DB → show 🔄 Re-run Triage
-               false → text lost (e.g. 529 before saveExtractedText) → show ↑ Re-upload
+        {/* ── Triage action buttons — blood tests only ──────────────────────
+             TRIAGED + hasExtractedText  → Re-run (regenerate with updated logic)
+             TRIAGED + no text           → nothing (View Report is enough)
+             EXTRACTED/NEEDS_REVIEW + text → Run Triage (first triage failed)
+             EXTRACTED/NEEDS_REVIEW + no text → Re-upload (extraction incomplete)
+             UPLOADED                    → nothing
         */}
-        {record.recordType === 'BLOOD_TEST' &&
-         ['EXTRACTED', 'TRIAGED', 'NEEDS_MANUAL_REVIEW'].includes(record.processingStatus) && (
-          record.hasExtractedText
-            ? (
-              <button
-                type="button"
-                onClick={() => onRerunTriage(record)}
-                disabled={isRerunning}
-                title={isRerunning ? 'Re-triage in progress…' : 'Re-run triage using stored report text'}
-                style={{
-                  padding: '6px 10px', border: '1px solid #a8dfc0',
-                  borderRadius: 7, background: isRerunning ? 'var(--green-bg)' : '#fff',
-                  cursor: isRerunning ? 'not-allowed' : 'pointer',
-                  fontSize: 12, fontWeight: 600, color: 'var(--green)',
-                  opacity: isRerunning ? 0.7 : 1, whiteSpace: 'nowrap',
-                }}
-              >
-                {isRerunning ? '⏳ Re-running…' : '🔄 Re-run'}
-              </button>
-            )
-            : (
-              <button
-                type="button"
-                onClick={() => onReupload(record)}
-                title="Text extraction was incomplete — re-upload the PDF to triage"
-                style={{
-                  padding: '6px 10px', border: '1px solid var(--amber)',
-                  borderRadius: 7, background: '#fff',
-                  cursor: 'pointer',
-                  fontSize: 12, fontWeight: 600, color: 'var(--amber)',
-                  whiteSpace: 'nowrap',
-                }}
-              >
-                ↑ Re-upload
-              </button>
-            )
-        )}
+        {record.recordType === 'BLOOD_TEST' && (() => {
+          const isTr  = record.processingStatus === 'TRIAGED';
+          const isExt = ['EXTRACTED', 'NEEDS_MANUAL_REVIEW'].includes(record.processingStatus);
+          const hasTxt = record.hasExtractedText;
+          const btnStyle = (color, bg) => ({
+            padding: '6px 10px', borderRadius: 7, cursor: isRerunning ? 'not-allowed' : 'pointer',
+            border: `1px solid ${color}`, background: isRerunning ? bg : '#fff',
+            fontSize: 12, fontWeight: 600, color, opacity: isRerunning ? 0.7 : 1, whiteSpace: 'nowrap',
+          });
+
+          if ((isTr || isExt) && hasTxt) return (
+            <button type="button" onClick={() => onRerunTriage(record)} disabled={isRerunning}
+              title={isTr ? 'Regenerate triage with updated clinical logic' : 'Run triage on this report'}
+              style={btnStyle('var(--green)', 'var(--green-bg)')}>
+              {isRerunning ? '⏳ Running…' : isTr ? '🔄 Re-run' : '🔄 Run Triage'}
+            </button>
+          );
+
+          if (isExt && !hasTxt) return (
+            <button type="button" onClick={() => onReupload(record)}
+              title="Extraction incomplete — re-upload the PDF"
+              style={btnStyle('var(--amber)', 'var(--amber-bg)')}>
+              ↑ Re-upload
+            </button>
+          );
+
+          return null;
+        })()}
         <button type="button" onClick={handleDownload} disabled={downloading} style={{
           padding: '6px 10px', border: '1px solid #ddd5c8',
           borderRadius: 7, background: '#fff', cursor: 'pointer',
