@@ -448,8 +448,11 @@ function RecordRow({ record, onDownload, onDelete, onShowReport, onRerunTriage, 
             📊 View Report
           </button>
         )}
-        {/* Re-run Triage — only for blood tests with stored extracted text */}
-        {record.recordType === 'BLOOD_TEST' && record.extractedText && (
+        {/* Re-run Triage — for blood tests that are EXTRACTED or already TRIAGED.
+             extractedText may not be in the list DTO — condition uses processingStatus
+             which IS always present. Full record is fetched in handleRerunTriage. */}
+        {record.recordType === 'BLOOD_TEST' &&
+         ['EXTRACTED', 'TRIAGED', 'NEEDS_MANUAL_REVIEW'].includes(record.processingStatus) && (
           <button
             type="button"
             onClick={() => onRerunTriage(record)}
@@ -656,10 +659,6 @@ export default function HealthRecordsTab({ patient, autoOpenRecordId = null }) {
    * Available only for BLOOD_TEST records that have extractedText stored.
    */
   const handleRerunTriage = useCallback(async (record) => {
-    if (!record.extractedText) {
-      setError('No extracted text available for this record — please re-upload to re-triage.');
-      return;
-    }
     if (rerunningRecordId) return; // prevent double-fire
 
     setRerunningRecordId(record.id);
@@ -668,7 +667,32 @@ export default function HealthRecordsTab({ patient, autoOpenRecordId = null }) {
     setError('');
 
     try {
-      const triageResult = await runAutoTriage(record, null, patient, patientId, record.extractedText);
+      // extractedText may not be in the list DTO — fetch the full record if needed.
+      // This is the case for records uploaded before extractedText was added to the DTO,
+      // or when the list endpoint omits it for payload efficiency.
+      let extractedText = record.extractedText;
+      if (!extractedText) {
+        try {
+          const fullRecord = await healthRecordAPI.get(patientId, record.id);
+          extractedText = fullRecord.data.extractedText;
+        } catch {
+          setError('Could not load report text — please try again.');
+          setRerunningRecordId(null);
+          setTriagingRecordId(null);
+          resetTriage();
+          return;
+        }
+      }
+
+      if (!extractedText) {
+        setError('No extracted text for this record — please re-upload to re-triage.');
+        setRerunningRecordId(null);
+        setTriagingRecordId(null);
+        resetTriage();
+        return;
+      }
+
+      const triageResult = await runAutoTriage(record, null, patient, patientId, extractedText);
 
       if (triageResult) {
         setRecords(prev => prev.map(r =>
