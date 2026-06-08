@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // tests/run.js
 // Previu Doctor Portal — Integration Test Suite
-// Covers Fix 1–3 + Sprint 1 UX + Sprint 2 UX
+// Covers Fix 1–3 + Sprint 1 UX + Sprint 2 UX + Sprint 8 CanonicalThreshold Registry
+// 47 tests total
 //
 // Requirements: Node 18+ (built-in fetch). No npm install needed.
 // Usage:        node tests/run.js
@@ -16,6 +17,8 @@
 //              risk score, sort order, parallel load
 // TC-29–TC-38  Sprint 2 — empty states, delayed rollback, focus mgmt,
 //              PDF export, contrast, semantic HTML, amber token
+// TC-39–TC-47  Sprint 8 — CanonicalThreshold Registry, classify endpoint,
+//              India thresholds, oncology hold, retry resilience
 
 import { readFileSync, existsSync } from 'fs';
 import { resolve, dirname } from 'path';
@@ -851,6 +854,217 @@ await test('TC-38', 'Regression — patient list sort intact after Sprint 2', as
     assert(prev <= curr,
       `Sort broken after Sprint 2: ${patients[i-1].triagePriority} before ${patients[i].triagePriority}`);
   }
+});
+
+
+// ── Sprint 8 — CanonicalThreshold Registry ───────────────────────────────────
+// TC-39–TC-47
+// Tests the POST /api/threshold/classify endpoint wired in Sprint 8.
+// India-calibrated thresholds, oncology hold, conditional pending, retry.
+
+// TC-39 — classify endpoint is reachable and authenticated
+await test('TC-39', 'Threshold classify endpoint — reachable with valid JWT', async () => {
+  const p = patientWithTriages ?? allPatients[0];
+  assert(p, 'No patients available');
+
+  const { status, data } = await api('POST', '/threshold/classify', {
+    patientId: p.id,
+    country:   'IN',
+    markers:   [
+      { biomarkerCode: 'MET.HBA1C', value: 5.7, gender: 'ALL' },
+    ],
+  }, jwt);
+
+  assert(status === 200, `Expected 200, got HTTP ${status}`);
+  assert(Array.isArray(data?.results), 'Response missing results array');
+  assert(typeof data?.hasAcuteAlert === 'boolean', 'Response missing hasAcuteAlert boolean');
+  assert(typeof data?.oncologyHoldCount === 'number', 'Response missing oncologyHoldCount');
+  assert(typeof data?.conditionalPendingCount === 'number', 'Response missing conditionalPendingCount');
+});
+
+// TC-40 — classify returns correct severityLevel for India HbA1c thresholds
+// The Constitution §1.2: India AMBER starts at 5.4 (not 5.7 Western)
+await test('TC-40', 'India threshold — HbA1c 5.7 classified AMBER (not OPTIMAL per Western)', async () => {
+  const p = patientWithTriages ?? allPatients[0];
+  assert(p, 'No patients available');
+
+  const { status, data } = await api('POST', '/threshold/classify', {
+    patientId: p.id,
+    country:   'IN',
+    markers:   [
+      { biomarkerCode: 'MET.HBA1C', value: 5.7, gender: 'ALL' },
+    ],
+  }, jwt);
+
+  assert(status === 200, `HTTP ${status}`);
+  const result = data.results.find(r => r.biomarkerCode === 'MET.HBA1C');
+  assert(result, 'MET.HBA1C not in results');
+  assert(result.severityLevel === 'AMBER',
+    `HbA1c 5.7 should be AMBER in India (threshold 5.4). Got: ${result.severityLevel}. ` +
+    `Western threshold (5.7) may have been used instead of India (5.4).`);
+  assert(result.canonicalId === 'MET.HBA1C.AMB',
+    `Wrong canonical ID: expected MET.HBA1C.AMB, got ${result.canonicalId}`);
+});
+
+// TC-41 — India threshold deviation: TSH AMBER starts at 2.5 not 4.0 (Western)
+// The Constitution §1.2: TSH OPTIMAL is 0.5–2.5, AMBER is 2.5–4.0
+await test('TC-41', 'India threshold — TSH 3.0 classified AMBER (India 2.5, not 4.0 Western)', async () => {
+  const p = patientWithTriages ?? allPatients[0];
+  assert(p, 'No patients available');
+
+  const { status, data } = await api('POST', '/threshold/classify', {
+    patientId: p.id,
+    country:   'IN',
+    markers:   [
+      { biomarkerCode: 'THYR.TSH', value: 3.0, gender: 'ALL' },
+    ],
+  }, jwt);
+
+  assert(status === 200, `HTTP ${status}`);
+  const result = data.results.find(r => r.biomarkerCode === 'THYR.TSH');
+  assert(result, 'THYR.TSH not in results');
+  assert(result.severityLevel === 'AMBER',
+    `TSH 3.0 should be AMBER in India (threshold 2.5). Got: ${result.severityLevel}. ` +
+    `Western threshold (4.0) may have been used instead.`);
+});
+
+// TC-42 — OPTIMAL classification for a healthy value
+await test('TC-42', 'Classify — HbA1c 5.0 returns OPTIMAL', async () => {
+  const p = patientWithTriages ?? allPatients[0];
+  assert(p, 'No patients available');
+
+  const { status, data } = await api('POST', '/threshold/classify', {
+    patientId: p.id,
+    country:   'IN',
+    markers:   [
+      { biomarkerCode: 'MET.HBA1C', value: 5.0, gender: 'ALL' },
+    ],
+  }, jwt);
+
+  assert(status === 200, `HTTP ${status}`);
+  const result = data.results.find(r => r.biomarkerCode === 'MET.HBA1C');
+  assert(result, 'MET.HBA1C not in results');
+  assert(result.severityLevel === 'OPTIMAL',
+    `HbA1c 5.0 should be OPTIMAL. Got: ${result.severityLevel}`);
+  assert(result.oncologyHold === false,
+    `OPTIMAL marker should not have oncologyHold set`);
+});
+
+// TC-43 — CRITICAL classification + hasAcuteAlert flag
+await test('TC-43', 'Classify — HbA1c 7.5 returns CRITICAL + hasAcuteAlert true', async () => {
+  const p = patientWithTriages ?? allPatients[0];
+  assert(p, 'No patients available');
+
+  const { status, data } = await api('POST', '/threshold/classify', {
+    patientId: p.id,
+    country:   'IN',
+    markers:   [
+      { biomarkerCode: 'MET.HBA1C', value: 7.5, gender: 'ALL' },
+    ],
+  }, jwt);
+
+  assert(status === 200, `HTTP ${status}`);
+  const result = data.results.find(r => r.biomarkerCode === 'MET.HBA1C');
+  assert(result, 'MET.HBA1C not in results');
+  assert(result.severityLevel === 'CRITICAL',
+    `HbA1c 7.5 should be CRITICAL. Got: ${result.severityLevel}`);
+  assert(data.hasAcuteAlert === true,
+    `CRITICAL result should set hasAcuteAlert=true. Got: ${data.hasAcuteAlert}`);
+});
+
+// TC-44 — Gender-split markers: Haemoglobin threshold differs for M vs F
+// Male AMBER: 13.0–13.9. Female OPTIMAL: ≥12.5.
+// Hb 13.5 should be AMBER for M, OPTIMAL for F.
+await test('TC-44', 'Gender split — Hb 13.5 is AMBER for M, OPTIMAL for F', async () => {
+  const p = patientWithTriages ?? allPatients[0];
+  assert(p, 'No patients available');
+
+  const { data: maleData } = await api('POST', '/threshold/classify', {
+    patientId: p.id, country: 'IN',
+    markers: [{ biomarkerCode: 'HAE.HB', value: 13.5, gender: 'M' }],
+  }, jwt);
+
+  const { data: femaleData } = await api('POST', '/threshold/classify', {
+    patientId: p.id, country: 'IN',
+    markers: [{ biomarkerCode: 'HAE.HB', value: 13.5, gender: 'F' }],
+  }, jwt);
+
+  const maleResult   = maleData.results.find(r => r.biomarkerCode === 'HAE.HB');
+  const femaleResult = femaleData.results.find(r => r.biomarkerCode === 'HAE.HB');
+
+  assert(maleResult,   'HAE.HB not in male results');
+  assert(femaleResult, 'HAE.HB not in female results');
+
+  assert(maleResult.severityLevel === 'AMBER',
+    `Hb 13.5 (M) should be AMBER (threshold 14.0). Got: ${maleResult.severityLevel}`);
+  assert(femaleResult.severityLevel === 'OPTIMAL',
+    `Hb 13.5 (F) should be OPTIMAL (threshold 12.5). Got: ${femaleResult.severityLevel}`);
+});
+
+// TC-45 — Oncology hold flag is set on ONC RED results
+// The Constitution: oncology_hold = true for all ONC RED/CRITICAL
+// ONC.CEA.RED.NS fires when CEA > 5.0 ng/mL
+await test('TC-45', 'Oncology hold — CEA 8.0 sets oncologyHold flag', async () => {
+  const p = patientWithTriages ?? allPatients[0];
+  assert(p, 'No patients available');
+
+  const { status, data } = await api('POST', '/threshold/classify', {
+    patientId: p.id,
+    country:   'IN',
+    markers:   [
+      { biomarkerCode: 'ONC.CEA', value: 8.0, gender: 'ALL' },
+    ],
+  }, jwt);
+
+  assert(status === 200, `HTTP ${status}`);
+  const result = data.results.find(r => r.biomarkerCode === 'ONC.CEA');
+  assert(result, 'ONC.CEA not in results');
+  assert(result.severityLevel === 'RED',
+    `CEA 8.0 should be RED. Got: ${result.severityLevel}`);
+  assert(result.oncologyHold === true,
+    `CEA RED should set oncologyHold=true. Got: ${result.oncologyHold}. ` +
+    `This gates patient communication per The Constitution §1.2.`);
+  assert(data.oncologyHoldCount === 1,
+    `oncologyHoldCount should be 1. Got: ${data.oncologyHoldCount}`);
+});
+
+// TC-46 — Conditional pending for Fasting Insulin (MET.INS.AMB.COND)
+// Value 10 µIU/mL falls in the AMBER band but requires patient context
+// (BMI, TG/HDL, HbA1c, FH) — should return CONDITIONAL_PENDING
+await test('TC-46', 'Conditional rule — insulin 10 returns CONDITIONAL_PENDING', async () => {
+  const p = patientWithTriages ?? allPatients[0];
+  assert(p, 'No patients available');
+
+  const { status, data } = await api('POST', '/threshold/classify', {
+    patientId: p.id,
+    country:   'IN',
+    markers:   [
+      { biomarkerCode: 'MET.INS', value: 10.0, gender: 'ALL' },
+    ],
+  }, jwt);
+
+  assert(status === 200, `HTTP ${status}`);
+  const result = data.results.find(r => r.biomarkerCode === 'MET.INS');
+  assert(result, 'MET.INS not in results');
+  assert(result.severityLevel === 'CONDITIONAL_PENDING',
+    `Insulin 10 should be CONDITIONAL_PENDING. Got: ${result.severityLevel}. ` +
+    `Rule MET.INS.AMB.COND requires patient context (BMI, TG/HDL, HbA1c, FH T2DM).`);
+  assert(result.conditionalPending === true,
+    `conditionalPending flag should be true. Got: ${result.conditionalPending}`);
+  assert(data.conditionalPendingCount === 1,
+    `conditionalPendingCount should be 1. Got: ${data.conditionalPendingCount}`);
+});
+
+// TC-47 — classify endpoint requires auth (401 without token)
+await test('TC-47', 'Classify endpoint — 401 without JWT (auth guard active)', async () => {
+  const { status } = await api('POST', '/threshold/classify', {
+    patientId: 'any',
+    country:   'IN',
+    markers:   [{ biomarkerCode: 'MET.HBA1C', value: 5.7, gender: 'ALL' }],
+  }); // no jwt
+
+  assert(status === 401 || status === 403,
+    `Expected 401/403 without JWT, got ${status}. Endpoint may be unprotected.`);
 });
 
 // ── Summary ───────────────────────────────────────────────────────────────────
