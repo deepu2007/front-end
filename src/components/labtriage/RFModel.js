@@ -1,5 +1,9 @@
 // src/components/labtriage/RFModel.js
 // Pure-JS Random Forest for cardiac risk prediction.
+// Sprint 8: Extended panel markers added to parseMarkersForRF and featureFlags.
+// RF tree logic unchanged — trees remain cardiac-focused (Cleveland dataset).
+// Extended markers (TSH, VitD, B12, Hb, FBG) are display-only; severity comes from
+// the India CanonicalThreshold Registry via POST /api/threshold/classify.
 // KEY FIX: Missing markers are tracked and NEVER displayed as real values.
 // Trees that rely on missing markers are skipped (not median-filled).
 // Confidence is penalised proportionally to how many key markers are absent.
@@ -322,6 +326,12 @@ export function runRandomForest(rawFeatures) {
     f.ckmb !== undefined         && { name: 'CK-MB',            value: f.ckmb,          unit: 'U/L',    ref: '< 25',    status: f.ckmb > 40 ? 'critical' : f.ckmb > 25 ? 'elevated' : 'normal',    contribution: f.ckmb > 25 ? ((f.ckmb - 25) / 75) * 0.06 : 0 },
     f.bnp !== undefined          && { name: 'BNP',              value: f.bnp,           unit: 'pg/mL',  ref: '< 100',   status: f.bnp > 900 ? 'critical' : f.bnp > 400 ? 'elevated' : f.bnp > 100 ? 'elevated' : 'normal', contribution: f.bnp > 100 ? (f.bnp / 1000) * 0.10 : 0 },
     f.homocysteine !== undefined && { name: 'Homocysteine',     value: f.homocysteine,  unit: 'µmol/L', ref: '< 15',    status: f.homocysteine > 30 ? 'critical' : f.homocysteine > 15 ? 'elevated' : 'normal', contribution: f.homocysteine > 15 ? ((f.homocysteine - 15) / 30) * 0.07 : 0 },
+    // Extended panel — display-only, no RF contribution (severity from registry)
+    f.fastingGlucose !== undefined && { name: 'Fasting Glucose',  value: f.fastingGlucose, unit: 'mg/dL',  ref: '70–90 (India)', canonicalCode: 'MET.GLU',   status: f.fastingGlucose > 125 ? 'critical' : f.fastingGlucose > 90 ? 'elevated' : 'normal',   contribution: 0 },
+    f.tsh !== undefined            && { name: 'TSH',               value: f.tsh,            unit: 'mIU/L',  ref: '0.5–2.5 (India)', canonicalCode: 'THYR.TSH', status: f.tsh > 4.0 ? 'elevated' : f.tsh < 0.5 ? 'low' : 'normal',                          contribution: 0 },
+    f.vitD !== undefined           && { name: 'Vitamin D',         value: f.vitD,           unit: 'ng/mL',  ref: '50–80 (India)', canonicalCode: 'NUT.VITD',  status: f.vitD < 20 ? 'critical' : f.vitD < 30 ? 'elevated' : 'normal',                      contribution: 0 },
+    f.b12 !== undefined            && { name: 'Vitamin B12',       value: f.b12,            unit: 'pg/mL',  ref: '>500 (India)',   canonicalCode: 'NUT.B12',   status: f.b12 < 200 ? 'critical' : f.b12 < 300 ? 'elevated' : 'normal',                    contribution: 0 },
+    f.haemoglobin !== undefined    && { name: 'Haemoglobin',       value: f.haemoglobin,    unit: 'g/dL',   ref: '>12.5 (India)', canonicalCode: 'HAE.HB',    status: f.haemoglobin < 10 ? 'critical' : f.haemoglobin < 12 ? 'elevated' : 'normal',       contribution: 0 },
   ].filter(Boolean);
 
   return {
@@ -339,21 +349,29 @@ export function parseMarkersForRF(claudeMarkers, manualValues) {
       const val = parseFloat(m.value);
       if (isNaN(val)) return;
       const name = (m.name ?? '').toLowerCase();
-      if (name.includes('ldl'))                                   result.ldl = val;
-      else if (name.includes('hdl'))                              result.hdl = val;
-      else if (name.includes('trig'))                             result.triglycerides = val;
+      // Cardiac / metabolic — core RF features
+      if (name.includes('ldl'))                                    result.ldl = val;
+      else if (name.includes('hdl'))                               result.hdl = val;
+      else if (name.includes('trig'))                              result.triglycerides = val;
       else if (name.includes('hs-crp') || name.includes('hscrp') || (name.includes('crp') && name.includes('sens'))) result.hsCrp = val;
-      else if (name.includes('crp') && !name.includes('micro'))  result.hsCrp = val;
+      else if (name.includes('crp') && !name.includes('micro'))   result.hsCrp = val;
       else if (name.includes('hba1c') || name.includes('hb a1c') || name.includes('glycated')) result.hba1c = val;
       else if (name.includes('egfr') || name.includes('glomerular')) result.egfr = val;
-      else if (name.includes('troponin'))                         result.troponin = val;
-      else if (name.includes('ck-mb') || name.includes('ckmb'))  result.ckmb = val;
+      else if (name.includes('troponin'))                          result.troponin = val;
+      else if (name.includes('ck-mb') || name.includes('ckmb'))   result.ckmb = val;
       else if (name.includes('bnp') || name.includes('natriuretic')) result.bnp = val;
-      else if (name.includes('homocyst'))                         result.homocysteine = val;
+      else if (name.includes('homocyst'))                          result.homocysteine = val;
+      // Extended panel — display-only (not RF tree features)
+      else if (name.includes('fasting glucose') || name.includes('fbs') || name.includes('fbg')) result.fastingGlucose = val;
+      else if (name.includes('tsh'))                               result.tsh = val;
+      else if (name.includes('vitamin d') || name.includes('vit d') || name.includes('25-oh')) result.vitD = val;
+      else if (name.includes('b12') || name.includes('cobalamin')) result.b12 = val;
+      else if ((name.includes('haemoglobin') || name.includes('hemoglobin')) && !name.includes('hba1c')) result.haemoglobin = val;
     });
   }
 
   if (manualValues) {
+    // Core RF features
     if (manualValues.ldl)      result.ldl = parseFloat(manualValues.ldl);
     if (manualValues.hdl)      result.hdl = parseFloat(manualValues.hdl);
     if (manualValues.trig)     result.triglycerides = parseFloat(manualValues.trig);
@@ -364,6 +382,12 @@ export function parseMarkersForRF(claudeMarkers, manualValues) {
     if (manualValues.ckmb)     result.ckmb = parseFloat(manualValues.ckmb);
     if (manualValues.bnp)      result.bnp = parseFloat(manualValues.bnp);
     if (manualValues.hcy)      result.homocysteine = parseFloat(manualValues.hcy);
+    // Extended panel — display only (registry severity shown from backend)
+    if (manualValues.fbs)      result.fastingGlucose = parseFloat(manualValues.fbs);
+    if (manualValues.tsh)      result.tsh = parseFloat(manualValues.tsh);
+    if (manualValues.vitd)     result.vitD = parseFloat(manualValues.vitd);
+    if (manualValues.b12)      result.b12 = parseFloat(manualValues.b12);
+    if (manualValues.hb)       result.haemoglobin = parseFloat(manualValues.hb);
   }
 
   return result;
