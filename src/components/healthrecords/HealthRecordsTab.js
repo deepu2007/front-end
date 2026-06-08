@@ -381,13 +381,33 @@ function UploadModal({ patientId, patient, onClose, onUploaded }) {
 
 // ── Record Row ────────────────────────────────────────────────────────────────
 
-function RecordRow({ record, onDownload, onDelete, onShowReport, onRerunTriage, isRerunning, onReupload }) {
+function RecordRow({ record, onDownload, onDelete, onShowReport, onRerunTriage, isRerunning, onReupload, onUpdateMeta }) {
   const [downloading, setDownloading] = useState(false);
+  const [editing,     setEditing]     = useState(false);
+  const [editDate,    setEditDate]    = useState(record.drawDate || '');
+  const [editLab,     setEditLab]     = useState(record.labName  || '');
+  const [saving,      setSaving]      = useState(false);
   const typeConfig = getTypeConfig(record.recordType);
 
   const handleDownload = async () => {
     setDownloading(true);
     try { await onDownload(record); } finally { setDownloading(false); }
+  };
+
+  const handleSaveMeta = async () => {
+    setSaving(true);
+    try {
+      await onUpdateMeta(record, { drawDate: editDate || null, labName: editLab || null });
+      setEditing(false);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleCancelEdit = () => {
+    setEditDate(record.drawDate || '');
+    setEditLab(record.labName  || '');
+    setEditing(false);
   };
 
   return (
@@ -491,12 +511,72 @@ function RecordRow({ record, onDownload, onDelete, onShowReport, onRerunTriage, 
         }}>
           {downloading ? '⏳' : '⬇ Download'}
         </button>
+        <button type="button" onClick={() => setEditing(e => !e)}
+          title="Edit draw date or lab name"
+          style={{
+            padding: '6px 8px', border: '1px solid #ddd5c8',
+            borderRadius: 7, background: editing ? 'var(--bg-canvas)' : '#fff',
+            cursor: 'pointer', fontSize: 12, color: 'var(--text-secondary)',
+          }}>✏</button>
         <button type="button" onClick={() => onDelete(record)} title="Delete" style={{
           padding: '6px 8px', border: '1px solid #f0b0b0',
           borderRadius: 7, background: '#fff', cursor: 'pointer',
           fontSize: 12, color: '#b22020',
         }}>🗑</button>
       </div>
+
+      {/* Inline edit panel — draw date + lab name */}
+      {editing && (
+        <div style={{
+          width: '100%', marginTop: 10, padding: '12px 14px',
+          background: 'var(--bg-subtle)', borderRadius: 8,
+          border: '1px solid var(--bg-hover)',
+          display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'flex-end',
+        }}>
+          <div>
+            <label style={{ display: 'block', fontSize: 11, fontWeight: 600,
+              color: 'var(--text-secondary)', marginBottom: 4, fontFamily: 'var(--font-body)' }}>
+              Draw Date
+            </label>
+            <input
+              type="date"
+              className="lt-field-input"
+              value={editDate}
+              max={new Date().toISOString().split('T')[0]}
+              onChange={e => setEditDate(e.target.value)}
+              style={{ fontSize: 12, padding: '5px 9px', width: 150 }}
+            />
+          </div>
+          <div style={{ flex: 1, minWidth: 140 }}>
+            <label style={{ display: 'block', fontSize: 11, fontWeight: 600,
+              color: 'var(--text-secondary)', marginBottom: 4, fontFamily: 'var(--font-body)' }}>
+              Lab / Hospital
+            </label>
+            <input
+              type="text"
+              className="lt-field-input"
+              value={editLab}
+              placeholder="e.g. Metropolis Labs"
+              onChange={e => setEditLab(e.target.value)}
+              style={{ fontSize: 12, padding: '5px 9px', width: '100%', boxSizing: 'border-box' }}
+            />
+          </div>
+          <div style={{ display: 'flex', gap: 6 }}>
+            <button type="button" onClick={handleCancelEdit} style={{
+              padding: '6px 12px', border: '1px solid var(--bg-hover)',
+              borderRadius: 7, background: '#fff', cursor: 'pointer',
+              fontSize: 12, fontWeight: 600, color: 'var(--text-secondary)',
+              fontFamily: 'var(--font-body)',
+            }}>Cancel</button>
+            <button type="button" onClick={handleSaveMeta} disabled={saving} style={{
+              padding: '6px 14px', border: 'none',
+              borderRadius: 7, background: 'var(--brand-dark)', cursor: saving ? 'not-allowed' : 'pointer',
+              fontSize: 12, fontWeight: 600, color: '#fff', opacity: saving ? 0.7 : 1,
+              fontFamily: 'var(--font-body)',
+            }}>{saving ? '⏳ Saving…' : '✓ Save'}</button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -677,6 +757,24 @@ export default function HealthRecordsTab({ patient, autoOpenRecordId = null }) {
     // Future: pre-populate recordType and drawDate from _record
     setShowUpload(true);
   }, []);
+
+  /**
+   * Update draw date and/or lab name on an existing health record.
+   * Uses PATCH /patients/{patientId}/health-records/{recordId}.
+   * Updates the record in local state on success — no full reload needed.
+   */
+  const handleUpdateMeta = useCallback(async (record, { drawDate, labName }) => {
+    try {
+      await healthRecordAPI.update(patientId, record.id, { drawDate, labName });
+      setRecords(prev => prev.map(r =>
+        r.id === record.id
+          ? { ...r, drawDate: drawDate || r.drawDate, labName: labName || r.labName }
+          : r
+      ));
+    } catch {
+      setError('Failed to update record — please try again.');
+    }
+  }, [patientId]);
 
   /**
    * Re-run triage on an existing health record using its stored extractedText.
@@ -897,6 +995,7 @@ export default function HealthRecordsTab({ patient, autoOpenRecordId = null }) {
                   onRerunTriage={handleRerunTriage}
                   isRerunning={rerunningRecordId === record.id}
                   onReupload={handleReupload}
+                  onUpdateMeta={handleUpdateMeta}
                 />
                 {triagingRecordId === record.id && (
                   <div style={{ padding: '0 14px 10px' }}>
