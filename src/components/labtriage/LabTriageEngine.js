@@ -9,6 +9,30 @@
 import React, { useState, useRef } from 'react';
 import api from '../../services/api';
 import { runRandomForest, parseMarkersForRF, FEATURE_IMPORTANCE } from './RFModel';
+// ── Session persistence ───────────────────────────────────────────────────────
+// Persists extracted text and marker values in sessionStorage keyed by patientId.
+// Survives page refresh within the same browser tab.
+// Cleared automatically when the session ends (tab close).
+const SESSION_KEY = (patientId) => `previu_triage_${patientId}`;
+
+const loadSession = (patientId) => {
+  if (!patientId) return null;
+  try {
+    const raw = sessionStorage.getItem(SESSION_KEY(patientId));
+    return raw ? JSON.parse(raw) : null;
+  } catch { return null; }
+};
+
+const saveSession = (patientId, data) => {
+  if (!patientId) return;
+  try { sessionStorage.setItem(SESSION_KEY(patientId), JSON.stringify(data)); } catch { /* quota */ }
+};
+
+const clearSession = (patientId) => {
+  if (!patientId) return;
+  try { sessionStorage.removeItem(SESSION_KEY(patientId)); } catch { /* ignore */ }
+};
+
 import {
   classifyMarkers,
   buildClassifyPayload,
@@ -407,11 +431,14 @@ function FeatureImportanceBar() {
  * @param {object} patient - { id, firstName, lastName, age, gender, bloodType }
  */
 export default function LabTriageEngine({ patient }) {
-  const [mode,              setMode]              = useState('text');
-  const [reportText,        setReportText]        = useState('');
-  const [markerValues,      setMarkerValues]      = useState({});
-  const [uploadedFile,      setUploadedFile]      = useState(null);
-  const [extractedText,     setExtractedText]     = useState('');
+  // Restore session on mount — survives page refresh within the same tab
+  const savedSession = loadSession(patient?.id);
+
+  const [mode,              setMode]              = useState(savedSession?.mode || 'text');
+  const [reportText,        setReportText]        = useState(savedSession?.reportText || '');
+  const [markerValues,      setMarkerValues]      = useState(savedSession?.markerValues || {});
+  const [uploadedFile,      setUploadedFile]      = useState(null);  // files cannot be persisted
+  const [extractedText,     setExtractedText]     = useState(savedSession?.extractedText || '');
   const [extracting,        setExtracting]        = useState(false);
   const [dragOver,          setDragOver]          = useState(false);
   const [loading,           setLoading]           = useState(false);
@@ -422,7 +449,18 @@ export default function LabTriageEngine({ patient }) {
   const [error,             setError]             = useState(null);
   const fileInputRef = useRef();
 
+  // Persist triage session to sessionStorage on every relevant state change.
+  // This means if Anthropic 529s or the page refreshes, the navigator
+  // doesn't need to re-upload or re-type anything — just click Run Analysis.
+  // Note: uploadedFile (File object) cannot be persisted — only extractedText.
+  const patientId = patient?.id;
+  React.useEffect(() => {
+    if (!patientId) return;
+    saveSession(patientId, { mode, reportText, markerValues, extractedText });
+  }, [patientId, mode, reportText, markerValues, extractedText]);
+
   // Patient gender/age for registry classify call
+  // patientId declared above in session persistence useEffect
   const patientGender = patient?.gender?.toUpperCase() === 'FEMALE' ? 'F'
                       : patient?.gender?.toUpperCase() === 'MALE'   ? 'M'
                       : 'ALL';
@@ -559,6 +597,21 @@ export default function LabTriageEngine({ patient }) {
     }
   };
 
+  // Allow navigator to explicitly clear the saved session
+  const handleClearSession = () => {
+    clearSession(patient?.id);
+    setMode('text');
+    setReportText('');
+    setMarkerValues({});
+    setExtractedText('');
+    setUploadedFile(null);
+    setClaudeResult(null);
+    setRfResult(null);
+    setRegistryResponse(null);
+    setRegistryError(null);
+    setError(null);
+  };
+
   const hasResults = claudeResult && rfResult;
   const registryMap = buildRegistryResultMap(registryResponse);
 
@@ -672,6 +725,23 @@ export default function LabTriageEngine({ patient }) {
       {error && (
         <div style={{ color: 'var(--red)', fontSize: 13, marginTop: 10, padding: '8px 12px', background: 'var(--red-bg)', borderRadius: 7, border: '1px solid var(--red)' }}>
           ⚠ {error}
+        </div>
+      )}
+
+      {/* Session restored indicator */}
+      {savedSession && (extractedText || Object.values(markerValues).some(Boolean) || reportText) && !claudeResult && (
+        <div style={{
+          display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+          padding: '8px 12px', marginBottom: 8,
+          background: 'var(--green-bg)', border: '1px solid #a8dfc0', borderRadius: 7,
+          fontSize: 12, color: 'var(--green)',
+        }}>
+          <span>✅ Previous session restored — your data is ready. Just click Run Analysis.</span>
+          <button type="button" onClick={handleClearSession} style={{
+            background: 'none', border: 'none', cursor: 'pointer',
+            fontSize: 11, color: 'var(--text-muted)', fontFamily: 'var(--font-body)',
+            padding: '2px 6px', borderRadius: 4,
+          }}>Clear</button>
         </div>
       )}
 

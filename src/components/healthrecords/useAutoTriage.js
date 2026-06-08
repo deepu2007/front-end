@@ -96,21 +96,25 @@ export function useAutoTriage() {
   }, []);
 
   /**
-   * runAutoTriage — call this after a successful health record upload.
+   * runAutoTriage — call this after upload OR to re-run triage on an existing record.
    *
-   * @param {object} record     — the HealthRecordDTO.Response from the upload
-   * @param {File}   file       — the original File object from the upload modal
-   * @param {object} patient    — the patient object (for lab text context)
-   * @param {UUID}   patientId  — patient UUID
-   * @returns {object|null}     — updated record with latestTriage, or null if skipped/failed
+   * @param {object} record           — the HealthRecordDTO.Response
+   * @param {File|null} file          — original File object (upload path). Pass null for re-run.
+   * @param {object} patient          — the patient object (for lab text context)
+   * @param {UUID}   patientId        — patient UUID
+   * @param {string} [preExtractedText] — already-extracted text (re-run path).
+   *                                     When provided, Step 1 (PDF extraction) is skipped.
+   * @returns {object|null}           — triage result, or null if skipped/failed
    */
-  const runAutoTriage = useCallback(async (record, file, patient, patientId) => {
+  const runAutoTriage = useCallback(async (record, file, patient, patientId, preExtractedText = null) => {
     safeSetStage('IDLE');
     safeSetError(null);
 
-    // Only auto-triage blood test PDFs — other types need different handling
+    // Only auto-triage blood test PDFs — other types need different handling.
+    // For re-runs (preExtractedText provided), we skip the mimeType check
+    // since the file object is not available but the record is already a PDF.
     const isBloodTestPdf = record.recordType === 'BLOOD_TEST'
-      && (record.mimeType === 'application/pdf' || file?.type === 'application/pdf');
+      && (preExtractedText || record.mimeType === 'application/pdf' || file?.type === 'application/pdf');
 
     if (!isBloodTestPdf) {
       safeSetStage('SKIPPED');
@@ -119,27 +123,35 @@ export function useAutoTriage() {
 
     try {
       // ── Step 1: Extract PDF text client-side ─────────────────────────────────
-      safeSetStage('EXTRACTING');
+      // Skipped on re-run path — preExtractedText is already available from the DB.
 
-      let extractedText = '';
-      try {
-        extractedText = await extractPdfText(file);
-      } catch (err) {
-        // pdf.js failed — scanned PDF or corrupted. Set NEEDS_MANUAL_REVIEW and bail.
-        safeSetStage('FAILED');
-        safeSetError('PDF text extraction failed — document may be scanned. Please use the Lab Triage tab to run manually.');
-        return null;
+      let extractedText = preExtractedText || '';
+
+      if (!preExtractedText) {
+        safeSetStage('EXTRACTING');
+        try {
+          extractedText = await extractPdfText(file);
+        } catch (err) {
+          // pdf.js failed — scanned PDF or corrupted.
+          safeSetStage('FAILED');
+          safeSetError('PDF text extraction failed — document may be scanned. Please use the Lab Triage tab to run manually.');
+          return null;
+        }
+
+        if (!extractedText || extractedText.length < 50) {
+          safeSetStage('FAILED');
+          safeSetError('PDF appears to be scanned (no readable text). Please run triage manually from the Lab Triage tab.');
+          return null;
+        }
+
+        // ── Step 2: PATCH extracted text to backend ─────────────────────────────
+        // Only on initial upload — re-run already has the text saved.
+        safeSetStage('SAVING_TEXT');
+        await healthRecordAPI.saveExtractedText(patientId, record.id, extractedText);
+      } else {
+        // Re-run path: text already in DB — skip Steps 1 and 2, go straight to Claude
+        safeSetStage('CLAUDE');
       }
-
-      if (!extractedText || extractedText.length < 50) {
-        safeSetStage('FAILED');
-        safeSetError('PDF appears to be scanned (no readable text). Please run triage manually from the Lab Triage tab.');
-        return null;
-      }
-
-      // ── Step 2: PATCH extracted text to backend ───────────────────────────────
-      safeSetStage('SAVING_TEXT');
-      await healthRecordAPI.saveExtractedText(patientId, record.id, extractedText);
 
       // ── Step 3: Claude AI ──────────────────────────────────────────────────────
       safeSetStage('CLAUDE');
