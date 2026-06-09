@@ -22,6 +22,7 @@
 // threshold   TC-39–TC-47   CanonicalThreshold Registry, India thresholds
 // orchestrator TC-48–TC-52  TriageActionOrchestrator, V20/V21 migrations
 // escalation  TC-53–TC-62   CRITICAL escalation pipeline (Gap 1)
+// confidence  TC-63–TC-70   First-draw LOW confidence block (Gap 2)
 
 import { results, BASE, EMAIL } from './lib.js';
 import { run as runAuth }         from './suite/tc01-auth.js';
@@ -33,6 +34,7 @@ import { run as runSprint2 }      from './suite/tc29-sprint2-ux.js';
 import { run as runThreshold }    from './suite/tc39-sprint8-threshold.js';
 import { run as runOrchestrator } from './suite/tc48-sprint9-orchestrator.js';
 import { run as runEscalation }   from './suite/tc53-sprint9-escalation.js';
+import { run as runConfidence }   from './suite/tc63-gap2-confidence.js';
 
 const ALL_SUITES = {
   auth:         runAuth,
@@ -44,6 +46,7 @@ const ALL_SUITES = {
   threshold:    runThreshold,
   orchestrator: runOrchestrator,
   escalation:   runEscalation,
+  confidence:   runConfidence,
 };
 
 // ── Parse CLI args ────────────────────────────────────────────────────────────
