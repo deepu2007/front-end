@@ -4,9 +4,10 @@
 // 8 sub-tabs: Overview · All Markers · Disease Risk · Trajectory ·
 //             Convergence · Action Plan · Lifestyle · Notes
 //
-// Action Plan: AI items + doctor's own prescription in the same tab,
-// separated by a clear visual divider.
-// Notes: doctor clinical notes, add/view inline.
+// Gap 2 addition: LOW confidence banner — shown when confidenceLevel === 'LOW'
+// (first draw). The Constitution §I.1: "First draw only = LOW confidence.
+// Escalation above AMBER blocked. Confidence basis must be stated in every
+// clinical output."
 
 import React, { useState, useEffect, useCallback } from 'react';
 import {
@@ -32,6 +33,9 @@ const adaptReport = (report) => ({
   lifestyleRecommendation: report.lifestyleRecommendation,
   hasAcuteAlert:           report.hasAcuteAlert,
   acuteAlertDetail:        report.acuteAlertDetail,
+  // Gap 2: pass confidence level through so RiskTab can use backend value
+  confidenceLevel:         report.confidenceLevel,
+  drawCount:               report.drawCount,
   actionPlanJson:          report.actionPlan ? JSON.stringify(report.actionPlan) : null,
   actionPlanCheckedJson:   null,
   createdAt:               report.createdAt,
@@ -64,7 +68,6 @@ function ReportHeader({ report, patient, onDownload }) {
   const rColor   = score >= 70 ? 'var(--rpt-bad)' : score >= 40 ? 'var(--rpt-warn)' : 'var(--rpt-good)';
   const reportId = `PRV-${String(patient?.id || '').replace(/-/g, '').slice(0, 8).toUpperCase()}-${new Date(report.createdAt || Date.now()).toISOString().slice(0, 10).replace(/-/g, '')}`;
 
-  // Data freshness — warn if triage is older than 90 days
   const ageMs    = Date.now() - new Date(report.createdAt || 0).getTime();
   const ageDays  = Math.floor(ageMs / (1000 * 60 * 60 * 24));
   const isStale  = ageDays > 90;
@@ -103,7 +106,6 @@ function ReportHeader({ report, patient, onDownload }) {
         <div style={{ fontSize:11 }}>
           Report <strong style={{ color:'var(--rpt-navy)' }}>{reportId}</strong>
         </div>
-        {/* Freshness indicator — shows age and stale warning */}
         <div style={{ display:'flex', alignItems:'center', gap:6, flexWrap:'wrap' }}>
           <span>Generated <strong>{fmtDate(report.createdAt)}</strong></span>
           <span style={{
@@ -115,7 +117,6 @@ function ReportHeader({ report, patient, onDownload }) {
             {ageLabel}
           </span>
         </div>
-        {/* Stale warning — shown when >90 days old */}
         {isStale && (
           <div style={{
             display: 'inline-flex', alignItems: 'center', gap: 5,
@@ -170,9 +171,58 @@ function ReportHeader({ report, patient, onDownload }) {
   );
 }
 
+// ── LOW Confidence Banner ─────────────────────────────────────────────────────
+//
+// The Constitution §I.1: "First draw only = LOW confidence.
+// Escalation above AMBER blocked for chronic markers on LOW confidence.
+// Output must include: 'First draw — recommend repeat 30-45 days.'"
+//
+// Shown when report.confidenceLevel === 'LOW' (backend-computed, draw_count = 1).
+// Uses the same amber warning palette as the stale data banner.
+
+function LowConfidenceBanner({ drawCount }) {
+  return (
+    <div
+      role="alert"
+      aria-live="polite"
+      style={{
+        display: 'flex', alignItems: 'flex-start', gap: 10,
+        background: 'var(--rpt-warn-tint)',
+        border: '1px solid var(--rpt-warn, #b8843a)',
+        borderLeft: '4px solid var(--rpt-warn, #b8843a)',
+        borderRadius: 10, padding: '12px 16px', marginBottom: 16,
+      }}
+    >
+      <span style={{ fontSize: 18, flexShrink: 0, marginTop: 1 }}>⚠</span>
+      <div>
+        <div style={{
+          fontSize: 11, fontWeight: 700, textTransform: 'uppercase',
+          letterSpacing: '.1em', color: 'var(--rpt-gold-deep, #8a6020)',
+          fontFamily: 'var(--rpt-fs)', marginBottom: 4,
+        }}>
+          First draw — LOW confidence
+        </div>
+        <div style={{
+          fontSize: 12.5, color: 'var(--rpt-ink-2)', lineHeight: 1.55,
+          fontFamily: 'var(--rpt-fs)',
+        }}>
+          This is the patient's first lab draw on record. Clinical confidence is LOW
+          for chronic marker escalations — findings require repeat confirmation before
+          escalation above AMBER. A repeat draw in <strong>30–45 days</strong> is recommended.
+        </div>
+        <div style={{
+          marginTop: 6, fontSize: 11, color: 'var(--rpt-ink-4)',
+          fontFamily: 'var(--rpt-fs)', fontStyle: 'italic',
+        }}>
+          Ref: The Constitution §I.1 · Draw {drawCount ?? 1} of record
+          · Acute alerts remain actionable regardless of confidence level
+        </div>
+      </div>
+    </div>
+  );
+}
+
 // ── Doctor Prescription section ───────────────────────────────────────────────
-// Rendered below the AI action plan items inside the Action Plan tab.
-// Visually separated with a divider + "Doctor's Prescription" section header.
 
 const PRIORITY_MAP = {
   URGENT:  { label:'Urgent',    cls:'bad',  window:'Immediate'   },
@@ -208,8 +258,6 @@ function DoctorPrescriptionSection({ doctorItems, onToggleItem, onAddItem }) {
 
   return (
     <div style={{ marginTop: 32 }}>
-
-      {/* ── Divider with section label ── */}
       <div style={{
         display: 'flex', alignItems: 'center', gap: 14,
         marginBottom: 20,
@@ -234,7 +282,6 @@ function DoctorPrescriptionSection({ doctorItems, onToggleItem, onAddItem }) {
         <div style={{ flex: 1, height: 1, background: 'var(--rpt-line-strong)' }} />
       </div>
 
-      {/* ── Add new prescription item ── */}
       <div style={{
         background: 'var(--rpt-surface)',
         border: '1px solid var(--rpt-line)',
@@ -294,7 +341,6 @@ function DoctorPrescriptionSection({ doctorItems, onToggleItem, onAddItem }) {
         </button>
       </div>
 
-      {/* Inline validation — empty error + character counter */}
       <div style={{ display:'flex', justifyContent:'space-between', marginTop: 4, minHeight: 18 }}>
         {isEmpty ? (
           <span id="rx-error" role="alert" style={{
@@ -314,7 +360,6 @@ function DoctorPrescriptionSection({ doctorItems, onToggleItem, onAddItem }) {
         )}
       </div>
 
-      {/* ── Pending items ── */}
       {doctorItems.length === 0 && (
         <div style={{
           textAlign: 'center', padding: '24px 16px',
@@ -334,7 +379,6 @@ function DoctorPrescriptionSection({ doctorItems, onToggleItem, onAddItem }) {
             style={{ cursor: 'pointer', borderLeft: '3px solid var(--rpt-navy)' }}
             onClick={() => onToggleItem(item.id, true)}
           >
-            {/* Unchecked circle */}
             <div style={{
               width: 22, height: 22, borderRadius: '50%',
               border: '1.5px solid var(--rpt-line-strong)',
@@ -366,7 +410,6 @@ function DoctorPrescriptionSection({ doctorItems, onToggleItem, onAddItem }) {
         );
       })}
 
-      {/* ── Completed items (collapsed) ── */}
       {completed.length > 0 && (
         <details style={{ marginTop: 12 }}>
           <summary style={{
@@ -424,7 +467,6 @@ function DoctorPrescriptionSection({ doctorItems, onToggleItem, onAddItem }) {
 }
 
 // ── Doctor Notes tab ──────────────────────────────────────────────────────────
-// Rendered as a full tab inside the triage report sub-tab bar.
 
 function DoctorNotesTab({ notes, onAdd }) {
   const [text,   setText]   = useState('');
@@ -446,7 +488,6 @@ function DoctorNotesTab({ notes, onAdd }) {
         <div className="rpt-ss">{notes.length} note{notes.length !== 1 ? 's' : ''}</div>
       </div>
 
-      {/* Add note */}
       <div style={{
         background: 'var(--rpt-surface)', border: '1px solid var(--rpt-line)',
         borderRadius: 11, padding: '14px 16px', marginBottom: 20,
@@ -489,7 +530,6 @@ function DoctorNotesTab({ notes, onAdd }) {
         </div>
       </div>
 
-      {/* Notes list — aria-live announces new notes to screen readers */}
       <div aria-live="polite" aria-relevant="additions">
       {notes.length === 0 ? (
         <div style={{
@@ -535,14 +575,12 @@ function DoctorNotesTab({ notes, onAdd }) {
           </div>
         ))
       )}
-      </div>{/* aria-live notes wrapper */}
+      </div>
     </div>
   );
 }
 
-// ── Combined Action Plan tab: AI plan + Doctor prescription ───────────────────
-// Wraps the original ActionPlanTab from TriageReportModal, then appends
-// DoctorPrescriptionSection below it with a clear visual separator.
+// ── Combined Action Plan tab ──────────────────────────────────────────────────
 
 function CombinedActionPlanTab({
   triageResult, allMissing, patientAdapted, healthRecord,
@@ -550,7 +588,6 @@ function CombinedActionPlanTab({
 }) {
   return (
     <div>
-      {/* ── AI Action Plan (from TriageReportModal) ── */}
       <ActionPlanTab
         triage={triageResult}
         missing={allMissing}
@@ -560,8 +597,6 @@ function CombinedActionPlanTab({
         patient={patientAdapted}
         drawDate={healthRecord.drawDate}
       />
-
-      {/* ── Doctor Prescription (appended below) ── */}
       <DoctorPrescriptionSection
         doctorItems={doctorItems}
         onToggleItem={onToggleItem}
@@ -591,6 +626,10 @@ export default function DoctorTriageView({
   const triageResult   = adaptReport(report);
   const patientAdapted = adaptPatient(patient);
 
+  // Gap 2: LOW confidence derived from backend field.
+  // Falls back to false for old records that don't have confidenceLevel set.
+  const isLowConfidence = report.confidenceLevel === 'LOW';
+
   const claudeResult = parseJson(report.claudeRawResponse);
   const markers      = buildMarkers(claudeResult);
   const rfMarkers    = parseList(triageResult.rfFeatureFlags);
@@ -613,8 +652,6 @@ export default function DoctorTriageView({
     fileName: `Report · ${fmtDate(report.createdAt)}`,
   };
 
-  // PDF download — opens a dedicated print window, same as the navigator portal.
-  // Reuses buildPrintHtml from TriageReportModal so the output is identical.
   const handleDownload = useCallback(() => {
     const win = window.open('', '_blank', 'width=1000,height=700');
     if (!win) { return; }
@@ -628,7 +665,6 @@ export default function DoctorTriageView({
 
   const pendingCount  = doctorItems.filter(i => !i.completed).length;
 
-  // Expandable sections — all start collapsed except alerts + findings
   const [expanded, setExpanded] = useState({
     findings:    true,
     risk:        true,
@@ -682,7 +718,14 @@ export default function DoctorTriageView({
 
       <ReportHeader report={report} patient={patientAdapted} onDownload={handleDownload} />
 
-      {/* ── Acute alert banner — always visible, never behind expand ── */}
+      {/* ── LOW confidence banner — Gap 2 ──────────────────────────────────── */}
+      {/* Shown before acute alert so doctor sees confidence context first.     */}
+      {/* Acute alerts still actionable even on first draw per The Constitution */}
+      {isLowConfidence && (
+        <LowConfidenceBanner drawCount={report.drawCount} />
+      )}
+
+      {/* ── Acute alert banner — always visible ── */}
       {triageResult.hasAcuteAlert && (
         <div className="rpt-acute" style={{ marginBottom: 16 }} role="alert">
           <div className="rpt-acute-icon">🚨</div>
@@ -746,7 +789,7 @@ export default function DoctorTriageView({
       <div style={{
         display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16, marginBottom: 16,
       }}>
-        {/* Key findings — top abnormal markers */}
+        {/* Key findings */}
         <div>
           <div style={{
             fontSize: 10, fontWeight: 700, textTransform: 'uppercase',
@@ -799,7 +842,7 @@ export default function DoctorTriageView({
           )}
         </div>
 
-        {/* Disease risk — top disease risks as bars */}
+        {/* Disease risk */}
         <div>
           <div style={{
             fontSize: 10, fontWeight: 700, textTransform: 'uppercase',
