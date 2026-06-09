@@ -755,17 +755,25 @@ function RiskTab({ triage, markers }) {
     );
   }
 
-  // Change 2: Confidence level derived from marker count
-  // Backend TODO: add confidenceLevel enum to TriageReportDto for ML-derived value
+  // Gap 2: Confidence level — use backend draw-count value when available.
+  // Backend now sets triage.confidenceLevel = LOW/MODERATE/HIGH based on
+  // number of prior draws (The Constitution §I.1).
+  // Falls back to marker-count heuristic for legacy records without the field.
   const totalMarkers = markers.length;
-  const confidenceLevel = totalMarkers >= 11 ? 'HIGH'
-                        : totalMarkers >= 6  ? 'MODERATE'
-                        : totalMarkers >= 3  ? 'LOW'
-                        : 'INSUFFICIENT';
-  const confColor = confidenceLevel === 'HIGH'     ? 'var(--rpt-good)'
-                  : confidenceLevel === 'MODERATE' ? '#b8843a'
-                  : confidenceLevel === 'LOW'      ? 'var(--rpt-warn)'
-                  :                                  'var(--rpt-bad)';
+  const confidenceLevel = triage.confidenceLevel
+    ? triage.confidenceLevel                           // backend draw-count value (preferred)
+    : totalMarkers >= 11 ? 'HIGH'                      // legacy fallback: marker count
+    : totalMarkers >= 6  ? 'MODERATE'
+    : totalMarkers >= 3  ? 'LOW'
+    : 'INSUFFICIENT';
+  const confColor = confidenceLevel === 'HIGH'         ? 'var(--rpt-good)'
+                  : confidenceLevel === 'MODERATE'     ? '#b8843a'
+                  : confidenceLevel === 'LOW'          ? 'var(--rpt-warn)'
+                  :                                      'var(--rpt-bad)';
+  // LOW confidence label includes draw context when backend value is present
+  const confLabel = triage.confidenceLevel === 'LOW'
+    ? `LOW CONFIDENCE · FIRST DRAW · ${totalMarkers} MARKERS`
+    : `${confidenceLevel} CONFIDENCE · ${totalMarkers} MARKERS`;
 
   return (
     <div>
@@ -779,7 +787,7 @@ function RiskTab({ triage, markers }) {
             background: confColor + '22', color: confColor,
             border: '1px solid ' + confColor + '50',
           }}>
-            {confidenceLevel} CONFIDENCE · {totalMarkers} markers
+            {confLabel}
           </span>
         </div>
       </div>
@@ -2708,6 +2716,7 @@ export {
   fmtDate,
   fmtLong,
 };
+
 
 
 
