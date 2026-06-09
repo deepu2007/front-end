@@ -36,6 +36,9 @@ const adaptReport = (report) => ({
   // Gap 2: pass confidence level through so RiskTab can use backend value
   confidenceLevel:         report.confidenceLevel,
   drawCount:               report.drawCount,
+  // Gap 3: AI prohibition zone violation flag
+  prohibitionZoneViolation: report.prohibitionZoneViolation,
+  prohibitionZoneDetails:   report.prohibitionZoneDetails,
   actionPlanJson:          report.actionPlan ? JSON.stringify(report.actionPlan) : null,
   actionPlanCheckedJson:   null,
   createdAt:               report.createdAt,
@@ -216,6 +219,65 @@ function LowConfidenceBanner({ drawCount }) {
         }}>
           Ref: The Constitution §I.1 · Draw {drawCount ?? 1} of record
           · Acute alerts remain actionable regardless of confidence level
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ── AI Prohibition Zone Banner ───────────────────────────────────────────────
+//
+// The Constitution §I.1 + §Automation Principles — Six AI Prohibition Zones.
+// Shown when backend AiProhibitionZoneFilter flagged a violation in claudeRawResponse.
+// This is a doctor-only warning — not shown to patients or navigators.
+// The doctor reviews and decides whether to act on or dismiss the AI output.
+
+function ProhibitionZoneBanner({ details }) {
+  return (
+    <div
+      role="alert"
+      aria-live="assertive"
+      style={{
+        display: 'flex', alignItems: 'flex-start', gap: 10,
+        background: '#fdecea',
+        border: '1px solid var(--rpt-bad)',
+        borderLeft: '4px solid var(--rpt-bad)',
+        borderRadius: 10, padding: '12px 16px', marginBottom: 16,
+      }}
+    >
+      <span style={{ fontSize: 18, flexShrink: 0, marginTop: 1 }}>🚫</span>
+      <div>
+        <div style={{
+          fontSize: 11, fontWeight: 700, textTransform: 'uppercase',
+          letterSpacing: '.1em', color: 'var(--rpt-bad)',
+          fontFamily: 'var(--rpt-fs)', marginBottom: 4,
+        }}>
+          AI safety review required
+        </div>
+        <div style={{
+          fontSize: 12.5, color: 'var(--rpt-ink-2)', lineHeight: 1.55,
+          fontFamily: 'var(--rpt-fs)',
+        }}>
+          This report triggered an AI Prohibition Zone alert. The AI output may
+          contain language that violates clinical safety rules — such as a diagnosis,
+          medication name, or false reassurance. Review carefully before communicating
+          findings to the patient.
+        </div>
+        {details && (
+          <div style={{
+            marginTop: 8, fontSize: 11, color: 'var(--rpt-bad)',
+            fontFamily: 'var(--rpt-fs)', fontWeight: 500,
+            background: 'rgba(192,57,43,0.06)', borderRadius: 6,
+            padding: '6px 10px',
+          }}>
+            {details}
+          </div>
+        )}
+        <div style={{
+          marginTop: 6, fontSize: 11, color: 'var(--rpt-ink-4)',
+          fontFamily: 'var(--rpt-fs)', fontStyle: 'italic',
+        }}>
+          Ref: The Constitution §I.1 · AI Prohibition Zones 1–6 · Physician review mandatory
         </div>
       </div>
     </div>
@@ -723,6 +785,12 @@ export default function DoctorTriageView({
       {/* Acute alerts still actionable even on first draw per The Constitution */}
       {isLowConfidence && (
         <LowConfidenceBanner drawCount={report.drawCount} />
+      )}
+
+      {/* ── AI Prohibition Zone banner — Gap 3 ──────────────────────────────── */}
+      {/* Shown when backend flagged a violation. Doctor-only. Always visible.  */}
+      {report.prohibitionZoneViolation && (
+        <ProhibitionZoneBanner details={report.prohibitionZoneDetails} />
       )}
 
       {/* ── Acute alert banner — always visible ── */}
