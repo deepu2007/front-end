@@ -39,6 +39,8 @@ const adaptReport = (report) => ({
   // Gap 3: AI prohibition zone violation flag
   prohibitionZoneViolation: report.prohibitionZoneViolation,
   prohibitionZoneDetails:   report.prohibitionZoneDetails,
+  // Actual blood draw date from health_records (not triage creation date)
+  drawDate:                 report.drawDate,
   actionPlanJson:          report.actionPlan ? JSON.stringify(report.actionPlan) : null,
   actionPlanCheckedJson:   null,
   createdAt:               report.createdAt,
@@ -139,6 +141,12 @@ function ReportHeader({ report, patient, onDownload }) {
             padding:'3px 10px', borderRadius:99, fontSize:11, fontWeight:600 }}>
             🚨 Acute alert — immediate review required
           </div>
+        )}
+        {report.escalationStatus && report.escalationStatus !== 'ACKNOWLEDGED' && (
+          <EscalationSlaBadge
+            status={report.escalationStatus}
+            notifiedAt={report.escalationNotifiedAt}
+          />
         )}
       </div>
 
@@ -279,6 +287,240 @@ function ProhibitionZoneBanner({ details }) {
         }}>
           Ref: The Constitution §I.1 · AI Prohibition Zones 1–6 · Physician review mandatory
         </div>
+      </div>
+    </div>
+  );
+}
+
+// ── CRITICAL Escalation SLA Badge ────────────────────────────────────────────
+//
+// The Constitution §III: "SLA: Acknowledge within 2 hours for CRITICAL."
+// Shows a live countdown/overdue indicator on triage reports with open escalations.
+// Displayed in ReportHeader when escalation status is not ACKNOWLEDGED.
+
+function EscalationSlaBadge({ status, notifiedAt }) {
+  const [label, setLabel] = React.useState('');
+  const [isOverdue, setIsOverdue] = React.useState(false);
+
+  React.useEffect(() => {
+    const update = () => {
+      if (!notifiedAt) {
+        setLabel(status === 'ESCALATED' ? 'Escalated to Dr. Ajay' : 'Awaiting notification');
+        setIsOverdue(status === 'ESCALATED');
+        return;
+      }
+      const notified  = new Date(notifiedAt);
+      const slaMs     = 2 * 60 * 60 * 1000; // 2 hours
+      const deadlineMs = notified.getTime() + slaMs;
+      const remaining  = deadlineMs - Date.now();
+
+      if (remaining <= 0 || status === 'ESCALATED') {
+        const overdueMins = Math.floor(Math.abs(remaining) / 60000);
+        setLabel(status === 'ESCALATED'
+          ? `Escalated — ${overdueMins}m overdue`
+          : `SLA breached — ${overdueMins}m overdue`);
+        setIsOverdue(true);
+      } else {
+        const hrs  = Math.floor(remaining / 3600000);
+        const mins = Math.floor((remaining % 3600000) / 60000);
+        setLabel(`SLA: ${hrs}h ${mins}m remaining`);
+        setIsOverdue(false);
+      }
+    };
+
+    update();
+    const interval = setInterval(update, 60000); // refresh every minute
+    return () => clearInterval(interval);
+  }, [notifiedAt, status]);
+
+  return (
+    <div
+      role="alert"
+      aria-live="polite"
+      style={{
+        marginTop: 4, display: 'inline-flex', alignItems: 'center', gap: 5,
+        background: isOverdue ? 'var(--rpt-bad-tint)' : 'var(--rpt-warn-tint)',
+        color: isOverdue ? 'var(--rpt-bad)' : 'var(--rpt-warn)',
+        padding: '3px 10px', borderRadius: 99, fontSize: 11, fontWeight: 600,
+      }}
+    >
+      ⏱ {label}
+    </div>
+  );
+}
+
+// ── Previu Age Widget ─────────────────────────────────────────────────────────
+//
+// The Constitution §VI:
+//   "Year-on-year Previu Age delta is the single most powerful subscriber
+//    retention and motivation metric. Calculate and communicate at every
+//    annual review."
+//
+// Fetches the latest Previu Age score for the patient and renders a compact
+// widget showing: biological age, delta from chronological age, and YoY trend.
+
+function PreviuAgeWidget({ patientId, apiBase }) {
+  const [data,    setData]    = React.useState(null);
+  const [loading, setLoading] = React.useState(true);
+  const [error,   setError]   = React.useState(null);
+
+  React.useEffect(() => {
+    if (!patientId) { setLoading(false); return; }
+    const token = localStorage.getItem('token') || sessionStorage.getItem('token');
+    fetch(`${apiBase || ''}/api/previu-age/${patientId}`, {
+      headers: { Authorization: `Bearer ${token}` },
+    })
+      .then(r => r.status === 204 ? null : r.json())
+      .then(d => { setData(d); setLoading(false); })
+      .catch(() => { setError(true); setLoading(false); });
+  }, [patientId, apiBase]);
+
+  if (loading) return (
+    <div style={{ padding:'16px', textAlign:'center', color:'var(--rpt-ink-4)', fontSize:12 }}>
+      Computing Previu Age…
+    </div>
+  );
+
+  if (error || !data) return (
+    <div style={{
+      padding: '14px 16px', background: 'var(--rpt-surface)',
+      border: '1px solid var(--rpt-line)', borderRadius: 10,
+      fontSize: 12, color: 'var(--rpt-ink-4)', fontStyle: 'italic',
+      fontFamily: 'var(--rpt-fs)',
+    }}>
+      Previu Age requires minimum 2 draws. Score will appear after the next lab upload.
+    </div>
+  );
+
+  const delta     = data.ageDeltaYears;
+  const yoy       = data.yoyDeltaYears;
+  const direction = data.yoyDeltaDirection;
+
+  const deltaColor = delta <= -2 ? 'var(--rpt-good)'
+    : delta <= 1 ? '#b8843a'
+    : 'var(--rpt-bad)';
+
+  const yoyColor = direction === 'IMPROVING' ? 'var(--rpt-good)'
+    : direction === 'DETERIORATING' ? 'var(--rpt-bad)'
+    : 'var(--rpt-ink-3)';
+
+  const yoyIcon = direction === 'IMPROVING' ? '↓' : direction === 'DETERIORATING' ? '↑' : '→';
+
+  const dimensions = [
+    { label: 'Metabolic',      val: data.metabolicAge      },
+    { label: 'Cardiovascular', val: data.cardiovascularAge },
+    { label: 'Organ',          val: data.organAge          },
+    { label: 'Nutritional',    val: data.nutritionalAge    },
+    { label: 'Lifestyle',      val: data.lifestyleAge      },
+  ].filter(d => d.val != null);
+
+  return (
+    <div style={{
+      background: 'var(--rpt-surface)', border: '1px solid var(--rpt-line)',
+      borderRadius: 12, padding: '16px 20px',
+    }}>
+      {/* Header row */}
+      <div style={{ display: 'flex', alignItems: 'flex-end', gap: 20, marginBottom: 14 }}>
+        {/* Previu Age */}
+        <div>
+          <div style={{
+            fontSize: 10, fontWeight: 700, textTransform: 'uppercase',
+            letterSpacing: '.1em', color: 'var(--rpt-ink-4)',
+            fontFamily: 'var(--rpt-fs)', marginBottom: 2,
+          }}>
+            Previu Age
+          </div>
+          <div style={{ display: 'flex', alignItems: 'baseline', gap: 6 }}>
+            <span style={{
+              fontFamily: 'var(--rpt-ff)', fontSize: 40, fontWeight: 500,
+              color: 'var(--rpt-navy)', lineHeight: 1,
+            }}>
+              {data.previuAgeYears}
+            </span>
+            <span style={{ fontSize: 13, color: 'var(--rpt-ink-3)', fontFamily: 'var(--rpt-fs)' }}>
+              years
+            </span>
+          </div>
+        </div>
+
+        {/* Delta from chronological age */}
+        <div>
+          <div style={{
+            fontSize: 10, fontWeight: 700, textTransform: 'uppercase',
+            letterSpacing: '.1em', color: 'var(--rpt-ink-4)',
+            fontFamily: 'var(--rpt-fs)', marginBottom: 2,
+          }}>
+            vs actual age ({data.chronologicalAgeYears})
+          </div>
+          <div style={{
+            fontFamily: 'var(--rpt-ff)', fontSize: 22, fontWeight: 500,
+            color: deltaColor, lineHeight: 1,
+          }}>
+            {delta >= 0 ? `+${delta}` : delta} yrs
+          </div>
+          <div style={{ fontSize: 11, color: deltaColor, fontFamily: 'var(--rpt-fs)', marginTop: 2 }}>
+            {delta <= -2 ? 'Biologically younger' : delta <= 1 ? 'On track' : 'Biologically older'}
+          </div>
+        </div>
+
+        {/* YoY delta */}
+        {yoy != null && (
+          <div>
+            <div style={{
+              fontSize: 10, fontWeight: 700, textTransform: 'uppercase',
+              letterSpacing: '.1em', color: 'var(--rpt-ink-4)',
+              fontFamily: 'var(--rpt-fs)', marginBottom: 2,
+            }}>
+              Year-on-year
+            </div>
+            <div style={{
+              fontFamily: 'var(--rpt-ff)', fontSize: 22, fontWeight: 500,
+              color: yoyColor, lineHeight: 1,
+            }}>
+              {yoyIcon} {Math.abs(yoy)} yrs
+            </div>
+            <div style={{ fontSize: 11, color: yoyColor, fontFamily: 'var(--rpt-fs)', marginTop: 2 }}>
+              {direction === 'IMPROVING' ? 'Improving' : direction === 'DETERIORATING' ? 'Deteriorating' : 'Stable'}
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Dimension bars */}
+      {dimensions.length > 0 && (
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px 20px' }}>
+          {dimensions.map((dim, i) => {
+            const chrono = data.chronologicalAgeYears || 35;
+            const d = (dim.val - chrono).toFixed(1);
+            const pct = Math.min(Math.max((parseFloat(d) + 10) / 20 * 100, 0), 100);
+            const col = parseFloat(d) <= -1 ? 'var(--rpt-good)'
+              : parseFloat(d) <= 2 ? '#b8843a' : 'var(--rpt-bad)';
+            return (
+              <div key={i}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 3 }}>
+                  <span style={{ fontSize: 11, color: 'var(--rpt-ink-3)', fontFamily: 'var(--rpt-fs)' }}>
+                    {dim.label}
+                  </span>
+                  <span style={{ fontSize: 11, fontWeight: 500, color: col, fontFamily: 'var(--rpt-ff)' }}>
+                    {dim.val} yrs
+                  </span>
+                </div>
+                <div className="rpt-bar-track">
+                  <div className="rpt-bar-fill" style={{ width: `${pct}%`, background: col }} />
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      <div style={{
+        marginTop: 10, fontSize: 10, color: 'var(--rpt-ink-4)',
+        fontFamily: 'var(--rpt-fs)', fontStyle: 'italic',
+      }}>
+        Based on {data.drawsUsed} draw{data.drawsUsed !== 1 ? 's' : ''} ·
+        Latest draw {data.latestDrawDate ? new Date(data.latestDrawDate).toLocaleDateString('en-IN', { day:'numeric', month:'short', year:'2-digit' }) : '—'} ·
+        Ref: The Constitution §VI
       </div>
     </div>
   );
@@ -705,13 +947,16 @@ export default function DoctorTriageView({
 
   const triageHistory = allReports
     .filter(r => r.id !== report.id)
-    .map(adaptReport);
+    .map(r => ({
+      ...adaptReport(r),
+      drawDate: r.drawDate || r.createdAt, // actual draw date for trajectory X-axis
+    }));
 
   const healthRecord = {
     id:       report.id,
-    drawDate: report.createdAt,
+    drawDate: report.drawDate || report.createdAt, // prefer actual draw date over triage creation date
     labName:  report.triageType === 'BLOOD_TEST' ? 'Blood Test' : (report.triageType || 'Lab'),
-    fileName: `Report · ${fmtDate(report.createdAt)}`,
+    fileName: `Report · ${fmtDate(report.drawDate || report.createdAt)}`,
   };
 
   const handleDownload = useCallback(() => {
@@ -735,6 +980,7 @@ export default function DoctorTriageView({
     actions:     true,
     lifestyle:   false,
     markers:     false,
+    previuAge:   false,
     notes:       false,
   });
   const toggle = (key) => setExpanded(p => ({ ...p, [key]: !p[key] }));
@@ -1123,6 +1369,13 @@ export default function DoctorTriageView({
       {/* ── Lifestyle recommendation ── */}
       <SectionHeader id="lifestyle" label="Lifestyle recommendation">
         <LifestyleTab triage={triageResult} patientId={patientAdapted?.id} recordId={healthRecord.id} />
+      </SectionHeader>
+
+      {/* ── Previu Age ── */}
+      <SectionHeader id="previuAge" label="Previu Age"
+        badge={null}
+      >
+        <PreviuAgeWidget patientId={patientAdapted?.id} />
       </SectionHeader>
 
       {/* ── Doctor's notes ── */}
