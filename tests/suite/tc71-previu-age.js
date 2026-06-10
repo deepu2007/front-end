@@ -22,11 +22,12 @@ export async function run() {
   // ── TC-71 — Endpoint reachable ────────────────────────────────────────────
 
   await test('TC-71', 'Previu Age endpoint reachable — auth-guarded', async () => {
-    // Should 401 without JWT
+    // Should 401 or 403 without JWT — Spring returns either depending on filter chain config
     const { status } = await api(
       'GET', `/previu-age/${state.allPatients[0].id}`, null, null
     );
-    assert(status === 401, `Expected 401 without JWT, got ${status}`);
+    assert(status === 401 || status === 403,
+      `Expected 401 or 403 without JWT, got ${status}`);
   });
 
   // ── TC-72 — First-draw patient → 204 ─────────────────────────────────────
