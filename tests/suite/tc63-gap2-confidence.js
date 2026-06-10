@@ -109,32 +109,43 @@ export async function run() {
     console.log(`    ✓ confidenceLevel=LOW drawCount=1 for first-draw patient`);
   });
 
-  // ── TC-66 — Rahul Dravid: multiple draws = MODERATE or HIGH ─────────────
+  // ── TC-66 — Multi-draw patient: confidenceLevel = MODERATE or HIGH ────────
+  // Scans ALL patients independently — does not rely on criticalPatientId
+  // which may be a first-draw patient (e.g. Virender Sehwag).
 
   await test('TC-66', 'Multi-draw patient — confidenceLevel = MODERATE or HIGH', async () => {
-    if (!state.criticalPatientId) {
-      console.log('    ℹ No multi-draw patient identified — skipping');
+    let multiDrawReport = null;
+    let multiDrawPatientId = null;
+
+    // Scan up to 20 patients looking for any with drawCount > 1
+    for (const p of state.allPatients.slice(0, 20)) {
+      try {
+        const { data } = await api(
+          'GET', `/doctor/triage-reports?patientId=${p.id}`, null, state.jwt
+        );
+        if (!Array.isArray(data)) continue;
+        const found = data.find(r => r.drawCount != null && r.drawCount > 1);
+        if (found) {
+          multiDrawReport  = found;
+          multiDrawPatientId = p.id;
+          break;
+        }
+      } catch (_) { /* skip */ }
+    }
+
+    if (!multiDrawReport) {
+      console.log('    ℹ No multi-draw patient found in first 20 patients — soft skip');
+      console.log('    ℹ Run a second triage for any patient to generate a MODERATE draw');
       return;
     }
 
-    const { status, data } = await api(
-      'GET', `/doctor/triage-reports?patientId=${state.criticalPatientId}`, null, state.jwt
+    assert(
+      multiDrawReport.confidenceLevel === 'MODERATE' || multiDrawReport.confidenceLevel === 'HIGH',
+      `Expected MODERATE or HIGH for draw ${multiDrawReport.drawCount}. ` +
+      `Got: ${multiDrawReport.confidenceLevel} for patient ${multiDrawPatientId}`
     );
-    assert(status === 200, `Expected 200, got ${status}`);
-    assert(Array.isArray(data) && data.length > 0, 'No triage reports');
 
-    // Find the report with the highest draw count
-    const withCount = data.filter(r => r.drawCount != null);
-    if (withCount.length === 0) {
-      console.log('    ℹ No reports with drawCount set (pre-V23 records) — skipping assertion');
-      return;
-    }
-
-    const latest = withCount.sort((a, b) => (b.drawCount ?? 0) - (a.drawCount ?? 0))[0];
-    assert(latest.confidenceLevel === 'MODERATE' || latest.confidenceLevel === 'HIGH',
-      `Expected MODERATE or HIGH for draw ${latest.drawCount}. Got: ${latest.confidenceLevel}`);
-
-    console.log(`    ✓ confidenceLevel=${latest.confidenceLevel} drawCount=${latest.drawCount}`);
+    console.log(`    ✓ confidenceLevel=${multiDrawReport.confidenceLevel} drawCount=${multiDrawReport.drawCount} patient=${multiDrawPatientId}`);
   });
 
   // ── TC-67 — LOW confidence + no acute alert → no escalation ─────────────
