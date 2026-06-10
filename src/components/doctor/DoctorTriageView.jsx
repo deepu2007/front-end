@@ -52,6 +52,9 @@ const adaptReport = (report) => ({
   rfMissingKeys:           null,
 });
 
+const API_BASE = process.env.REACT_APP_API_URL
+  || 'https://previuagenticplatform-production.up.railway.app/api';
+
 const adaptPatient = (patient) => ({
   id:        patient?.id,
   firstName: patient?.firstName,
@@ -366,7 +369,7 @@ function PreviuAgeWidget({ patientId, apiBase }) {
 
   React.useEffect(() => {
     if (!patientId) { setLoading(false); return; }
-    const token = localStorage.getItem('token') || sessionStorage.getItem('token');
+    const token = localStorage.getItem('previu_token') || localStorage.getItem('token') || sessionStorage.getItem('token');
     fetch(`${apiBase || ''}/api/previu-age/${patientId}`, {
       headers: { Authorization: `Bearer ${token}` },
     })
@@ -1375,7 +1378,7 @@ export default function DoctorTriageView({
       <SectionHeader id="previuAge" label="Previu Age"
         badge={null}
       >
-        <PreviuAgeWidget patientId={patientAdapted?.id} />
+        <PreviuAgeWidget patientId={patientAdapted?.id} apiBase={API_BASE} />
       </SectionHeader>
 
       {/* ── Doctor's notes ── */}
