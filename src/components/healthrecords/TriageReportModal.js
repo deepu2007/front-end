@@ -686,11 +686,53 @@ function RiskTab({ triage, markers }) {
   const badCount  = markers.filter(m => m.status === 'bad').length;
   const warnCount = markers.filter(m => m.status === 'warn').length;
 
-  // Build disease risk cards from available marker signals
-  const risks = [];
+  // ── Disease Risk: prefer claudeRawResponse.diseaseRisks when available ──────
+  // v5.4 prompt instructs Claude to include a diseaseRisks array in the response.
+  // This provides AI-computed risk probabilities per disease category.
+  // Falls back to marker-derived logic for legacy records (v5.3 and earlier).
+  const claudeResult   = parseJson(triage.claudeRawResponse);
+  const organThreat    = claudeResult?.organ_threat;
+  const claudeRisks    = claudeResult?.diseaseRisks || claudeResult?.disease_risks || [];
 
+  const buildFromClaude = (claudeRisks.length >= 1);
+
+  // Build disease risk cards from claudeRawResponse when available
+  let risks = [];
+
+  if (buildFromClaude) {
+    risks = claudeRisks.map(r => {
+      const pct = typeof r.probability === 'number' ? Math.round(r.probability * 100)
+                : typeof r.risk        === 'number' ? Math.round(r.risk)
+                : typeof r.percentage  === 'number' ? Math.round(r.percentage)
+                : 0;
+      const band  = pct >= 70 ? 'High' : pct >= 40 ? 'Elevated' : pct >= 20 ? 'Borderline' : 'Low';
+      const color = pct >= 70 ? 'high' : pct >= 40 ? 'moderate' : 'low';
+      // Map drivers from marker names if provided
+      const drivers = (r.markers || r.drivers || r.contributors || [])
+        .slice(0, 5)
+        .map(m => {
+          if (typeof m === 'string') return { name: m, w: 'info' };
+          const mObj  = markers.find(mk => mk.name?.toLowerCase().includes((m.name || m).toLowerCase()));
+          return { name: m.name || m.marker || m, w: mObj ? statusCls(mObj.status) : 'info' };
+        });
+      return {
+        name: r.disease || r.name || r.category,
+        pct,
+        band,
+        color,
+        window: r.window || r.timeframe || '10-year estimated',
+        baseline: r.baseline || r.populationAvg || 'Population average',
+        summary: r.summary || r.description || r.detail || '',
+        contributors: drivers,
+      };
+    }).filter(r => r.name);
+  }
+
+  // Build disease risk cards from available marker signals (legacy fallback)
   const hasMarker = (name) => markers.some(m => m.name?.toLowerCase().includes(name.toLowerCase()));
   const getMarker = (name) => markers.find(m => m.name?.toLowerCase().includes(name.toLowerCase()));
+
+  if (!buildFromClaude) {
 
   // CVD
   const cvdDrivers = markers.filter(m =>
@@ -744,7 +786,12 @@ function RiskTab({ triage, markers }) {
     });
   }
 
-  // Fallback if no markers
+  } // end if (!buildFromClaude)
+
+  // Organ threat banner — shown when v5.4 organ_threat.present = true
+  const showOrganThreat = organThreat?.present === true;
+
+  // Fallback if no data at all
   if (risks.length === 0) {
     return (
       <div className="rpt-placeholder">
@@ -777,8 +824,30 @@ function RiskTab({ triage, markers }) {
 
   return (
     <div>
+      {showOrganThreat && (
+        <div style={{
+          display:'flex', alignItems:'center', gap:8, marginBottom:12,
+          background:'rgba(192,57,43,0.06)', border:'1px solid rgba(192,57,43,0.3)',
+          borderLeft:'3px solid #c0392b', borderRadius:8, padding:'8px 12px',
+        }}>
+          <span style={{ fontSize:14 }}>🫀</span>
+          <div>
+            <div style={{ fontSize:11, fontWeight:700, textTransform:'uppercase',
+              letterSpacing:'.08em', color:'#c0392b', fontFamily:'var(--rpt-fs)' }}>
+              Organ threat confirmed — {organThreat.organ}
+            </div>
+            {organThreat.evidence && (
+              <div style={{ fontSize:11, color:'var(--rpt-ink-3)', marginTop:2 }}>
+                {organThreat.evidence}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
       <div className="rpt-sh" style={{ marginTop:0 }}>
-        <div className="rpt-st">Disease Risk <span className="a">· AI-estimated from markers</span></div>
+        <div className="rpt-st">Disease Risk <span className="a">
+          {buildFromClaude ? '· AI-computed from report' : '· Estimated from markers'}
+        </span></div>
         <div style={{ display:'flex', alignItems:'center', gap:10 }}>
           <div className="rpt-ss">{risks.length} risk categories computed</div>
           <span style={{
@@ -2716,6 +2785,7 @@ export {
   fmtDate,
   fmtLong,
 };
+
 
 
 
