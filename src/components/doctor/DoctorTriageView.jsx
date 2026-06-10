@@ -399,8 +399,13 @@ function PreviuAgeWidget({ patientId, apiBase }) {
   const yoy       = data.yoyDeltaYears;
   const direction = data.yoyDeltaDirection;
 
-  const deltaColor = delta <= -2 ? 'var(--rpt-good)'
-    : delta <= 1 ? '#b8843a'
+  // Parse to float — API returns BigDecimal which may be full precision
+  const previuAgeVal = parseFloat(data.previuAgeYears ?? 0).toFixed(1);
+  const deltaVal     = parseFloat(delta ?? 0).toFixed(1);
+  const yoyVal       = yoy != null ? parseFloat(yoy).toFixed(1) : null;
+
+  const deltaColor = parseFloat(deltaVal) <= -2 ? 'var(--rpt-good)'
+    : parseFloat(deltaVal) <= 1 ? '#b8843a'
     : 'var(--rpt-bad)';
 
   const yoyColor = direction === 'IMPROVING' ? 'var(--rpt-good)'
@@ -438,7 +443,7 @@ function PreviuAgeWidget({ patientId, apiBase }) {
               fontFamily: 'var(--rpt-ff)', fontSize: 40, fontWeight: 500,
               color: 'var(--rpt-navy)', lineHeight: 1,
             }}>
-              {data.previuAgeYears}
+              {previuAgeVal}
             </span>
             <span style={{ fontSize: 13, color: 'var(--rpt-ink-3)', fontFamily: 'var(--rpt-fs)' }}>
               years
@@ -453,16 +458,16 @@ function PreviuAgeWidget({ patientId, apiBase }) {
             letterSpacing: '.1em', color: 'var(--rpt-ink-4)',
             fontFamily: 'var(--rpt-fs)', marginBottom: 2,
           }}>
-            vs actual age ({data.chronologicalAgeYears})
+            vs actual age ({data.chronologicalAgeYears ?? '—'})
           </div>
           <div style={{
             fontFamily: 'var(--rpt-ff)', fontSize: 22, fontWeight: 500,
             color: deltaColor, lineHeight: 1,
           }}>
-            {delta >= 0 ? `+${delta}` : delta} yrs
+            {parseFloat(deltaVal) >= 0 ? `+${deltaVal}` : deltaVal} yrs
           </div>
           <div style={{ fontSize: 11, color: deltaColor, fontFamily: 'var(--rpt-fs)', marginTop: 2 }}>
-            {delta <= -2 ? 'Biologically younger' : delta <= 1 ? 'On track' : 'Biologically older'}
+            {parseFloat(deltaVal) <= -2 ? 'Biologically younger' : parseFloat(deltaVal) <= 1 ? 'On track' : 'Biologically older'}
           </div>
         </div>
 
@@ -480,7 +485,7 @@ function PreviuAgeWidget({ patientId, apiBase }) {
               fontFamily: 'var(--rpt-ff)', fontSize: 22, fontWeight: 500,
               color: yoyColor, lineHeight: 1,
             }}>
-              {yoyIcon} {Math.abs(yoy)} yrs
+              {yoyIcon} {yoyVal} yrs
             </div>
             <div style={{ fontSize: 11, color: yoyColor, fontFamily: 'var(--rpt-fs)', marginTop: 2 }}>
               {direction === 'IMPROVING' ? 'Improving' : direction === 'DETERIORATING' ? 'Deteriorating' : 'Stable'}
