@@ -2,7 +2,7 @@
 
 > Single source of truth for the **frontend** repo only.
 > Read this at the start of every new frontend chat session.
-> Last updated: 10 June 2026 (Sprint 9 complete — Gaps 1–6, Previu Age engine, Disease Risk, draw-date axis, SLA badge)
+> Last updated: 11 June 2026 (Sprint 10 — integration test suites TC-83–TC-112, TC-63/TC-70 fixes)
 > Repo: https://github.com/deepu-previu/previu-frontend
 
 ---
@@ -32,7 +32,7 @@
 | Name | UUID | Notes |
 |---|---|---|
 | Rahul Dravid | `2a4c01ca-2322-4a62-8a13-bff9cb85fba0` | 5 draws, age=43, eGFR critically low, Previu Age=46.5 |
-| Virender Sehwag | `ff151861-8f39-4cf1-91cd-4c1fa1537b23` | First draw, confidence=LOW, draw_date=2022-11-09 |
+| Virender Sehwag | `ff151861-8f39-4cf1-91cd-4c1fa1537b23` | First draw. Triaged BEFORE V23 → backfilled to MODERATE. Not a valid first-draw LOW test patient. |
 
 ---
 
@@ -121,7 +121,7 @@
 
 ---
 
-## 📁 Key File Structure (Sprint 9 additions in bold)
+## 📁 Key File Structure
 
 ```
 previu-frontend/
@@ -141,13 +141,38 @@ previu-frontend/
 │   │                                      draw-date axis fix (uses drawDate not createdAt)
 │   │                                      API_BASE constant at top of file
 │   │                                      Token key: previu_token (was 'token')
+├── tests/
+│   ├── run.js                          ← Sprint 10: suites TC-83–TC-112 registered
+│   │                                      14 suites total (was 11)
+│   │                                      New: llmclient, biomarker, layer9
+│   └── suite/
+│       ├── tc83-llmclient.js           ← NEW Sprint 10: TC-83–TC-92
+│       │                                  LlmClient migration regression + Layer 9/10 fields
+│       │                                  Asserts: risk_level, risk_score, previu_state,
+│       │                                  priority_score, priority_score_breakdown (7 components),
+│       │                                  claude_suggested_risk_level (audit field)
+│       ├── tc93-biomarker-fusion.js    ← NEW Sprint 10: TC-93–TC-102
+│       │                                  BiomarkerFusion domain detection (METABOLIC/CVD/ORGAN/NUTRITIONAL)
+│       │                                  Full panel vs partial panel, missing_markers field
+│       ├── tc103-layer9-priority.js    ← NEW Sprint 10: TC-103–TC-112
+│       │                                  Layer 9/10 constitutional correctness
+│       │                                  TC-103: CRITICAL floor (no CRITICAL without organ threat)
+│       │                                  TC-104: Troponin CRITICAL → RED or CRITICAL
+│       │                                  TC-109: previu_state / risk_level consistency
+│       │                                  TC-112: regression — saved reports have risk_level
+│       └── tc63-gap2-confidence.js     ← UPDATED Sprint 10: TC-65 and TC-70 fixed
+│                                          TC-65: scans all patients for post-V23 first-draw
+│                                            (drawCount=1 AND confidenceLevel=LOW) instead of
+│                                            hardcoding Sehwag (who was backfilled to MODERATE)
+│                                          TC-70: tests DoctorDtos field wiring (field exists
+│                                            + is valid value), not specific LOW value
 ```
 
 ---
 
-## 🔌 API Surface (Sprint 9 additions)
+## 🔌 API Surface
 
-### New endpoints
+### New endpoints (Sprint 9)
 ```
 GET  /api/previu-age/{patientId}          ← Latest Previu Age score (204 if <2 draws)
 GET  /api/previu-age/{patientId}/history  ← All scores for YoY trend chart
@@ -165,71 +190,96 @@ const API_BASE = process.env.REACT_APP_API_URL
 const token = localStorage.getItem('previu_token') || localStorage.getItem('token');
 ```
 
-### Updated `TriageReportDto` fields (Sprint 9)
+### `TriageReportDto` fields (all current)
 ```
-confidenceLevel        (LOW / MODERATE / HIGH)
-drawCount              (number of distinct blood draws)
-drawDate               (actual blood collection date — not triage createdAt)
-prohibitionZoneViolation  (boolean)
-prohibitionZoneDetails    (string)
-escalationStatus          (PENDING / NOTIFIED / ESCALATED / ACKNOWLEDGED)
-escalationNotifiedAt      (ISO datetime)
+consensusRiskLevel         (LOW / MODERATE / HIGH)
+consensusRiskScore         (integer 0–100)
+claudeRawResponse          (full JSON string — enables Disease Risk tab)
+confidenceLevel            (LOW / MODERATE / HIGH) — Sprint 9
+drawCount                  (number of distinct blood draws) — Sprint 9
+drawDate                   (actual blood collection date — not triage createdAt) — Sprint 9
+prohibitionZoneViolation   (boolean) — Sprint 9
+prohibitionZoneDetails     (string) — Sprint 9
+escalationStatus           (PENDING / NOTIFIED / ESCALATED / ACKNOWLEDGED) — Sprint 9
+escalationNotifiedAt       (ISO datetime) — Sprint 9
+```
+
+### Sprint 10 — new fields in triage endpoint response (`POST /api/triage/cardiac`)
+```
+risk_level                 (Java Layer 10 authoritative — low/moderate/high)
+risk_score                 (Java Layer 10 — integer 0–100)
+previu_state               (GREEN / WATCHFUL / AMBER / RED / CRITICAL)
+priority_score             (Java Layer 9 — float 0.0–1.0)
+priority_score_breakdown   (audit object — 7 components + formula + flags)
+claude_suggested_risk_level (Claude's original suggestion — preserved for audit)
 ```
 
 ---
 
 ## 🧪 Integration Tests
 
-82 tests total (was 52). Run: `node tests/run.js <suite>`
+112 tests total (was 82). Run: `node tests/run.js <suite>`
 
 ```
-auth          TC-01–TC-04   Auth + patient discovery
-confidence    TC-63–TC-70   Gap 2 — first-draw LOW confidence block
-escalation    TC-53–TC-62   Gap 1 — CRITICAL escalation pipeline
-previuage     TC-71–TC-82   Previu Age engine + Disease Risk + draw-date
+auth         TC-01–TC-04    Auth + patient discovery (must run first)
+fix1         TC-05–TC-07    Duplicate triage dedup
+fix2         TC-08–TC-11    claudeRawResponse / disease risk
+fix3         TC-12–TC-17    primaryCondition + regression
+sprint1      TC-18–TC-28    Session expiry, action items, notes, sort, parallel
+sprint2      TC-29–TC-38    Empty states, prescription lifecycle, PDF, a11y
+threshold    TC-39–TC-47    CanonicalThreshold Registry, India thresholds
+orchestrator TC-48–TC-52    TriageActionOrchestrator, V20/V21 migrations
+escalation   TC-53–TC-62    CRITICAL escalation pipeline (Gap 1)
+confidence   TC-63–TC-70    First-draw LOW confidence block (Gap 2)
+previuage    TC-71–TC-82    Previu Age engine + Disease Risk + draw-date
+llmclient    TC-83–TC-92    LlmClient abstraction (IP Strategy Action #4) ← NEW Sprint 10
+biomarker    TC-93–TC-102   BiomarkerFusionService Layer 3 (IP Strategy Gap 2) ← NEW Sprint 10
+layer9       TC-103–TC-112  Layer 9/10 Java priority scoring (Constitution §III) ← NEW Sprint 10
+```
+
+Run Sprint 10 suites only:
+```bash
+node tests/run.js llmclient biomarker layer9
 ```
 
 ---
 
 ## 🏃 Sprint 9 Summary (10 June 2026)
 
-### Gap 1 — CRITICAL escalation pipeline ✅
-- Backend live and verified (TC-53–TC-62 passing)
-- Frontend: EscalationSlaBadge in DoctorTriageView shows live 2h countdown
-- Badge shows in ReportHeader when escalation not ACKNOWLEDGED
+- Gap 1 — CRITICAL escalation pipeline ✅
+- Gap 2 — First-draw LOW confidence block ✅
+- Gap 3 — AI Prohibition Zone enforcement ✅
+- Gaps 4+6 — South Asian CVD 1.4× + organ threat ⚠ Pending Dr. Ajay sign-off
+- Gap 5 — CTA concurrency limit ✅
+- Disease Risk tab ✅
+- Draw-date axis fix ✅
+- Previu Age widget ✅ (partial — display rendering issue pending)
 
-### Gap 2 — First-draw LOW confidence block ✅
-- LowConfidenceBanner (amber) in DoctorTriageView
-- RiskTab in TriageReportModal uses backend `confidenceLevel` field
+## 🏃 Sprint 10 Summary (11 June 2026)
 
-### Gap 3 — AI Prohibition Zone enforcement ✅
-- ProhibitionZoneBanner (red, role=alert) in DoctorTriageView
-- RiskTab shows org threat banner when organ_threat.present=true
+- **IP Strategy Gap 1 — LlmClient abstraction** ✅
+  `ClaudeApiClient` now implements `LlmClient` interface in new `config/llm/` package.
+  `TriageService`, `LifestyleRecommendationService`, `ChatService`, `OrchestratorAgent` all
+  inject `LlmClient`. Swapping inference providers = one-file change.
 
-### Gaps 4+6 — South Asian CVD 1.4× + organ threat ⚠ Pending Dr. Ajay sign-off
-- v5.4 system prompt deployed — Dr. Ajay + Rakesh to validate before go-live
-- OrganThreatAssessor Java service deployed (downgrades HIGH without organ threat)
+- **IP Strategy Gap 2 — BiomarkerFusionService** ✅
+  Layer 3 architecture implemented. 5 domains. Confidence weighting. Gap-fill recommendations.
+  `WearableBiomarkerAdapter` stub ready for Terra wiring (Sprint 11+).
+  18 unit tests passing. Patent filing enabled.
 
-### Gap 5 — CTA concurrency limit ✅
-- MAX_CONCURRENT_HIGH_FRICTION_CTAS = 3 enforced in TriageActionOrchestrator
+- **Layer 9/10 Java pipeline** ✅ (delivered Sprint 10, live from previous sprint)
+  `PreviuPriorityScoreCalculator` + `TriageStateAssigner` + `TriageSubScoreExtractor`.
+  Java owns `risk_level` and `risk_score`. Claude suggestion preserved as audit field.
 
-### Disease Risk tab ✅
-- RiskTab reads `claudeRawResponse.diseaseRisks` when available (v5.4)
-- Falls back to marker-derived logic for legacy records
+- **TriageSubScoreExtractor acute cardiac fix** ✅
+  Legacy fallback (v5.4 no sub_scores): Troponin/BNP now detected from `organ_threat.evidence`
+  and `markers[status=critical]`. Score: 0.454 → 0.679 (AMBER → RED). ⚠ Dr. Ajay sign-off pending.
 
-### Draw-date axis fix ✅
-- DoctorTriageView uses `report.drawDate || report.createdAt`
-- Trajectory X-axis shows actual blood draw date (not triage creation date)
-- Verified: Sehwag shows "10 Nov 2022" correctly
+- **Integration tests TC-83–TC-112** ✅ — 30 new tests across 3 suites.
 
-### Previu Age widget ✅ (partial)
-- PreviuAgeWidget in DoctorTriageView under "PREVIU AGE" expandable section
-- Fetches `GET /api/previu-age/{patientId}` using API_BASE
-- Rahul Dravid: 46.5 years biological age, +3.5 delta computed and in DB
-- ⚠ **PENDING**: Display rendering issue — BigDecimal values not formatting correctly
-  in widget (shows blank/YTS instead of 46.5/+3.5). `toFixed(1)` fix deployed but
-  still not rendering. Root cause under investigation — likely stale Vercel cache
-  or `data.previuAgeYears` null despite DB having the value.
+- **TC-65 / TC-70 fixes** ✅
+  Root cause: V23 backfilled all pre-existing rows to MODERATE. Sehwag is not a valid first-draw
+  LOW test patient. TC-65 now scans for post-V23 first-draw patients. TC-70 tests field wiring.
 
 ---
 
@@ -238,22 +288,17 @@ previuage     TC-71–TC-82   Previu Age engine + Disease Risk + draw-date
 ### Critical / blocking
 - [ ] **Previu Age widget display** — `previuAgeYears`, `ageDeltaYears`, `chronologicalAgeYears`
   not rendering despite data in DB. `toFixed(1)` formatting fix deployed. Still showing
-  blank/YTS. Next step: check actual JSON response in browser DevTools Network tab for
-  the `/api/previu-age/{patientId}` call. Confirm field names match widget expectations.
-  Workaround: query `SELECT * FROM previu_age WHERE patient_id = '2a4c01ca...'` to verify
-  DB row, then check Network response to see if API is returning nulls.
+  blank/YTS. Next: check Network tab for `/api/previu-age/{patientId}` response field names.
 
-### Sprint 10 roadmap
+### Sprint 10/11 roadmap
 - [ ] **Longitudinal Health Graph UI** — `PatientHealthTimeline` at `/patient/timeline`
-- [ ] **Previu Age in patient portal** — show score + delta to patient (The Constitution §VI:
-  "primary retention metric"). Design needed.
-- [ ] **YoY delta** — will populate after second annual Previu Age score (need 2+ scores)
-- [ ] **Wearable connect UI** — patient Terra widget flow (Sprint 9 backend PoC pending)
+- [ ] **Previu Age in patient portal** — show score + delta (Constitution §VI: primary retention metric)
+- [ ] **Wearable connect UI** — patient Terra widget flow (backend PoC Sprint 11)
 
 ### Ongoing
 - [ ] `PreCallBriefingPage.js` — renders without AppShell (no nav chrome)
 - [ ] Doctor mobile bottom tab bar — DoctorBottomTabBar component not built
-- [ ] DoctorTriageReportsPage (`/doctor/triage-reports`) — route exists, not reachable
+- [ ] DoctorTriageReportsPage (`/doctor/triage-reports`) — route exists, placeholder only
 - [ ] Analytics page at `/doctor/analytics` — stub needed
 - [ ] Fix stale comment in `doctorApi.js` — says `doctorId` but passes `doctorEmail`
 - [ ] Navigator login — "Forgot password?" fires nothing
@@ -265,15 +310,33 @@ previuage     TC-71–TC-82   Previu Age engine + Disease Risk + draw-date
 
 > Newest first.
 
+### Sprint 10 — 11 June 2026
+
+- **TC-65 Sehwag is NOT a valid first-draw LOW test patient** — Sehwag was triaged before
+  V23 migration ran. V23 backfilled all existing rows to `confidence_level='MODERATE'`.
+  TC-65 must scan all patients for `drawCount=1 AND confidenceLevel=LOW` (only exists for
+  patients first triaged after V23). Soft-skip is correct if no such patient exists yet.
+
+- **TC-70 tests field wiring, not specific value** — DoctorDtos wiring check:
+  assert `'confidenceLevel' in report` + valid enum value. Do NOT assert `=== 'LOW'` in TC-70
+  (that's TC-65's job). These are separate concerns.
+
+- **Layer 9/10 response fields** — triage endpoint now returns `previu_state`, `priority_score`,
+  `priority_score_breakdown`, `claude_suggested_risk_level` alongside the existing `risk_level`.
+  Frontend can use `previu_state` for the 5-state display (GREEN/WATCHFUL/AMBER/RED/CRITICAL)
+  in future UI work; `risk_level` (low/moderate/high) continues to drive current badge colours.
+
+- **TC-103 is the clinical safety regression test** — if TC-103 fails (CRITICAL fires without
+  organ threat), that is a Constitution §III violation. Treat as P0.
+
 ### Sprint 9 — 10 June 2026
 
-- **`API_BASE` constant in DoctorTriageView** — defined at top: `process.env.REACT_APP_API_URL || 'https://previuagenticplatform-production.up.railway.app/api'`. Always pass as `apiBase` prop to sub-components that use `fetch()` directly (not Axios).
-- **Token key is `previu_token`** — `localStorage.getItem('previu_token')`. Widgets using raw `fetch()` (not Axios) must look for this key, not `'token'`. Axios interceptor handles this automatically via `api.js`.
-- **BigDecimal from API → always `parseFloat().toFixed(1)`** — Spring Jackson serializes Java `BigDecimal` as full-precision floats (e.g. `46.456796380090495`). Frontend must call `parseFloat(val).toFixed(1)` before display.
-- **EscalationSlaBadge cleanup** — `setInterval` must always return `clearInterval` in useEffect cleanup. Forgetting causes memory leak on triage view unmount.
-- **PreviuAgeWidget 204 = no score yet** — `fetch` returns 204 No Content when patient has <2 draws. Widget shows fallback message. Not an error. 200 = score computed and ready.
-- **drawDate fallback chain** — `report.drawDate || report.createdAt`. Never use `createdAt` alone for trajectory X-axis — triage creation date ≠ blood draw date.
-- **Disease Risk tab source label** — show `'· AI-computed from report'` when `claudeRawResponse.diseaseRisks` is present, `'· Estimated from markers'` for fallback. Never show both simultaneously.
-
-### Sprint 8 — 08 June 2026
-- (existing entries unchanged — see original file)
+- **`API_BASE` constant in DoctorTriageView** — always use for direct `fetch()` calls.
+- **Token key is `previu_token`** — widgets using raw `fetch()` must look for this, not `'token'`.
+- **BigDecimal from API → always `parseFloat().toFixed(1)`** — Spring serialises BigDecimal as
+  full-precision float (e.g. `46.456796380090495`). Always format before display.
+- **EscalationSlaBadge cleanup** — `setInterval` must return `clearInterval` in useEffect cleanup.
+- **PreviuAgeWidget 204 = no score yet** — not an error. Show fallback message.
+- **drawDate fallback chain** — `report.drawDate || report.createdAt`. Never `createdAt` alone.
+- **Disease Risk tab source label** — `'· AI-computed from report'` vs `'· Estimated from markers'`.
+  Never show both.
