@@ -6,24 +6,24 @@
 // Usage:
 //   node tests/run.js                  — run all suites
 //   node tests/run.js auth             — run one suite by name
-//   node tests/run.js threshold esc    — run multiple suites
-//
-// Env vars: PREVIU_API_URL  DOCTOR_EMAIL  DOCTOR_PASSWORD
-// Copy tests/.env.example to tests/.env and fill in values.
+//   node tests/run.js llmclient layer9 — run multiple suites
 //
 // Suite index
 // ─────────────────────────────────────────────────────────────────────────────
-// auth        TC-01–TC-04   Login + patient discovery (must run first)
-// fix1        TC-05–TC-07   Duplicate triage dedup
-// fix2        TC-08–TC-11   claudeRawResponse / disease risk
-// fix3        TC-12–TC-17   primaryCondition + regression
-// sprint1     TC-18–TC-28   Session expiry, action items, notes, sort, parallel
-// sprint2     TC-29–TC-38   Empty states, prescription lifecycle, PDF, a11y
-// threshold   TC-39–TC-47   CanonicalThreshold Registry, India thresholds
-// orchestrator TC-48–TC-52  TriageActionOrchestrator, V20/V21 migrations
-// escalation  TC-53–TC-62   CRITICAL escalation pipeline (Gap 1)
-// confidence  TC-63–TC-70   First-draw LOW confidence block (Gap 2)
-// previuage   TC-71–TC-82   Previu Age engine + Disease Risk + draw-date
+// auth         TC-01–TC-04   Login + patient discovery (must run first)
+// fix1         TC-05–TC-07   Duplicate triage dedup
+// fix2         TC-08–TC-11   claudeRawResponse / disease risk
+// fix3         TC-12–TC-17   primaryCondition + regression
+// sprint1      TC-18–TC-28   Session expiry, action items, notes, sort, parallel
+// sprint2      TC-29–TC-38   Empty states, prescription lifecycle, PDF, a11y
+// threshold    TC-39–TC-47   CanonicalThreshold Registry, India thresholds
+// orchestrator TC-48–TC-52   TriageActionOrchestrator, V20/V21 migrations
+// escalation   TC-53–TC-62   CRITICAL escalation pipeline (Gap 1)
+// confidence   TC-63–TC-70   First-draw LOW confidence block (Gap 2)
+// previuage    TC-71–TC-82   Previu Age engine + Disease Risk + draw-date
+// llmclient    TC-83–TC-92   LlmClient abstraction (IP Strategy Action #4)
+// biomarker    TC-93–TC-102  BiomarkerFusionService Layer 3 (IP Strategy Gap 2)
+// layer9       TC-103–TC-112 Layer 9/10 Java priority scoring (Constitution §III)
 
 import { results, BASE, EMAIL } from './lib.js';
 import { run as runAuth }         from './suite/tc01-auth.js';
@@ -37,6 +37,9 @@ import { run as runOrchestrator } from './suite/tc48-sprint9-orchestrator.js';
 import { run as runEscalation }   from './suite/tc53-sprint9-escalation.js';
 import { run as runConfidence }   from './suite/tc63-gap2-confidence.js';
 import { run as runPreviuAge }    from './suite/tc71-previu-age.js';
+import { run as runLlmClient }    from './suite/tc83-llmclient.js';
+import { run as runBiomarker }    from './suite/tc93-biomarker-fusion.js';
+import { run as runLayer9 }       from './suite/tc103-layer9-priority.js';
 
 const ALL_SUITES = {
   auth:         runAuth,
@@ -50,6 +53,9 @@ const ALL_SUITES = {
   escalation:   runEscalation,
   confidence:   runConfidence,
   previuage:    runPreviuAge,
+  llmclient:    runLlmClient,
+  biomarker:    runBiomarker,
+  layer9:       runLayer9,
 };
 
 // ── Parse CLI args ────────────────────────────────────────────────────────────
