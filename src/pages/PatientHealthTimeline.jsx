@@ -558,18 +558,19 @@ export default function PatientHealthTimeline() {
 
       if (rptRes.status === 'fulfilled' && rptRes.value) {
         const data = Array.isArray(rptRes.value) ? rptRes.value : rptRes.value?.content || [];
-        // Deduplicate by drawDate — keep only the latest triage per blood draw date.
-        // Re-running triage on the same health record creates multiple rows with the
-        // same drawDate. The timeline should show one entry per distinct blood draw.
-        const latestByDate = {};
+        // Deduplicate by healthRecordId — keep only the latest triage per health record.
+        // Re-running triage on the same health record creates multiple triage_results rows
+        // with the same healthRecordId. The timeline shows one entry per distinct upload.
+        // healthRecordId is on TriageResultDTO.Response (mapped from triage_results.health_record_id).
+        const latestByRecord = {};
         data.forEach(r => {
-          const key = r.drawDate || r.createdAt?.slice(0, 10) || r.id;
-          const existing = latestByDate[key];
+          const key = r.healthRecordId || r.drawDate || r.id;
+          const existing = latestByRecord[key];
           if (!existing || new Date(r.createdAt) > new Date(existing.createdAt)) {
-            latestByDate[key] = r;
+            latestByRecord[key] = r;
           }
         });
-        setReports(Object.values(latestByDate));
+        setReports(Object.values(latestByRecord));
       }
     } catch (e) {
       setError('Could not load your health timeline. Please try again.');
