@@ -49,6 +49,7 @@ import DoctorPatientDetailPage  from './pages/DoctorPatientDetailPage';
 import DoctorAppointmentsPage   from './pages/DoctorAppointmentsPage';
 import DoctorTriageReportsPage from './pages/DoctorTriageReportsPage';
 import PatientPreviuAgePage    from './pages/PatientPreviuAgePage';
+import PatientHealthTimeline   from './pages/PatientHealthTimeline';
 
 
 // PrivateRoute guards navigator/doctor pages.
@@ -154,6 +155,10 @@ function AppRoutes() {
         element={<PatientRoute><PatientOrderLabTestPage /></PatientRoute>} />
       <Route path="/patient/settings"
         element={<PatientRoute><PatientSettingsPage /></PatientRoute>} />
+
+      {/* ── Patient Health Timeline ── */}
+      <Route path="/patient/timeline"
+        element={<PatientRoute><PatientHealthTimeline /></PatientRoute>} />
 
       {/* ── Patient Previu Age ── */}
       <Route path="/patient/previu-age"
