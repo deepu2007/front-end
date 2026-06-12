@@ -557,8 +557,19 @@ export default function PatientHealthTimeline() {
       }
 
       if (rptRes.status === 'fulfilled' && rptRes.value) {
-        const data = rptRes.value;
-        setReports(Array.isArray(data) ? data : data?.content || []);
+        const data = Array.isArray(rptRes.value) ? rptRes.value : rptRes.value?.content || [];
+        // Deduplicate by drawDate — keep only the latest triage per blood draw date.
+        // Re-running triage on the same health record creates multiple rows with the
+        // same drawDate. The timeline should show one entry per distinct blood draw.
+        const latestByDate = {};
+        data.forEach(r => {
+          const key = r.drawDate || r.createdAt?.slice(0, 10) || r.id;
+          const existing = latestByDate[key];
+          if (!existing || new Date(r.createdAt) > new Date(existing.createdAt)) {
+            latestByDate[key] = r;
+          }
+        });
+        setReports(Object.values(latestByDate));
       }
     } catch (e) {
       setError('Could not load your health timeline. Please try again.');
