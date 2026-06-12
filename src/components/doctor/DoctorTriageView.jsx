@@ -370,7 +370,7 @@ function PreviuAgeWidget({ patientId, apiBase }) {
   React.useEffect(() => {
     if (!patientId) { setLoading(false); return; }
     const token = localStorage.getItem('previu_token') || localStorage.getItem('token') || sessionStorage.getItem('token');
-    fetch(`${apiBase || ''}/api/previu-age/${patientId}`, {
+    fetch(`${apiBase || ''}/previu-age/${patientId}`, {
       headers: { Authorization: `Bearer ${token}` },
     })
       .then(r => r.status === 204 ? null : r.json())
