@@ -14,10 +14,8 @@
 //   3. Key marker trends — top 4 moving markers across draws
 //
 // Data sources:
-//   GET /api/previu-age/{patientId}/history   — Previu Age scores (oldest first)
-//   GET /api/doctor/triage-reports?patientId= — draw-level triage data
-//     ⚠ Patient calls triage-reports via doctor endpoint with patient JWT
-//     Fallback: GET /api/patients/{patientId}/records if above 403s
+//   GET /api/previu-age/{patientId}/history       — Previu Age scores (oldest first)
+//   GET /api/patients/{patientId}/triage-history  — draw-level triage results (patient JWT)
 
 import React, { useEffect, useState, useCallback } from 'react';
 import { PatientAppShell } from '../components/PatientLayout';
@@ -551,7 +549,7 @@ export default function PatientHealthTimeline() {
     try {
       const [ageRes, rptRes] = await Promise.allSettled([
         fetchJSON(`${API_BASE}/previu-age/${patient.id}/history`),
-        fetchJSON(`${API_BASE}/doctor/triage-reports?patientId=${patient.id}`),
+        fetchJSON(`${API_BASE}/patients/${patient.id}/triage-history`),
       ]);
 
       if (ageRes.status === 'fulfilled' && ageRes.value) {
