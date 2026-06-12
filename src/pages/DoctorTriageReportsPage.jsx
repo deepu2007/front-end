@@ -10,6 +10,98 @@ import { AppShell } from '../components/Layout';
 import { triageReportAPI, doctorPatientAPI } from '../services/doctorApi';
 import './DoctorPortal.css';
 
+const API_BASE = process.env.REACT_APP_API_URL
+  || 'https://previuagenticplatform-production.up.railway.app/api';
+
+// ── Compact Previu Age summary (patient-level, not per-triage) ──────────────
+function PreviuAgeSummary({ patientId }) {
+  const [data, setData]       = React.useState(null);
+  const [loading, setLoading] = React.useState(true);
+
+  React.useEffect(() => {
+    if (!patientId) return;
+    const token = localStorage.getItem('previu_token') || localStorage.getItem('token');
+    fetch(`${API_BASE}/previu-age/${patientId}`, {
+      headers: { Authorization: `Bearer ${token}` },
+    })
+      .then(r => r.status === 204 ? null : r.json())
+      .then(d => { setData(d); setLoading(false); })
+      .catch(() => setLoading(false));
+  }, [patientId]);
+
+  if (loading || !data) return null;
+
+  const previuAge = data.previuAgeYears != null ? parseFloat(data.previuAgeYears).toFixed(1) : null;
+  const delta     = data.ageDeltaYears  != null ? parseFloat(data.ageDeltaYears).toFixed(1)  : null;
+  const chronAge  = data.chronologicalAgeYears;
+  const direction = data.yoyDeltaDirection;
+
+  const dColor = delta == null ? 'var(--dp-muted)'
+    : parseFloat(delta) <= -2 ? 'var(--dp-green)'
+    : parseFloat(delta) <= 1  ? 'var(--dp-amber)'
+    : 'var(--dp-red)';
+
+  const yoyIcon = direction === 'IMPROVING' ? '↓' : direction === 'DETERIORATING' ? '↑' : '→';
+
+  return (
+    <div style={{
+      background: 'var(--dp-surface)', border: '1px solid var(--dp-border)',
+      borderRadius: 'var(--dp-r-lg)', padding: '16px 20px', marginBottom: 20,
+      display: 'flex', alignItems: 'center', gap: 32, flexWrap: 'wrap',
+    }}>
+      <div>
+        <div style={{ fontSize: 10, fontWeight: 700, textTransform: 'uppercase',
+          letterSpacing: '.08em', color: 'var(--dp-muted)', marginBottom: 2 }}>
+          Previu Age
+        </div>
+        <div style={{ display: 'flex', alignItems: 'baseline', gap: 6 }}>
+          <span style={{ fontSize: 32, fontWeight: 500, color: 'var(--dp-navy)', lineHeight: 1 }}>
+            {previuAge ?? '—'}
+          </span>
+          <span style={{ fontSize: 13, color: 'var(--dp-muted)' }}>yrs biological</span>
+        </div>
+        {chronAge != null && (
+          <div style={{ fontSize: 11, color: 'var(--dp-muted)', marginTop: 2 }}>
+            Calendar age: {chronAge} yrs
+          </div>
+        )}
+      </div>
+      {delta != null && (
+        <div>
+          <div style={{ fontSize: 10, fontWeight: 700, textTransform: 'uppercase',
+            letterSpacing: '.08em', color: 'var(--dp-muted)', marginBottom: 2 }}>
+            Delta
+          </div>
+          <div style={{ fontSize: 22, fontWeight: 500, color: dColor, lineHeight: 1 }}>
+            {parseFloat(delta) >= 0 ? `+${delta}` : delta} yrs
+          </div>
+          <div style={{ fontSize: 11, color: dColor, marginTop: 2 }}>
+            {parseFloat(delta) <= -2 ? 'Biologically younger'
+              : parseFloat(delta) <= 1 ? 'On track' : 'Biologically older'}
+          </div>
+        </div>
+      )}
+      {direction && (
+        <div>
+          <div style={{ fontSize: 10, fontWeight: 700, textTransform: 'uppercase',
+            letterSpacing: '.08em', color: 'var(--dp-muted)', marginBottom: 2 }}>
+            Year-on-year
+          </div>
+          <div style={{ fontSize: 16, fontWeight: 500,
+            color: direction === 'IMPROVING' ? 'var(--dp-green)'
+              : direction === 'DETERIORATING' ? 'var(--dp-red)' : 'var(--dp-muted)' }}>
+            {yoyIcon} {direction.charAt(0) + direction.slice(1).toLowerCase()}
+          </div>
+        </div>
+      )}
+      <div style={{ fontSize: 11, color: 'var(--dp-muted)', marginLeft: 'auto',
+        fontStyle: 'italic', alignSelf: 'flex-end' }}>
+        Based on {data.drawsUsed} draw{data.drawsUsed !== 1 ? 's' : ''} · Ref: Constitution §VI
+      </div>
+    </div>
+  );
+}
+
 const RISK_BADGE = {
   HIGH:     'badge-red',
   MODERATE: 'badge-amber',
@@ -313,6 +405,9 @@ export default function DoctorTriageReportsPage() {
           </div>
         )}
 
+        {/* Previu Age summary — patient-level, above report list */}
+        {patientId && !loading && <PreviuAgeSummary patientId={patientId} />}
+
         {/* Report list */}
         {!loading && reports.length > 0 && (
           <>
@@ -336,3 +431,4 @@ export default function DoctorTriageReportsPage() {
     </AppShell>
   );
 }
+
