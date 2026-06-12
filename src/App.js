@@ -48,6 +48,7 @@ import DoctorPatientsPage       from './pages/DoctorPatientsPage';
 import DoctorPatientDetailPage  from './pages/DoctorPatientDetailPage';
 import DoctorAppointmentsPage   from './pages/DoctorAppointmentsPage';
 import DoctorTriageReportsPage from './pages/DoctorTriageReportsPage';
+import PatientPreviuAgePage    from './pages/PatientPreviuAgePage';
 
 
 // PrivateRoute guards navigator/doctor pages.
@@ -128,7 +129,7 @@ function AppRoutes() {
       <Route path="/doctor/appointments"
         element={<PrivateRoute><DoctorAppointmentsPage /></PrivateRoute>} />
       <Route path="/doctor/triage-reports"
-        element={<PrivateRoute><Placeholder title="Triage Reports" /></PrivateRoute>} />
+        element={<PrivateRoute><DoctorTriageReportsPage /></PrivateRoute>} />
 
       {/* ── Patient public routes (WhatsApp link entry) ── */}
       <Route path="/welcome"  element={<WelcomePage />} />
@@ -153,6 +154,10 @@ function AppRoutes() {
         element={<PatientRoute><PatientOrderLabTestPage /></PatientRoute>} />
       <Route path="/patient/settings"
         element={<PatientRoute><PatientSettingsPage /></PatientRoute>} />
+
+      {/* ── Patient Previu Age ── */}
+      <Route path="/patient/previu-age"
+        element={<PatientRoute><PatientPreviuAgePage /></PatientRoute>} />
 
       {/* ── Fallback ── */}
       <Route path="*" element={
@@ -191,4 +196,5 @@ export default function App() {
     </GoogleOAuthProvider>
   );
 }
+
 
