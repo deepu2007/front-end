@@ -57,19 +57,37 @@ export function skip(id, label, reason) {
   process.stdout.write(`\x1b[33m–\x1b[0m  ${id}  ${label.padEnd(55)} skipped: ${reason}\n`);
 }
 
+// Triage endpoints can take 30-120s (Claude + Railway latency).
+// 150s abort prevents indefinite hang that Railway proxies report as "fetch failed".
+const API_TIMEOUT_MS = 150_000;
+
 export async function api(method, path, body, token) {
+  const controller = new AbortController();
+  const timer      = setTimeout(() => controller.abort(), API_TIMEOUT_MS);
+
   const opts = {
     method,
     headers: {
       'Content-Type': 'application/json',
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
     },
+    signal: controller.signal,
     ...(body ? { body: JSON.stringify(body) } : {}),
   };
-  const res = await fetch(`${BASE}${path}`, opts);
-  let data;
-  try { data = await res.json(); } catch { data = null; }
-  return { status: res.status, data };
+
+  try {
+    const res = await fetch(`${BASE}${path}`, opts);
+    let data;
+    try { data = await res.json(); } catch { data = null; }
+    return { status: res.status, data };
+  } catch (err) {
+    if (err.name === 'AbortError') {
+      throw new Error(`Request timed out after ${API_TIMEOUT_MS / 1000}s — Claude may be under load. Retry.`);
+    }
+    throw err;
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 // ── Shared test state ─────────────────────────────────────────────────────────
@@ -89,3 +107,4 @@ export const state = {
   criticalPatientId:    null,   // patient with a HIGH/CRITICAL triage
   criticalEscalationId: null,   // escalation id discovered in TC-58
 };
+

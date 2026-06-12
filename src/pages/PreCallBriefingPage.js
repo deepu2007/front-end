@@ -14,6 +14,7 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { preCallBriefingAPI } from '../services/api';
+import Layout from '../components/Layout';
 
 // ── Risk level config ─────────────────────────────────────────────────────────
 const RISK_CONFIG = {
@@ -67,6 +68,7 @@ export default function PreCallBriefingPage() {
   const trajectory = TRAJECTORY_CONFIG[briefing.trajectoryDirection] || TRAJECTORY_CONFIG.INSUFFICIENT_DATA;
 
   return (
+    <Layout>
     <div className="pcb-root">
 
       {/* ── Header ── */}
@@ -250,6 +252,7 @@ export default function PreCallBriefingPage() {
 
       <style>{PCB_CSS}</style>
     </div>
+    </Layout>
   );
 }
 
@@ -323,3 +326,4 @@ const PCB_CSS = `
 .pcb-no-triage-title { font-size: 18px; font-weight: 600; color: #0d1e35; margin-bottom: 8px; }
 .pcb-no-triage-body { font-size: 13px; color: #888; line-height: 1.5; max-width: 360px; margin: 0 auto; }
 `;
+

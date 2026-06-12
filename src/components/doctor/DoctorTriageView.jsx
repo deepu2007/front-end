@@ -400,11 +400,13 @@ function PreviuAgeWidget({ patientId, apiBase }) {
   const direction = data.yoyDeltaDirection;
 
   // Parse to float — API returns BigDecimal which may be full precision
-  const previuAgeVal = parseFloat(data.previuAgeYears ?? 0).toFixed(1);
-  const deltaVal     = parseFloat(delta ?? 0).toFixed(1);
+  // Null-safe — BigDecimal from API; chronologicalAgeYears null if patient age not in DB
+  const previuAgeVal = data.previuAgeYears != null ? parseFloat(data.previuAgeYears).toFixed(1) : '—';
+  const deltaVal     = delta != null ? parseFloat(delta).toFixed(1) : null;
   const yoyVal       = yoy != null ? parseFloat(yoy).toFixed(1) : null;
 
-  const deltaColor = parseFloat(deltaVal) <= -2 ? 'var(--rpt-good)'
+  const deltaColor = deltaVal == null ? '#b8843a'
+    : parseFloat(deltaVal) <= -2 ? 'var(--rpt-good)'
     : parseFloat(deltaVal) <= 1 ? '#b8843a'
     : 'var(--rpt-bad)';
 
@@ -458,16 +460,16 @@ function PreviuAgeWidget({ patientId, apiBase }) {
             letterSpacing: '.1em', color: 'var(--rpt-ink-4)',
             fontFamily: 'var(--rpt-fs)', marginBottom: 2,
           }}>
-            vs actual age ({data.chronologicalAgeYears ?? '—'})
+            vs actual age ({data.chronologicalAgeYears != null ? data.chronologicalAgeYears : 'N/A'})
           </div>
           <div style={{
             fontFamily: 'var(--rpt-ff)', fontSize: 22, fontWeight: 500,
             color: deltaColor, lineHeight: 1,
           }}>
-            {parseFloat(deltaVal) >= 0 ? `+${deltaVal}` : deltaVal} yrs
+            {deltaVal == null ? 'N/A' : (parseFloat(deltaVal) >= 0 ? `+${deltaVal}` : deltaVal) + ' yrs'}
           </div>
           <div style={{ fontSize: 11, color: deltaColor, fontFamily: 'var(--rpt-fs)', marginTop: 2 }}>
-            {parseFloat(deltaVal) <= -2 ? 'Biologically younger' : parseFloat(deltaVal) <= 1 ? 'On track' : 'Biologically older'}
+            {deltaVal == null ? '—' : parseFloat(deltaVal) <= -2 ? 'Biologically younger' : parseFloat(deltaVal) <= 1 ? 'On track' : 'Biologically older'}
           </div>
         </div>
 
@@ -525,6 +527,12 @@ function PreviuAgeWidget({ patientId, apiBase }) {
       <div style={{
         marginTop: 10, fontSize: 10, color: 'var(--rpt-ink-4)',
         fontFamily: 'var(--rpt-fs)', fontStyle: 'italic',
+      }}>
+        Lifestyle score estimated from metabolic proxy — wearable + symptom log inputs pending.
+      </div>
+      <div style={{
+        marginTop: 6, fontSize: 10, color: 'var(--rpt-ink-4)',
+        fontFamily: 'var(--rpt-fs)',
       }}>
         Based on {data.drawsUsed} draw{data.drawsUsed !== 1 ? 's' : ''} ·
         Latest draw {data.latestDrawDate ? new Date(data.latestDrawDate).toLocaleDateString('en-IN', { day:'numeric', month:'short', year:'2-digit' }) : '—'} ·
@@ -1401,3 +1409,4 @@ export default function DoctorTriageView({
     </div>
   );
 }
+
