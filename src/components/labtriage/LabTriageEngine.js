@@ -8,7 +8,20 @@
 
 import React, { useState, useRef } from 'react';
 import api from '../../services/api';
-import { runRandomForest, parseMarkersForRF, FEATURE_IMPORTANCE } from './RFModel';
+// RFModel.js fully removed — RF scoring is server-side via POST /api/rf-score
+// FEATURE_IMPORTANCE kept inline for the missing-keys display in the UI
+const FEATURE_IMPORTANCE = [
+  { feature: 'LDL Cholesterol',  importance: 0.18, key: 'ldl'          },
+  { feature: 'HDL Cholesterol',  importance: 0.14, key: 'hdl'          },
+  { feature: 'Triglycerides',    importance: 0.12, key: 'triglycerides' },
+  { feature: 'hs-CRP',           importance: 0.13, key: 'hsCrp'        },
+  { feature: 'HbA1c',            importance: 0.10, key: 'hba1c'        },
+  { feature: 'eGFR',             importance: 0.09, key: 'egfr'         },
+  { feature: 'Troponin I',       importance: 0.11, key: 'troponin'     },
+  { feature: 'CK-MB',            importance: 0.06, key: 'ckmb'         },
+  { feature: 'BNP',              importance: 0.10, key: 'bnp'          },
+  { feature: 'Homocysteine',     importance: 0.07, key: 'homocysteine' },
+];
 // ── Session persistence ───────────────────────────────────────────────────────
 // Persists extracted text and marker values in sessionStorage keyed by patientId.
 // Survives page refresh within the same browser tab.
@@ -430,6 +443,51 @@ function FeatureImportanceBar() {
  * LabTriageEngine
  * @param {object} patient - { id, firstName, lastName, age, gender, bloodType }
  */
+function extractRfFeatures(claudeMarkers, manualValues) {
+  const result = {};
+  if (claudeMarkers) {
+    claudeMarkers.forEach(m => {
+      const val  = parseFloat(m.value);
+      if (isNaN(val)) return;
+      const name = (m.name ?? '').toLowerCase();
+      if (name.includes('ldl'))                                      result.ldl           = val;
+      else if (name.includes('hdl'))                                 result.hdl           = val;
+      else if (name.includes('trig'))                                result.triglycerides = val;
+      else if (name.includes('hs-crp') || name.includes('hscrp') || (name.includes('crp') && name.includes('sens'))) result.hsCrp = val;
+      else if (name.includes('crp') && !name.includes('micro'))     result.hsCrp         = val;
+      else if (name.includes('hba1c') || name.includes('glycated')) result.hba1c         = val;
+      else if (name.includes('egfr'))                                result.egfr          = val;
+      else if (name.includes('troponin'))                            result.troponin      = val;
+      else if (name.includes('ck-mb') || name.includes('ckmb'))     result.ckmb          = val;
+      else if (name.includes('bnp'))                                 result.bnp           = val;
+      else if (name.includes('homocyst'))                            result.homocysteine  = val;
+      else if (name.includes('fasting glucose') || name.includes('fbs') || name.includes('fbg')) result.fastingGlucose = val;
+      else if (name.includes('tsh'))                                 result.tsh           = val;
+      else if (name.includes('vitamin d') || name.includes('25-oh')) result.vitD         = val;
+      else if (name.includes('b12') || name.includes('cobalamin'))  result.b12           = val;
+      else if ((name.includes('haemoglobin') || name.includes('hemoglobin')) && !name.includes('hba1c')) result.haemoglobin = val;
+    });
+  }
+  if (manualValues) {
+    if (manualValues.ldl)      result.ldl           = parseFloat(manualValues.ldl);
+    if (manualValues.hdl)      result.hdl           = parseFloat(manualValues.hdl);
+    if (manualValues.trig)     result.triglycerides = parseFloat(manualValues.trig);
+    if (manualValues.crp)      result.hsCrp         = parseFloat(manualValues.crp);
+    if (manualValues.hba1c)    result.hba1c         = parseFloat(manualValues.hba1c);
+    if (manualValues.egfr)     result.egfr          = parseFloat(manualValues.egfr);
+    if (manualValues.troponin) result.troponin      = parseFloat(manualValues.troponin);
+    if (manualValues.ckmb)     result.ckmb          = parseFloat(manualValues.ckmb);
+    if (manualValues.bnp)      result.bnp           = parseFloat(manualValues.bnp);
+    if (manualValues.hcy)      result.homocysteine  = parseFloat(manualValues.hcy);
+    if (manualValues.fbs)      result.fastingGlucose = parseFloat(manualValues.fbs);
+    if (manualValues.tsh)      result.tsh           = parseFloat(manualValues.tsh);
+    if (manualValues.vitd)     result.vitD          = parseFloat(manualValues.vitd);
+    if (manualValues.b12)      result.b12           = parseFloat(manualValues.b12);
+    if (manualValues.hb)       result.haemoglobin   = parseFloat(manualValues.hb);
+  }
+  return result;
+}
+
 export default function LabTriageEngine({ patient }) {
   // Restore session on mount — survives page refresh within the same tab
   const savedSession = loadSession(patient?.id);
@@ -546,11 +604,11 @@ export default function LabTriageEngine({ patient }) {
         }
       }
 
-      // ── 3. RF model — markers mode runs immediately ───────────────────────
+      // ── 3. RF model — server-side (Sprint 10) ────────────────────────────
       if (mode === 'markers') {
-        const rfFeatures = parseMarkersForRF(null, markerValues);
-        const rf = runRandomForest(rfFeatures);
-        setRfResult(rf);
+        const rfFeatures = extractRfFeatures(null, markerValues);
+        const rfResp = await api.post('/rf-score', rfFeatures);
+        setRfResult(rfResp.data);
       }
 
       // ── 4. Await Claude ───────────────────────────────────────────────────
@@ -561,8 +619,8 @@ export default function LabTriageEngine({ patient }) {
 
       // ── 5. If text/upload mode, run RF + registry now using Claude markers ─
       if (mode !== 'markers') {
-        const rf = runRandomForest(parseMarkersForRF(parsed.markers, null));
-        setRfResult(rf);
+        const rfResp2 = await api.post('/rf-score', extractRfFeatures(parsed.markers, null));
+        setRfResult(rfResp2.data);
 
         // Registry call for text/upload mode using Claude's parsed markers
         if (parsed.markers?.length > 0) {
@@ -906,3 +964,4 @@ export default function LabTriageEngine({ patient }) {
     </div>
   );
 }
+

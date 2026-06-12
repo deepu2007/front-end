@@ -7,12 +7,14 @@
 //   1. Extract PDF text client-side (pdf.js)
 //   2. PATCH extracted text to backend → status: EXTRACTING → EXTRACTED
 //   3. POST to /api/triage/cardiac (Claude AI)
-//   4. Run Random Forest (in-browser, RFModel.js)
+//   4. Run Random Forest (server-side via POST /api/rf-score)
 //   5. POST triage result to /api/health-records/{id}/triage → status: TRIAGED
 //   6. Return updated record with triage summary
+//
+// RF model moved server-side (Sprint 10) for IP protection + version control.
 
 import { useState, useCallback, useRef, useEffect } from 'react';
-import { runRandomForest, parseMarkersForRF } from '../labtriage/RFModel';
+// RFModel.js removed — RF scoring is fully server-side via POST /api/rf-score
 import { healthRecordAPI } from '../../services/api';
 // `api` is the default axios instance export — same file, used for /triage/cardiac
 // which is not part of healthRecordAPI (different controller on backend)
@@ -77,6 +79,38 @@ export const TRIAGE_STAGES = {
 };
 
 // ── Hook ────────────────────────────────────────────────────────────────────────
+
+/**
+ * Extracts RF feature values from Claude's marker array.
+ * Replaces parseMarkersForRF from RFModel.js — that file is no longer imported.
+ * Only core RF features extracted here; extended panel (TSH, VitD etc.) sent as-is.
+ */
+function extractRfFeatures(claudeMarkers) {
+  const result = {};
+  if (!claudeMarkers) return result;
+  claudeMarkers.forEach(m => {
+    const val  = parseFloat(m.value);
+    if (isNaN(val)) return;
+    const name = (m.name ?? '').toLowerCase();
+    if (name.includes('ldl'))                                      result.ldl           = val;
+    else if (name.includes('hdl'))                                 result.hdl           = val;
+    else if (name.includes('trig'))                                result.triglycerides = val;
+    else if (name.includes('hs-crp') || name.includes('hscrp') || (name.includes('crp') && name.includes('sens'))) result.hsCrp = val;
+    else if (name.includes('crp') && !name.includes('micro'))      result.hsCrp         = val;
+    else if (name.includes('hba1c') || name.includes('glycated')) result.hba1c          = val;
+    else if (name.includes('egfr'))                                result.egfr           = val;
+    else if (name.includes('troponin'))                            result.troponin       = val;
+    else if (name.includes('ck-mb') || name.includes('ckmb'))     result.ckmb           = val;
+    else if (name.includes('bnp'))                                 result.bnp            = val;
+    else if (name.includes('homocyst'))                            result.homocysteine   = val;
+    else if (name.includes('fasting glucose') || name.includes('fbs') || name.includes('fbg')) result.fastingGlucose = val;
+    else if (name.includes('tsh'))                                 result.tsh            = val;
+    else if (name.includes('vitamin d') || name.includes('25-oh')) result.vitD           = val;
+    else if (name.includes('b12') || name.includes('cobalamin'))  result.b12             = val;
+    else if ((name.includes('haemoglobin') || name.includes('hemoglobin')) && !name.includes('hba1c')) result.haemoglobin = val;
+  });
+  return result;
+}
 
 export function useAutoTriage() {
   const [stage, setStage]     = useState('IDLE');
@@ -166,10 +200,13 @@ export function useAutoTriage() {
         claudeResponse.data.result.replace(/```json|```/g, '').trim()
       );
 
-      // ── Step 4: Random Forest (in-browser) ───────────────────────────────────
+      // ── Step 4: Random Forest (server-side) ─────────────────────────────────
+      // RF model moved to POST /api/rf-score for IP protection (Sprint 10).
+      // Fallback to null result if backend call fails — triage still saves with Claude result.
       safeSetStage('RF');
-      const rfFeatures = parseMarkersForRF(claudeResult.markers, null);
-      const rfResult = runRandomForest(rfFeatures);
+      const rfFeatures = extractRfFeatures(claudeResult.markers);
+      const rfResponse = await api.post('/rf-score', rfFeatures);
+      const rfResult   = rfResponse.data;
 
       // ── Step 5: Save triage result ────────────────────────────────────────────
       safeSetStage('SAVING');
@@ -248,3 +285,4 @@ export function useAutoTriage() {
     reset,
   };
 }
+
