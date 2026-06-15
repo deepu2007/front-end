@@ -29,7 +29,7 @@ import {
   doctorActionItemAPI,
   doctorNoteAPI,
   doctorEscalationAPI,
-} from '../api';
+} from '../services/doctorApi';
 
 import '../styles/DoctorPatientDetail.css';
 
