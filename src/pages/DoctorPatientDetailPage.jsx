@@ -17,12 +17,12 @@
 
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import AppShell from '../components/AppShell';
+import { AppShell } from '../components/Layout';
 import DoctorTriageView from '../components/doctor/DoctorTriageView';
 import EmptyState from '../components/EmptyState';
 import ErrorBoundary from '../components/ErrorBoundary';
-import { useAuth } from '../hooks/useAuth';
-import { useToast } from '../hooks/useToast';
+import { useAuth } from '../context/AuthContext';
+import { useToast } from '../context/ToastContext';
 import {
   doctorPatientAPI,
   triageReportAPI,
@@ -31,7 +31,7 @@ import {
   doctorEscalationAPI,
 } from '../services/doctorApi';
 
-import '../styles/DoctorPatientDetail.css';
+import './DoctorPortal.css';
 
 // ── Helpers ────────────────────────────────────────────────────────────────────
 
