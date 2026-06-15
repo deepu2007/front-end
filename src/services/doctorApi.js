@@ -39,3 +39,24 @@ export const doctorNoteAPI = {
   // POST /api/doctor/notes  { patientId, doctorId, content }
   create: (data) => api.post('/doctor/notes', data),
 };
+
+// ── CRITICAL escalation SLA (Sprint 11) ──────────────────────────────────────
+//
+// Powers EscalationSlaBadge in DoctorTriageView — the 2h SLA countdown timer.
+// Constitution §III: "SLA: navigator must acknowledge CRITICAL within 2 hours."
+//
+// Note: TriageReportDto from the backend (DoctorPortalService Sprint 11)
+// already includes escalationStatus + escalationNotifiedAt. This API is a
+// belt-and-braces fallback for the deployment transition window and for
+// standalone escalation management views.
+export const doctorEscalationAPI = {
+  // GET /api/doctor/critical-escalations?patientId=
+  // Returns all CriticalEscalation rows for a patient, newest first.
+  listByPatient: (patientId) =>
+    api.get('/doctor/critical-escalations', { params: { patientId } }),
+
+  // POST /api/doctor/critical-escalations/{id}/acknowledge
+  // Body: { acknowledgedBy: navigatorId, note: string }
+  acknowledge: (escalationId, data) =>
+    api.post(`/doctor/critical-escalations/${escalationId}/acknowledge`, data),
+};

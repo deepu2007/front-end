@@ -17,6 +17,7 @@ import {
   rl, fmtDate,
 } from '../healthrecords/TriageReportModal';
 import EmptyState from '../EmptyState';
+import ErrorBoundary from '../ErrorBoundary';
 
 // ── Adapter: TriageReportDto → TriageReportModal prop shapes ──────────────────
 
@@ -50,6 +51,11 @@ const adaptReport = (report) => ({
   rfTotalTrees:            null,
   rfFeatureFlags:          null,
   rfMissingKeys:           null,
+  // Sprint 11: CRITICAL escalation SLA fields — powers EscalationSlaBadge
+  // live countdown in ReportHeader. Constitution §III: 2h SLA.
+  // Null when no CriticalEscalation row exists for this triage result.
+  escalationStatus:        report.escalationStatus     ?? null,
+  escalationNotifiedAt:    report.escalationNotifiedAt ?? null,
 });
 
 const API_BASE = process.env.REACT_APP_API_URL
@@ -1181,6 +1187,10 @@ export default function DoctorTriageView({
           }}>
             Disease risk
           </div>
+          {/* ErrorBoundary: a malformed claudeRawResponse must not crash the
+              whole report view. Constitution §III: disease risk is a mandatory
+              triage output dimension — show a graceful fallback if parsing fails. */}
+          <ErrorBoundary label="Disease risk panel">
           {(() => {
             const cr = parseJson(report.claudeRawResponse);
             const risks = cr?.diseaseRisks || cr?.disease_risks || [];
@@ -1216,6 +1226,7 @@ export default function DoctorTriageView({
               </div>
             );
           })()}
+          </ErrorBoundary>
           <button type="button" onClick={() => toggle('risk')} style={{
             background: 'none', border: 'none', padding: '6px 0', fontSize: 11,
             color: 'var(--rpt-gold-deep)', cursor: 'pointer', fontFamily: 'var(--rpt-fs)',
