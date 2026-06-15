@@ -24,6 +24,9 @@
 // llmclient    TC-83–TC-92   LlmClient abstraction (IP Strategy Action #4)
 // biomarker    TC-93–TC-102  BiomarkerFusionService Layer 3 (IP Strategy Gap 2)
 // layer9       TC-103–TC-112 Layer 9/10 Java priority scoring (Constitution §III)
+// phiaudit     TC-113–TC-122 PHI access audit log + escalation SLA fields (Sprint 11)
+// chat         TC-123–TC-132 Patient chat PII stripping + system prompt governance (Sprint 11)
+// layer11      TC-133–TC-142 Layer 11-18 second Claude call (Sprint 11)
 
 import { results, BASE, EMAIL } from './lib.js';
 import { run as runAuth }         from './suite/tc01-auth.js';
@@ -40,6 +43,9 @@ import { run as runPreviuAge }    from './suite/tc71-previu-age.js';
 import { run as runLlmClient }    from './suite/tc83-llmclient.js';
 import { run as runBiomarker }    from './suite/tc93-biomarker-fusion.js';
 import { run as runLayer9 }       from './suite/tc103-layer9-priority.js';
+import { run as runPhiAudit }     from './suite/tc113-sprint11-phi-audit.js';
+import { run as runChat }         from './suite/tc123-sprint11-chat-pii.js';
+import { run as runLayer11 }      from './suite/tc133-sprint11-layer11.js';
 
 const ALL_SUITES = {
   auth:         runAuth,
@@ -56,6 +62,9 @@ const ALL_SUITES = {
   llmclient:    runLlmClient,
   biomarker:    runBiomarker,
   layer9:       runLayer9,
+  phiaudit:     runPhiAudit,
+  chat:         runChat,
+  layer11:      runLayer11,
 };
 
 // ── Parse CLI args ────────────────────────────────────────────────────────────
