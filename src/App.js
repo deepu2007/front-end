@@ -50,6 +50,9 @@ import DoctorAppointmentsPage   from './pages/DoctorAppointmentsPage';
 import DoctorTriageReportsPage from './pages/DoctorTriageReportsPage';
 import PatientPreviuAgePage    from './pages/PatientPreviuAgePage';
 import PatientHealthTimeline   from './pages/PatientHealthTimeline';
+import PatientOnboardingPage   from './pages/PatientOnboardingPage';
+import PatientCarePlanPage     from './pages/PatientCarePlanPage';
+import PatientTriageResultPage from './pages/PatientTriageResultPage';
 
 
 // PrivateRoute guards navigator/doctor pages.
@@ -163,6 +166,14 @@ function AppRoutes() {
       {/* ── Patient Previu Age ── */}
       <Route path="/patient/previu-age"
         element={<PatientRoute><PatientPreviuAgePage /></PatientRoute>} />
+
+      {/* ── Sprint 12: Onboarding, Care Plan, Triage Results ── */}
+      <Route path="/patient/onboarding"
+        element={<PatientRoute><PatientOnboardingPage /></PatientRoute>} />
+      <Route path="/patient/care-plan"
+        element={<PatientRoute><PatientCarePlanPage /></PatientRoute>} />
+      <Route path="/patient/results/:triageId?"
+        element={<PatientRoute><PatientTriageResultPage /></PatientRoute>} />
 
       {/* ── Fallback ── */}
       <Route path="*" element={
