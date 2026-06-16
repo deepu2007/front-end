@@ -1,12 +1,20 @@
-// RegisterPage.js
+// src/pages/RegisterPage.js
 // Public route: /register?phone={{phone}}
-// Calls POST /api/public/patients to create a new patient (no auth required)
-// Look & feel matches login page — dark gradient bg + white card
+// Sprint 12: Added DPDP §6 consent step before the registration form.
+//
+// Flow:
+//   Step 1 — ConsentCapture (DPDP §6 layered consent)
+//   Step 2 — Registration form (patient details)
+//
+// On submit, consent decisions are included in the API body as consentGiven:true.
+// The backend PublicPatientController enforces this — a missing flag returns 422.
 
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
+import ConsentCapture from '../components/ConsentCapture';
 
-const API_BASE = 'https://previuagenticplatform-production.up.railway.app';
+const API_BASE = process.env.REACT_APP_API_URL
+  || 'https://previuagenticplatform-production.up.railway.app/api';
 
 const EMPTY_FORM = {
   firstName: '', lastName: '', dateOfBirth: '', gender: '',
@@ -16,45 +24,43 @@ const EMPTY_FORM = {
   status: 'ACTIVE',
 };
 
+// ── Shared input primitives ────────────────────────────────────────────────
+
 function Field({ label, required, children }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
-      <label style={{ fontSize: 12, fontWeight: 600, color: '#4a5568', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
-        {label} {required && <span style={{ color: '#c0392b' }}>*</span>}
+      <label style={{
+        fontSize: 12, fontWeight: 600, color: 'var(--text-secondary)',
+        textTransform: 'uppercase', letterSpacing: '0.5px',
+        fontFamily: 'var(--font-body)',
+      }}>
+        {label} {required && <span style={{ color: 'var(--red)' }}>*</span>}
       </label>
       {children}
     </div>
   );
 }
 
-const inputStyle = {
-  padding: '9px 12px',
-  borderRadius: 8,
-  border: '1px solid #ddd8cf',
-  background: '#f7f4ef',
-  fontSize: 14,
-  color: '#1a1a2e',
-  fontFamily: 'inherit',
-  outline: 'none',
-  transition: 'border-color 0.15s, box-shadow 0.15s',
-  width: '100%',
+const inputBase = {
+  padding: '9px 12px', borderRadius: 8,
+  border: '1px solid var(--border, #ddd8cf)',
+  background: 'var(--bg-subtle)', fontSize: 14,
+  color: 'var(--text-primary)', fontFamily: 'var(--font-body)',
+  outline: 'none', transition: 'border-color 0.15s, box-shadow 0.15s',
+  width: '100%', boxSizing: 'border-box',
 };
 
 function Input({ value, onChange, type = 'text', placeholder, required, readOnly }) {
   const [focused, setFocused] = useState(false);
   return (
     <input
-      type={type}
-      value={value}
-      onChange={onChange}
-      placeholder={placeholder}
-      required={required}
-      readOnly={readOnly}
+      type={type} value={value} onChange={onChange}
+      placeholder={placeholder} required={required} readOnly={readOnly}
       style={{
-        ...inputStyle,
-        borderColor: focused ? '#b8843a' : '#ddd8cf',
-        boxShadow: focused ? '0 0 0 3px rgba(184,132,58,0.12)' : 'none',
-        background: readOnly ? '#ede8df' : '#f7f4ef',
+        ...inputBase,
+        borderColor:  focused ? 'var(--brand-accent)' : 'var(--border, #ddd8cf)',
+        boxShadow:    focused ? '0 0 0 3px rgba(184,132,58,0.12)' : 'none',
+        background:   readOnly ? 'var(--bg-hover)' : 'var(--bg-subtle)',
       }}
       onFocus={() => setFocused(true)}
       onBlur={() => setFocused(false)}
@@ -66,19 +72,12 @@ function Select({ value, onChange, children, required }) {
   const [focused, setFocused] = useState(false);
   return (
     <select
-      value={value}
-      onChange={onChange}
-      required={required}
+      value={value} onChange={onChange} required={required}
       style={{
-        ...inputStyle,
-        borderColor: focused ? '#b8843a' : '#ddd8cf',
-        boxShadow: focused ? '0 0 0 3px rgba(184,132,58,0.12)' : 'none',
-        cursor: 'pointer',
-        appearance: 'none',
-        backgroundImage: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%238a8f9a' d='M6 8L1 3h10z'/%3E%3C/svg%3E")`,
-        backgroundRepeat: 'no-repeat',
-        backgroundPosition: 'right 12px center',
-        paddingRight: 32,
+        ...inputBase,
+        borderColor: focused ? 'var(--brand-accent)' : 'var(--border, #ddd8cf)',
+        boxShadow:   focused ? '0 0 0 3px rgba(184,132,58,0.12)' : 'none',
+        cursor: 'pointer', appearance: 'none',
       }}
       onFocus={() => setFocused(true)}
       onBlur={() => setFocused(false)}
@@ -88,388 +87,280 @@ function Select({ value, onChange, children, required }) {
   );
 }
 
-function SectionTitle({ icon, title }) {
+// ── Step indicator ────────────────────────────────────────────────────────
+
+function StepIndicator({ step }) {
+  const steps = ['Your consent', 'Your details'];
   return (
     <div style={{
-      display: 'flex', alignItems: 'center', gap: 8,
-      fontSize: 11, fontWeight: 700, color: '#8a8f9a',
-      textTransform: 'uppercase', letterSpacing: '1.2px',
-      marginBottom: 16, paddingBottom: 10,
-      borderBottom: '1px solid #ddd8cf',
+      display: 'flex', alignItems: 'center', gap: 0, marginBottom: 28,
     }}>
-      <span>{icon}</span> {title}
-    </div>
-  );
-}
-
-export default function RegisterPage() {
-  const navigate  = useNavigate();
-  const token  = new URLSearchParams(window.location.search).get('token') || '';
-  const [phone, setPhone] = useState('');
-  const [tokenError, setTokenError] = useState('');
-  const [tokenLoading, setTokenLoading] = useState(true);
-
-  const [form,    setForm]    = useState({ ...EMPTY_FORM });
-
-  useEffect(() => {
-    if (!token) { setTokenError('Invalid link.'); setTokenLoading(false); return; }
-    fetch(`${API_BASE}/api/public/session/${token}`)
-      .then(r => r.ok ? r.json() : Promise.reject(r.status))
-      .then(data => {
-        setPhone(data.phone);
-        setForm(f => ({ ...f, phone: data.phone ? `+${data.phone}` : '' }));
-        setTokenLoading(false);
-      })
-      .catch(() => { setTokenError('This link has expired. Please message us on WhatsApp for a new link.'); setTokenLoading(false); });
-  }, [token]);
-  const [step,    setStep]    = useState(1); // 1=personal, 2=contact, 3=medical
-  const [saving,  setSaving]  = useState(false);
-  const [error,   setError]   = useState('');
-  const [success, setSuccess] = useState(false);
-  const [created, setCreated] = useState(null);
-
-  const set = (k) => (e) => setForm(f => ({ ...f, [k]: e.target.value }));
-
-  const totalSteps = 3;
-
-  const validateStep = () => {
-    if (step === 1) {
-      if (!form.firstName || !form.lastName || !form.dateOfBirth || !form.gender) {
-        setError('Please fill in all required personal information fields.');
-        return false;
-      }
-    }
-    if (step === 2) {
-      if (!form.phone || !form.email || !form.emergencyContactName || !form.emergencyContactPhone) {
-        setError('Please fill in all required contact fields.');
-        return false;
-      }
-    }
-    setError('');
-    return true;
-  };
-
-  const nextStep = () => { if (validateStep()) setStep(s => s + 1); };
-  const prevStep = () => { setError(''); setStep(s => s - 1); };
-
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    if (!validateStep()) return;
-    setSaving(true);
-    setError('');
-    try {
-      const res = await fetch(`${API_BASE}/api/public/patients`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(form),
-      });
-      if (!res.ok) {
-        const err = await res.json().catch(() => ({}));
-        throw new Error(err.message || `Server error (${res.status})`);
-      }
-      const data = await res.json();
-      setCreated(data);
-      setSuccess(true);
-    } catch (err) {
-      setError(err.message || 'Registration failed. Please try again.');
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  if (tokenLoading) return (
-    <div style={{ minHeight:'100vh', background:'linear-gradient(135deg,#0d1e35 0%,#0a1a2e 60%,#152844 100%)', display:'flex', alignItems:'center', justifyContent:'center' }}>
-      <div style={{ textAlign:'center', color:'rgba(255,255,255,0.6)', fontFamily:"'DM Sans',sans-serif" }}>
-        <div style={{ width:36,height:36,border:'3px solid rgba(255,255,255,0.1)',borderTopColor:'#b8843a',borderRadius:'50%',margin:'0 auto 16px',animation:'spin 0.8s linear infinite' }}/>
-        <style>{`@keyframes spin{to{transform:rotate(360deg)}}`}</style>
-        <p style={{fontSize:14}}>Loading...</p>
-      </div>
-    </div>
-  );
-
-  if (tokenError) return (
-    <div style={{ minHeight:'100vh', background:'linear-gradient(135deg,#0d1e35 0%,#0a1a2e 60%,#152844 100%)', display:'flex', alignItems:'center', justifyContent:'center', padding:24, fontFamily:"'DM Sans',sans-serif" }}>
-      <div style={{ background:'#fff', borderRadius:16, padding:'36px 32px', maxWidth:380, textAlign:'center', boxShadow:'0 12px 32px rgba(13,30,53,0.14)' }}>
-        <div style={{ fontSize:40, marginBottom:16 }}>🔗</div>
-        <div style={{ fontFamily:"'Playfair Display',serif", fontSize:20, fontWeight:700, color:'#1a1a2e', marginBottom:8 }}>Link Expired</div>
-        <div style={{ fontSize:13, color:'#4a5568', lineHeight:1.6 }}>{tokenError}</div>
-      </div>
-    </div>
-  );
-
-  const Logo = () => (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 28 }}>
-      <div style={{ width: 38, height: 38, background: '#0d1e35', borderRadius: 8, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-        <svg width="18" height="24" viewBox="0 0 80 100" fill="none">
-          <path d="M6 4 L6 96 L24 96 L24 58 C24 58 66 60 68 36 C70 14 46 4 24 4 Z" fill="#1a7a3c"/>
-          <path d="M24 4 C44 4 64 12 64 36 C64 54 46 58 24 58 Z" fill="#5ecf6e"/>
-          <polygon points="30,18 58,36 30,54" fill="white"/>
-        </svg>
-      </div>
-      <div>
-        <div style={{ fontSize: 14, fontWeight: 800, color: '#0d1e35', letterSpacing: 3, textTransform: 'uppercase' }}>PREVIU</div>
-        <div style={{ fontSize: 10, color: '#8a8f9a', textTransform: 'uppercase', letterSpacing: '1.2px', fontWeight: 500, marginTop: 1 }}>Patient Management</div>
-      </div>
-    </div>
-  );
-
-  // ── Success screen ──────────────────────────────────────────────────────────
-  if (success) {
-    const patCode = created?.patientCode || (created?.id ? `PRV-${String(created.id).padStart(5, '0')}` : '—');
-    return (
-      <div style={pageStyle}>
-        <div style={cardStyle}>
-          <Logo />
-          <div style={{ textAlign: 'center', padding: '8px 0 24px' }}>
-            <div style={{ width: 68, height: 68, background: '#e8f5ee', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 30, margin: '0 auto 20px' }}>✅</div>
-            <div style={{ fontFamily: "'Playfair Display', serif", fontSize: 24, fontWeight: 700, color: '#1a1a2e', marginBottom: 6 }}>
-              You're <em style={{ color: '#2d7a4f' }}>registered!</em>
-            </div>
-            <div style={{ fontSize: 13, color: '#4a5568', lineHeight: 1.6, marginBottom: 20 }}>
-              Welcome to Previu Health, {form.firstName}. Your health record has been created.
-            </div>
-            <div style={{ background: '#fdf3e3', border: '1px solid #b8843a', borderRadius: 10, padding: '12px 16px', marginBottom: 24 }}>
-              <div style={{ fontSize: 11, color: '#8a8f9a', textTransform: 'uppercase', letterSpacing: '0.8px', marginBottom: 4 }}>Your Patient ID</div>
-              <div style={{ fontSize: 20, fontWeight: 700, color: '#b8843a', letterSpacing: 1 }}>{patCode}</div>
-            </div>
-            <button
-              onClick={() => navigate(`/book?token=${token}`)}
-              style={{ width: '100%', background: '#b8843a', border: 'none', borderRadius: 10, padding: '13px', color: '#fff', fontSize: 14, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}
-            >
-              📅 Book an Appointment →
-            </button>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
-  // ── Step progress bar ───────────────────────────────────────────────────────
-  const StepBar = () => (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 24 }}>
-      {['Personal', 'Contact', 'Medical'].map((label, i) => {
-        const n = i + 1;
-        const done = step > n;
-        const active = step === n;
+      {steps.map((label, i) => {
+        const idx   = i + 1;
+        const done  = step > idx;
+        const active = step === idx;
         return (
-          <div key={n} style={{ display: 'flex', alignItems: 'center', flex: n < totalSteps ? 1 : 'none' }}>
-            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4 }}>
+          <div key={label} style={{ display: 'flex', alignItems: 'center', flex: 1 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
               <div style={{
                 width: 28, height: 28, borderRadius: '50%',
-                background: done ? '#2d7a4f' : active ? '#b8843a' : '#ede8df',
-                border: `2px solid ${done ? '#2d7a4f' : active ? '#b8843a' : '#ddd8cf'}`,
                 display: 'flex', alignItems: 'center', justifyContent: 'center',
-                fontSize: 11, fontWeight: 700,
-                color: done || active ? '#fff' : '#8a8f9a',
-                transition: 'all 0.2s',
+                fontSize: 12, fontWeight: 700, fontFamily: 'var(--font-body)',
+                background: done || active ? 'var(--brand-dark)' : 'var(--bg-hover)',
+                color:      done || active ? 'var(--text-inverse)' : 'var(--text-muted)',
+                flexShrink: 0,
               }}>
-                {done ? '✓' : n}
+                {done ? '✓' : idx}
               </div>
-              <div style={{ fontSize: 10, color: active ? '#b8843a' : done ? '#2d7a4f' : '#8a8f9a', fontWeight: active ? 600 : 400, whiteSpace: 'nowrap' }}>{label}</div>
+              <span style={{
+                fontSize: 12, fontWeight: active ? 600 : 400,
+                color: active ? 'var(--text-primary)' : 'var(--text-muted)',
+                fontFamily: 'var(--font-body)', whiteSpace: 'nowrap',
+              }}>
+                {label}
+              </span>
             </div>
-            {n < totalSteps && (
-              <div style={{ flex: 1, height: 2, background: done ? '#2d7a4f' : '#ddd8cf', margin: '0 6px', marginBottom: 16, transition: 'background 0.2s' }} />
+            {i < steps.length - 1 && (
+              <div style={{
+                flex: 1, height: 1, background: 'var(--border, #ddd8cf)',
+                margin: '0 10px',
+              }} />
             )}
           </div>
         );
       })}
     </div>
   );
+}
+
+// ── Main component ─────────────────────────────────────────────────────────
+
+export default function RegisterPage() {
+  const navigate = useNavigate();
+  const [step, setStep]         = useState(1);   // 1=consent, 2=form
+  const [consentData, setConsentData] = useState(null);
+  const [form, setForm]         = useState(EMPTY_FORM);
+  const [loading, setLoading]   = useState(false);
+  const [error, setError]       = useState('');
+  const [success, setSuccess]   = useState(false);
+
+  // Pre-fill phone from query param (?phone=...)
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const phone  = params.get('phone');
+    if (phone) setForm(f => ({ ...f, phone }));
+  }, []);
+
+  function handleConsentComplete(data) {
+    setConsentData(data);
+    setStep(2);
+  }
+
+  function set(field) {
+    return e => setForm(f => ({ ...f, [field]: e.target.value }));
+  }
+
+  async function handleSubmit(e) {
+    e.preventDefault();
+    if (!consentData?.consentGiven) {
+      setError('Consent must be completed before registration.');
+      return;
+    }
+    setLoading(true);
+    setError('');
+    try {
+      const res = await fetch(`${API_BASE}/public/patients`, {
+        method:  'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          patient: {
+            ...form,
+            selfRegistered: true,
+          },
+          consentGiven: consentData.consentGiven,
+        }),
+      });
+
+      if (!res.ok) {
+        const body = await res.json().catch(() => ({}));
+        if (res.status === 422 && body.error === 'CONSENT_REQUIRED') {
+          setError('Consent is required. Please go back and accept the consent.');
+        } else if (res.status === 409) {
+          setError('A patient with this phone or email is already registered.');
+        } else {
+          setError(body.message || 'Registration failed. Please check your details and try again.');
+        }
+        return;
+      }
+
+      setSuccess(true);
+      setTimeout(() => navigate('/login'), 3000);
+    } catch {
+      setError('Could not connect to Previu. Please check your connection and try again.');
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  // ── Success screen ────────────────────────────────────────────────────────
+
+  if (success) {
+    return (
+      <div style={pageStyle}>
+        <div style={cardStyle}>
+          <div style={{ textAlign: 'center', padding: '32px 0' }}>
+            <div style={{ fontSize: 48, marginBottom: 16 }}>✅</div>
+            <h2 style={{ fontFamily: 'var(--font-display)', color: 'var(--text-primary)', marginBottom: 8 }}>
+              You're registered
+            </h2>
+            <p style={{ fontSize: 14, color: 'var(--text-secondary)', lineHeight: 1.6, fontFamily: 'var(--font-body)' }}>
+              Your account has been created. Redirecting you to login…
+            </p>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // ── Main render ───────────────────────────────────────────────────────────
 
   return (
     <div style={pageStyle}>
-      <div style={{ ...cardStyle, maxWidth: 520 }}>
-        <Logo />
-
-        <div style={{ marginBottom: 4 }}>
-          <div style={{ fontFamily: "'Playfair Display', serif", fontSize: 22, fontWeight: 700, color: '#1a1a2e' }}>
-            Register as a <em style={{ color: '#2d7a4f' }}>patient</em>
+      <div style={cardStyle}>
+        {/* Logo */}
+        <div style={{ textAlign: 'center', marginBottom: 24 }}>
+          <div style={{
+            fontSize: 13, fontWeight: 700, letterSpacing: '0.15em',
+            color: 'var(--brand-dark)', fontFamily: 'var(--font-body)',
+          }}>
+            PREVIU HEALTH
           </div>
-          <div style={{ fontSize: 13, color: '#4a5568', marginTop: 4, marginBottom: 20 }}>
-            Step {step} of {totalSteps} — {['Personal Information', 'Contact Details', 'Medical Information'][step - 1]}
+          <div style={{
+            fontSize: 11, color: 'var(--text-muted)', marginTop: 2,
+            fontFamily: 'var(--font-body)',
+          }}>
+            Patient Registration
           </div>
         </div>
 
-        <StepBar />
+        <StepIndicator step={step} />
 
-        {error && (
-          <div style={{ background: '#fdecea', border: '1px solid #c0392b', borderRadius: 8, padding: '10px 14px', fontSize: 13, color: '#c0392b', marginBottom: 16 }}>
-            ⚠️ {error}
-          </div>
+        {/* Step 1 — Consent */}
+        {step === 1 && (
+          <ConsentCapture onConsentComplete={handleConsentComplete} />
         )}
 
-        <form onSubmit={step < totalSteps ? (e) => { e.preventDefault(); nextStep(); } : handleSubmit}>
-
-          {/* ── Step 1: Personal ── */}
-          {step === 1 && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-              <SectionTitle icon="👤" title="Personal Information" />
-              <div style={gridStyle}>
-                <Field label="First Name" required>
-                  <Input value={form.firstName} onChange={set('firstName')} placeholder="e.g. Ravi" required />
-                </Field>
-                <Field label="Last Name" required>
-                  <Input value={form.lastName} onChange={set('lastName')} placeholder="e.g. Krishnamurti" required />
-                </Field>
-                <Field label="Date of Birth" required>
-                  <Input type="date" value={form.dateOfBirth} onChange={set('dateOfBirth')} required />
-                </Field>
-                <Field label="Gender" required>
-                  <Select value={form.gender} onChange={set('gender')} required>
-                    <option value="">Select gender</option>
-                    <option value="MALE">Male</option>
-                    <option value="FEMALE">Female</option>
-                    <option value="OTHER">Other</option>
-                  </Select>
-                </Field>
-                <Field label="Blood Group">
-                  <Select value={form.bloodType} onChange={set('bloodType')}>
-                    <option value="">Select</option>
-                    {['A+','A-','B+','B-','O+','O-','AB+','AB-'].map(b => <option key={b}>{b}</option>)}
-                  </Select>
-                </Field>
-              </div>
+        {/* Step 2 — Registration form */}
+        {step === 2 && (
+          <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+            <div style={{
+              fontSize: 11, fontWeight: 700, letterSpacing: '0.1em',
+              textTransform: 'uppercase', color: 'var(--brand-accent)',
+              fontFamily: 'var(--font-body)', marginBottom: 2,
+            }}>
+              Your details
             </div>
-          )}
 
-          {/* ── Step 2: Contact ── */}
-          {step === 2 && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-              <SectionTitle icon="📞" title="Contact Details" />
-              <div style={gridStyle}>
-                <Field label="Mobile Number" required>
-                  <Input value={form.phone} onChange={set('phone')} placeholder="+91 XXXXX XXXXX" required />
-                </Field>
-                <Field label="Email Address" required>
-                  <Input type="email" value={form.email} onChange={set('email')} placeholder="patient@email.com" required />
-                </Field>
-                <Field label="Emergency Contact Name" required>
-                  <Input value={form.emergencyContactName} onChange={set('emergencyContactName')} placeholder="Full name" required />
-                </Field>
-                <Field label="Emergency Contact Phone" required>
-                  <Input value={form.emergencyContactPhone} onChange={set('emergencyContactPhone')} placeholder="+91 XXXXX XXXXX" required />
-                </Field>
-                <Field label="Relationship">
-                  <Select value={form.emergencyRelationship} onChange={set('emergencyRelationship')}>
-                    <option value="">Select</option>
-                    {['Spouse','Parent','Child','Sibling','Friend','Other'].map(r => <option key={r}>{r}</option>)}
-                  </Select>
-                </Field>
-              </div>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14 }}>
+              <Field label="First name" required>
+                <Input value={form.firstName} onChange={set('firstName')} placeholder="Rahul" required />
+              </Field>
+              <Field label="Last name" required>
+                <Input value={form.lastName}  onChange={set('lastName')}  placeholder="Sharma" required />
+              </Field>
             </div>
-          )}
 
-          {/* ── Step 3: Medical ── */}
-          {step === 3 && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-              <SectionTitle icon="💊" title="Medical Information" />
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-                <Field label="Primary Diagnosis / Condition">
-                  <Input value={form.medicalHistory} onChange={set('medicalHistory')} placeholder="e.g. Type 2 Diabetes Mellitus" />
-                </Field>
-                <Field label="Known Allergies">
-                  <Input value={form.allergies} onChange={set('allergies')} placeholder="e.g. Penicillin, Aspirin (comma-separated)" />
-                </Field>
-                <Field label="Current Medications">
-                  <Input value={form.currentMedications} onChange={set('currentMedications')} placeholder="e.g. Metformin 500mg, Amlodipine 5mg" />
-                </Field>
-              </div>
+            <Field label="Phone" required>
+              <Input value={form.phone} onChange={set('phone')}
+                placeholder="919876543210" required readOnly={!!form.phone} />
+            </Field>
+
+            <Field label="Email" required>
+              <Input value={form.email} onChange={set('email')}
+                type="email" placeholder="rahul@example.com" required />
+            </Field>
+
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14 }}>
+              <Field label="Date of birth">
+                <Input value={form.dateOfBirth} onChange={set('dateOfBirth')} type="date" />
+              </Field>
+              <Field label="Gender" required>
+                <Select value={form.gender} onChange={set('gender')} required>
+                  <option value="">Select</option>
+                  <option value="MALE">Male</option>
+                  <option value="FEMALE">Female</option>
+                  <option value="OTHER">Other / Prefer not to say</option>
+                </Select>
+              </Field>
             </div>
-          )}
 
-          {/* ── Actions ── */}
-          <div style={{ display: 'flex', gap: 10, marginTop: 24 }}>
-            {step > 1 && (
-              <button type="button" onClick={prevStep} style={{ ...btnSecondary }}>← Back</button>
+            <Field label="Blood type">
+              <Select value={form.bloodType} onChange={set('bloodType')}>
+                <option value="">Unknown</option>
+                {['A+','A-','B+','B-','AB+','AB-','O+','O-'].map(b => (
+                  <option key={b} value={b}>{b}</option>
+                ))}
+              </Select>
+            </Field>
+
+            {error && (
+              <div role="alert" style={{
+                fontSize: 13, color: 'var(--red)', padding: '10px 14px',
+                borderRadius: 8, background: 'var(--red-bg)',
+                fontFamily: 'var(--font-body)',
+              }}>
+                {error}
+              </div>
             )}
-            {step < totalSteps ? (
-              <button type="submit" style={{ ...btnPrimary, flex: 1 }}>
-                Continue →
+
+            <div style={{ display: 'flex', gap: 10, marginTop: 4 }}>
+              <button
+                type="button"
+                onClick={() => setStep(1)}
+                style={{
+                  flex: 1, border: '1.5px solid var(--border, #ddd8cf)',
+                  borderRadius: 10, padding: '12px 18px', fontSize: 14,
+                  fontWeight: 600, color: 'var(--text-primary)',
+                  background: 'var(--bg-surface)', cursor: 'pointer',
+                  fontFamily: 'var(--font-body)',
+                }}
+              >
+                ← Back
               </button>
-            ) : (
-              <button type="submit" disabled={saving} style={{ ...btnPrimary, flex: 1, opacity: saving ? 0.7 : 1 }}>
-                {saving ? 'Registering…' : '✓ Complete Registration'}
+              <button
+                type="submit"
+                disabled={loading}
+                style={{
+                  flex: 2, border: 'none', borderRadius: 10,
+                  padding: '12px 18px', fontSize: 15, fontWeight: 600,
+                  color: 'var(--text-inverse)', cursor: loading ? 'not-allowed' : 'pointer',
+                  background: loading ? 'var(--text-muted)' : 'var(--brand-dark)',
+                  fontFamily: 'var(--font-body)', transition: 'background 0.15s',
+                }}
+              >
+                {loading ? 'Creating account…' : 'Create account'}
               </button>
-            )}
-          </div>
-
-          {step === 1 && (
-            <button type="button" onClick={() => navigate(`/welcome?token=${token}`)} style={{ ...btnGhost, marginTop: 8 }}>
-              ← Back to Menu
-            </button>
-          )}
-
-        </form>
-
-        <div style={{ marginTop: 24, textAlign: 'center', fontSize: 11, color: '#8a8f9a' }}>
-          Previu Health · Care navigation made simple
-        </div>
+            </div>
+          </form>
+        )}
       </div>
     </div>
   );
 }
 
-// ── Shared styles ──────────────────────────────────────────────────────────────
+// ── Styles ────────────────────────────────────────────────────────────────
+
 const pageStyle = {
   minHeight: '100vh',
-  background: 'linear-gradient(135deg, var(--brand-dark, #0d1e35) 0%, #0a1a2e 60%, #152844 100%)',
-  display: 'flex',
-  alignItems: 'flex-start',
+  background: 'var(--bg-canvas)',
+  display: 'flex', alignItems: 'flex-start',
   justifyContent: 'center',
-  padding: '32px 16px 48px',
-  fontFamily: "'DM Sans', sans-serif",
-  position: 'relative',
-  overflow: 'hidden',
+  padding: '40px 16px 60px',
 };
 
 const cardStyle = {
-  background: '#ffffff',
-  border: '1px solid #ddd8cf',
-  borderRadius: 16,
-  padding: '36px 32px',
-  width: '100%',
-  maxWidth: 520,
-  boxShadow: '0 12px 32px rgba(13,30,53,0.14)',
-};
-
-const gridStyle = {
-  display: 'grid',
-  gridTemplateColumns: '1fr 1fr',
-  gap: 14,
-};
-
-const btnPrimary = {
-  background: '#b8843a',
-  border: '1px solid #b8843a',
-  borderRadius: 10,
-  padding: '12px 20px',
-  color: '#fff',
-  fontSize: 14,
-  fontWeight: 600,
-  cursor: 'pointer',
-  fontFamily: 'inherit',
-  transition: 'all 0.15s',
-};
-
-const btnSecondary = {
-  background: '#f7f4ef',
-  border: '1px solid #ddd8cf',
-  borderRadius: 10,
-  padding: '12px 20px',
-  color: '#1a1a2e',
-  fontSize: 14,
-  fontWeight: 500,
-  cursor: 'pointer',
-  fontFamily: 'inherit',
-};
-
-const btnGhost = {
-  width: '100%',
-  background: 'transparent',
-  border: 'none',
-  color: '#8a8f9a',
-  fontSize: 13,
-  cursor: 'pointer',
-  fontFamily: 'inherit',
-  padding: '8px',
+  background: 'var(--bg-surface)',
+  borderRadius: 16, padding: '32px 28px',
+  width: '100%', maxWidth: 520,
+  boxShadow: '0 4px 24px rgba(13,30,53,0.10)',
 };
