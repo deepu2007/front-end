@@ -19,7 +19,7 @@
 
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { PatientLayout } from '../components/PatientLayout';
+import { PatientAppShell } from '../components/PatientLayout';
 import { usePatient } from '../context/PatientContext';
 
 const API_BASE = process.env.REACT_APP_API_URL
@@ -403,7 +403,7 @@ export default function PatientOnboardingPage() {
   ];
 
   return (
-    <PatientLayout breadcrumbs={[{ label: 'Getting started' }]}>
+    <PatientAppShell breadcrumbs={[{ label: 'Getting started' }]}>
       <div style={{
         maxWidth: 560, margin: '0 auto',
         padding: '24px 16px 60px',
@@ -424,7 +424,7 @@ export default function PatientOnboardingPage() {
 
         {steps[step - 1]}
       </div>
-    </PatientLayout>
+    </PatientAppShell>
   );
 }
 
