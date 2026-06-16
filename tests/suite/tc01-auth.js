@@ -28,8 +28,8 @@ export async function run() {
       null, state.jwt
     );
     assert(status === 200, `HTTP ${status}`);
-    const patients = data?.content ?? [];
-    assert(Array.isArray(patients), 'content is not an array');
+    const patients = data?.patients ?? data?.content ?? [];
+    assert(Array.isArray(patients), 'patients is not an array');
     state.allPatients = patients;
 
     for (const p of patients) {
