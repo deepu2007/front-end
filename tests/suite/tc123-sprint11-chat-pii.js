@@ -54,8 +54,8 @@ async function streamChat(messages, patientPayload, token) {
         if (!line.startsWith('data: ')) continue;
         try {
           const evt = JSON.parse(line.slice(6));
-          if (evt.type === 'content_block_delta' && evt.delta?.text) {
-            text += evt.delta.text;
+          if (evt.type === 'text_delta' && evt.text) {
+            text += evt.text;
           }
         } catch { /* ignore malformed SSE lines */ }
       }
