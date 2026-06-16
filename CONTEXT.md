@@ -2,7 +2,7 @@
 
 > Single source of truth for the **frontend** repo only.
 > Read this at the start of every new frontend chat session.
-> Last updated: 12 June 2026 (Sprint 10 complete — RF server-side, Previu Age live, My Health Timeline, routing fixes, AMBER guard, BiomarkerFusion wired)
+> Last updated: 16 June 2026 (Sprint 12 — consent UI, care plan, onboarding, triage results, d.content→d.patients fix, patient login path fix, SSE event type fix)
 > Repo: https://github.com/deepu-previu/previu-frontend
 
 ---
@@ -24,14 +24,16 @@
 |---|---|---|---|---|
 | Deepu Nair | deepu@previu.health | Previu@2026 | ADMIN | /nav-login |
 | Rakesh Kumar | rakesh@previu.health | Previu@2026 | ADMIN | /nav-login |
-| Dr Sajuuu John | saju@previu.health | Previu@2026 | DOCTOR | /nav-login |
-| Patient | phone + OTP | — | PATIENT | /login |
+| Dr Sajuu John | sad@saw.com | Pass1234! | DOCTOR | /nav-login |
+| Patient (Rahul Dravid) | phone: see CONTEXT | OTP or password | PATIENT | /login |
+
+**⚠ Doctor test credentials:** `sad@saw.com` / `Pass1234!` — use in `tests/.env` as `DOCTOR_EMAIL` / `DOCTOR_PASSWORD`. This account has 3 patients assigned (Monicali Yadav, Virender Sehwag, Rahul Dravid).
 
 ### Key test patients
 | Name | UUID | Notes |
 |---|---|---|
-| Rahul Dravid | `2a4c01ca-2322-4a62-8a13-bff9cb85fba0` | 5 draws, age=43, Previu Age=46.8, delta=+3.8, eGFR critically low |
-| Virender Sehwag | `ff151861-8f39-4cf1-91cd-4c1fa1537b23` | First draw. Backfilled to MODERATE by V23. Not a valid first-draw LOW test patient. |
+| Rahul Dravid | `2a4c01ca-2322-4a62-8a13-bff9cb85fba0` | 5 draws, Previu Age=46.8, delta=+3.8. Used in chat tests. |
+| Virender Sehwag | `ff151861-8f39-4cf1-91cd-4c1fa1537b23` | First draw. V23 backfilled to MODERATE. Not valid for first-draw LOW tests. |
 
 ---
 
@@ -41,10 +43,10 @@
 |---|---|
 | Framework | React 18.2 |
 | Routing | React Router v6.22 |
-| HTTP client | Axios 1.6.7 |
+| HTTP client | Axios 1.6.7 (navigator portal) · `fetch()` (patient pages — no JWT interceptor needed for public routes) |
 | Styling | Custom CSS design system — no Tailwind, no MUI |
-| Auth | JWT stored in `localStorage` as `previu_token` |
-| ML Model | **Server-side** — `POST /api/rf-score` (RFModel.js deleted Sprint 10) |
+| Auth | JWT in `localStorage` as `previu_token` (navigator) · `previu_patient` + `previu_token` (patient) |
+| ML Model | Server-side — `POST /api/rf-score` (RFModel.js deleted Sprint 10) |
 | Deploy | Vercel — `npx vercel deploy build --prod` |
 
 ---
@@ -53,9 +55,13 @@
 
 ```css
 --brand-dark: #0d1e35  --brand-accent: #b8843a
---bg-canvas: #f0ece4   --bg-surface: #ffffff  --bg-subtle: #f7f4ef
---text-primary: #1a1a2e  --text-secondary: #4a5568  --text-muted: #8a8f9a
---green: #2d7a4f  --amber: #b8843a  --red: #c0392b  --purple: #6c3fa0
+--bg-canvas: #f0ece4   --bg-surface: #ffffff  --bg-subtle: #f7f4ef  --bg-hover: #ede8df
+--text-primary: #1a1a2e  --text-secondary: #4a5568  --text-muted: #8a8f9a  --text-inverse: #ffffff
+--green: #2d7a4f   --green-bg: #e8f5ee
+--amber: #b8843a   --amber-bg: #fdf3e3
+--red: #c0392b     --red-bg: #fdecea
+--blue: #0d1e35    --blue-bg: #e8edf5
+--purple: #6c3fa0  --purple-bg: #f3ecfd
 --font-body: 'DM Sans'  --font-display: 'Playfair Display'  --font-mono: 'DM Mono'
 --radius-md: 10px  --radius-lg: 16px
 
@@ -63,6 +69,8 @@
 --dp-navy: #0d1e35  --dp-gold: #b8843a  --dp-amber: #7a4f08
 --dp-surface: #ffffff  --dp-border: #e5e1d8  --dp-muted: #6b7280
 ```
+
+**⚠ No hardcoded hex values** (except `AVATAR_PALETTES`). Zero Tailwind. Zero MUI. All colors via `var(--token-name)`.
 
 ---
 
@@ -72,125 +80,204 @@
 previu-frontend/
 ├── src/
 │   ├── components/
+│   │   ├── ConsentCapture.jsx          ← NEW Sprint 12 (16 Jun 2026)
+│   │   │   DPDP §6 four-layer consent UI used in RegisterPage step 1
+│   │   │   Layer 1 (CORE_SERVICE): required. Layer 4 (RESEARCH): optional.
+│   │   │   CORE_CONSENT_TEXT must match ConsentService.CORE_CONSENT_TEXT exactly
+│   │   │   onConsentComplete({ consentGiven, layers }) callback to parent
+│   │   │
+│   │   ├── PatientLayout.js            ← Patient AppShell. Nav items:
+│   │   │   Chat, My Health Story, My Appointments, Book Appointment,
+│   │   │   Lab Tests, My Biological Age, Settings
+│   │   │   ⚠ TODO: add "My Care Plan" nav item (not yet committed to repo)
+│   │   │
 │   │   ├── labtriage/
-│   │   │   ├── LabTriageEngine.js      ← Sprint 10: RF → POST /api/rf-score
-│   │   │   │                              extractRfFeatures() inlined, FEATURE_IMPORTANCE inlined
-│   │   │   └── RFModel.js              ← DELETED Sprint 10 (git rm — IP protection)
+│   │   │   ├── LabTriageEngine.js      ← RF → POST /api/rf-score
+│   │   │   └── RFModel.js              ← DELETED Sprint 10
 │   │   ├── healthrecords/
-│   │   │   └── useAutoTriage.js        ← Sprint 10: RF → POST /api/rf-score, no fallback
-│   │   ├── doctor/
-│   │   │   └── DoctorTriageView.jsx    ← Sprint 10: PreviuAgeWidget fetch fixed (double /api/ bug)
-│   │   │                                  null-safe deltaVal, lifestyle proxy disclosure
-│   │   └── PatientLayout.js            ← Sprint 10: My Health Story + My Biological Age nav items
+│   │   │   └── useAutoTriage.js        ← RF → POST /api/rf-score, no fallback
+│   │   └── doctor/
+│   │       └── DoctorTriageView.jsx    ← PreviuAgeWidget, ErrorBoundary on Disease Risk
+│   │
 │   ├── pages/
-│   │   ├── PatientHealthTimeline.jsx   ← NEW Sprint 10: /patient/timeline
-│   │   │                                  IP Strategy Layer 5 Action #12 — "emotional moat"
-│   │   │                                  Section 1: Previu Age trajectory + sparkline
-│   │   │                                  Section 2: Risk per draw (deduped by healthRecordId)
-│   │   │                                  Section 3: Marker trends (2+ draws, non-normal)
-│   │   │                                  Uses GET /api/patients/{id}/triage-history (patient JWT)
-│   │   ├── PatientPreviuAgePage.jsx    ← NEW Sprint 10: /patient/previu-age
-│   │   │                                  Biological age, delta, YoY, 5 dimension bars
-│   │   ├── DoctorTriageReportsPage.jsx ← Sprint 10: PreviuAgeSummary widget added at top
-│   │   │                                  route /doctor/triage-reports now live (was Placeholder)
-│   │   └── PreCallBriefingPage.js      ← Sprint 10: wrapped in AppShell
-│   └── App.js                          ← Sprint 10: /patient/timeline, /patient/previu-age added
-│                                          /doctor/triage-reports fixed (was Placeholder)
+│   │   ├── ConsentCapture.jsx          ← NEW Sprint 12 — consent component
+│   │   ├── PatientOnboardingPage.jsx   ← NEW Sprint 12 (16 Jun 2026)
+│   │   │   Route: /patient/onboarding (⚠ not yet in App.js — needs wiring)
+│   │   │   3-step: Welcome → Risk intake (Constitution §VIII) → First action CTA
+│   │   │   Saves medicalHistory/allergies/medications via PUT /api/patients/{id}
+│   │   │   Sets previu_onboarding_complete in localStorage when done
+│   │   │
+│   │   ├── PatientCarePlanPage.jsx     ← NEW Sprint 12 (16 Jun 2026)
+│   │   │   Route: /patient/care-plan (⚠ not yet in App.js — needs wiring)
+│   │   │   GET /api/patients/{id}/care-plan
+│   │   │   Shows navigator action items. Filter: open | completed | all.
+│   │   │   Strips [AUTO] prefix from descriptions before display.
+│   │   │   Empty state → "Ask HealthBot about next steps"
+│   │   │
+│   │   ├── PatientTriageResultPage.jsx ← NEW Sprint 12 (16 Jun 2026)
+│   │   │   Route: /patient/results/:triageId? (⚠ not yet in App.js — needs wiring)
+│   │   │   GET /api/patients/{id}/triage-history → find by triageId or use [0]
+│   │   │   Shows plain-language risk state (GREEN/AMBER/RED/CRITICAL)
+│   │   │   RISK_CONFIG: label, meaning, actions[], chatPrompt per state
+│   │   │   Stores chatPrompt in sessionStorage('previu_chat_prompt') for ChatPage pre-fill
+│   │   │   Emergency 112 notice shown for HIGH/CRITICAL
+│   │   │
+│   │   ├── RegisterPage.js             ← UPDATED Sprint 12 (16 Jun 2026)
+│   │   │   Now a 2-step flow: Step 1 = ConsentCapture, Step 2 = registration form
+│   │   │   Sends: { patient: {...}, consentGiven: true } to POST /api/public/patients
+│   │   │   ⚠ Body shape changed — old flat shape returns 422 from backend
+│   │   │   StepIndicator component shows progress (step 1 of 2 / step 2 of 2)
+│   │   │
+│   │   ├── DoctorPatientsPage.jsx      ← FIXED Sprint 12 (16 Jun 2026)
+│   │   │   d.content → d.patients (backend returns 'patients' key, not 'content')
+│   │   │   useCallback dep [user?.id] → [user?.email] (stale closure fix)
+│   │   │
+│   │   ├── PatientHealthTimeline.jsx   ← Sprint 10: /patient/timeline
+│   │   ├── PatientPreviuAgePage.jsx    ← Sprint 10: /patient/previu-age
+│   │   ├── DoctorTriageReportsPage.jsx ← Sprint 10: live (was Placeholder)
+│   │   └── PatientLoginPage.jsx        ← Login path: /api/patient-auth/login ✅ (fixed Sprint 12)
+│   │
+│   ├── context/
+│   │   ├── AuthContext.js              ← Navigator/Doctor auth. useAuth() only — never import directly.
+│   │   └── PatientContext.js           ← Patient auth. usePatient() only — never import directly.
+│   │
+│   ├── services/
+│   │   └── api.js                      ← Axios instance. API_BASE from REACT_APP_API_URL env.
+│   │                                     401/403 interceptor → /nav-login (navigator) or /login (patient)
+│   │
+│   └── App.js                          ← ⚠ 3 new patient routes NOT YET WIRED:
+│                                           /patient/onboarding → PatientOnboardingPage
+│                                           /patient/care-plan  → PatientCarePlanPage
+│                                           /patient/results/:triageId? → PatientTriageResultPage
+│                                           PatientLayout nav: "My Care Plan" not yet added
+│
 └── tests/
-    ├── lib.js                          ← Sprint 10: 150s AbortController timeout on api()
+    ├── lib.js                          ← 150s AbortController timeout on api()
+    ├── run.js                          ← UPDATED Sprint 12: sprint12 suite registered
+    │   Available suites: auth, fix1, fix2, fix3, sprint1, sprint2, threshold,
+    │   orchestrator, escalation, confidence, previuage, llmclient, biomarker,
+    │   layer9, phiaudit, chat, layer11, sprint12
     └── suite/
-        ├── tc83-llmclient.js           ← TC-83–TC-92 ✅
-        ├── tc93-biomarker-fusion.js    ← TC-93–TC-102 ✅
-        └── tc103-layer9-priority.js    ← TC-103–TC-112 ✅
+        ├── tc01-auth.js                ← FIXED Sprint 12: d.content → d.patients (TC-02/03)
+        ├── tc123-sprint11-chat-pii.js  ← FIXED Sprint 12:
+        │   SSE event type: text_delta (not content_block_delta)
+        │   Login path: /patient-auth/login (not /auth/patient/login)
+        │   TC-132 keywords: added 'concerned', 'right away', 'provider', 'care team'
+        └── tc143-sprint12-patient-features.js ← NEW Sprint 12
+            TC-143–162: consent gate, care plan, triage history, consent integrity
+            ⚠ TC-145/146 fail if orphan throwaway patients in DB:
+              DELETE FROM patients WHERE email LIKE 'throwaway+%@previu-test.invalid';
 ```
 
 ---
 
-## 🔌 API Surface
+## 🔌 API Surface (patient-facing)
 
-### Patient endpoints (patient JWT)
+### Patient portal endpoints
 ```
-GET  /api/previu-age/{patientId}              ← Latest Previu Age (204 if <2 draws)
-GET  /api/previu-age/{patientId}/history      ← All scores oldest-first
-GET  /api/patients/{patientId}/triage-history ← All triage results — patient JWT ✅
-                                                 ⚠ NOT /api/doctor/triage-reports (DOCTOR only → 403)
+POST /api/public/patients              ← Registration. Body: { patient: {...}, consentGiven: true }
+                                          Returns 422 CONSENT_REQUIRED if consentGiven != true
+POST /api/patient-auth/login           ← Password login. NOT /api/auth/patient/login (404)
+POST /api/patient-auth/send-otp        ← OTP step 1
+POST /api/patient-auth/verify-otp      ← OTP step 2
+GET  /api/patients/{id}/triage-history ← All triage results. Patient JWT allowed.
+GET  /api/patients/{id}/care-plan      ← NEW. Navigator action items. Patient JWT allowed.
+GET  /api/previu-age/{patientId}        ← Latest Previu Age (204 if <2 draws)
+GET  /api/previu-age/{patientId}/history ← All scores oldest-first
+POST /api/chat/message                 ← SSE streaming HealthBot. Patient JWT allowed.
 ```
 
-### RF Scoring
-```
-POST /api/rf-score     ← 47-tree RF (was in-browser RFModel.js)
-```
-
-### API pattern
+### API patterns
 ```js
+// API_BASE — always from env, never hardcoded
 const API_BASE = process.env.REACT_APP_API_URL
   || 'https://previuagenticplatform-production.up.railway.app/api';
 
-// ⚠ PreviuAgeWidget: ${API_BASE}/previu-age/${patientId}
-// NOT ${API_BASE}/api/previu-age/... (double /api/ = 500 error)
+// Patient token key
+const token = localStorage.getItem('previu_token');
 
-const token = localStorage.getItem('previu_token') || localStorage.getItem('token');
+// DoctorPortal response shape (common gotcha):
+// Backend returns: { patients: [...], totalPages, totalElements, stats }
+// NOT: { content: [...] }  ← this was the bug fixed in DoctorPatientsPage
+setPatients(d.patients || []);  // ✅ correct
+setPatients(d.content  || []);  // ❌ always empty
+
+// PreviuAge — no double /api/:
+// API_BASE already ends in /api, so:
+fetch(`${API_BASE}/previu-age/${patientId}`)  // ✅
+fetch(`${API_BASE}/api/previu-age/${patientId}`)  // ❌ 500 error
+
+// Chat SSE event type (ClaudeApiClient rewrites raw Anthropic events):
+if (evt.type === 'text_delta' && evt.text)  // ✅ ClaudeApiClient format
+if (evt.type === 'content_block_delta')     // ❌ raw Anthropic format (never reaches client)
 ```
 
 ---
 
 ## 🧪 Integration Tests
 
-112 tests. Run: `node tests/run.js <suite>`
+162 tests total. Run: `node tests/run.js <suite>`
 
 | Suite | Tests | Status |
 |---|---|---|
-| auth | TC-01–TC-04 | ✅ |
-| llmclient | TC-83–TC-92 | ✅ |
-| biomarker | TC-93–TC-102 | ✅ |
-| layer9 | TC-103–TC-112 | ✅ |
+| auth | TC-01–TC-04 | ✅ all passing — including TC-03 (d.patients fix) |
+| chat | TC-123–TC-132 | ✅ all 10 passing |
+| layer11 | TC-133–TC-142 | ✅ all 10 passing |
+| sprint12 | TC-143–TC-162 | ⚠ 22/24 passing. TC-145/146 fail if orphan DB rows present. |
 
 ```bash
-node tests/run.js auth llmclient biomarker layer9
-# 44 passing, 0 failing
+node tests/run.js chat          # 14 passed (auth + chat)
+node tests/run.js sprint12      # 22 passed · 2 failed (TC-145/146 — see DB cleanup note)
+node tests/run.js auth chat layer11 sprint12  # full Sprint 11+12 suite
 ```
 
-TC-103/TC-109 previously timed out (190s/84s). Fixed by 150s AbortController in `lib.js`.
+**TC-145/146 fix:** Clean orphan rows before running:
+```sql
+DELETE FROM patients WHERE email LIKE 'throwaway+%@previu-test.invalid';
+```
 
 ---
 
-## 🏃 Sprint 10 Summary (12 June 2026)
+## ⚠️ Pending — App.js wiring not done
 
-### RF model server-side ✅
-- `RFModel.js` deleted — 47 trees no longer in JS bundle (IP protection)
-- `useAutoTriage.js` + `LabTriageEngine.js` call `POST /api/rf-score`
-- `extractRfFeatures()` inlined — no fallback
+The following pages are built and committed but **not yet routed** in `App.js` and **not yet in `PatientLayout` nav**:
 
-### Previu Age widget live ✅
-- Doctor portal: 46.8 yrs, +3.8 delta, 5 dimensions, lifestyle disclosure
-- `/api/api/` double-prefix bug fixed
-- `deltaVal` null-safe — N/A not blank when `chronologicalAgeYears` null
+| Page | Route | Status |
+|---|---|---|
+| `PatientOnboardingPage.jsx` | `/patient/onboarding` | Built ✅, not wired ❌ |
+| `PatientCarePlanPage.jsx` | `/patient/care-plan` | Built ✅, not wired ❌ |
+| `PatientTriageResultPage.jsx` | `/patient/results/:triageId?` | Built ✅, not wired ❌ |
 
-### Patient portal — IP Layer 5 ✅
-- `PatientHealthTimeline` — `/patient/timeline` — "My Health Story"
-- `PatientPreviuAgePage` — `/patient/previu-age` — "My Biological Age"
-- Both in patient nav (HEALTH section)
-- Dedup by `healthRecordId` (not `drawDate`) in timeline
+**What needs to be added to `App.js`:**
+```jsx
+import PatientOnboardingPage    from './pages/PatientOnboardingPage';
+import PatientCarePlanPage      from './pages/PatientCarePlanPage';
+import PatientTriageResultPage  from './pages/PatientTriageResultPage';
 
-### Routing fixes ✅
-- `/doctor/triage-reports` — live (was Placeholder)
-- `PreCallBriefingPage` — AppShell wrapper added
+// Inside PatientRoute block:
+<Route path="/patient/onboarding"
+  element={<PatientRoute><PatientOnboardingPage /></PatientRoute>} />
+<Route path="/patient/care-plan"
+  element={<PatientRoute><PatientCarePlanPage /></PatientRoute>} />
+<Route path="/patient/results/:triageId?"
+  element={<PatientRoute><PatientTriageResultPage /></PatientRoute>} />
+```
 
-### BiomarkerFusion wired ✅ (backend)
-### Second consecutive AMBER guard ✅ (backend)
-### MAX_TOKENS 2500 → 4000 ✅ (backend — TC-102 fix)
+**What needs to be added to `PatientLayout.js` PATIENT_NAV:**
+```js
+{ to: '/patient/care-plan', icon: '📋', label: 'My Care Plan', section: 'Health' },
+```
 
 ---
 
 ## 🔧 Remaining TODO
 
-- [ ] **`git rm src/components/labtriage/RFModel.js`** — still in repo, IP exposure
-- [ ] **WATI `sendTemplate`** — pending Anush template approval
-- [ ] **`previu.doctor.ajay.navigatorId`** → Dr. Ajay's UUID (Railway env)
-- [ ] **`ESCALATION_DOCTOR_PHONE`** → Dr. Ajay's number (Railway env)
-- [ ] Doctor mobile bottom tab bar
-- [ ] Symptom log patient UI
-- [ ] Disease Risk tab ErrorBoundary wrap
+- [ ] **Wire 3 new Sprint 12 routes in App.js** (see above)
+- [ ] **Add "My Care Plan" to PatientLayout nav** (see above)
+- [ ] **ChatPage.jsx ErrorBoundary wrap** — `ErrorBoundary.jsx` exists but not used in `ChatPage.jsx`
+- [ ] **`type: "module"` in package.json** — eliminates Node ES module warning on test runs
+- [ ] **Symptom log patient UI** — backend endpoint `POST /api/patients/{id}/symptoms` also missing
+- [ ] **application.properties secret cleanup** — backend side (not frontend), hardcoded secrets still committed
 
 ---
 
@@ -198,34 +285,43 @@ TC-103/TC-109 previously timed out (190s/84s). Fixed by 150s AbortController in 
 
 > Newest first.
 
+### Sprint 12 — 16 June 2026
+
+- **`POST /api/public/patients` body shape changed** — now `{ patient: {...}, consentGiven: true }`. Old flat shape returns 422. `RegisterPage.js` updated. Any navigator-created patient flow (via PatientFormPage) does NOT go through `PublicPatientController` — it uses the authenticated navigator endpoint which takes the old flat shape. Do not break that flow.
+
+- **`d.patients` not `d.content`** — `DoctorPortalService.listPatients()` returns `PatientListResponse` which has a `patients` field (not `content`). This was the root cause of the doctor patient list always showing empty. Fixed in `DoctorPatientsPage.jsx` and `tc01-auth.js` (TC-02 was reading the wrong field).
+
+- **Chat SSE event type is `text_delta`** — `ClaudeApiClient.parseSseStream()` rewrites raw Anthropic SSE events from `content_block_delta` → `text_delta` with a flat `text` field. Any code parsing SSE from `/api/chat/message` must use `evt.type === 'text_delta' && evt.text`.
+
+- **Patient login path is `/api/patient-auth/login`** — NOT `/api/auth/patient/login` (that returns 404 — no static resource). The `api/auth/**` rule in SecurityConfig is for navigator/doctor login only.
+
+- **`sessionStorage('previu_chat_prompt')`** — `PatientTriageResultPage` stores a suggested prompt here when the user clicks "Ask HealthBot". ChatPage should read and pre-fill this on mount. Not yet implemented in ChatPage.
+
+- **Throwaway test patients use `crypto.randomUUID()`** — `tc143` uses `crypto.randomUUID().replace(/-/g,'').slice(0,9)` for email uniqueness and `Math.random()` for numeric phone. `Date.now().slice(-9)` caused 409 collisions on same-second re-runs.
+
+- **`useRef(false)` stale-closure guard** — all new patient pages (`PatientCarePlanPage`, `PatientTriageResultPage`, `PatientOnboardingPage`) use `const fetchedRef = useRef(false)` to prevent double-fetch in React Strict Mode / concurrent rendering.
+
+- **`[AUTO]` prefix stripping** — `PatientCarePlanPage` strips `[AUTO] triage:MARKER | ` prefix from action item descriptions. This is an internal label created by `TriageActionOrchestrator` — not patient-facing language.
+
+### Sprint 11 — 15 June 2026 (chat + model)
+
+- **Anthropic model `claude-sonnet-4-6`** — updated from retired `claude-sonnet-4-20250514`. The model string lives in `application.properties` (backend), but any hardcoded string in tests or frontend config must match.
+
+- **HealthBot chat SSE proxy** — `POST /api/chat/message` streams `text_delta` events. Patient JWT required. The `streamChat()` test helper must parse `evt.type === 'text_delta' && evt.text`.
+
+- **DOCTOR role on `/api/chat/message`** — SecurityConfig allows `ADMIN|HEALTH_NAVIGATOR|PATIENT|DOCTOR`. Without DOCTOR, doctor JWTs got 403 on TC-124/125.
+
 ### Sprint 10 — 12 June 2026
 
-- **RF model is server-side only** — `POST /api/rf-score`. No client fallback. Silent fallback gives false clinical confidence.
-
-- **`extractRfFeatures(claudeMarkers)`** — inline in `useAutoTriage.js` + `LabTriageEngine.js`. Substring match on marker names. Replaces deleted `parseMarkersForRF` from `RFModel.js`.
-
-- **`PreviuAgeWidget` fetch URL** — `${API_BASE}/previu-age/${patientId}`. NOT `${API_BASE}/api/previu-age/...`. `API_BASE` already ends with `/api`.
-
-- **Patient triage history** — `GET /api/patients/{id}/triage-history` with patient JWT. `/api/doctor/triage-reports` requires DOCTOR/NAVIGATOR/ADMIN — patient JWT gets 403.
-
-- **Timeline dedup by `healthRecordId`** — not `drawDate`. Multiple uploads same day = different `healthRecordId`. Re-runs same record = same `healthRecordId`, keep latest `createdAt`.
-
-- **`BigDecimal` null-safe** — `data.field != null ? parseFloat(data.field).toFixed(1) : '—'`. Never `parseFloat(val ?? 0)` — hides null as `0.0`.
-
-- **150s AbortController in `lib.js`** — all `api()` calls. Prevents "fetch failed" on slow Claude responses. Clean error: "Request timed out after 150s — Claude may be under load. Retry."
-
-- **`DoctorTriageReportsPage` route fixed** — `DoctorTriageReportsPage` was imported on line 50 of App.js but route still rendered `<Placeholder>`. One-line fix.
-
-### Sprint 10 — 11 June 2026
-
-- **TC-65 Sehwag not valid first-draw LOW** — V23 backfilled all to MODERATE. Scan for `drawCount=1 AND confidenceLevel=LOW`.
-- **TC-103 is P0 clinical safety test** — CRITICAL without organ threat = Constitution §III violation.
-- **Layer 9/10 fields** — `previu_state` (5 states), `priority_score`, `priority_score_breakdown`, `claude_suggested_risk_level` in triage response.
+- **RF model is server-side only** — `POST /api/rf-score`. No client fallback.
+- **PreviuAge fetch URL** — `${API_BASE}/previu-age/${patientId}`. NOT double `/api/`.
+- **Patient triage history** — `GET /api/patients/{id}/triage-history` with patient JWT. Not `/api/doctor/triage-reports` (403 with patient JWT).
+- **Timeline dedup by `healthRecordId`** — not `drawDate`.
+- **`BigDecimal` null-safe** — `data.field != null ? parseFloat(data.field).toFixed(1) : '—'`.
+- **150s AbortController in `lib.js`** — prevents "fetch failed" on slow Claude responses.
 
 ### Sprint 9 — 10 June 2026
 
 - **`API_BASE` constant** — always `process.env.REACT_APP_API_URL || 'https://...railway.app/api'`.
 - **Token: `previu_token`** not `'token'`.
-- **`BigDecimal`** → `parseFloat().toFixed(1)` before display.
-- **`PreviuAgeWidget` 204** = no score yet (not error).
 - **`drawDate` fallback** — `report.drawDate || report.createdAt`.
