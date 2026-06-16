@@ -117,7 +117,7 @@ export async function run() {
   let patientId  = null;
 
   await test('TC-126', 'Patient login — obtain JWT for chat tests', async () => {
-    const { status, data } = await api('POST', '/auth/patient/login', {
+    const { status, data } = await api('POST', '/patient-auth/login', {
       phone:    PATIENT_PHONE,
       password: PATIENT_PASSWORD,
     });
