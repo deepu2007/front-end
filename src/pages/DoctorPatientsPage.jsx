@@ -75,7 +75,7 @@ export default function DoctorPatientsPage() {
         search: q,
       });
       const d = res.data;
-      setPatients(d.content || []);
+      setPatients(d.patients || []);
       setTotalPages(d.totalPages || 1);
       setTotalCount(d.totalElements || 0);
       if (d.stats) setStats(d.stats);
@@ -85,7 +85,7 @@ export default function DoctorPatientsPage() {
     } finally {
       setLoading(false);
     }
-  }, [user?.id]);
+  }, [user?.email]);
 
   useEffect(() => { fetchPatients(0, ''); }, [fetchPatients]);
 
