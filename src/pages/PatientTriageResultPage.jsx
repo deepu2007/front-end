@@ -17,7 +17,7 @@
 
 import { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { PatientLayout } from '../components/PatientLayout';
+import { PatientAppShell } from '../components/PatientLayout';
 import { usePatient } from '../context/PatientContext';
 
 const API_BASE = process.env.REACT_APP_API_URL
@@ -199,17 +199,17 @@ export default function PatientTriageResultPage() {
 
   if (loading) {
     return (
-      <PatientLayout breadcrumbs={[{ label: 'My Results', to: '/patient/results' }, { label: 'Loading…' }]}>
+      <PatientAppShell breadcrumbs={[{ label: 'My Results', to: '/patient/results' }, { label: 'Loading…' }]}>
         <div style={{ maxWidth: 600, margin: '0 auto', padding: '24px 16px' }}>
           <Skeleton />
         </div>
-      </PatientLayout>
+      </PatientAppShell>
     );
   }
 
   if (error || !result) {
     return (
-      <PatientLayout breadcrumbs={[{ label: 'My Results' }]}>
+      <PatientAppShell breadcrumbs={[{ label: 'My Results' }]}>
         <div style={{ maxWidth: 600, margin: '0 auto', padding: '24px 16px' }}>
           <div role="alert" style={{
             padding: '20px', borderRadius: 12, background: 'var(--red-bg)',
@@ -218,7 +218,7 @@ export default function PatientTriageResultPage() {
             {error || 'Result not found.'}
           </div>
         </div>
-      </PatientLayout>
+      </PatientAppShell>
     );
   }
 
@@ -231,7 +231,7 @@ export default function PatientTriageResultPage() {
     : null;
 
   return (
-    <PatientLayout
+    <PatientAppShell
       breadcrumbs={[
         { label: 'My Results', to: '/patient/results' },
         { label: drawDate || 'Latest results' },
@@ -481,6 +481,6 @@ export default function PatientTriageResultPage() {
           </button>
         </div>
       </div>
-    </PatientLayout>
+    </PatientAppShell>
   );
 }

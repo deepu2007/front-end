@@ -16,7 +16,7 @@
 
 import { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { PatientLayout } from '../components/PatientLayout';
+import { PatientAppShell } from '../components/PatientLayout';
 import { usePatient } from '../context/PatientContext';
 
 const API_BASE = process.env.REACT_APP_API_URL
@@ -218,7 +218,7 @@ export default function PatientCarePlanPage() {
   const completedCount = items.filter(i =>  i.completed).length;
 
   return (
-    <PatientLayout breadcrumbs={[{ label: 'My Care Plan' }]}>
+    <PatientAppShell breadcrumbs={[{ label: 'My Care Plan' }]}>
       <div style={{
         maxWidth: 680, margin: '0 auto', padding: '24px 16px 60px',
       }}>
@@ -375,6 +375,6 @@ export default function PatientCarePlanPage() {
           </div>
         )}
       </div>
-    </PatientLayout>
+    </PatientAppShell>
   );
 }
