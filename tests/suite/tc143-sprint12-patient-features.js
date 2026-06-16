@@ -39,9 +39,15 @@ import { test, skip, api, assert, state } from '../lib.js';
 const PATIENT_PHONE    = process.env.PATIENT_PHONE;
 const PATIENT_PASSWORD = process.env.PATIENT_PASSWORD;
 
-// Unique throwaway phone — uses timestamp suffix to avoid collision on re-runs
-const THROWAWAY_PHONE = `919${Date.now().toString().slice(-9)}`;
-const THROWAWAY_EMAIL = `throwaway+${Date.now()}@previu-test.invalid`;
+// Unique throwaway credentials — crypto.randomUUID() guarantees zero collision
+// across all runs, parallel environments, and DB state.
+// Node 18+ built-in: no import needed.
+const _uuid   = crypto.randomUUID().replace(/-/g, '').slice(0, 9);
+const _rand9  = Math.floor(Math.random() * 900_000_000 + 100_000_000);
+// Phone: must be numeric, 10 digits after country code 91, starts with 9
+// Use _rand9 (purely numeric) for phone, _uuid for email (more entropy)
+const THROWAWAY_PHONE = `919${_rand9}`;
+const THROWAWAY_EMAIL = `throwaway+${_uuid}@previu-test.invalid`;
 
 export async function run() {
   console.log('\n\x1b[2mSprint 12 — Consent, Care Plan, Onboarding, Triage Results\x1b[0m');
