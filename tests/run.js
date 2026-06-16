@@ -27,6 +27,7 @@
 // phiaudit     TC-113–TC-122 PHI access audit log + escalation SLA fields (Sprint 11)
 // chat         TC-123–TC-132 Patient chat PII stripping + system prompt governance (Sprint 11)
 // layer11      TC-133–TC-142 Layer 11-18 second Claude call (Sprint 11)
+// sprint12     TC-143–TC-162 Consent capture, care plan, triage results (Sprint 12)
 
 import { results, BASE, EMAIL } from './lib.js';
 import { run as runAuth }         from './suite/tc01-auth.js';
@@ -46,6 +47,7 @@ import { run as runLayer9 }       from './suite/tc103-layer9-priority.js';
 import { run as runPhiAudit }     from './suite/tc113-sprint11-phi-audit.js';
 import { run as runChat }         from './suite/tc123-sprint11-chat-pii.js';
 import { run as runLayer11 }      from './suite/tc133-sprint11-layer11.js';
+import { run as runSprint12 }     from './suite/tc143-sprint12-patient-features.js';
 
 const ALL_SUITES = {
   auth:         runAuth,
@@ -65,6 +67,7 @@ const ALL_SUITES = {
   phiaudit:     runPhiAudit,
   chat:         runChat,
   layer11:      runLayer11,
+  sprint12:     runSprint12,
 };
 
 // ── Parse CLI args ────────────────────────────────────────────────────────────
