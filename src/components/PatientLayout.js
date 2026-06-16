@@ -15,6 +15,7 @@ const PATIENT_NAV = [
   // Lab Tests merges "My Lab Tests" and "Order Lab Test" — patients don't distinguish these
   { to: '/patient/lab-tests',         icon: '🧪', label: 'Lab Tests',        section: null     },
   { to: '/patient/previu-age',         icon: '🧬', label: 'My Biological Age', section: 'Health' },
+  { to: '/patient/care-plan',          icon: '📋', label: 'My Care Plan',      section: 'Health' },
   { to: '/patient/settings',          icon: '⚙️', label: 'Settings',         section: 'Account'},
 ];
 
