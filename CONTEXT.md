@@ -2,7 +2,7 @@
 
 > Single source of truth for the **frontend** repo only.
 > Read this at the start of every new frontend chat session.
-> Last updated: 16 June 2026 (Sprint 12 — consent UI, care plan, onboarding, triage results, d.content→d.patients fix, patient login path fix, SSE event type fix)
+> Last updated: 16 June 2026 — evening (Sprint 12 — all 4 patient screens live and confirmed working in production. App.js + PatientLayout wired. PatientAppShell import fix. Known issues from live testing documented.)
 > Repo: https://github.com/deepu-previu/previu-frontend
 
 ---
@@ -145,11 +145,10 @@ previu-frontend/
 │   │   └── api.js                      ← Axios instance. API_BASE from REACT_APP_API_URL env.
 │   │                                     401/403 interceptor → /nav-login (navigator) or /login (patient)
 │   │
-│   └── App.js                          ← ⚠ 3 new patient routes NOT YET WIRED:
-│                                           /patient/onboarding → PatientOnboardingPage
-│                                           /patient/care-plan  → PatientCarePlanPage
-│                                           /patient/results/:triageId? → PatientTriageResultPage
-│                                           PatientLayout nav: "My Care Plan" not yet added
+│   └── App.js                          ← UPDATED Sprint 12. All 3 new routes wired: ✅
+│                                           /patient/onboarding → PatientOnboardingPage ✅
+│                                           /patient/care-plan  → PatientCarePlanPage ✅
+│                                           /patient/results/:triageId? → PatientTriageResultPage ✅
 │
 └── tests/
     ├── lib.js                          ← 150s AbortController timeout on api()
@@ -238,42 +237,45 @@ DELETE FROM patients WHERE email LIKE 'throwaway+%@previu-test.invalid';
 
 ---
 
-## ⚠️ Pending — App.js wiring not done
+## ✅ Live Patient Screens — Sprint 12 (confirmed production, 16 Jun 2026)
 
-The following pages are built and committed but **not yet routed** in `App.js` and **not yet in `PatientLayout` nav**:
+All four new patient screens are live and confirmed working on `previu-nav-app.vercel.app`:
 
-| Page | Route | Status |
-|---|---|---|
-| `PatientOnboardingPage.jsx` | `/patient/onboarding` | Built ✅, not wired ❌ |
-| `PatientCarePlanPage.jsx` | `/patient/care-plan` | Built ✅, not wired ❌ |
-| `PatientTriageResultPage.jsx` | `/patient/results/:triageId?` | Built ✅, not wired ❌ |
+| Page | Route | Status | Screenshot notes |
+|---|---|---|---|
+| `PatientOnboardingPage.jsx` | `/patient/onboarding` | ✅ Live | Step 3 (first action CTA) confirmed rendering. My Care Plan visible in sidebar. |
+| `PatientCarePlanPage.jsx` | `/patient/care-plan` | ✅ Live | Rahul Dravid: 3 open, 39 done, 42 total. Filter tabs working. URGENT badges correct. |
+| `PatientTriageResultPage.jsx` | `/patient/results` | ✅ Live | Rahul: 1 June 2026 result. GREEN hero card. 8 marker pills (Elevated/Normal/Low). Key findings from claudeRawResponse. |
+| `ConsentCapture.jsx` + `RegisterPage.js` | `/register` | ✅ Live | 2-step flow working. V29 patient_consents rows written on registration. |
 
-**What needs to be added to `App.js`:**
-```jsx
-import PatientOnboardingPage    from './pages/PatientOnboardingPage';
-import PatientCarePlanPage      from './pages/PatientCarePlanPage';
-import PatientTriageResultPage  from './pages/PatientTriageResultPage';
+### ⚠️ Known issues from live testing (fix in Sprint 12)
 
-// Inside PatientRoute block:
-<Route path="/patient/onboarding"
-  element={<PatientRoute><PatientOnboardingPage /></PatientRoute>} />
-<Route path="/patient/care-plan"
-  element={<PatientRoute><PatientCarePlanPage /></PatientRoute>} />
-<Route path="/patient/results/:triageId?"
-  element={<PatientRoute><PatientTriageResultPage /></PatientRoute>} />
-```
+**Issue 1 — Care plan descriptions show raw format**
+Items show `"ACUTE ALERT | MODERATE | eGFR critically low — urgent renal review."` — the `[AUTO]` prefix stripping regex works correctly, but `TriageActionOrchestrator` stores descriptions with `"ACUTE ALERT | MODERATE | "` prefix that is NOT wrapped in `[AUTO]`. These clinical-internal labels are showing through to the patient.
+- **Fix:** Update `TriageActionOrchestrator` to store patient-readable descriptions. Priority labels (URGENT, source=AUTO_TRIAGE) are already separate fields — don't repeat them in the description text.
 
-**What needs to be added to `PatientLayout.js` PATIENT_NAV:**
-```js
-{ to: '/patient/care-plan', icon: '📋', label: 'My Care Plan', section: 'Health' },
-```
+**Issue 2 — Triage result shows GREEN despite multiple elevated CVD markers**
+Rahul Dravid's most recent result (d76d8120, 1 Jun 2026) shows `consensus_risk_level = LOW` in the DB, but claudeKeyFindings says "Multiple cardiovascular risk factors: elevated LDL (151 mg/dL), unfavorable TG/HDL ratio (3.55), hs-CRP in red zone." This is a **triage scoring issue** — not a UI bug. Flag for Dr. Ajay clinical review.
+
+**Issue 3 — No entry point from patient dashboard to `/patient/results`**
+`PatientTriageResultPage` is only reachable by direct URL. Need to wire:
+- `PatientHealthTimeline.jsx` — each draw row should have a "View results" link to `/patient/results/:triageId`
+- After lab upload + triage completes → auto-redirect to `/patient/results/:triageId`
+- `PatientLoginPage` — first login (no `previu_onboarding_complete` in localStorage) → redirect to `/patient/onboarding`
+
+**Issue 4 — `PatientLayout` named export was `PatientAppShell`**
+All 3 new pages were importing `{ PatientLayout }` — doesn't exist. Fixed to `{ PatientAppShell }` in all 3 files. Root cause: `PatientLayout.js` exports `PatientAppShell`, `PatientTopbar`, `PatientSidebar` — no `PatientLayout` export exists.
 
 ---
 
 ## 🔧 Remaining TODO
 
-- [ ] **Wire 3 new Sprint 12 routes in App.js** (see above)
-- [ ] **Add "My Care Plan" to PatientLayout nav** (see above)
+- [x] ~~**Wire 3 new Sprint 12 routes in App.js**~~ — ✅ Done
+- [x] ~~**Add "My Care Plan" to PatientLayout nav**~~ — ✅ Done
+- [ ] **Wire first-login → `/patient/onboarding`** — `PatientLoginPage` should check `previu_onboarding_complete` in localStorage and redirect new users
+- [ ] **Wire triage result entry points** — `PatientHealthTimeline` each row → `/patient/results/:triageId`; post-upload auto-redirect to results
+- [ ] **Fix care plan description format** — `TriageActionOrchestrator` stores `"ACUTE ALERT | MODERATE | ..."` prefix; should store patient-readable text only
+- [ ] **Pre-fill ChatPage from sessionStorage** — `PatientTriageResultPage` sets `sessionStorage('previu_chat_prompt')`; ChatPage not yet reading it on mount
 - [ ] **ChatPage.jsx ErrorBoundary wrap** — `ErrorBoundary.jsx` exists but not used in `ChatPage.jsx`
 - [ ] **`type: "module"` in package.json** — eliminates Node ES module warning on test runs
 - [ ] **Symptom log patient UI** — backend endpoint `POST /api/patients/{id}/symptoms` also missing
@@ -302,6 +304,14 @@ import PatientTriageResultPage  from './pages/PatientTriageResultPage';
 - **`useRef(false)` stale-closure guard** — all new patient pages (`PatientCarePlanPage`, `PatientTriageResultPage`, `PatientOnboardingPage`) use `const fetchedRef = useRef(false)` to prevent double-fetch in React Strict Mode / concurrent rendering.
 
 - **`[AUTO]` prefix stripping** — `PatientCarePlanPage` strips `[AUTO] triage:MARKER | ` prefix from action item descriptions. This is an internal label created by `TriageActionOrchestrator` — not patient-facing language.
+
+- **`PatientAppShell` not `PatientLayout`** — `PatientLayout.js` exports three named functions: `PatientTopbar`, `PatientSidebar`, `PatientAppShell`. There is NO `PatientLayout` export. All patient pages must import `{ PatientAppShell }`. Build will fail silently on Vercel if wrong name used. Existing pages (`PatientHealthTimeline`, `PatientPreviuAgePage`) use the correct name — match those.
+
+- **Wiring `previu_onboarding_complete`** — `PatientOnboardingPage` sets `localStorage.setItem('previu_onboarding_complete', 'true')` when the patient completes or skips onboarding. `PatientLoginPage` should read this and redirect first-time patients to `/patient/onboarding`. Not yet implemented.
+
+- **`sessionStorage('previu_chat_prompt')`** — Set by `PatientTriageResultPage` when "Ask HealthBot" is clicked. ChatPage should read `sessionStorage.getItem('previu_chat_prompt')` on mount, pre-fill the input, and then clear it. Not yet implemented in ChatPage.
+
+- **TriageActionOrchestrator description format issue** — AUTO_TRIAGE action items are stored with `"ACUTE ALERT | MODERATE | eGFR critically low..."` format. The `PatientCarePlanPage` strip regex only handles `[AUTO]` prefix. The `"ACUTE ALERT | MODERATE | "` portion is clinical-internal language not appropriate for patients. Fix in `TriageActionOrchestrator` — store clean patient-readable descriptions; priority/severity live in the `priority` enum field.
 
 ### Sprint 11 — 15 June 2026 (chat + model)
 
