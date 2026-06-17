@@ -124,6 +124,7 @@ function QuickActions({ onSelect, disabled }) {
             minWidth: 0,
             textAlign: 'center',
             lineHeight: 1.3,
+            wordBreak: 'break-word',
           }}
           onMouseEnter={e => {
             if (!disabled) {
@@ -440,6 +441,10 @@ export default function ChatWindow({
         @media (max-width: 400px) {
           .cw-quick-actions { gap: 6px !important; }
           .cw-quick-actions button { font-size: 11px !important; padding: 8px 4px !important; }
+        }
+        @media (max-width: 360px) {
+          .cw-quick-actions { flex-direction: column !important; gap: 6px !important; }
+          .cw-quick-actions button { font-size: 13px !important; padding: 10px 12px !important; text-align: left !important; }
         }
       `}</style>
     </div>

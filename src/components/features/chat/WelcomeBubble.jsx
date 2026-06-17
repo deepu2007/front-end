@@ -290,7 +290,7 @@ function WelcomeSkeleton() {
 export default function WelcomeBubble({ patient, summaryData, onNavigate }) {
   if (!summaryData) return <WelcomeSkeleton />;
 
-  const { lastResult, openActionItems, previuAge, previuAgeDelta } = summaryData;
+  const { lastResult, openActionItems, totalActionItems, previuAge, previuAgeDelta } = summaryData;
   const tip      = getDailyTip();
   const hour     = new Date().getHours();
   const greeting = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
@@ -306,14 +306,15 @@ export default function WelcomeBubble({ patient, summaryData, onNavigate }) {
           .wb-banner { padding: 14px 14px 12px !important; }
           .wb-banner-heading { font-size: 18px !important; }
           .wb-banner-body { font-size: 12.5px !important; }
-        }
-      `}</style>
+        }      `}</style>
 
       {/* ── Teal gradient banner ── */}
       <div className="wb-banner" style={{
         background: `linear-gradient(135deg, ${T.tealDark} 0%, ${T.tealMid} 100%)`,
         borderRadius: 16,
         position: 'relative', overflow: 'hidden', marginBottom: 12,
+        transform: 'translateZ(0)', // Android Chrome: force GPU layer for clean border-radius on gradient
+        WebkitTransform: 'translateZ(0)',
       }}>
         {/* Sparkle decoration */}
         <div style={{ position: 'absolute', top: 10, left: 14, opacity: 0.3 }}>
@@ -353,9 +354,27 @@ export default function WelcomeBubble({ patient, summaryData, onNavigate }) {
         <StatWidget
           icon={<ClipboardIcon />}
           label="Care plan"
-          value={openActionItems > 0 ? `${openActionItems} open` : 'All clear!'}
-          subValue={openActionItems > 0 ? 'Tap to view' : 'Great progress'}
-          valueColor={openActionItems > 0 ? T.teal : 'var(--green, #2d7a4f)'}
+          value={
+            openActionItems > 0
+              ? `${openActionItems} open`
+              : totalActionItems > 0
+                ? 'All done!'
+                : 'Not set up yet'
+          }
+          subValue={
+            openActionItems > 0
+              ? 'Tap to view'
+              : totalActionItems > 0
+                ? 'Great progress 🎉'
+                : 'Your navigator will add steps soon'
+          }
+          valueColor={
+            openActionItems > 0
+              ? T.teal
+              : totalActionItems > 0
+                ? 'var(--green, #2d7a4f)'
+                : 'var(--text-muted)'
+          }
           onClick={() => onNavigate('/patient/care-plan')}
         />
         {previuAge != null && (
@@ -370,10 +389,11 @@ export default function WelcomeBubble({ patient, summaryData, onNavigate }) {
         )}
         {!lastResult && (
           <StatWidget
-            icon={<ClipboardIcon />}
+            icon={<ChartIcon />}
             label="Lab results"
-            value="None yet"
-            subValue="Upload your first report"
+            value="No tests yet"
+            subValue="Book a lab test to get started"
+            valueColor="var(--text-muted)"
             onClick={() => onNavigate('/patient/lab-tests')}
           />
         )}
