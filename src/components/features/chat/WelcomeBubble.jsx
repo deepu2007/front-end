@@ -300,15 +300,19 @@ export default function WelcomeBubble({ patient, summaryData, onNavigate }) {
     <div>
       <style>{`
         .wb-stats-row { display: flex; gap: 10px; }
+        .wb-banner { padding: 20px 20px 18px; }
         @media (max-width: 480px) {
           .wb-stats-row { flex-direction: column !important; }
+          .wb-banner { padding: 14px 14px 12px !important; }
+          .wb-banner-heading { font-size: 18px !important; }
+          .wb-banner-body { font-size: 12.5px !important; }
         }
       `}</style>
 
       {/* ── Teal gradient banner ── */}
-      <div style={{
+      <div className="wb-banner" style={{
         background: `linear-gradient(135deg, ${T.tealDark} 0%, ${T.tealMid} 100%)`,
-        borderRadius: 16, padding: '20px 20px 18px',
+        borderRadius: 16,
         position: 'relative', overflow: 'hidden', marginBottom: 12,
       }}>
         {/* Sparkle decoration */}
@@ -323,13 +327,13 @@ export default function WelcomeBubble({ patient, summaryData, onNavigate }) {
         }}>
           {greeting}
         </div>
-        <div style={{
+        <div className="wb-banner-heading" style={{
           fontFamily: 'var(--font-display)', fontSize: 22, fontWeight: 600,
           color: '#fff', lineHeight: 1.3, marginBottom: 8,
         }}>
           Hello, {firstName} 👋
         </div>
-        <div style={{
+        <div className="wb-banner-body" style={{
           fontFamily: 'var(--font-body)', fontSize: 13.5,
           color: 'rgba(255,255,255,0.85)', lineHeight: 1.6,
         }}>
@@ -345,7 +349,7 @@ export default function WelcomeBubble({ patient, summaryData, onNavigate }) {
       )}
 
       {/* ── Stat widgets ── */}
-      <div className="wb-stats-row" style={{ marginBottom: 14 }}>
+      <div className="wb-stats-row" style={{ marginBottom: 20 }}>
         <StatWidget
           icon={<ClipboardIcon />}
           label="Care plan"

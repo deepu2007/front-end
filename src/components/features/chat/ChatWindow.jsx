@@ -92,7 +92,7 @@ const QUICK_ACTIONS = [
 
 function QuickActions({ onSelect, disabled }) {
   return (
-    <div style={{ display: 'flex', gap: 8, padding: '8px 0 14px' }}>
+    <div className="cw-quick-actions" style={{ display: 'flex', gap: 8, padding: '8px 0 14px' }}>
       {QUICK_ACTIONS.map(a => (
         <button
           type="button"
@@ -102,7 +102,7 @@ function QuickActions({ onSelect, disabled }) {
           aria-label={a.label}
           style={{
             flex: '1 1 0',
-            padding: '10px 8px',
+            padding: '10px 6px',
             borderRadius: 10,
             border: a.primary ? 'none' : `1.5px solid ${T.tealLight}`,
             background: disabled
@@ -115,13 +115,15 @@ function QuickActions({ onSelect, disabled }) {
               : a.primary
                 ? '#fff'
                 : T.tealDark,
-            fontSize: 13,
+            fontSize: 12,
             fontWeight: 500,
             cursor: disabled ? 'not-allowed' : 'pointer',
             transition: 'all 0.15s',
             fontFamily: 'inherit',
             minHeight: 44,
-            whiteSpace: 'nowrap',
+            minWidth: 0,
+            textAlign: 'center',
+            lineHeight: 1.3,
           }}
           onMouseEnter={e => {
             if (!disabled) {
@@ -425,6 +427,10 @@ export default function ChatWindow({
         @keyframes slide-up     { from{opacity:0;transform:translateY(8px)} to{opacity:1;transform:translateY(0)} }
         .cw-col { max-width: 680px; }
         @media (max-width: 768px) { .cw-col { max-width: 100% !important; } }
+        @media (max-width: 400px) {
+          .cw-quick-actions { gap: 6px !important; }
+          .cw-quick-actions button { font-size: 11px !important; padding: 8px 4px !important; }
+        }
       `}</style>
     </div>
   );
