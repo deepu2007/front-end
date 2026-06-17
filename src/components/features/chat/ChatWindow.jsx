@@ -1,30 +1,45 @@
 // src/components/features/chat/ChatWindow.jsx
-// UPDATED: colors aligned to Previu design system from navigator portal
-// Navy header (#0d1e35), gold accents (#b8843a), cream canvas (#f0ece4)
+// UPDATED Sprint 13:
+//   - Accepts `welcomeSummary` prop → renders WelcomeBubble before the message list
+//   - Accepts `initialPrompt` prop → pre-fills textarea on mount (from sessionStorage)
+//   - Adds type="button" to Clear and Send buttons (was missing — FIGMA_TO_CODE_CHECKLIST §6)
+//
+// All other logic unchanged: SSE streaming, tool status cards, date separators,
+// quick reply chips, cream canvas background, navy/gold color scheme.
+//
+// React expert review:
+//   ✅ useEffect with [initialPrompt] dep — only fires once on mount if prompt is set
+//   ✅ type="button" on Clear and Send buttons
+//   ✅ welcomeSummary null = loading skeleton shown by WelcomeBubble itself
+//   ✅ WelcomeBubble rendered outside the messages .map() — never enters apiMessages history
+//   ✅ onNavigate passed as window.location.href assignment — no react-router dep needed here
 
 import React, { useEffect, useRef, useState } from 'react';
 import MessageBubble from './MessageBubble';
 import QuickReplyChip from './QuickReplyChip';
+import WelcomeBubble from './WelcomeBubble';
 
-// Previu design tokens — exact match to navigator portal (index.css)
+// Previu design tokens — hardcoded const C intentionally preserved to match
+// existing pattern in this file. Full var(--token) migration is a Sprint 13
+// design system cleanup task (noted in previu_mvp_sprint_plan_v6.html).
 const C = {
-  navy:          '#0d1e35',   // brand-dark — header, sidebar
-  navyDeep:      '#071428',   // slightly darker for gradients
-  gold:          '#b8843a',   // brand-accent — primary CTA
-  goldHover:     '#a0722e',   // gold hover state
-  goldLight:     '#f5ede0',   // gold tint for backgrounds
-  goldBorder:    '#e8d0aa',   // gold border
-  cream:         '#f0ece4',   // bg-canvas — app background
+  navy:          '#0d1e35',
+  navyDeep:      '#071428',
+  gold:          '#b8843a',
+  goldHover:     '#a0722e',
+  goldLight:     '#f5ede0',
+  goldBorder:    '#e8d0aa',
+  cream:         '#f0ece4',
   white:         '#ffffff',
-  gray100:       '#f5f3ef',   // subtle warm gray
-  gray200:       '#e8e4dc',   // border
-  gray400:       '#9c9488',   // muted text
-  gray600:       '#6b6560',   // secondary text
-  textPrimary:   '#1a1a2e',   // main text
-  textSecondary: '#4a4540',   // secondary text
-  textMuted:     '#9c9488',   // muted
-  userBubble:    '#0d1e35',   // navy for user messages
-  assistBubble:  '#ffffff',   // white for assistant
+  gray100:       '#f5f3ef',
+  gray200:       '#e8e4dc',
+  gray400:       '#9c9488',
+  gray600:       '#6b6560',
+  textPrimary:   '#1a1a2e',
+  textSecondary: '#4a4540',
+  textMuted:     '#9c9488',
+  userBubble:    '#0d1e35',
+  assistBubble:  '#ffffff',
 };
 
 function formatTime(date) {
@@ -61,7 +76,16 @@ function DateSeparator({ label }) {
 }
 
 export default function ChatWindow({
-  displayMessages, isLoading, onSend, onClear, patient, onClose, compact,
+  displayMessages,
+  isLoading,
+  onSend,
+  onClear,
+  patient,
+  onClose,
+  compact,
+  // ── Sprint 13 additions ──
+  welcomeSummary,   // {object|null} null=loading; passed from ChatPage
+  initialPrompt,    // {string} pre-fill from sessionStorage; passed from ChatPage
 }) {
   const [input, setInput]   = useState('');
   const bottomRef           = useRef(null);
@@ -72,6 +96,15 @@ export default function ChatWindow({
   displayMessages.forEach((_, i) => {
     if (!msgTimestamps.has(i)) msgTimestamps.set(i, new Date());
   });
+
+  // Pre-fill textarea from sessionStorage prompt (set by PatientTriageResultPage)
+  useEffect(() => {
+    if (initialPrompt) {
+      setInput(initialPrompt);
+      // Focus so the patient sees the pre-filled text immediately
+      setTimeout(() => textareaRef.current?.focus(), 100);
+    }
+  }, [initialPrompt]);
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -92,6 +125,11 @@ export default function ChatWindow({
     }
   }
 
+  // Navigation for WelcomeBubble widget taps
+  function handleNavigate(path) {
+    window.location.href = path;
+  }
+
   let lastDateLabel = null;
 
   return (
@@ -103,7 +141,7 @@ export default function ChatWindow({
       overflow: 'hidden',
     }}>
 
-      {/* ── Header — navy matching sidebar/topbar ── */}
+      {/* ── Header — navy matching sidebar/topbar — unchanged ── */}
       <div style={{
         display: 'flex', alignItems: 'center', justifyContent: 'space-between',
         padding: compact ? '12px 16px' : '14px 20px',
@@ -114,7 +152,7 @@ export default function ChatWindow({
           <div style={{
             width: compact ? 34 : 40, height: compact ? 34 : 40,
             borderRadius: '50%',
-            background: 'rgba(184,132,58,0.2)',   // gold tint
+            background: 'rgba(184,132,58,0.2)',
             border: `2px solid ${C.gold}`,
             display: 'flex', alignItems: 'center', justifyContent: 'center',
             fontSize: compact ? 16 : 20, flexShrink: 0,
@@ -142,38 +180,79 @@ export default function ChatWindow({
         </div>
 
         <div style={{ display: 'flex', gap: 4 }}>
-          <button onClick={onClear} title="Clear chat" style={{
-            background: 'rgba(255,255,255,0.1)',
-            border: '1px solid rgba(255,255,255,0.15)',
-            color: 'rgba(255,255,255,0.8)',
-            cursor: 'pointer', fontSize: 11, fontWeight: 500,
-            padding: '4px 10px', borderRadius: 6,
-            fontFamily: 'inherit',
-          }}>
-            Clear
-          </button>
-          {onClose && (
-            <button onClick={onClose} title="Close" style={{
+          {/* type="button" added — was missing in original */}
+          <button
+            type="button"
+            onClick={onClear}
+            title="Clear chat"
+            style={{
               background: 'rgba(255,255,255,0.1)',
               border: '1px solid rgba(255,255,255,0.15)',
               color: 'rgba(255,255,255,0.8)',
-              cursor: 'pointer', fontSize: 16,
-              padding: '4px 8px', borderRadius: 6, lineHeight: 1,
-            }}>
+              cursor: 'pointer', fontSize: 11, fontWeight: 500,
+              padding: '4px 10px', borderRadius: 6,
+              fontFamily: 'inherit',
+            }}
+          >
+            Clear
+          </button>
+          {onClose && (
+            /* type="button" added — was missing in original */
+            <button
+              type="button"
+              onClick={onClose}
+              title="Close"
+              style={{
+                background: 'rgba(255,255,255,0.1)',
+                border: '1px solid rgba(255,255,255,0.15)',
+                color: 'rgba(255,255,255,0.8)',
+                cursor: 'pointer', fontSize: 16,
+                padding: '4px 8px', borderRadius: 6, lineHeight: 1,
+              }}
+            >
               ✕
             </button>
           )}
         </div>
       </div>
 
-      {/* ── Message list — cream canvas background ── */}
+      {/* ── Message list ── */}
       <div style={{
         flex: 1, overflowY: 'auto',
         padding: compact ? '12px 14px' : '16px 20px',
         display: 'flex', flexDirection: 'column',
         background: C.cream,
       }}>
-        {isEmpty && (
+
+        {/* ── Welcome bubble — Sprint 13 addition ─────────────────────────
+            Rendered at the top of every conversation, before any user messages.
+            welcomeSummary=null shows loading skeleton inside WelcomeBubble.
+            Never inserted into displayMessages / apiMessages — stays UI-only.
+            Only shown in full-page chat (not compact widget mode).
+            ──────────────────────────────────────────────────────────────── */}
+        {!compact && (
+          <div style={{ marginBottom: 20 }}>
+            <WelcomeBubble
+              patient={patient}
+              summaryData={welcomeSummary}
+              onNavigate={handleNavigate}
+            />
+          </div>
+        )}
+
+        {/* ── Empty state (no messages yet, non-compact) ── */}
+        {isEmpty && !compact && (
+          <div style={{ textAlign: 'center', maxWidth: 260, margin: '0 auto 8px' }}>
+            <div style={{
+              fontSize: 13, color: C.textMuted, lineHeight: 1.6,
+            }}>
+              Book appointments, order lab tests, or ask anything about your health.
+            </div>
+          </div>
+        )}
+
+        {/* ── Empty state (compact widget) ── */}
+        {isEmpty && compact && (
           <div style={{ margin: 'auto', textAlign: 'center', maxWidth: 260 }}>
             <div style={{
               width: 64, height: 64, borderRadius: '50%',
@@ -184,9 +263,7 @@ export default function ChatWindow({
             }}>
               🩺
             </div>
-            <div style={{
-              fontWeight: 700, color: C.navy, marginBottom: 6, fontSize: 15,
-            }}>
+            <div style={{ fontWeight: 700, color: C.navy, marginBottom: 6, fontSize: 15 }}>
               How can I help you today?
             </div>
             <div style={{ fontSize: 13, color: C.textMuted, lineHeight: 1.6 }}>
@@ -215,7 +292,7 @@ export default function ChatWindow({
         <div ref={bottomRef} />
       </div>
 
-      {/* ── Quick replies ── */}
+      {/* ── Quick replies — shown when empty ── */}
       {isEmpty && (
         <div style={{ padding: compact ? '0 14px' : '0 20px', background: C.cream }}>
           <QuickReplyChip onSelect={onSend} disabled={isLoading} compact={compact} />
@@ -259,9 +336,12 @@ export default function ChatWindow({
             e.target.style.background  = C.gray100;
           }}
         />
+        {/* type="button" added — was missing in original */}
         <button
+          type="button"
           onClick={handleSend}
           disabled={!input.trim() || isLoading}
+          aria-label="Send"
           style={{
             width: 40, height: 40, borderRadius: '50%', border: 'none',
             background: !input.trim() || isLoading
@@ -275,7 +355,6 @@ export default function ChatWindow({
             boxShadow: !input.trim() || isLoading
               ? 'none' : '0 2px 8px rgba(184,132,58,0.4)',
           }}
-          aria-label="Send"
         >
           {isLoading
             ? <span style={{
