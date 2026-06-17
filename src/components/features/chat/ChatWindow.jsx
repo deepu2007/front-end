@@ -1,53 +1,50 @@
 // src/components/features/chat/ChatWindow.jsx
 //
-// Sprint 13 v3 — Patch fixes from thorough review.
+// Sprint 13 v4 — Figma redesign: teal header, new quick actions, disclaimer.
 //
-// v2 → v3 fixes:
-//   Issue 2: window.location.href → useNavigate() from react-router-dom
-//     (was destroying React state + chat history on widget tap)
-//   Issue 5: Message area now max-width 680px centered on desktop,
-//     mobile fills 100% viewport.
-//   Issue 7: "Clear" uses inline 2-step confirmation instead of
-//     window.confirm() (banned by FIGMA_TO_CODE_CHECKLIST §5 — use ToastContext).
-//     Step 1: tap "Clear" → button changes to "Confirm clear?"
-//     Step 2: tap again → clears. Auto-resets after 3s if not confirmed.
-//   Issue 8 (bonus): lastDateLabel moved to pre-render useMemo.
-//   Issue 8b (bonus): msgTimestamps stable via useRef, only set on new msgs.
+// Figma source: dark-take-47011126.figma.site
 //
-// React expert review (FIGMA_TO_CODE_CHECKLIST §6):
-//   ✅ useEffect deps correct
+// Changes from v3:
+//   - Header: teal sparkle avatar (was gold stethoscope emoji)
+//   - Quick actions: 3 buttons — "Book appointment" (filled), "Order lab test",
+//     "View care plan" (replaces 4-button set)
+//   - Quick actions moved INSIDE scroll area (fixes input bar pushed offscreen)
+//   - Disclaimer: "Always verify with your care team." pinned at bottom
+//   - Send button: teal accent (was gold)
+//   - 2-step clear confirmation preserved
+//   - useNavigate() preserved (SPA navigation)
+//
+// React expert review:
 //   ✅ type="button" on all buttons
+//   ✅ aria-label on all interactive elements
 //   ✅ No window.confirm(), no window.alert()
 //   ✅ useNavigate() for SPA navigation
 //   ✅ Stable msgTimestamps via useRef
-//   ✅ lastDateLabel computed in useMemo, not mutated during render
+//   ✅ lastDateLabel in useMemo
 
 import React, { useEffect, useRef, useState, useMemo, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import MessageBubble from './MessageBubble';
-import QuickReplyChip from './QuickReplyChip';
 import WelcomeBubble from './WelcomeBubble';
 
-// Previu design tokens — hardcoded const C preserved to match existing pattern.
-// Full var(--token) migration is a separate design-system cleanup task.
+// Teal tokens (matching WelcomeBubble + Figma)
+const T = {
+  teal:      '#0d9488',
+  tealDark:  '#134e4a',
+  tealMid:   '#0f766e',
+  tealLight: '#ccfbf1',
+  tealBg:    '#f0fdfa',
+};
+
 const C = {
-  navy:          '#0d1e35',
-  navyDeep:      '#071428',
-  gold:          '#b8843a',
-  goldHover:     '#a0722e',
-  goldLight:     '#f5ede0',
-  goldBorder:    '#e8d0aa',
-  cream:         '#f0ece4',
-  white:         '#ffffff',
-  gray100:       '#f5f3ef',
-  gray200:       '#e8e4dc',
-  gray400:       '#9c9488',
-  gray600:       '#6b6560',
-  textPrimary:   '#1a1a2e',
-  textSecondary: '#4a4540',
-  textMuted:     '#9c9488',
-  userBubble:    '#0d1e35',
-  assistBubble:  '#ffffff',
+  navy:        '#0d1e35',
+  cream:       '#f0ece4',
+  white:       '#ffffff',
+  gray100:     '#f5f3ef',
+  gray200:     '#e8e4dc',
+  gray400:     '#9c9488',
+  textPrimary: '#1a1a2e',
+  textMuted:   '#9c9488',
 };
 
 function formatTime(date) {
@@ -55,78 +52,128 @@ function formatTime(date) {
 }
 
 function formatDateLabel(date) {
-  const today     = new Date();
+  const today = new Date();
   const yesterday = new Date(today);
   yesterday.setDate(yesterday.getDate() - 1);
-  if (date.toDateString() === today.toDateString())     return 'Today';
+  if (date.toDateString() === today.toDateString()) return 'Today';
   if (date.toDateString() === yesterday.toDateString()) return 'Yesterday';
   return date.toLocaleDateString([], { day: 'numeric', month: 'short', year: 'numeric' });
 }
 
 function DateSeparator({ label }) {
   return (
-    <div style={{
-      display: 'flex', alignItems: 'center', gap: 12,
-      margin: '20px 0 16px',
-    }}>
+    <div style={{ display: 'flex', alignItems: 'center', gap: 12, margin: '20px 0 16px' }}>
       <div style={{ flex: 1, height: 1, background: C.gray200 }} />
       <span style={{
-        fontSize: 11, fontWeight: 600, color: C.textMuted,
-        textTransform: 'uppercase', letterSpacing: '0.8px',
-        background: C.cream, padding: '3px 10px',
+        fontSize: 11, fontWeight: 600, color: C.textMuted, textTransform: 'uppercase',
+        letterSpacing: '0.8px', background: C.cream, padding: '3px 10px',
         borderRadius: 20, border: `1px solid ${C.gray200}`,
-      }}>
-        {label}
-      </span>
+      }}>{label}</span>
       <div style={{ flex: 1, height: 1, background: C.gray200 }} />
     </div>
   );
 }
 
-export default function ChatWindow({
-  displayMessages,
-  isLoading,
-  onSend,
-  onClear,
-  patient,
-  onClose,
-  compact,
-  // Sprint 13 props
-  welcomeSummary,
-  initialPrompt,
-}) {
-  const [input, setInput]                   = useState('');
-  const [clearPending, setClearPending]     = useState(false);
-  const bottomRef                           = useRef(null);
-  const textareaRef                         = useRef(null);
-  const clearTimeoutRef                     = useRef(null);
-  const isEmpty                             = displayMessages.length === 0;
-  const navigate                            = useNavigate();
+// ─── Sparkle SVG (header avatar + banner) ────────────────────────────────────
+function SparkleIcon({ size = 20, color = '#fff' }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill={color}>
+      <path d="M12 2l2.4 7.2L22 12l-7.6 2.8L12 22l-2.4-7.2L2 12l7.6-2.8L12 2z" />
+    </svg>
+  );
+}
 
-  // ── Stable timestamps: only set once per message index (Issue 8b) ──────
+// ─── Quick action buttons (Figma: 3 equal buttons at bottom) ─────────────────
+const QUICK_ACTIONS = [
+  { label: '📅 Book appointment',  text: "I'd like to book an appointment with a doctor.", primary: true },
+  { label: '🧪 Order lab test',    text: 'I want to order a lab test.',                    primary: false },
+  { label: '📋 View care plan',    text: 'Can you show me my care plan?',                  primary: false },
+];
+
+function QuickActions({ onSelect, disabled }) {
+  return (
+    <div style={{ display: 'flex', gap: 8, padding: '8px 0 14px' }}>
+      {QUICK_ACTIONS.map(a => (
+        <button
+          type="button"
+          key={a.text}
+          onClick={() => onSelect(a.text)}
+          disabled={disabled}
+          aria-label={a.label}
+          style={{
+            flex: '1 1 0',
+            padding: '10px 8px',
+            borderRadius: 10,
+            border: a.primary ? 'none' : `1.5px solid ${T.tealLight}`,
+            background: disabled
+              ? C.gray100
+              : a.primary
+                ? T.teal
+                : T.tealBg,
+            color: disabled
+              ? C.gray400
+              : a.primary
+                ? '#fff'
+                : T.tealDark,
+            fontSize: 13,
+            fontWeight: 500,
+            cursor: disabled ? 'not-allowed' : 'pointer',
+            transition: 'all 0.15s',
+            fontFamily: 'inherit',
+            minHeight: 44,
+            whiteSpace: 'nowrap',
+          }}
+          onMouseEnter={e => {
+            if (!disabled) {
+              e.currentTarget.style.opacity = '0.85';
+              e.currentTarget.style.boxShadow = '0 2px 8px rgba(13,148,136,0.25)';
+            }
+          }}
+          onMouseLeave={e => {
+            if (!disabled) {
+              e.currentTarget.style.opacity = '1';
+              e.currentTarget.style.boxShadow = 'none';
+            }
+          }}
+        >
+          {a.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+// ─── Main ChatWindow ─────────────────────────────────────────────────────────
+export default function ChatWindow({
+  displayMessages, isLoading, onSend, onClear, patient, onClose, compact,
+  welcomeSummary, initialPrompt,
+}) {
+  const [input, setInput]               = useState('');
+  const [clearPending, setClearPending] = useState(false);
+  const bottomRef                       = useRef(null);
+  const textareaRef                     = useRef(null);
+  const clearTimeoutRef                 = useRef(null);
+  const isEmpty                         = displayMessages.length === 0;
+  const navigate                        = useNavigate();
+
+  // Stable timestamps
   const msgTimestampsRef = useRef(new Map());
   displayMessages.forEach((_, i) => {
-    if (!msgTimestampsRef.current.has(i)) {
-      msgTimestampsRef.current.set(i, new Date());
-    }
+    if (!msgTimestampsRef.current.has(i)) msgTimestampsRef.current.set(i, new Date());
   });
 
-  // ── Pre-compute date separators (Issue 8: no mutation during render) ───
+  // Pre-compute date separators
   const dateSeparators = useMemo(() => {
     const result = [];
     let lastLabel = null;
     displayMessages.forEach((_, i) => {
-      const ts    = msgTimestampsRef.current.get(i) ?? new Date();
+      const ts = msgTimestampsRef.current.get(i) ?? new Date();
       const label = formatDateLabel(ts);
-      if (label !== lastLabel) {
-        result.push({ index: i, label });
-        lastLabel = label;
-      }
+      if (label !== lastLabel) { result.push({ index: i, label }); lastLabel = label; }
     });
     return result;
   }, [displayMessages.length]);
 
-  // ── Pre-fill from sessionStorage (PatientTriageResultPage) ─────────────
   useEffect(() => {
     if (initialPrompt) {
       setInput(initialPrompt);
@@ -134,17 +181,12 @@ export default function ChatWindow({
     }
   }, [initialPrompt]);
 
-  // ── Auto-scroll on new messages ────────────────────────────────────────
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [displayMessages]);
 
-  // ── SPA navigation for widget taps (Issue 2 fix) ──────────────────────
-  const handleNavigate = useCallback((path) => {
-    navigate(path);
-  }, [navigate]);
+  const handleNavigate = useCallback((path) => { navigate(path); }, [navigate]);
 
-  // ── Send message ──────────────────────────────────────────────────────
   function handleSend() {
     const trimmed = input.trim();
     if (!trimmed || isLoading) return;
@@ -154,37 +196,24 @@ export default function ChatWindow({
   }
 
   function handleKeyDown(e) {
-    if (e.key === 'Enter' && !e.shiftKey) {
-      e.preventDefault();
-      handleSend();
-    }
+    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleSend(); }
   }
 
-  // ── 2-step clear confirmation (Issue 7 fix — no window.confirm) ───────
   function handleClearClick() {
     if (clearPending) {
-      // Second tap — actually clear
       setClearPending(false);
       if (clearTimeoutRef.current) clearTimeout(clearTimeoutRef.current);
       onClear();
     } else {
-      // First tap — arm confirmation
       setClearPending(true);
       clearTimeoutRef.current = setTimeout(() => setClearPending(false), 3000);
     }
   }
 
-  // Cleanup timeout on unmount
-  useEffect(() => {
-    return () => {
-      if (clearTimeoutRef.current) clearTimeout(clearTimeoutRef.current);
-    };
-  }, []);
+  useEffect(() => () => { if (clearTimeoutRef.current) clearTimeout(clearTimeoutRef.current); }, []);
 
-  // ── Check if a date separator belongs before message index ─────────────
   function getDateLabel(idx) {
-    const entry = dateSeparators.find(s => s.index === idx);
-    return entry ? entry.label : null;
+    return dateSeparators.find(s => s.index === idx)?.label || null;
   }
 
   return (
@@ -192,111 +221,68 @@ export default function ChatWindow({
       display: 'flex', flexDirection: 'column', height: '100%',
       background: C.white,
       fontFamily: "'DM Sans', 'Segoe UI', system-ui, sans-serif",
-      borderRadius: compact ? 16 : 0,
-      overflow: 'hidden',
+      borderRadius: compact ? 16 : 0, overflow: 'hidden',
     }}>
 
-      {/* ── Header ── */}
+      {/* ── Header (Figma: dark with teal sparkle avatar) ── */}
       <div style={{
         display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-        padding: compact ? '12px 16px' : '14px 20px',
-        background: C.navy,
-        flexShrink: 0,
+        padding: compact ? '12px 16px' : '12px 20px',
+        background: C.navy, flexShrink: 0,
       }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+          {/* Teal sparkle avatar (Figma) */}
           <div style={{
-            width: compact ? 34 : 40, height: compact ? 34 : 40,
-            borderRadius: '50%',
-            background: 'rgba(184,132,58,0.2)',
-            border: `2px solid ${C.gold}`,
-            display: 'flex', alignItems: 'center', justifyContent: 'center',
-            fontSize: compact ? 16 : 20, flexShrink: 0,
+            width: compact ? 34 : 38, height: compact ? 34 : 38,
+            borderRadius: '50%', background: T.teal,
+            display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0,
           }}>
-            🩺
+            <SparkleIcon size={compact ? 16 : 18} color="#fff" />
           </div>
           <div>
-            <div style={{
-              fontWeight: 700, fontSize: compact ? 13 : 15,
-              color: C.white, letterSpacing: '0.1px',
-            }}>
+            <div style={{ fontWeight: 700, fontSize: compact ? 13 : 15, color: C.white }}>
               Previu Assistant
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
-              <div style={{
-                width: 7, height: 7, borderRadius: '50%',
-                background: '#4ade80',
-                boxShadow: '0 0 0 2px rgba(74,222,128,0.3)',
-              }} />
+              <div style={{ width: 7, height: 7, borderRadius: '50%', background: '#4ade80', boxShadow: '0 0 0 2px rgba(74,222,128,0.3)' }} />
               <span style={{ fontSize: 11, color: 'rgba(255,255,255,0.7)' }}>
-                {patient ? `Hi ${patient.firstName}` : 'Online'}
+                {patient ? `Online · Hi ${patient.firstName}` : 'Online'}
               </span>
             </div>
           </div>
         </div>
 
-        <div style={{ display: 'flex', gap: 4 }}>
-          {/* Issue 7: 2-step clear — text changes on first tap */}
+        <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
           <button
             type="button"
             onClick={handleClearClick}
-            title={clearPending ? 'Tap again to confirm' : 'Clear chat'}
             aria-label={clearPending ? 'Confirm clear chat' : 'Clear chat'}
             style={{
-              background: clearPending
-                ? 'rgba(192,57,43,0.25)'
-                : 'rgba(255,255,255,0.1)',
-              border: `1px solid ${clearPending
-                ? 'rgba(192,57,43,0.5)'
-                : 'rgba(255,255,255,0.15)'}`,
-              color: clearPending
-                ? '#fca5a5'
-                : 'rgba(255,255,255,0.8)',
-              cursor: 'pointer', fontSize: 11, fontWeight: 500,
-              padding: '4px 10px', borderRadius: 6,
-              fontFamily: 'inherit',
-              transition: 'all 0.15s',
-              minHeight: 28,
+              background: clearPending ? 'rgba(192,57,43,0.25)' : 'transparent',
+              border: 'none',
+              color: clearPending ? '#fca5a5' : 'rgba(255,255,255,0.7)',
+              cursor: 'pointer', fontSize: 13, fontWeight: 500,
+              padding: '4px 10px', borderRadius: 6, fontFamily: 'inherit',
+              transition: 'all 0.15s', minHeight: 28,
             }}
           >
             {clearPending ? 'Confirm?' : 'Clear'}
           </button>
-          {onClose && (
-            <button
-              type="button"
-              onClick={onClose}
-              title="Close"
-              aria-label="Close chat"
-              style={{
-                background: 'rgba(255,255,255,0.1)',
-                border: '1px solid rgba(255,255,255,0.15)',
-                color: 'rgba(255,255,255,0.8)',
-                cursor: 'pointer', fontSize: 16,
-                padding: '4px 8px', borderRadius: 6, lineHeight: 1,
-                minHeight: 28,
-              }}
-            >
-              ✕
-            </button>
-          )}
+          {/* RD avatar shown in Figma — handled by PatientAppShell topbar, not here */}
         </div>
       </div>
 
-      {/* ── Message list ── */}
+      {/* ── Scrollable message area ── */}
       <div style={{
         flex: 1, overflowY: 'auto',
         padding: compact ? '12px 14px' : '16px 20px',
         display: 'flex', flexDirection: 'column',
         background: C.cream,
       }}>
-        {/* Issue 5: constrain chat column width on desktop */}
-        <div className="cw-message-column" style={{
-          width: '100%',
-          margin: '0 auto',
-        }}>
-
-          {/* Welcome bubble — always at top, never in apiMessages */}
+        <div className="cw-col" style={{ width: '100%', margin: '0 auto' }}>
+          {/* Welcome bubble */}
           {!compact && (
-            <div style={{ marginBottom: 20 }}>
+            <div style={{ marginBottom: 16 }}>
               <WelcomeBubble
                 patient={patient}
                 summaryData={welcomeSummary}
@@ -305,25 +291,25 @@ export default function ChatWindow({
             </div>
           )}
 
-          {/* Empty state (non-compact, no messages yet) */}
+          {/* Empty state hint */}
           {isEmpty && !compact && (
-            <div style={{ textAlign: 'center', maxWidth: 260, margin: '0 auto 8px' }}>
+            <div style={{ textAlign: 'center', maxWidth: 280, margin: '0 auto 8px' }}>
               <div style={{ fontSize: 13, color: C.textMuted, lineHeight: 1.6 }}>
                 Book appointments, order lab tests, or ask anything about your health.
               </div>
             </div>
           )}
 
-          {/* Empty state (compact widget) */}
+          {/* Compact empty state */}
           {isEmpty && compact && (
             <div style={{ margin: 'auto', textAlign: 'center', maxWidth: 260 }}>
               <div style={{
-                width: 64, height: 64, borderRadius: '50%',
-                background: C.goldLight, border: `2px solid ${C.goldBorder}`,
+                width: 56, height: 56, borderRadius: '50%', background: T.tealBg,
+                border: `2px solid ${T.tealLight}`,
                 display: 'flex', alignItems: 'center', justifyContent: 'center',
-                fontSize: 28, margin: '0 auto 14px',
+                margin: '0 auto 12px',
               }}>
-                🩺
+                <SparkleIcon size={24} color={T.teal} />
               </div>
               <div style={{ fontWeight: 700, color: C.navy, marginBottom: 6, fontSize: 15 }}>
                 How can I help you today?
@@ -336,37 +322,28 @@ export default function ChatWindow({
 
           {/* Messages */}
           {displayMessages.map((msg, i) => {
-            const ts        = msgTimestampsRef.current.get(i) ?? new Date();
+            const ts = msgTimestampsRef.current.get(i) ?? new Date();
             const dateLabel = getDateLabel(i);
-
             return (
               <React.Fragment key={i}>
                 {dateLabel && <DateSeparator label={dateLabel} />}
-                <MessageBubble
-                  message={msg}
-                  timestamp={formatTime(ts)}
-                  compact={compact}
-                />
+                <MessageBubble message={msg} timestamp={formatTime(ts)} compact={compact} />
               </React.Fragment>
             );
           })}
-          <div ref={bottomRef} />
 
+          {/* Quick actions — INSIDE scroll area (Figma layout, fixes offscreen input) */}
+          {isEmpty && (
+            <QuickActions onSelect={onSend} disabled={isLoading} />
+          )}
+
+          <div ref={bottomRef} />
         </div>
       </div>
 
-      {/* Quick replies — shown when empty */}
-      {isEmpty && (
-        <div style={{ padding: compact ? '0 14px' : '0 20px', background: C.cream }}>
-          <div className="cw-message-column" style={{ width: '100%', margin: '0 auto' }}>
-            <QuickReplyChip onSelect={onSend} disabled={isLoading} compact={compact} />
-          </div>
-        </div>
-      )}
-
-      {/* ── Input row ── */}
+      {/* ── Input bar ── */}
       <div style={{
-        padding: compact ? '10px 12px' : '14px 16px',
+        padding: compact ? '10px 12px' : '12px 16px',
         borderTop: `1px solid ${C.gray200}`,
         background: C.white,
         display: 'flex', gap: 8, alignItems: 'flex-end', flexShrink: 0,
@@ -382,24 +359,22 @@ export default function ChatWindow({
           aria-label="Type your health question"
           style={{
             flex: 1, resize: 'none',
-            border: `1.5px solid ${C.gray200}`,
-            borderRadius: 22,
+            border: `1.5px solid ${C.gray200}`, borderRadius: 22,
             padding: compact ? '9px 14px' : '11px 16px',
-            fontSize: compact ? 13 : 14,
-            fontFamily: 'inherit', outline: 'none',
+            fontSize: compact ? 13 : 14, fontFamily: 'inherit', outline: 'none',
             background: C.gray100, color: C.textPrimary,
             lineHeight: 1.5, maxHeight: 100, overflowY: 'auto',
             transition: 'border-color 0.2s, box-shadow 0.2s',
           }}
           onFocus={e => {
-            e.target.style.borderColor = C.gold;
-            e.target.style.boxShadow   = `0 0 0 3px ${C.goldLight}`;
-            e.target.style.background  = C.white;
+            e.target.style.borderColor = T.teal;
+            e.target.style.boxShadow = `0 0 0 3px ${T.tealBg}`;
+            e.target.style.background = C.white;
           }}
           onBlur={e => {
             e.target.style.borderColor = C.gray200;
-            e.target.style.boxShadow   = 'none';
-            e.target.style.background  = C.gray100;
+            e.target.style.boxShadow = 'none';
+            e.target.style.background = C.gray100;
           }}
         />
         <button
@@ -411,44 +386,45 @@ export default function ChatWindow({
             width: 44, height: 44, borderRadius: '50%', border: 'none',
             background: !input.trim() || isLoading
               ? C.gray200
-              : `linear-gradient(135deg, ${C.gold} 0%, ${C.goldHover} 100%)`,
-            color: !input.trim() || isLoading ? C.gray400 : C.white,
+              : T.teal,
+            color: !input.trim() || isLoading ? C.gray400 : '#fff',
             cursor: !input.trim() || isLoading ? 'not-allowed' : 'pointer',
             fontSize: 18, display: 'flex', alignItems: 'center',
-            justifyContent: 'center', flexShrink: 0,
-            transition: 'all 0.2s',
-            boxShadow: !input.trim() || isLoading
-              ? 'none' : '0 2px 8px rgba(184,132,58,0.4)',
+            justifyContent: 'center', flexShrink: 0, transition: 'all 0.2s',
+            boxShadow: !input.trim() || isLoading ? 'none' : '0 2px 8px rgba(13,148,136,0.35)',
           }}
         >
           {isLoading
-            ? <span style={{
-                width: 16, height: 16,
-                border: `2px solid ${C.gray400}`,
-                borderTopColor: 'transparent',
-                borderRadius: '50%', display: 'inline-block',
-                animation: 'spin 0.7s linear infinite',
-              }} />
+            ? <span style={{ width: 16, height: 16, border: `2px solid ${C.gray400}`, borderTopColor: 'transparent', borderRadius: '50%', display: 'inline-block', animation: 'spin 0.7s linear infinite' }} />
             : <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
-                <path d="M22 2L11 13M22 2L15 22L11 13M22 2L2 9L11 13"
-                  stroke="currentColor" strokeWidth="2"
-                  strokeLinecap="round" strokeLinejoin="round"/>
+                <path d="M22 2L11 13M22 2L15 22L11 13M22 2L2 9L11 13" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
               </svg>
           }
         </button>
       </div>
 
-      {/* Scoped styles */}
+      {/* ── Disclaimer (Figma: "Always verify with your care team.") ── */}
+      <div style={{
+        padding: '6px 16px 10px', background: C.white,
+        borderTop: `1px solid ${C.gray200}`, flexShrink: 0,
+      }}>
+        <p style={{
+          fontFamily: 'inherit', fontSize: 11, color: C.textMuted,
+          margin: 0, textAlign: 'center', lineHeight: 1.5,
+        }}>
+          Always verify with your care team.
+        </p>
+      </div>
+
+      {/* ── Styles ── */}
       <style>{`
         @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap');
         @keyframes cursor-blink { 0%,100%{opacity:1} 50%{opacity:0} }
         @keyframes dot-bounce   { 0%,80%,100%{transform:translateY(0)} 40%{transform:translateY(-4px)} }
         @keyframes spin         { to{transform:rotate(360deg)} }
         @keyframes slide-up     { from{opacity:0;transform:translateY(8px)} to{opacity:1;transform:translateY(0)} }
-        .cw-message-column { max-width: 680px; }
-        @media (max-width: 768px) {
-          .cw-message-column { max-width: 100% !important; }
-        }
+        .cw-col { max-width: 680px; }
+        @media (max-width: 768px) { .cw-col { max-width: 100% !important; } }
       `}</style>
     </div>
   );
