@@ -143,12 +143,16 @@ export default function RegisterPage() {
   const [loading, setLoading]   = useState(false);
   const [error, setError]       = useState('');
   const [success, setSuccess]   = useState(false);
+  const [phonePrefilled, setPhonePrefilled] = useState(false);
 
   // Pre-fill phone from query param (?phone=...)
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const phone  = params.get('phone');
-    if (phone) setForm(f => ({ ...f, phone }));
+    if (phone) {
+      setForm(f => ({ ...f, phone }));
+      setPhonePrefilled(true);
+    }
   }, []);
 
   function handleConsentComplete(data) {
@@ -272,7 +276,7 @@ export default function RegisterPage() {
 
             <Field label="Phone" required>
               <Input value={form.phone} onChange={set('phone')}
-                placeholder="919876543210" required readOnly={!!form.phone} />
+                placeholder="919876543210" required readOnly={phonePrefilled} />
             </Field>
 
             <Field label="Email" required>
