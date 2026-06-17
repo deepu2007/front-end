@@ -50,12 +50,13 @@ const inputBase = {
   width: '100%', boxSizing: 'border-box',
 };
 
-function Input({ value, onChange, type = 'text', placeholder, required, readOnly }) {
+function Input({ value, onChange, type = 'text', placeholder, required, readOnly, autoComplete }) {
   const [focused, setFocused] = useState(false);
   return (
     <input
       type={type} value={value} onChange={onChange}
       placeholder={placeholder} required={required} readOnly={readOnly}
+      autoComplete={autoComplete}
       style={{
         ...inputBase,
         borderColor:  focused ? 'var(--brand-accent)' : 'var(--border, #ddd8cf)',
@@ -166,12 +167,24 @@ export default function RegisterPage() {
   }
 
   function validatePhone(raw) {
-    // Strip spaces and common separators
     const stripped = raw.replace(/[\s\-().]/g, '');
-    // Accept: 10-digit Indian mobile (6–9 start), or +91/91 prefix
-    const match = stripped.match(/^(?:\+91|91)?([6-9]\d{9})$/);
-    if (!match) return null;
-    return '91' + match[1]; // normalise to 91XXXXXXXXXX for backend
+
+    // Reject clearly wrong inputs first with specific messages
+    if (!stripped) return { error: 'Phone number is required.' };
+    if (!/^\d+$/.test(stripped.replace(/^\+/, '')))
+      return { error: 'Phone number should contain digits only.' };
+
+    // Strip country code prefix if provided
+    let digits = stripped;
+    if (digits.startsWith('+91')) digits = digits.slice(3);
+    else if (digits.startsWith('91') && digits.length > 10) digits = digits.slice(2);
+
+    if (digits.length !== 10)
+      return { error: `Enter exactly 10 digits after the country code. You entered ${digits.length}.` };
+    if (!/^[6-9]/.test(digits))
+      return { error: `Indian mobile numbers must start with 6, 7, 8, or 9. "${digits[0]}" is not valid.` };
+
+    return { phone: '91' + digits }; // normalised to 91XXXXXXXXXX
   }
 
   async function handleSubmit(e) {
@@ -182,11 +195,12 @@ export default function RegisterPage() {
     }
 
     // Client-side phone validation — catches invalid numbers before hitting the API
-    const normalisedPhone = validatePhone(form.phone);
-    if (!normalisedPhone) {
-      setFieldErrors({ phone: 'Enter a valid 10-digit Indian mobile number (e.g. 9876543210 or +919876543210)' });
+    const phoneResult = validatePhone(form.phone);
+    if (phoneResult.error) {
+      setFieldErrors({ phone: phoneResult.error });
       return;
     }
+    const normalisedPhone = phoneResult.phone;
 
     setFieldErrors({});
     setLoading(true);
@@ -295,8 +309,13 @@ export default function RegisterPage() {
             </div>
 
             <Field label="Phone" required>
-              <Input value={form.phone} onChange={e => { set('phone')(e); setFieldErrors(f => ({ ...f, phone: '' })); }}
-                placeholder="9876543210 or +919876543210" required readOnly={phonePrefilled} />
+              <Input value={form.phone}
+                onChange={e => { set('phone')(e); setFieldErrors(f => ({ ...f, phone: '' })); }}
+                type="tel"
+                placeholder="9876543210"
+                autoComplete="off"
+                required
+                readOnly={phonePrefilled} />
               {fieldErrors.phone && (
                 <span style={{ fontSize: 12, color: 'var(--red)', fontFamily: 'var(--font-body)', marginTop: 2 }}>
                   {fieldErrors.phone}
@@ -304,7 +323,7 @@ export default function RegisterPage() {
               )}
               {!fieldErrors.phone && !phonePrefilled && (
                 <span style={{ fontSize: 11, color: 'var(--text-muted)', fontFamily: 'var(--font-body)', marginTop: 2 }}>
-                  10-digit Indian mobile number. We'll send your login details here.
+                  10-digit number. No need to add +91 — we handle that for you.
                 </span>
               )}
             </Field>
