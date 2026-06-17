@@ -124,7 +124,7 @@ export default function ChatWindow({
       }
     });
     return result;
-  }, [displayMessages.length]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [displayMessages.length]);
 
   // ── Pre-fill from sessionStorage (PatientTriageResultPage) ─────────────
   useEffect(() => {
