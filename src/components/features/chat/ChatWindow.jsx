@@ -1,27 +1,35 @@
 // src/components/features/chat/ChatWindow.jsx
-// UPDATED Sprint 13:
-//   - Accepts `welcomeSummary` prop → renders WelcomeBubble before the message list
-//   - Accepts `initialPrompt` prop → pre-fills textarea on mount (from sessionStorage)
-//   - Adds type="button" to Clear and Send buttons (was missing — FIGMA_TO_CODE_CHECKLIST §6)
 //
-// All other logic unchanged: SSE streaming, tool status cards, date separators,
-// quick reply chips, cream canvas background, navy/gold color scheme.
+// Sprint 13 v3 — Patch fixes from thorough review.
 //
-// React expert review:
-//   ✅ useEffect with [initialPrompt] dep — only fires once on mount if prompt is set
-//   ✅ type="button" on Clear and Send buttons
-//   ✅ welcomeSummary null = loading skeleton shown by WelcomeBubble itself
-//   ✅ WelcomeBubble rendered outside the messages .map() — never enters apiMessages history
-//   ✅ onNavigate passed as window.location.href assignment — no react-router dep needed here
+// v2 → v3 fixes:
+//   Issue 2: window.location.href → useNavigate() from react-router-dom
+//     (was destroying React state + chat history on widget tap)
+//   Issue 5: Message area now max-width 680px centered on desktop,
+//     mobile fills 100% viewport.
+//   Issue 7: "Clear" uses inline 2-step confirmation instead of
+//     window.confirm() (banned by FIGMA_TO_CODE_CHECKLIST §5 — use ToastContext).
+//     Step 1: tap "Clear" → button changes to "Confirm clear?"
+//     Step 2: tap again → clears. Auto-resets after 3s if not confirmed.
+//   Issue 8 (bonus): lastDateLabel moved to pre-render useMemo.
+//   Issue 8b (bonus): msgTimestamps stable via useRef, only set on new msgs.
+//
+// React expert review (FIGMA_TO_CODE_CHECKLIST §6):
+//   ✅ useEffect deps correct
+//   ✅ type="button" on all buttons
+//   ✅ No window.confirm(), no window.alert()
+//   ✅ useNavigate() for SPA navigation
+//   ✅ Stable msgTimestamps via useRef
+//   ✅ lastDateLabel computed in useMemo, not mutated during render
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState, useMemo, useCallback } from 'react';
+import { useNavigate } from 'react-router-dom';
 import MessageBubble from './MessageBubble';
 import QuickReplyChip from './QuickReplyChip';
 import WelcomeBubble from './WelcomeBubble';
 
-// Previu design tokens — hardcoded const C intentionally preserved to match
-// existing pattern in this file. Full var(--token) migration is a Sprint 13
-// design system cleanup task (noted in previu_mvp_sprint_plan_v6.html).
+// Previu design tokens — hardcoded const C preserved to match existing pattern.
+// Full var(--token) migration is a separate design-system cleanup task.
 const C = {
   navy:          '#0d1e35',
   navyDeep:      '#071428',
@@ -83,33 +91,60 @@ export default function ChatWindow({
   patient,
   onClose,
   compact,
-  // ── Sprint 13 additions ──
-  welcomeSummary,   // {object|null} null=loading; passed from ChatPage
-  initialPrompt,    // {string} pre-fill from sessionStorage; passed from ChatPage
+  // Sprint 13 props
+  welcomeSummary,
+  initialPrompt,
 }) {
-  const [input, setInput]   = useState('');
-  const bottomRef           = useRef(null);
-  const textareaRef         = useRef(null);
-  const isEmpty             = displayMessages.length === 0;
-  const [msgTimestamps]     = useState(() => new Map());
+  const [input, setInput]                   = useState('');
+  const [clearPending, setClearPending]     = useState(false);
+  const bottomRef                           = useRef(null);
+  const textareaRef                         = useRef(null);
+  const clearTimeoutRef                     = useRef(null);
+  const isEmpty                             = displayMessages.length === 0;
+  const navigate                            = useNavigate();
 
+  // ── Stable timestamps: only set once per message index (Issue 8b) ──────
+  const msgTimestampsRef = useRef(new Map());
   displayMessages.forEach((_, i) => {
-    if (!msgTimestamps.has(i)) msgTimestamps.set(i, new Date());
+    if (!msgTimestampsRef.current.has(i)) {
+      msgTimestampsRef.current.set(i, new Date());
+    }
   });
 
-  // Pre-fill textarea from sessionStorage prompt (set by PatientTriageResultPage)
+  // ── Pre-compute date separators (Issue 8: no mutation during render) ───
+  const dateSeparators = useMemo(() => {
+    const result = [];
+    let lastLabel = null;
+    displayMessages.forEach((_, i) => {
+      const ts    = msgTimestampsRef.current.get(i) ?? new Date();
+      const label = formatDateLabel(ts);
+      if (label !== lastLabel) {
+        result.push({ index: i, label });
+        lastLabel = label;
+      }
+    });
+    return result;
+  }, [displayMessages.length]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // ── Pre-fill from sessionStorage (PatientTriageResultPage) ─────────────
   useEffect(() => {
     if (initialPrompt) {
       setInput(initialPrompt);
-      // Focus so the patient sees the pre-filled text immediately
       setTimeout(() => textareaRef.current?.focus(), 100);
     }
   }, [initialPrompt]);
 
+  // ── Auto-scroll on new messages ────────────────────────────────────────
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [displayMessages]);
 
+  // ── SPA navigation for widget taps (Issue 2 fix) ──────────────────────
+  const handleNavigate = useCallback((path) => {
+    navigate(path);
+  }, [navigate]);
+
+  // ── Send message ──────────────────────────────────────────────────────
   function handleSend() {
     const trimmed = input.trim();
     if (!trimmed || isLoading) return;
@@ -125,12 +160,32 @@ export default function ChatWindow({
     }
   }
 
-  // Navigation for WelcomeBubble widget taps
-  function handleNavigate(path) {
-    window.location.href = path;
+  // ── 2-step clear confirmation (Issue 7 fix — no window.confirm) ───────
+  function handleClearClick() {
+    if (clearPending) {
+      // Second tap — actually clear
+      setClearPending(false);
+      if (clearTimeoutRef.current) clearTimeout(clearTimeoutRef.current);
+      onClear();
+    } else {
+      // First tap — arm confirmation
+      setClearPending(true);
+      clearTimeoutRef.current = setTimeout(() => setClearPending(false), 3000);
+    }
   }
 
-  let lastDateLabel = null;
+  // Cleanup timeout on unmount
+  useEffect(() => {
+    return () => {
+      if (clearTimeoutRef.current) clearTimeout(clearTimeoutRef.current);
+    };
+  }, []);
+
+  // ── Check if a date separator belongs before message index ─────────────
+  function getDateLabel(idx) {
+    const entry = dateSeparators.find(s => s.index === idx);
+    return entry ? entry.label : null;
+  }
 
   return (
     <div style={{
@@ -141,7 +196,7 @@ export default function ChatWindow({
       overflow: 'hidden',
     }}>
 
-      {/* ── Header — navy matching sidebar/topbar — unchanged ── */}
+      {/* ── Header ── */}
       <div style={{
         display: 'flex', alignItems: 'center', justifyContent: 'space-between',
         padding: compact ? '12px 16px' : '14px 20px',
@@ -180,34 +235,44 @@ export default function ChatWindow({
         </div>
 
         <div style={{ display: 'flex', gap: 4 }}>
-          {/* type="button" added — was missing in original */}
+          {/* Issue 7: 2-step clear — text changes on first tap */}
           <button
             type="button"
-            onClick={onClear}
-            title="Clear chat"
+            onClick={handleClearClick}
+            title={clearPending ? 'Tap again to confirm' : 'Clear chat'}
+            aria-label={clearPending ? 'Confirm clear chat' : 'Clear chat'}
             style={{
-              background: 'rgba(255,255,255,0.1)',
-              border: '1px solid rgba(255,255,255,0.15)',
-              color: 'rgba(255,255,255,0.8)',
+              background: clearPending
+                ? 'rgba(192,57,43,0.25)'
+                : 'rgba(255,255,255,0.1)',
+              border: `1px solid ${clearPending
+                ? 'rgba(192,57,43,0.5)'
+                : 'rgba(255,255,255,0.15)'}`,
+              color: clearPending
+                ? '#fca5a5'
+                : 'rgba(255,255,255,0.8)',
               cursor: 'pointer', fontSize: 11, fontWeight: 500,
               padding: '4px 10px', borderRadius: 6,
               fontFamily: 'inherit',
+              transition: 'all 0.15s',
+              minHeight: 28,
             }}
           >
-            Clear
+            {clearPending ? 'Confirm?' : 'Clear'}
           </button>
           {onClose && (
-            /* type="button" added — was missing in original */
             <button
               type="button"
               onClick={onClose}
               title="Close"
+              aria-label="Close chat"
               style={{
                 background: 'rgba(255,255,255,0.1)',
                 border: '1px solid rgba(255,255,255,0.15)',
                 color: 'rgba(255,255,255,0.8)',
                 cursor: 'pointer', fontSize: 16,
                 padding: '4px 8px', borderRadius: 6, lineHeight: 1,
+                minHeight: 28,
               }}
             >
               ✕
@@ -223,79 +288,79 @@ export default function ChatWindow({
         display: 'flex', flexDirection: 'column',
         background: C.cream,
       }}>
+        {/* Issue 5: constrain chat column width on desktop */}
+        <div className="cw-message-column" style={{
+          width: '100%',
+          margin: '0 auto',
+        }}>
 
-        {/* ── Welcome bubble — Sprint 13 addition ─────────────────────────
-            Rendered at the top of every conversation, before any user messages.
-            welcomeSummary=null shows loading skeleton inside WelcomeBubble.
-            Never inserted into displayMessages / apiMessages — stays UI-only.
-            Only shown in full-page chat (not compact widget mode).
-            ──────────────────────────────────────────────────────────────── */}
-        {!compact && (
-          <div style={{ marginBottom: 20 }}>
-            <WelcomeBubble
-              patient={patient}
-              summaryData={welcomeSummary}
-              onNavigate={handleNavigate}
-            />
-          </div>
-        )}
-
-        {/* ── Empty state (no messages yet, non-compact) ── */}
-        {isEmpty && !compact && (
-          <div style={{ textAlign: 'center', maxWidth: 260, margin: '0 auto 8px' }}>
-            <div style={{
-              fontSize: 13, color: C.textMuted, lineHeight: 1.6,
-            }}>
-              Book appointments, order lab tests, or ask anything about your health.
-            </div>
-          </div>
-        )}
-
-        {/* ── Empty state (compact widget) ── */}
-        {isEmpty && compact && (
-          <div style={{ margin: 'auto', textAlign: 'center', maxWidth: 260 }}>
-            <div style={{
-              width: 64, height: 64, borderRadius: '50%',
-              background: C.goldLight,
-              border: `2px solid ${C.goldBorder}`,
-              display: 'flex', alignItems: 'center', justifyContent: 'center',
-              fontSize: 28, margin: '0 auto 14px',
-            }}>
-              🩺
-            </div>
-            <div style={{ fontWeight: 700, color: C.navy, marginBottom: 6, fontSize: 15 }}>
-              How can I help you today?
-            </div>
-            <div style={{ fontSize: 13, color: C.textMuted, lineHeight: 1.6 }}>
-              Book appointments, order lab tests, or update your details.
-            </div>
-          </div>
-        )}
-
-        {displayMessages.map((msg, i) => {
-          const ts        = msgTimestamps.get(i) ?? new Date();
-          const dateLabel = formatDateLabel(ts);
-          const showDate  = dateLabel !== lastDateLabel;
-          if (showDate) lastDateLabel = dateLabel;
-
-          return (
-            <React.Fragment key={i}>
-              {showDate && <DateSeparator label={dateLabel} />}
-              <MessageBubble
-                message={msg}
-                timestamp={formatTime(ts)}
-                compact={compact}
+          {/* Welcome bubble — always at top, never in apiMessages */}
+          {!compact && (
+            <div style={{ marginBottom: 20 }}>
+              <WelcomeBubble
+                patient={patient}
+                summaryData={welcomeSummary}
+                onNavigate={handleNavigate}
               />
-            </React.Fragment>
-          );
-        })}
-        <div ref={bottomRef} />
+            </div>
+          )}
+
+          {/* Empty state (non-compact, no messages yet) */}
+          {isEmpty && !compact && (
+            <div style={{ textAlign: 'center', maxWidth: 260, margin: '0 auto 8px' }}>
+              <div style={{ fontSize: 13, color: C.textMuted, lineHeight: 1.6 }}>
+                Book appointments, order lab tests, or ask anything about your health.
+              </div>
+            </div>
+          )}
+
+          {/* Empty state (compact widget) */}
+          {isEmpty && compact && (
+            <div style={{ margin: 'auto', textAlign: 'center', maxWidth: 260 }}>
+              <div style={{
+                width: 64, height: 64, borderRadius: '50%',
+                background: C.goldLight, border: `2px solid ${C.goldBorder}`,
+                display: 'flex', alignItems: 'center', justifyContent: 'center',
+                fontSize: 28, margin: '0 auto 14px',
+              }}>
+                🩺
+              </div>
+              <div style={{ fontWeight: 700, color: C.navy, marginBottom: 6, fontSize: 15 }}>
+                How can I help you today?
+              </div>
+              <div style={{ fontSize: 13, color: C.textMuted, lineHeight: 1.6 }}>
+                Book appointments, order lab tests, or update your details.
+              </div>
+            </div>
+          )}
+
+          {/* Messages */}
+          {displayMessages.map((msg, i) => {
+            const ts        = msgTimestampsRef.current.get(i) ?? new Date();
+            const dateLabel = getDateLabel(i);
+
+            return (
+              <React.Fragment key={i}>
+                {dateLabel && <DateSeparator label={dateLabel} />}
+                <MessageBubble
+                  message={msg}
+                  timestamp={formatTime(ts)}
+                  compact={compact}
+                />
+              </React.Fragment>
+            );
+          })}
+          <div ref={bottomRef} />
+
+        </div>
       </div>
 
-      {/* ── Quick replies — shown when empty ── */}
+      {/* Quick replies — shown when empty */}
       {isEmpty && (
         <div style={{ padding: compact ? '0 14px' : '0 20px', background: C.cream }}>
-          <QuickReplyChip onSelect={onSend} disabled={isLoading} compact={compact} />
+          <div className="cw-message-column" style={{ width: '100%', margin: '0 auto' }}>
+            <QuickReplyChip onSelect={onSend} disabled={isLoading} compact={compact} />
+          </div>
         </div>
       )}
 
@@ -314,6 +379,7 @@ export default function ChatWindow({
           rows={1}
           disabled={isLoading}
           placeholder="Type a message…"
+          aria-label="Type your health question"
           style={{
             flex: 1, resize: 'none',
             border: `1.5px solid ${C.gray200}`,
@@ -336,14 +402,13 @@ export default function ChatWindow({
             e.target.style.background  = C.gray100;
           }}
         />
-        {/* type="button" added — was missing in original */}
         <button
           type="button"
           onClick={handleSend}
           disabled={!input.trim() || isLoading}
-          aria-label="Send"
+          aria-label={isLoading ? 'Sending message' : 'Send message'}
           style={{
-            width: 40, height: 40, borderRadius: '50%', border: 'none',
+            width: 44, height: 44, borderRadius: '50%', border: 'none',
             background: !input.trim() || isLoading
               ? C.gray200
               : `linear-gradient(135deg, ${C.gold} 0%, ${C.goldHover} 100%)`,
@@ -373,12 +438,17 @@ export default function ChatWindow({
         </button>
       </div>
 
+      {/* Scoped styles */}
       <style>{`
         @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap');
         @keyframes cursor-blink { 0%,100%{opacity:1} 50%{opacity:0} }
         @keyframes dot-bounce   { 0%,80%,100%{transform:translateY(0)} 40%{transform:translateY(-4px)} }
         @keyframes spin         { to{transform:rotate(360deg)} }
         @keyframes slide-up     { from{opacity:0;transform:translateY(8px)} to{opacity:1;transform:translateY(0)} }
+        .cw-message-column { max-width: 680px; }
+        @media (max-width: 768px) {
+          .cw-message-column { max-width: 100% !important; }
+        }
       `}</style>
     </div>
   );
