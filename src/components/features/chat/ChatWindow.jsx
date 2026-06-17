@@ -8,7 +8,7 @@
 //   - Header: teal sparkle avatar (was gold stethoscope emoji)
 //   - Quick actions: 3 buttons — "Book appointment" (filled), "Order lab test",
 //     "View care plan" (replaces 4-button set)
-//   - Quick actions moved INSIDE scroll area (fixes input bar pushed offscreen)
+//   - Quick actions PINNED between scroll area and input bar (always visible)
 //   - Disclaimer: "Always verify with your care team." pinned at bottom
 //   - Send button: teal accent (was gold)
 //   - 2-step clear confirmation preserved
@@ -334,14 +334,24 @@ export default function ChatWindow({
             );
           })}
 
-          {/* Quick actions — INSIDE scroll area (Figma layout, fixes offscreen input) */}
-          {isEmpty && (
-            <QuickActions onSelect={onSend} disabled={isLoading} />
-          )}
+          {/* Quick actions removed from here — now pinned below scroll area */}
 
           <div ref={bottomRef} />
         </div>
       </div>
+
+      {/* ── Quick actions — PINNED between scroll area and input bar ── */}
+      {isEmpty && (
+        <div style={{
+          padding: compact ? '0 14px' : '0 20px',
+          background: C.cream, flexShrink: 0,
+          borderTop: `1px solid ${C.gray200}`,
+        }}>
+          <div className="cw-col" style={{ width: '100%', margin: '0 auto' }}>
+            <QuickActions onSelect={onSend} disabled={isLoading} />
+          </div>
+        </div>
+      )}
 
       {/* ── Input bar ── */}
       <div style={{
