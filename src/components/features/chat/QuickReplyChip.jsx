@@ -1,5 +1,9 @@
 // src/components/features/chat/QuickReplyChip.jsx
-// UPDATED: gold accent colors matching Previu brand
+//
+// Sprint 13 v3 fix:
+//   Issue 4: Added type="button" on all <button> elements
+//     (was missing — form-submit bug if ever placed inside a <form>).
+//   Mobile: min-height 44px touch target, horizontal scroll on narrow screens.
 
 import React from 'react';
 
@@ -19,34 +23,37 @@ export default function QuickReplyChip({ onSelect, disabled, compact }) {
     }}>
       {SUGGESTIONS.map(s => (
         <button
+          type="button"
           key={s.text}
           onClick={() => onSelect(s.text)}
           disabled={disabled}
+          aria-label={s.label}
           style={{
             padding: compact ? '7px 12px' : '8px 14px',
             borderRadius: 20,
-            border: '1.5px solid #e8d0aa',           // gold border
-            background: disabled ? '#f5f3ef' : '#f5ede0',  // gold light bg
-            color: disabled ? '#9c9488' : '#7a5520',       // gold text
+            border: '1.5px solid #e8d0aa',
+            background: disabled ? '#f5f3ef' : '#f5ede0',
+            color: disabled ? '#9c9488' : '#7a5520',
             fontSize: compact ? 12 : 13,
             fontWeight: 500,
             cursor: disabled ? 'not-allowed' : 'pointer',
             transition: 'all 0.15s ease',
             whiteSpace: 'nowrap',
             fontFamily: 'inherit',
+            minHeight: 44,
           }}
           onMouseEnter={e => {
             if (!disabled) {
-              e.currentTarget.style.background   = '#eddbb8';
-              e.currentTarget.style.borderColor  = '#b8843a';
-              e.currentTarget.style.color        = '#5a3d10';
+              e.currentTarget.style.background  = '#eddbb8';
+              e.currentTarget.style.borderColor = '#b8843a';
+              e.currentTarget.style.color       = '#5a3d10';
             }
           }}
           onMouseLeave={e => {
             if (!disabled) {
-              e.currentTarget.style.background   = '#f5ede0';
-              e.currentTarget.style.borderColor  = '#e8d0aa';
-              e.currentTarget.style.color        = '#7a5520';
+              e.currentTarget.style.background  = '#f5ede0';
+              e.currentTarget.style.borderColor = '#e8d0aa';
+              e.currentTarget.style.color       = '#7a5520';
             }
           }}
         >
