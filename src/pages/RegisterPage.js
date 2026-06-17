@@ -142,6 +142,7 @@ export default function RegisterPage() {
   const [form, setForm]         = useState(EMPTY_FORM);
   const [loading, setLoading]   = useState(false);
   const [error, setError]       = useState('');
+  const [fieldErrors, setFieldErrors] = useState({});
   const [success, setSuccess]   = useState(false);
   const [phonePrefilled, setPhonePrefilled] = useState(false);
 
@@ -164,12 +165,30 @@ export default function RegisterPage() {
     return e => setForm(f => ({ ...f, [field]: e.target.value }));
   }
 
+  function validatePhone(raw) {
+    // Strip spaces and common separators
+    const stripped = raw.replace(/[\s\-().]/g, '');
+    // Accept: 10-digit Indian mobile (6–9 start), or +91/91 prefix
+    const match = stripped.match(/^(?:\+91|91)?([6-9]\d{9})$/);
+    if (!match) return null;
+    return '91' + match[1]; // normalise to 91XXXXXXXXXX for backend
+  }
+
   async function handleSubmit(e) {
     e.preventDefault();
     if (!consentData?.consentGiven) {
       setError('Consent must be completed before registration.');
       return;
     }
+
+    // Client-side phone validation — catches invalid numbers before hitting the API
+    const normalisedPhone = validatePhone(form.phone);
+    if (!normalisedPhone) {
+      setFieldErrors({ phone: 'Enter a valid 10-digit Indian mobile number (e.g. 9876543210 or +919876543210)' });
+      return;
+    }
+
+    setFieldErrors({});
     setLoading(true);
     setError('');
     try {
@@ -179,6 +198,7 @@ export default function RegisterPage() {
         body: JSON.stringify({
           patient: {
             ...form,
+            phone: normalisedPhone, // always send normalised form
             selfRegistered: true,
           },
           consentGiven: consentData.consentGiven,
@@ -275,8 +295,18 @@ export default function RegisterPage() {
             </div>
 
             <Field label="Phone" required>
-              <Input value={form.phone} onChange={set('phone')}
-                placeholder="919876543210" required readOnly={phonePrefilled} />
+              <Input value={form.phone} onChange={e => { set('phone')(e); setFieldErrors(f => ({ ...f, phone: '' })); }}
+                placeholder="9876543210 or +919876543210" required readOnly={phonePrefilled} />
+              {fieldErrors.phone && (
+                <span style={{ fontSize: 12, color: 'var(--red)', fontFamily: 'var(--font-body)', marginTop: 2 }}>
+                  {fieldErrors.phone}
+                </span>
+              )}
+              {!fieldErrors.phone && !phonePrefilled && (
+                <span style={{ fontSize: 11, color: 'var(--text-muted)', fontFamily: 'var(--font-body)', marginTop: 2 }}>
+                  10-digit Indian mobile number. We'll send your login details here.
+                </span>
+              )}
             </Field>
 
             <Field label="Email" required>
