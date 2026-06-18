@@ -62,15 +62,8 @@ const PATIENT_STAGE_LABELS = {
 export default function PatientUploadPage() {
   const { patient }    = usePatient();
   const navigate       = useNavigate();
-  const statusRef      = useRef(null);
-
-  // Scroll status banner into view when triage starts or fails
-  useEffect(() => {
-    if ((isTriaging || stage === 'DONE' || stage === 'FAILED') && statusRef.current) {
-      statusRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }
-  }, [isTriaging, stage]);
   const fileInputRef   = useRef(null);
+  const statusRef      = useRef(null);
 
   const [file,       setFile]       = useState(null);
   const [recordType, setRecordType] = useState('BLOOD_TEST');
@@ -80,6 +73,7 @@ export default function PatientUploadPage() {
   const [uploading,  setUploading]  = useState(false);
   const [error,      setError]      = useState('');
 
+  // useAutoTriage declared before useEffect that references its state values
   const {
     stage,
     triageError,
@@ -87,6 +81,13 @@ export default function PatientUploadPage() {
     runAutoTriage,
     reset: resetTriage,
   } = useAutoTriage();
+
+  // Scroll status banner into view when triage starts or fails
+  useEffect(() => {
+    if ((isTriaging || stage === 'DONE' || stage === 'FAILED') && statusRef.current) {
+      statusRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  }, [isTriaging, stage]);
 
   const isBloodTestPdf = recordType === 'BLOOD_TEST' && file?.type === 'application/pdf';
   const showTriageProgress = isTriaging || stage === 'DONE' || stage === 'FAILED';
