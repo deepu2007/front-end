@@ -16,15 +16,19 @@
 // Data sources:
 //   GET /api/previu-age/{patientId}/history       — Previu Age scores (oldest first)
 //   GET /api/patients/{patientId}/triage-history  — draw-level triage results (patient JWT)
+//
+// Sprint 13 changes:
+//   - RiskTimeline rows now link to /patient/results/:triageId (Sprint 13 item #2)
+//   - useNavigate added for programmatic navigation
+//   - "View full report →" CTA on each risk row
 
 import React, { useEffect, useState, useCallback } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { PatientAppShell } from '../components/PatientLayout';
 import { usePatient } from '../context/PatientContext';
 
 const API_BASE = process.env.REACT_APP_API_URL
   || 'https://previuagenticplatform-production.up.railway.app/api';
-
-// ── Design tokens (inline — PatientLayout doesn't load DoctorPortal.css) ───
 
 const token = () =>
   localStorage.getItem('previu_token') || localStorage.getItem('token');
@@ -135,10 +139,9 @@ function PreviuAgeTrajectory({ history }) {
     </div>
   );
 
-  const ages    = history.map(h => parseFloat(h.previuAgeYears)).filter(Boolean);
-  const deltas  = history.map(h => parseFloat(h.ageDeltaYears)).filter(v => !isNaN(v));
-  const latest  = history[history.length - 1];
-  const first   = history[0];
+  const ages   = history.map(h => parseFloat(h.previuAgeYears)).filter(Boolean);
+  const latest = history[history.length - 1];
+  const first  = history[0];
   const overallDelta = latest && first
     ? (parseFloat(latest.previuAgeYears) - parseFloat(first.previuAgeYears)).toFixed(1)
     : null;
@@ -215,7 +218,7 @@ function PreviuAgeTrajectory({ history }) {
               Trend
             </div>
             <Sparkline points={ages}
-              color={parseFloat(overallDelta) <= 0 ? '#2d7a4f' : '#c0392b'}
+              color={parseFloat(overallDelta) <= 0 ? 'var(--green)' : 'var(--red)'}
               width={120} height={40} />
           </div>
         )}
@@ -283,17 +286,18 @@ function PreviuAgeTrajectory({ history }) {
 }
 
 // ── Risk score timeline section ──────────────────────────────────────────────
+// Sprint 13: each row now has a "View full report →" link to /patient/results/:triageId
 
-function RiskTimeline({ reports }) {
+function RiskTimeline({ reports, onViewReport }) {
   if (!reports?.length) return (
     <div style={{ fontSize: 13, color: 'var(--text-muted)', fontStyle: 'italic' }}>
       No triage reports found.
     </div>
   );
 
-  const sorted  = [...reports].sort((a, b) =>
+  const sorted = [...reports].sort((a, b) =>
     new Date(a.drawDate || a.createdAt) - new Date(b.drawDate || b.createdAt));
-  const scores  = sorted.map(r => r.consensusRiskScore).filter(s => s != null);
+  const scores = sorted.map(r => r.consensusRiskScore).filter(s => s != null);
 
   return (
     <>
@@ -310,8 +314,8 @@ function RiskTimeline({ reports }) {
               Risk score trend
             </div>
             <Sparkline points={scores}
-              color={scores[scores.length - 1] >= 60 ? '#c0392b'
-                : scores[scores.length - 1] >= 35 ? '#b8843a' : '#2d7a4f'}
+              color={scores[scores.length - 1] >= 60 ? 'var(--red)'
+                : scores[scores.length - 1] >= 35 ? 'var(--amber)' : 'var(--green)'}
               width={160} height={40} />
           </div>
           <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
@@ -323,11 +327,11 @@ function RiskTimeline({ reports }) {
       {/* Report cards — most recent first */}
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
         {[...sorted].reverse().map((r, i) => {
-          const isLatest  = i === 0;
-          const drawDate  = formatDate(r.drawDate || r.createdAt);
-          const rLevel    = r.consensusRiskLevel;
-          const rScore    = r.consensusRiskScore;
-          const previuSt  = (() => {
+          const isLatest = i === 0;
+          const drawDate = formatDate(r.drawDate || r.createdAt);
+          const rLevel   = r.consensusRiskLevel;
+          const rScore   = r.consensusRiskScore;
+          const previuSt = (() => {
             try {
               const raw = typeof r.claudeRawResponse === 'string'
                 ? JSON.parse(r.claudeRawResponse) : r.claudeRawResponse;
@@ -337,58 +341,70 @@ function RiskTimeline({ reports }) {
 
           return (
             <div key={r.id} style={{
-              display: 'flex', alignItems: 'flex-start', gap: 12,
               padding: '12px 14px',
               background: isLatest ? 'var(--bg-subtle)' : 'var(--bg-surface)',
-              border: `1px solid ${isLatest ? 'var(--border)' : 'var(--border)'}`,
+              border: '1px solid var(--border)',
               borderLeft: `3px solid ${riskColor(rLevel)}`,
               borderRadius: 'var(--radius-md)',
             }}>
-              {/* Date + dot */}
-              <div style={{ minWidth: 95 }}>
-                <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>{drawDate}</div>
-                {isLatest && (
+              {/* Top row: date + badge + previu state + confidence */}
+              <div style={{ display: 'flex', alignItems: 'flex-start', gap: 12, flexWrap: 'wrap' }}>
+                {/* Date + Latest label */}
+                <div style={{ minWidth: 95 }}>
+                  <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>{drawDate}</div>
+                  {isLatest && (
+                    <div style={{
+                      fontSize: 10, fontWeight: 600, color: 'var(--brand-accent)',
+                      textTransform: 'uppercase', letterSpacing: '.06em', marginTop: 2,
+                    }}>
+                      Latest
+                    </div>
+                  )}
+                </div>
+
+                {/* Risk badge */}
+                <div style={{
+                  display: 'inline-flex', alignItems: 'center', gap: 6,
+                  padding: '4px 10px', borderRadius: 20,
+                  background: riskBg(rLevel),
+                  fontSize: 12, fontWeight: 600, color: riskColor(rLevel),
+                  flexShrink: 0,
+                }}>
+                  {riskLabel(rLevel)}
+                  {rScore != null && (
+                    <span style={{ fontWeight: 400, fontSize: 11 }}>{rScore}/100</span>
+                  )}
+                </div>
+
+                {/* Previu state pill */}
+                {previuSt && (
                   <div style={{
-                    fontSize: 10, fontWeight: 600, color: 'var(--brand-accent)',
-                    textTransform: 'uppercase', letterSpacing: '.06em', marginTop: 2,
+                    fontSize: 11, color: 'var(--text-muted)',
+                    alignSelf: 'center',
+                    padding: '2px 8px', borderRadius: 12,
+                    background: 'var(--bg-subtle)',
+                    border: '1px solid var(--border)',
                   }}>
-                    Latest
+                    {previuSt}
+                  </div>
+                )}
+
+                {/* Confidence */}
+                {r.confidenceLevel && (
+                  <div style={{
+                    fontSize: 10, color: 'var(--text-muted)', flexShrink: 0,
+                    alignSelf: 'center', marginLeft: 'auto',
+                  }}>
+                    {r.confidenceLevel}
                   </div>
                 )}
               </div>
-
-              {/* Risk badge */}
-              <div style={{
-                display: 'inline-flex', alignItems: 'center', gap: 6,
-                padding: '4px 10px', borderRadius: 20,
-                background: riskBg(rLevel),
-                fontSize: 12, fontWeight: 600, color: riskColor(rLevel),
-                flexShrink: 0,
-              }}>
-                {riskLabel(rLevel)}
-                {rScore != null && (
-                  <span style={{ fontWeight: 400, fontSize: 11 }}>{rScore}/100</span>
-                )}
-              </div>
-
-              {/* Previu state */}
-              {previuSt && (
-                <div style={{
-                  fontSize: 11, color: 'var(--text-muted)',
-                  alignSelf: 'center',
-                  padding: '2px 8px', borderRadius: 12,
-                  background: 'var(--bg-subtle)',
-                  border: '1px solid var(--border)',
-                }}>
-                  {previuSt}
-                </div>
-              )}
 
               {/* Key finding */}
               {r.claudeKeyFindings && (
                 <div style={{
                   fontSize: 12, color: 'var(--text-secondary)',
-                  lineHeight: 1.5, flex: 1,
+                  lineHeight: 1.5, marginTop: 8,
                   display: '-webkit-box',
                   WebkitLineClamp: 2,
                   WebkitBoxOrient: 'vertical',
@@ -398,15 +414,22 @@ function RiskTimeline({ reports }) {
                 </div>
               )}
 
-              {/* Confidence */}
-              {r.confidenceLevel && (
-                <div style={{
-                  fontSize: 10, color: 'var(--text-muted)', flexShrink: 0,
-                  alignSelf: 'center',
-                }}>
-                  {r.confidenceLevel}
-                </div>
-              )}
+              {/* Sprint 13: View full report CTA */}
+              <div style={{ marginTop: 10 }}>
+                <button
+                  type="button"
+                  onClick={() => onViewReport(r.id)}
+                  style={{
+                    background: 'none', border: 'none', padding: 0,
+                    fontSize: 12, fontWeight: 600,
+                    color: 'var(--brand-accent)',
+                    cursor: 'pointer', fontFamily: 'var(--font-body)',
+                  }}
+                  aria-label={`View full report for draw on ${drawDate}`}
+                >
+                  View full report →
+                </button>
+              </div>
             </div>
           );
         })}
@@ -420,7 +443,6 @@ function RiskTimeline({ reports }) {
 function MarkerTrends({ reports }) {
   if (!reports?.length) return null;
 
-  // Collect all marker names and their values across draws
   const markerMap = {};
   const sorted = [...reports].sort((a, b) =>
     new Date(a.drawDate || a.createdAt) - new Date(b.drawDate || b.createdAt));
@@ -440,11 +462,10 @@ function MarkerTrends({ reports }) {
     } catch { /* skip malformed */ }
   });
 
-  // Only show markers present in 2+ draws with any non-normal status
   const interesting = Object.entries(markerMap)
     .filter(([, pts]) => pts.length >= 2)
     .filter(([, pts]) => pts.some(p => p.status !== 'normal'))
-    .sort((a, b) => b[1].length - a[1].length)  // most draws first
+    .sort((a, b) => b[1].length - a[1].length)
     .slice(0, 6);
 
   if (!interesting.length) return null;
@@ -479,9 +500,9 @@ function MarkerTrends({ reports }) {
               </div>
             </div>
             <Sparkline points={vals} color={
-              latestStat === 'critical' ? '#c0392b'
-                : latestStat === 'elevated' || latestStat === 'low' ? '#b8843a'
-                : '#2d7a4f'
+              latestStat === 'critical' ? 'var(--red)'
+                : latestStat === 'elevated' || latestStat === 'low' ? 'var(--amber)'
+                : 'var(--green)'
             } width={160} height={36} />
             <div style={{
               display: 'flex', justifyContent: 'space-between',
@@ -535,6 +556,7 @@ function EmptyTimeline() {
 
 export default function PatientHealthTimeline() {
   const { patient } = usePatient();
+  const navigate    = useNavigate();
 
   const [ageHistory, setAgeHistory] = useState([]);
   const [reports,    setReports]    = useState([]);
@@ -559,9 +581,7 @@ export default function PatientHealthTimeline() {
       if (rptRes.status === 'fulfilled' && rptRes.value) {
         const data = Array.isArray(rptRes.value) ? rptRes.value : rptRes.value?.content || [];
         // Deduplicate by healthRecordId — keep only the latest triage per health record.
-        // Re-running triage on the same health record creates multiple triage_results rows
-        // with the same healthRecordId. The timeline shows one entry per distinct upload.
-        // healthRecordId is on TriageResultDTO.Response (mapped from triage_results.health_record_id).
+        // Re-running triage on the same health record creates multiple triage_results rows.
         const latestByRecord = {};
         data.forEach(r => {
           const key = r.healthRecordId || r.drawDate || r.id;
@@ -572,7 +592,7 @@ export default function PatientHealthTimeline() {
         });
         setReports(Object.values(latestByRecord));
       }
-    } catch (e) {
+    } catch {
       setError('Could not load your health timeline. Please try again.');
     } finally {
       setLoading(false);
@@ -580,6 +600,11 @@ export default function PatientHealthTimeline() {
   }, [patient?.id]);
 
   useEffect(() => { load(); }, [load]);
+
+  // Sprint 13: navigate to results page for a specific triage report
+  const handleViewReport = useCallback((triageId) => {
+    navigate(`/patient/results/${triageId}`);
+  }, [navigate]);
 
   const hasData = ageHistory.length > 0 || reports.length > 0;
 
@@ -648,7 +673,10 @@ export default function PatientHealthTimeline() {
               title="Risk score per draw"
               subtitle="Consensus score from AI + Random Forest ensemble"
             >
-              <RiskTimeline reports={reports} />
+              <RiskTimeline
+                reports={reports}
+                onViewReport={handleViewReport}
+              />
             </Section>
 
             {/* Section 3 — Marker trends */}
