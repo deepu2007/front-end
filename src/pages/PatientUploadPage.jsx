@@ -18,7 +18,7 @@
 //   🔗 Reused: PatientAppShell, usePatient(), useAutoTriage(), healthRecordAPI
 //   🚫 Deviations: None — all CSS vars, no hardcoded hex
 
-import { useState, useRef } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { PatientAppShell } from '../components/PatientLayout';
 import { usePatient } from '../context/PatientContext';
@@ -62,6 +62,14 @@ const PATIENT_STAGE_LABELS = {
 export default function PatientUploadPage() {
   const { patient }    = usePatient();
   const navigate       = useNavigate();
+  const statusRef      = useRef(null);
+
+  // Scroll status banner into view when triage starts or fails
+  useEffect(() => {
+    if ((isTriaging || stage === 'DONE' || stage === 'FAILED') && statusRef.current) {
+      statusRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  }, [isTriaging, stage]);
   const fileInputRef   = useRef(null);
 
   const [file,       setFile]       = useState(null);
@@ -208,6 +216,68 @@ export default function PatientUploadPage() {
             </div>
           ))}
         </div>
+
+        {/* Status banner — shown above card when triaging, succeeding or failing */}
+        {showTriageProgress && (
+          <div ref={statusRef} style={{
+            marginBottom: 20, padding: '16px 20px',
+            background: stage === 'DONE' ? 'var(--green-bg)'
+              : stage === 'FAILED' ? 'var(--red-bg)'
+              : 'var(--bg-subtle)',
+            border: `1px solid ${stage === 'DONE' ? 'var(--green)'
+              : stage === 'FAILED' ? 'var(--red)' : 'var(--amber)'}`,
+            borderRadius: 'var(--radius-lg)',
+          }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: isTriaging ? 12 : 0 }}>
+              <span style={{ fontSize: 20 }}>
+                {stage === 'DONE' ? '✅' : stage === 'FAILED' ? '⚠️' : '⏳'}
+              </span>
+              <div>
+                <div style={{
+                  fontSize: 14, fontWeight: 600,
+                  color: stage === 'DONE' ? 'var(--green)'
+                    : stage === 'FAILED' ? 'var(--red)' : 'var(--text-primary)',
+                }}>
+                  {stage === 'DONE' ? 'Analysis complete — redirecting to your results…'
+                    : stage === 'FAILED' ? 'Analysis could not be completed'
+                    : stageLabel}
+                </div>
+                {stage === 'FAILED' && (
+                  <div style={{ fontSize: 13, color: 'var(--text-secondary)', marginTop: 4, lineHeight: 1.5 }}>
+                    {triageError || 'Your report was saved securely. Your navigator will review it and be in touch.'}
+                  </div>
+                )}
+                {stage === 'FAILED' && (
+                  <button
+                    type="button"
+                    onClick={() => navigate('/patient/timeline')}
+                    style={{
+                      marginTop: 10, padding: '8px 16px',
+                      border: 'none', borderRadius: 'var(--radius-md)',
+                      background: 'var(--brand-dark)', color: 'var(--text-inverse)',
+                      fontSize: 13, fontWeight: 600, cursor: 'pointer',
+                      fontFamily: 'var(--font-body)',
+                    }}
+                  >
+                    View my health story →
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {/* Progress bar */}
+            {isTriaging && (
+              <div style={{ height: 4, background: 'var(--bg-hover)', borderRadius: 2, overflow: 'hidden' }}>
+                <div style={{
+                  height: '100%', borderRadius: 2,
+                  width: `${((TRIAGE_STAGES[stage]?.step ?? 0) / 6) * 100}%`,
+                  background: 'var(--brand-accent)',
+                  transition: 'width 0.4s ease',
+                }} />
+              </div>
+            )}
+          </div>
+        )}
 
         {/* Upload card */}
         <div style={{
@@ -397,55 +467,7 @@ export default function PatientUploadPage() {
             </div>
           </div>
 
-          {/* Triage progress */}
-          {showTriageProgress && (
-            <div style={{
-              marginBottom: 16, padding: '14px 16px',
-              background: stage === 'DONE' ? 'var(--green-bg)'
-                : stage === 'FAILED' ? 'var(--red-bg)'
-                : 'var(--amber-bg)',
-              border: `1px solid ${stage === 'DONE' ? 'var(--green)'
-                : stage === 'FAILED' ? 'var(--red)' : 'var(--amber)'}`,
-              borderRadius: 'var(--radius-md)',
-            }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: stage !== 'DONE' && stage !== 'FAILED' ? 10 : 0 }}>
-                <span style={{ fontSize: 18 }}>
-                  {stage === 'DONE' ? '✅' : stage === 'FAILED' ? '⚠️' : '⏳'}
-                </span>
-                <div style={{
-                  fontSize: 13, fontWeight: 600,
-                  color: stage === 'DONE' ? 'var(--green)'
-                    : stage === 'FAILED' ? 'var(--red)'
-                    : 'var(--amber)',
-                }}>
-                  {stageLabel}
-                </div>
-              </div>
-
-              {/* Progress bar */}
-              {isTriaging && (
-                <div style={{
-                  height: 4, background: 'var(--bg-hover)',
-                  borderRadius: 2, overflow: 'hidden',
-                }}>
-                  <div style={{
-                    height: '100%', borderRadius: 2,
-                    width: `${((TRIAGE_STAGES[stage]?.step ?? 0) / 6) * 100}%`,
-                    background: 'var(--brand-accent)',
-                    transition: 'width 0.4s ease',
-                  }} />
-                </div>
-              )}
-
-              {stage === 'FAILED' && triageError && (
-                <div style={{ fontSize: 12, color: 'var(--red)', marginTop: 6, lineHeight: 1.5 }}>
-                  {triageError}
-                </div>
-              )}
-            </div>
-          )}
-
-          {/* Error */}
+          {/* Error */
           {error && (
             <div style={{
               marginBottom: 16, padding: '10px 14px',

@@ -100,8 +100,18 @@ function ActionItemCard({ item }) {
             fontFamily: 'var(--font-body)', lineHeight: 1.6,
             textDecoration: item.completed ? 'line-through' : 'none',
           }}>
-            {/* Strip [AUTO] prefix — internal label, not patient-facing */}
-            {item.description.replace(/^\[AUTO\]\s*triage:\w+\s*\|\s*/, '').replace(/^\[AUTO\]\s*/, '')}
+            {/* Strip internal [AUTO] metadata prefix — not patient-facing.
+                 Handles both storage formats from TriageActionOrchestrator:
+                   Format A: "[AUTO] triage:XXXXXXXX | ACUTE ALERT | HIGH | {clean text}"
+                   Format B: "[AUTO] CANONICAL_ID | URGENCY | Triage:XXXXXXXX | {clean text}"
+                 Strategy: if description contains [AUTO] prefix, extract everything
+                 after the last " | " separator. That is always the clean human-readable text.
+                 Falls back to stripping only the [AUTO] prefix if no pipe separators found. */}
+            {item.description.startsWith('[AUTO]')
+              ? item.description.includes(' | ')
+                ? item.description.substring(item.description.lastIndexOf(' | ') + 3).trim()
+                : item.description.replace(/^\[AUTO\]\s*/, '').trim()
+              : item.description}
           </p>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
