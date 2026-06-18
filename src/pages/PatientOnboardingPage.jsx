@@ -21,6 +21,7 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { PatientAppShell } from '../components/PatientLayout';
 import { usePatient } from '../context/PatientContext';
+import HealthProfileForm from '../components/HealthProfileForm';
 
 const API_BASE = process.env.REACT_APP_API_URL
   || 'https://previuagenticplatform-production.up.railway.app/api';
@@ -31,32 +32,6 @@ const ONBOARDING_SKIPPED_KEY  = 'previu_onboarding_skipped';
 // ── Risk intake fields (Constitution §VIII) ───────────────────────────────
 // Family history + personal conditions + medications
 // These are sent to the backend as profile updates and surfaced in triage context.
-
-const CONDITIONS = [
-  'Type 2 Diabetes',
-  'Pre-diabetes',
-  'Hypertension',
-  'High cholesterol',
-  'Heart disease',
-  'Thyroid disorder',
-  'Kidney disease',
-  'Liver disease',
-  'PCOS / PCOD',
-  'Obesity / Metabolic syndrome',
-  'Asthma / COPD',
-  'Cancer (any)',
-];
-
-const FAMILY_CONDITIONS = [
-  'Heart attack before age 55',
-  'Stroke',
-  'Type 2 Diabetes',
-  'Hypertension',
-  'High cholesterol',
-  'Kidney disease',
-  'Cancer (any)',
-  'Thyroid disorder',
-];
 
 // ── Step components ────────────────────────────────────────────────────────
 
@@ -123,51 +98,7 @@ function WelcomeStep({ onNext }) {
 }
 
 function RiskIntakeStep({ onNext, onBack }) {
-  const [conditions, setConditions]       = useState([]);
-  const [familyHistory, setFamilyHistory] = useState([]);
-  const [medications, setMedications]     = useState('');
-  const [allergies, setAllergies]         = useState('');
-  const [loading, setLoading]             = useState(false);
-  const [error, setError]                 = useState('');
-  const { patient }                       = usePatient();
-
-  function toggleCondition(item, list, setList) {
-    setList(prev => prev.includes(item) ? prev.filter(x => x !== item) : [...prev, item]);
-  }
-
-  async function handleSave() {
-    setLoading(true);
-    setError('');
-    try {
-      const token = localStorage.getItem('previu_token');
-      // Persist as patient profile update — medicalHistory, allergies, currentMedications
-      const medHistory = [
-        conditions.length    ? `Conditions: ${conditions.join(', ')}` : null,
-        familyHistory.length ? `Family history: ${familyHistory.join(', ')}` : null,
-      ].filter(Boolean).join('. ');
-
-      const res = await fetch(`${API_BASE}/patients/${patient.id}`, {
-        method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({
-          medicalHistory:      medHistory || null,
-          allergies:           allergies  || null,
-          currentMedications:  medications || null,
-        }),
-      });
-      if (!res.ok) throw new Error('Save failed');
-      onNext({ conditions, familyHistory, medications, allergies });
-    } catch {
-      setError('Could not save your health information. You can update it later in Settings.');
-      // Allow continuing even if save fails — not a blocker
-      setTimeout(() => onNext({ conditions, familyHistory, medications, allergies }), 1500);
-    } finally {
-      setLoading(false);
-    }
-  }
+  const { patient } = usePatient();
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
@@ -179,117 +110,14 @@ function RiskIntakeStep({ onNext, onBack }) {
           You can update this any time in Settings.
         </p>
       </div>
-
-      {/* Personal conditions */}
-      <section>
-        <div style={sectionLabel}>Do you have any of these conditions?</div>
-        <div style={chipGrid}>
-          {CONDITIONS.map(c => (
-            <button
-              key={c} type="button"
-              onClick={() => toggleCondition(c, conditions, setConditions)}
-              style={chipStyle(conditions.includes(c))}
-            >
-              {c}
-            </button>
-          ))}
-        </div>
-      </section>
-
-      {/* Family history */}
-      <section>
-        <div style={sectionLabel}>Family history (first-degree relatives)</div>
-        <div style={chipGrid}>
-          {FAMILY_CONDITIONS.map(c => (
-            <button
-              key={c} type="button"
-              onClick={() => toggleCondition(c, familyHistory, setFamilyHistory)}
-              style={chipStyle(familyHistory.includes(c))}
-            >
-              {c}
-            </button>
-          ))}
-        </div>
-      </section>
-
-      {/* Medications */}
-      <section>
-        <label style={sectionLabel} htmlFor="medications">
-          Current medications (optional)
-        </label>
-        <textarea
-          id="medications"
-          value={medications}
-          onChange={e => setMedications(e.target.value)}
-          placeholder="e.g. Metformin 500mg, Atorvastatin 10mg"
-          rows={3}
-          style={{
-            width: '100%', boxSizing: 'border-box',
-            border: '1px solid var(--border, #ddd8cf)',
-            borderRadius: 8, padding: '10px 12px',
-            fontSize: 13, color: 'var(--text-primary)',
-            fontFamily: 'var(--font-body)', resize: 'vertical',
-            background: 'var(--bg-subtle)', outline: 'none',
-          }}
-        />
-      </section>
-
-      {/* Allergies */}
-      <section>
-        <label style={sectionLabel} htmlFor="allergies">
-          Known allergies (optional)
-        </label>
-        <textarea
-          id="allergies"
-          value={allergies}
-          onChange={e => setAllergies(e.target.value)}
-          placeholder="e.g. Penicillin, Shellfish"
-          rows={2}
-          style={{
-            width: '100%', boxSizing: 'border-box',
-            border: '1px solid var(--border, #ddd8cf)',
-            borderRadius: 8, padding: '10px 12px',
-            fontSize: 13, color: 'var(--text-primary)',
-            fontFamily: 'var(--font-body)', resize: 'vertical',
-            background: 'var(--bg-subtle)', outline: 'none',
-          }}
-        />
-      </section>
-
-      {error && (
-        <div style={{ fontSize: 13, color: 'var(--red)', fontFamily: 'var(--font-body)' }}
-          role="alert">
-          {error}
-        </div>
-      )}
-
-      <div style={{ display: 'flex', gap: 10 }}>
-        <button type="button" onClick={onBack} style={outlineBtn}>← Back</button>
-        <button type="button" onClick={handleSave} disabled={loading} style={{
-          ...primaryBtn, flex: 2, opacity: loading ? 0.7 : 1,
-        }}>
-          {loading ? 'Saving…' : 'Save and continue →'}
-        </button>
-      </div>
-
-      <button
-        type="button"
-        onClick={() => {
-          // Sprint 13: set skipped flag only — do NOT set onboarding_complete.
-          // postLoginRoute() checks this flag and routes back to /patient/onboarding
-          // on next login, nudging the patient to complete their profile.
-          localStorage.setItem(ONBOARDING_SKIPPED_KEY, 'true');
-          localStorage.removeItem(ONBOARDING_STORAGE_KEY);
-          onNext({ conditions: [], familyHistory: [], medications: '', allergies: '', skipped: true });
-        }}
-        style={{
-          background: 'none', border: 'none', cursor: 'pointer',
-          fontSize: 13, color: 'var(--text-muted)', fontFamily: 'var(--font-body)',
-          textAlign: 'center', padding: '4px 0',
-        }}
-      >
-        Skip for now — I'll fill this in later
-      </button>
+      <HealthProfileForm
+        patient={patient}
+        saveLabel="Save and continue →"
+        onSave={(data) => onNext(data)}
+        onBack={onBack}
+        onSkip={() => onNext({ conditions: [], familyHistory: [], medications: '', allergies: '', skipped: true })}
+        compact
+      />
     </div>
   );
 }
@@ -299,7 +127,6 @@ function FirstActionStep({ onComplete }) {
 
   function finish(path) {
     localStorage.setItem(ONBOARDING_STORAGE_KEY, 'true');
-    localStorage.removeItem(ONBOARDING_SKIPPED_KEY); // clear skip flag on genuine completion
     onComplete();
     navigate(path);
   }
@@ -381,12 +208,7 @@ function FirstActionStep({ onComplete }) {
 
       <button
         type="button"
-        onClick={() => {
-          localStorage.setItem(ONBOARDING_STORAGE_KEY, 'true');
-          localStorage.removeItem(ONBOARDING_SKIPPED_KEY); // clear skip flag on genuine completion
-          onComplete();
-          navigate('/patient/chat');
-        }}
+        onClick={() => { localStorage.setItem(ONBOARDING_STORAGE_KEY, 'true'); onComplete(); navigate('/patient/chat'); }}
         style={{
           background: 'none', border: 'none', cursor: 'pointer',
           fontSize: 13, color: 'var(--text-muted)', fontFamily: 'var(--font-body)',
@@ -459,24 +281,6 @@ const subtext = {
   fontSize: 14, color: 'var(--text-secondary)',
   fontFamily: 'var(--font-body)', lineHeight: 1.7, margin: 0,
 };
-
-const sectionLabel = {
-  fontSize: 13, fontWeight: 600, color: 'var(--text-secondary)',
-  fontFamily: 'var(--font-body)', marginBottom: 10, display: 'block',
-};
-
-const chipGrid = {
-  display: 'flex', flexWrap: 'wrap', gap: 8,
-};
-
-const chipStyle = (active) => ({
-  padding: '7px 14px', borderRadius: 20, cursor: 'pointer',
-  fontSize: 13, fontFamily: 'var(--font-body)', fontWeight: active ? 600 : 400,
-  border: `1.5px solid ${active ? 'var(--brand-dark)' : 'var(--border, #ddd8cf)'}`,
-  background: active ? 'var(--brand-dark)' : 'var(--bg-surface)',
-  color: active ? 'var(--text-inverse)' : 'var(--text-primary)',
-  transition: 'all 0.15s',
-});
 
 const primaryBtn = {
   flex: 1, border: 'none', borderRadius: 10,

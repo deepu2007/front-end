@@ -7,6 +7,7 @@ import React, { useState } from 'react';
 import { PatientAppShell } from '../components/PatientLayout';
 import { usePatient } from '../context/PatientContext';
 import api from '../services/api';
+import HealthProfileForm from '../components/HealthProfileForm';
 
 const API_BASE = process.env.REACT_APP_API_URL
   || 'https://previuagenticplatform-production.up.railway.app/api';
@@ -74,6 +75,29 @@ export default function PatientSettingsPage() {
   const [showPw,   setShowPw]   = useState(false);
   const [pwSaving, setPwSaving] = useState(false);
   const [pwMsg,    setPwMsg]    = useState({ type: '', text: '' });
+
+  // ── Health profile data — loaded from API on mount ─────────────────────
+  const [healthData,      setHealthData]      = useState(null);
+  const [healthLoading,   setHealthLoading]   = useState(true);
+
+  // Load current health data from backend
+  React.useEffect(() => {
+    if (!patient?.id) return;
+    const token = localStorage.getItem('previu_token');
+    fetch(`${API_BASE}/patients/${patient.id}`, {
+      headers: { Authorization: `Bearer ${token}` },
+    })
+      .then(r => r.json())
+      .then(data => {
+        setHealthData({
+          medicalHistory:     data.medicalHistory     || '',
+          allergies:          data.allergies           || '',
+          currentMedications: data.currentMedications || '',
+        });
+      })
+      .catch(() => setHealthData({}))
+      .finally(() => setHealthLoading(false));
+  }, [patient?.id]);
 
   const setProfile = k => e => setProfileForm(f => ({ ...f, [k]: e.target.value }));
   const setPw      = k => e => setPwForm(f => ({ ...f, [k]: e.target.value }));
@@ -308,6 +332,28 @@ export default function PatientSettingsPage() {
             {pwSaving ? 'Saving…' : '🔑 Change Password'}
           </button>
         </form>
+      </Section>
+
+      {/* ── Health Profile ── */}
+      <Section title="🩺 Health Profile">
+        <div style={{ fontSize: 13, color: 'var(--text-secondary)',
+          fontFamily: 'var(--font-body)', marginBottom: 20, lineHeight: 1.6 }}>
+          Your conditions, family history, medications and allergies are used to personalise
+          your triage thresholds and care recommendations. Updates take effect on your next report.
+        </div>
+        {healthLoading ? (
+          <div style={{ fontSize: 13, color: 'var(--text-muted)', padding: '12px 0' }}>
+            Loading your health profile…
+          </div>
+        ) : (
+          <HealthProfileForm
+            patient={patient}
+            initialData={healthData}
+            saveLabel="✓ Save health profile"
+            onSave={() => {}}
+            compact
+          />
+        )}
       </Section>
 
     </PatientAppShell>
