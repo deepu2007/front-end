@@ -12,6 +12,7 @@
 
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { usePatient } from '../context/PatientContext';
 
 const API_BASE = process.env.REACT_APP_API_URL
   || 'https://previuagenticplatform-production.up.railway.app/api';
@@ -278,6 +279,7 @@ function PasswordTab({ onSuccess }) {
 // ── Main page ────────────────────────────────────────────────────────────────
 export default function PatientLoginPage() {
   const navigate = useNavigate();
+  const { refreshPatient } = usePatient();
   const [tab, setTab]       = useState('otp'); // 'otp' | 'password'
   const [screen, setScreen] = useState('login'); // 'login' | 'change-password'
   const [pendingPhone, setPendingPhone] = useState('');
@@ -292,6 +294,12 @@ export default function PatientLoginPage() {
       phone:     data.phone,
       email:     data.email || '',
     }));
+
+    // Sprint 13 fix: same-tab localStorage writes don't trigger the 'storage' event,
+    // so PatientContext.patient would remain null until a page reload.
+    // refreshPatient() re-reads localStorage and updates React state immediately,
+    // ensuring patient.id is non-null when PatientOnboardingPage mounts.
+    refreshPatient();
 
     if (data.mustChangePassword) {
       setPendingPhone(data.phone);

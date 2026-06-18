@@ -36,8 +36,19 @@ export function PatientProvider({ children }) {
     navigate('/login');
   }
 
+  // Sprint 13 fix: same-tab localStorage writes don't fire the 'storage' event,
+  // so PatientLoginPage.jsx must call refreshPatient() after writing previu_patient.
+  // This re-reads the key and updates React state so child components (e.g.
+  // PatientOnboardingPage) get a non-null patient.id immediately after login.
+  function refreshPatient() {
+    try {
+      const raw = localStorage.getItem('previu_patient');
+      setPatient(raw ? JSON.parse(raw) : null);
+    } catch { setPatient(null); }
+  }
+
   return (
-    <PatientContext.Provider value={{ patient, logout }}>
+    <PatientContext.Provider value={{ patient, logout, refreshPatient }}>
       {children}
     </PatientContext.Provider>
   );
