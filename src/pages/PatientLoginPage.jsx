@@ -45,11 +45,17 @@ function ErrorMsg({ msg }) {
 
 // ── Post-login navigation helper ─────────────────────────────────────────────
 // Returns the route the patient should land on after authentication.
-// New patients (no previu_onboarding_complete flag) go to onboarding.
-// Returning patients go to chat.
+//
+// Logic (Sprint 13):
+//   previu_onboarding_complete = 'true'  → chat (fully onboarded)
+//   previu_onboarding_skipped  = 'true'  → onboarding (nudge to complete profile)
+//   neither flag set             → onboarding (brand new patient)
 function postLoginRoute() {
-  const onboardingDone = localStorage.getItem('previu_onboarding_complete');
-  return onboardingDone ? '/patient/chat' : '/patient/onboarding';
+  const onboardingDone    = localStorage.getItem('previu_onboarding_complete');
+  const onboardingSkipped = localStorage.getItem('previu_onboarding_skipped');
+  if (onboardingDone) return '/patient/chat';
+  if (onboardingSkipped) return '/patient/onboarding'; // nudge back
+  return '/patient/onboarding'; // first-time patient
 }
 
 // ── Change Password screen ───────────────────────────────────────────────────

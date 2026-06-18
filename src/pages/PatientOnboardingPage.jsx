@@ -25,7 +25,8 @@ import { usePatient } from '../context/PatientContext';
 const API_BASE = process.env.REACT_APP_API_URL
   || 'https://previuagenticplatform-production.up.railway.app/api';
 
-const ONBOARDING_STORAGE_KEY = 'previu_onboarding_complete';
+const ONBOARDING_STORAGE_KEY  = 'previu_onboarding_complete';
+const ONBOARDING_SKIPPED_KEY  = 'previu_onboarding_skipped';
 
 // ── Risk intake fields (Constitution §VIII) ───────────────────────────────
 // Family history + personal conditions + medications
@@ -273,7 +274,14 @@ function RiskIntakeStep({ onNext, onBack }) {
 
       <button
         type="button"
-        onClick={() => onNext({ conditions: [], familyHistory: [], medications: '', allergies: '' })}
+        onClick={() => {
+          // Sprint 13: set skipped flag only — do NOT set onboarding_complete.
+          // postLoginRoute() checks this flag and routes back to /patient/onboarding
+          // on next login, nudging the patient to complete their profile.
+          localStorage.setItem(ONBOARDING_SKIPPED_KEY, 'true');
+          localStorage.removeItem(ONBOARDING_STORAGE_KEY);
+          onNext({ conditions: [], familyHistory: [], medications: '', allergies: '', skipped: true });
+        }}
         style={{
           background: 'none', border: 'none', cursor: 'pointer',
           fontSize: 13, color: 'var(--text-muted)', fontFamily: 'var(--font-body)',
@@ -291,6 +299,7 @@ function FirstActionStep({ onComplete }) {
 
   function finish(path) {
     localStorage.setItem(ONBOARDING_STORAGE_KEY, 'true');
+    localStorage.removeItem(ONBOARDING_SKIPPED_KEY); // clear skip flag on genuine completion
     onComplete();
     navigate(path);
   }
@@ -372,7 +381,12 @@ function FirstActionStep({ onComplete }) {
 
       <button
         type="button"
-        onClick={() => { localStorage.setItem(ONBOARDING_STORAGE_KEY, 'true'); onComplete(); navigate('/patient/chat'); }}
+        onClick={() => {
+          localStorage.setItem(ONBOARDING_STORAGE_KEY, 'true');
+          localStorage.removeItem(ONBOARDING_SKIPPED_KEY); // clear skip flag on genuine completion
+          onComplete();
+          navigate('/patient/chat');
+        }}
         style={{
           background: 'none', border: 'none', cursor: 'pointer',
           fontSize: 13, color: 'var(--text-muted)', fontFamily: 'var(--font-body)',
