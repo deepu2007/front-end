@@ -2,6 +2,13 @@
 // Route: /login
 // Two tabs: OTP (WhatsApp) and Password
 // After password login with mustChangePassword=true, shows change-password screen
+//
+// Sprint 13 changes:
+//   1. First-login onboarding redirect — handleAuthSuccess checks
+//      localStorage.previu_onboarding_complete and routes accordingly.
+//      Also applied in ChangePasswordScreen.onDone.
+//   2. Register link added below Staff login link.
+//   3. Hardcoded hex (#1a7a3c) replaced with var(--green) throughout.
 
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -25,23 +32,32 @@ const primaryBtn = (disabled) => ({
   width: '100%', border: 'none',
   borderRadius: 'var(--radius-md)',
   padding: '13px 18px', fontSize: 15, fontWeight: 600,
-  color: '#fff', cursor: disabled ? 'not-allowed' : 'pointer',
+  color: 'var(--text-inverse)', cursor: disabled ? 'not-allowed' : 'pointer',
   fontFamily: 'var(--font-body)', marginTop: 8,
-  background: disabled ? '#aaa' : 'var(--brand-accent)',
+  background: disabled ? 'var(--text-muted)' : 'var(--brand-accent)',
   transition: 'background 0.15s',
 });
 
 function ErrorMsg({ msg }) {
   if (!msg) return null;
-  return <div style={{ fontSize: 13, color: '#c0392b', marginTop: 8 }}>{msg}</div>;
+  return <div style={{ fontSize: 13, color: 'var(--red)', marginTop: 8 }}>{msg}</div>;
+}
+
+// ── Post-login navigation helper ─────────────────────────────────────────────
+// Returns the route the patient should land on after authentication.
+// New patients (no previu_onboarding_complete flag) go to onboarding.
+// Returning patients go to chat.
+function postLoginRoute() {
+  const onboardingDone = localStorage.getItem('previu_onboarding_complete');
+  return onboardingDone ? '/patient/chat' : '/patient/onboarding';
 }
 
 // ── Change Password screen ───────────────────────────────────────────────────
 function ChangePasswordScreen({ phone, onDone }) {
-  const [pw, setPw]         = useState('');
+  const [pw, setPw]           = useState('');
   const [confirm, setConfirm] = useState('');
   const [loading, setLoading] = useState(false);
-  const [error, setError]   = useState('');
+  const [error, setError]     = useState('');
 
   async function handleSubmit(e) {
     e.preventDefault();
@@ -74,12 +90,12 @@ function ChangePasswordScreen({ phone, onDone }) {
       <label style={{ fontSize: 13, fontWeight: 500, color: 'var(--text-secondary)', display: 'block', marginBottom: 6 }}>New password</label>
       <input type="password" value={pw} onChange={e => setPw(e.target.value)}
         placeholder="Min. 8 characters" style={inputStyle} required
-        onFocus={e => (e.target.style.borderColor = '#1a7a3c')}
+        onFocus={e => (e.target.style.borderColor = 'var(--green)')}
         onBlur={e => (e.target.style.borderColor = 'var(--border)')} />
       <label style={{ fontSize: 13, fontWeight: 500, color: 'var(--text-secondary)', display: 'block', marginTop: 14, marginBottom: 6 }}>Confirm password</label>
       <input type="password" value={confirm} onChange={e => setConfirm(e.target.value)}
         placeholder="Repeat password" style={inputStyle} required
-        onFocus={e => (e.target.style.borderColor = '#1a7a3c')}
+        onFocus={e => (e.target.style.borderColor = 'var(--green)')}
         onBlur={e => (e.target.style.borderColor = 'var(--border)')} />
       <ErrorMsg msg={error} />
       <button type="submit" style={primaryBtn(loading || pw.length < 8)} disabled={loading || pw.length < 8}>
@@ -154,7 +170,7 @@ function OtpTab({ onSuccess }) {
       <label style={{ fontSize: 13, fontWeight: 500, color: 'var(--text-secondary)', display: 'block', marginBottom: 6 }}>Phone number</label>
       <input type="tel" value={phone} onChange={e => setPhone(e.target.value)}
         placeholder="e.g. 9876543210" style={inputStyle} autoFocus required
-        onFocus={e => (e.target.style.borderColor = '#1a7a3c')}
+        onFocus={e => (e.target.style.borderColor = 'var(--green)')}
         onBlur={e => (e.target.style.borderColor = 'var(--border)')} />
       <ErrorMsg msg={error} />
       <button type="submit" style={primaryBtn(loading)} disabled={loading}>
@@ -178,7 +194,7 @@ function OtpTab({ onSuccess }) {
         placeholder="— — — — — —"
         style={{ ...inputStyle, fontSize: 22, letterSpacing: 8, textAlign: 'center' }}
         autoFocus required
-        onFocus={e => (e.target.style.borderColor = '#1a7a3c')}
+        onFocus={e => (e.target.style.borderColor = 'var(--green)')}
         onBlur={e => (e.target.style.borderColor = 'var(--border)')} />
       <ErrorMsg msg={error} />
       <button type="submit" style={primaryBtn(loading || otp.length !== 6)} disabled={loading || otp.length !== 6}>
@@ -188,7 +204,8 @@ function OtpTab({ onSuccess }) {
         Didn't receive it?{' '}
         <button type="button" onClick={resendOtp} disabled={resend > 0}
           style={{ background: 'none', border: 'none', padding: 0, fontSize: 13, fontWeight: 600,
-            color: resend > 0 ? 'var(--text-muted)' : '#1a7a3c', cursor: resend > 0 ? 'default' : 'pointer' }}>
+            color: resend > 0 ? 'var(--text-muted)' : 'var(--green)',
+            cursor: resend > 0 ? 'default' : 'pointer' }}>
           {resend > 0 ? `Resend in ${resend}s` : 'Resend code'}
         </button>
       </div>
@@ -198,11 +215,11 @@ function OtpTab({ onSuccess }) {
 
 // ── Password tab ─────────────────────────────────────────────────────────────
 function PasswordTab({ onSuccess }) {
-  const [phone, setPhone]     = useState('');
+  const [phone, setPhone]       = useState('');
   const [password, setPassword] = useState('');
-  const [showPw, setShowPw]   = useState(false);
-  const [loading, setLoading] = useState(false);
-  const [error, setError]     = useState('');
+  const [showPw, setShowPw]     = useState(false);
+  const [loading, setLoading]   = useState(false);
+  const [error, setError]       = useState('');
 
   async function handleSubmit(e) {
     e.preventDefault();
@@ -227,7 +244,7 @@ function PasswordTab({ onSuccess }) {
       <label style={{ fontSize: 13, fontWeight: 500, color: 'var(--text-secondary)', display: 'block', marginBottom: 6 }}>Phone number</label>
       <input type="tel" value={phone} onChange={e => setPhone(e.target.value)}
         placeholder="e.g. 9876543210" style={inputStyle} autoFocus required
-        onFocus={e => (e.target.style.borderColor = '#1a7a3c')}
+        onFocus={e => (e.target.style.borderColor = 'var(--green)')}
         onBlur={e => (e.target.style.borderColor = 'var(--border)')} />
 
       <label style={{ fontSize: 13, fontWeight: 500, color: 'var(--text-secondary)', display: 'block', marginTop: 14, marginBottom: 6 }}>Password</label>
@@ -235,7 +252,7 @@ function PasswordTab({ onSuccess }) {
         <input type={showPw ? 'text' : 'password'} value={password}
           onChange={e => setPassword(e.target.value)}
           placeholder="Your password" style={{ ...inputStyle, paddingRight: 44 }} required
-          onFocus={e => (e.target.style.borderColor = '#1a7a3c')}
+          onFocus={e => (e.target.style.borderColor = 'var(--green)')}
           onBlur={e => (e.target.style.borderColor = 'var(--border)')} />
         <button type="button" onClick={() => setShowPw(s => !s)}
           style={{ position: 'absolute', right: 12, top: '50%', transform: 'translateY(-50%)',
@@ -255,7 +272,7 @@ function PasswordTab({ onSuccess }) {
 // ── Main page ────────────────────────────────────────────────────────────────
 export default function PatientLoginPage() {
   const navigate = useNavigate();
-  const [tab, setTab]     = useState('otp'); // 'otp' | 'password'
+  const [tab, setTab]       = useState('otp'); // 'otp' | 'password'
   const [screen, setScreen] = useState('login'); // 'login' | 'change-password'
   const [pendingPhone, setPendingPhone] = useState('');
 
@@ -274,7 +291,8 @@ export default function PatientLoginPage() {
       setPendingPhone(data.phone);
       setScreen('change-password');
     } else {
-      navigate('/patient/chat');
+      // Sprint 13: first-login check — route new patients to onboarding
+      navigate(postLoginRoute());
     }
   }
 
@@ -294,7 +312,7 @@ export default function PatientLoginPage() {
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 28 }}>
           <div style={{ width: 40, height: 40, background: 'var(--brand-dark)', borderRadius: 'var(--radius-sm)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
             <svg width="22" height="28" viewBox="0 0 80 100" fill="none">
-              <path d="M6 4 L6 96 L24 96 L24 58 C24 58 66 60 68 36 C70 14 46 4 24 4 Z" fill="#1a7a3c"/>
+              <path d="M6 4 L6 96 L24 96 L24 58 C24 58 66 60 68 36 C70 14 46 4 24 4 Z" fill="var(--green)"/>
               <path d="M24 4 C44 4 64 12 64 36 C64 54 46 58 24 58 Z" fill="#5ecf6e"/>
               <polygon points="30,18 58,36 30,54" fill="white"/>
             </svg>
@@ -306,7 +324,11 @@ export default function PatientLoginPage() {
         </div>
 
         {screen === 'change-password' ? (
-          <ChangePasswordScreen phone={pendingPhone} onDone={() => navigate('/patient/chat')} />
+          <ChangePasswordScreen
+            phone={pendingPhone}
+            // After setting password, apply same first-login check
+            onDone={() => navigate(postLoginRoute())}
+          />
         ) : (
           <>
             <div style={{ fontSize: 22, fontWeight: 700, color: 'var(--text-primary)', fontFamily: 'var(--font-display)', marginBottom: 20 }}>
@@ -318,9 +340,10 @@ export default function PatientLoginPage() {
               {[{ id: 'otp', label: 'WhatsApp OTP' }, { id: 'password', label: 'Password' }].map(t => (
                 <button key={t.id} type="button" onClick={() => setTab(t.id)}
                   style={{
-                    flex: 1, background: 'none', border: 'none', borderBottom: tab === t.id ? '2px solid #1a7a3c' : '2px solid transparent',
+                    flex: 1, background: 'none', border: 'none',
+                    borderBottom: tab === t.id ? '2px solid var(--green)' : '2px solid transparent',
                     padding: '10px 0', fontSize: 14, fontWeight: tab === t.id ? 600 : 400,
-                    color: tab === t.id ? '#1a7a3c' : 'var(--text-muted)',
+                    color: tab === t.id ? 'var(--green)' : 'var(--text-muted)',
                     cursor: 'pointer', marginBottom: -1, transition: 'all 0.15s',
                     fontFamily: 'var(--font-body)',
                   }}>
@@ -334,12 +357,27 @@ export default function PatientLoginPage() {
               : <PasswordTab onSuccess={handleAuthSuccess} />
             }
 
-            {/* Staff link */}
-            <div style={{ marginTop: 24, textAlign: 'center', fontSize: 12, color: 'var(--text-muted)' }}>
-              Are you a navigator or doctor?{' '}
-              <a href="/nav-login" style={{ color: 'var(--brand-dark)', fontWeight: 600, textDecoration: 'none' }}>
-                Staff login →
-              </a>
+            {/* Footer links */}
+            <div style={{ marginTop: 24, display: 'flex', flexDirection: 'column', gap: 10, textAlign: 'center' }}>
+
+              {/* New patient register link — Sprint 13 */}
+              <div style={{ fontSize: 13, color: 'var(--text-secondary)' }}>
+                New to Previu?{' '}
+                <a href="/register"
+                  style={{ color: 'var(--brand-accent)', fontWeight: 600, textDecoration: 'none' }}>
+                  Create your account →
+                </a>
+              </div>
+
+              {/* Staff link */}
+              <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+                Are you a navigator or doctor?{' '}
+                <a href="/nav-login"
+                  style={{ color: 'var(--brand-dark)', fontWeight: 600, textDecoration: 'none' }}>
+                  Staff login →
+                </a>
+              </div>
+
             </div>
           </>
         )}
