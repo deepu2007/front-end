@@ -405,7 +405,7 @@ export default function RegisterPage() {
 
 const pageStyle = {
   minHeight: '100vh',
-  background: 'var(--bg-canvas)',
+  background: 'linear-gradient(135deg, var(--brand-dark) 0%, #0a1a2e 60%, #152844 100%)',
   display: 'flex', alignItems: 'flex-start',
   justifyContent: 'center',
   padding: '40px 16px 60px',
