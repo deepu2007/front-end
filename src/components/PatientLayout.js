@@ -14,6 +14,7 @@ const PATIENT_NAV = [
   { to: '/patient/appointments/book', icon: '➕', label: 'Book Appointment', section: null     },
   // Lab Tests merges "My Lab Tests" and "Order Lab Test" — patients don't distinguish these
   { to: '/patient/lab-tests',         icon: '🧪', label: 'Lab Tests',        section: null     },
+  { to: '/patient/upload',            icon: '📄', label: 'Upload Report',   section: null     },
   { to: '/patient/previu-age',         icon: '🧬', label: 'My Biological Age', section: 'Health' },
   { to: '/patient/care-plan',          icon: '📋', label: 'My Care Plan',      section: 'Health' },
   { to: '/patient/settings',          icon: '⚙️', label: 'Settings',         section: 'Account'},
@@ -100,12 +101,6 @@ export function PatientTopbar({ breadcrumbs = [], onMenuToggle }) {
 export function PatientSidebar({ isOpen, onClose }) {
   let lastSection = null;
 
-  // Sprint 13: show 'Complete your profile' nudge if patient skipped onboarding
-  // and hasn't completed it yet. Disappears once previu_onboarding_complete is set.
-  const showProfileNudge =
-    localStorage.getItem('previu_onboarding_skipped') === 'true' &&
-    !localStorage.getItem('previu_onboarding_complete');
-
   return (
     <aside className={`sidebar${isOpen ? ' open' : ''}`}>
       {PATIENT_NAV.map((item) => {
@@ -128,22 +123,6 @@ export function PatientSidebar({ isOpen, onClose }) {
           </React.Fragment>
         );
       })}
-
-      {/* Sprint 13: onboarding completion nudge — visible only when skipped */}
-      {showProfileNudge && (
-        <>
-          <div className="sidebar-section">Profile</div>
-          <NavLink
-            to="/patient/onboarding"
-            className={({ isActive }) => `nav-item${isActive ? ' active' : ''}`}
-            onClick={onClose}
-            style={{ borderLeft: '3px solid var(--brand-accent)' }}
-          >
-            <span className="nav-icon">✏️</span>
-            Complete your profile
-          </NavLink>
-        </>
-      )}
     </aside>
   );
 }

@@ -1,0 +1,529 @@
+// src/pages/PatientUploadPage.jsx
+// Route: /patient/upload
+//
+// Patient-facing lab report upload screen.
+// Patients upload a blood test PDF → auto-triage pipeline fires →
+// on completion redirect to /patient/results/:triageId.
+//
+// Architecture:
+//   - Reuses useAutoTriage() hook (same pipeline as navigator HealthRecordsTab)
+//   - Reuses healthRecordAPI from src/services/api.js (no direct fetch calls)
+//   - Does NOT reuse navigator HealthRecordsTab (different UX: simpler, no delete/edit)
+//   - PatientAppShell wraps the page
+//
+// Gap Report — PatientUploadPage.jsx
+//   ✅ Confirmed: upload → auto-triage → redirect to results
+//   ⚠️ No Figma frame provided → follows PatientSettingsPage / PatientLoginPage design language
+//   ❌ Missing Figma frames: all states (idle, uploading, triaging, done, error)
+//   🔗 Reused: PatientAppShell, usePatient(), useAutoTriage(), healthRecordAPI
+//   🚫 Deviations: None — all CSS vars, no hardcoded hex
+
+import { useState, useRef } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { PatientAppShell } from '../components/PatientLayout';
+import { usePatient } from '../context/PatientContext';
+import { healthRecordAPI } from '../services/api';
+import { useAutoTriage, TRIAGE_STAGES } from '../components/healthrecords/useAutoTriage';
+
+const MAX_FILE_MB = 20;
+
+// ── Record type options (blood test only surfaced as primary; others available) ─
+const RECORD_TYPES = [
+  { value: 'BLOOD_TEST',        label: 'Blood Test',   icon: '🩸', primary: true },
+  { value: 'XRAY',              label: 'X-Ray',        icon: '🫁' },
+  { value: 'MRI',               label: 'MRI',          icon: '🧲' },
+  { value: 'CT_SCAN',           label: 'CT Scan',      icon: '🖥️' },
+  { value: 'ECG',               label: 'ECG',          icon: '💓' },
+  { value: 'PRESCRIPTION',      label: 'Prescription', icon: '💊' },
+  { value: 'DISCHARGE_SUMMARY', label: 'Discharge',    icon: '📋' },
+  { value: 'OTHER',             label: 'Other',        icon: '📄' },
+];
+
+function formatSize(bytes) {
+  if (!bytes) return '';
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+// ── Triage progress step labels (patient-friendly wording) ───────────────────
+const PATIENT_STAGE_LABELS = {
+  IDLE:        '',
+  EXTRACTING:  'Reading your report…',
+  SAVING_TEXT: 'Securing your data…',
+  CLAUDE:      'AI is analysing your results…',
+  RF:          'Cross-checking with clinical model…',
+  SAVING:      'Saving your triage report…',
+  DONE:        'Done! Preparing your results…',
+  FAILED:      'Analysis failed',
+  SKIPPED:     'Not a blood test — no triage available',
+};
+
+// ── Upload form ───────────────────────────────────────────────────────────────
+export default function PatientUploadPage() {
+  const { patient }    = usePatient();
+  const navigate       = useNavigate();
+  const fileInputRef   = useRef(null);
+
+  const [file,       setFile]       = useState(null);
+  const [recordType, setRecordType] = useState('BLOOD_TEST');
+  const [drawDate,   setDrawDate]   = useState('');
+  const [labName,    setLabName]    = useState('');
+  const [dragOver,   setDragOver]   = useState(false);
+  const [uploading,  setUploading]  = useState(false);
+  const [error,      setError]      = useState('');
+
+  const {
+    stage,
+    triageError,
+    isTriaging,
+    runAutoTriage,
+    reset: resetTriage,
+  } = useAutoTriage();
+
+  const isBloodTestPdf = recordType === 'BLOOD_TEST' && file?.type === 'application/pdf';
+  const showTriageProgress = isTriaging || stage === 'DONE' || stage === 'FAILED';
+  const stageLabel = PATIENT_STAGE_LABELS[stage] || '';
+
+  function handleFileSelect(f) {
+    if (!f) return;
+    if (f.size > MAX_FILE_MB * 1024 * 1024) {
+      setError(`File too large — maximum ${MAX_FILE_MB}MB`);
+      return;
+    }
+    setFile(f);
+    setError('');
+  }
+
+  async function handleUpload() {
+    if (!file)     { setError('Please select a file first.'); return; }
+    if (!drawDate) { setError('Please enter the date of your blood test.'); return; }
+    if (!patient?.id) { setError('Session error — please log in again.'); return; }
+
+    setError('');
+    setUploading(true);
+    resetTriage();
+
+    let newRecord;
+    try {
+      const res = await healthRecordAPI.upload(patient.id, file, {
+        recordType,
+        drawDate,
+        labName: labName || undefined,
+      });
+      newRecord = res.data;
+    } catch (e) {
+      setError(e.response?.data?.message || 'Upload failed — please try again.');
+      setUploading(false);
+      return;
+    }
+    setUploading(false);
+
+    // Auto-triage only runs on blood test PDFs
+    if (isBloodTestPdf) {
+      const triageResult = await runAutoTriage(newRecord, file, patient, patient.id);
+      if (triageResult?.id) {
+        // Navigate to results page with the new triage ID
+        navigate(`/patient/results/${triageResult.id}`);
+        return;
+      }
+      // Triage completed but no result returned — go to timeline
+      if (stage !== 'FAILED') {
+        navigate('/patient/timeline');
+        return;
+      }
+      // Triage failed — stay on page, show error
+      setError(triageError || 'AI analysis failed. Your report was saved — your navigator will review it shortly.');
+    } else {
+      // Non-blood-test or non-PDF — just go to timeline
+      navigate('/patient/timeline');
+    }
+  }
+
+  // ── Step indicator ───────────────────────────────────────────────────────
+  const steps = [
+    { label: 'Upload', done: !!file },
+    { label: 'Analyse', done: stage === 'DONE' },
+    { label: 'Results', done: false },
+  ];
+
+  return (
+    <PatientAppShell breadcrumbs={[{ label: 'Upload Report' }]}>
+      <div style={{
+        maxWidth: 560, margin: '0 auto',
+        padding: '24px 16px 80px',
+        fontFamily: 'var(--font-body)',
+      }}>
+
+        {/* Page header */}
+        <div style={{ marginBottom: 28 }}>
+          <div style={{
+            fontSize: 11, fontWeight: 700, textTransform: 'uppercase',
+            letterSpacing: '.1em', color: 'var(--brand-accent)', marginBottom: 4,
+          }}>
+            Health Records
+          </div>
+          <div style={{
+            fontFamily: 'var(--font-display)', fontSize: 24,
+            color: 'var(--text-primary)', marginBottom: 8,
+          }}>
+            Upload a report
+          </div>
+          <div style={{ fontSize: 14, color: 'var(--text-secondary)', lineHeight: 1.6 }}>
+            Upload a blood test PDF and we'll analyse it within minutes — your results and
+            risk score will appear automatically.
+          </div>
+        </div>
+
+        {/* Step indicator */}
+        <div style={{
+          display: 'flex', alignItems: 'center', gap: 0,
+          marginBottom: 28,
+        }}>
+          {steps.map((s, i) => (
+            <div key={s.label} style={{ display: 'flex', alignItems: 'center', flex: i < steps.length - 1 ? 1 : 0 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <div style={{
+                  width: 28, height: 28, borderRadius: '50%', flexShrink: 0,
+                  display: 'flex', alignItems: 'center', justifyContent: 'center',
+                  fontSize: 12, fontWeight: 700,
+                  background: s.done ? 'var(--green)' : i === 0 && file ? 'var(--brand-dark)' : 'var(--bg-hover)',
+                  color: s.done || (i === 0 && file) ? 'var(--text-inverse)' : 'var(--text-muted)',
+                }}>
+                  {s.done ? '✓' : i + 1}
+                </div>
+                <span style={{
+                  fontSize: 12, fontWeight: 500,
+                  color: s.done ? 'var(--green)' : 'var(--text-muted)',
+                }}>
+                  {s.label}
+                </span>
+              </div>
+              {i < steps.length - 1 && (
+                <div style={{
+                  flex: 1, height: 2, margin: '0 8px',
+                  background: s.done ? 'var(--green)' : 'var(--border)',
+                  borderRadius: 1,
+                }} />
+              )}
+            </div>
+          ))}
+        </div>
+
+        {/* Upload card */}
+        <div style={{
+          background: 'var(--bg-surface)',
+          border: '1px solid var(--border)',
+          borderRadius: 'var(--radius-lg)',
+          padding: '24px',
+        }}>
+
+          {/* Drop zone */}
+          <div
+            role="button"
+            tabIndex={0}
+            aria-label="Upload file — click or drag and drop"
+            style={{
+              border: `2px dashed ${dragOver ? 'var(--brand-accent)' : file ? 'var(--green)' : 'var(--border)'}`,
+              borderRadius: 'var(--radius-md)',
+              padding: '32px 20px',
+              textAlign: 'center',
+              cursor: 'pointer',
+              background: dragOver ? 'var(--bg-subtle)' : file ? 'var(--green-bg)' : 'var(--bg-subtle)',
+              transition: 'all 0.15s',
+              marginBottom: 20,
+              outline: 'none',
+            }}
+            onClick={() => !uploading && !isTriaging && fileInputRef.current?.click()}
+            onKeyDown={e => e.key === 'Enter' && !uploading && !isTriaging && fileInputRef.current?.click()}
+            onDragOver={e => { e.preventDefault(); setDragOver(true); }}
+            onDragLeave={() => setDragOver(false)}
+            onDrop={e => {
+              e.preventDefault();
+              setDragOver(false);
+              handleFileSelect(e.dataTransfer.files[0]);
+            }}
+          >
+            {file ? (
+              <>
+                <div style={{ fontSize: 32, marginBottom: 8 }}>
+                  {recordType === 'BLOOD_TEST' ? '🩸' : '📄'}
+                </div>
+                <div style={{
+                  fontSize: 14, fontWeight: 600,
+                  color: 'var(--green)', marginBottom: 4,
+                }}>
+                  {file.name}
+                </div>
+                <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+                  {formatSize(file.size)} · {file.type === 'application/pdf' ? 'PDF' : file.type}
+                </div>
+                {!uploading && !isTriaging && (
+                  <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 6 }}>
+                    Click to change file
+                  </div>
+                )}
+              </>
+            ) : (
+              <>
+                <div style={{ fontSize: 36, marginBottom: 12 }}>📎</div>
+                <div style={{
+                  fontSize: 15, fontWeight: 600,
+                  color: 'var(--text-primary)', marginBottom: 6,
+                }}>
+                  Click to select your report
+                </div>
+                <div style={{ fontSize: 13, color: 'var(--text-muted)' }}>
+                  or drag and drop here
+                </div>
+                <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 6 }}>
+                  PDF, JPG, PNG — up to {MAX_FILE_MB}MB
+                </div>
+              </>
+            )}
+          </div>
+
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept=".pdf,.jpg,.jpeg,.png"
+            style={{ display: 'none' }}
+            onChange={e => handleFileSelect(e.target.files[0])}
+          />
+
+          {/* Record type grid */}
+          <div style={{ marginBottom: 20 }}>
+            <label style={{
+              display: 'block', fontSize: 13, fontWeight: 600,
+              color: 'var(--text-secondary)', marginBottom: 10,
+            }}>
+              Type of report
+            </label>
+            <div style={{
+              display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 8,
+            }}>
+              {RECORD_TYPES.map(t => (
+                <button
+                  key={t.value}
+                  type="button"
+                  onClick={() => setRecordType(t.value)}
+                  style={{
+                    padding: '10px 6px',
+                    border: `1.5px solid ${recordType === t.value ? 'var(--brand-dark)' : 'var(--border)'}`,
+                    borderRadius: 'var(--radius-md)',
+                    background: recordType === t.value ? 'var(--brand-dark)' : 'var(--bg-subtle)',
+                    color: recordType === t.value ? 'var(--text-inverse)' : 'var(--text-secondary)',
+                    cursor: 'pointer',
+                    display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4,
+                    fontSize: 11, fontWeight: recordType === t.value ? 700 : 500,
+                    transition: 'all 0.15s',
+                    fontFamily: 'var(--font-body)',
+                  }}
+                >
+                  <span style={{ fontSize: 18 }}>{t.icon}</span>
+                  <span>{t.label}</span>
+                </button>
+              ))}
+            </div>
+            {isBloodTestPdf && (
+              <div style={{
+                marginTop: 10, padding: '8px 12px',
+                background: 'var(--green-bg)',
+                border: '1px solid var(--green)',
+                borderRadius: 'var(--radius-md)',
+                fontSize: 12, color: 'var(--green)',
+                display: 'flex', alignItems: 'center', gap: 8,
+              }}>
+                <span>✓</span>
+                <span>
+                  Blood test PDF detected — we'll automatically analyse your results and show your risk score.
+                </span>
+              </div>
+            )}
+          </div>
+
+          {/* Date + lab */}
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14, marginBottom: 20 }}>
+            <div>
+              <label htmlFor="drawDate" style={{
+                display: 'block', fontSize: 13, fontWeight: 600,
+                color: 'var(--text-secondary)', marginBottom: 6,
+              }}>
+                Date of test <span style={{ color: 'var(--red)' }}>*</span>
+              </label>
+              <input
+                id="drawDate"
+                type="date"
+                value={drawDate}
+                onChange={e => setDrawDate(e.target.value)}
+                max={new Date().toISOString().split('T')[0]}
+                style={{
+                  width: '100%', boxSizing: 'border-box',
+                  border: '1.5px solid var(--border)',
+                  borderRadius: 'var(--radius-md)',
+                  padding: '11px 12px', fontSize: 14,
+                  fontFamily: 'var(--font-body)',
+                  color: 'var(--text-primary)',
+                  background: 'var(--bg-subtle)', outline: 'none',
+                }}
+                onFocus={e => (e.target.style.borderColor = 'var(--brand-accent)')}
+                onBlur={e  => (e.target.style.borderColor = 'var(--border)')}
+              />
+            </div>
+            <div>
+              <label htmlFor="labName" style={{
+                display: 'block', fontSize: 13, fontWeight: 600,
+                color: 'var(--text-secondary)', marginBottom: 6,
+              }}>
+                Lab / hospital (optional)
+              </label>
+              <input
+                id="labName"
+                type="text"
+                value={labName}
+                onChange={e => setLabName(e.target.value)}
+                placeholder="e.g. Thyrocare, Metropolis"
+                style={{
+                  width: '100%', boxSizing: 'border-box',
+                  border: '1.5px solid var(--border)',
+                  borderRadius: 'var(--radius-md)',
+                  padding: '11px 12px', fontSize: 14,
+                  fontFamily: 'var(--font-body)',
+                  color: 'var(--text-primary)',
+                  background: 'var(--bg-subtle)', outline: 'none',
+                }}
+                onFocus={e => (e.target.style.borderColor = 'var(--brand-accent)')}
+                onBlur={e  => (e.target.style.borderColor = 'var(--border)')}
+              />
+            </div>
+          </div>
+
+          {/* Triage progress */}
+          {showTriageProgress && (
+            <div style={{
+              marginBottom: 16, padding: '14px 16px',
+              background: stage === 'DONE' ? 'var(--green-bg)'
+                : stage === 'FAILED' ? 'var(--red-bg)'
+                : 'var(--amber-bg)',
+              border: `1px solid ${stage === 'DONE' ? 'var(--green)'
+                : stage === 'FAILED' ? 'var(--red)' : 'var(--amber)'}`,
+              borderRadius: 'var(--radius-md)',
+            }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: stage !== 'DONE' && stage !== 'FAILED' ? 10 : 0 }}>
+                <span style={{ fontSize: 18 }}>
+                  {stage === 'DONE' ? '✅' : stage === 'FAILED' ? '⚠️' : '⏳'}
+                </span>
+                <div style={{
+                  fontSize: 13, fontWeight: 600,
+                  color: stage === 'DONE' ? 'var(--green)'
+                    : stage === 'FAILED' ? 'var(--red)'
+                    : 'var(--amber)',
+                }}>
+                  {stageLabel}
+                </div>
+              </div>
+
+              {/* Progress bar */}
+              {isTriaging && (
+                <div style={{
+                  height: 4, background: 'var(--bg-hover)',
+                  borderRadius: 2, overflow: 'hidden',
+                }}>
+                  <div style={{
+                    height: '100%', borderRadius: 2,
+                    width: `${((TRIAGE_STAGES[stage]?.step ?? 0) / 6) * 100}%`,
+                    background: 'var(--brand-accent)',
+                    transition: 'width 0.4s ease',
+                  }} />
+                </div>
+              )}
+
+              {stage === 'FAILED' && triageError && (
+                <div style={{ fontSize: 12, color: 'var(--red)', marginTop: 6, lineHeight: 1.5 }}>
+                  {triageError}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Error */}
+          {error && (
+            <div style={{
+              marginBottom: 16, padding: '10px 14px',
+              background: 'var(--red-bg)',
+              border: '1px solid var(--red)',
+              borderRadius: 'var(--radius-md)',
+              fontSize: 13, color: 'var(--red)',
+            }} role="alert">
+              ⚠️ {error}
+            </div>
+          )}
+
+          {/* Submit button */}
+          <button
+            type="button"
+            onClick={handleUpload}
+            disabled={uploading || isTriaging || !file}
+            style={{
+              width: '100%', border: 'none',
+              borderRadius: 'var(--radius-md)',
+              padding: '14px 20px', fontSize: 15, fontWeight: 600,
+              color: 'var(--text-inverse)',
+              background: uploading || isTriaging || !file
+                ? 'var(--text-muted)'
+                : 'var(--brand-dark)',
+              cursor: uploading || isTriaging || !file ? 'not-allowed' : 'pointer',
+              fontFamily: 'var(--font-body)',
+              transition: 'background 0.15s',
+            }}
+          >
+            {uploading ? '⏳ Uploading…'
+              : isTriaging ? '🔬 Analysing your report…'
+              : '⬆️ Upload and analyse →'}
+          </button>
+
+          {/* Info note */}
+          <div style={{
+            marginTop: 14, fontSize: 12, color: 'var(--text-muted)',
+            lineHeight: 1.5, textAlign: 'center',
+          }}>
+            {isBloodTestPdf
+              ? 'Your blood test PDF will be read by AI and your navigator will be notified of the results.'
+              : 'Your report will be securely stored. Your navigator will be notified.'}
+          </div>
+        </div>
+
+        {/* Help text below card */}
+        <div style={{
+          marginTop: 20, padding: '16px 20px',
+          background: 'var(--bg-surface)',
+          border: '1px solid var(--border)',
+          borderRadius: 'var(--radius-lg)',
+        }}>
+          <div style={{
+            fontSize: 13, fontWeight: 600,
+            color: 'var(--text-primary)', marginBottom: 8,
+          }}>
+            What happens next?
+          </div>
+          {[
+            { icon: '🩸', text: 'Your report is securely uploaded and encrypted.' },
+            { icon: '🤖', text: 'Our AI reads the values and computes your risk score (blood tests only).' },
+            { icon: '📊', text: 'Your results appear instantly — you\'ll be taken there automatically.' },
+            { icon: '💬', text: 'Your navigator is notified and will follow up with you.' },
+          ].map((item, i) => (
+            <div key={i} style={{
+              display: 'flex', gap: 10, alignItems: 'flex-start',
+              marginBottom: i < 3 ? 8 : 0,
+            }}>
+              <span style={{ fontSize: 16, flexShrink: 0 }}>{item.icon}</span>
+              <span style={{ fontSize: 13, color: 'var(--text-secondary)', lineHeight: 1.5 }}>
+                {item.text}
+              </span>
+            </div>
+          ))}
+        </div>
+
+      </div>
+    </PatientAppShell>
+  );
+}
