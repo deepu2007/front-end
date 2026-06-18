@@ -2,7 +2,7 @@
 
 > Single source of truth for the **frontend** repo only.
 > Read this at the start of every new frontend chat session.
-> Last updated: 17 June 2026 — evening (Sprint 13 — chat Figma redesign live, welcome health summary, registration end-to-end fixed. 9 frontend commits today.)
+> Last updated: 18 June 2026 — Sprint 13 (18 Jun) — patient login onboarding redirect, results entry points, register link, consent page bg fix, skip-onboarding nudge, health profile settings section, PatientContext refreshPatient fix, EncryptedStringConverter hardening.
 > Repo: https://github.com/deepu-previu/previu-frontend
 
 ---
@@ -33,7 +33,7 @@
 ### Key test patients
 | Name | UUID | Notes |
 |---|---|---|
-| Rahul Dravid | `2a4c01ca-2322-4a62-8a13-bff9cb85fba0` | 5 draws, Previu Age=46.8, delta=+3.8. Used in chat tests. |
+| Rahul Dravid | `2a4c01ca-2322-4a62-8a13-bff9cb85fba0` | 5 draws, Previu Age=46.8, delta=+3.8. Used in chat tests. Encrypted columns cleared 18 Jun (key rotation). |
 | Virender Sehwag | `ff151861-8f39-4cf1-91cd-4c1fa1537b23` | First draw. V23 backfilled to MODERATE. Not valid for first-draw LOW tests. |
 
 ---
@@ -77,7 +77,7 @@
 --dp-surface: #ffffff  --dp-border: #e5e1d8  --dp-muted: #6b7280
 ```
 
-**⚠ No hardcoded hex values** (except `AVATAR_PALETTES`). Zero Tailwind. Zero MUI. All colors via `var(--token-name)`.
+**⚠ No hardcoded hex values** (except `AVATAR_PALETTES` and SVG gradient stops in `PreviuLogo`). Zero Tailwind. Zero MUI. All colors via `var(--token-name)`.
 **⚠ Chat files use inline `const T = { teal: '#0d9488', ... }` pending full var(--token) migration — known tech debt.**
 
 ---
@@ -91,14 +91,29 @@ previu-frontend/
 │   │   ├── ConsentCapture.jsx          ← Sprint 12 — DPDP §6 four-layer consent UI
 │   │   │   Used in RegisterPage step 1
 │   │   │   CORE_CONSENT_TEXT must match ConsentService.CORE_CONSENT_TEXT exactly
+│   │   │   Fonts: var(--font-body) throughout ✅ confirmed 18 Jun
 │   │   │   onConsentComplete({ consentGiven, layers }) callback to parent
 │   │   │
 │   │   ├── ErrorBoundary.jsx           ← Used in ChatPage + DoctorTriageView
 │   │   │
-│   │   ├── PatientLayout.js            ← Patient AppShell. Exports: PatientAppShell,
-│   │   │   PatientTopbar, PatientSidebar. NO PatientLayout export.
+│   │   ├── HealthProfileForm.jsx       ← NEW Sprint 13 (18 Jun 2026)
+│   │   │   Shared health profile form. Used by PatientSettingsPage + PatientOnboardingPage.
+│   │   │   Props: patient, initialData, onSave, onSkip, onBack, saveLabel, compact
+│   │   │   Manages: conditions chips, family history chips, medications, allergies
+│   │   │   API: PUT /api/patients/{id} with medicalHistory, allergies, currentMedications
+│   │   │   parseConditionsFromHistory(): reverse-parses "Conditions: X. Family history: Y."
+│   │   │   buildMedHistory(): constructs the string for storage
+│   │   │   onSkip: sets previu_onboarding_skipped, removes previu_onboarding_complete
+│   │   │   ⚠ File must be in src/components/ — use git mv if accidentally in src/pages/
+│   │   │
+│   │   ├── PatientLayout.js            ← UPDATED Sprint 13 (18 Jun 2026)
+│   │   │   Patient AppShell. Exports: PatientAppShell, PatientTopbar, PatientSidebar.
+│   │   │   NO PatientLayout export.
 │   │   │   Nav items: Chat, My Health Story, My Appointments, Book Appointment,
 │   │   │   Lab Tests, My Biological Age, My Care Plan, Settings
+│   │   │   NEW: "✏️ Complete your profile" nudge nav item — visible when
+│   │   │     previu_onboarding_skipped='true' AND previu_onboarding_complete not set
+│   │   │     Gold left-border, under "Profile" section heading. Disappears on completion.
 │   │   │
 │   │   └── features/chat/              ← Sprint 13 — full chat component tree
 │   │       ├── ChatWindow.jsx          ← UPDATED Sprint 13 v4 (Figma redesign)
@@ -109,10 +124,8 @@ previu-frontend/
 │   │       │          compact, welcomeSummary, initialPrompt
 │   │       │
 │   │       ├── WelcomeBubble.jsx       ← NEW Sprint 13 v4 (Figma redesign)
-│   │       │   Teal gradient banner, SVG icons (SparkleIcon, CheckCircleIcon,
-│   │       │   ClipboardIcon, ChartIcon, LightbulbIcon), yellow health tip card,
-│   │       │   3-state care plan widget (new/all-done/open), contextual lab widget,
-│   │       │   "Now" timestamp, Android GPU transform hint
+│   │       │   Teal gradient banner, SVG icons, yellow health tip card,
+│   │       │   3-state care plan widget, contextual lab widget, "Now" timestamp
 │   │       │   Props: patient, summaryData, onNavigate
 │   │       │   summaryData: { lastResult, openActionItems, totalActionItems,
 │   │       │                  previuAge, previuAgeDelta }
@@ -120,8 +133,6 @@ previu-frontend/
 │   │       │
 │   │       ├── MessageBubble.jsx       ← Unchanged
 │   │       ├── QuickReplyChip.jsx      ← UPDATED Sprint 13: type="button" fix
-│   │       │                              (Note: replaced by inline QuickActions in
-│   │       │                               ChatWindow — kept as dead code, no build error)
 │   │       └── ToolStatusCard.jsx      ← Unchanged
 │   │
 │   ├── hooks/
@@ -136,31 +147,45 @@ previu-frontend/
 │   │   │   Reads + clears sessionStorage('previu_chat_prompt') → passes as initialPrompt
 │   │   │   ErrorBoundary wraps ChatWindow (P0 closed Sprint 13)
 │   │   │   Patient from: localStorage.getItem('previu_patient') (NOT usePatient())
-│   │   │   fetchPatientSummary() returns:
-│   │   │     { lastResult, openActionItems, totalActionItems, previuAge, previuAgeDelta }
-│   │   │   Field names confirmed from live API:
-│   │   │     previuAge → data.previuAgeYears
-│   │   │     ageDelta  → data.ageDeltaYears
-│   │   │     risk      → result.consensusRiskLevel (camelCase)
-│   │   │     care plan → item.completed (boolean, not status enum)
 │   │   │
-│   │   ├── RegisterPage.js             ← UPDATED Sprint 13 (17 Jun 2026)
+│   │   ├── PatientLoginPage.jsx        ← UPDATED Sprint 13 (18 Jun 2026)
+│   │   │   Login path: /api/patient-auth/login ✅
+│   │   │   postLoginRoute(): 3-branch logic:
+│   │   │     previu_onboarding_complete='true'  → /patient/chat
+│   │   │     previu_onboarding_skipped='true'   → /patient/onboarding (nudge)
+│   │   │     neither                            → /patient/onboarding (first-time)
+│   │   │   handleAuthSuccess(): calls refreshPatient() BEFORE navigate()
+│   │   │     fixes PatientContext null on first-login (same-tab localStorage fix)
+│   │   │   ChangePasswordScreen.onDone: also uses postLoginRoute()
+│   │   │   Register link: "New to Previu? Create your account →" → /register
+│   │   │   Staff link: "Are you a navigator or doctor? Staff login →" → /nav-login
+│   │   │   imports usePatient() for refreshPatient destructure
+│   │   │
+│   │   ├── RegisterPage.js             ← UPDATED Sprint 13 (18 Jun 2026)
 │   │   │   Step 1: ConsentCapture, Step 2: registration form
-│   │   │   Phone fixes:
-│   │   │     - phonePrefilled state: readOnly only when pre-filled from ?phone= URL param
-│   │   │     - validatePhone(): accepts 10-digit (6–9 start), +91/91 prefix
-│   │   │       returns { phone: '91XXXXXXXXXX' } on success, { error: '...' } on failure
-│   │   │       specific error messages (digit count, invalid start digit)
-│   │   │     - Normalises to 91XXXXXXXXXX before API call
-│   │   │     - type="tel", autoComplete="off", placeholder="9876543210"
-│   │   │     - Hint: "No need to add +91 — we handle that for you."
-│   │   │   Sends: { patient: { ...form, phone: normalisedPhone, selfRegistered: true },
-│   │   │            consentGiven: true }
+│   │   │   Background: dark navy gradient (matches PatientLoginPage) ← 18 Jun fix
+│   │   │     was: var(--bg-canvas) (cream) — now: linear-gradient(135deg, var(--brand-dark)...)
+│   │   │   Phone: validatePhone(), normalise to 91XXXXXXXXXX before API call
+│   │   │   Sends: { patient: { ...form, selfRegistered: true }, consentGiven: true }
 │   │   │
-│   │   ├── PatientOnboardingPage.jsx   ← Sprint 12: /patient/onboarding
+│   │   ├── PatientOnboardingPage.jsx   ← UPDATED Sprint 13 (18 Jun 2026)
 │   │   │   3-step: Welcome → Risk intake (Constitution §VIII) → First action CTA
-│   │   │   Sets previu_onboarding_complete in localStorage when done
-│   │   │   ⚠ First-login redirect not yet wired in PatientLoginPage
+│   │   │   ONBOARDING_STORAGE_KEY  = 'previu_onboarding_complete'
+│   │   │   ONBOARDING_SKIPPED_KEY  = 'previu_onboarding_skipped'  ← NEW 18 Jun
+│   │   │   RiskIntakeStep: now delegates to <HealthProfileForm> (no duplication)
+│   │   │     CONDITIONS + FAMILY_CONDITIONS constants moved to HealthProfileForm.jsx
+│   │   │   Skip behaviour:
+│   │   │     "Skip for now" → sets SKIPPED, removes COMPLETE, calls onNext(skipped:true)
+│   │   │     "Go to dashboard" / finish() → sets COMPLETE, removes SKIPPED
+│   │   │   ⚠ previu_onboarding_complete only set on genuine completion paths
+│   │   │
+│   │   ├── PatientSettingsPage.jsx     ← UPDATED Sprint 13 (18 Jun 2026)
+│   │   │   Sections: ✏️ Edit Profile | 🔑 Change Password | 🩺 Health Profile (NEW)
+│   │   │   Health Profile section:
+│   │   │     GET /api/patients/{id} on mount → pre-populates HealthProfileForm
+│   │   │     Uses <HealthProfileForm> with initialData={healthData}, compact prop
+│   │   │     healthLoading gate: shows spinner until data loads
+│   │   │     Saves via PUT /api/patients/{id}. Updates take effect on next triage.
 │   │   │
 │   │   ├── PatientCarePlanPage.jsx     ← Sprint 12: /patient/care-plan
 │   │   │   GET /api/patients/{id}/care-plan
@@ -172,28 +197,30 @@ previu-frontend/
 │   │   │   RISK_CONFIG: label, meaning, actions[], chatPrompt per state
 │   │   │   Stores chatPrompt in sessionStorage('previu_chat_prompt') → ChatPage pre-fill
 │   │   │   Emergency 112 notice for HIGH/CRITICAL
-│   │   │   ⚠ No entry point from Health Timeline — patient must navigate directly
 │   │   │
-│   │   ├── PatientHealthTimeline.jsx   ← Sprint 10: /patient/timeline
-│   │   │   ⚠ No "View results" link to /patient/results/:triageId (Sprint 14 item)
+│   │   ├── PatientHealthTimeline.jsx   ← UPDATED Sprint 13 (18 Jun 2026)
+│   │   │   RiskTimeline rows: each row now has "View full report →" button
+│   │   │     onClick → navigate(`/patient/results/${triageId}`)
+│   │   │   useNavigate added (was missing)
+│   │   │   onViewReport prop wired through RiskTimeline → main page handleViewReport
+│   │   │   Deduplication: keeps latest triage per healthRecordId
 │   │   │
 │   │   ├── PatientPreviuAgePage.jsx    ← Sprint 10: /patient/previu-age
-│   │   ├── PatientLoginPage.jsx        ← Login path: /api/patient-auth/login ✅
-│   │   │   ⚠ First-login → /patient/onboarding redirect not yet wired (Sprint 14)
 │   │   └── DoctorPatientsPage.jsx      ← FIXED Sprint 12: d.patients (not d.content)
 │   │
 │   ├── services/
-│   │   ├── chatService.js              ← SSE streaming + tool loop (book_appointment,
-│   │   │   order_lab_test, update_profile). Tool loop up to 5 iterations.
-│   │   │   sendChatMessage() manages SSE parsing. DO NOT reimplement in components.
+│   │   ├── chatService.js              ← SSE streaming + tool loop
 │   │   └── api.js                      ← Axios instance. 401/403 → /nav-login or /login
 │   │
 │   ├── context/
 │   │   ├── AuthContext.js              ← Navigator/Doctor. useAuth() only.
-│   │   └── PatientContext.js           ← Patient. usePatient() only.
-│   │                                     Note: ChatPage.jsx does NOT use usePatient() —
-│   │                                     reads localStorage('previu_patient') directly
-│   │                                     to match existing chatService.js pattern.
+│   │   └── PatientContext.js           ← UPDATED Sprint 13 (18 Jun 2026)
+│   │       usePatient() → { patient, logout, refreshPatient }
+│   │       refreshPatient(): re-reads previu_patient from localStorage + calls setPatient()
+│   │       WHY: same-tab localStorage writes don't fire window 'storage' event.
+│   │       PatientLoginPage calls refreshPatient() after writing previu_patient so
+│   │       child components (PatientOnboardingPage) get non-null patient.id immediately.
+│   │       Note: ChatPage.jsx does NOT use usePatient() — reads localStorage directly.
 │   │
 │   └── App.js                          ← All routes wired. Sprint 12 routes confirmed:
 │                                           /patient/onboarding → PatientOnboardingPage ✅
@@ -218,11 +245,13 @@ previu-frontend/
 ```
 POST /api/public/patients              ← Registration. Body: { patient: {...}, consentGiven: true }
                                           Returns 422 CONSENT_REQUIRED if consentGiven != true
-                                          Returns 400 if field value too long (not 409)  ← Sprint 13 fix
-                                          Returns 409 only for real duplicate phone/email ← Sprint 13 fix
+                                          Returns 400 if field value too long  ← Sprint 13 fix
+                                          Returns 409 only for real duplicate  ← Sprint 13 fix
 POST /api/patient-auth/login           ← Password login. NOT /api/auth/patient/login (404)
 POST /api/patient-auth/send-otp        ← OTP step 1
 POST /api/patient-auth/verify-otp      ← OTP step 2
+GET  /api/patients/{id}                ← Full patient record. PATIENT JWT allowed.
+PUT  /api/patients/{id}                ← Update profile + health fields. PATIENT JWT allowed.
 GET  /api/patients/{id}/triage-history ← All triage results. Patient JWT allowed.
 GET  /api/patients/{id}/care-plan      ← Navigator action items. Patient JWT allowed.
 GET  /api/previu-age/{patientId}        ← Latest Previu Age (204 if <2 draws)
@@ -252,23 +281,17 @@ item.completed        // ✅ boolean  (was item.status === 'PENDING' — always 
 // Triage risk — correct field (Sprint 13 fix):
 result.consensusRiskLevel  // ✅ camelCase  (was result.consensus_risk_level — never matched)
 
-// PreviuAge — no double /api/:
-fetch(`${API_BASE}/previu-age/${patientId}`)      // ✅
-fetch(`${API_BASE}/api/previu-age/${patientId}`)  // ❌ 500 error
+// HealthProfileForm initialData shape (from GET /api/patients/{id}):
+{
+  medicalHistory:     string,  // "Conditions: X, Y. Family history: A, B."
+  allergies:          string,
+  currentMedications: string,
+}
+// ⚠ initialData.medications is undefined — form falls back to initialData.currentMedications
 
 // Chat SSE event type:
 evt.type === 'text_delta' && evt.text  // ✅ ClaudeApiClient format
 evt.type === 'content_block_delta'     // ❌ raw Anthropic format (never reaches client)
-
-// DoctorPortal response shape:
-d.patients || []  // ✅ correct
-d.content  || []  // ❌ always empty (Sprint 12 fix)
-
-// Phone normalisation (RegisterPage):
-// validatePhone('9876543210')   → { phone: '919876543210' }
-// validatePhone('+919876543210') → { phone: '919876543210' }
-// validatePhone('919876543210') → { phone: '919876543210' }
-// validatePhone('1234567890')   → { error: "must start with 6, 7, 8, or 9" }
 ```
 
 ### RiskLevel enum (backend) — exact values
@@ -292,33 +315,67 @@ LOW | MODERATE | HIGH | UNKNOWN
 
 ---
 
-## ✅ Sprint 13 — Completed 17 June 2026
+## ✅ Sprint 13 (18 Jun 2026) — Completed Today
+
+### Patient Login Flow
+- `PatientLoginPage.jsx` — `postLoginRoute()` 3-branch logic (complete/skipped/new)
+- `PatientLoginPage.jsx` — `refreshPatient()` called after localStorage write (null patient.id bug fix)
+- `PatientLoginPage.jsx` — "New to Previu? Create your account →" register link added
+- `PatientContext.js` — `refreshPatient()` function exposed in Provider value
+
+### Onboarding
+- `PatientOnboardingPage.jsx` — `ONBOARDING_SKIPPED_KEY` constant added
+- Skip → sets `previu_onboarding_skipped` only (not complete); last-login nudge back to onboarding
+- Genuine completion → sets `previu_onboarding_complete` + removes skipped flag
+- `RiskIntakeStep` refactored to use `<HealthProfileForm>` (no code duplication)
+
+### Health Profile
+- `HealthProfileForm.jsx` — new shared component (`src/components/`)
+- `PatientSettingsPage.jsx` — new "🩺 Health Profile" section with pre-populated fields
+- `PatientLayout.js` — "✏️ Complete your profile" nudge in sidebar when skipped
+
+### Timeline & Results
+- `PatientHealthTimeline.jsx` — "View full report →" on every risk row → `/patient/results/:triageId`
+
+### Registration
+- `RegisterPage.js` — background changed to dark navy gradient (matches login page)
+- `ConsentCapture.jsx` fonts confirmed correct (var(--font-body) throughout)
+
+### Backend hardening (committed to PreviuAgenticPlatform)
+- `EncryptedStringConverter.java` — explicit `log.error()` on decrypt failure instead of silent Hibernate fallback
+
+### Encryption incident — 18 Jun 2026
+- Original `APP_ENCRYPTION_KEY` lost during secret rotation on 15 Jun
+- Encrypted columns (`medicalHistory`, `allergies`, `currentMedications`) showed ciphertext in UI
+- **Resolution:** NULL'd encrypted columns for test patients via SQL. Current Railway key is now the active key for all new writes. `DataMigrationService` re-encrypt step N/A (no legacy ciphertext remains).
+- ⚠ If new patients report ciphertext in Settings: check `APP_ENCRYPTION_KEY` matches the key active when their data was written
+
+---
+
+## ✅ Sprint 13 (17 Jun 2026) — Completed Yesterday
 
 ### Chat
 - `WelcomeBubble.jsx` — new component, teal gradient banner, health summary widgets
-- `ChatWindow.jsx` v4 — Figma redesign, useNavigate, 2-step clear, useMemo separators, stable timestamps
-- `ChatPage.jsx` — parallel summary fetch, sessionStorage pre-fill, ErrorBoundary (P0 closed)
-- `QuickReplyChip.jsx` — `type="button"` fix
+- `ChatWindow.jsx` v4 — Figma redesign, useNavigate, 2-step clear, useMemo separators
+- `ChatPage.jsx` — parallel summary fetch, sessionStorage pre-fill, ErrorBoundary
 - Risk label fallback: `UNKNOWN` → amber (was `LOW` → green — clinical mislabelling fixed)
-- Quick actions pinned outside scroll area (input bar always visible)
-- Mobile: 360px/375px/390px/430px tested, no layout issues
 
 ### Registration
-- `RegisterPage.js` — `phonePrefilled` state (lock bug fix), `validatePhone()`, `type="tel"`, hint text
-- Phone format: normalise to `91XXXXXXXXXX` before API call
+- `RegisterPage.js` — `phonePrefilled` state, `validatePhone()`, `type="tel"`, hint text
 
 ---
 
 ## 🔧 Remaining TODO (Sprint 14)
 
-- [ ] **Wire first-login → `/patient/onboarding`** — Check `previu_onboarding_complete` in `PatientLoginPage`
-- [ ] **Wire triage result entry points** — `PatientHealthTimeline` each row → `/patient/results/:triageId`; post-upload auto-redirect
 - [ ] **Fix care plan description format** — `TriageActionOrchestrator` stores `"ACUTE ALERT | MODERATE | ..."` prefix (backend fix)
 - [ ] **Dr. Ajay sign-off on WelcomeBubble copy** — Patient-facing copy needs clinical review before go-live
 - [ ] **Add `--teal`, `--teal-bg`, `--teal-dark`, `--yellow-bg` to `index.css`** — Chat files currently use inline `const T` fallbacks
 - [ ] **Symptom log patient UI** — Backend endpoint also missing
 - [ ] **`type: "module"` in `package.json`** — Eliminates Node ES module warning on test runs
 - [ ] **application.properties secret cleanup** — Backend side
+- [ ] **Switch `previu.doctor.ajay.navigatorId`** — Saju's UUID → Dr. Ajay's actual UUID before go-live
+- [ ] **Legacy 10-digit phone normalisation** — one-time SQL after Rakesh sign-off
+- [ ] **Terra wearable integration** — intern PoC scoped
 
 ---
 
@@ -326,28 +383,35 @@ LOW | MODERATE | HIGH | UNKNOWN
 
 > Newest first.
 
+### Sprint 13 — 18 June 2026
+
+- **`postLoginRoute()` 3-branch logic** — `previu_onboarding_complete` → chat; `previu_onboarding_skipped` → onboarding (nudge); neither → onboarding (first-time). Never route skipped patients to chat on login.
+
+- **`refreshPatient()` is mandatory after writing `previu_patient`** — Same-tab localStorage writes don't fire the `storage` event. `PatientContext` won't re-initialise without an explicit `refreshPatient()` call. Forgetting this causes `patient.id = null` in all child components until page reload.
+
+- **`HealthProfileForm` is the single source of truth for health profile UI** — Do not duplicate CONDITIONS, FAMILY_CONDITIONS, chip logic, or PUT /api/patients logic. Always use `<HealthProfileForm>` in both settings and onboarding contexts.
+
+- **Skip ≠ Complete** — `previu_onboarding_skipped` and `previu_onboarding_complete` are separate keys. Only `complete` gates the post-login route to chat. Skip routes patient back to onboarding on every subsequent login until they complete it.
+
+- **`git mv src/pages/HealthProfileForm.jsx src/components/HealthProfileForm.jsx`** — If the file lands in pages/ by mistake, always use `git mv` (not delete+create) to preserve history.
+
+- **RegisterPage background must match LoginPage** — Both use `linear-gradient(135deg, var(--brand-dark) 0%, #0a1a2e 60%, #152844 100%)`. The two gradient stop hex values (`#0a1a2e`, `#152844`) are the only permitted hardcoded hex in these files.
+
+- **`EncryptedStringConverter` decrypt failure = ERROR log, not silent** — Added explicit catch for `EncryptionException` in `convertToEntityAttribute`. If you see `APP_ENCRYPTION_KEY mismatch likely` in Railway logs, the key in Railway doesn't match what was used to encrypt existing rows. Do NOT rotate the key until `DataMigrationService` re-encrypts all rows with the new key first.
+
 ### Sprint 13 — 17 June 2026
 
 - **Chat architecture: thin shell pattern** — `ChatPage.jsx` is a thin shell. All SSE logic lives in `useChat.js` + `chatService.js`. `ChatWindow.jsx` is pure UI. DO NOT reimplement SSE parsing in `ChatPage` or `ChatWindow`.
 
-- **WelcomeBubble is UI-only, never in apiMessages** — Welcome content rendered above message list in `ChatWindow.jsx`. Never inserted into `displayMessages` or `apiMessages`. Claude never sees it.
+- **WelcomeBubble is UI-only, never in apiMessages** — Welcome content rendered above message list. Never inserted into `displayMessages` or `apiMessages`. Claude never sees it.
 
 - **`fetchPatientSummary()` graceful degradation** — If any of the 3 parallel API calls fail, chat still opens with empty/null widget data. Never blocks the chat.
 
-- **Phone normalisation canonical format is `91XXXXXXXXXX`** — 12 digits. All new registrations stored this way. Legacy 10-digit records still in DB — `PatientAuthService.normalisePhone()` handles them via multi-format lookup.
+- **Phone normalisation canonical format is `91XXXXXXXXXX`** — 12 digits. All new registrations stored this way.
 
-- **Care plan 3-state widget logic:**
-  - `openActionItems > 0` → "N open" / "Tap to view"
-  - `openActionItems === 0 && totalActionItems > 0` → "All done!" / "Great progress 🎉"
-  - `totalActionItems === 0` → "Not set up yet" / "Your navigator will add steps soon"
+- **`useMemo` for date separators** — `lastDateLabel` must not be mutated during render.
 
-- **`useMemo` for date separators** — `lastDateLabel` must not be mutated during render. Pre-compute via `useMemo([displayMessages.length])`.
-
-- **`msgTimestamps` via `useRef`** — Stable Map. Only set on new messages. Prevents shifting timestamps on re-render.
-
-- **No `window.confirm()` or `window.alert()`** — Banned per FIGMA_TO_CODE_CHECKLIST §5. Use 2-step inline confirmation (see Clear button in ChatWindow).
-
-- **No eslint-disable for `react-hooks/exhaustive-deps`** — Plugin not installed. Build fails if referenced.
+- **No `window.confirm()` or `window.alert()`** — Banned per FIGMA_TO_CODE_CHECKLIST §5. Use 2-step inline confirmation.
 
 - **`type="button"` on all `<button>` elements** — Without this, buttons inside forms trigger submit. Apply to every button, everywhere.
 

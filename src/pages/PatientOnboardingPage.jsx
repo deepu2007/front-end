@@ -155,7 +155,7 @@ function FirstActionStep({ onComplete }) {
           title: 'Upload an existing report',
           body: 'Already have a recent blood test? Upload it and get your results in minutes.',
           cta: 'Upload report',
-          path: '/patient/chat',
+          path: '/patient/upload',
         },
         {
           icon: '💬',
