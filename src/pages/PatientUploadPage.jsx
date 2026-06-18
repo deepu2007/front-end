@@ -467,7 +467,7 @@ export default function PatientUploadPage() {
             </div>
           </div>
 
-          {/* Error */
+          {/* Error */}
           {error && (
             <div style={{
               marginBottom: 16, padding: '10px 14px',
