@@ -150,9 +150,21 @@ export default function PatientUploadPage() {
 
   // ── Step indicator ───────────────────────────────────────────────────────
   const steps = [
-    { label: 'Upload', done: !!file },
-    { label: 'Analyse', done: stage === 'DONE' },
-    { label: 'Results', done: false },
+    {
+      label:  'Upload',
+      done:   uploading || isTriaging || stage === 'DONE',
+      active: !!file && !uploading && !isTriaging && stage === 'IDLE',
+    },
+    {
+      label:  'Analyse',
+      done:   stage === 'DONE',
+      active: isTriaging || uploading,
+    },
+    {
+      label:  'Results',
+      done:   false,
+      active: stage === 'DONE',
+    },
   ];
 
   return (
@@ -195,14 +207,14 @@ export default function PatientUploadPage() {
                   width: 28, height: 28, borderRadius: '50%', flexShrink: 0,
                   display: 'flex', alignItems: 'center', justifyContent: 'center',
                   fontSize: 12, fontWeight: 700,
-                  background: s.done ? 'var(--green)' : i === 0 && file ? 'var(--brand-dark)' : 'var(--bg-hover)',
-                  color: s.done || (i === 0 && file) ? 'var(--text-inverse)' : 'var(--text-muted)',
+                  background: s.done ? 'var(--green)' : s.active ? 'var(--brand-dark)' : 'var(--bg-hover)',
+                  color: s.done || s.active ? 'var(--text-inverse)' : 'var(--text-muted)',
                 }}>
-                  {s.done ? '✓' : i + 1}
+                  {s.done ? '✓' : s.active && !s.done ? '●' : i + 1}
                 </div>
                 <span style={{
-                  fontSize: 12, fontWeight: 500,
-                  color: s.done ? 'var(--green)' : 'var(--text-muted)',
+                  fontSize: 12, fontWeight: 600,
+                  color: s.done ? 'var(--green)' : s.active ? 'var(--brand-dark)' : 'var(--text-muted)',
                 }}>
                   {s.label}
                 </span>
