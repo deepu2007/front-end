@@ -27,6 +27,7 @@ import { PatientAppShell } from '../components/PatientLayout';
 import ErrorBoundary from '../components/ErrorBoundary';
 import ChatWindow from '../components/features/chat/ChatWindow';
 import { useChat } from '../hooks/useChat';
+import { buildTriageContext } from '../services/chatService';
 
 const API_BASE =
   process.env.REACT_APP_API_URL ||
@@ -152,7 +153,12 @@ function ChatError({ error, onRetry }) {
 // ─── Main ChatPage ─────────────────────────────────────────────────────────────
 export default function ChatPage() {
   const patient = useMemo(() => getPatient(), []);
-  const { displayMessages, isLoading, error, sendMessage, clearChat } = useChat(patient);
+  // Build clinical context string for system prompt injection.
+  // welcomeSummary is null while loading — triageContext will be null too,
+  // so the first message gets "No triage results available yet" which is fine.
+  // Once summary loads (usually < 1s) subsequent messages get full context.
+  const triageContext = buildTriageContext(welcomeSummary);
+  const { displayMessages, isLoading, error, sendMessage, clearChat } = useChat(patient, triageContext);
 
   const [welcomeSummary, setWelcomeSummary] = useState(null); // null = loading
   const [initialPrompt,  setInitialPrompt]  = useState('');
