@@ -12,7 +12,7 @@ const TOOL_LABELS = {
   update_profile:   { emoji: '👤', label: 'Updating your profile' },
 };
 
-export function useChat(patient) {
+export function useChat(patient, triageContext) {
   const [apiMessages, setApiMessages]       = useState([]);
   const [displayMessages, setDisplayMessages] = useState([]);
   const [isLoading, setIsLoading]           = useState(false);
@@ -43,6 +43,7 @@ export function useChat(patient) {
       await sendChatMessage({
         messages: nextApiMessages,
         patient,
+        triageContext,
 
         onChunk: (chunk) => {
           setDisplayMessages(prev => {

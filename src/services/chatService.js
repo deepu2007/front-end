@@ -8,6 +8,62 @@ import { executeToolCall } from './toolRouter';
 const API_BASE = process.env.REACT_APP_API_URL
   || 'https://previuagenticplatform-production.up.railway.app/api';
 
+// ── Build clinical context string for system prompt injection ─────────────────
+// Summarises the patient's latest triage result and care plan into a compact
+// string that ChatService injects into the governed system prompt (v1.1).
+// Only patient-readable fields included — no raw UUIDs or internal metadata.
+// Sprint 13 (18 Jun 2026): enables HealthBot to answer questions about the
+// patient's own test results.
+export function buildTriageContext(welcomeSummary) {
+  if (!welcomeSummary) return null;
+
+  const { lastResult, openActionItems, totalActionItems, previuAge, previuAgeDelta } = welcomeSummary;
+  const lines = [];
+
+  if (lastResult) {
+    const riskLevel = lastResult.consensusRiskLevel || 'UNKNOWN';
+    const riskScore = lastResult.consensusRiskScore != null ? lastResult.consensusRiskScore : null;
+    const drawDate  = lastResult.drawDate
+      ? new Date(lastResult.drawDate).toLocaleDateString('en-IN',
+          { day: 'numeric', month: 'short', year: 'numeric' })
+      : 'recent draw';
+
+    lines.push(`Latest blood test (${drawDate}):`);
+    lines.push(`- Risk level: ${riskLevel}${riskScore != null ? `, Risk score: ${riskScore}/100` : ''}`);
+
+    if (lastResult.claudeKeyFindings) {
+      // Strip [AUTO] internal prefix in case it leaked
+      const findings = lastResult.claudeKeyFindings
+        .replace(/^\[AUTO\][\s\S]*?\|\s*/g, '').trim();
+      if (findings) lines.push(`- Key findings: ${findings.slice(0, 400)}`);
+    }
+
+    if (lastResult.claudeRecommendation) {
+      const rec = lastResult.claudeRecommendation
+        .replace(/^\[AUTO\][\s\S]*?\|\s*/g, '').trim();
+      if (rec) lines.push(`- Recommendations: ${rec.slice(0, 300)}`);
+    }
+
+    if (lastResult.hasAcuteAlert && lastResult.acuteAlertDetail) {
+      lines.push(`- ⚠ ACUTE ALERT: ${lastResult.acuteAlertDetail}`);
+    }
+  } else {
+    lines.push('No blood test results on file yet for this patient.');
+  }
+
+  if (previuAge) {
+    const sign  = previuAgeDelta != null && parseFloat(previuAgeDelta) >= 0 ? '+' : '';
+    const delta = previuAgeDelta != null ? ` (${sign}${previuAgeDelta} yrs vs chronological age)` : '';
+    lines.push(`Previu biological age: ${previuAge} yrs${delta}`);
+  }
+
+  if (totalActionItems > 0) {
+    lines.push(`Care plan: ${openActionItems} open item${openActionItems !== 1 ? 's' : ''} of ${totalActionItems} total`);
+  }
+
+  return lines.length > 0 ? lines.join('\n') : null;
+}
+
 /**
  * Main entry point — sends messages to the Spring Boot chat proxy.
  * The proxy handles Anthropic streaming and tool_use detection server-side,
@@ -20,7 +76,7 @@ const API_BASE = process.env.REACT_APP_API_URL
  * @param {function} onToolUse Called when a tool call starts { toolName, input }
  * @returns {Promise<string>}  Final full assistant text
  */
-export async function sendChatMessage({ messages, patient, onChunk, onToolUse }) {
+export async function sendChatMessage({ messages, patient, triageContext, onChunk, onToolUse }) {
   const jwt = localStorage.getItem('previu_token');
 
   // Prune catalog from incoming history before first send —
@@ -40,6 +96,8 @@ export async function sendChatMessage({ messages, patient, onChunk, onToolUse })
       body: JSON.stringify({
         messages: conversationMessages,
         patient,
+        // Clinical context for system prompt injection — enables answers about patient's own results
+        ...(triageContext ? { triageContext } : {}),
       }),
     });
 
