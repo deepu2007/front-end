@@ -233,6 +233,7 @@ export default function ChatPage() {
               onClear={clearChat}
               patient={patient}
               welcomeSummary={welcomeSummary}
+              summaryReady={welcomeSummary !== null}
               initialPrompt={initialPrompt}
             />
           </ErrorBoundary>
