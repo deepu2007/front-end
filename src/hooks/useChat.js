@@ -3,7 +3,7 @@
 //   - Tool status cards no longer duplicated across loop iterations
 //   - Line breaks preserved in streamed assistant text
 
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useRef, useEffect } from 'react';
 import { sendChatMessage } from '../services/chatService';
 
 const TOOL_LABELS = {
@@ -13,6 +13,12 @@ const TOOL_LABELS = {
 };
 
 export function useChat(patient, triageContext) {
+  // Keep triageContext in a ref so sendMessage always reads the latest value.
+  // Without this, the useCallback closure captures triageContext at hook creation
+  // time — if welcomeSummary hasn't loaded yet (first render), the chat request
+  // goes with null context even if the summary loaded before the user sent.
+  const triageContextRef = useRef(triageContext);
+  useEffect(() => { triageContextRef.current = triageContext; }, [triageContext]);
   const [apiMessages, setApiMessages]       = useState([]);
   const [displayMessages, setDisplayMessages] = useState([]);
   const [isLoading, setIsLoading]           = useState(false);
@@ -43,7 +49,7 @@ export function useChat(patient, triageContext) {
       await sendChatMessage({
         messages: nextApiMessages,
         patient,
-        triageContext,
+        triageContext: triageContextRef.current,
 
         onChunk: (chunk) => {
           setDisplayMessages(prev => {
