@@ -149,8 +149,11 @@ function QuickActions({ onSelect, disabled }) {
 // ─── Main ChatWindow ─────────────────────────────────────────────────────────
 export default function ChatWindow({
   displayMessages, isLoading, onSend, onClear, patient, onClose, compact,
-  welcomeSummary, initialPrompt,
+  welcomeSummary, initialPrompt, summaryReady = true,
 }) {
+  // summaryReady=false means triage context is still loading — disable input
+  // so the patient can't accidentally send a message with null clinical context.
+  const inputDisabled = isLoading || !summaryReady;
   const [input, setInput]               = useState('');
   const [clearPending, setClearPending] = useState(false);
   const bottomRef                       = useRef(null);
@@ -192,7 +195,7 @@ export default function ChatWindow({
 
   function handleSend() {
     const trimmed = input.trim();
-    if (!trimmed || isLoading) return;
+    if (!trimmed || inputDisabled) return;
     onSend(trimmed);
     setInput('');
     textareaRef.current?.focus();
@@ -349,7 +352,7 @@ export default function ChatWindow({
           borderTop: `1px solid ${C.gray200}`,
         }}>
           <div className="cw-col" style={{ width: '100%', margin: '0 auto' }}>
-            <QuickActions onSelect={onSend} disabled={isLoading} />
+            <QuickActions onSelect={onSend} disabled={inputDisabled} />
           </div>
         </div>
       )}
@@ -367,8 +370,8 @@ export default function ChatWindow({
           onChange={e => setInput(e.target.value)}
           onKeyDown={handleKeyDown}
           rows={1}
-          disabled={isLoading}
-          placeholder="Type a message…"
+          disabled={inputDisabled}
+          placeholder={summaryReady ? 'Type a message…' : 'Preparing your health context…'}
           aria-label="Type your health question"
           style={{
             flex: 1, resize: 'none',
@@ -393,18 +396,18 @@ export default function ChatWindow({
         <button
           type="button"
           onClick={handleSend}
-          disabled={!input.trim() || isLoading}
-          aria-label={isLoading ? 'Sending message' : 'Send message'}
+          disabled={!input.trim() || inputDisabled}
+          aria-label={isLoading ? 'Sending message' : summaryReady ? 'Send message' : 'Loading health context'}
           style={{
             width: 44, height: 44, borderRadius: '50%', border: 'none',
-            background: !input.trim() || isLoading
+            background: !input.trim() || inputDisabled
               ? C.gray200
               : T.teal,
-            color: !input.trim() || isLoading ? C.gray400 : '#fff',
-            cursor: !input.trim() || isLoading ? 'not-allowed' : 'pointer',
+            color: !input.trim() || inputDisabled ? C.gray400 : '#fff',
+            cursor: !input.trim() || inputDisabled ? 'not-allowed' : 'pointer',
             fontSize: 18, display: 'flex', alignItems: 'center',
             justifyContent: 'center', flexShrink: 0, transition: 'all 0.2s',
-            boxShadow: !input.trim() || isLoading ? 'none' : '0 2px 8px rgba(13,148,136,0.35)',
+            boxShadow: !input.trim() || inputDisabled ? 'none' : '0 2px 8px rgba(13,148,136,0.35)',
           }}
         >
           {isLoading
