@@ -379,6 +379,23 @@ LOW | MODERATE | HIGH | UNKNOWN
 
 ---
 
+## ⚠ Pre-go-live Sign-offs Required (Dr. Ajay Kumar)
+
+> These features are **code-complete and deployed** but MUST NOT be enabled in production without explicit Dr. Ajay sign-off. Each touches patient-facing clinical content governed by The Constitution §III.
+
+- [ ] **`patient-chat-system-prompt-v1.1.txt`** — Injects latest triage result, risk score, key findings, Previu Age, and care plan count into the HealthBot system prompt. Enables Claude to answer questions about the patient's own results. Sprint 13 (18 Jun 2026).
+  - File: `src/main/resources/prompts/patient-chat-system-prompt-v1.1.txt`
+  - Ref: The Constitution §III — AI boundaries
+
+- [ ] **`show_marker_trend` tool + `MarkerTrendWidget`** — When patient asks "show me my LDL trend", Claude calls `show_marker_trend`. Frontend renders an inline sparkline chart with historical marker values per draw. Tool description explicitly prohibits clinical interpretation — data display only. Sprint 13 (20 Jun 2026).
+  - Files: `ChatService.java` (tool schema + keywords), `toolRouter.js` (handler), `MarkerTrendWidget.jsx` (widget), `MessageBubble.jsx` (render), `useChat.js` (injection)
+  - Ref: The Constitution §III — AI Prohibition Zones; §I.1 — Six Prohibition Zones
+  - Widget shows "Raw lab values. Always verify with your care team." disclaimer
+
+**Sign-off process:** Share the tool description text + a screenshot of the feature on the test patient with Dr. Ajay. Once confirmed in writing, remove the `⚠ PENDING` flag from the relevant files and tick this checklist.
+
+---
+
 ## 📐 Conventions & Decisions
 
 > Newest first.
