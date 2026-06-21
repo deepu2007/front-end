@@ -3,6 +3,7 @@
 
 import React from 'react';
 import ToolStatusCard from './ToolStatusCard';
+import MarkerTrendWidget from './MarkerTrendWidget';
 
 const C = {
   navy:          '#0d1e35',
@@ -37,7 +38,33 @@ function AssistantAvatar({ size = 32 }) {
 
 export default function MessageBubble({ message, timestamp, compact }) {
   const { role, text, streaming, toolStatuses = [], error } = message;
-  const isUser   = role === 'user';
+
+  // Sprint 13 (20 Jun): inline marker trend widget
+  // ⚠ Constitution §III: displays raw data only — no clinical interpretation.
+  // ⚠ PENDING Dr. Ajay Kumar sign-off before go-live.
+  if (role === 'marker_trend') {
+    return (
+      <div style={{
+        display: 'flex', flexDirection: 'row', alignItems: 'flex-end',
+        gap: 8, marginBottom: compact ? 10 : 14,
+      }}>
+        <div style={{
+          width: compact ? 28 : 32, height: compact ? 28 : 32,
+          borderRadius: '50%', background: C.goldLight,
+          border: `2px solid ${C.goldBorder}`,
+          display: 'flex', alignItems: 'center', justifyContent: 'center',
+          fontSize: 14, flexShrink: 0, alignSelf: 'flex-end',
+        }}>🩺</div>
+        <MarkerTrendWidget
+          data={message.data}
+          markerName={message.markerName}
+          unit={message.unit}
+        />
+      </div>
+    );
+  }
+
+  const isUser = role === 'user';
   const avatarSz = compact ? 28 : 32;
 
   return (

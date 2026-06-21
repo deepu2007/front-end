@@ -478,13 +478,84 @@ function sanitiseOrderRequest(order) {
   return coerce(order);
 }
 
+// ─── show_marker_trend ───────────────────────────────────────────────────────
+// Fetches historical values of a specific marker from the patient's triage
+// history. Returns a structured array for the frontend MarkerTrendWidget.
+//
+// ⚠ Constitution §III: returns raw numerical data only — no interpretation.
+// ⚠ PENDING Dr. Ajay Kumar sign-off before go-live.
+// Ref: CONTEXT_frontend.md — Pre-go-live sign-offs.
+
+async function handleShowMarkerTrend(input, jwt) {
+  const { patientId, markerName } = input;
+
+  if (!patientId || !markerName) {
+    return { error: 'patientId and markerName are required.' };
+  }
+
+  // Fetch all triage results for this patient
+  const triageHistory = await apiGet(`/patients/${patientId}/triage-history`, jwt);
+
+  if (!Array.isArray(triageHistory) || triageHistory.length === 0) {
+    return { error: 'No triage history found for this patient.' };
+  }
+
+  // Extract marker data points from each draw's claudeRawResponse JSON
+  const dataPoints = [];
+  const nameLower  = markerName.toLowerCase();
+
+  for (const result of triageHistory) {
+    if (!result.claudeRawResponse) continue;
+
+    let parsed;
+    try {
+      parsed = typeof result.claudeRawResponse === 'string'
+        ? JSON.parse(result.claudeRawResponse)
+        : result.claudeRawResponse;
+    } catch { continue; }
+
+    const markers = parsed?.markers || parsed?.biomarkers || [];
+    const match   = markers.find(m =>
+      m.name?.toLowerCase().includes(nameLower) ||
+      m.marker?.toLowerCase().includes(nameLower)
+    );
+
+    if (!match) continue;
+
+    const value = parseFloat(match.value ?? match.result ?? match.val);
+    if (isNaN(value)) continue;
+
+    dataPoints.push({
+      drawDate: result.drawDate || result.createdAt?.split('T')[0] || null,
+      value:    Math.round(value * 100) / 100, // 2 decimal places
+      unit:     match.unit || '',
+      status:   (match.status || match.flag || '').toLowerCase(),
+    });
+  }
+
+  if (dataPoints.length === 0) {
+    return {
+      error: `No data found for marker "${markerName}". Available draws: ${triageHistory.length}. The marker name may not match exactly — try common abbreviations (e.g. "LDL" for "LDL Cholesterol").`,
+    };
+  }
+
+  return {
+    type:       'marker_trend',
+    markerName,
+    unit:       dataPoints[0]?.unit || '',
+    dataPoints: dataPoints.sort((a, b) => new Date(a.drawDate) - new Date(b.drawDate)),
+    drawCount:  dataPoints.length,
+  };
+}
+
 // ─── Public dispatcher ────────────────────────────────────────────────────────
 
 export async function executeToolCall(toolName, input, jwt) {
   switch (toolName) {
-    case 'book_appointment': return handleBookAppointment(input, jwt);
-    case 'order_lab_test':   return handleOrderLabTest(input, jwt);
-    case 'update_profile':   return handleUpdateProfile(input, jwt);
+    case 'book_appointment':  return handleBookAppointment(input, jwt);
+    case 'order_lab_test':    return handleOrderLabTest(input, jwt);
+    case 'update_profile':    return handleUpdateProfile(input, jwt);
+    case 'show_marker_trend': return handleShowMarkerTrend(input, jwt);
     default: return { error: `Unknown tool: ${toolName}` };
   }
 }

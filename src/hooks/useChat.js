@@ -7,9 +7,10 @@ import { useState, useCallback, useRef, useEffect } from 'react';
 import { sendChatMessage } from '../services/chatService';
 
 const TOOL_LABELS = {
-  book_appointment: { emoji: '📅', label: 'Checking appointments' },
-  order_lab_test:   { emoji: '🧪', label: 'Looking up lab tests' },
-  update_profile:   { emoji: '👤', label: 'Updating your profile' },
+  book_appointment:  { emoji: '📅', label: 'Checking appointments' },
+  order_lab_test:    { emoji: '🧪', label: 'Looking up lab tests' },
+  update_profile:    { emoji: '👤', label: 'Updating your profile' },
+  show_marker_trend: { emoji: '📈', label: 'Fetching your marker history' },
 };
 
 export function useChat(patient, triageContext) {
