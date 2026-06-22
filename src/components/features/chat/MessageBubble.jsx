@@ -17,9 +17,11 @@ const C = {
 };
 
 const TOOL_LABELS = {
-  book_appointment: { emoji: '📅', label: 'Checking appointments' },
-  order_lab_test:   { emoji: '🧪', label: 'Looking up lab tests' },
-  update_profile:   { emoji: '👤', label: 'Updating your profile' },
+  book_appointment:  { emoji: '📅', label: 'Checking available slots…' },
+  order_lab_test:    { emoji: '🏠', label: 'Arranging your home collection…' },
+  update_profile:    { emoji: '✓',  label: 'Saving your details…' },
+  show_marker_trend: { emoji: '📊', label: 'Pulling up your test history…' },
+  get_panel_pricing: { emoji: '💡', label: 'Getting your panel details…' },
 };
 
 function AssistantAvatar({ size = 32 }) {
