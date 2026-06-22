@@ -164,6 +164,15 @@ async function handleOrderLabTest(input, jwt) {
       return apiPost('/labtest/orders', completeOrder, jwt);
     }
 
+    case 'get_package_details': {
+      // GET /api/labtest/catalog/package/{query}
+      // Returns full SKU with testsIncluded array — all individual tests in the package.
+      // query can be SKU ID (e.g. 'AAROGYAM11') or package name (e.g. 'Aarogyam 1.1').
+      const packageQuery = input.packageQuery || input.skuId || input.name;
+      if (!packageQuery) return { error: 'packageQuery is required (SKU ID or package name).' };
+      return apiGet(`/labtest/catalog/package/${encodeURIComponent(packageQuery)}`, jwt);
+    }
+
     default:
       return { error: `Unknown action: ${action}` };
   }
