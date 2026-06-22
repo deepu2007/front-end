@@ -192,6 +192,13 @@ async function handleUpdateProfile(input, jwt) {
       // GET /patients/{id} — matches patientAPI.get(id)
       return apiGet(`/patients/${patientId}`, jwt);
 
+    case 'get_addresses':
+      // GET /patients/{patientId}/addresses — returns saved addresses including default
+      // AddressDTO.Response fields: id, addressType, street, city, state, zipCode,
+      //   country, landmark, isDefault
+      // Use the isDefault=true address for home collection.
+      return apiGet(`/patients/${patientId}/addresses`, jwt);
+
     case 'update_profile': {
       if (!confirmed) {
         return {
@@ -333,11 +340,19 @@ function buildCompleteOrderRequest(orderRequest, toolInput) {
       pincode:      String(toolInput.slotSearchRequest?.pincode ?? '560001'),
     };
   }
+  // Map from AddressDTO shape (street/zipCode) → Thyrocare shape (addressLine1/pincode)
+  // AddressDTO.Response uses: street, city, state, zipCode, country, landmark
+  // Thyrocare CreateOrderRequest.OrderAddress uses: addressLine1, city, state, country, pincode
+  if (o.address.street && !o.address.addressLine1) {
+    o.address.addressLine1 = o.address.street;
+  }
+  if (o.address.zipCode && !o.address.pincode) {
+    o.address.pincode = String(o.address.zipCode);
+  }
+
   // addressLine1 must never be blank — Thyrocare rejects it.
-  // Claude often puts the full address in addressLine2 and leaves addressLine1 empty.
   if (!o.address.addressLine1 || !o.address.addressLine1.trim()) {
     if (o.address.addressLine2 && o.address.addressLine2.trim()) {
-      // Promote addressLine2 → addressLine1
       o.address.addressLine1 = o.address.addressLine2;
       o.address.addressLine2 = undefined;
     } else {
