@@ -330,17 +330,38 @@ function buildCompleteOrderRequest(orderRequest, toolInput) {
       city:         'Bangalore',
       state:        'Karnataka',
       country:      'India',
-      pincode:      String(toolInput.slotSearchRequest?.pincode ?? '560001'), // Thyrocare requires string
+      pincode:      String(toolInput.slotSearchRequest?.pincode ?? '560001'),
     };
   }
+  // addressLine1 must never be blank — Thyrocare rejects it.
+  // Claude often puts the full address in addressLine2 and leaves addressLine1 empty.
+  if (!o.address.addressLine1 || !o.address.addressLine1.trim()) {
+    if (o.address.addressLine2 && o.address.addressLine2.trim()) {
+      // Promote addressLine2 → addressLine1
+      o.address.addressLine1 = o.address.addressLine2;
+      o.address.addressLine2 = undefined;
+    } else {
+      o.address.addressLine1 = 'Home Collection';
+    }
+  }
+  // Ensure required address fields have defaults
+  if (!o.address.city)    o.address.city    = 'Bangalore';
+  if (!o.address.state)   o.address.state   = 'Karnataka';
+  if (!o.address.country) o.address.country = 'India';
+  if (o.address.pincode)  o.address.pincode = String(o.address.pincode);
 
   // ── appointment (required) ──────────────────────────────────────────────
   if (!o.appointment) {
     o.appointment = {
       date:      toolInput.slotSearchRequest?.appointmentDate ?? new Date().toISOString().slice(0, 10),
       startTime: '09:00',
-      timeZone:  'IST',
+      timeZone:  'Asia/Kolkata',
     };
+  }
+  // Always enforce correct timezone — Thyrocare rejects 'IST', null, or undefined.
+  // This guard runs even when Claude provides the appointment block.
+  if (!o.appointment.timeZone || o.appointment.timeZone === 'IST') {
+    o.appointment.timeZone = 'Asia/Kolkata';
   }
 
   // ── price (required) ────────────────────────────────────────────────────
@@ -430,7 +451,22 @@ function buildCompleteOrderRequest(orderRequest, toolInput) {
   }
 
   // ── normalise top-level contactNumber ───────────────────────────────────
+  // Thyrocare requires '+CC-XXXXXXXXXX' format at order level.
   if (o.contactNumber) o.contactNumber = normaliseContactNumber(o.contactNumber);
+
+  // ── normalise email — trim whitespace + lowercase ─────────────────────
+  // Patient sometimes provides "email@x.com , 9876543210" as one string.
+  // Claude may pass email with trailing spaces or commas.
+  if (o.email) {
+    o.email = String(o.email).trim().replace(/,.*$/, '').trim().toLowerCase();
+  }
+
+  // ── top-level contactNumber fallback ────────────────────────────────────
+  // If Claude put contactNumber only inside patients[] but not at top level,
+  // hoist it up — Thyrocare requires it at both levels.
+  if (!o.contactNumber && Array.isArray(o.patients) && o.patients[0]?.contactNumber) {
+    o.contactNumber = normaliseContactNumber(o.patients[0].contactNumber);
+  }
 
   // ── sanitise any numeric price fields to strings ─────────────────────────
   // ── strip all boolean false values — Thyrocare rejects them as "Invalid Test : false"
