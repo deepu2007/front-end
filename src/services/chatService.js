@@ -143,7 +143,11 @@ export async function sendChatMessage({ messages, patient, triageContext, onChun
         try {
           const parsed = JSON.parse(resultContent);
           onToolResult({ toolName: toolBlock.name, result: parsed });
-        } catch { /* non-JSON result — skip */ }
+        } catch (e) {
+          // Parse failed — likely truncated result. Log so it's visible in console.
+          console.warn('[chatService] onToolResult JSON.parse failed for tool',
+            toolBlock.name, '— result may have been truncated. Length:', resultContent.length, e.message);
+        }
       }
     }
 
@@ -254,6 +258,12 @@ function trimToolResult(toolName, input, result) {
       totalShown: trimmed.length,
       skuList:    trimmed,
     });
+  }
+
+  // show_marker_trend: never truncate — widget needs full dataPoints array.
+  // Truncating causes JSON.parse to fail in onToolResult → widget never renders.
+  if (toolName === 'show_marker_trend') {
+    return JSON.stringify(result);
   }
 
   // For all other results, stringify as-is but cap at 3000 chars
