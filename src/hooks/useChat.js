@@ -45,12 +45,20 @@ export function useChat(patient, triageContext) {
 
     // Track which tools have already been shown to avoid duplicates
     const shownTools = new Set();
+    // Capture marker_trend tool results for widget injection
+    let capturedMarkerTrend = null;
 
     try {
       await sendChatMessage({
         messages: nextApiMessages,
         patient,
         triageContext: triageContextRef.current,
+
+        onToolResult: ({ toolName, result }) => {
+          if (toolName === 'show_marker_trend' && result?.type === 'marker_trend') {
+            capturedMarkerTrend = result;
+          }
+        },
 
         onChunk: (chunk) => {
           setDisplayMessages(prev => {
@@ -91,7 +99,6 @@ export function useChat(patient, triageContext) {
         const last = next[next.length - 1];
         if (last?.role === 'assistant') {
           next[next.length - 1] = { ...last, streaming: false };
-          // Sync to apiMessages
           setApiMessages(api => [
             ...api,
             { role: 'assistant', content: last.text },
@@ -99,6 +106,20 @@ export function useChat(patient, triageContext) {
         }
         return next;
       });
+
+      // Inject MarkerTrendWidget display message if show_marker_trend was called
+      if (capturedMarkerTrend) {
+        setDisplayMessages(prev => [
+          ...prev,
+          {
+            role:       'marker_trend',
+            markerName: capturedMarkerTrend.markerName,
+            unit:       capturedMarkerTrend.unit,
+            data:       capturedMarkerTrend.dataPoints,
+          },
+        ]);
+        capturedMarkerTrend = null;
+      }
 
     } catch (err) {
       setDisplayMessages(prev => {
