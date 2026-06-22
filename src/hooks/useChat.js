@@ -93,19 +93,26 @@ export function useChat(patient, triageContext) {
         },
       });
 
-      // Mark streaming done and sync final text to apiMessages
+      // Mark streaming done — get final text before updating state
+      // IMPORTANT: never call setApiMessages inside setDisplayMessages updater —
+      // calling one setState inside another updater causes infinite loops in React 18.
+      let finalAssistantText = '';
       setDisplayMessages(prev => {
         const next = [...prev];
         const last = next[next.length - 1];
         if (last?.role === 'assistant') {
+          finalAssistantText = last.text;
           next[next.length - 1] = { ...last, streaming: false };
-          setApiMessages(api => [
-            ...api,
-            { role: 'assistant', content: last.text },
-          ]);
         }
         return next;
       });
+      // Sync final assistant text to apiMessages in a separate setState call
+      if (finalAssistantText) {
+        setApiMessages(api => [
+          ...api,
+          { role: 'assistant', content: finalAssistantText },
+        ]);
+      }
 
       // Inject MarkerTrendWidget display message if show_marker_trend was called
       if (capturedMarkerTrend) {
