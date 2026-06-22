@@ -76,7 +76,7 @@ export function buildTriageContext(welcomeSummary) {
  * @param {function} onToolUse Called when a tool call starts { toolName, input }
  * @returns {Promise<string>}  Final full assistant text
  */
-export async function sendChatMessage({ messages, patient, triageContext, onChunk, onToolUse }) {
+export async function sendChatMessage({ messages, patient, triageContext, onChunk, onToolUse, onToolResult }) {
   const jwt = localStorage.getItem('previu_token');
 
   // Prune catalog from incoming history before first send —
@@ -131,11 +131,20 @@ export async function sendChatMessage({ messages, patient, triageContext, onChun
         result = { error: err.message ?? 'Tool call failed' };
       }
 
+      const resultContent = trimToolResult(toolBlock.name, toolBlock.input, result);
       toolResults.push({
         type:        'tool_result',
         tool_use_id: toolBlock.id,
-        content:     trimToolResult(toolBlock.name, toolBlock.input, result),
+        content:     resultContent,
       });
+
+      // Notify caller with raw result for widget injection (e.g. marker_trend)
+      if (onToolResult) {
+        try {
+          const parsed = JSON.parse(resultContent);
+          onToolResult({ toolName: toolBlock.name, result: parsed });
+        } catch { /* non-JSON result — skip */ }
+      }
     }
 
     conversationMessages.push({ role: 'user', content: toolResults });
