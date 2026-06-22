@@ -7,10 +7,11 @@ import { useState, useCallback, useRef, useEffect } from 'react';
 import { sendChatMessage } from '../services/chatService';
 
 const TOOL_LABELS = {
-  book_appointment:  { emoji: '📅', label: 'Checking appointments' },
-  order_lab_test:    { emoji: '🧪', label: 'Looking up lab tests' },
-  update_profile:    { emoji: '💾', label: 'Saving your details…' },
-  show_marker_trend: { emoji: '📈', label: 'Fetching your marker history' },
+  book_appointment:  { emoji: '📅', label: 'Checking available slots…' },
+  order_lab_test:    { emoji: '🏠', label: 'Arranging your home collection…' },
+  update_profile:    { emoji: '✓',  label: 'Saving your details…' },
+  show_marker_trend: { emoji: '📊', label: 'Pulling up your test history…' },
+  get_panel_pricing: { emoji: '💡', label: 'Getting your panel details…' },
 };
 
 export function useChat(patient, triageContext) {
@@ -72,7 +73,6 @@ export function useChat(patient, triageContext) {
         },
 
         onToolUse: ({ toolName }) => {
-          // Only add each tool once per message turn
           if (shownTools.has(toolName)) return;
           shownTools.add(toolName);
 
@@ -82,9 +82,7 @@ export function useChat(patient, triageContext) {
             if (last?.role === 'assistant') {
               next[next.length - 1] = {
                 ...last,
-                // Clear any pre-tool narration text (e.g. "[Calling get_panel_pricing...]").
-                // Claude sometimes emits text_delta before tool_use — we suppress it
-                // so only the tool status card is shown, not the raw narration.
+                // Suppress Claude's pre-tool narration text (e.g. "[Calling tool...]")
                 text: '',
                 toolStatuses: [
                   ...(last.toolStatuses ?? []),
