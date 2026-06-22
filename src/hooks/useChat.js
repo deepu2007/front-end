@@ -9,7 +9,7 @@ import { sendChatMessage } from '../services/chatService';
 const TOOL_LABELS = {
   book_appointment:  { emoji: '📅', label: 'Checking appointments' },
   order_lab_test:    { emoji: '🧪', label: 'Looking up lab tests' },
-  update_profile:    { emoji: '👤', label: 'Updating your profile' },
+  update_profile:    { emoji: '💾', label: 'Saving your details…' },
   show_marker_trend: { emoji: '📈', label: 'Fetching your marker history' },
 };
 
@@ -82,6 +82,10 @@ export function useChat(patient, triageContext) {
             if (last?.role === 'assistant') {
               next[next.length - 1] = {
                 ...last,
+                // Clear any pre-tool narration text (e.g. "[Calling get_panel_pricing...]").
+                // Claude sometimes emits text_delta before tool_use — we suppress it
+                // so only the tool status card is shown, not the raw narration.
+                text: '',
                 toolStatuses: [
                   ...(last.toolStatuses ?? []),
                   { toolName, status: 'running' },
