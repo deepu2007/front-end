@@ -442,7 +442,9 @@ function buildCompleteOrderRequest(orderRequest, toolInput) {
       age:     String(p.age ?? '30'),         // Thyrocare requires string
       ageType: (p.ageType ?? 'YEAR').toUpperCase(),
       gender:  (p.gender  ?? 'MALE').toUpperCase(),
-      contactNumber: normalisePatientContactNumber(p.contactNumber), // plain 10-digit at patient level
+      // Thyrocare requires email inside each patient — hoist from order level if missing
+      email:   p.email ?? o.email ?? '',
+      contactNumber: normalisePatientContactNumber(p.contactNumber ?? o.contactNumber), // plain 10-digit at patient level
       attributes: p.attributes ?? {
         ulcUniqueCode:      '',
         patientAddress:     'Home Collection',
