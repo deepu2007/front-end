@@ -396,6 +396,24 @@ LOW | MODERATE | HIGH | UNKNOWN
 
 ---
 
+## ⚠ Commercial Sign-offs Required (Rakesh Menon + Dr. Ajay Kumar)
+
+- [ ] **`lab_addon_test_pricing` — actual per-test prices from Thyrocare** (Sprint 13, 22 Jun 2026)
+  - Table seeded with `estimated_price_inr` from market research (Troponin ₹799, Lp(a) ₹999, etc.)
+  - `actual_price_inr` column is NULL until Thyrocare confirms their per-test collection rates
+  - `PanelDefinitionService.getAddOnTests()` uses `COALESCE(actual_price_inr, estimated_price_inr)` — patients currently see estimates
+  - **Action:** Rakesh to get per-test pricing from Thyrocare account manager → update `actual_price_inr` via SQL → Dr. Ajay to confirm clinical appropriateness of add-on list
+  - File: `V37__create_lab_addon_test_pricing.sql` (seed data)
+  - File: `LabCatalogSyncService.java` (sync + DB lookup)
+
+- [ ] **`lab_partner_catalog` scheduled sync sign-off** (Sprint 13, 22 Jun 2026)
+  - `LabCatalogSyncService` runs every 4 hours, syncs Thyrocare SKUs to `lab_partner_catalog` table
+  - Replaces in-memory 10-min cache (dies on Railway restart)
+  - **Action:** Rakesh to confirm Railway has stable outbound connectivity to Thyrocare sandbox/production before enabling in production
+  - The `@Scheduled` sync is safe — it only reads from Thyrocare, never writes orders
+
+---
+
 ## 📐 Conventions & Decisions
 
 > Newest first.
