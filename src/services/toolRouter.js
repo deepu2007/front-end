@@ -557,14 +557,40 @@ async function handleShowMarkerTrend(input, jwt) {
   };
 }
 
+// ─── get_panel_pricing ───────────────────────────────────────────────────────
+// Calls POST /api/labtest/panel-pricing — the server:
+//   1. Resolves Previu canonical panel definitions (Constitution §1.3)
+//   2. Fetches matching lab partner SKUs for pricing data
+//   3. Runs coverage comparison (Previu tests vs SKU tests)
+//   4. Persists reasoning to panel_pricing_queries table
+//   5. Returns Previu-branded breakdown — NO lab partner name exposed
+//
+// Constitution §1.3: Panel Architecture — Locked May 2026.
+// ⚠ PENDING Dr. Ajay sign-off on panel pricing intelligence feature.
+
+async function handleGetPanelPricing(input, jwt) {
+  const { patientId, panels, skuQueries } = input;
+
+  if (!panels || panels.length === 0) {
+    return { error: 'panels array is required (e.g. ["T2", "Cardiac"])' };
+  }
+
+  return apiPost('/labtest/panel-pricing', {
+    patientId,
+    panels,
+    skuQueries: skuQueries || [],
+  }, jwt);
+}
+
 // ─── Public dispatcher ────────────────────────────────────────────────────────
 
 export async function executeToolCall(toolName, input, jwt) {
   switch (toolName) {
-    case 'book_appointment':  return handleBookAppointment(input, jwt);
-    case 'order_lab_test':    return handleOrderLabTest(input, jwt);
-    case 'update_profile':    return handleUpdateProfile(input, jwt);
-    case 'show_marker_trend': return handleShowMarkerTrend(input, jwt);
+    case 'book_appointment':   return handleBookAppointment(input, jwt);
+    case 'order_lab_test':     return handleOrderLabTest(input, jwt);
+    case 'update_profile':     return handleUpdateProfile(input, jwt);
+    case 'show_marker_trend':  return handleShowMarkerTrend(input, jwt);
+    case 'get_panel_pricing':  return handleGetPanelPricing(input, jwt);
     default: return { error: `Unknown tool: ${toolName}` };
   }
 }
