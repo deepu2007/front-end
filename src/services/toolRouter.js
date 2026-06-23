@@ -579,37 +579,65 @@ async function handleShowMarkerTrend(input, jwt) {
   const nameLower  = markerName.toLowerCase();
 
   for (const result of triageHistory) {
-    if (!result.claudeRawResponse) continue;
+    if (!result.claudeRawResponse) {
+      console.warn('[show_marker_trend] draw has no claudeRawResponse, drawDate=', result.drawDate);
+      continue;
+    }
 
     let parsed;
     try {
-      parsed = typeof result.claudeRawResponse === 'string'
-        ? JSON.parse(result.claudeRawResponse)
-        : result.claudeRawResponse;
-    } catch { continue; }
+      // claudeRawResponse may be single or double JSON-encoded
+      let raw = result.claudeRawResponse;
+      parsed = typeof raw === 'string' ? JSON.parse(raw) : raw;
+      // Handle double encoding: if result is still a string, parse again
+      if (typeof parsed === 'string') parsed = JSON.parse(parsed);
+    } catch (e) {
+      console.warn('[show_marker_trend] JSON.parse failed:', e.message);
+      continue;
+    }
 
-    const markers = parsed?.markers || parsed?.biomarkers || [];
-    const match   = markers.find(m =>
-      m.name?.toLowerCase().includes(nameLower) ||
-      m.marker?.toLowerCase().includes(nameLower)
-    );
+    // markers can be at root level or inside nested keys
+    const markers = parsed?.markers
+      || parsed?.biomarkers
+      || parsed?.lab_results
+      || [];
+
+    console.log('[show_marker_trend] draw', result.drawDate, '— markers:', markers.length,
+      '— first marker name:', markers[0]?.name, '— searching for:', nameLower);
+
+    const match = markers.find(m => {
+      const name = (m.name || m.marker_name || m.marker || '').toLowerCase();
+      return name.includes(nameLower) || nameLower.includes(name.split(' ')[0]);
+    });
 
     if (!match) continue;
 
-    const value = parseFloat(match.value ?? match.result ?? match.val);
+    const rawVal = match.value ?? match.result ?? match.val ?? match.reading;
+    const value  = parseFloat(String(rawVal).replace(/[^0-9.]/g, ''));
     if (isNaN(value)) continue;
 
     dataPoints.push({
       drawDate: result.drawDate || result.createdAt?.split('T')[0] || null,
-      value:    Math.round(value * 100) / 100, // 2 decimal places
-      unit:     match.unit || '',
-      status:   (match.status || match.flag || '').toLowerCase(),
+      value:    Math.round(value * 100) / 100,
+      unit:     match.unit || match.units || '',
+      status:   (match.status || match.flag || match.interpretation || '').toLowerCase(),
     });
   }
 
   if (dataPoints.length === 0) {
+    // Return diagnostic info so we can debug
+    const sampleMarkers = triageHistory
+      .filter(r => r.claudeRawResponse)
+      .slice(0, 1)
+      .map(r => {
+        try {
+          let p = JSON.parse(r.claudeRawResponse);
+          if (typeof p === 'string') p = JSON.parse(p);
+          return (p?.markers || []).slice(0, 5).map(m => m.name).join(', ');
+        } catch { return 'parse error'; }
+      });
     return {
-      error: `No data found for marker "${markerName}". Available draws: ${triageHistory.length}. The marker name may not match exactly — try common abbreviations (e.g. "LDL" for "LDL Cholesterol").`,
+      error: `No data found for marker "${markerName}". Draws checked: ${triageHistory.length}. Sample marker names from most recent draw: [${sampleMarkers[0] || 'none'}]. Try using the exact marker name as it appears in your report.`,
     };
   }
 
