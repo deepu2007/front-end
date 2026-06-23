@@ -272,6 +272,10 @@ function buildSafeSlotRequest(slotSearchRequest, toolInput) {
   // Remove fields Thyrocare doesn't recognise
   delete req.preferredTime;
 
+  // Thyrocare requires timeZone = 'IST' exactly.
+  // Claude sends 'Asia/Kolkata' — override unconditionally.
+  req.timeZone = 'IST';
+
   if (!req.patients || !Array.isArray(req.patients) || req.patients.length === 0) {
     const testCode = req.testCode || req.itemId || '';
     const testName = req.testName || testCode || 'Lab Test';
