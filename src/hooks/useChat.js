@@ -65,9 +65,26 @@ export function useChat(patient, triageContext) {
           setDisplayMessages(prev => {
             const next = [...prev];
             const last = next[next.length - 1];
-            if (last?.role === 'assistant') {
-              next[next.length - 1] = { ...last, text: last.text + chunk };
-            }
+            if (last?.role !== 'assistant') return next;
+
+            // Strip XML tool narration leaking as text_delta before tool fires.
+            // <function_calls>, <function_calling_result>, <invoke> must never reach patient.
+            const accumulated = last.text + chunk;
+            const hasXml = accumulated.includes('<function_calls>') ||
+                           accumulated.includes('<function_calling_result>') ||
+                           accumulated.includes('<invoke ') ||
+                           accumulated.includes('<tool_call');
+            const cleanedText = hasXml
+              ? accumulated
+                  .replace(/<function_calls>[\s\S]*?<\/function_calls>/g, '')
+                  .replace(/<function_calling_result>[\s\S]*?<\/function_calling_result>/g, '')
+                  .replace(/<function_calls>[\s\S]*/g, '')       // in-progress opening tag
+                  .replace(/<function_calling_result>[\s\S]*/g, '')
+                  .replace(/<tool_call[\s\S]*/g, '')
+                  .trim()
+              : accumulated;
+
+            next[next.length - 1] = { ...last, text: cleanedText, streaming: true };
             return next;
           });
         },
