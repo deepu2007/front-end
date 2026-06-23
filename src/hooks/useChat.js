@@ -57,6 +57,7 @@ export function useChat(patient, triageContext) {
 
         onToolResult: ({ toolName, result }) => {
           if (toolName === 'show_marker_trend' && result?.type === 'marker_trend') {
+            // Capture even if dataPoints is empty — widget will show "no data" state
             capturedMarkerTrend = result;
           }
         },
@@ -125,8 +126,8 @@ export function useChat(patient, triageContext) {
         ]);
       }
 
-      // Inject MarkerTrendWidget display message if show_marker_trend was called
-      if (capturedMarkerTrend) {
+      // Inject MarkerTrendWidget only if we have actual data points
+      if (capturedMarkerTrend && capturedMarkerTrend.dataPoints?.length > 0) {
         setDisplayMessages(prev => [
           ...prev,
           {
@@ -136,8 +137,8 @@ export function useChat(patient, triageContext) {
             data:       capturedMarkerTrend.dataPoints,
           },
         ]);
-        capturedMarkerTrend = null;
       }
+      capturedMarkerTrend = null;
 
     } catch (err) {
       setDisplayMessages(prev => {
