@@ -237,6 +237,15 @@ async function handleUpdateProfile(input, jwt) {
 // Thyrocare requires patients[] array in slot search.
 // Claude sometimes omits it or sends wrong fields — this builds a valid shape.
 
+// ── SKU ID normaliser ────────────────────────────────────────────────────────
+// Thyrocare SKU IDs are alphanumeric uppercase with no dots or spaces.
+// Claude sometimes constructs 'AAROGYAM1.2' from display name 'Aarogyam 1.2'.
+// This strips dots, spaces, and uppercases.
+function normaliseSKUId(id) {
+  if (!id) return id;
+  return String(id).replace(/\./g, '').replace(/\s+/g, '').toUpperCase();
+}
+
 // Valid Thyrocare item types — used by both slot and order builders
 const VALID_TYPES = ['OFFER', 'PSKU', 'SSKU', 'OSKU'];
 function normaliseType(t) {
@@ -370,13 +379,13 @@ function buildCompleteOrderRequest(orderRequest, toolInput) {
     o.appointment = {
       date:      toolInput.slotSearchRequest?.appointmentDate ?? new Date().toISOString().slice(0, 10),
       startTime: '09:00',
-      timeZone:  'Asia/Kolkata',
+      timeZone:  'IST',
     };
   }
-  // Always enforce correct timezone — Thyrocare rejects 'IST', null, or undefined.
-  // This guard runs even when Claude provides the appointment block.
-  if (!o.appointment.timeZone || o.appointment.timeZone === 'IST') {
-    o.appointment.timeZone = 'Asia/Kolkata';
+  // Always ensure timeZone is set — the original error was timeZone=undefined, not IST.
+  // Thyrocare's own sample JSON uses 'IST'. Only fix if missing/null.
+  if (!o.appointment.timeZone) {
+    o.appointment.timeZone = 'IST';
   }
 
   // ── price (required) ────────────────────────────────────────────────────
@@ -459,7 +468,10 @@ function buildCompleteOrderRequest(orderRequest, toolInput) {
         // Whitelist only fields Thyrocare accepts — spreading the full item
         // leaks catalog booleans (homeCollectible: false, etc.) which cause
         // "Invalid Test : false" rejections from Thyrocare
-        id:     item.id,
+        // ── SKU ID normalisation ──────────────────────────────────────────
+        // Thyrocare SKU IDs never contain dots or spaces: AAROGYAM12, not AAROGYAM1.2
+        // Claude sometimes constructs IDs from display names. Strip dots + uppercase.
+        id:     normaliseSKUId(item.id),
         name:   item.name,
         type:   normaliseType(item.type),
         origin: item.origin ?? { enteredBy: 'patient', platform: 'ALL' },
