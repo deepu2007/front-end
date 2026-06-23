@@ -163,6 +163,7 @@ export async function sendChatMessage({ messages, patient, triageContext, onChun
     // After adding new tool results, prune any now-redundant catalog results
     // from earlier in the conversation to keep token count low
     conversationMessages = pruneCatalogFromHistory(conversationMessages);
+    conversationMessages = pruneOldToolResults(conversationMessages);
   }
 
   return fullText;
@@ -175,6 +176,33 @@ export async function sendChatMessage({ messages, patient, triageContext, onChun
  *   data: {"type":"tool_use_start","name":"..."}
  *   data: [DONE]
  */
+/**
+ * Strips tool_result content from messages older than the last 6 turns.
+ * Prevents context bloat in long ordering flows where repeated slot searches
+ * and profile fetches accumulate thousands of tokens.
+ * Claude loses state when the context is truncated by the API silently.
+ */
+function pruneOldToolResults(messages) {
+  if (messages.length <= 12) return messages; // short conversations — no pruning needed
+  // Keep the last 12 messages intact; for older messages, replace tool_result content
+  // with a summary placeholder so Claude knows a tool was called but doesn't re-process
+  return messages.map((msg, idx) => {
+    if (idx >= messages.length - 12) return msg; // keep recent messages intact
+    if (msg.role === 'user' && Array.isArray(msg.content)) {
+      const hasToolResult = msg.content.some(c => c.type === 'tool_result');
+      if (!hasToolResult) return msg;
+      return {
+        ...msg,
+        content: msg.content.map(c => {
+          if (c.type !== 'tool_result') return c;
+          return { ...c, content: '[result available — see conversation context]' };
+        }),
+      };
+    }
+    return msg;
+  });
+}
+
 /**
  * Prunes catalog tool_results from conversation history once a test has been
  * selected. Detected by the presence of a search_slots or create_order tool_use
@@ -257,6 +285,45 @@ function trimToolResult(toolName, input, result) {
       nextPage:   result.nextPage,
       totalShown: trimmed.length,
       skuList:    trimmed,
+    });
+  }
+
+  // search_slots: keep only the first 3 available slots — Claude only needs to
+  // present a few options. The full response can be 10,000+ chars with many slots.
+  if (toolName === 'order_lab_test' && input?.action === 'search_slots') {
+    const slots = result.slots ?? result.availableSlots ?? result.data ?? result ?? [];
+    const slotArr = Array.isArray(slots) ? slots : [];
+    // Keep first 3 slots with only the fields Claude needs to present to patient
+    const trimmed = slotArr.slice(0, 3).map(s => ({
+      date:      s.date ?? s.appointmentDate,
+      startTime: s.startTime ?? s.time,
+      endTime:   s.endTime,
+      available: s.available ?? s.isAvailable ?? true,
+    }));
+    return JSON.stringify({
+      availableSlots: trimmed,
+      totalSlots: slotArr.length,
+      note: 'Present only the first available slot to patient — do not list all options.',
+    });
+  }
+
+  // get_panel_pricing: trim to essentials — Claude doesn't need full test lists in history
+  if (toolName === 'get_panel_pricing') {
+    const panels = result.panels ?? [];
+    const trimmed = panels.map(p => ({
+      code:      p.code,
+      name:      p.name,
+      price:     p.price,
+      fasting:   p.fasting,
+    }));
+    return JSON.stringify({
+      type:           result.type,
+      requestedPanels: result.requestedPanels,
+      panels:         trimmed,
+      total:          result.total,
+      availableAddOns: (result.availableAddOns ?? []).map(a => ({
+        name: a.name, price: a.price, category: a.category
+      })),
     });
   }
 
