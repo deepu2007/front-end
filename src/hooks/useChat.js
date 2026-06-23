@@ -67,21 +67,13 @@ export function useChat(patient, triageContext) {
             const last = next[next.length - 1];
             if (last?.role !== 'assistant') return next;
 
-            // Strip XML tool narration leaking as text_delta before tool fires.
-            // <function_calls>, <function_calling_result>, <invoke> must never reach patient.
+            // Strip ALL XML tool narration from text_delta — never show to patient.
+            // Claude leaks <function_calls>, <invoke>, <function_calling_result> + raw JSON params.
+            // Strategy: once ANY XML tag is detected, cut from that point to end of stream.
             const accumulated = last.text + chunk;
-            const hasXml = accumulated.includes('<function_calls>') ||
-                           accumulated.includes('<function_calling_result>') ||
-                           accumulated.includes('<invoke ') ||
-                           accumulated.includes('<tool_call');
-            const cleanedText = hasXml
-              ? accumulated
-                  .replace(/<function_calls>[\s\S]*?<\/function_calls>/g, '')
-                  .replace(/<function_calling_result>[\s\S]*?<\/function_calling_result>/g, '')
-                  .replace(/<function_calls>[\s\S]*/g, '')       // in-progress opening tag
-                  .replace(/<function_calling_result>[\s\S]*/g, '')
-                  .replace(/<tool_call[\s\S]*/g, '')
-                  .trim()
+            const xmlStartIdx = accumulated.search(/<function_calls>|<invoke |<function_calling_result>|<tool_call/);
+            const cleanedText = xmlStartIdx > -1
+              ? accumulated.slice(0, xmlStartIdx).trim()  // keep only text before XML starts
               : accumulated;
 
             next[next.length - 1] = { ...last, text: cleanedText, streaming: true };
