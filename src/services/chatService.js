@@ -166,7 +166,7 @@ export async function sendChatMessage({ messages, patient, triageContext, onChun
     conversationMessages = pruneOldToolResults(conversationMessages);
   }
 
-  return fullText;
+  return { fullText, finalMessages: conversationMessages };
 }
 
 /**

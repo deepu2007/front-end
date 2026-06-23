@@ -50,14 +50,13 @@ export function useChat(patient, triageContext) {
     let capturedMarkerTrend = null;
 
     try {
-      await sendChatMessage({
+      const { finalMessages } = await sendChatMessage({
         messages: nextApiMessages,
         patient,
         triageContext: triageContextRef.current,
 
         onToolResult: ({ toolName, result }) => {
           if (toolName === 'show_marker_trend' && result?.type === 'marker_trend') {
-            // Capture even if dataPoints is empty — widget will show "no data" state
             capturedMarkerTrend = result;
           }
         },
@@ -118,16 +117,22 @@ export function useChat(patient, triageContext) {
         }
         return next;
       });
-      // Sync final assistant text to apiMessages in a separate setState call
-      if (finalAssistantText) {
+      // Sync full conversation (with tool_use + tool_result blocks) into apiMessages.
+      // This is critical: wasToolCalled() in ChatService.filterToolsForContext() needs
+      // to see tool_use blocks to know which tools have already been used.
+      // Without this, get_panel_pricing is re-added to the schema every turn.
+      if (finalMessages && finalMessages.length > 0) {
+        setApiMessages(() => finalMessages);
+      } else if (finalAssistantText) {
+        // Fallback: at least record the assistant text
         setApiMessages(api => [
           ...api,
           { role: 'assistant', content: finalAssistantText },
         ]);
       }
 
-      // Inject MarkerTrendWidget only if we have actual data points
-      if (capturedMarkerTrend && capturedMarkerTrend.dataPoints?.length > 0) {
+      // Inject MarkerTrendWidget display message if show_marker_trend was called
+      if (capturedMarkerTrend) {
         setDisplayMessages(prev => [
           ...prev,
           {
@@ -137,8 +142,8 @@ export function useChat(patient, triageContext) {
             data:       capturedMarkerTrend.dataPoints,
           },
         ]);
+        capturedMarkerTrend = null;
       }
-      capturedMarkerTrend = null;
 
     } catch (err) {
       setDisplayMessages(prev => {
