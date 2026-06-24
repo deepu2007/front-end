@@ -369,6 +369,15 @@ function buildCompleteOrderRequest(orderRequest, toolInput) {
   if (o.address.zipCode && !o.address.pincode) {
     o.address.pincode = String(o.address.zipCode);
   }
+  // Pass through optional address sub-fields from AddressDTO if present
+  // Thyrocare sample includes these; omitting them is fine but including improves routing
+  if (!o.address.addressLine2 && o.address.street) {
+    o.address.addressLine2 = o.address.street; // street → addressLine2 as secondary line
+  }
+  if (!o.address.landmark && o.address.landmark !== '') {
+    // only set if AddressDTO provided a landmark
+    // leave undefined if not available — Thyrocare treats absent as empty
+  }
 
   // addressLine1 must never be blank — Thyrocare rejects it.
   if (!o.address.addressLine1 || !o.address.addressLine1.trim()) {
@@ -465,8 +474,9 @@ function buildCompleteOrderRequest(orderRequest, toolInput) {
       age:     String(p.age ?? '30'),         // Thyrocare requires string
       ageType: (p.ageType ?? 'YEAR').toUpperCase(),
       gender:  (p.gender  ?? 'MALE').toUpperCase(),
-      // Thyrocare requires email inside each patient — hoist from order level if missing
-      email:   p.email ?? o.email ?? '',
+      // Thyrocare requires a non-empty email inside each patient.
+      // Hoist from order-level if missing from patient. Never send empty string.
+      email: (p.email || o.email || '').trim().replace(/,.*$/, '').toLowerCase() || undefined,
       contactNumber: normalisePatientContactNumber(p.contactNumber ?? o.contactNumber), // plain 10-digit at patient level
       attributes: p.attributes ?? {
         ulcUniqueCode:      '',
@@ -475,8 +485,8 @@ function buildCompleteOrderRequest(orderRequest, toolInput) {
       },
       documents: p.documents ?? [{
         attributes:    '{}',
-        documentPath:  '',
-        documentType:  '',
+        documentPath:  'N/A',
+        documentType:  'N/A',
       }],
       items: Array.isArray(p.items) ? p.items.map(item => ({
         // Whitelist only fields Thyrocare accepts — spreading the full item
@@ -502,6 +512,11 @@ function buildCompleteOrderRequest(orderRequest, toolInput) {
   // Claude may pass email with trailing spaces or commas.
   if (o.email) {
     o.email = String(o.email).trim().replace(/,.*$/, '').trim().toLowerCase();
+  }
+  // Thyrocare requires a valid email at order level — never send empty string
+  if (!o.email || !o.email.includes('@')) {
+    // Remove the field entirely rather than send '' — Thyrocare 500s on empty email
+    delete o.email;
   }
 
   // ── top-level contactNumber fallback ────────────────────────────────────
