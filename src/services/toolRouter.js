@@ -384,6 +384,9 @@ function buildCompleteOrderRequest(orderRequest, toolInput) {
   if (!o.address.state)   o.address.state   = 'Karnataka';
   if (!o.address.country) o.address.country = 'India';
   if (o.address.pincode)  o.address.pincode = String(o.address.pincode);
+  // Thyrocare sample shows city/state in UPPERCASE
+  if (o.address.city)  o.address.city  = o.address.city.toUpperCase();
+  if (o.address.state) o.address.state = o.address.state.toUpperCase();
 
   // ── appointment (required) ──────────────────────────────────────────────
   if (!o.appointment) {
