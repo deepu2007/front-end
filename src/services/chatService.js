@@ -103,6 +103,13 @@ export async function sendChatMessage({ messages, patient, triageContext, onChun
 
     if (!response.ok) {
       const err = await response.json().catch(() => ({}));
+      // 403 means JWT expired or session invalid — redirect to login
+      if (response.status === 403 || response.status === 401) {
+        localStorage.removeItem('token');
+        localStorage.removeItem('patient');
+        window.location.href = '/login?reason=session_expired';
+        return { fullText: '', finalMessages: [] };
+      }
       throw new Error(err?.message ?? `Chat API error ${response.status}`);
     }
 
