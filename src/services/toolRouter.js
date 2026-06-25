@@ -245,12 +245,18 @@ async function handleUpdateProfile(input, jwt) {
 // Claude sometimes omits it or sends wrong fields — this builds a valid shape.
 
 // ── SKU ID normaliser ────────────────────────────────────────────────────────
-// Thyrocare SKU IDs are alphanumeric uppercase with no dots or spaces.
-// Claude sometimes constructs 'AAROGYAM1.2' from display name 'Aarogyam 1.2'.
-// This strips dots, spaces, and uppercases.
+// IMPORTANT: Thyrocare catalog IDs contain spaces and dots exactly as returned
+// by the catalog API — e.g. "AAROGYAM 1.3", "AAROGYAM 1.2", "CARDIAC PROFILE - BASIC".
+// These must be passed verbatim to orders and slot search.
+//
+// The ONLY normalisation needed is uppercase (Thyrocare is case-sensitive, uppercase only)
+// and trim of leading/trailing whitespace. Internal spaces and dots MUST be preserved.
+//
+// DO NOT strip dots or internal spaces — "AAROGYAM13" is NOT a valid Thyrocare SKU ID;
+// "AAROGYAM 1.3" is. Stripping dots/spaces was the root cause of "Invalid Test" errors.
 function normaliseSKUId(id) {
   if (!id) return id;
-  return String(id).replace(/\./g, '').replace(/\s+/g, '').toUpperCase();
+  return String(id).trim().toUpperCase();
 }
 
 // Valid Thyrocare item types — used by both slot and order builders
@@ -300,8 +306,12 @@ function buildSafeSlotRequest(slotSearchRequest, toolInput) {
       gender: p.gender ? p.gender.toUpperCase() : 'MALE',
       ageType: p.ageType ? p.ageType.toUpperCase() : 'YEAR',
       items: Array.isArray(p.items) ? p.items.map(item => ({
-        ...item,
-        type: normaliseType(item.type),  // fix Package → SSKU etc.
+        // Whitelist only safe fields — do NOT spread full catalog item object
+        // (leaks boolean flags like isFastingRequired which Thyrocare rejects).
+        // normaliseSKUId preserves internal spaces/dots — "AAROGYAM 1.3" is correct.
+        id:   normaliseSKUId(item.id),
+        name: item.skuName || item.name,
+        type: normaliseType(item.type),
       })) : p.items,
     }));
   }
@@ -490,13 +500,18 @@ function buildCompleteOrderRequest(orderRequest, toolInput) {
       }],
       items: Array.isArray(p.items) ? p.items.map(item => ({
         // Whitelist only fields Thyrocare accepts — spreading the full item
-        // leaks catalog booleans (homeCollectible: false, etc.) which cause
-        // "Invalid Test : false" rejections from Thyrocare
-        // ── SKU ID normalisation ──────────────────────────────────────────
-        // Thyrocare SKU IDs never contain dots or spaces: AAROGYAM12, not AAROGYAM1.2
-        // Claude sometimes constructs IDs from display names. Strip dots + uppercase.
+        // leaks catalog booleans (isHomeCollectible: null, isFastingRequired: true, etc.)
+        // which cause "Invalid Test : false" / "Invalid Test : null" rejections.
+        //
+        // ── SKU ID: pass verbatim from catalog ───────────────────────────
+        // Thyrocare catalog IDs contain spaces and dots: "AAROGYAM 1.3" not "AAROGYAM13".
+        // normaliseSKUId now only trims + uppercases — internal spaces/dots preserved.
         id:     normaliseSKUId(item.id),
-        name:   item.name,
+        // ── SKU name: must match catalog exactly ─────────────────────────
+        // Use skuName from get_panel_pricing if available (most reliable source).
+        // Fall back to item.name as passed by Claude.
+        // Catalog name for "AAROGYAM 1.3" is "AAROGYAM 1.3" (uppercase, space+dot preserved).
+        name:   item.skuName || item.name,
         type:   normaliseType(item.type),
         origin: item.origin ?? { enteredBy: 'patient', platform: 'ALL' },
       })) : p.items,
