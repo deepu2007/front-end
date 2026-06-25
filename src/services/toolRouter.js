@@ -495,8 +495,8 @@ function buildCompleteOrderRequest(orderRequest, toolInput) {
       },
       documents: p.documents ?? [{
         attributes:    '{}',
-        documentPath:  'N/A',
-        documentType:  'N/A',
+        documentPath:  'document-path-if-any',
+        documentType:  'document-type-if-any',
       }],
       items: Array.isArray(p.items) ? p.items.map(item => ({
         // Whitelist only fields Thyrocare accepts — spreading the full item
