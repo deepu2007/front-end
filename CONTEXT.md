@@ -2,7 +2,7 @@
 
 > Single source of truth for the **frontend** repo only.
 > Read this at the start of every new frontend chat session.
-> Last updated: 18 June 2026 — Sprint 13 (18 Jun) — patient login onboarding redirect, results entry points, register link, consent page bg fix, skip-onboarding nudge, health profile settings section, PatientContext refreshPatient fix, EncryptedStringConverter hardening.
+> Last updated: 24 June 2026 — Sprint 13 (22–24 Jun) — HealthBot lab ordering flow, Thyrocare order fixes, finalMessages sync, timezone IST, panel pricing skuId/skuType/skuName, WATI OTP template fix, 403 session redirect, show_marker_trend diagnostic improvements.
 > Repo: https://github.com/deepu-previu/previu-frontend
 
 ---
@@ -33,7 +33,8 @@
 ### Key test patients
 | Name | UUID | Notes |
 |---|---|---|
-| Rahul Dravid | `2a4c01ca-2322-4a62-8a13-bff9cb85fba0` | 5 draws, Previu Age=46.8, delta=+3.8. Used in chat tests. Encrypted columns cleared 18 Jun (key rotation). |
+| Monicali Yadav | `9d0eb9ec-a6c8-4e83-987d-ba2f5fd2ddcf` | Primary test patient for HealthBot ordering flow. Pincode 560078, JP Nagar. |
+| Rahul Dravid | `2a4c01ca-2322-4a62-8a13-bff9cb85fba0` | 5 draws, Previu Age=46.8, delta=+3.8. Used in chat tests. Encrypted columns cleared 18 Jun. |
 | Virender Sehwag | `ff151861-8f39-4cf1-91cd-4c1fa1537b23` | First draw. V23 backfilled to MODERATE. Not valid for first-draw LOW tests. |
 
 ---
@@ -44,10 +45,10 @@
 |---|---|
 | Framework | React 18.2 |
 | Routing | React Router v6.22 |
-| HTTP client | Axios 1.6.7 (navigator portal) · `fetch()` (patient pages — no JWT interceptor needed for public routes) |
+| HTTP client | Axios 1.6.7 (navigator portal) · `fetch()` (patient pages) |
 | Styling | Custom CSS design system — no Tailwind, no MUI |
 | Auth | JWT in `localStorage` as `previu_token` (navigator) · `previu_patient` + `previu_token` (patient) |
-| ML Model | Server-side — `POST /api/rf-score` (RFModel.js deleted Sprint 10) |
+| ML Model | Server-side — `POST /api/rf-score` |
 | Deploy | Vercel — `npx vercel deploy build --prod` |
 
 ---
@@ -71,13 +72,9 @@
 --teal-bg:   #f0fdfa
 --teal-dark: #134e4a
 --yellow-bg: #fef9c3
-
-/* Doctor portal (DoctorPortal.css) */
---dp-navy: #0d1e35  --dp-gold: #b8843a  --dp-amber: #7a4f08
---dp-surface: #ffffff  --dp-border: #e5e1d8  --dp-muted: #6b7280
 ```
 
-**⚠ No hardcoded hex values** (except `AVATAR_PALETTES` and SVG gradient stops in `PreviuLogo`). Zero Tailwind. Zero MUI. All colors via `var(--token-name)`.
+**⚠ No hardcoded hex values** (except `AVATAR_PALETTES` and SVG gradient stops). Zero Tailwind. Zero MUI.
 **⚠ Chat files use inline `const T = { teal: '#0d9488', ... }` pending full var(--token) migration — known tech debt.**
 
 ---
@@ -87,330 +84,179 @@
 ```
 previu-frontend/
 ├── src/
-│   ├── components/
-│   │   ├── ConsentCapture.jsx          ← Sprint 12 — DPDP §6 four-layer consent UI
-│   │   │   Used in RegisterPage step 1
-│   │   │   CORE_CONSENT_TEXT must match ConsentService.CORE_CONSENT_TEXT exactly
-│   │   │   Fonts: var(--font-body) throughout ✅ confirmed 18 Jun
-│   │   │   onConsentComplete({ consentGiven, layers }) callback to parent
-│   │   │
-│   │   ├── ErrorBoundary.jsx           ← Used in ChatPage + DoctorTriageView
-│   │   │
-│   │   ├── HealthProfileForm.jsx       ← NEW Sprint 13 (18 Jun 2026)
-│   │   │   Shared health profile form. Used by PatientSettingsPage + PatientOnboardingPage.
-│   │   │   Props: patient, initialData, onSave, onSkip, onBack, saveLabel, compact
-│   │   │   Manages: conditions chips, family history chips, medications, allergies
-│   │   │   API: PUT /api/patients/{id} with medicalHistory, allergies, currentMedications
-│   │   │   parseConditionsFromHistory(): reverse-parses "Conditions: X. Family history: Y."
-│   │   │   buildMedHistory(): constructs the string for storage
-│   │   │   onSkip: sets previu_onboarding_skipped, removes previu_onboarding_complete
-│   │   │   ⚠ File must be in src/components/ — use git mv if accidentally in src/pages/
-│   │   │
-│   │   ├── PatientLayout.js            ← UPDATED Sprint 13 (18 Jun 2026)
-│   │   │   Patient AppShell. Exports: PatientAppShell, PatientTopbar, PatientSidebar.
-│   │   │   NO PatientLayout export.
-│   │   │   Nav items: Chat, My Health Story, My Appointments, Book Appointment,
-│   │   │   Lab Tests, My Biological Age, My Care Plan, Settings
-│   │   │   NEW: "✏️ Complete your profile" nudge nav item — visible when
-│   │   │     previu_onboarding_skipped='true' AND previu_onboarding_complete not set
-│   │   │     Gold left-border, under "Profile" section heading. Disappears on completion.
-│   │   │
-│   │   └── features/chat/              ← Sprint 13 — full chat component tree
-│   │       ├── ChatWindow.jsx          ← UPDATED Sprint 13 v4 (Figma redesign)
-│   │       │   Teal sparkle header, pinned quick actions, 2-step clear confirm,
-│   │       │   useNavigate() SPA nav, useMemo date separators, stable timestamps,
-│   │       │   "Always verify with your care team." disclaimer
-│   │       │   Props: displayMessages, isLoading, onSend, onClear, patient, onClose,
-│   │       │          compact, welcomeSummary, initialPrompt
-│   │       │
-│   │       ├── WelcomeBubble.jsx       ← NEW Sprint 13 v4 (Figma redesign)
-│   │       │   Teal gradient banner, SVG icons, yellow health tip card,
-│   │       │   3-state care plan widget, contextual lab widget, "Now" timestamp
-│   │       │   Props: patient, summaryData, onNavigate
-│   │       │   summaryData: { lastResult, openActionItems, totalActionItems,
-│   │       │                  previuAge, previuAgeDelta }
-│   │       │   ⚠ Dr. Ajay sign-off required on all patient-facing copy
-│   │       │
-│   │       ├── MessageBubble.jsx       ← Unchanged
-│   │       ├── QuickReplyChip.jsx      ← UPDATED Sprint 13: type="button" fix
-│   │       └── ToolStatusCard.jsx      ← Unchanged
-│   │
 │   ├── hooks/
-│   │   └── useChat.js                  ← Owns displayMessages + apiMessages state
-│   │       SSE parsing, tool loop (up to 5 iterations), tool router
-│   │       Exports: { displayMessages, isLoading, error, sendMessage, clearChat, TOOL_LABELS }
-│   │
-│   ├── pages/
-│   │   ├── ChatPage.jsx                ← UPDATED Sprint 13
-│   │   │   Thin shell: useChat() → ChatWindow
-│   │   │   Fetches patient summary on mount (parallel: triage-history, care-plan, previu-age)
-│   │   │   Reads + clears sessionStorage('previu_chat_prompt') → passes as initialPrompt
-│   │   │   ErrorBoundary wraps ChatWindow (P0 closed Sprint 13)
-│   │   │   Patient from: localStorage.getItem('previu_patient') (NOT usePatient())
-│   │   │
-│   │   ├── PatientLoginPage.jsx        ← UPDATED Sprint 13 (18 Jun 2026)
-│   │   │   Login path: /api/patient-auth/login ✅
-│   │   │   postLoginRoute(): 3-branch logic:
-│   │   │     previu_onboarding_complete='true'  → /patient/chat
-│   │   │     previu_onboarding_skipped='true'   → /patient/onboarding (nudge)
-│   │   │     neither                            → /patient/onboarding (first-time)
-│   │   │   handleAuthSuccess(): calls refreshPatient() BEFORE navigate()
-│   │   │     fixes PatientContext null on first-login (same-tab localStorage fix)
-│   │   │   ChangePasswordScreen.onDone: also uses postLoginRoute()
-│   │   │   Register link: "New to Previu? Create your account →" → /register
-│   │   │   Staff link: "Are you a navigator or doctor? Staff login →" → /nav-login
-│   │   │   imports usePatient() for refreshPatient destructure
-│   │   │
-│   │   ├── RegisterPage.js             ← UPDATED Sprint 13 (18 Jun 2026)
-│   │   │   Step 1: ConsentCapture, Step 2: registration form
-│   │   │   Background: dark navy gradient (matches PatientLoginPage) ← 18 Jun fix
-│   │   │     was: var(--bg-canvas) (cream) — now: linear-gradient(135deg, var(--brand-dark)...)
-│   │   │   Phone: validatePhone(), normalise to 91XXXXXXXXXX before API call
-│   │   │   Sends: { patient: { ...form, selfRegistered: true }, consentGiven: true }
-│   │   │
-│   │   ├── PatientOnboardingPage.jsx   ← UPDATED Sprint 13 (18 Jun 2026)
-│   │   │   3-step: Welcome → Risk intake (Constitution §VIII) → First action CTA
-│   │   │   ONBOARDING_STORAGE_KEY  = 'previu_onboarding_complete'
-│   │   │   ONBOARDING_SKIPPED_KEY  = 'previu_onboarding_skipped'  ← NEW 18 Jun
-│   │   │   RiskIntakeStep: now delegates to <HealthProfileForm> (no duplication)
-│   │   │     CONDITIONS + FAMILY_CONDITIONS constants moved to HealthProfileForm.jsx
-│   │   │   Skip behaviour:
-│   │   │     "Skip for now" → sets SKIPPED, removes COMPLETE, calls onNext(skipped:true)
-│   │   │     "Go to dashboard" / finish() → sets COMPLETE, removes SKIPPED
-│   │   │   ⚠ previu_onboarding_complete only set on genuine completion paths
-│   │   │
-│   │   ├── PatientSettingsPage.jsx     ← UPDATED Sprint 13 (18 Jun 2026)
-│   │   │   Sections: ✏️ Edit Profile | 🔑 Change Password | 🩺 Health Profile (NEW)
-│   │   │   Health Profile section:
-│   │   │     GET /api/patients/{id} on mount → pre-populates HealthProfileForm
-│   │   │     Uses <HealthProfileForm> with initialData={healthData}, compact prop
-│   │   │     healthLoading gate: shows spinner until data loads
-│   │   │     Saves via PUT /api/patients/{id}. Updates take effect on next triage.
-│   │   │
-│   │   ├── PatientCarePlanPage.jsx     ← Sprint 12: /patient/care-plan
-│   │   │   GET /api/patients/{id}/care-plan
-│   │   │   Filter: open | completed | all. Strips [AUTO] prefix from descriptions.
-│   │   │   Empty state → "Ask HealthBot about next steps"
-│   │   │
-│   │   ├── PatientTriageResultPage.jsx ← Sprint 12: /patient/results/:triageId?
-│   │   │   GET /api/patients/{id}/triage-history → find by triageId or use [0]
-│   │   │   RISK_CONFIG: label, meaning, actions[], chatPrompt per state
-│   │   │   Stores chatPrompt in sessionStorage('previu_chat_prompt') → ChatPage pre-fill
-│   │   │   Emergency 112 notice for HIGH/CRITICAL
-│   │   │
-│   │   ├── PatientHealthTimeline.jsx   ← UPDATED Sprint 13 (18 Jun 2026)
-│   │   │   RiskTimeline rows: each row now has "View full report →" button
-│   │   │     onClick → navigate(`/patient/results/${triageId}`)
-│   │   │   useNavigate added (was missing)
-│   │   │   onViewReport prop wired through RiskTimeline → main page handleViewReport
-│   │   │   Deduplication: keeps latest triage per healthRecordId
-│   │   │
-│   │   ├── PatientPreviuAgePage.jsx    ← Sprint 10: /patient/previu-age
-│   │   └── DoctorPatientsPage.jsx      ← FIXED Sprint 12: d.patients (not d.content)
+│   │   └── useChat.js                  ← UPDATED Sprint 13 (24 Jun 2026)
+│   │       apiMessages now stores full finalMessages (Anthropic-format with tool_use + tool_result)
+│   │       sendChatMessage returns { fullText, finalMessages } — setApiMessages(() => finalMessages)
+│   │       capturedMarkerTrend: captures show_marker_trend result in onToolResult
+│   │       Widget injected only if dataPoints.length > 0
+│   │       403/401 on chat → clears localStorage → redirects to /login?reason=session_expired
+│   │       onToolResult: captures result?.type === 'marker_trend' even with empty dataPoints
 │   │
 │   ├── services/
-│   │   ├── chatService.js              ← SSE streaming + tool loop
-│   │   └── api.js                      ← Axios instance. 401/403 → /nav-login or /login
+│   │   ├── chatService.js              ← UPDATED Sprint 13 (24 Jun 2026)
+│   │   │   sendChatMessage returns { fullText, finalMessages: conversationMessages }
+│   │   │   finalMessages = full Anthropic-format array with all tool_use + tool_result blocks
+│   │   │   403/401 handler: clears localStorage, redirects to /login?reason=session_expired
+│   │   │   show_marker_trend: never truncated in trimToolResult
+│   │   │   pruneOldToolResults: strips tool_result content after 12 messages (not tool_use)
+│   │   │   pruneCatalogFromHistory: removes list_catalog results from older turns
+│   │   │
+│   │   └── toolRouter.js               ← UPDATED Sprint 13 (24 Jun 2026)
+│   │       ── Thyrocare slot search ──
+│   │       buildSafeSlotRequest: req.timeZone = 'IST' unconditionally (overrides Asia/Kolkata)
+│   │       ── Thyrocare order creation ──
+│   │       buildCompleteOrderRequest:
+│   │         city/state → toUpperCase() (Thyrocare requires BANGALORE/KARNATAKA)
+│   │         timeZone: 'IST' in appointment block
+│   │         email: deleted if missing @ (empty string causes Thyrocare 500)
+│   │         patients[].email: (p.email || o.email).trim() or undefined (never empty string)
+│   │         patients[].contactNumber: normalisePatientContactNumber() → plain 10-digit
+│   │         documents: { documentPath: 'N/A', documentType: 'N/A' } (not empty strings)
+│   │         normaliseSKUId(): strips dots/spaces, uppercases → AAROGYAM12 not AAROGYAM1.2
+│   │       ── update_profile ──
+│   │         Safe merge: fetch current profile first, merge updates, then PUT
+│   │         Prevents age=null crash on partial updates
+│   │       ── show_marker_trend ──
+│   │         Double-encode guard: JSON.parse twice if still a string
+│   │         Returns { type: 'marker_trend', dataPoints: [], availableMarkers: [...] } on empty
+│   │         Console logs for debugging marker name matching
 │   │
-│   ├── context/
-│   │   ├── AuthContext.js              ← Navigator/Doctor. useAuth() only.
-│   │   └── PatientContext.js           ← UPDATED Sprint 13 (18 Jun 2026)
-│   │       usePatient() → { patient, logout, refreshPatient }
-│   │       refreshPatient(): re-reads previu_patient from localStorage + calls setPatient()
-│   │       WHY: same-tab localStorage writes don't fire window 'storage' event.
-│   │       PatientLoginPage calls refreshPatient() after writing previu_patient so
-│   │       child components (PatientOnboardingPage) get non-null patient.id immediately.
-│   │       Note: ChatPage.jsx does NOT use usePatient() — reads localStorage directly.
-│   │
-│   └── App.js                          ← All routes wired. Sprint 12 routes confirmed:
-│                                           /patient/onboarding → PatientOnboardingPage ✅
-│                                           /patient/care-plan  → PatientCarePlanPage ✅
-│                                           /patient/results/:triageId? → PatientTriageResultPage ✅
-│
-└── tests/
-    ├── lib.js                          ← 150s AbortController timeout on api()
-    ├── run.js                          ← sprint13 suite not yet registered
-    └── suite/
-        ├── tc123-sprint11-chat-pii.js  ← TC-123–132: all 10 passing ✅
-        └── tc143-sprint12-patient-features.js ← TC-143–162: 22/24 passing
-            ⚠ TC-145/146 fail if orphan throwaway patients in DB:
-              DELETE FROM patients WHERE email LIKE 'throwaway+%@previu-test.invalid';
+│   ├── components/
+│   │   ├── ConsentCapture.jsx
+│   │   ├── ErrorBoundary.jsx
+│   │   ├── HealthProfileForm.jsx
+│   │   ├── PatientLayout.js
+│   │   └── features/chat/
+│   │       ├── ChatWindow.jsx
+│   │       ├── WelcomeBubble.jsx
+│   │       ├── MessageBubble.jsx       ← TOOL_LABELS rendering source (not useChat.js)
+│   │       │   TOOL_LABELS: { book_appointment, order_lab_test, update_profile,
+│   │       │                   show_marker_trend, get_panel_pricing }
+│   │       └── MarkerTrendWidget.jsx
 ```
 
 ---
 
-## 🔌 API Surface (patient-facing)
+## 🤖 HealthBot Chat — Sprint 13 Architecture
 
-### Patient portal endpoints
-```
-POST /api/public/patients              ← Registration. Body: { patient: {...}, consentGiven: true }
-                                          Returns 422 CONSENT_REQUIRED if consentGiven != true
-                                          Returns 400 if field value too long  ← Sprint 13 fix
-                                          Returns 409 only for real duplicate  ← Sprint 13 fix
-POST /api/patient-auth/login           ← Password login. NOT /api/auth/patient/login (404)
-POST /api/patient-auth/send-otp        ← OTP step 1
-POST /api/patient-auth/verify-otp      ← OTP step 2
-GET  /api/patients/{id}                ← Full patient record. PATIENT JWT allowed.
-PUT  /api/patients/{id}                ← Update profile + health fields. PATIENT JWT allowed.
-GET  /api/patients/{id}/triage-history ← All triage results. Patient JWT allowed.
-GET  /api/patients/{id}/care-plan      ← Navigator action items. Patient JWT allowed.
-GET  /api/previu-age/{patientId}        ← Latest Previu Age (204 if <2 draws)
-GET  /api/previu-age/{patientId}/history ← All scores oldest-first
-POST /api/chat/message                 ← SSE streaming HealthBot. Patient JWT allowed.
-```
+### Critical: `apiMessages` must store full tool history
 
-### API patterns
+`apiMessages` (React state) is the message array sent to backend on each turn. It MUST include `tool_use` and `tool_result` blocks, not just plain text. Without this, `wasToolCalled()` in `ChatService.filterToolsForContext()` always returns false → `get_panel_pricing` re-attached every turn.
+
+**Pattern:**
 ```js
-// API_BASE — always from env, never hardcoded
-const API_BASE = process.env.REACT_APP_API_URL
-  || 'https://previuagenticplatform-production.up.railway.app/api';
-
-// Patient token
-const token = localStorage.getItem('previu_token');
-
-// Patient object (ChatPage reads this directly)
-const patient = JSON.parse(localStorage.getItem('previu_patient'));
-
-// PreviuAge — correct field names (Sprint 13 fix):
-data.previuAgeYears   // ✅ correct  (was data.previuAge — always undefined)
-data.ageDeltaYears    // ✅ correct  (was data.delta     — always undefined)
-
-// Care plan — correct field (Sprint 13 fix):
-item.completed        // ✅ boolean  (was item.status === 'PENDING' — always 0 open items)
-
-// Triage risk — correct field (Sprint 13 fix):
-result.consensusRiskLevel  // ✅ camelCase  (was result.consensus_risk_level — never matched)
-
-// HealthProfileForm initialData shape (from GET /api/patients/{id}):
-{
-  medicalHistory:     string,  // "Conditions: X, Y. Family history: A, B."
-  allergies:          string,
-  currentMedications: string,
-}
-// ⚠ initialData.medications is undefined — form falls back to initialData.currentMedications
-
-// Chat SSE event type:
-evt.type === 'text_delta' && evt.text  // ✅ ClaudeApiClient format
-evt.type === 'content_block_delta'     // ❌ raw Anthropic format (never reaches client)
+const { finalMessages } = await sendChatMessage({ ... });
+setApiMessages(() => finalMessages); // full Anthropic-format array
 ```
 
-### RiskLevel enum (backend) — exact values
-```
-LOW | MODERATE | HIGH | UNKNOWN
-```
-**No CRITICAL value.** Frontend `RISK_DISPLAY` in `WelcomeBubble.jsx` maps all 4. Fallback is `UNKNOWN` (amber) — NEVER `LOW` (green).
+### Tool flow (4-step ordering)
+1. `get_panel_pricing` → returns `skuId`, `skuType`, `skuName` + ask for date/time in same message
+2. `get_profile` + `get_addresses` + `search_slots` simultaneously → show options
+3. Patient confirms → `create_order` immediately (use `skuId`/`skuType`/`skuName` from step 1)
+4. "Booked! ✓ Reference: [orderId]"
+
+### Tool schema filtering (backend)
+`ChatService.filterToolsForContext()`:
+- Removes `get_panel_pricing` after first call (panel pricing done)
+- Removes `search_slots` after `create_order` placed
+- Requires full tool history in `apiMessages` to work — see above
+
+### Thyrocare field rules (CRITICAL)
+| Field | Rule |
+|---|---|
+| `items[].id` | Use `skuId` from `get_panel_pricing` (e.g. `AAROGYAM12`). NEVER `T2`. |
+| `items[].type` | Use `skuType` from `get_panel_pricing` — `SSKU` or `OFFER` only |
+| `items[].name` | Use `skuName` from `get_panel_pricing` (Thyrocare catalog name) |
+| `timeZone` | Always `IST`. Never `Asia/Kolkata`. Normalised in `buildSafeSlotRequest` + `buildCompleteOrderRequest` |
+| `city` / `state` | Always `UPPERCASE` (BANGALORE, KARNATAKA) |
+| `patients[].email` | Omit if no valid `@` — empty string causes Thyrocare 500 |
+| `patients[].contactNumber` | Plain 10 digits, no `+91-` prefix |
+| `documents[].documentPath` | `'N/A'` not `''` |
+| `age` | Always an integer (never null — `update_profile` safe merge prevents this) |
 
 ---
 
-## 🧪 Integration Tests
+## ✅ Sprint 13 (22–24 Jun 2026) — Completed
 
-162 tests total. Run: `node tests/run.js <suite>`
+### Thyrocare order flow fixes
+- `timeZone: 'IST'` in both `buildSafeSlotRequest` and `buildCompleteOrderRequest`
+- `normaliseSKUId()` strips dots/spaces, uppercases
+- `city`/`state` uppercased
+- `patients[].email` omitted if invalid (was `""` → Thyrocare 500)
+- `documents` use `'N/A'` placeholder not empty strings
+- `patients[].contactNumber` plain 10-digit via `normalisePatientContactNumber()`
+- `addressLine2` populated from `street` when available
 
-| Suite | Tests | Status |
-|---|---|---|
-| auth | TC-01–TC-04 | ✅ all passing |
-| chat | TC-123–TC-132 | ✅ all 10 passing |
-| layer11 | TC-133–TC-142 | ✅ all 10 passing |
-| sprint12 | TC-143–TC-162 | ⚠ 22/24 passing (TC-145/146 orphan DB rows) |
+### Panel pricing / SKU fix
+- `get_panel_pricing` now returns `skuId`, `skuType`, `skuName` from Thyrocare catalog
+- `skuType` correctly mapped: catalog `"profile"` → order `"SSKU"`, `"test"` → `"OFFER"`
+- `T2` Thyrocare query hardcoded to `"Aarogyam 1.2"` in `PanelDefinitionService` (not `"T2"`)
+- Claude instructed to use `skuId`/`skuType`/`skuName`, never panel codes
 
----
+### apiMessages critical fix
+- `sendChatMessage` returns `{ fullText, finalMessages }`
+- `useChat.js` sets `setApiMessages(() => finalMessages)` — full tool history preserved
+- Fixes `wasToolCalled()` always returning false → `get_panel_pricing` called every turn
 
-## ✅ Sprint 13 (18 Jun 2026) — Completed Today
+### update_profile safe merge
+- Fetches current profile before PUT → merges → prevents `age=null` NOT NULL crash
 
-### Patient Login Flow
-- `PatientLoginPage.jsx` — `postLoginRoute()` 3-branch logic (complete/skipped/new)
-- `PatientLoginPage.jsx` — `refreshPatient()` called after localStorage write (null patient.id bug fix)
-- `PatientLoginPage.jsx` — "New to Previu? Create your account →" register link added
-- `PatientContext.js` — `refreshPatient()` function exposed in Provider value
+### show_marker_trend improvements
+- Double-encode guard on `claudeRawResponse` parse
+- Returns `{ type: 'marker_trend', dataPoints: [], availableMarkers }` even on empty (not `{ error }`)
+- Console diagnostic logging for marker name matching
 
-### Onboarding
-- `PatientOnboardingPage.jsx` — `ONBOARDING_SKIPPED_KEY` constant added
-- Skip → sets `previu_onboarding_skipped` only (not complete); last-login nudge back to onboarding
-- Genuine completion → sets `previu_onboarding_complete` + removes skipped flag
-- `RiskIntakeStep` refactored to use `<HealthProfileForm>` (no code duplication)
-
-### Health Profile
-- `HealthProfileForm.jsx` — new shared component (`src/components/`)
-- `PatientSettingsPage.jsx` — new "🩺 Health Profile" section with pre-populated fields
-- `PatientLayout.js` — "✏️ Complete your profile" nudge in sidebar when skipped
-
-### Timeline & Results
-- `PatientHealthTimeline.jsx` — "View full report →" on every risk row → `/patient/results/:triageId`
-
-### Registration
-- `RegisterPage.js` — background changed to dark navy gradient (matches login page)
-- `ConsentCapture.jsx` fonts confirmed correct (var(--font-body) throughout)
-
-### Backend hardening (committed to PreviuAgenticPlatform)
-- `EncryptedStringConverter.java` — explicit `log.error()` on decrypt failure instead of silent Hibernate fallback
-
-### Encryption incident — 18 Jun 2026
-- Original `APP_ENCRYPTION_KEY` lost during secret rotation on 15 Jun
-- Encrypted columns (`medicalHistory`, `allergies`, `currentMedications`) showed ciphertext in UI
-- **Resolution:** NULL'd encrypted columns for test patients via SQL. Current Railway key is now the active key for all new writes. `DataMigrationService` re-encrypt step N/A (no legacy ciphertext remains).
-- ⚠ If new patients report ciphertext in Settings: check `APP_ENCRYPTION_KEY` matches the key active when their data was written
+### 403 session handling
+- `chatService.js` detects 403/401 → clears `localStorage` → redirects to `/login?reason=session_expired`
 
 ---
 
-## ✅ Sprint 13 (17 Jun 2026) — Completed Yesterday
+## ✅ Sprint 13 (18 Jun 2026) — Previously Completed
 
-### Chat
-- `WelcomeBubble.jsx` — new component, teal gradient banner, health summary widgets
+- `WelcomeBubble.jsx` — teal gradient banner, SVG icons, yellow health tip card
 - `ChatWindow.jsx` v4 — Figma redesign, useNavigate, 2-step clear, useMemo separators
 - `ChatPage.jsx` — parallel summary fetch, sessionStorage pre-fill, ErrorBoundary
-- Risk label fallback: `UNKNOWN` → amber (was `LOW` → green — clinical mislabelling fixed)
-
-### Registration
-- `RegisterPage.js` — `phonePrefilled` state, `validatePhone()`, `type="tel"`, hint text
+- `HealthProfileForm.jsx` — shared health profile form
+- `PatientLayout.js` — "✏️ Complete your profile" nudge
+- `RegisterPage.js` — phone pre-fill, validatePhone(), type="tel"
 
 ---
 
 ## 🔧 Remaining TODO (Sprint 14)
 
-- [ ] **Fix care plan description format** — `TriageActionOrchestrator` stores `"ACUTE ALERT | MODERATE | ..."` prefix (backend fix)
-- [ ] **Dr. Ajay sign-off on WelcomeBubble copy** — Patient-facing copy needs clinical review before go-live
-- [ ] **Add `--teal`, `--teal-bg`, `--teal-dark`, `--yellow-bg` to `index.css`** — Chat files currently use inline `const T` fallbacks
-- [ ] **Symptom log patient UI** — Backend endpoint also missing
-- [ ] **`type: "module"` in `package.json`** — Eliminates Node ES module warning on test runs
-- [ ] **application.properties secret cleanup** — Backend side
-- [ ] **Switch `previu.doctor.ajay.navigatorId`** — Saju's UUID → Dr. Ajay's actual UUID before go-live
+- [ ] **Fix care plan description format** — `TriageActionOrchestrator` stores prefix (backend fix)
+- [ ] **Dr. Ajay sign-off on WelcomeBubble copy** — Patient-facing copy needs clinical review
+- [ ] **Add `--teal`, `--teal-bg`, `--teal-dark`, `--yellow-bg` to `index.css`**
+- [ ] **`show_marker_trend` widget** — Investigate `claudeRawResponse` marker name matching (availableMarkers diagnostic now returned)
+- [ ] **PatientLayout.js sidebar → bottom tab bar** — Mobile UX improvement
+- [ ] **`type: "module"` in `package.json`**
+- [ ] **Switch `previu.doctor.ajay.navigatorId`** — Saju's UUID → Dr. Ajay's actual UUID
 - [ ] **Legacy 10-digit phone normalisation** — one-time SQL after Rakesh sign-off
 - [ ] **Terra wearable integration** — intern PoC scoped
+- [ ] **WATI `navigator_action_plan` template** — pending Anush approval
 
 ---
 
-## ⚠ Pre-go-live Sign-offs Required (Dr. Ajay Kumar)
+## ⚠ Pre-go-live Sign-offs Required
 
-> These features are **code-complete and deployed** but MUST NOT be enabled in production without explicit Dr. Ajay sign-off. Each touches patient-facing clinical content governed by The Constitution §III.
+### Dr. Ajay Kumar
+- [ ] **`patient-chat-system-prompt-v1.1.txt`** — system prompt with triage context injection
+- [ ] **`show_marker_trend` tool + `MarkerTrendWidget`** — data display only, no clinical interpretation
+- [ ] **`get_panel_pricing` tool + `PanelDefinitionService`** — Constitution §1.3
 
-- [ ] **`patient-chat-system-prompt-v1.1.txt`** — Injects latest triage result, risk score, key findings, Previu Age, and care plan count into the HealthBot system prompt. Enables Claude to answer questions about the patient's own results. Sprint 13 (18 Jun 2026).
-  - File: `src/main/resources/prompts/patient-chat-system-prompt-v1.1.txt`
-  - Ref: The Constitution §III — AI boundaries
-
-- [ ] **`show_marker_trend` tool + `MarkerTrendWidget`** — When patient asks "show me my LDL trend", Claude calls `show_marker_trend`. Frontend renders an inline sparkline chart with historical marker values per draw. Tool description explicitly prohibits clinical interpretation — data display only. Sprint 13 (20 Jun 2026).
-  - Files: `ChatService.java` (tool schema + keywords), `toolRouter.js` (handler), `MarkerTrendWidget.jsx` (widget), `MessageBubble.jsx` (render), `useChat.js` (injection)
-  - Ref: The Constitution §III — AI Prohibition Zones; §I.1 — Six Prohibition Zones
-  - Widget shows "Raw lab values. Always verify with your care team." disclaimer
-
-**Sign-off process:** Share the tool description text + a screenshot of the feature on the test patient with Dr. Ajay. Once confirmed in writing, remove the `⚠ PENDING` flag from the relevant files and tick this checklist.
+### Rakesh Menon + Dr. Ajay Kumar (joint)
+- [ ] **`lab_addon_test_pricing.actual_price_inr`** — all 50 tests use estimated prices; Thyrocare per-test rates needed
+- [ ] **`LabCatalogSyncService`** — confirm Railway outbound connectivity before production enable
 
 ---
 
-## ⚠ Commercial Sign-offs Required (Rakesh Menon + Dr. Ajay Kumar)
+## ⚠ Operational Blockers
 
-- [ ] **`lab_addon_test_pricing` — actual per-test prices from Thyrocare** (Sprint 13, 22 Jun 2026)
-  - Table seeded with `estimated_price_inr` from market research (Troponin ₹799, Lp(a) ₹999, etc.)
-  - `actual_price_inr` column is NULL until Thyrocare confirms their per-test collection rates
-  - `PanelDefinitionService.getAddOnTests()` uses `COALESCE(actual_price_inr, estimated_price_inr)` — patients currently see estimates
-  - **Action:** Rakesh to get per-test pricing from Thyrocare account manager → update `actual_price_inr` via SQL → Dr. Ajay to confirm clinical appropriateness of add-on list
-  - File: `V37__create_lab_addon_test_pricing.sql` (seed data)
-  - File: `LabCatalogSyncService.java` (sync + DB lookup)
-
-- [ ] **`lab_partner_catalog` scheduled sync sign-off** (Sprint 13, 22 Jun 2026)
-  - `LabCatalogSyncService` runs every 4 hours, syncs Thyrocare SKUs to `lab_partner_catalog` table
-  - Replaces in-memory 10-min cache (dies on Railway restart)
-  - **Action:** Rakesh to confirm Railway has stable outbound connectivity to Thyrocare sandbox/production before enabling in production
-  - The `@Scheduled` sync is safe — it only reads from Thyrocare, never writes orders
+- [ ] **`previu.doctor.ajay.navigatorId`** — Railway env var still set to Saju's UUID; switch before go-live
+- [ ] **`application.properties` secret cleanup** — hardcoded API keys committed; rotate before go-live
+- [ ] **WATI `navigator_action_plan` template** — pending Anush approval
+- [ ] **Thyrocare sandbox slots** — pincode 560078 has very limited slot availability in sandbox; confirm production availability
 
 ---
 
@@ -418,50 +264,49 @@ LOW | MODERATE | HIGH | UNKNOWN
 
 > Newest first.
 
+### Sprint 13 — 24 June 2026
+
+- **`apiMessages` must store full Anthropic-format messages** — `tool_use` + `tool_result` blocks must be preserved across turns. Storing only plain text causes `wasToolCalled()` to always return false, making `filterToolsForContext` ineffective.
+
+- **`sendChatMessage` returns `{ fullText, finalMessages }`** — `useChat.js` uses `finalMessages` to replace `apiMessages` entirely after each turn.
+
+- **Thyrocare type vocabulary mismatch** — Catalog API returns `"profile"`, `"test"`, `"combo"`. Order API requires `"SSKU"`, `"OFFER"`. Never pass catalog type directly to create_order.
+
+- **Panel code ≠ Thyrocare search query** — Searching Thyrocare catalog with `"T2"` returns wrong SKU. `PanelDefinitionService` has hardcoded `thyrocareSkuQuery` per panel (T2 → `"Aarogyam 1.2"`).
+
+- **`patients[].email = ""` causes Thyrocare 500** — Omit the field entirely (set to `undefined`) rather than sending empty string.
+
+- **`timeZone: 'IST'` must be set unconditionally** — Claude always sends `"Asia/Kolkata"`. Override in both `buildSafeSlotRequest` and `buildCompleteOrderRequest`. No conditional check.
+
+- **Safe merge on `update_profile`** — Always fetch current profile before PUT. Sending partial updates wipes unchanged fields including `age` (NOT NULL constraint).
+
+- **403 on chat = session expiry** — Clear localStorage + redirect to login. Do not show "Chat unavailable" error.
+
+- **Shared `HttpClient` poisoning** — After any timeout, a shared `HttpClient` instance can enter broken state. Use fresh `HttpClient` per call for external APIs (WATI, Claude stream).
+
 ### Sprint 13 — 18 June 2026
 
-- **`postLoginRoute()` 3-branch logic** — `previu_onboarding_complete` → chat; `previu_onboarding_skipped` → onboarding (nudge); neither → onboarding (first-time). Never route skipped patients to chat on login.
-
-- **`refreshPatient()` is mandatory after writing `previu_patient`** — Same-tab localStorage writes don't fire the `storage` event. `PatientContext` won't re-initialise without an explicit `refreshPatient()` call. Forgetting this causes `patient.id = null` in all child components until page reload.
-
-- **`HealthProfileForm` is the single source of truth for health profile UI** — Do not duplicate CONDITIONS, FAMILY_CONDITIONS, chip logic, or PUT /api/patients logic. Always use `<HealthProfileForm>` in both settings and onboarding contexts.
-
-- **Skip ≠ Complete** — `previu_onboarding_skipped` and `previu_onboarding_complete` are separate keys. Only `complete` gates the post-login route to chat. Skip routes patient back to onboarding on every subsequent login until they complete it.
-
-- **`git mv src/pages/HealthProfileForm.jsx src/components/HealthProfileForm.jsx`** — If the file lands in pages/ by mistake, always use `git mv` (not delete+create) to preserve history.
-
-- **RegisterPage background must match LoginPage** — Both use `linear-gradient(135deg, var(--brand-dark) 0%, #0a1a2e 60%, #152844 100%)`. The two gradient stop hex values (`#0a1a2e`, `#152844`) are the only permitted hardcoded hex in these files.
-
-- **`EncryptedStringConverter` decrypt failure = ERROR log, not silent** — Added explicit catch for `EncryptionException` in `convertToEntityAttribute`. If you see `APP_ENCRYPTION_KEY mismatch likely` in Railway logs, the key in Railway doesn't match what was used to encrypt existing rows. Do NOT rotate the key until `DataMigrationService` re-encrypts all rows with the new key first.
+- **`postLoginRoute()` 3-branch logic** — `previu_onboarding_complete` → chat; skipped → onboarding; neither → onboarding first-time.
+- **`refreshPatient()` mandatory after writing `previu_patient`** — Same-tab localStorage writes don't fire `storage` event.
+- **`HealthProfileForm` is single source of truth for health profile UI.**
+- **`TOOL_LABELS` rendering source is `MessageBubble.jsx`** — not `useChat.js`. Two definitions exist; only `MessageBubble.jsx` is what patients see.
 
 ### Sprint 13 — 17 June 2026
 
-- **Chat architecture: thin shell pattern** — `ChatPage.jsx` is a thin shell. All SSE logic lives in `useChat.js` + `chatService.js`. `ChatWindow.jsx` is pure UI. DO NOT reimplement SSE parsing in `ChatPage` or `ChatWindow`.
-
-- **WelcomeBubble is UI-only, never in apiMessages** — Welcome content rendered above message list. Never inserted into `displayMessages` or `apiMessages`. Claude never sees it.
-
-- **`fetchPatientSummary()` graceful degradation** — If any of the 3 parallel API calls fail, chat still opens with empty/null widget data. Never blocks the chat.
-
-- **Phone normalisation canonical format is `91XXXXXXXXXX`** — 12 digits. All new registrations stored this way.
-
-- **`useMemo` for date separators** — `lastDateLabel` must not be mutated during render.
-
-- **No `window.confirm()` or `window.alert()`** — Banned per FIGMA_TO_CODE_CHECKLIST §5. Use 2-step inline confirmation.
-
-- **`type="button"` on all `<button>` elements** — Without this, buttons inside forms trigger submit. Apply to every button, everywhere.
+- **Chat architecture: thin shell pattern** — `ChatPage.jsx` thin shell. SSE logic in `useChat.js` + `chatService.js`. `ChatWindow.jsx` pure UI.
+- **WelcomeBubble is UI-only** — Never in `apiMessages`. Claude never sees it.
+- **No `window.confirm()` or `window.alert()`** — Use 2-step inline confirmation.
+- **`type="button"` on all `<button>` elements.**
 
 ### Sprint 12 — 16 June 2026
 
-- **`POST /api/public/patients` body shape** — `{ patient: {...}, consentGiven: true }`. Old flat shape returns 422.
-- **`d.patients` not `d.content`** — DoctorPortal response shape.
+- **`POST /api/public/patients` body shape** — `{ patient: {...}, consentGiven: true }`.
 - **Chat SSE is `text_delta`** — `ClaudeApiClient` rewrites raw Anthropic events.
-- **Patient login path is `/api/patient-auth/login`** — NOT `/api/auth/patient/login`.
-- **`sessionStorage('previu_chat_prompt')`** — Set by `PatientTriageResultPage`. Read + cleared by `ChatPage` on mount.
-- **`PatientAppShell` not `PatientLayout`** — Only named export that works. Build fails silently on Vercel if wrong name used.
+- **Patient login path is `/api/patient-auth/login`.**
+- **`PatientAppShell` not `PatientLayout`** — Only named export that works.
 
 ### Sprint 10–11 — June 2026
 
 - **`API_BASE` constant** — always `process.env.REACT_APP_API_URL || 'https://...railway.app/api'`.
 - **Token: `previu_token`** not `'token'`.
-- **`drawDate` fallback** — `report.drawDate || report.createdAt`.
-- **`useRef(false)` stale-closure guard** — All patient pages use `const fetchedRef = useRef(false)` to prevent double-fetch in React Strict Mode.
+- **`useRef(false)` stale-closure guard** — All patient pages use `const fetchedRef = useRef(false)`.
