@@ -68,10 +68,15 @@ export function useChat(patient, triageContext) {
             if (last?.role !== 'assistant') return next;
 
             // Strip ALL XML tool narration from text_delta — never show to patient.
-            // Claude leaks <function_calls>, <invoke>, <function_calling_result> + raw JSON params.
+            // Claude leaks various XML tag formats depending on model version:
+            //   <function_calls>, <invoke>, <function_calling_result>  ← older format
+            //   <tool_call>, <tool_response>, </tool_call>, </tool_response>  ← newer format
+            //   Raw JSON parameter dumps
             // Strategy: once ANY XML tag is detected, cut from that point to end of stream.
             const accumulated = last.text + chunk;
-            const xmlStartIdx = accumulated.search(/<function_calls>|<invoke |<function_calling_result>|<tool_call/);
+            const xmlStartIdx = accumulated.search(
+              /<function_calls>|<invoke |<function_calling_result>|<tool_call|<tool_response|<\/tool_|<function_calls>|<invoke/
+            );
             const cleanedText = xmlStartIdx > -1
               ? accumulated.slice(0, xmlStartIdx).trim()  // keep only text before XML starts
               : accumulated;
