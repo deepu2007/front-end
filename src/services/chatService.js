@@ -295,26 +295,42 @@ function trimToolResult(toolName, input, result) {
     });
   }
 
-  // search_slots: keep only the first 3 available slots — Claude only needs to
-  // present a few options. The full response can be 10,000+ chars with many slots.
+  // search_slots: group by hour and send representative slots so Claude can present
+  // real options. Sending only 3 caused hallucination — Claude told patients
+  // "only 5 AM available" when 7 AM, 8 AM etc. were in the full response.
+  // Strategy: keep the first slot of each hour band (morning/afternoon/evening)
+  // so Claude has a compact but complete picture to present. Cap at 15 slots max.
   if (toolName === 'order_lab_test' && input?.action === 'search_slots') {
     const slots = result.slots ?? result.availableSlots ?? result.data ?? result ?? [];
     const slotArr = Array.isArray(slots) ? slots : [];
-    // Keep first 3 slots with only the fields Claude needs to present to patient
-    const trimmed = slotArr.slice(0, 3).map(s => ({
-      date:      s.date ?? s.appointmentDate,
+
+    // Deduplicate by hour — keep first slot per hour to reduce token usage
+    // while ensuring Claude knows every hour band that has availability.
+    const seenHours = new Set();
+    const deduped = slotArr.filter(s => {
+      const hour = (s.startTime ?? '').slice(0, 2); // '07' from '07:00'
+      if (seenHours.has(hour)) return false;
+      seenHours.add(hour);
+      return true;
+    }).slice(0, 15); // hard cap at 15 for token safety
+
+    const trimmed = deduped.map(s => ({
       startTime: s.startTime ?? s.time,
       endTime:   s.endTime,
-      available: s.available ?? s.isAvailable ?? true,
     }));
+
     return JSON.stringify({
+      timeZone:       result.timeZone ?? 'IST',
+      appointmentDate: result.appointmentDate,
       availableSlots: trimmed,
-      totalSlots: slotArr.length,
-      note: 'Present only the first available slot to patient — do not list all options.',
+      totalSlots:     slotArr.length,
+      note: 'List ALL startTime values above for the patient to choose from. Do NOT show only one slot.',
     });
   }
 
-  // get_panel_pricing: trim to essentials — Claude doesn't need full test lists in history
+  // get_panel_pricing: trim to essentials — but MUST keep skuId, skuType, skuName
+  // as Claude needs these for create_order items[]. Dropping them causes Claude
+  // to fabricate item ids/names which Thyrocare rejects.
   if (toolName === 'get_panel_pricing') {
     const panels = result.panels ?? [];
     const trimmed = panels.map(p => ({
@@ -322,12 +338,15 @@ function trimToolResult(toolName, input, result) {
       name:      p.name,
       price:     p.price,
       fasting:   p.fasting,
+      skuId:     p.skuId,    // REQUIRED — use as items[].id in create_order
+      skuType:   p.skuType,  // REQUIRED — use as items[].type in create_order
+      skuName:   p.skuName,  // REQUIRED — use as items[].name in create_order
     }));
     return JSON.stringify({
-      type:           result.type,
+      type:            result.type,
       requestedPanels: result.requestedPanels,
-      panels:         trimmed,
-      total:          result.total,
+      panels:          trimmed,
+      total:           result.total,
       availableAddOns: (result.availableAddOns ?? []).map(a => ({
         name: a.name, price: a.price, category: a.category
       })),
