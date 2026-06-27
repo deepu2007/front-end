@@ -134,25 +134,43 @@ export function useChat(patient, triageContext) {
         // Inject widget in same batch as streaming-done
         if (capturedMarkerTrend) {
           const isMulti = capturedMarkerTrend.type === 'marker_trend_multi';
-          const firstResult = isMulti
-            ? Object.entries(capturedMarkerTrend.results || {})
-                .map(([name, r]) => ({ name, ...r }))
-                .find(r => r.dataPoints?.length > 0)
-            : null;
-          const dataForWidget   = isMulti ? (firstResult?.dataPoints || []) : (capturedMarkerTrend.dataPoints || []);
-          const markerForWidget = isMulti ? (firstResult?.name || '') : capturedMarkerTrend.markerName;
-          const unitForWidget   = isMulti ? (firstResult?.unit || '') : capturedMarkerTrend.unit;
 
-          console.log('[useChat] widget inject (batched): isMulti=', isMulti,
-            'dataForWidget.length=', dataForWidget.length, 'marker=', markerForWidget);
+          if (isMulti) {
+            // Inject up to 3 separate widget messages — one per marker with data.
+            // Sort by data richness (most draws first) so best markers show first.
+            const markersWithData = Object.entries(capturedMarkerTrend.results || {})
+              .map(([name, r]) => ({ name, dataPoints: r.dataPoints || [], unit: r.unit || '' }))
+              .filter(r => r.dataPoints.length > 0)
+              .sort((a, b) => b.dataPoints.length - a.dataPoints.length)
+              .slice(0, 3); // show top 3
 
-          if (dataForWidget.length > 0) {
-            next.push({
-              role:       'marker_trend',
-              markerName: markerForWidget,
-              unit:       unitForWidget,
-              data:       dataForWidget,
-            });
+            console.log('[useChat] widget inject multi (batched):', markersWithData.map(m => m.name));
+
+            for (const marker of markersWithData) {
+              next.push({
+                role:       'marker_trend',
+                markerName: marker.name,
+                unit:       marker.unit,
+                data:       marker.dataPoints,
+              });
+            }
+          } else {
+            // Single marker
+            const dataForWidget   = capturedMarkerTrend.dataPoints || [];
+            const markerForWidget = capturedMarkerTrend.markerName;
+            const unitForWidget   = capturedMarkerTrend.unit;
+
+            console.log('[useChat] widget inject single (batched): marker=', markerForWidget,
+              'dataPoints=', dataForWidget.length);
+
+            if (dataForWidget.length > 0) {
+              next.push({
+                role:       'marker_trend',
+                markerName: markerForWidget,
+                unit:       unitForWidget,
+                data:       dataForWidget,
+              });
+            }
           }
           capturedMarkerTrend = null;
         }
