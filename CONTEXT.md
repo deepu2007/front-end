@@ -2,7 +2,7 @@
 
 > Single source of truth for the **frontend** repo only.
 > Read this at the start of every new frontend chat session.
-> Last updated: 24 June 2026 — Sprint 13 (22–24 Jun) — HealthBot lab ordering flow, Thyrocare order fixes, finalMessages sync, timezone IST, panel pricing skuId/skuType/skuName, WATI OTP template fix, 403 session redirect, show_marker_trend diagnostic improvements.
+> Last updated: 27 June 2026 — Sprint 13 (25–27 Jun) — Lab ordering end-to-end complete, SKU ID format fix, slot truncation fix, XML leak fix, document placeholder fix, confirmation summary step, tool re-fetch prevention, order visible on /patient/lab-tests.
 > Repo: https://github.com/deepu-previu/previu-frontend
 
 ---
@@ -33,7 +33,7 @@
 ### Key test patients
 | Name | UUID | Notes |
 |---|---|---|
-| Monicali Yadav | `9d0eb9ec-a6c8-4e83-987d-ba2f5fd2ddcf` | Primary test patient for HealthBot ordering flow. Pincode 560078, JP Nagar. |
+| Monicali Yadav | `9d0eb9ec-a6c8-4e83-987d-ba2f5fd2ddcf` | Primary test patient for HealthBot ordering flow. Pincode 560078, JP Nagar. Phone 9686836124. |
 | Rahul Dravid | `2a4c01ca-2322-4a62-8a13-bff9cb85fba0` | 5 draws, Previu Age=46.8, delta=+3.8. Used in chat tests. Encrypted columns cleared 18 Jun. |
 | Virender Sehwag | `ff151861-8f39-4cf1-91cd-4c1fa1537b23` | First draw. V23 backfilled to MODERATE. Not valid for first-draw LOW tests. |
 
@@ -85,55 +85,65 @@
 previu-frontend/
 ├── src/
 │   ├── hooks/
-│   │   └── useChat.js                  ← UPDATED Sprint 13 (24 Jun 2026)
+│   │   └── useChat.js                  ← UPDATED Sprint 13 (25–27 Jun 2026)
 │   │       apiMessages now stores full finalMessages (Anthropic-format with tool_use + tool_result)
 │   │       sendChatMessage returns { fullText, finalMessages } — setApiMessages(() => finalMessages)
 │   │       capturedMarkerTrend: captures show_marker_trend result in onToolResult
 │   │       Widget injected only if dataPoints.length > 0
 │   │       403/401 on chat → clears localStorage → redirects to /login?reason=session_expired
 │   │       onToolResult: captures result?.type === 'marker_trend' even with empty dataPoints
+│   │       XML strip regex: covers ALL tag variants (see XML leak fix below)
 │   │
 │   ├── services/
-│   │   ├── chatService.js              ← UPDATED Sprint 13 (24 Jun 2026)
+│   │   ├── chatService.js              ← UPDATED Sprint 13 (25–27 Jun 2026)
 │   │   │   sendChatMessage returns { fullText, finalMessages: conversationMessages }
 │   │   │   finalMessages = full Anthropic-format array with all tool_use + tool_result blocks
 │   │   │   403/401 handler: clears localStorage, redirects to /login?reason=session_expired
 │   │   │   show_marker_trend: never truncated in trimToolResult
 │   │   │   pruneOldToolResults: strips tool_result content after 12 messages (not tool_use)
 │   │   │   pruneCatalogFromHistory: removes list_catalog results from older turns
+│   │   │   trimToolResult for search_slots:
+│   │   │     FIXED: was slice(0,3) → Claude hallucinated missing slots
+│   │   │     Now deduplicates by hour, max 15 slots, note says LIST ALL not just first
+│   │   │   trimToolResult for get_panel_pricing:
+│   │   │     FIXED: now preserves skuId, skuType, skuName (were being stripped)
 │   │   │
-│   │   └── toolRouter.js               ← UPDATED Sprint 13 (24 Jun 2026)
+│   │   └── toolRouter.js               ← UPDATED Sprint 13 (25–27 Jun 2026)
+│   │       ── normaliseSKUId ──
+│   │         FIXED: trim + toUpperCase ONLY — spaces and dots PRESERVED
+│   │         "AAROGYAM 1.2" is correct; "AAROGYAM12" causes "Invalid Test" from Thyrocare
+│   │         Applied in both buildSafeSlotRequest and buildCompleteOrderRequest items maps
 │   │       ── Thyrocare slot search ──
-│   │       buildSafeSlotRequest: req.timeZone = 'IST' unconditionally (overrides Asia/Kolkata)
+│   │         buildSafeSlotRequest: req.timeZone = 'IST' unconditionally
+│   │         items: whitelist only id/name/type — never spread full catalog item (leaks booleans)
+│   │         name: item.skuName || item.name (skuName from get_panel_pricing preferred)
 │   │       ── Thyrocare order creation ──
-│   │       buildCompleteOrderRequest:
-│   │         city/state → toUpperCase() (Thyrocare requires BANGALORE/KARNATAKA)
-│   │         timeZone: 'IST' in appointment block
-│   │         email: deleted if missing @ (empty string causes Thyrocare 500)
-│   │         patients[].email: (p.email || o.email).trim() or undefined (never empty string)
-│   │         patients[].contactNumber: normalisePatientContactNumber() → plain 10-digit
-│   │         documents: { documentPath: 'N/A', documentType: 'N/A' } (not empty strings)
-│   │         normaliseSKUId(): strips dots/spaces, uppercases → AAROGYAM12 not AAROGYAM1.2
+│   │         buildCompleteOrderRequest:
+│   │           city/state → toUpperCase()
+│   │           timeZone: 'IST' in appointment block
+│   │           email: deleted if missing @
+│   │           patients[].email: (p.email || o.email).trim() or undefined
+│   │           patients[].contactNumber: normalisePatientContactNumber() → plain 10-digit
+│   │           documents: { documentPath: 'document-path-if-any', documentType: 'document-type-if-any' }
+│   │             ⚠ 'N/A' caused Thyrocare 500 — use PDF sample placeholder values
+│   │           items[].id: normaliseSKUId (trim+uppercase, spaces/dots preserved)
+│   │           items[].name: item.skuName || item.name
 │   │       ── update_profile ──
 │   │         Safe merge: fetch current profile first, merge updates, then PUT
-│   │         Prevents age=null crash on partial updates
 │   │       ── show_marker_trend ──
-│   │         Double-encode guard: JSON.parse twice if still a string
-│   │         Returns { type: 'marker_trend', dataPoints: [], availableMarkers: [...] } on empty
-│   │         Console logs for debugging marker name matching
+│   │         Double-encode guard, returns availableMarkers on empty
 │   │
-│   ├── components/
-│   │   ├── ConsentCapture.jsx
-│   │   ├── ErrorBoundary.jsx
-│   │   ├── HealthProfileForm.jsx
-│   │   ├── PatientLayout.js
-│   │   └── features/chat/
-│   │       ├── ChatWindow.jsx
-│   │       ├── WelcomeBubble.jsx
-│   │       ├── MessageBubble.jsx       ← TOOL_LABELS rendering source (not useChat.js)
-│   │       │   TOOL_LABELS: { book_appointment, order_lab_test, update_profile,
-│   │       │                   show_marker_trend, get_panel_pricing }
-│   │       └── MarkerTrendWidget.jsx
+│   ├── pages/
+│   │   └── PatientLabTestsPage.jsx     ← Reads from /api/lab-test-orders?patientId=&page=0&size=20
+│   │       Orders placed via HealthBot now appear here (Sprint 13 persistence fix)
+│   │
+│   └── components/features/chat/
+│       ├── ChatWindow.jsx
+│       ├── WelcomeBubble.jsx
+│       ├── MessageBubble.jsx           ← TOOL_LABELS rendering source
+│       │   TOOL_LABELS: { book_appointment, order_lab_test, update_profile,
+│       │                   show_marker_trend, get_panel_pricing }
+│       └── MarkerTrendWidget.jsx
 ```
 
 ---
@@ -142,73 +152,113 @@ previu-frontend/
 
 ### Critical: `apiMessages` must store full tool history
 
-`apiMessages` (React state) is the message array sent to backend on each turn. It MUST include `tool_use` and `tool_result` blocks, not just plain text. Without this, `wasToolCalled()` in `ChatService.filterToolsForContext()` always returns false → `get_panel_pricing` re-attached every turn.
+`apiMessages` (React state) is the message array sent to backend on each turn. It MUST include `tool_use` and `tool_result` blocks. Without this, `wasToolCalled()` in `ChatService.filterToolsForContext()` always returns false → `get_panel_pricing` re-attached every turn.
 
-**Pattern:**
 ```js
 const { finalMessages } = await sendChatMessage({ ... });
 setApiMessages(() => finalMessages); // full Anthropic-format array
 ```
 
-### Tool flow (4-step ordering)
-1. `get_panel_pricing` → returns `skuId`, `skuType`, `skuName` + ask for date/time in same message
-2. `get_profile` + `get_addresses` + `search_slots` simultaneously → show options
-3. Patient confirms → `create_order` immediately (use `skuId`/`skuType`/`skuName` from step 1)
-4. "Booked! ✓ Reference: [orderId]"
+### Tool flow (5-step ordering — updated 27 Jun)
+1. `get_panel_pricing` → returns `skuId`, `skuType`, `skuName` + ask for date in same message
+2. `get_profile` + `get_addresses` + `search_slots` simultaneously → show ALL available slots
+3. Patient picks time → show **confirmation summary** (panel, date/time, address, masked mobile, email) → "Shall I confirm?"
+4. Patient confirms → `create_order` immediately (use `skuId`/`skuType`/`skuName` from step 1)
+5. "Booked! ✅ Reference: [orderId]. Fast 8–10 hours."
 
-### Tool schema filtering (backend)
-`ChatService.filterToolsForContext()`:
-- Removes `get_panel_pricing` after first call (panel pricing done)
-- Removes `search_slots` after `create_order` placed
-- Requires full tool history in `apiMessages` to work — see above
+### Tool re-fetch prevention (27 Jun)
+Each tool is called exactly once per conversation:
+- `get_panel_pricing`: excluded from tool schema after first call (backend `filterToolsForContext`)
+- `get_profile` / `get_addresses`: system prompt rule — never re-fetch after Step 2
+- `search_slots`: excluded after `create_order` placed
+
+### XML leak fix (27 Jun)
+Claude sometimes outputs `<tool_call>`, `<tool_response>`, `</tool_response>` tags in text. These must be stripped client-side. `useChat.js` XML regex covers all variants:
+```js
+/<function_calls>|<invoke |<function_calling_result>|<tool_call|<tool_response|<\/tool_/
+```
+System prompt also explicitly prohibits all these tag variants.
 
 ### Thyrocare field rules (CRITICAL)
 | Field | Rule |
 |---|---|
-| `items[].id` | Use `skuId` from `get_panel_pricing` (e.g. `AAROGYAM12`). NEVER `T2`. |
-| `items[].type` | Use `skuType` from `get_panel_pricing` — `SSKU` or `OFFER` only |
-| `items[].name` | Use `skuName` from `get_panel_pricing` (Thyrocare catalog name) |
-| `timeZone` | Always `IST`. Never `Asia/Kolkata`. Normalised in `buildSafeSlotRequest` + `buildCompleteOrderRequest` |
-| `city` / `state` | Always `UPPERCASE` (BANGALORE, KARNATAKA) |
-| `patients[].email` | Omit if no valid `@` — empty string causes Thyrocare 500 |
-| `patients[].contactNumber` | Plain 10 digits, no `+91-` prefix |
-| `documents[].documentPath` | `'N/A'` not `''` |
-| `age` | Always an integer (never null — `update_profile` safe merge prevents this) |
+| `items[].id` | Verbatim Thyrocare catalog ID — spaces and dots PRESERVED. `"AAROGYAM 1.2"` not `"AAROGYAM12"` |
+| `items[].type` | `SSKU` or `OFFER` only — from `skuType` in `get_panel_pricing` |
+| `items[].name` | `skuName` from `get_panel_pricing` preferred over `item.name` |
+| `timeZone` | Always `IST`. Never `Asia/Kolkata` |
+| `city` / `state` | Always `UPPERCASE` |
+| `patients[].email` | Omit if no valid `@` |
+| `patients[].contactNumber` | Plain 10 digits, no `+91-` |
+| `documents[].documentPath` | `'document-path-if-any'` — NOT `'N/A'` |
+| `documents[].documentType` | `'document-type-if-any'` — NOT `'N/A'` |
+| `age` | Always integer (safe merge prevents null) |
 
 ---
 
-## ✅ Sprint 13 (22–24 Jun 2026) — Completed
+## ✅ Sprint 13 (25–27 Jun 2026) — Completed
+
+### SKU ID format fix
+- `normaliseSKUId()`: was stripping dots/spaces → `"AAROGYAM12"` (WRONG). Now trim+uppercase only → `"AAROGYAM 1.2"` (CORRECT)
+- Applied in both `buildSafeSlotRequest` and `buildCompleteOrderRequest`
+- `items[].name` now uses `item.skuName || item.name` — prefers catalog name from `get_panel_pricing`
+
+### Slot truncation fix (hallucination root cause)
+- `trimToolResult` for `search_slots` was `slice(0, 3)` → Claude only saw 3 of 57 slots → hallucinated "only 5 AM available"
+- Fix: deduplicate by hour, send up to 15 representative slots
+- `get_panel_pricing` trim now preserves `skuId`, `skuType`, `skuName` (were being dropped)
+
+### XML leak fix
+- Claude was outputting `<tool_call>` / `<tool_response>` in chat bubbles
+- `useChat.js` XML strip regex expanded to cover all tag variants
+- System prompt updated to explicitly list prohibited tags
+
+### Document placeholder fix
+- `documents[].documentPath = 'N/A'` was causing Thyrocare 500
+- Fixed to use PDF sample values: `'document-path-if-any'` / `'document-type-if-any'`
+
+### Confirmation summary before order creation
+- New Step 3: show panel, date/time, address (full), masked mobile (first 6 digits hidden), email
+- Ask "Shall I confirm the booking?" — only call `create_order` after patient confirms
+- Step numbering: 1 pricing → 2 slots → 3 confirm summary → 4 create order → 5 booked
+
+### Tool re-fetch prevention
+- Repeated `addresses`, `panel-pricing`, `search` calls reduced (was 3x each)
+- System prompt absolute rules: each tool called exactly once
+- Backend `wasToolCalledWithAction()` detects sub-actions to exclude already-called tools
+
+### Lab orders visible on /patient/lab-tests
+- `POST /api/labtest/orders` now persists to `lab_test_orders` + child tables
+- `patientId` resolved via `findByPhone(principal.getName())` — JWT subject is phone
+- All 5 tables populated: orders, partners, appointments, patient_details, plans
+- `patient_code` format: `PRV-<uuid>` (PRV- prefix required)
+
+---
+
+## ✅ Sprint 13 (22–24 Jun 2026) — Previously Completed
 
 ### Thyrocare order flow fixes
-- `timeZone: 'IST'` in both `buildSafeSlotRequest` and `buildCompleteOrderRequest`
-- `normaliseSKUId()` strips dots/spaces, uppercases
+- `timeZone: 'IST'` in both slot search and order creation
 - `city`/`state` uppercased
-- `patients[].email` omitted if invalid (was `""` → Thyrocare 500)
-- `documents` use `'N/A'` placeholder not empty strings
-- `patients[].contactNumber` plain 10-digit via `normalisePatientContactNumber()`
-- `addressLine2` populated from `street` when available
+- `patients[].email` omitted if invalid
+- `patients[].contactNumber` plain 10-digit
+- `addressLine2` populated from `street`
 
 ### Panel pricing / SKU fix
-- `get_panel_pricing` now returns `skuId`, `skuType`, `skuName` from Thyrocare catalog
-- `skuType` correctly mapped: catalog `"profile"` → order `"SSKU"`, `"test"` → `"OFFER"`
-- `T2` Thyrocare query hardcoded to `"Aarogyam 1.2"` in `PanelDefinitionService` (not `"T2"`)
-- Claude instructed to use `skuId`/`skuType`/`skuName`, never panel codes
+- `get_panel_pricing` returns `skuId`, `skuType`, `skuName`
+- `skuType` mapped: catalog `"profile"` → `"SSKU"`, `"test"` → `"OFFER"`
 
 ### apiMessages critical fix
 - `sendChatMessage` returns `{ fullText, finalMessages }`
-- `useChat.js` sets `setApiMessages(() => finalMessages)` — full tool history preserved
-- Fixes `wasToolCalled()` always returning false → `get_panel_pricing` called every turn
+- Full tool history preserved across turns
 
 ### update_profile safe merge
-- Fetches current profile before PUT → merges → prevents `age=null` NOT NULL crash
+- Fetches current profile before PUT → prevents `age=null` crash
 
 ### show_marker_trend improvements
-- Double-encode guard on `claudeRawResponse` parse
-- Returns `{ type: 'marker_trend', dataPoints: [], availableMarkers }` even on empty (not `{ error }`)
-- Console diagnostic logging for marker name matching
+- Double-encode guard, `availableMarkers` returned on empty
 
 ### 403 session handling
-- `chatService.js` detects 403/401 → clears `localStorage` → redirects to `/login?reason=session_expired`
+- Detects 403/401 → clears localStorage → redirects to login
 
 ---
 
@@ -226,9 +276,10 @@ setApiMessages(() => finalMessages); // full Anthropic-format array
 ## 🔧 Remaining TODO (Sprint 14)
 
 - [ ] **Fix care plan description format** — `TriageActionOrchestrator` stores prefix (backend fix)
-- [ ] **Dr. Ajay sign-off on WelcomeBubble copy** — Patient-facing copy needs clinical review
+- [ ] **Dr. Ajay sign-off on WelcomeBubble copy**
 - [ ] **Add `--teal`, `--teal-bg`, `--teal-dark`, `--yellow-bg` to `index.css`**
-- [ ] **`show_marker_trend` widget** — Investigate `claudeRawResponse` marker name matching (availableMarkers diagnostic now returned)
+- [ ] **`show_marker_trend` widget** — Investigate marker name matching
+- [ ] **PatientLabTestsPage** — Display panel name, appointment date/time from child tables
 - [ ] **PatientLayout.js sidebar → bottom tab bar** — Mobile UX improvement
 - [ ] **`type: "module"` in `package.json`**
 - [ ] **Switch `previu.doctor.ajay.navigatorId`** — Saju's UUID → Dr. Ajay's actual UUID
@@ -246,17 +297,17 @@ setApiMessages(() => finalMessages); // full Anthropic-format array
 - [ ] **`get_panel_pricing` tool + `PanelDefinitionService`** — Constitution §1.3
 
 ### Rakesh Menon + Dr. Ajay Kumar (joint)
-- [ ] **`lab_addon_test_pricing.actual_price_inr`** — all 50 tests use estimated prices; Thyrocare per-test rates needed
+- [ ] **`lab_addon_test_pricing.actual_price_inr`** — all 50 tests use estimated prices
 - [ ] **`LabCatalogSyncService`** — confirm Railway outbound connectivity before production enable
 
 ---
 
 ## ⚠ Operational Blockers
 
-- [ ] **`previu.doctor.ajay.navigatorId`** — Railway env var still set to Saju's UUID; switch before go-live
-- [ ] **`application.properties` secret cleanup** — hardcoded API keys committed; rotate before go-live
+- [ ] **`previu.doctor.ajay.navigatorId`** — Railway env var still set to Saju's UUID
+- [ ] **`application.properties` secret cleanup** — hardcoded API keys committed
 - [ ] **WATI `navigator_action_plan` template** — pending Anush approval
-- [ ] **Thyrocare sandbox slots** — pincode 560078 has very limited slot availability in sandbox; confirm production availability
+- [ ] **Thyrocare sandbox slots** — limited availability in sandbox; confirm production
 
 ---
 
@@ -264,49 +315,52 @@ setApiMessages(() => finalMessages); // full Anthropic-format array
 
 > Newest first.
 
+### Sprint 13 — 27 June 2026
+
+- **Thyrocare SKU IDs contain spaces and dots** — `"AAROGYAM 1.2"` not `"AAROGYAM12"`. `normaliseSKUId()` must ONLY `trim().toUpperCase()`. Stripping causes `"Invalid Test"` error.
+
+- **`documents` placeholder must match Thyrocare PDF sample** — `'document-path-if-any'` / `'document-type-if-any'`. `'N/A'` causes 500.
+
+- **Slot trimming was root cause of hallucination** — `slice(0, 3)` + "present only the first slot" instruction made Claude tell patients "only 5 AM available" when 7 AM, 8 AM etc. existed. Fix: deduplicate by hour, max 15, instruct Claude to list ALL.
+
+- **`get_panel_pricing` trim must preserve `skuId`/`skuType`/`skuName`** — Previously stripped, causing Claude to fabricate item IDs.
+
+- **Confirmation summary step before `create_order`** — Show panel + address + masked mobile + email. Never go straight to create_order after slot selection.
+
+- **Tool calls repeated 3x** — Root cause: new confirmation turn triggered fresh reasoning loop. Fix: system prompt absolute rules + backend `wasToolCalledWithAction()`.
+
+- **XML tags `<tool_call>` / `<tool_response>` leak into chat** — Regex in `useChat.js` must cover closing `</tool_` tags and `<tool_response` in addition to existing patterns.
+
+- **Lab orders now persist to DB and appear on `/patient/lab-tests`** — Backend `LabTestServiceImpl.persistOrderRecord()` called after successful Thyrocare response. JWT subject is phone → `findByPhone()` resolves `patientId`.
+
 ### Sprint 13 — 24 June 2026
 
-- **`apiMessages` must store full Anthropic-format messages** — `tool_use` + `tool_result` blocks must be preserved across turns. Storing only plain text causes `wasToolCalled()` to always return false, making `filterToolsForContext` ineffective.
-
-- **`sendChatMessage` returns `{ fullText, finalMessages }`** — `useChat.js` uses `finalMessages` to replace `apiMessages` entirely after each turn.
-
-- **Thyrocare type vocabulary mismatch** — Catalog API returns `"profile"`, `"test"`, `"combo"`. Order API requires `"SSKU"`, `"OFFER"`. Never pass catalog type directly to create_order.
-
-- **Panel code ≠ Thyrocare search query** — Searching Thyrocare catalog with `"T2"` returns wrong SKU. `PanelDefinitionService` has hardcoded `thyrocareSkuQuery` per panel (T2 → `"Aarogyam 1.2"`).
-
-- **`patients[].email = ""` causes Thyrocare 500** — Omit the field entirely (set to `undefined`) rather than sending empty string.
-
-- **`timeZone: 'IST'` must be set unconditionally** — Claude always sends `"Asia/Kolkata"`. Override in both `buildSafeSlotRequest` and `buildCompleteOrderRequest`. No conditional check.
-
-- **Safe merge on `update_profile`** — Always fetch current profile before PUT. Sending partial updates wipes unchanged fields including `age` (NOT NULL constraint).
-
-- **403 on chat = session expiry** — Clear localStorage + redirect to login. Do not show "Chat unavailable" error.
-
-- **Shared `HttpClient` poisoning** — After any timeout, a shared `HttpClient` instance can enter broken state. Use fresh `HttpClient` per call for external APIs (WATI, Claude stream).
+- **`apiMessages` must store full Anthropic-format messages** — `tool_use` + `tool_result` blocks must be preserved.
+- **`sendChatMessage` returns `{ fullText, finalMessages }`.**
+- **Thyrocare type vocabulary mismatch** — Catalog `"profile"` → order `"SSKU"`.
+- **Panel code ≠ Thyrocare search query** — `PanelDefinitionService` has hardcoded `thyrocareSkuQuery`.
+- **`patients[].email = ""` causes Thyrocare 500** — Omit entirely.
+- **`timeZone: 'IST'` must be set unconditionally.**
+- **Safe merge on `update_profile`** — Always fetch before PUT.
+- **403 on chat = session expiry.**
+- **Shared `HttpClient` poisoning** — Fresh instance per call for external APIs.
 
 ### Sprint 13 — 18 June 2026
-
-- **`postLoginRoute()` 3-branch logic** — `previu_onboarding_complete` → chat; skipped → onboarding; neither → onboarding first-time.
-- **`refreshPatient()` mandatory after writing `previu_patient`** — Same-tab localStorage writes don't fire `storage` event.
-- **`HealthProfileForm` is single source of truth for health profile UI.**
-- **`TOOL_LABELS` rendering source is `MessageBubble.jsx`** — not `useChat.js`. Two definitions exist; only `MessageBubble.jsx` is what patients see.
+- **`postLoginRoute()` 3-branch logic.**
+- **`refreshPatient()` mandatory after writing `previu_patient`.**
+- **`TOOL_LABELS` rendering source is `MessageBubble.jsx`.**
 
 ### Sprint 13 — 17 June 2026
-
-- **Chat architecture: thin shell pattern** — `ChatPage.jsx` thin shell. SSE logic in `useChat.js` + `chatService.js`. `ChatWindow.jsx` pure UI.
-- **WelcomeBubble is UI-only** — Never in `apiMessages`. Claude never sees it.
-- **No `window.confirm()` or `window.alert()`** — Use 2-step inline confirmation.
+- **Chat architecture: thin shell pattern.**
+- **WelcomeBubble is UI-only — never in `apiMessages`.**
 - **`type="button"` on all `<button>` elements.**
+- **Token: `previu_token`** not `'token'`.
 
 ### Sprint 12 — 16 June 2026
-
 - **`POST /api/public/patients` body shape** — `{ patient: {...}, consentGiven: true }`.
-- **Chat SSE is `text_delta`** — `ClaudeApiClient` rewrites raw Anthropic events.
 - **Patient login path is `/api/patient-auth/login`.**
 - **`PatientAppShell` not `PatientLayout`** — Only named export that works.
 
 ### Sprint 10–11 — June 2026
-
 - **`API_BASE` constant** — always `process.env.REACT_APP_API_URL || 'https://...railway.app/api'`.
-- **Token: `previu_token`** not `'token'`.
 - **`useRef(false)` stale-closure guard** — All patient pages use `const fetchedRef = useRef(false)`.
