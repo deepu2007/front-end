@@ -145,15 +145,18 @@ export async function sendChatMessage({ messages, patient, triageContext, onChun
         content:     resultContent,
       });
 
-      // Notify caller with raw result for widget injection (e.g. marker_trend)
+      // Notify caller with raw result for widget injection (e.g. marker_trend).
+      // For show_marker_trend: pass the RAW result (full dataPoints) — not the
+      // trimmed version sent to Claude. Widget needs full data; Claude only needs summary.
       if (onToolResult) {
         try {
-          const parsed = JSON.parse(resultContent);
-          onToolResult({ toolName: toolBlock.name, result: parsed });
+          const forWidget = toolBlock.name === 'show_marker_trend'
+            ? result                           // raw — full dataPoints for widget
+            : JSON.parse(resultContent);       // trimmed — all other tools
+          onToolResult({ toolName: toolBlock.name, result: forWidget });
         } catch (e) {
-          // Parse failed — likely truncated result. Log so it's visible in console.
-          console.warn('[chatService] onToolResult JSON.parse failed for tool',
-            toolBlock.name, '— result may have been truncated. Length:', resultContent.length, e.message);
+          console.warn('[chatService] onToolResult failed for tool',
+            toolBlock.name, e.message);
         }
       }
     }
