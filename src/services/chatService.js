@@ -353,9 +353,44 @@ function trimToolResult(toolName, input, result) {
     });
   }
 
-  // show_marker_trend: never truncate — widget needs full dataPoints array.
-  // Truncating causes JSON.parse to fail in onToolResult → widget never renders.
+  // show_marker_trend: send Claude a compact summary only — NOT the full dataPoints array.
+  // The widget gets full data via onToolResult (separate path). Sending hundreds of KB
+  // of dataPoints to Claude causes the continuation message to time out.
   if (toolName === 'show_marker_trend') {
+    try {
+      const r = typeof result === 'string' ? JSON.parse(result) : result;
+      if (r.type === 'marker_trend_multi') {
+        // Summarise each marker — count + latest value only
+        const summary = {};
+        for (const [name, data] of Object.entries(r.results || {})) {
+          const pts = data.dataPoints || [];
+          const latest = pts[pts.length - 1];
+          summary[name] = {
+            drawCount: pts.length,
+            latestValue: latest ? `${latest.value} ${data.unit}` : 'no data',
+            status: latest?.status || '',
+          };
+        }
+        return JSON.stringify({
+          type: 'marker_trend_multi',
+          markerNames: r.markerNames,
+          summary,
+          note: 'Chart rendered for patient. Summarise the trends factually from the summary above.',
+        });
+      }
+      if (r.type === 'marker_trend') {
+        const pts = r.dataPoints || [];
+        return JSON.stringify({
+          type: 'marker_trend',
+          markerName: r.markerName,
+          unit: r.unit,
+          drawCount: pts.length,
+          dataPoints: pts, // single marker — small enough to keep
+          note: r.note || undefined,
+          availableMarkers: r.availableMarkers || undefined,
+        });
+      }
+    } catch { /* fall through to raw stringify */ }
     return JSON.stringify(result);
   }
 
