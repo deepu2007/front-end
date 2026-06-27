@@ -84,9 +84,9 @@ export async function sendChatMessage({ messages, patient, triageContext, onChun
   let conversationMessages = pruneCatalogFromHistory([...messages]);
   let fullText = '';
 
-  // Max 5 tool-call iterations per user message.
-  // Breaks early if a tool result contains an error to prevent runaway retries.
-  for (let i = 0; i < 5; i++) {
+  // Max 8 tool-call iterations per user message (increased from 5 — multi-marker
+  // show_marker_trend requests need headroom for parallel tool calls + final response).
+  for (let i = 0; i < 8; i++) {
     const response = await fetch(`${API_BASE}/chat/message`, {
       method: 'POST',
       headers: {

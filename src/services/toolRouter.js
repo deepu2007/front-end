@@ -605,111 +605,87 @@ function sanitiseOrderRequest(order) {
 // Ref: CONTEXT_frontend.md — Pre-go-live sign-offs.
 
 async function handleShowMarkerTrend(input, jwt) {
-  const { patientId, markerName } = input;
+  const { patientId, markerName, markerNames } = input;
 
-  if (!patientId || !markerName) {
-    return { error: 'patientId and markerName are required.' };
+  if (!patientId || (!markerName && !markerNames)) {
+    return { error: 'patientId and markerName (or markerNames array) are required.' };
   }
 
-  // Fetch all triage results for this patient
+  // Normalise: accept both single string and array
+  const requestedMarkers = markerNames
+    ? (Array.isArray(markerNames) ? markerNames : [markerNames])
+    : [markerName];
+
+  // Fetch triage history ONCE regardless of how many markers requested
   const triageHistory = await apiGet(`/patients/${patientId}/triage-history`, jwt);
 
   if (!Array.isArray(triageHistory) || triageHistory.length === 0) {
     return { error: 'No triage history found for this patient.' };
   }
 
-  // Extract marker data points from each draw's claudeRawResponse JSON
-  const dataPoints = [];
-  const nameLower  = markerName.toLowerCase();
-
-  for (const result of triageHistory) {
-    if (!result.claudeRawResponse) {
-      console.warn('[show_marker_trend] draw has no claudeRawResponse, drawDate=', result.drawDate);
-      continue;
-    }
-
-    let parsed;
+  // Parse all draws once
+  const parsedDraws = triageHistory.map(result => {
+    if (!result.claudeRawResponse) return null;
     try {
-      // claudeRawResponse may be single or double JSON-encoded
       let raw = result.claudeRawResponse;
-      parsed = typeof raw === 'string' ? JSON.parse(raw) : raw;
-      // Handle double encoding: if result is still a string, parse again
+      let parsed = typeof raw === 'string' ? JSON.parse(raw) : raw;
       if (typeof parsed === 'string') parsed = JSON.parse(parsed);
-    } catch (e) {
-      console.warn('[show_marker_trend] JSON.parse failed:', e.message);
-      continue;
+      return { drawDate: result.drawDate || result.createdAt?.split('T')[0], parsed };
+    } catch { return null; }
+  }).filter(Boolean);
+
+  // Build data for each requested marker
+  const results = {};
+  const availableMarkers = [...new Set(parsedDraws.flatMap(d =>
+    (d.parsed?.markers || d.parsed?.biomarkers || d.parsed?.lab_results || [])
+      .map(m => m.name).filter(Boolean)
+  ))];
+
+  for (const name of requestedMarkers) {
+    const nameLower = name.toLowerCase();
+    const dataPoints = [];
+
+    for (const draw of parsedDraws) {
+      const markers = draw.parsed?.markers || draw.parsed?.biomarkers || draw.parsed?.lab_results || [];
+      const match = markers.find(m => {
+        const mName = (m.name || m.marker_name || m.marker || '').toLowerCase();
+        return mName.includes(nameLower) || nameLower.includes(mName.split(' ')[0]);
+      });
+      if (!match) continue;
+      const rawVal = match.value ?? match.result ?? match.val ?? match.reading;
+      const value  = parseFloat(String(rawVal).replace(/[^0-9.]/g, ''));
+      if (isNaN(value)) continue;
+      dataPoints.push({
+        drawDate: draw.drawDate,
+        value:    Math.round(value * 100) / 100,
+        unit:     match.unit || match.units || '',
+        status:   (match.status || match.flag || match.interpretation || '').toLowerCase(),
+      });
     }
-
-    // markers can be at root level or inside nested keys
-    const markers = parsed?.markers
-      || parsed?.biomarkers
-      || parsed?.lab_results
-      || [];
-
-    console.log('[show_marker_trend] draw', result.drawDate, '— markers:', markers.length,
-      '— first marker name:', markers[0]?.name, '— searching for:', nameLower);
-
-    const match = markers.find(m => {
-      const name = (m.name || m.marker_name || m.marker || '').toLowerCase();
-      return name.includes(nameLower) || nameLower.includes(name.split(' ')[0]);
-    });
-
-    if (!match) continue;
-
-    const rawVal = match.value ?? match.result ?? match.val ?? match.reading;
-    const value  = parseFloat(String(rawVal).replace(/[^0-9.]/g, ''));
-    if (isNaN(value)) continue;
-
-    dataPoints.push({
-      drawDate: result.drawDate || result.createdAt?.split('T')[0] || null,
-      value:    Math.round(value * 100) / 100,
-      unit:     match.unit || match.units || '',
-      status:   (match.status || match.flag || match.interpretation || '').toLowerCase(),
-    });
+    results[name] = { dataPoints, unit: dataPoints[0]?.unit || '' };
   }
 
-  if (dataPoints.length === 0) {
-    // Diagnostic: show what marker names ARE available to help debug name mismatch
-    const sampleMarkers = triageHistory
-      .filter(r => r.claudeRawResponse)
-      .slice(0, 2)
-      .flatMap(r => {
-        try {
-          let p = JSON.parse(r.claudeRawResponse);
-          if (typeof p === 'string') p = JSON.parse(p);
-          return (p?.markers || []).map(m => m.name).filter(Boolean);
-        } catch { return []; }
-      });
-    const hasNoRaw = triageHistory.every(r => !r.claudeRawResponse);
-    if (hasNoRaw) {
+  // If single marker requested, return original shape for backward compat
+  if (requestedMarkers.length === 1) {
+    const name = requestedMarkers[0];
+    const { dataPoints, unit } = results[name];
+    if (dataPoints.length === 0) {
       return {
-        type:       'marker_trend',
-        markerName,
-        unit:       '',
-        dataPoints: [],
-        drawCount:  0,
-        note:       `No stored marker data found for ${markerName}. Your health records may not have been processed yet.`,
+        type: 'marker_trend', markerName: name, unit: '', dataPoints: [], drawCount: 0,
+        availableMarkers: availableMarkers.slice(0, 10),
+        note: `No data found for "${name}". Available: ${availableMarkers.slice(0, 8).join(', ')}.`,
       };
     }
-    // Return a partial success with empty dataPoints rather than an error
-    // so Claude shows a helpful message instead of trying to answer from memory
-    return {
-      type:       'marker_trend',
-      markerName,
-      unit:       '',
-      dataPoints: [],
-      drawCount:  0,
-      availableMarkers: sampleMarkers.slice(0, 10),
-      note:       `No data found for "${markerName}". Available markers: ${sampleMarkers.slice(0, 8).join(', ')}. Try the exact name from the list.`,
-    };
+    return { type: 'marker_trend', markerName: name, unit, dataPoints, drawCount: dataPoints.length };
   }
 
+  // Multiple markers — return combined shape
   return {
-    type:       'marker_trend',
-    markerName,
-    unit:       dataPoints[0]?.unit || '',
-    dataPoints: dataPoints.sort((a, b) => new Date(a.drawDate) - new Date(b.drawDate)),
-    drawCount:  dataPoints.length,
+    type:        'marker_trend_multi',
+    markerNames: requestedMarkers,
+    results,     // { "LDL": { dataPoints: [...], unit: "mg/dL" }, "HDL": {...}, ... }
+    drawCount:   triageHistory.length,
+    availableMarkers: availableMarkers.slice(0, 10),
   };
 }
 
