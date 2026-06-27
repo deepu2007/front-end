@@ -56,9 +56,13 @@ export function useChat(patient, triageContext) {
         triageContext: triageContextRef.current,
 
         onToolResult: ({ toolName, result }) => {
+          console.log('[useChat] onToolResult', toolName, 'type=', result?.type, 'keys=', Object.keys(result || {}));
           if (toolName === 'show_marker_trend' &&
               (result?.type === 'marker_trend' || result?.type === 'marker_trend_multi')) {
             capturedMarkerTrend = result;
+            console.log('[useChat] capturedMarkerTrend set, type=', result.type,
+              'dataPoints=', result.dataPoints?.length ?? 'N/A',
+              'results=', result.results ? Object.keys(result.results) : 'N/A');
           }
         },
 
@@ -140,7 +144,6 @@ export function useChat(patient, triageContext) {
       // Inject MarkerTrendWidget display message if show_marker_trend was called
       if (capturedMarkerTrend) {
         const isMulti = capturedMarkerTrend.type === 'marker_trend_multi';
-        // For multi: pick the first marker that has data points
         const firstResult = isMulti
           ? Object.entries(capturedMarkerTrend.results || {})
               .map(([name, r]) => ({ name, ...r }))
@@ -149,6 +152,9 @@ export function useChat(patient, triageContext) {
         const dataForWidget  = isMulti ? (firstResult?.dataPoints || []) : (capturedMarkerTrend.dataPoints || []);
         const markerForWidget = isMulti ? (firstResult?.name || '') : capturedMarkerTrend.markerName;
         const unitForWidget   = isMulti ? (firstResult?.unit || '') : capturedMarkerTrend.unit;
+
+        console.log('[useChat] widget inject: isMulti=', isMulti, 'dataForWidget.length=', dataForWidget.length,
+          'marker=', markerForWidget, 'firstResult=', firstResult);
 
         if (dataForWidget.length > 0) {
           setDisplayMessages(prev => [
