@@ -12,14 +12,25 @@ function authHeaders(jwt) {
   };
 }
 
+function authGetHeaders(jwt) {
+  // GET requests must NOT include Content-Type — it triggers a CORS preflight
+  // which the server may reject. Only Authorization header is needed.
+  return {
+    ...(jwt ? { Authorization: `Bearer ${jwt}` } : {}),
+  };
+}
+
 async function apiGet(path, jwt) {
-  const res = await fetch(`${BASE_URL}${path}`, {
+  const url = `${BASE_URL}${path}`;
+  const res = await fetch(url, {
     method: 'GET',
-    headers: authHeaders(jwt),
+    headers: authGetHeaders(jwt),
   });
   if (!res.ok) {
     const body = await res.json().catch(() => ({}));
-    throw new Error(body?.message ?? `GET ${path} → ${res.status}`);
+    const msg = body?.message ?? `GET ${path} → ${res.status}`;
+    console.error('[toolRouter] apiGet failed:', url, res.status, body);
+    throw new Error(msg);
   }
   return res.json();
 }
