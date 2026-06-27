@@ -119,9 +119,13 @@ export function useChat(patient, triageContext) {
         },
       });
 
-      // Mark streaming done — get final text before updating state.
-      // ALSO inject MarkerTrendWidget in the SAME setState call to avoid React 18
-      // batching dropping the widget message when setIsLoading(false) re-renders.
+      // Snapshot capturedMarkerTrend NOW before calling setDisplayMessages.
+      // The updater function runs asynchronously — if we reference the let variable
+      // directly inside the updater, it may already be null by the time React
+      // executes it (stale closure bug). Snapshotting into a const fixes this.
+      const markerTrendSnapshot = capturedMarkerTrend;
+      capturedMarkerTrend = null; // clear immediately — snapshot holds the ref
+
       let finalAssistantText = '';
       setDisplayMessages(prev => {
         const next = [...prev];
@@ -131,18 +135,18 @@ export function useChat(patient, triageContext) {
           next[next.length - 1] = { ...last, streaming: false };
         }
 
-        // Inject widget in same batch as streaming-done
-        if (capturedMarkerTrend) {
-          const isMulti = capturedMarkerTrend.type === 'marker_trend_multi';
+        // Inject widget(s) in same batch as streaming-done
+        if (markerTrendSnapshot) {
+          const isMulti = markerTrendSnapshot.type === 'marker_trend_multi';
 
           if (isMulti) {
             // Inject up to 3 separate widget messages — one per marker with data.
             // Sort by data richness (most draws first) so best markers show first.
-            const markersWithData = Object.entries(capturedMarkerTrend.results || {})
+            const markersWithData = Object.entries(markerTrendSnapshot.results || {})
               .map(([name, r]) => ({ name, dataPoints: r.dataPoints || [], unit: r.unit || '' }))
               .filter(r => r.dataPoints.length > 0)
               .sort((a, b) => b.dataPoints.length - a.dataPoints.length)
-              .slice(0, 3); // show top 3
+              .slice(0, 3);
 
             console.log('[useChat] widget inject multi (batched):', markersWithData.map(m => m.name));
 
@@ -156,9 +160,9 @@ export function useChat(patient, triageContext) {
             }
           } else {
             // Single marker
-            const dataForWidget   = capturedMarkerTrend.dataPoints || [];
-            const markerForWidget = capturedMarkerTrend.markerName;
-            const unitForWidget   = capturedMarkerTrend.unit;
+            const dataForWidget   = markerTrendSnapshot.dataPoints || [];
+            const markerForWidget = markerTrendSnapshot.markerName;
+            const unitForWidget   = markerTrendSnapshot.unit;
 
             console.log('[useChat] widget inject single (batched): marker=', markerForWidget,
               'dataPoints=', dataForWidget.length);
@@ -172,7 +176,6 @@ export function useChat(patient, triageContext) {
               });
             }
           }
-          capturedMarkerTrend = null;
         }
 
         return next;
@@ -191,12 +194,7 @@ export function useChat(patient, triageContext) {
         ]);
       }
 
-      // Widget injection now handled inside setDisplayMessages above (same batch).
-      // Keeping capturedMarkerTrend null check here as safety guard only.
-      if (capturedMarkerTrend) {
-        console.warn('[useChat] capturedMarkerTrend still set after batched inject — unexpected');
-        capturedMarkerTrend = null;
-      }
+      // capturedMarkerTrend is cleared before setDisplayMessages (see snapshot above).
 
     } catch (err) {
       setDisplayMessages(prev => {
