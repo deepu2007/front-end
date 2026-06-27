@@ -56,13 +56,18 @@ export function useChat(patient, triageContext) {
         triageContext: triageContextRef.current,
 
         onToolResult: ({ toolName, result }) => {
-          console.log('[useChat] onToolResult', toolName, 'type=', result?.type, 'keys=', Object.keys(result || {}));
+          console.log('[useChat] onToolResult', toolName, 'type=', result?.type);
           if (toolName === 'show_marker_trend' &&
               (result?.type === 'marker_trend' || result?.type === 'marker_trend_multi')) {
-            capturedMarkerTrend = result;
-            console.log('[useChat] capturedMarkerTrend set, type=', result.type,
-              'dataPoints=', result.dataPoints?.length ?? 'N/A',
-              'results=', result.results ? Object.keys(result.results) : 'N/A');
+            // Keep the result with the most data — Claude may call tool multiple times;
+            // don't let an empty result overwrite a good one.
+            const newPoints = result?.dataPoints?.length ?? 0;
+            const curPoints = capturedMarkerTrend?.dataPoints?.length ?? 0;
+            if (!capturedMarkerTrend || newPoints >= curPoints) {
+              capturedMarkerTrend = result;
+              console.log('[useChat] capturedMarkerTrend set, type=', result.type,
+                'dataPoints=', newPoints);
+            }
           }
         },
 
@@ -114,9 +119,9 @@ export function useChat(patient, triageContext) {
         },
       });
 
-      // Mark streaming done — get final text before updating state
-      // IMPORTANT: never call setApiMessages inside setDisplayMessages updater —
-      // calling one setState inside another updater causes infinite loops in React 18.
+      // Mark streaming done — get final text before updating state.
+      // ALSO inject MarkerTrendWidget in the SAME setState call to avoid React 18
+      // batching dropping the widget message when setIsLoading(false) re-renders.
       let finalAssistantText = '';
       setDisplayMessages(prev => {
         const next = [...prev];
@@ -125,6 +130,33 @@ export function useChat(patient, triageContext) {
           finalAssistantText = last.text;
           next[next.length - 1] = { ...last, streaming: false };
         }
+
+        // Inject widget in same batch as streaming-done
+        if (capturedMarkerTrend) {
+          const isMulti = capturedMarkerTrend.type === 'marker_trend_multi';
+          const firstResult = isMulti
+            ? Object.entries(capturedMarkerTrend.results || {})
+                .map(([name, r]) => ({ name, ...r }))
+                .find(r => r.dataPoints?.length > 0)
+            : null;
+          const dataForWidget   = isMulti ? (firstResult?.dataPoints || []) : (capturedMarkerTrend.dataPoints || []);
+          const markerForWidget = isMulti ? (firstResult?.name || '') : capturedMarkerTrend.markerName;
+          const unitForWidget   = isMulti ? (firstResult?.unit || '') : capturedMarkerTrend.unit;
+
+          console.log('[useChat] widget inject (batched): isMulti=', isMulti,
+            'dataForWidget.length=', dataForWidget.length, 'marker=', markerForWidget);
+
+          if (dataForWidget.length > 0) {
+            next.push({
+              role:       'marker_trend',
+              markerName: markerForWidget,
+              unit:       unitForWidget,
+              data:       dataForWidget,
+            });
+          }
+          capturedMarkerTrend = null;
+        }
+
         return next;
       });
       // Sync full conversation (with tool_use + tool_result blocks) into apiMessages.
@@ -141,32 +173,10 @@ export function useChat(patient, triageContext) {
         ]);
       }
 
-      // Inject MarkerTrendWidget display message if show_marker_trend was called
+      // Widget injection now handled inside setDisplayMessages above (same batch).
+      // Keeping capturedMarkerTrend null check here as safety guard only.
       if (capturedMarkerTrend) {
-        const isMulti = capturedMarkerTrend.type === 'marker_trend_multi';
-        const firstResult = isMulti
-          ? Object.entries(capturedMarkerTrend.results || {})
-              .map(([name, r]) => ({ name, ...r }))
-              .find(r => r.dataPoints?.length > 0)
-          : null;
-        const dataForWidget  = isMulti ? (firstResult?.dataPoints || []) : (capturedMarkerTrend.dataPoints || []);
-        const markerForWidget = isMulti ? (firstResult?.name || '') : capturedMarkerTrend.markerName;
-        const unitForWidget   = isMulti ? (firstResult?.unit || '') : capturedMarkerTrend.unit;
-
-        console.log('[useChat] widget inject: isMulti=', isMulti, 'dataForWidget.length=', dataForWidget.length,
-          'marker=', markerForWidget, 'firstResult=', firstResult);
-
-        if (dataForWidget.length > 0) {
-          setDisplayMessages(prev => [
-            ...prev,
-            {
-              role:       'marker_trend',
-              markerName: markerForWidget,
-              unit:       unitForWidget,
-              data:       dataForWidget,
-            },
-          ]);
-        }
+        console.warn('[useChat] capturedMarkerTrend still set after batched inject — unexpected');
         capturedMarkerTrend = null;
       }
 
