@@ -575,7 +575,17 @@ export default function PatientHealthTimeline() {
       ]);
 
       if (ageRes.status === 'fulfilled' && ageRes.value) {
-        setAgeHistory(Array.isArray(ageRes.value) ? ageRes.value : []);
+        // Deduplicate history by latestDrawDate — keep one row per distinct draw date
+        // (the most recently created, i.e. last in the array which is ordered asc).
+        // This prevents duplicate rows when backfill is called multiple times for the
+        // same patient (each call appends a new DB row but uses the same draw data).
+        const rawAge = Array.isArray(ageRes.value) ? ageRes.value : [];
+        const seenDates = new Map();
+        for (const row of rawAge) {
+          const key = row.latestDrawDate ?? row.createdAt ?? row.id;
+          seenDates.set(key, row); // last-write wins → most recently created row per date
+        }
+        setAgeHistory(Array.from(seenDates.values()));
       }
 
       if (rptRes.status === 'fulfilled' && rptRes.value) {
