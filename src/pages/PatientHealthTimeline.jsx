@@ -132,7 +132,7 @@ function Section({ title, subtitle, children }) {
 
 // ── Previu Age trajectory section ────────────────────────────────────────────
 
-function PreviuAgeTrajectory({ history }) {
+function PreviuAgeTrajectory({ history, latestRiskScore }) {
   if (!history?.length) return (
     <div style={{ fontSize: 13, color: 'var(--text-muted)', fontStyle: 'italic' }}>
       Previu Age history available after your second blood draw.
@@ -191,6 +191,30 @@ function PreviuAgeTrajectory({ history }) {
             }}>
               {parseFloat(latest.ageDeltaYears) >= 0 ? '+' : ''}
               {parseFloat(latest.ageDeltaYears).toFixed(1)} yrs
+            </div>
+          </div>
+        )}
+
+        {/* Risk score — shown pending Rakesh + Dr. Ajay approval (29 Jun 2026).
+             Constitution §III: patient-facing clinical scoring requires sign-off
+             before this block is made visible to all patients. */}
+        {latestRiskScore != null && (
+          <div>
+            <div style={{ fontSize: 10, fontWeight: 700, textTransform: 'uppercase',
+              letterSpacing: '.08em', color: 'var(--text-muted)', marginBottom: 2 }}>
+              Risk score
+            </div>
+            <div style={{
+              fontSize: 22, fontWeight: 500, lineHeight: 1,
+              color: latestRiskScore >= 60 ? 'var(--red)'
+                : latestRiskScore >= 35 ? 'var(--amber)' : 'var(--green)',
+            }}>
+              {latestRiskScore}
+              <span style={{ fontSize: 13, fontWeight: 400, marginLeft: 2,
+                color: 'var(--text-muted)' }}>/100</span>
+            </div>
+            <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 3 }}>
+              {latestRiskScore >= 60 ? 'High' : latestRiskScore >= 35 ? 'Moderate' : 'Low'}
             </div>
           </div>
         )}
@@ -675,7 +699,19 @@ export default function PatientHealthTimeline() {
               title="Biological age over time"
               subtitle="Powered by Previu Age Engine · Ref: The Constitution §VI"
             >
-              <PreviuAgeTrajectory history={ageHistory} />
+              <PreviuAgeTrajectory
+                history={ageHistory}
+                latestRiskScore={
+                  // Derive from most recent triage report.
+                  // ⚠ Pending Rakesh + Dr. Ajay sign-off (Constitution §III) before
+                  // making this visible to all patients beyond internal testing.
+                  reports.length > 0
+                    ? [...reports]
+                        .sort((a, b) => new Date(b.drawDate || b.createdAt) - new Date(a.drawDate || a.createdAt))[0]
+                        ?.consensusRiskScore ?? null
+                    : null
+                }
+              />
             </Section>
 
             {/* Section 2 — Risk score timeline */}
