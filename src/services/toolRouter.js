@@ -691,10 +691,14 @@ async function handleShowMarkerTrend(input, jwt) {
   }
 
   // Multiple markers — return combined shape
+  console.log('[toolRouter] show_marker_trend availableMarkers:', availableMarkers);
+  console.log('[toolRouter] results summary:', Object.fromEntries(
+    Object.entries(results).map(([k, v]) => [k, v.dataPoints.length])
+  ));
   return {
     type:        'marker_trend_multi',
     markerNames: requestedMarkers,
-    results,     // { "LDL": { dataPoints: [...], unit: "mg/dL" }, "HDL": {...}, ... }
+    results,
     drawCount:   triageHistory.length,
     availableMarkers: availableMarkers.slice(0, 10),
   };
