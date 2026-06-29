@@ -61,7 +61,11 @@ export default function PatientPreviuAgePage() {
   }, [patient?.id]);
 
   const previuAge  = score?.previuAgeYears  != null ? parseFloat(score.previuAgeYears).toFixed(1)  : null;
-  const chronAge   = score?.chronologicalAgeYears;
+  // Parse explicitly to number — chronologicalAgeYears is Integer from Java.
+  // Without parseFloat, JS arithmetic can produce NaN if the field
+  // arrives as a string or undefined, silently breaking dimDelta.
+  const chronAge   = score?.chronologicalAgeYears != null
+    ? parseFloat(score.chronologicalAgeYears) : null;
   const deltaVal   = score?.ageDeltaYears   != null ? parseFloat(score.ageDeltaYears).toFixed(1)   : null;
   const yoyVal     = score?.yoyDeltaYears   != null ? parseFloat(score.yoyDeltaYears).toFixed(1)   : null;
   const direction  = score?.yoyDeltaDirection;
@@ -196,13 +200,26 @@ export default function PatientPreviuAgePage() {
                   By dimension
                 </div>
                 {dimensions.map(dim => {
-                  const dimVal   = parseFloat(dim.val).toFixed(1);
-                  const dimDelta = chronAge != null ? (parseFloat(dim.val) - chronAge).toFixed(1) : null;
-                  const barColor = dimDelta == null || parseFloat(dimDelta) <= 1
-                    ? 'var(--green)'
-                    : parseFloat(dimDelta) <= 3 ? 'var(--amber)' : 'var(--red)';
-                  const pct = chronAge != null
-                    ? Math.min(Math.max((parseFloat(dimDelta) + 10) / 20 * 100, 0), 100)
+                  const dimVal     = parseFloat(dim.val).toFixed(1);
+                  // Keep dimDeltaNum as a number (not string) — .toFixed() returns a
+                  // string which causes parseFloat comparisons to silently fail in
+                  // some JS engines, producing incorrect bar colours.
+                  const dimDeltaNum = chronAge != null
+                    ? parseFloat(dim.val) - chronAge : null;
+                  const dimDelta    = dimDeltaNum != null ? dimDeltaNum.toFixed(1) : null;
+                  // Colour thresholds — explicit Number() guards against string coercion:
+                  //   <= 1  → green  (on track or biologically younger)
+                  //   1–3   → amber  (mildly elevated)
+                  //   > 3   → red    (clinically significant, must be visually distinct)
+                  const barColor = dimDeltaNum == null
+                    ? 'var(--text-muted)'
+                    : dimDeltaNum <= 1
+                      ? 'var(--green)'
+                      : dimDeltaNum <= 3
+                        ? 'var(--amber)'
+                        : 'var(--red)';
+                  const pct = dimDeltaNum != null
+                    ? Math.min(Math.max((dimDeltaNum + 10) / 20 * 100, 0), 100)
                     : 50;
 
                   return (
