@@ -1,6 +1,7 @@
 // src/pages/PatientLabTestsPage.jsx
 // Route: /patient/lab-tests
 // Shows the patient's lab test orders.
+// Sprint 14 (29 Jun 2026): added appointmentDate/appointmentTime display from child tables.
 
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -9,32 +10,86 @@ import { usePatient } from '../context/PatientContext';
 import api from '../services/api';
 
 const STATUS_COLORS = {
-  ORDERED:          { bg: '#fef9c3', color: '#713f12' },
-  CONFIRMED:        { bg: '#e8f5ec', color: '#166534' },
-  PENDING:          { bg: '#fef9c3', color: '#713f12' },
-  COMPLETED:        { bg: '#f0f4ff', color: '#3730a3' },
-  CANCELLED:        { bg: '#fee2e2', color: '#c0392b' },
-  FAILED:           { bg: '#fee2e2', color: '#c0392b' },
-  SAMPLE_COLLECTED: { bg: '#e8f5ec', color: '#166534' },
-  REFUND_REQUESTED: { bg: '#fff7ed', color: '#9a3412' },
-  REFUNDED:         { bg: '#f1f5f9', color: '#475569' },
+  ORDERED:          { bg: 'var(--amber-bg)', color: 'var(--amber)' },
+  CONFIRMED:        { bg: 'var(--green-bg)', color: 'var(--green)' },
+  PENDING:          { bg: 'var(--amber-bg)', color: 'var(--amber)' },
+  COMPLETED:        { bg: 'var(--blue-bg)',  color: 'var(--blue)'  },
+  CANCELLED:        { bg: 'var(--red-bg)',   color: 'var(--red)'   },
+  FAILED:           { bg: 'var(--red-bg)',   color: 'var(--red)'   },
+  SAMPLE_COLLECTED: { bg: 'var(--green-bg)', color: 'var(--green)' },
+  REFUND_REQUESTED: { bg: 'var(--amber-bg)', color: 'var(--amber)' },
+  REFUNDED:         { bg: 'var(--bg-subtle)', color: 'var(--text-secondary)' },
+};
+
+// Status labels shown to the patient — avoids leaking internal enum values
+const STATUS_LABELS = {
+  ORDERED:          'Booked',
+  CONFIRMED:        'Confirmed',
+  PENDING:          'Pending',
+  COMPLETED:        'Results Ready',
+  CANCELLED:        'Cancelled',
+  FAILED:           'Failed',
+  SAMPLE_COLLECTED: 'Sample Collected',
+  REFUND_REQUESTED: 'Refund Requested',
+  REFUNDED:         'Refunded',
 };
 
 function statusStyle(status) {
-  return STATUS_COLORS[status?.toUpperCase()] ?? { bg: '#f1f5f9', color: '#475569' };
+  return STATUS_COLORS[status?.toUpperCase()] ?? { bg: 'var(--bg-subtle)', color: 'var(--text-secondary)' };
+}
+
+function statusLabel(status) {
+  return STATUS_LABELS[status?.toUpperCase()] ?? (status ?? 'Unknown');
+}
+
+/**
+ * Formats an ISO date string (YYYY-MM-DD) to "Mon, 30 Jun"
+ */
+function formatDate(dateStr) {
+  if (!dateStr) return null;
+  const d = new Date(dateStr + 'T00:00:00');
+  return d.toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' });
+}
+
+/**
+ * Formats a LocalTime string (HH:mm:ss or HH:mm) to "09:00 AM"
+ */
+function formatTime(timeStr) {
+  if (!timeStr) return null;
+  const [h, m] = timeStr.split(':').map(Number);
+  const period = h >= 12 ? 'PM' : 'AM';
+  const hour12 = h % 12 === 0 ? 12 : h % 12;
+  return `${hour12}:${String(m).padStart(2, '0')} ${period}`;
 }
 
 function OrderCard({ order, onClick }) {
-  const s  = statusStyle(order.status);
-  const dt = order.createdAt
+  const s     = statusStyle(order.status);
+  const label = statusLabel(order.status);
+
+  // Order placed date
+  const orderedOn = order.createdAt
     ? new Date(order.createdAt).toLocaleDateString('en-IN', {
         day: 'numeric', month: 'short', year: 'numeric',
       })
-    : '—';
+    : null;
+
+  // Appointment date/time from child table
+  const apptDate = formatDate(order.appointmentDate);
+  const apptTime = formatTime(order.appointmentTime);
+  const apptLine = apptDate
+    ? apptTime ? `${apptDate} · ${apptTime}` : apptDate
+    : null;
+
+  // Panel name — prefer plan (SKU name), fall back to testCode, then short ID
+  const panelName = order.plan || order.testCode || order.id?.slice(0, 8) || 'Order';
 
   return (
     <div
+      role="button"
+      tabIndex={0}
       onClick={onClick}
+      onKeyDown={e => e.key === 'Enter' && onClick()}
+      aria-label={`${panelName} — ${label}`}
       style={{
         background: 'var(--bg-surface)',
         border: '1px solid var(--border)',
@@ -53,42 +108,59 @@ function OrderCard({ order, onClick }) {
         e.currentTarget.style.borderColor = 'var(--border)';
       }}
     >
-      <div style={{ display: 'flex', justifyContent: 'space-between',
-        alignItems: 'flex-start', flexWrap: 'wrap', gap: 10, marginBottom: 12 }}>
+      {/* Row 1: panel name + status badge */}
+      <div style={{
+        display: 'flex', justifyContent: 'space-between',
+        alignItems: 'flex-start', flexWrap: 'wrap', gap: 10, marginBottom: 10,
+      }}>
         <div>
-          <div style={{ fontWeight: 600, fontSize: 15, color: 'var(--text-primary)', marginBottom: 3 }}>
-            {order.plan ?? order.testCode ?? order.id?.slice(0, 8) ?? 'Order'}
+          <div style={{
+            fontWeight: 600, fontSize: 15, color: 'var(--text-primary)', marginBottom: 3,
+            fontFamily: 'var(--font-body)',
+          }}>
+            {panelName}
           </div>
-          <div style={{ fontSize: 13, color: 'var(--text-secondary)' }}>
-            {dt}
-            {order.partnerOrderId ? ` · Ref: ${order.partnerOrderId}` : ''}
-          </div>
+
+          {/* Appointment date/time — primary date shown to patient */}
+          {apptLine ? (
+            <div style={{ fontSize: 13, color: 'var(--text-secondary)', marginBottom: 2 }}>
+              📅 Collection: <strong style={{ color: 'var(--text-primary)' }}>{apptLine}</strong>
+            </div>
+          ) : orderedOn ? (
+            <div style={{ fontSize: 13, color: 'var(--text-muted)' }}>
+              Ordered: {orderedOn}
+            </div>
+          ) : null}
+
+          {order.partnerOrderId && (
+            <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 2 }}>
+              Ref: {order.partnerOrderId}
+            </div>
+          )}
         </div>
+
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           <span style={{
             padding: '4px 12px', borderRadius: 20, fontSize: 12, fontWeight: 600,
             background: s.bg, color: s.color,
+            fontFamily: 'var(--font-body)',
           }}>
-            {order.status ?? 'Unknown'}
+            {label}
           </span>
-          <span style={{ fontSize: 18, color: 'var(--text-muted)' }}>›</span>
+          <span style={{ fontSize: 18, color: 'var(--text-muted)' }} aria-hidden="true">›</span>
         </div>
       </div>
 
+      {/* Row 2: tests count + price */}
       <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap' }}>
         {order.noOfTests != null && (
-          <div style={{ fontSize: 13, color: 'var(--text-secondary)' }}>
-            Tests: <strong>{order.noOfTests}</strong>
+          <div style={{ fontSize: 13, color: 'var(--text-secondary)', fontFamily: 'var(--font-body)' }}>
+            Tests: <strong style={{ color: 'var(--text-primary)' }}>{order.noOfTests}</strong>
           </div>
         )}
         {order.price != null && (
-          <div style={{ fontSize: 13, color: 'var(--text-secondary)' }}>
-            Amount: <strong>₹{order.price}</strong>
-          </div>
-        )}
-        {order.currency && (
-          <div style={{ fontSize: 13, color: 'var(--text-secondary)' }}>
-            {order.currency}
+          <div style={{ fontSize: 13, color: 'var(--text-secondary)', fontFamily: 'var(--font-body)' }}>
+            ₹<strong style={{ color: 'var(--text-primary)' }}>{Number(order.price).toLocaleString('en-IN')}</strong>
           </div>
         )}
       </div>
@@ -105,22 +177,37 @@ export default function PatientLabTestsPage() {
 
   useEffect(() => {
     if (!patient?.id) return;
+    let cancelled = false;
     api.get(`/lab-test-orders?patientId=${patient.id}&page=0&size=20`)
-      .then(res => setOrders(res.data?.items ?? res.data?.content ?? res.data?.orders ?? []))
-      .catch(() => setError('Could not load lab test orders.'))
-      .finally(() => setLoading(false));
+      .then(res => {
+        if (!cancelled) {
+          setOrders(res.data?.items ?? res.data?.content ?? res.data?.orders ?? []);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setError('Could not load lab test orders. Please try again.');
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => { cancelled = true; };
   }, [patient?.id]);
 
   return (
     <PatientAppShell breadcrumbs={[{ label: 'My Lab Tests' }]}>
-      <div style={{ display: 'flex', justifyContent: 'space-between',
-        alignItems: 'center', marginBottom: 24 }}>
+      {/* Header */}
+      <div style={{
+        display: 'flex', justifyContent: 'space-between',
+        alignItems: 'center', marginBottom: 24,
+      }}>
         <div>
-          <h1 style={{ fontFamily: 'var(--font-display)', fontSize: 24, fontWeight: 700,
-            color: 'var(--text-primary)', marginBottom: 4 }}>
+          <h1 style={{
+            fontFamily: 'var(--font-display)', fontSize: 24, fontWeight: 700,
+            color: 'var(--text-primary)', marginBottom: 4,
+          }}>
             My Lab Tests
           </h1>
-          <p style={{ fontSize: 14, color: 'var(--text-secondary)' }}>
+          <p style={{ fontSize: 14, color: 'var(--text-secondary)', fontFamily: 'var(--font-body)' }}>
             Track your home collection orders
           </p>
         </div>
@@ -129,33 +216,44 @@ export default function PatientLabTestsPage() {
           style={{
             padding: '10px 20px', borderRadius: 'var(--radius-md)',
             background: 'var(--brand-accent)', border: 'none',
-            color: '#fff', fontWeight: 600, fontSize: 14,
-            cursor: 'pointer', fontFamily: 'inherit',
+            color: 'var(--text-inverse)', fontWeight: 600, fontSize: 14,
+            cursor: 'pointer', fontFamily: 'var(--font-body)',
           }}
         >
           + Order Lab Test
         </button>
       </div>
 
+      {/* Loading */}
       {loading && (
-        <div style={{ textAlign: 'center', padding: 60, color: 'var(--text-muted)' }}>
+        <div style={{ textAlign: 'center', padding: 60, color: 'var(--text-muted)', fontFamily: 'var(--font-body)' }}>
           Loading orders…
         </div>
       )}
 
+      {/* Error */}
       {error && (
-        <div style={{ padding: 16, background: '#fee2e2', borderRadius: 8,
-          color: '#c0392b', fontSize: 14, marginBottom: 20 }}>
+        <div style={{
+          padding: 16, background: 'var(--red-bg)', borderRadius: 8,
+          color: 'var(--red)', fontSize: 14, marginBottom: 20,
+          fontFamily: 'var(--font-body)',
+        }}>
           {error}
         </div>
       )}
 
+      {/* Empty state */}
       {!loading && !error && orders.length === 0 && (
-        <div style={{ textAlign: 'center', padding: '60px 0',
-          color: 'var(--text-muted)', fontSize: 14 }}>
+        <div style={{
+          textAlign: 'center', padding: '60px 0',
+          color: 'var(--text-muted)', fontSize: 14, fontFamily: 'var(--font-body)',
+        }}>
           No lab test orders yet.{' '}
           <span
+            role="button"
+            tabIndex={0}
             onClick={() => navigate('/patient/lab-tests/order')}
+            onKeyDown={e => e.key === 'Enter' && navigate('/patient/lab-tests/order')}
             style={{ color: 'var(--brand-accent)', cursor: 'pointer', fontWeight: 600 }}
           >
             Order one now →
@@ -163,11 +261,12 @@ export default function PatientLabTestsPage() {
         </div>
       )}
 
+      {/* Orders list */}
       {!loading && orders.length > 0 && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-          {orders.map((o, i) => (
+          {orders.map(o => (
             <OrderCard
-              key={o.id ?? i}
+              key={o.id}
               order={o}
               onClick={() => navigate(`/patient/lab-tests/${o.id}`)}
             />
