@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { AppShell } from '../components/Layout';
-import { patientAPI, appointmentAPI, addressAPI } from '../services/api';
+import { patientAPI, appointmentAPI, addressAPI, doctorNoteAPI } from '../services/api';
 // healthRecordAPI is used inside HealthRecordsTab directly — not needed here
 import LabTriageTab from '../components/labtriage/LabTriageTab';
 import HealthRecordsTab from '../components/healthrecords/HealthRecordsTab';
@@ -25,22 +25,32 @@ export default function PatientDetailPage() {
   const [appointments, setAppointments] = useState([]);
   const [addresses,    setAddresses]    = useState([]);
   const [records,      setRecords]      = useState([]);
+  const [doctorNotes,  setDoctorNotes]  = useState([]);
   const [activeTab,    setActiveTab]    = useState(searchParams.get('tab') || 'Overview');
   const autoOpenRecordId = searchParams.get('recordId') || null;
   const [loading,      setLoading]      = useState(true);
+
+  // Reschedule modal state — kept local to this component, not in URL/global state
+  const [rescheduleTarget, setRescheduleTarget] = useState(null); // appointment object or null
+  const [rescheduleDate,   setRescheduleDate]   = useState('');
+  const [rescheduleTime,   setRescheduleTime]   = useState('');
+  const [rescheduleReason, setRescheduleReason] = useState('');
+  const [rescheduling,     setRescheduling]     = useState(false);
 
   useEffect(() => {
     const load = async () => {
       setLoading(true);
       try {
-        const [p, a, addr] = await Promise.all([
+        const [p, a, addr, notes] = await Promise.all([
           patientAPI.get(id),
           appointmentAPI.listByPatient(id).catch(() => ({ data: [] })),
           addressAPI.listByPatient(id).catch(() => ({ data: [] })),
+          doctorNoteAPI.listByPatient(id).catch(() => ({ data: [] })),
         ]);
         setPatient(p.data);
         setAppointments(Array.isArray(a.data) ? a.data : a.data?.content || []);
         setAddresses(Array.isArray(addr.data) ? addr.data : addr.data?.content || []);
+        setDoctorNotes(Array.isArray(notes.data) ? notes.data : notes.data?.content || []);
         setRecords([]);
       } catch {
         navigate('/patients');
@@ -216,15 +226,25 @@ export default function PatientDetailPage() {
                         }`}>{a.status}</span>
                       </td>
                       <td>
-                        {['UPCOMING','CONFIRMED','PENDING'].includes(a.status?.toUpperCase())
-                          ? <button className="btn btn-danger btn-sm" onClick={async () => {
-                            if (!window.confirm('Cancel this appointment?')) return;
-                            try {
-                              const { appointmentAPI: aAPI } = await import('../services/api');
-                              await aAPI.cancel(a.id);
-                              setAppointments(prev => prev.map(x => x.id === a.id ? {...x, status: 'CANCELLED'} : x));
-                            } catch { alert('Failed to cancel.'); }
-                          }}>Cancel</button>
+                        {['UPCOMING','CONFIRMED','PENDING','SCHEDULED'].includes(a.status?.toUpperCase())
+                          ? <div style={{ display: 'flex', gap: 6 }}>
+                              <button className="btn btn-secondary btn-sm" onClick={() => {
+                                setRescheduleTarget(a);
+                                setRescheduleDate(a.appointmentDate || a.date || '');
+                                setRescheduleTime(a.appointmentTime || a.time || '');
+                                setRescheduleReason('');
+                              }}>
+                                📅 Reschedule
+                              </button>
+                              <button className="btn btn-danger btn-sm" onClick={async () => {
+                                if (!window.confirm('Cancel this appointment?')) return;
+                                try {
+                                  const { appointmentAPI: aAPI } = await import('../services/api');
+                                  await aAPI.cancel(a.id);
+                                  setAppointments(prev => prev.map(x => x.id === a.id ? {...x, status: 'CANCELLED'} : x));
+                                } catch { alert('Failed to cancel.'); }
+                              }}>Cancel</button>
+                            </div>
                           : <button className="btn btn-ghost btn-sm">Notes</button>
                         }
                       </td>
@@ -294,16 +314,64 @@ export default function PatientDetailPage() {
 
       {/* ── NOTES ── */}
       {activeTab === 'Notes' && (
-        <div className="card fade-in-up">
-          <div className="card-title">📝 Clinical Notes</div>
-          <textarea
-            className="form-textarea"
-            style={{ width: '100%', minHeight: 200 }}
-            placeholder="Add clinical notes, observations, or care plan details…"
-            defaultValue={patient.notes || ''}
-          />
-          <div className="form-actions">
-            <button className="btn btn-primary">Save Notes</button>
+        <div className="fade-in-up">
+
+          {/* Doctor's clinical notes — authored by DOCTOR role, visible to
+              DOCTOR, HEALTH_NAVIGATOR, and ADMIN (matches backend
+              @PreAuthorize on DoctorPortalController). Read-only here —
+              navigators view but do not author these; they use the
+              free-text notes box below for their own observations. */}
+          <div className="card" style={{ marginBottom: 18 }}>
+            <div className="card-title">🩺 Doctor's Clinical Notes</div>
+            {doctorNotes.length === 0
+              ? <div className="empty-state" style={{ padding: '24px 0' }}>
+                  <div className="empty-icon">📋</div>
+                  <div className="empty-title">No clinical notes yet</div>
+                  <div className="empty-desc">Notes added by the doctor during review will appear here.</div>
+                </div>
+              : <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                  {doctorNotes.map(n => (
+                    <div key={n.id} style={{
+                      padding: '12px 14px', borderRadius: 8,
+                      background: 'var(--bg-subtle)', border: '1px solid var(--bg-hover)',
+                    }}>
+                      <div style={{
+                        display: 'flex', justifyContent: 'space-between',
+                        alignItems: 'baseline', marginBottom: 6,
+                      }}>
+                        <span style={{ fontWeight: 700, fontSize: 12.5, color: 'var(--text-primary)' }}>
+                          Dr. {n.authorName}
+                        </span>
+                        <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>
+                          {new Date(n.createdAt).toLocaleDateString('en-IN', {
+                            day: '2-digit', month: 'short', year: 'numeric',
+                          })}{' '}
+                          {new Date(n.createdAt).toLocaleTimeString('en-IN', {
+                            hour: '2-digit', minute: '2-digit',
+                          })}
+                        </span>
+                      </div>
+                      <div style={{ fontSize: 13.5, lineHeight: 1.6, color: 'var(--text-primary)', whiteSpace: 'pre-wrap' }}>
+                        {n.content}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+            }
+          </div>
+
+          {/* Navigator's own free-text notes — separate from doctor's clinical notes above */}
+          <div className="card">
+            <div className="card-title">📝 Navigator Notes</div>
+            <textarea
+              className="form-textarea"
+              style={{ width: '100%', minHeight: 200 }}
+              placeholder="Add navigator notes, observations, or care plan details…"
+              defaultValue={patient.notes || ''}
+            />
+            <div className="form-actions">
+              <button className="btn btn-primary">Save Notes</button>
+            </div>
           </div>
         </div>
       )}
@@ -312,6 +380,112 @@ export default function PatientDetailPage() {
       {activeTab === 'Lab Triage' && (
         <div className="card fade-in-up">
           <LabTriageTab patient={patient} />
+        </div>
+      )}
+
+      {/* ── RESCHEDULE MODAL ── */}
+      {rescheduleTarget && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Reschedule appointment"
+          style={{
+            position: 'fixed', inset: 0, background: 'rgba(26,40,65,.55)',
+            display: 'flex', alignItems: 'center', justifyContent: 'center',
+            zIndex: 1000,
+          }}
+          onClick={() => !rescheduling && setRescheduleTarget(null)}
+        >
+          <div
+            style={{
+              background: 'var(--bg-surface)', borderRadius: 12, padding: 24,
+              width: 420, maxWidth: '90vw', boxShadow: '0 8px 32px rgba(0,0,0,.2)',
+            }}
+            onClick={e => e.stopPropagation()}
+          >
+            <div style={{ fontWeight: 700, fontSize: 16, marginBottom: 4, color: 'var(--text-primary)' }}>
+              Reschedule Appointment
+            </div>
+            <div style={{ fontSize: 12.5, color: 'var(--text-muted)', marginBottom: 18 }}>
+              Currently: {new Date(rescheduleTarget.appointmentDate || rescheduleTarget.date)
+                .toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}
+              {' · '}{rescheduleTarget.appointmentTime || rescheduleTarget.time}
+            </div>
+
+            <label style={{ display: 'block', fontSize: 11, fontWeight: 700, textTransform: 'uppercase',
+              letterSpacing: '0.5px', color: 'var(--text-muted)', marginBottom: 4 }}>
+              New date
+            </label>
+            <input
+              type="date"
+              className="form-input"
+              style={{ width: '100%', marginBottom: 14 }}
+              value={rescheduleDate}
+              min={new Date().toISOString().split('T')[0]}
+              onChange={e => setRescheduleDate(e.target.value)}
+            />
+
+            <label style={{ display: 'block', fontSize: 11, fontWeight: 700, textTransform: 'uppercase',
+              letterSpacing: '0.5px', color: 'var(--text-muted)', marginBottom: 4 }}>
+              New time
+            </label>
+            <input
+              type="time"
+              className="form-input"
+              style={{ width: '100%', marginBottom: 14 }}
+              value={rescheduleTime}
+              onChange={e => setRescheduleTime(e.target.value)}
+            />
+
+            <label style={{ display: 'block', fontSize: 11, fontWeight: 700, textTransform: 'uppercase',
+              letterSpacing: '0.5px', color: 'var(--text-muted)', marginBottom: 4 }}>
+              Reason (optional)
+            </label>
+            <textarea
+              className="form-textarea"
+              style={{ width: '100%', minHeight: 70, marginBottom: 18 }}
+              placeholder="e.g. Patient requested a later slot"
+              value={rescheduleReason}
+              onChange={e => setRescheduleReason(e.target.value)}
+            />
+
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10 }}>
+              <button
+                className="btn btn-ghost"
+                disabled={rescheduling}
+                onClick={() => setRescheduleTarget(null)}
+              >
+                Cancel
+              </button>
+              <button
+                className="btn btn-primary"
+                disabled={rescheduling || !rescheduleDate || !rescheduleTime}
+                onClick={async () => {
+                  setRescheduling(true);
+                  try {
+                    const { data: newAppt } = await appointmentAPI.reschedule(rescheduleTarget.id, {
+                      newDate: rescheduleDate,
+                      newTime: rescheduleTime,
+                      reason:  rescheduleReason || null,
+                    });
+                    // Mark the old row CANCELLED in local state, append the new row —
+                    // mirrors exactly what the backend did (cancel + create new).
+                    setAppointments(prev => [
+                      ...prev.map(x => x.id === rescheduleTarget.id ? { ...x, status: 'CANCELLED' } : x),
+                      newAppt,
+                    ]);
+                    setRescheduleTarget(null);
+                  } catch (err) {
+                    alert(err?.response?.data?.message || 'Failed to reschedule appointment.');
+                  } finally {
+                    setRescheduling(false);
+                  }
+                }}
+              >
+                {rescheduling ? 'Rescheduling…' : 'Confirm Reschedule'}
+              </button>
+            </div>
+          </div>
         </div>
       )}
 

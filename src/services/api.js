@@ -99,8 +99,16 @@ export const appointmentAPI = {
   create:       (data)       => api.post('/appointments', data),
   updateStatus: (id, status) => api.patch(`/appointments/${id}/status`, { status }),
   cancel:       (id)         => api.delete(`/appointments/${id}`),
+  reschedule:   (id, data)   => api.patch(`/appointments/${id}/reschedule`, data),
   availableSlots: (doctorId, date) =>
     api.get('/appointments/available-slots', { params: { doctorId, date } }),
+};
+
+// ─── Doctor Notes — clinical notes authored by doctors, visible to navigators ──
+export const doctorNoteAPI = {
+  listByPatient: (patientId)       => api.get('/doctor/notes', { params: { patientId } }),
+  create:        (patientId, doctorEmail, content) =>
+    api.post('/doctor/notes', { patientId, doctorEmail, content }),
 };
 
 // ─── Doctors ───────────────────────────────────────────────────────────────
