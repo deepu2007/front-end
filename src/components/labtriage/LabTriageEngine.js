@@ -588,7 +588,7 @@ export default function LabTriageEngine({ patient }) {
 
     try {
       // ── 1. Claude AI (backend) — runs in parallel with registry call ──────
-      const claudePromise = api.post('/triage/cardiac', { labText: buildLabText() });
+      const claudePromise = api.post('/triage/cardiac', { labText: buildLabText(), patientId });
 
       // ── 2. CanonicalThreshold Registry (backend) — IP Layer 2 ────────────
       // Runs in parallel with Claude. Graceful fallback if unavailable.
