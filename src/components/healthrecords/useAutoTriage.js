@@ -190,7 +190,7 @@ export function useAutoTriage() {
       // ── Step 3: Claude AI ──────────────────────────────────────────────────────
       safeSetStage('CLAUDE');
       const labText = buildLabText(patient, extractedText);
-      const claudeResponse = await api.post('/triage/cardiac', { labText });
+      const claudeResponse = await api.post('/triage/cardiac', { labText, patientId });
 
       if (!claudeResponse.data.success) {
         throw new Error(claudeResponse.data.error || 'Claude AI triage failed');
