@@ -729,15 +729,35 @@ async function handleGetPanelPricing(input, jwt) {
   }, jwt);
 }
 
+// ─── submit_symptom_answers ────────────────────────────────────────────────
+// 8 Jul 2026: records onboarding symptom questionnaire answers (Constitution
+// v9.7 §VIII). Maps directly onto POST /api/patients/{id}/symptoms —
+// SymptomQuestionnaireController on the backend. No confirmation step
+// (unlike handleUpdateProfile) since recording a conversational answer is
+// lower-stakes than mutating existing profile data; the backend itself
+// handles the CRITICAL flag logic for Q19/Q20 on save.
+async function handleSubmitSymptomAnswers(input, jwt) {
+  const { patientId, episode, answers } = input;
+  if (!patientId) return { error: 'patientId is required.' };
+  if (!answers || answers.length === 0) return { error: 'At least one answer is required.' };
+
+  return apiPost(`/patients/${patientId}/symptoms`, {
+    episode: episode || 'ONBOARDING',
+    source: 'CHAT_ONBOARDING',
+    answers,
+  }, jwt);
+}
+
 // ─── Public dispatcher ────────────────────────────────────────────────────────
 
 export async function executeToolCall(toolName, input, jwt) {
   switch (toolName) {
-    case 'book_appointment':   return handleBookAppointment(input, jwt);
-    case 'order_lab_test':     return handleOrderLabTest(input, jwt);
-    case 'update_profile':     return handleUpdateProfile(input, jwt);
-    case 'show_marker_trend':  return handleShowMarkerTrend(input, jwt);
-    case 'get_panel_pricing':  return handleGetPanelPricing(input, jwt);
+    case 'book_appointment':         return handleBookAppointment(input, jwt);
+    case 'order_lab_test':           return handleOrderLabTest(input, jwt);
+    case 'update_profile':           return handleUpdateProfile(input, jwt);
+    case 'show_marker_trend':        return handleShowMarkerTrend(input, jwt);
+    case 'get_panel_pricing':        return handleGetPanelPricing(input, jwt);
+    case 'submit_symptom_answers':   return handleSubmitSymptomAnswers(input, jwt);
     default: return { error: `Unknown tool: ${toolName}` };
   }
 }
