@@ -8,6 +8,7 @@ import { PatientAppShell } from '../components/PatientLayout';
 import { usePatient } from '../context/PatientContext';
 import api from '../services/api';
 import HealthProfileForm from '../components/HealthProfileForm';
+import SymptomLogSection from '../components/SymptomLogSection';
 
 const API_BASE = process.env.REACT_APP_API_URL
   || 'https://previuagenticplatform-production.up.railway.app/api';
@@ -354,6 +355,10 @@ export default function PatientSettingsPage() {
             compact
           />
         )}
+      </Section>
+
+      <Section title="📋 Symptom Log">
+        <SymptomLogSection patient={patient} />
       </Section>
 
     </PatientAppShell>
