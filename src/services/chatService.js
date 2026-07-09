@@ -83,6 +83,8 @@ export async function sendChatMessage({ messages, patient, triageContext, onChun
   // if the patient already picked a test, we don't need the full list anymore
   let conversationMessages = pruneCatalogFromHistory([...messages]);
   let fullText = '';
+  let symptomSaveNudged = false; // 9 Jul 2026 — see nudge logic below
+  let syntheticMessageIndex = -1; // index of the nudge message, if one gets added — never sent to Anthropic tainted with extra fields, just tracked separately
 
   // Max 8 tool-call iterations per user message (increased from 5 — multi-marker
   // show_marker_trend requests need headroom for parallel tool calls + final response).
@@ -123,8 +125,39 @@ export async function sendChatMessage({ messages, patient, triageContext, onChun
     for (const tb of toolUseBlocks) assistantContent.push(tb);
     conversationMessages.push({ role: 'assistant', content: assistantContent });
 
-    // No tool calls — done
-    if (stopReason !== 'tool_use' || toolUseBlocks.length === 0) break;
+    // No tool calls — done, UNLESS this looks like the specific failure
+    // pattern where Claude narrated a save without actually calling the
+    // tool (9 Jul 2026 — confirmed via network tab: stop_reason "end_turn"
+    // with text like "let me save all your responses now" and zero
+    // tool_use blocks). Detected here rather than relying purely on prompt
+    // wording, since that alone was confirmed NOT reliable — Claude kept
+    // narrating the save intent without the accompanying tool call even
+    // after the addendum was strengthened to say this explicitly.
+    if (stopReason !== 'tool_use' || toolUseBlocks.length === 0) {
+      // 9 Jul 2026: broadened after confirming the narrower version missed
+      // real phrasings already seen in testing — "save all of this for your
+      // care team" and "save what we have" both failed the original
+      // /save (all )?(your )?(responses|answers)/i pattern. This is now a
+      // defense-in-depth safety net, not the primary fix — the actual root
+      // cause (tools never attached to the request for symptom-intake
+      // conversations at all) was fixed server-side in ChatService.java.
+      // Kept here in case Claude occasionally narrates without calling the
+      // tool even when it IS available, which can still happen with LLMs.
+      const looksLikeUnsavedSymptomIntake = /\bsav(e|ing)\b[^.!?]{0,50}\b(respons|answer|this|what we have|these|your (information|data|progress))/i.test(text);
+      if (looksLikeUnsavedSymptomIntake && !symptomSaveNudged) {
+        conversationMessages.push({
+          role: 'user',
+          content: 'Please go ahead and actually call the submit_symptom_answers tool now — ' +
+            'saying you will save it isn\'t enough, the tool call itself is what records it.',
+        });
+        syntheticMessageIndex = conversationMessages.length - 1;
+        // Guard against nudging more than once per user turn, in case Claude
+        // narrates a save intent a second time without calling the tool again.
+        symptomSaveNudged = true;
+        continue;
+      }
+      break;
+    }
 
     // Execute tool calls against Previu APIs
     const toolResults = [];
@@ -176,7 +209,17 @@ export async function sendChatMessage({ messages, patient, triageContext, onChun
     conversationMessages = pruneOldToolResults(conversationMessages);
   }
 
-  return { fullText, finalMessages: conversationMessages };
+  // Strip the synthetic nudge message (if one was added) before returning —
+  // it was needed in conversationMessages so the API round-trip could see
+  // it, but the patient never typed it and should never see it rendered as
+  // if they did. Filtered by index rather than tainting the message object
+  // itself, since conversationMessages gets serialized straight into the
+  // next Anthropic API request body — an extra unrecognized field on a
+  // message object risks breaking that request's schema validation.
+  const uiFacingMessages = syntheticMessageIndex === -1
+    ? conversationMessages
+    : conversationMessages.filter((_, idx) => idx !== syntheticMessageIndex);
+  return { fullText, finalMessages: uiFacingMessages };
 }
 
 /**
