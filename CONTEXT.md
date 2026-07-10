@@ -2,7 +2,8 @@
 
 > Single source of truth for the **frontend** repo only.
 > Read this at the start of every new frontend chat session.
-> Last updated: 27 June 2026 — Sprint 13 (27 Jun PM) — show_marker_trend multi-marker widget rendering fixed (React 18 stale closure), multi-widget injection (up to 3 charts), CORS GET fix, tool loop 5→8, chatService trim fix, toolRouter debug logs for HbA1c.
+> Last updated: 10 July 2026 — Symptom Questionnaire chat integration (Constitution §VIII): `toolRouter.js` gets a new `submit_symptom_answers` handler wired into `executeToolCall()`; `chatService.js` gets a defense-in-depth nudge — detects Claude narrating a save without actually calling the tool (`stop_reason !== 'tool_use'` + save-language regex) and auto-injects one corrective turn, filtered from what the UI renders. New `SymptomLogSection.jsx` component added to `PatientSettingsPage.jsx` as a "📋 Symptom Log" section, mirroring the existing `HealthProfileForm` pattern. See dedicated section below for the full debugging chain — most of the actual root causes for this feature were backend-side, but two real frontend bugs were found and fixed in the process.
+> Last updated (previous): 27 June 2026 — Sprint 13 (27 Jun PM) — show_marker_trend multi-marker widget rendering fixed (React 18 stale closure), multi-widget injection (up to 3 charts), CORS GET fix, tool loop 5→8, chatService trim fix, toolRouter debug logs for HbA1c.
 > Repo: https://github.com/deepu-previu/previu-frontend
 
 ---
@@ -59,7 +60,22 @@ src/
 │       Tool loop: 8 iterations (increased from 5 for multi-marker headroom)
 │
 ├── services/
-│   ├── chatService.js              ← UPDATED Sprint 13 (27 Jun 2026 PM)
+│   ├── chatService.js              ← UPDATED Sprint 14 (9 Jul 2026) + Sprint 13 (27 Jun PM)
+│   │   NEW (9 Jul): symptom-save nudge detection — if a turn ends with
+│   │     stop_reason !== 'tool_use' AND text matches /\bsav(e|ing)\b[^.!?]{0,50}\b(respons|answer|this|what we have|these|your (information|data|progress))/i,
+│   │     auto-injects one corrective user-turn telling Claude to actually
+│   │     call the tool, then continues the loop instead of terminating.
+│   │     Defense-in-depth only — the actual root cause (tools array never
+│   │     attached for symptom-intake conversations) was fixed backend-side
+│   │     in ChatService.java's needsSymptomIntake() override of the
+│   │     TOOL_INTENT_KEYWORDS gate. Guarded to nudge at most once per user
+│   │     turn. Nudge message tracked by array INDEX, not a tainted
+│   │     property on the message object — that object serializes straight
+│   │     into the next Anthropic API request body, and an unrecognized
+│   │     field risks breaking schema validation. Stripped from
+│   │     finalMessages before returning (patient never typed it, must
+│   │     never render as if they did — finalMessages syncs directly into
+│   │     the same state used to render chat bubbles).
 │   │   Tool loop: 8 iterations (was 5)
 │   │   onToolResult: passes RAW result for show_marker_trend (full dataPoints for widget)
 │   │     passes trimmed JSON for all other tools
@@ -70,7 +86,13 @@ src/
 │   │   trimToolResult for search_slots: dedup by hour, max 15, note says LIST ALL
 │   │   trimToolResult for get_panel_pricing: preserves skuId, skuType, skuName
 │   │
-│   └── toolRouter.js               ← UPDATED Sprint 13 (27 Jun 2026 PM)
+│   └── toolRouter.js               ← UPDATED Sprint 14 (9 Jul 2026) + Sprint 13 (27 Jun PM)
+│       NEW (9 Jul): handleSubmitSymptomAnswers(input, jwt) — maps
+│         submit_symptom_answers tool calls to POST /patients/{id}/symptoms.
+│         Registered in executeToolCall()'s switch alongside the existing
+│         handlers. No confirmation step (unlike handleUpdateProfile) —
+│         recording a conversational answer is lower-stakes than mutating
+│         existing profile data.
 │       apiGet: NO Content-Type header (GET + Content-Type triggers CORS preflight → 403)
 │         uses authGetHeaders(jwt) — Authorization only
 │         30s AbortController timeout to prevent indefinite hanging
@@ -83,8 +105,38 @@ src/
 │         ⚠ Haemoglobin ≠ HbA1c — completely different markers. No alias between them.
 │
 ├── pages/
-│   └── PatientLabTestsPage.jsx     ← Shows orders from /api/lab-test-orders
-│       Orders placed via HealthBot now visible here (Sprint 13 persistence fix)
+│   ├── PatientLabTestsPage.jsx     ← Shows orders from /api/lab-test-orders
+│   │   Orders placed via HealthBot now visible here (Sprint 13 persistence fix)
+│   │
+│   └── PatientSettingsPage.jsx     ← UPDATED Sprint 14 (9 Jul 2026)
+│       NEW: "📋 Symptom Log" <Section>, added right after the existing
+│         "🩺 Health Profile" section, same pattern (import + <Section
+│         title><Component patient={patient} /></Section>).
+│
+├── components/
+│   └── SymptomLogSection.jsx      ← NEW Sprint 14 (9 Jul 2026)
+│       20-question bank transcribed verbatim from
+│         Previu_Symptom_Questionnaire_v1.0.docx via direct python-docx
+│         extraction — pandoc's table-to-markdown conversion badly mangled
+│         the text on the first attempt, caught before building on
+│         corrupted data.
+│       GET/POST to /api/patients/{id}/symptoms — view current answers
+│         grouped by category (A-H), update any answer inline.
+│       Section H (women's health) only rendered if patient.gender === 'FEMALE'.
+│       Color coding matches the questionnaire's own ✓/~/! scale:
+│         green=NONE, yellow/orange=MONITOR, red=FLAG.
+│       CRITICAL flags (PMB, new lump) shown as a read-only banner — NOT
+│         dismissable from this UI, only a navigator/Dr. Ajay follow-up
+│         clears those.
+│       Q7 (FAST/stroke) self-service answer of "Currently experiencing
+│         this" triggers a blocking window.alert telling the patient to
+│         call 112 immediately before the answer even saves.
+│       ⚠ KNOWN, UNRESOLVED OVERLAP: Q14/Q15 ask the same clinical facts
+│         as HealthProfileForm's existing FAMILY_CONDITIONS chips ("Heart
+│         attack before age 55", "Type 2 Diabetes") via a completely
+│         separate mechanism (patient_risk_modifiers structured columns vs.
+│         patient.medicalHistory parsed string). Flagged inline in the UI
+│         copy; not resolved — needs a product decision on source of truth.
 │
 └── components/features/chat/
     ├── ChatWindow.jsx
@@ -140,6 +192,14 @@ setDisplayMessages(prev => {
 
 ---
 
+## ✅ Sprint 14 (9-10 Jul 2026) — Completed
+
+### Symptom Questionnaire chat integration
+- `submit_symptom_answers` tool handler added to `toolRouter.js`, wired into `executeToolCall()`
+- `chatService.js` gets a defense-in-depth save-nudge — auto-corrects Claude narrating a save without calling the tool
+- New `SymptomLogSection.jsx` component + "📋 Symptom Log" section on `PatientSettingsPage.jsx`
+- **Note**: the actual root-cause bugs for "chat asks but never saves" and "repeats already-answered questions" were backend-side (`ChatService.java`'s tool-attachment gate and completion-tracking logic) — see backend `CONTEXT.md` for the full debugging chain. Frontend's role was the nudge safety-net and the Settings UI.
+
 ## ✅ Sprint 13 (27 Jun 2026 PM) — Completed
 
 ### show_marker_trend widget — end-to-end working
@@ -178,6 +238,8 @@ setDisplayMessages(prev => {
 
 ## 🔧 Remaining TODO
 
+- [ ] **`submit_symptom_answers`** — Dr. Ajay sign-off (Constitution §VIII), same as the other clinical tools below
+- [ ] **HealthProfileForm / SymptomLogSection family-history overlap** — Q14/Q15 duplicate FAMILY_CONDITIONS chips via a separate mechanism; needs a product decision on source of truth, not a frontend-only fix
 - [ ] **HbA1c marker name** — check console for `[toolRouter] availableMarkers` log to see exact stored name
 - [ ] **PatientLabTestsPage** — show panel name, appointment date from child tables
 - [ ] **`show_marker_trend`** — Dr. Ajay sign-off (Constitution §III)
@@ -192,6 +254,12 @@ setDisplayMessages(prev => {
 ## 📐 Conventions & Decisions
 
 > Newest first.
+
+### Sprint 14 — 9 Jul 2026
+
+- **Nudge messages must never taint the message object sent back to the API** — a first attempt marked the synthetic symptom-save nudge with `__synthetic: true` directly on the message object. That object serializes straight into the next Anthropic API request body — an unrecognized field risks breaking schema validation. Fixed by tracking the nudge's array index separately instead of touching the object.
+- **`finalMessages` syncs directly into the UI's rendered chat state** — anything synthetic added to `conversationMessages` for the API round-trip (like a corrective nudge) must be filtered out before returning, or it renders as a fake chat bubble attributed to the patient.
+- **Text-only prompt instructions are not reliable for forcing tool calls** — confirmed via network tab (`stop_reason: "end_turn"`, zero `tool_use` blocks) that Claude can narrate "let me save this" without actually invoking the available tool, even when explicitly instructed that narration isn't sufficient. Needed a code-level detection + retry, not just stronger wording.
 
 ### Sprint 13 — 27 June 2026 (PM)
 
