@@ -58,4 +58,6 @@ jobs:
           PREVIU_API_URL: ${{ secrets.PREVIU_API_URL }}
           DOCTOR_EMAIL:   ${{ secrets.DOCTOR_EMAIL }}
           DOCTOR_PASSWORD: ${{ secrets.DOCTOR_PASSWORD }}
+          PATIENT_PHONE: ${{ secrets.PATIENT_PHONE }}
+          PATIENT_PASSWORD: ${{ secrets.PATIENT_PASSWORD }}
 ```
