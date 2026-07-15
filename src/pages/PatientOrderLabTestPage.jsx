@@ -143,7 +143,14 @@ export default function PatientOrderLabTestPage() {
         paymentDetails: { payType: 'POSTPAID' },
         referredBy: { doctorId: '', doctorName: '' },
         attributes: { remarks: '', phleboNotes: '', campId: null,
-          isReportHardCopyRequired: false, refOrderNo: `PRV-${patient.id?.slice(-8)}-${Date.now()}`,
+          isReportHardCopyRequired: false,
+          // 15 Jul 2026: Thyrocare rejects ref_order_id over 25 chars.
+          // "PRV-" (4) + 8-char patient id (8) + "-" (1) + full Date.now()
+          // (13 digits) = 26 chars — one over the limit. Same fix already
+          // used in toolRouter.js's create_order handler: last 6 digits of
+          // Date.now() instead of the full 13-digit timestamp.
+          // "PRV-" + 8 + "-" + 6 = 19 chars, safely under 25.
+          refOrderNo: `PRV-${patient.id?.slice(-8)}-${String(Date.now()).slice(-6)}`,
           collectionType: 'HOME_COLLECTION', alertMessage: [''] },
         config: { communication: { shareReport: true, shareReceipt: true,
           shareModes: { whatsapp: true, email: true } } },
