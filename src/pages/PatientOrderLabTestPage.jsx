@@ -14,6 +14,20 @@ function maxDate() {
   return d.toISOString().slice(0, 10);
 }
 
+// 15 Jul 2026: Thyrocare's create-order API requires contactNumber as
+// '+YY-XXXXXXXXXX' (country code + 10-digit number) — confirmed via the
+// actual 400 error: "contactNumber must be in format '+YY-XXXXXXXXXX'".
+// patient.phone is stored as a plain digit string with no country code or
+// formatting. India-only platform, so +91 is hardcoded here rather than
+// made configurable — same assumption already made elsewhere in this
+// codebase (e.g. IST timezone hardcoded in appointment booking).
+function toThyrocareContactNumber(rawPhone) {
+  const digitsOnly = String(rawPhone || '').replace(/\D/g, '');
+  const last10 = digitsOnly.slice(-10);
+  if (last10.length !== 10) return ''; // fail-safe — let Thyrocare's own validation catch it
+  return `+91-${last10}`;
+}
+
 const STEPS = ['Choose Test', 'Select Slot', 'Confirm Order'];
 
 export default function PatientOrderLabTestPage() {
@@ -65,7 +79,12 @@ export default function PatientOrderLabTestPage() {
           .filter(p => p.skuId) // drop any panel Thyrocare lookup failed for
           .map(p => ({
             id:   p.skuId,
-            name: `${p.code} — ${p.name}`, // e.g. "T1 — Essential Panel"
+            // 15 Jul 2026 (fix): p.name from panel-pricing already includes
+            // the code — PanelDefinitionService's registry stores it as
+            // "T1 — Essential Panel" / "T2 — Standard Panel" directly.
+            // Previously prepended p.code again here, producing the visible
+            // "T2 — T2 — Standard Panel" duplication.
+            name: p.name,
             type: p.skuType,
             rate: { sellingPrice: p.price },
             noOfTestsIncluded: p.testsIncluded,
@@ -110,7 +129,7 @@ export default function PatientOrderLabTestPage() {
     try {
       const res = await labTestAPI.createOrder({
         email:         patient.email || '',
-        contactNumber: patient.phone || '',
+        contactNumber: toThyrocareContactNumber(patient.phone),
         appointment: { date, startTime: selectedSlot, timeZone: 'IST' },
         address: {
           addressLine1: address.addressLine1 || 'Home Collection',
@@ -136,7 +155,7 @@ export default function PatientOrderLabTestPage() {
           gender:        'MALE',
           age:           '30',
           ageType:       'YEAR',
-          contactNumber: patient.phone || '',
+          contactNumber: toThyrocareContactNumber(patient.phone),
           email:         patient.email || '',
           attributes:    { ulcUniqueCode: '', patientAddress: 'Home', externalPatientId: '' },
           documents:     [{ attributes: '{}', documentPath: '', documentType: '' }],

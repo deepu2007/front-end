@@ -178,7 +178,13 @@ export function useLabTestBooking() {
         .filter(p => p.skuId) // drop any panel Thyrocare lookup failed for — no SKU to order
         .map(p => ({
           id:   p.skuId,
-          name: `${p.code} — ${p.name}`, // e.g. "T1 — Essential Panel"
+          // 15 Jul 2026 (fix): p.name from panel-pricing already includes the
+          // code — PanelDefinitionService's registry stores it as "T1 —
+          // Essential Panel" / "T2 — Standard Panel" directly. Previously
+          // prepending p.code again here produced a visible
+          // "T2 — T2 — Standard Panel" duplication (confirmed via
+          // PatientOrderLabTestPage.jsx, which had the identical bug).
+          name: p.name,
           type: p.skuType,
           rate: { currency: 'INR', sellingPrice: p.price },
           noOfTestsIncluded: p.testsIncluded,
