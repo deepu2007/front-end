@@ -467,9 +467,12 @@ function trimToolResult(toolName, input, result) {
       reportId: result.reportId,
       drawDate: result.drawDate,
       riskLevel: result.riskLevel,
-      note: 'A report card was shown to the patient in chat with a button to download it. ' +
-        'Do not re-describe the clinical findings — just confirm it appeared and mention ' +
-        'they can click it to save as a PDF.',
+      note: 'A clickable report card was shown to the patient in chat — nothing has opened yet, ' +
+        'the card itself opens the download when THEY click it. Respond with ONLY a short sentence ' +
+        'like: "Here\'s your latest report from ' + (result.drawDate || 'your last draw') + ' — tap the ' +
+        'card above to download it as a PDF." Do NOT say the report "has been opened", do NOT mention ' +
+        'pop-up blockers (the card shows that error itself if it happens), and do NOT re-describe the ' +
+        'clinical findings.',
     });
   }
 
