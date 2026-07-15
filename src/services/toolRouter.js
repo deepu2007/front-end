@@ -801,6 +801,12 @@ async function handleSubmitSymptomAnswers(input, jwt) {
 // ─── Public dispatcher ────────────────────────────────────────────────────────
 
 export async function executeToolCall(toolName, input, jwt) {
+  // 15 Jul 2026: unconditional log — confirms the dispatcher itself was
+  // reached with this tool name/input, independent of whether execution
+  // then succeeds or fails. Added while diagnosing "download latest triage
+  // report" — see chatService.js's turn-result log for the earlier-stage
+  // check (did Claude even emit a tool_use block at all).
+  console.log('[toolRouter] executeToolCall:', toolName, input);
   switch (toolName) {
     case 'book_appointment':         return handleBookAppointment(input, jwt);
     case 'order_lab_test':           return handleOrderLabTest(input, jwt);

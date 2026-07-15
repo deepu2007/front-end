@@ -119,6 +119,18 @@ export async function sendChatMessage({ messages, patient, triageContext, onChun
     const { text, toolUseBlocks, stopReason } = await parseStream(response.body, onChunk);
     fullText += text;
 
+    // 15 Jul 2026: log every turn's tool outcome — added while diagnosing
+    // "download latest triage report" getting a generic "I can't do that"
+    // reply. Root cause found: TOOL_INTENT_KEYWORDS (backend, ChatService.java)
+    // had no matching keyword, so tools were never attached to the request at
+    // all for that message — this log line makes that class of bug visible
+    // from the browser console without needing a backend log dive.
+    console.log('[chatService] turn result:', {
+      stopReason,
+      toolUseBlockNames: toolUseBlocks.map(tb => tb.name),
+      textPreview: text?.slice(0, 120),
+    });
+
     // Build assistant message for next turn
     const assistantContent = [];
     if (text) assistantContent.push({ type: 'text', text });
