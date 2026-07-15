@@ -169,6 +169,13 @@ export const labTestAPI = {
         pageSize: params?.pageSize ?? 5,
       },
     }),
+  // 15 Jul 2026: added for the patient self-service "Order a Lab Test" page —
+  // was showing raw Thyrocare catalog SKUs (AAROGYAM 1.1/1.2/1.3/1.4/"1 WITH
+  // UTSH") instead of Previu's own T1/T2 panels. This calls the same
+  // Previu-branded pricing endpoint the chat's get_panel_pricing tool uses —
+  // strips lab-partner naming, returns Previu panel code/name/price plus the
+  // resolved skuId/skuType/skuName needed later for create_order.
+  panelPricing: (payload) => api.post('/labtest/panel-pricing', payload),
   slotsSearch:  (payload)          => api.post('/labtest/slots/search', payload),
   createOrder:  (payload)          => api.post('/labtest/orders', payload),
   getOrder:     (orderId, params)  => api.get(`/labtest/orders/${encodeURIComponent(orderId)}`, { params }),

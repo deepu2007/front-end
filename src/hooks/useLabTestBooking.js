@@ -149,35 +149,57 @@ export function useLabTestBooking() {
   }, [selectedPatient]);
 
   // ── Catalog fetch ──────────────────────────────────────────────────────────
+  // 15 Jul 2026: was calling labTestAPI.catalogList() — the raw Thyrocare
+  // catalog browse endpoint, which shows every synced SKU (AAROGYAM 1.1,
+  // 1.2, 1.3, 1.4, "1 WITH UTSH", etc). Patients were seeing lab-partner
+  // product names/pricing instead of Previu's own T1/T2 panels — the exact
+  // display-naming bug already tracked in the sprint plan for this page.
+  // Switched to labTestAPI.panelPricing(), the same Previu-branded endpoint
+  // the chat's get_panel_pricing tool already uses — strips Thyrocare naming
+  // entirely, returns fixed Previu panel pricing plus the resolved
+  // skuId/skuType/skuName needed later for create_order.
+  // Only T1/T2 requested — T3/ONCOVERYX are deliberately excluded from this
+  // self-service flow, matching PanelPricingController's own governance note
+  // ("T3 requires clinical review by Dr. Ajay before ordering — route to
+  // navigator, do not present as directly orderable"); ONCOVERYX has the
+  // same unresolved sign-off gate tracked separately in the sprint plan.
   const fetchCatalog = useCallback(async (targetPage, append) => {
     if (!selectedPatient) return;
     setCatalogLoading(true);
     setCatalogError('');
     try {
-      const gender = defaultCatalogGenderFromPatient(selectedPatient.gender);
-      const res = await labTestAPI.catalogList({
-        minPrice: Number(priceMin) || 0,
-        maxPrice: Number(priceMax) || 10000,
-        gender,
-        page: targetPage,
-        pageSize: 3,
+      const res = await labTestAPI.panelPricing({
+        patientId: String(selectedPatient.id || ''),
+        panels: ['T1', 'T2'],
       });
       const data = res.data || {};
-      const incoming = Array.isArray(data.skuList) ? data.skuList : [];
-      setSkuList(prev => append ? [...prev, ...incoming] : incoming);
-      setIsLastPage(Boolean(data.isLastPage));
-      setPage(targetPage);
+      const panels = Array.isArray(data.panels) ? data.panels : [];
+      const incoming = panels
+        .filter(p => p.skuId) // drop any panel Thyrocare lookup failed for — no SKU to order
+        .map(p => ({
+          id:   p.skuId,
+          name: `${p.code} — ${p.name}`, // e.g. "T1 — Essential Panel"
+          type: p.skuType,
+          rate: { currency: 'INR', sellingPrice: p.price },
+          noOfTestsIncluded: p.testsIncluded,
+          testsIncluded: [], // panel-pricing returns a count, not the itemised list;
+                              // "View tests" will show the existing empty-state gracefully
+          flags: { isFastingRequired: p.fasting, isHomeCollectible: true },
+        }));
+      setSkuList(incoming);
+      setIsLastPage(true); // only 2 curated panels — no pagination
+      setPage(1);
     } catch (err) {
       setCatalogError(
         formatLabTestApiErrorBody(err.response?.data) ||
         err.response?.data?.message ||
-        'Failed to load lab test plans from catalog.'
+        'Failed to load Previu panel pricing.'
       );
-      if (!append) setSkuList([]);
+      setSkuList([]);
     } finally {
       setCatalogLoading(false);
     }
-  }, [selectedPatient, priceMin, priceMax]);
+  }, [selectedPatient]);
 
   useEffect(() => {
     if (selectedPatient) fetchCatalog(1, false);
