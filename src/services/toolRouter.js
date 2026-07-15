@@ -2,6 +2,8 @@
 // UPDATED: API paths aligned exactly with api.js endpoint definitions.
 // Uses previu_token (same key as api.js axios interceptor).
 
+import { downloadTriageReportPdf } from '../utils/triageReportPrint';
+
 const BASE_URL = process.env.REACT_APP_API_URL
   || 'https://previuagenticplatform-production.up.railway.app/api';
 
@@ -607,6 +609,54 @@ function sanitiseOrderRequest(order) {
   return coerce(order);
 }
 
+// ─── download_triage_report ──────────────────────────────────────────────────
+// New 15 Jul 2026 — lets the patient request their triage report directly
+// from chat. Reuses the EXACT same client-side mechanism as the "Download
+// PDF" button in TriageReportModal.js: there is no server-generated PDF file
+// anywhere in this system. Both paths build an HTML string, open a new
+// browser window, and trigger the browser's native print dialog — see
+// src/utils/triageReportPrint.js for the shared implementation (copied from
+// the modal, not refactored out of it, to avoid any risk to that
+// already-working code path) and its popup-blocker handling.
+//
+// triage-history is sorted DESC (confirmed against the actual backend query,
+// TriageResultRepository.findLatestPerHealthRecordWithDrawDate — "ORDER BY
+// hr.drawDate DESC NULLS LAST, t.createdAt DESC") — [0] is genuinely the
+// latest report, not assumed.
+async function handleDownloadTriageReport(input, jwt) {
+  const { patientId } = input;
+  if (!patientId) {
+    return { error: 'patientId is required.' };
+  }
+
+  const [patient, triageHistory] = await Promise.all([
+    apiGet(`/patients/${patientId}`, jwt),
+    apiGet(`/patients/${patientId}/triage-history`, jwt),
+  ]);
+
+  if (!Array.isArray(triageHistory) || triageHistory.length === 0) {
+    return { error: 'No triage report found for this patient yet — they need at least one completed lab report triage first.' };
+  }
+
+  const latest = triageHistory[0];
+  const result = downloadTriageReportPdf(patient, latest, triageHistory);
+
+  if (!result.success) {
+    if (result.reason === 'popup_blocked') {
+      return {
+        error: 'Pop-up blocked by the browser. Ask the patient to allow pop-ups for this site, then try again.',
+      };
+    }
+    return { error: 'Could not open the report right now — please try again.' };
+  }
+
+  return {
+    success: true,
+    message: `Opened the patient's most recent triage report (drawn ${latest.drawDate || 'recently'}) ` +
+      `in a new window with the print dialog — they can save it as a PDF from there.`,
+  };
+}
+
 // ─── show_marker_trend ───────────────────────────────────────────────────────
 // Fetches historical values of a specific marker from the patient's triage
 // history. Returns a structured array for the frontend MarkerTrendWidget.
@@ -756,6 +806,7 @@ export async function executeToolCall(toolName, input, jwt) {
     case 'order_lab_test':           return handleOrderLabTest(input, jwt);
     case 'update_profile':           return handleUpdateProfile(input, jwt);
     case 'show_marker_trend':        return handleShowMarkerTrend(input, jwt);
+    case 'download_triage_report':   return handleDownloadTriageReport(input, jwt);
     case 'get_panel_pricing':        return handleGetPanelPricing(input, jwt);
     case 'submit_symptom_answers':   return handleSubmitSymptomAnswers(input, jwt);
     default: return { error: `Unknown tool: ${toolName}` };
