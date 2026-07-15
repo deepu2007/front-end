@@ -7,11 +7,12 @@ import { useState, useCallback, useRef, useEffect } from 'react';
 import { sendChatMessage } from '../services/chatService';
 
 const TOOL_LABELS = {
-  book_appointment:  { emoji: '📅', label: 'Checking available slots…' },
-  order_lab_test:    { emoji: '🏠', label: 'Arranging your home collection…' },
-  update_profile:    { emoji: '✓',  label: 'Saving your details…' },
-  show_marker_trend: { emoji: '📊', label: 'Pulling up your test history…' },
-  get_panel_pricing: { emoji: '💡', label: 'Getting your panel details…' },
+  book_appointment:       { emoji: '📅', label: 'Checking available slots…' },
+  order_lab_test:         { emoji: '🏠', label: 'Arranging your home collection…' },
+  update_profile:         { emoji: '✓',  label: 'Saving your details…' },
+  show_marker_trend:      { emoji: '📊', label: 'Pulling up your test history…' },
+  get_panel_pricing:      { emoji: '💡', label: 'Getting your panel details…' },
+  download_triage_report: { emoji: '📄', label: 'Preparing your report…' },
 };
 
 export function useChat(patient, triageContext) {
@@ -48,6 +49,8 @@ export function useChat(patient, triageContext) {
     const shownTools = new Set();
     // Capture marker_trend tool results for widget injection
     let capturedMarkerTrend = null;
+    // Capture download_triage_report result for card injection
+    let capturedTriageReportCard = null;
 
     try {
       const { finalMessages } = await sendChatMessage({
@@ -68,6 +71,10 @@ export function useChat(patient, triageContext) {
               console.log('[useChat] capturedMarkerTrend set, type=', result.type,
                 'dataPoints=', newPoints);
             }
+          }
+          if (toolName === 'download_triage_report' && result?.type === 'triage_report_card') {
+            capturedTriageReportCard = result;
+            console.log('[useChat] capturedTriageReportCard set, reportId=', result.reportId);
           }
         },
 
@@ -125,6 +132,8 @@ export function useChat(patient, triageContext) {
       // executes it (stale closure bug). Snapshotting into a const fixes this.
       const markerTrendSnapshot = capturedMarkerTrend;
       capturedMarkerTrend = null; // clear immediately — snapshot holds the ref
+      const triageReportCardSnapshot = capturedTriageReportCard;
+      capturedTriageReportCard = null;
 
       let finalAssistantText = '';
       setDisplayMessages(prev => {
@@ -176,6 +185,20 @@ export function useChat(patient, triageContext) {
               });
             }
           }
+        }
+
+        if (triageReportCardSnapshot) {
+          console.log('[useChat] widget inject triage_report_card:', triageReportCardSnapshot.reportId);
+          next.push({
+            role:          'triage_report_card',
+            patient:       triageReportCardSnapshot.patient,
+            triageResult:  triageReportCardSnapshot.triageResult,
+            triageHistory: triageReportCardSnapshot.triageHistory,
+            reportId:      triageReportCardSnapshot.reportId,
+            drawDate:      triageReportCardSnapshot.drawDate,
+            riskLevel:     triageReportCardSnapshot.riskLevel,
+            riskScore:     triageReportCardSnapshot.riskScore,
+          });
         }
 
         return next;
