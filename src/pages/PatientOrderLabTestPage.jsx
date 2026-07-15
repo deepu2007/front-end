@@ -37,12 +37,45 @@ export default function PatientOrderLabTestPage() {
   const [address, setAddress]           = useState({ addressLine1: '', city: '', state: '', pincode: '' });
 
   // Load catalog
+  // 15 Jul 2026: was calling labTestAPI.catalogList() — the raw Thyrocare
+  // catalog browse endpoint, showing every synced SKU (AAROGYAM 1.1/1.2/1.3/
+  // 1.4/"1 WITH UTSH") with lab-partner names and pricing instead of Previu's
+  // own T1/T2 panels. This is the SAME bug already fixed once in
+  // useLabTestBooking.js — but that hook turns out to belong to a different
+  // flow entirely; THIS page never used it, so the earlier fix never reached
+  // here. Confirmed via Network tab: this page's only lab-test request was
+  // still GET /labtest/catalog/list, not POST /labtest/panel-pricing.
+  //
+  // Switched to labTestAPI.panelPricing() — same Previu-branded endpoint the
+  // chat's get_panel_pricing tool and useLabTestBooking.js both use — and
+  // adapted the response into the exact shape this component's render code
+  // already expects (test.id/name/rate/flags/noOfTestsIncluded/type), so no
+  // changes needed below this effect.
+  //
+  // Only T1/T2 requested — T3/360 requires Dr. Ajay clinical review before
+  // ordering (explicit warning on every panel-pricing response) and
+  // ONCOVERYX has its own separate, still-open Constitution §XII sign-off —
+  // neither should be self-service orderable yet.
   useEffect(() => {
-    labTestAPI.catalogList({ page: 1, pageSize: 20 })
-      .then(res => setCatalog(res.data?.skuList ?? []))
+    if (!patient?.id) return;
+    labTestAPI.panelPricing({ patientId: patient.id, panels: ['T1', 'T2'] })
+      .then(res => {
+        const panels = Array.isArray(res.data?.panels) ? res.data.panels : [];
+        const adapted = panels
+          .filter(p => p.skuId) // drop any panel Thyrocare lookup failed for
+          .map(p => ({
+            id:   p.skuId,
+            name: `${p.code} — ${p.name}`, // e.g. "T1 — Essential Panel"
+            type: p.skuType,
+            rate: { sellingPrice: p.price },
+            noOfTestsIncluded: p.testsIncluded,
+            flags: { isFastingRequired: p.fasting },
+          }));
+        setCatalog(adapted);
+      })
       .catch(() => setError('Could not load test catalog.'))
       .finally(() => setLoading(false));
-  }, []);
+  }, [patient?.id]);
 
   // Load slots when test + date + pincode set
   async function searchSlots() {
