@@ -62,6 +62,20 @@ function formatTime(timeStr) {
   return `${hour12}:${String(m).padStart(2, '0')} ${period}`;
 }
 
+// 15 Jul 2026: display names matching PanelDefinitionService's registry
+// exactly (T1_PANEL.name / T2_PANEL.name / etc in the backend) — used to
+// show a consistent Previu panel name even for historical orders whose
+// stored `plan` text still holds the raw pre-fix Thyrocare SKU name (e.g.
+// "AAROGYAM 1.1"). panelTier was already backfilled for existing orders via
+// migration V54, so no new data migration is needed here — this is purely
+// a display-time lookup, non-destructive to the underlying stored data.
+const PANEL_TIER_DISPLAY_NAMES = {
+  T1: 'T1 — Essential Panel',
+  T2: 'T2 — Standard Panel',
+  T3: 'T3 — Precision Panel',
+  ONCOVERYX: 'ONCOVERYX — Cancer Panel',
+};
+
 function OrderCard({ order, onClick }) {
   const s     = statusStyle(order.status);
   const label = statusLabel(order.status);
@@ -80,8 +94,13 @@ function OrderCard({ order, onClick }) {
     ? apptTime ? `${apptDate} · ${apptTime}` : apptDate
     : null;
 
-  // Panel name — prefer plan (SKU name), fall back to testCode, then short ID
-  const panelName = order.plan || order.testCode || order.id?.slice(0, 8) || 'Order';
+  // Panel name — prefer the panelTier-derived Previu display name (works for
+  // BOTH old orders with raw Thyrocare text stored in `plan`, and new orders
+  // — single source of truth either way), fall back to the stored `plan`
+  // text (covers any SKU that never resolved to a known panel_tier), then
+  // testCode, then short ID.
+  const panelName = PANEL_TIER_DISPLAY_NAMES[order.panelTier]
+    || order.plan || order.testCode || order.id?.slice(0, 8) || 'Order';
 
   return (
     <div
