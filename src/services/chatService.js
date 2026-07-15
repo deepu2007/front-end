@@ -190,13 +190,14 @@ export async function sendChatMessage({ messages, patient, triageContext, onChun
         content:     resultContent,
       });
 
-      // Notify caller with raw result for widget injection (e.g. marker_trend).
-      // For show_marker_trend: pass the RAW result (full dataPoints) — not the
-      // trimmed version sent to Claude. Widget needs full data; Claude only needs summary.
+      // Notify caller with raw result for widget injection (e.g. marker_trend,
+      // triage report card). For these two: pass the RAW result — widget needs
+      // the full patient/triageResult/triageHistory objects; Claude only needs
+      // the trimmed summary (see trimToolResult()'s case for each tool).
       if (onToolResult) {
         try {
-          const forWidget = toolBlock.name === 'show_marker_trend'
-            ? result                           // raw — full dataPoints for widget
+          const forWidget = (toolBlock.name === 'show_marker_trend' || toolBlock.name === 'download_triage_report')
+            ? result                           // raw — full data for widget
             : JSON.parse(resultContent);       // trimmed — all other tools
           onToolResult({ toolName: toolBlock.name, result: forWidget });
         } catch (e) {
@@ -450,6 +451,26 @@ function trimToolResult(toolName, input, result) {
       }
     } catch { /* fall through to raw stringify */ }
     return JSON.stringify(result);
+  }
+
+  // download_triage_report: Claude only needs a short confirmation — the
+  // full patient/triageResult/triageHistory objects exist purely for
+  // TriageReportCard to call downloadTriageReportPdf() on click (see
+  // toolRouter.js). Sending the full objects to Claude would be wasted
+  // tokens and unnecessary PII duplication in the model context.
+  if (toolName === 'download_triage_report') {
+    if (result?.type !== 'triage_report_card') {
+      return JSON.stringify(result); // error case — pass through as-is
+    }
+    return JSON.stringify({
+      status: 'report_card_shown',
+      reportId: result.reportId,
+      drawDate: result.drawDate,
+      riskLevel: result.riskLevel,
+      note: 'A report card was shown to the patient in chat with a button to download it. ' +
+        'Do not re-describe the clinical findings — just confirm it appeared and mention ' +
+        'they can click it to save as a PDF.',
+    });
   }
 
   // For all other results, stringify as-is but cap at 3000 chars

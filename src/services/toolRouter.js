@@ -2,8 +2,6 @@
 // UPDATED: API paths aligned exactly with api.js endpoint definitions.
 // Uses previu_token (same key as api.js axios interceptor).
 
-import { downloadTriageReportPdf } from '../utils/triageReportPrint';
-
 const BASE_URL = process.env.REACT_APP_API_URL
   || 'https://previuagenticplatform-production.up.railway.app/api';
 
@@ -610,14 +608,13 @@ function sanitiseOrderRequest(order) {
 }
 
 // ─── download_triage_report ──────────────────────────────────────────────────
-// New 15 Jul 2026 — lets the patient request their triage report directly
-// from chat. Reuses the EXACT same client-side mechanism as the "Download
-// PDF" button in TriageReportModal.js: there is no server-generated PDF file
-// anywhere in this system. Both paths build an HTML string, open a new
-// browser window, and trigger the browser's native print dialog — see
-// src/utils/triageReportPrint.js for the shared implementation (copied from
-// the modal, not refactored out of it, to avoid any risk to that
-// already-working code path) and its popup-blocker handling.
+// New 15 Jul 2026, UPDATED 15 Jul (later) for UX — no longer auto-opens the
+// print window as a side effect of the tool call. Returns a "card" result
+// instead; the chat UI renders it as a clickable report card
+// (TriageReportCard.jsx) and the ACTUAL print/download only happens when the
+// patient clicks it. The underlying download mechanism
+// (triageReportPrint.js's downloadTriageReportPdf) is unchanged — this is a
+// UX change in WHEN it fires, not a capability change.
 //
 // triage-history is sorted DESC (confirmed against the actual backend query,
 // TriageResultRepository.findLatestPerHealthRecordWithDrawDate — "ORDER BY
@@ -639,21 +636,23 @@ async function handleDownloadTriageReport(input, jwt) {
   }
 
   const latest = triageHistory[0];
-  const result = downloadTriageReportPdf(patient, latest, triageHistory);
+  const reportId = `PRV-${String(patient?.id || '').slice(0, 8).toUpperCase()}-` +
+    `${new Date(latest.createdAt || Date.now()).toISOString().slice(0, 10).replace(/-/g, '')}`;
 
-  if (!result.success) {
-    if (result.reason === 'popup_blocked') {
-      return {
-        error: 'Pop-up blocked by the browser. Ask the patient to allow pop-ups for this site, then try again.',
-      };
-    }
-    return { error: 'Could not open the report right now — please try again.' };
-  }
-
+  // Full patient/triageResult/triageHistory travel with the result so
+  // TriageReportCard can call downloadTriageReportPdf() directly on click,
+  // without a second fetch. Claude itself only ever sees the trimmed
+  // summary built in chatService.js's trimToolResult() — never this full
+  // object (see that function's new 'download_triage_report' case).
   return {
-    success: true,
-    message: `Opened the patient's most recent triage report (drawn ${latest.drawDate || 'recently'}) ` +
-      `in a new window with the print dialog — they can save it as a PDF from there.`,
+    type: 'triage_report_card',
+    patient,
+    triageResult: latest,
+    triageHistory,
+    reportId,
+    drawDate: latest.drawDate,
+    riskLevel: latest.consensusRiskLevel,
+    riskScore: latest.consensusRiskScore,
   };
 }
 

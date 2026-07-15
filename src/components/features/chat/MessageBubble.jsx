@@ -4,6 +4,7 @@
 import React from 'react';
 import ToolStatusCard from './ToolStatusCard';
 import MarkerTrendWidget from './MarkerTrendWidget';
+import TriageReportCard from './TriageReportCard';
 
 const C = {
   navy:          '#0d1e35',
@@ -17,11 +18,12 @@ const C = {
 };
 
 const TOOL_LABELS = {
-  book_appointment:  { emoji: '📅', label: 'Checking available slots…' },
-  order_lab_test:    { emoji: '🏠', label: 'Arranging your home collection…' },
-  update_profile:    { emoji: '✓',  label: 'Saving your details…' },
-  show_marker_trend: { emoji: '📊', label: 'Pulling up your test history…' },
-  get_panel_pricing: { emoji: '💡', label: 'Getting your panel details…' },
+  book_appointment:       { emoji: '📅', label: 'Checking available slots…' },
+  order_lab_test:         { emoji: '🏠', label: 'Arranging your home collection…' },
+  update_profile:         { emoji: '✓',  label: 'Saving your details…' },
+  show_marker_trend:      { emoji: '📊', label: 'Pulling up your test history…' },
+  get_panel_pricing:      { emoji: '💡', label: 'Getting your panel details…' },
+  download_triage_report: { emoji: '📄', label: 'Preparing your report…' },
 };
 
 function AssistantAvatar({ size = 32 }) {
@@ -61,6 +63,36 @@ export default function MessageBubble({ message, timestamp, compact }) {
           data={message.data}
           markerName={message.markerName}
           unit={message.unit}
+        />
+      </div>
+    );
+  }
+
+  // 15 Jul 2026: inline triage report card — rendered when the
+  // download_triage_report tool resolves. Clicking the card triggers the
+  // actual print/download (see TriageReportCard.jsx); this bubble is purely
+  // the card container, same layout pattern as marker_trend above.
+  if (role === 'triage_report_card') {
+    return (
+      <div style={{
+        display: 'flex', flexDirection: 'row', alignItems: 'flex-end',
+        gap: 8, marginBottom: compact ? 10 : 14,
+      }}>
+        <div style={{
+          width: compact ? 28 : 32, height: compact ? 28 : 32,
+          borderRadius: '50%', background: C.goldLight,
+          border: `2px solid ${C.goldBorder}`,
+          display: 'flex', alignItems: 'center', justifyContent: 'center',
+          fontSize: 14, flexShrink: 0, alignSelf: 'flex-end',
+        }}>🩺</div>
+        <TriageReportCard
+          patient={message.patient}
+          triageResult={message.triageResult}
+          triageHistory={message.triageHistory}
+          reportId={message.reportId}
+          drawDate={message.drawDate}
+          riskLevel={message.riskLevel}
+          riskScore={message.riskScore}
         />
       </div>
     );
