@@ -196,7 +196,8 @@ export async function sendChatMessage({ messages, patient, triageContext, onChun
       // the trimmed summary (see trimToolResult()'s case for each tool).
       if (onToolResult) {
         try {
-          const forWidget = (toolBlock.name === 'show_marker_trend' || toolBlock.name === 'download_triage_report')
+          const forWidget = (toolBlock.name === 'show_marker_trend' || toolBlock.name === 'download_triage_report'
+              || (toolBlock.name === 'order_lab_test' && toolBlock.input?.action === 'create_order'))
             ? result                           // raw — full data for widget
             : JSON.parse(resultContent);       // trimmed — all other tools
           onToolResult({ toolName: toolBlock.name, result: forWidget });
@@ -333,6 +334,27 @@ function pruneCatalogFromHistory(messages) {
  */
 function trimToolResult(toolName, input, result) {
   if (!result || typeof result !== 'object') return JSON.stringify(result);
+
+  // 15 Jul 2026: create_order no longer calls Thyrocare directly — it
+  // returns a payment card result (LabTestPaymentCard.jsx via
+  // lab_test_payment_card). Claude only needs a short confirmation; the
+  // full orderPayload exists purely for the card's click handler (see
+  // forWidget pass-through below) and would blow past the 3000-char
+  // generic truncation fallback otherwise, risking invalid JSON sent to Claude.
+  if (toolName === 'order_lab_test' && input?.action === 'create_order') {
+    if (result?.type !== 'lab_test_payment_card') {
+      return JSON.stringify(result); // error/awaiting_confirmation cases — pass through as-is
+    }
+    return JSON.stringify({
+      status: 'payment_card_shown',
+      panelName: result.panelName,
+      note: 'A payment card was shown to the patient in chat — nothing has been ordered yet. ' +
+        'The Thyrocare order is only created after the patient completes payment by clicking the ' +
+        'card. Respond with ONLY a short sentence pointing at the card, e.g. "Tap the card above to ' +
+        'pay and confirm your ' + (result.panelName || 'test') + ' booking." Do NOT say the order ' +
+        '"has been placed" or confirm booking details as if it\'s already done.',
+    });
+  }
 
   // Trim catalog list — keep only id, name, price, fasting flag per item
   if (toolName === 'order_lab_test' && input?.action === 'list_catalog') {

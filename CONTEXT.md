@@ -2,7 +2,8 @@
 
 > Single source of truth for the **frontend** repo only.
 > Read this at the start of every new frontend chat session.
-> Last updated: 10 July 2026 — Symptom Questionnaire chat integration (Constitution §VIII): `toolRouter.js` gets a new `submit_symptom_answers` handler wired into `executeToolCall()`; `chatService.js` gets a defense-in-depth nudge — detects Claude narrating a save without actually calling the tool (`stop_reason !== 'tool_use'` + save-language regex) and auto-injects one corrective turn, filtered from what the UI renders. New `SymptomLogSection.jsx` component added to `PatientSettingsPage.jsx` as a "📋 Symptom Log" section, mirroring the existing `HealthProfileForm` pattern. See dedicated section below for the full debugging chain — most of the actual root causes for this feature were backend-side, but two real frontend bugs were found and fixed in the process.
+> Last updated: 15 July 2026 — Major session: a new patient-chat capability built and iterated three times based on real evidence, plus a chain of lab-test panel-name/order-creation bugs found across two separate ordering flows. **(1) `download_triage_report` chat capability** — patients can ask to download their triage report from chat. Architecture constraint discovered before writing any code: there's no server-generated PDF anywhere in this system — "Download PDF" has always meant building an HTML string, opening a blank window, and calling the browser's native `window.print()`. New `src/utils/triageReportPrint.js` copies the report-building logic verbatim from `TriageReportModal.js` (not refactored out of it, to avoid risking the already-working modal) plus a new `downloadTriageReportPdf(patient, triageResult, triageHistory)` export. **Iterated twice on UX**: v1 had `toolRouter.js` auto-open the print window as a side effect of the tool call; changed to a clickable card (`TriageReportCard.jsx`, new) after re-thinking the UX — `handleDownloadTriageReport` now returns `{type: 'triage_report_card', ...}` instead of calling the print function directly; `useChat.js`/`MessageBubble.jsx` render it (same "tool result → inline widget" pattern as `MarkerTrendWidget`); the actual download only fires on click. Two real bugs found during rollout: Claude initially said "I can't download files" — root cause was backend (`TOOL_INTENT_KEYWORDS` gate, see backend CONTEXT.md), not frontend; separately, Claude's response text kept describing the OLD auto-open behavior ("has been opened... pop-up blocked") after the UX changed — the tool's description on the backend simply hadn't been updated to match, now fixed there. **(2) Lab-test panel-name bug — two separate ordering flows, only one fixed at first.** `useLabTestBooking.js`'s `fetchCatalog()` was switched from `labTestAPI.catalogList()` (raw Thyrocare SKU names/pricing) to `labTestAPI.panelPricing()` (Previu-branded T1/T2 panels) — but this hook turns out to belong to a different, more complex flow (`BookingStepper.jsx`), not the actual patient self-service "Order a Lab Test" page. Confirmed via the user's own Network tab evidence (`GET /labtest/catalog/list` still firing, not `POST /labtest/panel-pricing`) that `PatientOrderLabTestPage.jsx` is a separate, self-contained component that never used the hook — applied the identical `panelPricing()` fix there directly. **Same adapter bug made in BOTH files**: `${p.code} — ${p.name}` produced a visible "T2 — T2 — Standard Panel" duplication, because `PanelDefinitionService`'s registry already stores the name pre-fixed ("T2 — Standard Panel") — fixed both to use `p.name` directly. **Two more real bugs surfaced by actually placing test orders**: Thyrocare's `contactNumber` format requirement (`+YY-XXXXXXXXXX`) wasn't met — `patient.phone` was sent raw with no country code; added `toThyrocareContactNumber()` (India-only, hardcoded `+91`). `refOrderNo` exceeded Thyrocare's 25-char limit by 1 (`"PRV-" + 8-char id + "-" + Date.now()`'s full 13 digits = 26) — fixed to the last 6 digits of `Date.now()`, same pattern already used in `toolRouter.js`'s own `create_order` handler. **(3) Historical order display fixed, no migration needed** — `PatientLabTestsPage.jsx` now prefers a `panel_tier`-derived Previu display name over the raw stored `plan` text; `panel_tier` was already backfilled for existing orders (V54, backend), this was purely a previously-unexposed-data problem, not a data migration. **(4) Deploy/cache observability** — after repeatedly losing time this session to "is the fix actually deployed, or is the browser just caching the old bundle," added explicit `Cache-Control` headers to `vercel.json` (`index.html`: never cache; `/static/*`: cache forever, safe because CRA's content-hashed filenames mean a changed file gets a new URL automatically) plus a build-version marker (`src/buildInfo.js`, wired via Vercel's auto-exposed `VERCEL_GIT_COMMIT_SHA`) logged to console and set on `window.__PREVIU_BUILD__` on every page load — turns "is this deployed?" into a 2-second console check instead of a multi-round diagnostic loop.
+> Last updated (previous): 10 July 2026 — Symptom Questionnaire chat integration (Constitution §VIII): `toolRouter.js` gets a new `submit_symptom_answers` handler wired into `executeToolCall()`; `chatService.js` gets a defense-in-depth nudge — detects Claude narrating a save without actually calling the tool (`stop_reason !== 'tool_use'` + save-language regex) and auto-injects one corrective turn, filtered from what the UI renders. New `SymptomLogSection.jsx` component added to `PatientSettingsPage.jsx` as a "📋 Symptom Log" section, mirroring the existing `HealthProfileForm` pattern. See dedicated section below for the full debugging chain — most of the actual root causes for this feature were backend-side, but two real frontend bugs were found and fixed in the process.
 > Last updated (previous): 27 June 2026 — Sprint 13 (27 Jun PM) — show_marker_trend multi-marker widget rendering fixed (React 18 stale closure), multi-widget injection (up to 3 charts), CORS GET fix, tool loop 5→8, chatService trim fix, toolRouter debug logs for HbA1c.
 > Repo: https://github.com/deepu-previu/previu-frontend
 
@@ -58,6 +59,14 @@ src/
 │         (React 18 batching — separate call gets dropped by setIsLoading(false) re-render)
 │       Best-result capture: keeps result with most dataPoints, not just last
 │       Tool loop: 8 iterations (increased from 5 for multi-marker headroom)
+│       NEW 15 Jul: same capture/snapshot pattern extended to
+│         download_triage_report — capturedTriageReportCard, snapshotted
+│         before setDisplayMessages for the identical reason (async updater
+│         function would otherwise see a stale/nulled ref). Injects a
+│         { role: 'triage_report_card', patient, triageResult, triageHistory,
+│         reportId, drawDate, riskLevel, riskScore } message, rendered by
+│         MessageBubble.jsx as <TriageReportCard>. TOOL_LABELS gets
+│         download_triage_report: { emoji: '📄', label: 'Preparing your report…' }.
 │
 ├── services/
 │   ├── chatService.js              ← UPDATED Sprint 14 (9 Jul 2026) + Sprint 13 (27 Jun PM)
@@ -85,6 +94,21 @@ src/
 │   │     marker_trend: keeps full dataPoints (single marker — small enough)
 │   │   trimToolResult for search_slots: dedup by hour, max 15, note says LIST ALL
 │   │   trimToolResult for get_panel_pricing: preserves skuId, skuType, skuName
+│   │   NEW 15 Jul: trimToolResult for download_triage_report — Claude gets ONLY
+│   │     { status, reportId, drawDate, riskLevel, note } — the note field is an
+│   │     explicit phrasing template ("Here's your latest report from [date] —
+│   │     tap the card above to download it as a PDF") plus explicit "do NOT"
+│   │     instructions (don't say "has been opened", don't mention pop-up
+│   │     blockers) — this note gets regenerated per-call since the tool
+│   │     description alone can get diluted in longer conversations. forWidget
+│   │     pass-through extended to include download_triage_report alongside
+│   │     show_marker_trend (raw result — full patient/triageResult/
+│   │     triageHistory objects — needed for the card's click handler).
+│   │   NEW 15 Jul: logs `[chatService] turn result: {stopReason,
+│   │     toolUseBlockNames, textPreview}` after every stream parse — added
+│   │     while diagnosing "Claude says it can't download files"; confirms
+│   │     from the browser console alone whether Claude even attempted a
+│   │     tool_use for a given turn, without needing a backend log dive.
 │   │
 │   └── toolRouter.js               ← UPDATED Sprint 14 (9 Jul 2026) + Sprint 13 (27 Jun PM)
 │       NEW (9 Jul): handleSubmitSymptomAnswers(input, jwt) — maps
@@ -103,10 +127,84 @@ src/
 │       Marker fuzzy match: mName.includes(nameLower) || nameLower.includes(mName.split(' ')[0])
 │         HbA1c: stored as "HbA1c" in claudeRawResponse (triage prompt uses exact report name)
 │         ⚠ Haemoglobin ≠ HbA1c — completely different markers. No alias between them.
+│       NEW 15 Jul: handleDownloadTriageReport(input, jwt) — fetches patient +
+│         triage-history (sorted DESC, confirmed against the actual backend
+│         query rather than assumed — [0] is genuinely the latest). Iterated
+│         twice: v1 called downloadTriageReportPdf() directly inside this
+│         handler (auto-opened the print window as a side effect of the tool
+│         call); v2 (current) returns { type: 'triage_report_card', patient,
+│         triageResult, triageHistory, reportId, drawDate, riskLevel,
+│         riskScore } instead — the actual print/download only fires when the
+│         patient clicks the rendered card (TriageReportCard.jsx). Added
+│         unconditional console.log at the top of executeToolCall() (every
+│         tool name + input, regardless of which one) while diagnosing the
+│         "can't download" report — confirmed the dispatcher was being
+│         reached correctly; root cause was the backend keyword gate, not
+│         this file.
+│
+├── utils/
+│   └── triageReportPrint.js        ← NEW 15 Jul 2026
+│       Copied verbatim from TriageReportModal.js (buildPrintHtml, buildMarkers,
+│         parseJson, parseList, rl, riskColor/riskTint/statusCls, fmtDate/fmtLong)
+│         — deliberately NOT refactored out of the modal, to avoid any risk to
+│         that already-working, heavily-relied-on code path while adding a new
+│         caller. New export: downloadTriageReportPdf(patient, triageResult,
+│         triageHistory) — same window.open()/print() mechanism as the
+│         modal's handleDownload, but as a standalone function operating on
+│         plain data instead of component props/state. Returns
+│         { success: true } or { success: false, reason: 'popup_blocked' |
+│         'no_data' } so callers can react (TriageReportCard shows an inline
+│         error instead of a blocking alert()).
+│       ⚠ There is no server-generated PDF anywhere in this system — this
+│         function's entire job is: build an HTML string, open a blank
+│         window, inject it, call the browser's native print(). Any future
+│         "why does download X open a print dialog instead of downloading a
+│         file" question traces back to this.
 │
 ├── pages/
 │   ├── PatientLabTestsPage.jsx     ← Shows orders from /api/lab-test-orders
 │   │   Orders placed via HealthBot now visible here (Sprint 13 persistence fix)
+│   │   NEW 15 Jul: PANEL_TIER_DISPLAY_NAMES lookup (T1/T2/T3/ONCOVERYX → Previu
+│   │     display name, matching PanelDefinitionService's registry exactly).
+│   │     panelName derivation now prefers this over the raw stored order.plan
+│   │     text — fixes historical orders (pre-fix "AAROGYAM 1.1"/"AAROGYAM 1.2"
+│   │     entries) without any destructive data migration, since panel_tier was
+│   │     already backfilled backend-side (V54). Falls back to order.plan →
+│   │     order.testCode → short ID for any SKU that never resolved to a
+│   │     known panel_tier.
+│   │
+│   ├── PatientOrderLabTestPage.jsx  ← Route: /patient/lab-tests/order — UPDATED 15 Jul 2026
+│   │   This is the patient SELF-SERVICE ordering page — a separate,
+│   │     self-contained component, NOT the same flow as useLabTestBooking.js
+│   │     (that hook belongs to BookingStepper.jsx, a different/more complex
+│   │     flow). Confirmed via the user's own Network tab evidence that this
+│   │     page's catalog fetch was still hitting GET /labtest/catalog/list —
+│   │     the earlier useLabTestBooking.js fix never reached here at all.
+│   │   Catalog fetch switched from labTestAPI.catalogList() to
+│   │     labTestAPI.panelPricing({patientId, panels: ['T1','T2']}), adapted
+│   │     into the exact shape the existing render code expects (id/name/
+│   │     rate.sellingPrice/flags.isFastingRequired/noOfTestsIncluded/type) —
+│   │     no other rendering changes needed. T3/ONCOVERYX deliberately
+│   │     excluded — T3 requires Dr. Ajay clinical review before ordering
+│   │     (PanelPricingController's own explicit warning), ONCOVERYX has its
+│   │     own separate unresolved Constitution §XII sign-off.
+│   │   name: p.name used directly (NOT `${p.code} — ${p.name}`) — same
+│   │     duplicate-prefix bug as useLabTestBooking.js, found via the actual
+│   │     "T2 — T2 — Standard Panel" rendered in the UI. PanelDefinitionService's
+│   │     registry already stores the name pre-fixed ("T2 — Standard Panel").
+│   │   toThyrocareContactNumber(rawPhone) — new helper. Thyrocare's create-order
+│   │     API requires '+YY-XXXXXXXXXX'; patient.phone was being sent raw with
+│   │     no country code, causing a 400. Strips non-digits, takes the last 10,
+│   │     prefixes +91 (India-only platform, hardcoded like the existing IST
+│   │     timezone assumption elsewhere in this same file). Fails safe to
+│   │     empty string if the input doesn't have 10 digits — lets Thyrocare's
+│   │     own validation catch anything genuinely malformed.
+│   │   refOrderNo: was `PRV-${patient.id.slice(-8)}-${Date.now()}` — "PRV-" (4)
+│   │     + 8 + "-" (1) + Date.now()'s full 13 digits = 26 chars, one over
+│   │     Thyrocare's 25-char ref_order_id limit (confirmed via the actual 400
+│   │     error). Fixed to the last 6 digits of Date.now(), matching the
+│   │     pattern already used in toolRouter.js's own create_order handler —
+│   │     19 chars, safely under the limit.
 │   │
 │   └── PatientSettingsPage.jsx     ← UPDATED Sprint 14 (9 Jul 2026)
 │       NEW: "📋 Symptom Log" <Section>, added right after the existing
@@ -114,6 +212,17 @@ src/
 │         title><Component patient={patient} /></Section>).
 │
 ├── components/
+│   ├── features/chat/TriageReportCard.jsx  ← NEW 15 Jul 2026
+│   │   Clickable document-style card rendered in chat for
+│   │     download_triage_report — NOT a pixel-accurate PDF page thumbnail
+│   │     (no html2canvas or similar rendering library in this project; no
+│   │     server PDF to render a preview from anyway). Shows patient initials,
+│   │     report ID, draw date, risk-level badge (color-coded), risk score.
+│   │     Click/Enter/Space calls downloadTriageReportPdf() from
+│   │     triageReportPrint.js — inline error states (not blocking alert())
+│   │     for popup_blocked/failed, mirroring the modal's own defensive
+│   │     pattern but adapted to the chat UI.
+│   │
 │   └── SymptomLogSection.jsx      ← NEW Sprint 14 (9 Jul 2026)
 │       20-question bank transcribed verbatim from
 │         Previu_Symptom_Questionnaire_v1.0.docx via direct python-docx
@@ -188,9 +297,30 @@ setDisplayMessages(prev => {
 | `timeZone` | `IST` always |
 | `city`/`state` | UPPERCASE |
 | `documents[].documentPath` | `'document-path-if-any'` NOT `'N/A'` |
-| `patients[].contactNumber` | Plain 10 digits |
+| `patients[].contactNumber` / top-level `contactNumber` | `+YY-XXXXXXXXXX` (country code + 10 digits) — confirmed 15 Jul via actual Thyrocare 400: "contactNumber must be in format '+YY-XXXXXXXXXX'". Previous "Plain 10 digits" row here was wrong — worked in some flows only because they'd never actually been exercised with a real create_order call end-to-end. See `PatientOrderLabTestPage.jsx`'s `toThyrocareContactNumber()` for the India-only (`+91`) normalizer. |
+| `attributes.refOrderNo` | Max 25 characters — confirmed via actual Thyrocare 400. A full 13-digit `Date.now()` timestamp pushes most `PRV-{8char}-{timestamp}` patterns 1+ chars over; use `Date.now().toString().slice(-6)` instead (19 chars total), matching `toolRouter.js`'s own `create_order` handler. |
 
 ---
+
+## ✅ Sprint 15 (15 Jul 2026) — Completed
+
+### `download_triage_report` chat capability (new)
+- `toolRouter.js`'s `handleDownloadTriageReport` + new `src/utils/triageReportPrint.js` (copied from `TriageReportModal.js`, not refactored out of it)
+- Iterated from auto-open-on-tool-call to a clickable card (`TriageReportCard.jsx`, new) after reconsidering the UX — `useChat.js`/`MessageBubble.jsx` render it via the same pattern as `MarkerTrendWidget`
+- Two real bugs found and fixed: Claude initially couldn't call the tool at all (backend keyword-gate issue, see backend `CONTEXT.md`); Claude's response text described the old auto-open behavior after the UX changed (backend tool description was stale, now fixed)
+
+### Lab-test panel-name / order-creation bug chain
+- `useLabTestBooking.js` (BookingStepper flow) and `PatientOrderLabTestPage.jsx` (patient self-service page) — **two separate components**, both needed the same `catalogList()` → `panelPricing()` fix independently; the first fix didn't reach the second page at all, found via the user's own Network tab evidence
+- Same `${p.code} — ${p.name}` duplicate-prefix bug made in both files' adapters, fixed in both
+- `toThyrocareContactNumber()` added — Thyrocare's `+YY-XXXXXXXXXX` format requirement wasn't being met
+- `refOrderNo` length fix — 26 chars vs Thyrocare's 25-char limit, from using `Date.now()`'s full 13 digits instead of a trimmed 6
+
+### Historical data display (no migration)
+- `PatientLabTestsPage.jsx` now uses `panel_tier` (already backfilled backend-side) to show correct Previu panel names for orders placed before the panel-name fix
+
+### Deploy/cache observability
+- `vercel.json`: explicit `Cache-Control` headers (`index.html` never cached, `/static/*` cached forever)
+- `src/buildInfo.js` (new) + `src/index.js`: build SHA logged to console + `window.__PREVIU_BUILD__` on every page load
 
 ## ✅ Sprint 14 (9-10 Jul 2026) — Completed
 

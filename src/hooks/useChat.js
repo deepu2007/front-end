@@ -51,6 +51,8 @@ export function useChat(patient, triageContext) {
     let capturedMarkerTrend = null;
     // Capture download_triage_report result for card injection
     let capturedTriageReportCard = null;
+    // Capture create_order result for the lab-test payment card
+    let capturedLabTestPaymentCard = null;
 
     try {
       const { finalMessages } = await sendChatMessage({
@@ -75,6 +77,10 @@ export function useChat(patient, triageContext) {
           if (toolName === 'download_triage_report' && result?.type === 'triage_report_card') {
             capturedTriageReportCard = result;
             console.log('[useChat] capturedTriageReportCard set, reportId=', result.reportId);
+          }
+          if (toolName === 'order_lab_test' && result?.type === 'lab_test_payment_card') {
+            capturedLabTestPaymentCard = result;
+            console.log('[useChat] capturedLabTestPaymentCard set, panelName=', result.panelName);
           }
         },
 
@@ -134,6 +140,8 @@ export function useChat(patient, triageContext) {
       capturedMarkerTrend = null; // clear immediately — snapshot holds the ref
       const triageReportCardSnapshot = capturedTriageReportCard;
       capturedTriageReportCard = null;
+      const labTestPaymentCardSnapshot = capturedLabTestPaymentCard;
+      capturedLabTestPaymentCard = null;
 
       let finalAssistantText = '';
       setDisplayMessages(prev => {
@@ -198,6 +206,17 @@ export function useChat(patient, triageContext) {
             drawDate:      triageReportCardSnapshot.drawDate,
             riskLevel:     triageReportCardSnapshot.riskLevel,
             riskScore:     triageReportCardSnapshot.riskScore,
+          });
+        }
+
+        if (labTestPaymentCardSnapshot) {
+          console.log('[useChat] widget inject lab_test_payment_card:', labTestPaymentCardSnapshot.panelName);
+          next.push({
+            role:         'lab_test_payment_card',
+            patient:      labTestPaymentCardSnapshot.patient,
+            panelName:    labTestPaymentCardSnapshot.panelName,
+            testCode:     labTestPaymentCardSnapshot.testCode,
+            orderPayload: labTestPaymentCardSnapshot.orderPayload,
           });
         }
 
