@@ -350,7 +350,7 @@ function trimToolResult(toolName, input, result) {
       panelName: result.panelName,
       note: 'A payment card was shown to the patient in chat — nothing has been ordered yet. ' +
         'The Thyrocare order is only created after the patient completes payment by clicking the ' +
-        'card. Respond with ONLY a short sentence pointing at the card, e.g. "Tap the card above to ' +
+        'card. Respond with ONLY a short sentence pointing at the card, e.g. "Tap the card below to ' +
         'pay and confirm your ' + (result.panelName || 'test') + ' booking." Do NOT say the order ' +
         '"has been placed" or confirm booking details as if it\'s already done.',
     });
@@ -492,7 +492,7 @@ function trimToolResult(toolName, input, result) {
       note: 'A clickable report card was shown to the patient in chat — nothing has opened yet, ' +
         'the card itself opens the download when THEY click it. Respond with ONLY a short sentence ' +
         'like: "Here\'s your latest report from ' + (result.drawDate || 'your last draw') + ' — tap the ' +
-        'card above to download it as a PDF." Do NOT say the report "has been opened", do NOT mention ' +
+        'card below to download it as a PDF." Do NOT say the report "has been opened", do NOT mention ' +
         'pop-up blockers (the card shows that error itself if it happens), and do NOT re-describe the ' +
         'clinical findings.',
     });
