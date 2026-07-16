@@ -7,6 +7,7 @@ import { useNavigate } from 'react-router-dom';
 import { PatientAppShell } from '../components/PatientLayout';
 import { usePatient } from '../context/PatientContext';
 import { doctorAPI, appointmentAPI } from '../services/api';
+import { payAndCreateAppointment } from '../utils/appointmentPayment';
 
 // Date helpers
 function today() { return new Date().toISOString().slice(0, 10); }
@@ -70,14 +71,54 @@ export default function PatientBookAppointmentPage() {
     setError('');
     setSubmitting(true);
     try {
-      await appointmentAPI.create({
+      // 16 Jul 2026: was calling appointmentAPI.create() directly with no
+      // payment step at all — same gap PatientOrderLabTestPage.jsx had
+      // before it was fixed. Now gated on a verified Razorpay payment
+      // first — see src/utils/appointmentPayment.js. Flat ₹250 today
+      // (AppointmentPricingService resolves the actual amount server-side;
+      // this page never trusts a client-side number for the real charge).
+      const appointmentTime = typeof selectedSlot === 'string' ? selectedSlot : selectedSlot?.startTime;
+      const doctor = doctors.find(d => d.id === selectedDoctor);
+      const doctorName = doctor ? `Dr. ${doctor.firstName || ''} ${doctor.lastName || ''}`.trim() : undefined;
+
+      const appointmentPayload = {
         patientId:       patient.id,
         doctorId:        selectedDoctor,
         appointmentDate: selectedDate,
-        appointmentTime: typeof selectedSlot === 'string' ? selectedSlot : selectedSlot?.startTime,
+        appointmentTime,
         appointmentType: apptType,
+      };
+
+      const result = await payAndCreateAppointment({
+        patientId:    patient.id,
+        doctorId:     selectedDoctor,
+        appointmentType: apptType,
+        doctorName,
+        patientName:  `${patient.firstName || ''} ${patient.lastName || ''}`.trim(),
+        patientEmail: patient.email,
+        patientPhone: patient.phone,
+        appointmentPayload,
       });
-      setSuccess(true);
+
+      if (result.success) {
+        setSuccess(true);
+        return;
+      }
+
+      // Distinct wording per failure point, same reasoning as
+      // PatientOrderLabTestPage.jsx — "click to retry" only makes sense
+      // for a cancelled/failed payment attempt, not for the
+      // appointment-creation-after-payment case, which needs support
+      // contact instead of a naive retry (retrying could mean paying twice).
+      if (result.reason === 'payment_cancelled') {
+        setError('Payment was not completed. Click "Pay & Confirm Appointment" to try again.');
+      } else if (result.reason === 'payment_failed') {
+        setError(`Payment failed: ${result.message || 'please try again.'}`);
+      } else if (result.reason === 'appointment_creation_failed') {
+        setError(result.message);
+      } else {
+        setError(result.message || 'Could not book appointment. Please try again.');
+      }
     } catch (e) {
       setError(e?.response?.data?.message ?? 'Could not book appointment. Please try again.');
     } finally {
@@ -279,6 +320,21 @@ export default function PatientBookAppointmentPage() {
             </div>
           )}
 
+          {/* Consultation fee — flat ₹250 today, matches AppointmentPricingService's
+              current behaviour; server always resolves the actual charge
+              independently, this is display-only. */}
+          {selectedDoctor && selectedDate && selectedSlot && (
+            <div style={{
+              display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+              padding: '10px 14px', background: 'var(--bg-subtle)',
+              borderRadius: 'var(--radius-md)', border: '1px solid var(--border)',
+              fontSize: 13,
+            }}>
+              <span style={{ color: 'var(--text-secondary)' }}>Consultation Fee</span>
+              <span style={{ fontWeight: 700, color: 'var(--text-primary)' }}>₹250</span>
+            </div>
+          )}
+
           {/* Confirm button */}
           <button
             type="button"
@@ -295,7 +351,7 @@ export default function PatientBookAppointmentPage() {
               transition: 'background 0.2s',
             }}
           >
-            {submitting ? 'Booking…' : 'Confirm Appointment'}
+            {submitting ? 'Processing…' : 'Pay & Confirm Appointment'}
           </button>
         </div>
       </div>
