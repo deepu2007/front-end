@@ -113,14 +113,47 @@ async function handleBookAppointment(input, jwt) {
           error: `Invalid doctorId "${doctorId}". Call list_doctors first and use the UUID "id" field from the response.`,
         };
       }
-      // POST /appointments — matches appointmentAPI.create(data)
-      return apiPost('/appointments', {
+
+      const appointmentPayload = {
         patientId,
         doctorId,
         appointmentDate,
         appointmentTime,
         appointmentType: appointmentType ?? 'CONSULTATION',
-      }, jwt);
+      };
+
+      // 16 Jul 2026: no longer calls /appointments directly — doctor
+      // appointments now gate on a verified Razorpay payment first, same
+      // "tool result → payment card, defer the real action to a click"
+      // pattern already used for lab-test orders. Fetches patient + doctor
+      // display info (neither is carried in the create_appointment tool
+      // input itself, unlike lab orders where orderRequest.patients[0]
+      // already had this) so the card can show a real doctor name/patient
+      // context rather than IDs.
+      let patient = null, doctor = null;
+      try {
+        [patient, doctor] = await Promise.all([
+          apiGet(`/patients/${patientId}`, jwt),
+          apiGet(`/doctors/${doctorId}`, jwt),
+        ]);
+      } catch (e) {
+        console.warn('[toolRouter] create_appointment: patient/doctor lookup for card display failed', e.message);
+      }
+
+      return {
+        type: 'appointment_payment_card',
+        patient: {
+          id: patientId,
+          firstName: patient?.firstName || '',
+          lastName:  patient?.lastName || '',
+          email: patient?.email,
+          phone: patient?.phone,
+        },
+        doctorId,
+        doctorName: doctor ? `Dr. ${doctor.firstName || ''} ${doctor.lastName || ''}`.trim() : undefined,
+        appointmentType: appointmentPayload.appointmentType,
+        appointmentPayload,
+      };
     }
 
     default:

@@ -6,6 +6,7 @@ import ToolStatusCard from './ToolStatusCard';
 import MarkerTrendWidget from './MarkerTrendWidget';
 import TriageReportCard from './TriageReportCard';
 import LabTestPaymentCard from './LabTestPaymentCard';
+import AppointmentPaymentCard from './AppointmentPaymentCard';
 
 const C = {
   navy:          '#0d1e35',
@@ -122,6 +123,32 @@ export default function MessageBubble({ message, timestamp, compact }) {
           panelName={message.panelName}
           testCode={message.testCode}
           orderPayload={message.orderPayload}
+        />
+      </div>
+    );
+  }
+
+  // 16 Jul 2026: inline appointment payment card — same pattern as
+  // lab_test_payment_card above, for doctor appointments.
+  if (role === 'appointment_payment_card') {
+    return (
+      <div style={{
+        display: 'flex', flexDirection: 'row', alignItems: 'flex-end',
+        gap: 8, marginBottom: compact ? 10 : 14,
+      }}>
+        <div style={{
+          width: compact ? 28 : 32, height: compact ? 28 : 32,
+          borderRadius: '50%', background: C.goldLight,
+          border: `2px solid ${C.goldBorder}`,
+          display: 'flex', alignItems: 'center', justifyContent: 'center',
+          fontSize: 14, flexShrink: 0, alignSelf: 'flex-end',
+        }}>🩺</div>
+        <AppointmentPaymentCard
+          patient={message.patient}
+          doctorId={message.doctorId}
+          doctorName={message.doctorName}
+          appointmentType={message.appointmentType}
+          appointmentPayload={message.appointmentPayload}
         />
       </div>
     );
