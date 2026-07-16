@@ -171,8 +171,31 @@ async function handleOrderLabTest(input, jwt) {
       // Sanitise price fields and build all required Thyrocare fields
       const completeOrder = buildCompleteOrderRequest(orderRequest, input);
 
-      // POST /labtest/orders
-      return apiPost('/labtest/orders', completeOrder, jwt);
+      // 15 Jul 2026: no longer calls Thyrocare directly — chat lab-test
+      // orders now gate on a verified Razorpay payment first (same
+      // requirement as PatientOrderLabTestPage.jsx's self-service flow,
+      // which had the identical gap: paymentDetails.payType hardcoded to
+      // POSTPAID with no actual payment step anywhere). Returns a card
+      // result instead; the chat UI renders LabTestPaymentCard.jsx, and
+      // POST /labtest/orders only fires from THAT card's click handler
+      // (via src/utils/labTestPayment.js), after payment succeeds — same
+      // "tool result → widget, defer the real action to a click" pattern
+      // already used for download_triage_report.
+      const firstPatient = completeOrder.patients?.[0];
+      const firstItem    = firstPatient?.items?.[0];
+      return {
+        type: 'lab_test_payment_card',
+        patient: {
+          id: patientId,
+          firstName: (firstPatient?.name || '').split(' ')[0] || '',
+          lastName:  (firstPatient?.name || '').split(' ').slice(1).join(' ') || '',
+          email: firstPatient?.email,
+          phone: firstPatient?.contactNumber,
+        },
+        panelName: firstItem?.name,
+        testCode:  firstItem?.id,
+        orderPayload: completeOrder,
+      };
     }
 
     case 'get_package_details': {

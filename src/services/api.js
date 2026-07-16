@@ -140,6 +140,13 @@ export const preCallBriefingAPI = {
 // ─── Payments ─────────────────────────────────────────────────────────────
 export const paymentAPI = {
   sendPaymentLink: (data) => api.post('/payments/send-payment-link', data),
+  // 15 Jul 2026: added for the "pay before Thyrocare order creation" flow —
+  // gates chat and self-service lab-test ordering on a verified Razorpay
+  // payment. createLabTestPaymentOrder resolves the amount server-side
+  // (never trust a client-supplied amount); payAndCreateLabTestOrder
+  // verifies the Checkout signature before Thyrocare's create_order runs.
+  createLabTestPaymentOrder: (data) => api.post('/payments/lab-test/create-order', data),
+  payAndCreateLabTestOrder:  (data) => api.post('/labtest/orders/pay-and-create', data),
 };
 
 // ─── WATI WhatsApp ─────────────────────────────────────────────────────────
