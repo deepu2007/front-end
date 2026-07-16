@@ -183,6 +183,29 @@ async function handleOrderLabTest(input, jwt) {
       // already used for download_triage_report.
       const firstPatient = completeOrder.patients?.[0];
       const firstItem    = firstPatient?.items?.[0];
+
+      // 15 Jul 2026 (fix): firstItem.name here is whatever Claude supplied
+      // in its create_order tool call, which traces back to catalog/search
+      // results earlier in the conversation — those can still be raw
+      // Thyrocare SKU names ("AAROGYAM 1.2"), not the Previu-branded name,
+      // depending on which prior tool call Claude drew the name from.
+      // Resolve the correct Previu display name properly via the same
+      // panel-pricing endpoint already used everywhere else (matching by
+      // skuId against this item's raw code) — falls back to the raw name
+      // only if no match is found, rather than failing the whole card.
+      let panelName = firstItem?.name;
+      try {
+        const pricing = await apiPost('/labtest/panel-pricing', {
+          patientId, panels: ['T1', 'T2'],
+        }, jwt);
+        const matched = pricing?.panels?.find(p =>
+          (p.skuId || '').trim().toUpperCase() === (firstItem?.id || '').trim().toUpperCase());
+        if (matched?.name) panelName = matched.name;
+      } catch (e) {
+        console.warn('[toolRouter] create_order: panel-pricing lookup for display name failed, ' +
+          'falling back to raw name', e.message);
+      }
+
       return {
         type: 'lab_test_payment_card',
         patient: {
@@ -192,7 +215,7 @@ async function handleOrderLabTest(input, jwt) {
           email: firstPatient?.email,
           phone: firstPatient?.contactNumber,
         },
-        panelName: firstItem?.name,
+        panelName,
         testCode:  firstItem?.id,
         orderPayload: completeOrder,
       };
