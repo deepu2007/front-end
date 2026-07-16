@@ -197,7 +197,8 @@ export async function sendChatMessage({ messages, patient, triageContext, onChun
       if (onToolResult) {
         try {
           const forWidget = (toolBlock.name === 'show_marker_trend' || toolBlock.name === 'download_triage_report'
-              || (toolBlock.name === 'order_lab_test' && toolBlock.input?.action === 'create_order'))
+              || (toolBlock.name === 'order_lab_test' && toolBlock.input?.action === 'create_order')
+              || (toolBlock.name === 'book_appointment' && toolBlock.input?.action === 'create_appointment'))
             ? result                           // raw — full data for widget
             : JSON.parse(resultContent);       // trimmed — all other tools
           onToolResult({ toolName: toolBlock.name, result: forWidget });
@@ -353,6 +354,24 @@ function trimToolResult(toolName, input, result) {
         'card. Respond with ONLY a short sentence pointing at the card, e.g. "Tap the card below to ' +
         'pay and confirm your ' + (result.panelName || 'test') + ' booking." Do NOT say the order ' +
         '"has been placed" or confirm booking details as if it\'s already done.',
+    });
+  }
+
+  // 16 Jul 2026: same pattern as create_order above, for doctor appointments —
+  // create_appointment no longer calls /appointments directly, it returns a
+  // payment card result (AppointmentPaymentCard.jsx via appointment_payment_card).
+  if (toolName === 'book_appointment' && input?.action === 'create_appointment') {
+    if (result?.type !== 'appointment_payment_card') {
+      return JSON.stringify(result); // error/awaiting_confirmation cases — pass through as-is
+    }
+    return JSON.stringify({
+      status: 'payment_card_shown',
+      doctorName: result.doctorName,
+      note: 'A payment card was shown to the patient in chat — nothing has been booked yet. ' +
+        'The appointment is only created after the patient completes payment by clicking the ' +
+        'card. Respond with ONLY a short sentence pointing at the card, e.g. "Tap the card below to ' +
+        'pay and confirm your appointment' + (result.doctorName ? ' with ' + result.doctorName : '') +
+        '." Do NOT say the appointment "has been booked" or confirm details as if it\'s already done.',
     });
   }
 

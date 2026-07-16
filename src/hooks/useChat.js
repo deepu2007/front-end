@@ -53,6 +53,8 @@ export function useChat(patient, triageContext) {
     let capturedTriageReportCard = null;
     // Capture create_order result for the lab-test payment card
     let capturedLabTestPaymentCard = null;
+    // Capture create_appointment result for the appointment payment card
+    let capturedAppointmentPaymentCard = null;
 
     try {
       const { finalMessages } = await sendChatMessage({
@@ -81,6 +83,10 @@ export function useChat(patient, triageContext) {
           if (toolName === 'order_lab_test' && result?.type === 'lab_test_payment_card') {
             capturedLabTestPaymentCard = result;
             console.log('[useChat] capturedLabTestPaymentCard set, panelName=', result.panelName);
+          }
+          if (toolName === 'book_appointment' && result?.type === 'appointment_payment_card') {
+            capturedAppointmentPaymentCard = result;
+            console.log('[useChat] capturedAppointmentPaymentCard set, doctorName=', result.doctorName);
           }
         },
 
@@ -142,6 +148,8 @@ export function useChat(patient, triageContext) {
       capturedTriageReportCard = null;
       const labTestPaymentCardSnapshot = capturedLabTestPaymentCard;
       capturedLabTestPaymentCard = null;
+      const appointmentPaymentCardSnapshot = capturedAppointmentPaymentCard;
+      capturedAppointmentPaymentCard = null;
 
       let finalAssistantText = '';
       setDisplayMessages(prev => {
@@ -217,6 +225,18 @@ export function useChat(patient, triageContext) {
             panelName:    labTestPaymentCardSnapshot.panelName,
             testCode:     labTestPaymentCardSnapshot.testCode,
             orderPayload: labTestPaymentCardSnapshot.orderPayload,
+          });
+        }
+
+        if (appointmentPaymentCardSnapshot) {
+          console.log('[useChat] widget inject appointment_payment_card:', appointmentPaymentCardSnapshot.doctorName);
+          next.push({
+            role:                'appointment_payment_card',
+            patient:             appointmentPaymentCardSnapshot.patient,
+            doctorId:            appointmentPaymentCardSnapshot.doctorId,
+            doctorName:          appointmentPaymentCardSnapshot.doctorName,
+            appointmentType:     appointmentPaymentCardSnapshot.appointmentType,
+            appointmentPayload:  appointmentPaymentCardSnapshot.appointmentPayload,
           });
         }
 

@@ -147,6 +147,11 @@ export const paymentAPI = {
   // verifies the Checkout signature before Thyrocare's create_order runs.
   createLabTestPaymentOrder: (data) => api.post('/payments/lab-test/create-order', data),
   payAndCreateLabTestOrder:  (data) => api.post('/labtest/orders/pay-and-create', data),
+  // 16 Jul 2026: same pattern, for doctor appointments — default behaviour
+  // for patient-initiated bookings is now payment-gated (flat ₹250 today,
+  // see AppointmentPricingService for the future per-doctor/visit-type seam).
+  createAppointmentPaymentOrder: (data) => api.post('/payments/appointment/create-order', data),
+  payAndCreateAppointment:       (data) => api.post('/appointments/pay-and-create', data),
 };
 
 // ─── WATI WhatsApp ─────────────────────────────────────────────────────────
