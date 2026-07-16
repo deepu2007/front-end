@@ -7,6 +7,7 @@ import { useNavigate } from 'react-router-dom';
 import { PatientAppShell } from '../components/PatientLayout';
 import { usePatient } from '../context/PatientContext';
 import { labTestAPI } from '../services/api';
+import { payAndCreateLabTestOrder } from '../utils/labTestPayment';
 
 function today() { return new Date().toISOString().slice(0, 10); }
 function maxDate() {
@@ -85,6 +86,11 @@ export default function PatientOrderLabTestPage() {
             // Previously prepended p.code again here, producing the visible
             // "T2 — T2 — Standard Panel" duplication.
             name: p.name,
+            // 15 Jul 2026: panelCode kept separately (not parsed out of
+            // `name`) — needed by the new payment flow's
+            // createLabTestPaymentOrder({ patientId, panelCode }) call,
+            // which resolves the amount server-side from this code.
+            panelCode: p.code,
             type: p.skuType,
             rate: { sellingPrice: p.price },
             noOfTestsIncluded: p.testsIncluded,
@@ -127,7 +133,13 @@ export default function PatientOrderLabTestPage() {
     setSubmitting(true);
     setError('');
     try {
-      const res = await labTestAPI.createOrder({
+      // 15 Jul 2026: was calling labTestAPI.createOrder() directly with
+      // paymentDetails.payType hardcoded to POSTPAID and no actual payment
+      // step anywhere in this flow. Now gated on a verified Razorpay
+      // payment first — see src/utils/labTestPayment.js. The order payload
+      // itself is UNCHANGED; only WHEN it gets sent to Thyrocare changed
+      // (after payment, not immediately).
+      const orderPayload = {
         email:         patient.email || '',
         contactNumber: toThyrocareContactNumber(patient.phone),
         appointment: { date, startTime: selectedSlot, timeZone: 'IST' },
@@ -140,16 +152,10 @@ export default function PatientOrderLabTestPage() {
         },
         origin: { platform: 'All', appId: 'PREVIU', portalType: 'B2C',
           enteredBy: 'patient', source: 'B2C-CREATE-ORDER-API' },
-        paymentDetails: { payType: 'POSTPAID' },
+        paymentDetails: { payType: 'POSTPAID' }, // Thyrocare's own field — unrelated to Previu's separate Razorpay collection below; POSTPAID is the only value ever confirmed working against this API, left unchanged rather than guessing at an unverified alternative
         referredBy: { doctorId: '', doctorName: '' },
         attributes: { remarks: '', phleboNotes: '', campId: null,
           isReportHardCopyRequired: false,
-          // 15 Jul 2026: Thyrocare rejects ref_order_id over 25 chars.
-          // "PRV-" (4) + 8-char patient id (8) + "-" (1) + full Date.now()
-          // (13 digits) = 26 chars — one over the limit. Same fix already
-          // used in toolRouter.js's create_order handler: last 6 digits of
-          // Date.now() instead of the full 13-digit timestamp.
-          // "PRV-" + 8 + "-" + 6 = 19 chars, safely under 25.
           refOrderNo: `PRV-${patient.id?.slice(-8)}-${String(Date.now()).slice(-6)}`,
           collectionType: 'HOME_COLLECTION', alertMessage: [''] },
         config: { communication: { shareReport: true, shareReceipt: true,
@@ -173,8 +179,36 @@ export default function PatientOrderLabTestPage() {
             origin: { enteredBy: 'patient', platform: 'ALL' },
           }],
         }],
+      };
+
+      const result = await payAndCreateLabTestOrder({
+        patientId:    patient.id,
+        panelCode:    selectedTest.panelCode,
+        panelName:    selectedTest.name,
+        patientName:  `${patient.firstName} ${patient.lastName}`,
+        patientEmail: patient.email,
+        patientPhone: patient.phone,
+        orderPayload,
       });
-      setSuccess(res.data);
+
+      if (result.success) {
+        setSuccess(result.order);
+        return;
+      }
+
+      // Distinct wording per failure point — "click to retry" only makes
+      // sense for cancelled/failed payment attempts, not for the
+      // order-creation-after-payment case, which needs support contact
+      // instead of a naive retry (retrying could mean paying twice).
+      if (result.reason === 'payment_cancelled') {
+        setError('Payment was not completed. Click "Pay & Place Order" to try again.');
+      } else if (result.reason === 'payment_failed') {
+        setError(`Payment failed: ${result.message || 'please try again.'}`);
+      } else if (result.reason === 'order_creation_failed') {
+        setError(result.message);
+      } else {
+        setError(result.message || 'Could not place order. Please try again.');
+      }
     } catch (e) {
       setError(e?.response?.data?.message ?? 'Could not place order. Please try again.');
     } finally {
@@ -429,7 +463,7 @@ export default function PatientOrderLabTestPage() {
                 ['Time',            selectedSlot],
                 ['Pincode',         pincode],
                 ['Amount',          `₹${selectedTest?.rate?.sellingPrice}`],
-                ['Payment',         'Post-paid (pay on collection)'],
+                ['Payment',         'Pay now via Razorpay'],
                 ['Collection type', 'Home Collection'],
               ].map(([k, v]) => (
                 <div key={k} style={{ display: 'flex', justifyContent: 'space-between',
@@ -447,7 +481,7 @@ export default function PatientOrderLabTestPage() {
                 border: 'none', color: '#fff', fontWeight: 600, fontSize: 15,
                 cursor: submitting ? 'not-allowed' : 'pointer', fontFamily: 'inherit',
               }}>
-              {submitting ? 'Placing Order…' : 'Place Order'}
+              {submitting ? 'Processing…' : 'Pay & Place Order'}
             </button>
           </div>
         )}
