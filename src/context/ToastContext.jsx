@@ -49,9 +49,24 @@ function ToastItem({ toast, onDismiss }) {
         {v.icon}
       </span>
 
-      {/* Message */}
-      <div style={{ flex: 1, fontSize: 13, color: v.color, lineHeight: 1.5 }}>
-        {toast.message}
+      {/* Message + optional action button (e.g. "Refresh") */}
+      <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 8 }}>
+        <div style={{ fontSize: 13, color: v.color, lineHeight: 1.5 }}>
+          {toast.message}
+        </div>
+        {toast.action && (
+          <button
+            onClick={toast.action.onClick}
+            style={{
+              alignSelf: 'flex-start',
+              background: v.color, color: '#fff', border: 'none',
+              borderRadius: 6, padding: '5px 12px', fontSize: 12, fontWeight: 600,
+              cursor: 'pointer', fontFamily: "'DM Sans', sans-serif",
+            }}
+          >
+            {toast.action.label}
+          </button>
+        )}
       </div>
 
       {/* Dismiss */}
@@ -80,10 +95,14 @@ export function ToastProvider({ children }) {
     setToasts(prev => prev.filter(t => t.id !== id));
   }, []);
 
-  const add = useCallback((message, variant = 'info') => {
+  const add = useCallback((message, variant = 'info', options = {}) => {
     const id = ++_id;
-    setToasts(prev => [...prev, { id, message, variant }]);
-    // Errors stay longer — give the user time to read and retry
+    setToasts(prev => [...prev, { id, message, variant, action: options.action }]);
+    // 16 Jul 2026: persistent toasts (options.persistent) never auto-dismiss —
+    // needed for "update available," which the person might not notice within
+    // the normal 4-6s window and shouldn't lose the chance to act on. Stays
+    // until they either click the action or dismiss it manually.
+    if (options.persistent) return;
     const duration = variant === 'error' ? 6000 : 4000;
     timers.current[id] = setTimeout(() => dismiss(id), duration);
   }, [dismiss]);
@@ -101,6 +120,22 @@ export function ToastProvider({ children }) {
     const handler = () => add('Your session expired — please sign in again', 'warning');
     window.addEventListener('previu:session-expired', handler);
     return () => window.removeEventListener('previu:session-expired', handler);
+  }, [add]);
+
+  // 16 Jul 2026: new. src/utils/versionCheck.js polls for a newer deployed
+  // build (interval + on tab focus) and dispatches this event when this
+  // tab is running stale JS — same CustomEvent convention as session-expired
+  // above, since that module has no React/toast knowledge of its own.
+  // Persistent + an explicit Refresh action, since a background reload
+  // would be worse than the staleness itself if it happened mid-task.
+  React.useEffect(() => {
+    const handler = () => add(
+      'A new version of Previu is available.',
+      'info',
+      { persistent: true, action: { label: 'Refresh now', onClick: () => window.location.reload() } },
+    );
+    window.addEventListener('previu:update-available', handler);
+    return () => window.removeEventListener('previu:update-available', handler);
   }, [add]);
 
   return (
