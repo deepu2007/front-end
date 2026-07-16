@@ -5,6 +5,7 @@ import React from 'react';
 import ToolStatusCard from './ToolStatusCard';
 import MarkerTrendWidget from './MarkerTrendWidget';
 import TriageReportCard from './TriageReportCard';
+import LabTestPaymentCard from './LabTestPaymentCard';
 
 const C = {
   navy:          '#0d1e35',
@@ -93,6 +94,34 @@ export default function MessageBubble({ message, timestamp, compact }) {
           drawDate={message.drawDate}
           riskLevel={message.riskLevel}
           riskScore={message.riskScore}
+        />
+      </div>
+    );
+  }
+
+  // 15 Jul 2026: inline lab-test payment card — rendered when create_order
+  // resolves. Clicking the card is what actually opens Razorpay Checkout
+  // and, on success, creates the Thyrocare order (see LabTestPaymentCard.jsx);
+  // this bubble is purely the card container, same layout pattern as the
+  // two card types above.
+  if (role === 'lab_test_payment_card') {
+    return (
+      <div style={{
+        display: 'flex', flexDirection: 'row', alignItems: 'flex-end',
+        gap: 8, marginBottom: compact ? 10 : 14,
+      }}>
+        <div style={{
+          width: compact ? 28 : 32, height: compact ? 28 : 32,
+          borderRadius: '50%', background: C.goldLight,
+          border: `2px solid ${C.goldBorder}`,
+          display: 'flex', alignItems: 'center', justifyContent: 'center',
+          fontSize: 14, flexShrink: 0, alignSelf: 'flex-end',
+        }}>🩺</div>
+        <LabTestPaymentCard
+          patient={message.patient}
+          panelName={message.panelName}
+          testCode={message.testCode}
+          orderPayload={message.orderPayload}
         />
       </div>
     );
