@@ -304,10 +304,26 @@ export function useChat(patient, triageContext) {
   /**
    * uploadReport — attach a lab report file directly from the chat composer.
    *
-   * Defaults: recordType BLOOD_TEST, drawDate = today. Chat is a low-friction
-   * entry point — there's no form here to ask the actual draw date, unlike
-   * the dedicated /patient/upload page. If the date matters for a specific
-   * report, the patient can still use that page. Flagging this default per
+   * No content validation of what's actually in the file — chat has no type
+   * picker like the dedicated /patient/upload page, and there's no
+   * server-side check that a PDF's content is actually a blood test panel.
+   * If Claude's extraction finds no lab markers, /triage/cardiac just
+   * reports that honestly ("no markers provided") — the health_record still
+   * saves either way. recordType below only reflects file FORMAT, not
+   * content, and only gates whether auto-triage runs — it does not verify
+   * what the document actually is.
+   *
+   * recordType is inferred from the file itself rather than always assumed
+   * BLOOD_TEST: only a PDF can go through the auto-triage pipeline at all
+   * (pdf.js text extraction — no client-side OCR for images), so only PDFs
+   * are tagged BLOOD_TEST; JPG/PNG are tagged OTHER so a photo of, say, a
+   * prescription or an X-ray doesn't get mislabeled in health_records.
+   * options.recordType can still override this if a caller ever wants to.
+   *
+   * Defaults: drawDate = today. Chat is a low-friction entry point — there's
+   * no form here to ask the actual draw date, unlike the dedicated
+   * /patient/upload page. If the date matters for a specific report, the
+   * patient can still use that page. Flagging this default per
    * FIGMA_TO_CODE_CHECKLIST's "ambiguous values" rule — confirm today's-date
    * default is acceptable, or whether chat should ask the patient first.
    */
@@ -322,8 +338,9 @@ export function useChat(patient, triageContext) {
       { role: 'upload_status', uploadId, fileName: file.name, fileSize: file.size, stage: 'UPLOADING' },
     ]);
 
-    const recordType = options.recordType || 'BLOOD_TEST';
-    const drawDate    = options.drawDate    || new Date().toISOString().slice(0, 10);
+    const isPdf      = file.type === 'application/pdf';
+    const recordType = options.recordType || (isPdf ? 'BLOOD_TEST' : 'OTHER');
+    const drawDate   = options.drawDate    || new Date().toISOString().slice(0, 10);
 
     let record;
     try {
@@ -337,9 +354,10 @@ export function useChat(patient, triageContext) {
     }
 
     // Auto-triage only runs for blood-test PDFs — same rule as the dedicated
-    // upload page. Other files (images, non-blood-test types) still save
-    // successfully; just no automatic AI analysis.
-    const isPdfBloodTest = recordType === 'BLOOD_TEST' && file.type === 'application/pdf';
+    // upload page. Other files (images) still save successfully; just no
+    // automatic AI analysis, since there's no client-side text extraction
+    // path for anything but PDF.
+    const isPdfBloodTest = recordType === 'BLOOD_TEST' && isPdf;
     if (!isPdfBloodTest) {
       setDisplayMessages(prev => prev.map(m => m.uploadId === uploadId ? { ...m, stage: 'SKIPPED' } : m));
       sendMessage(`I just uploaded a document (${file.name}).`);
