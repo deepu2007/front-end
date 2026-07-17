@@ -19,6 +19,7 @@ import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { AppShell } from '../components/Layout';
 import DoctorTriageView from '../components/doctor/DoctorTriageView';
+import DoctorDocumentsSection from '../components/doctor/DoctorDocumentsSection';
 import EmptyState from '../components/EmptyState';
 import ErrorBoundary from '../components/ErrorBoundary';
 import { useAuth } from '../context/AuthContext';
@@ -622,6 +623,27 @@ export default function DoctorPatientDetailPage() {
             onAddNote={handleAddNote}
           />
         </ErrorBoundary>
+
+        {/*
+          17 Jul 2026: read-only documents list — closes the gap where
+          doctors had no way to see a patient's raw uploaded files
+          (prescriptions, bills, scans, or the original blood test PDF
+          itself), only the AI-generated triage report above. Wrapped in
+          its own ErrorBoundary so a failure here can't take down the
+          triage report above it, or vice versa — same defensive pattern
+          already used for DoctorTriageView.
+        */}
+        <div style={{ marginTop: 28 }}>
+          <h3 style={{
+            fontFamily: "'Playfair Display', serif", fontSize: 17,
+            color: '#0d1e35', margin: '0 0 14px',
+          }}>
+            Documents
+          </h3>
+          <ErrorBoundary label="Documents">
+            <DoctorDocumentsSection patientId={patientId} />
+          </ErrorBoundary>
+        </div>
       </div>
     </div>
     </AppShell>
