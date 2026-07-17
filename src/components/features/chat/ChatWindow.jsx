@@ -148,7 +148,7 @@ function QuickActions({ onSelect, disabled }) {
 
 // ─── Main ChatWindow ─────────────────────────────────────────────────────────
 export default function ChatWindow({
-  displayMessages, isLoading, onSend, onClear, patient, onClose, compact,
+  displayMessages, isLoading, onSend, onUpload, onClear, patient, onClose, compact,
   welcomeSummary, initialPrompt, summaryReady = true,
 }) {
   // summaryReady=false means triage context is still loading — disable input
@@ -156,11 +156,38 @@ export default function ChatWindow({
   const inputDisabled = isLoading || !summaryReady;
   const [input, setInput]               = useState('');
   const [clearPending, setClearPending] = useState(false);
+  const [uploadNotice, setUploadNotice] = useState(''); // inline validation error — no window.alert()
   const bottomRef                       = useRef(null);
   const textareaRef                     = useRef(null);
+  const fileInputRef                    = useRef(null);
   const clearTimeoutRef                 = useRef(null);
   const isEmpty                         = displayMessages.length === 0;
   const navigate                        = useNavigate();
+
+  const MAX_FILE_MB = 20; // matches PatientUploadPage.jsx's dedicated upload flow
+  const ACCEPTED_TYPES = ['application/pdf', 'image/jpeg', 'image/jpg', 'image/png'];
+
+  function handleAttachClick() {
+    if (inputDisabled || !onUpload) return;
+    fileInputRef.current?.click();
+  }
+
+  function handleFileChange(e) {
+    const file = e.target.files?.[0];
+    e.target.value = ''; // allow re-selecting the same file next time
+    if (!file) return;
+
+    if (!ACCEPTED_TYPES.includes(file.type)) {
+      setUploadNotice('Please upload a PDF, JPG, or PNG file.');
+      return;
+    }
+    if (file.size > MAX_FILE_MB * 1024 * 1024) {
+      setUploadNotice(`File too large — maximum ${MAX_FILE_MB}MB.`);
+      return;
+    }
+    setUploadNotice('');
+    onUpload?.(file);
+  }
 
   // Stable timestamps
   const msgTimestampsRef = useRef(new Map());
@@ -357,6 +384,21 @@ export default function ChatWindow({
         </div>
       )}
 
+      {/* ── Inline upload validation notice (no window.alert per checklist) ── */}
+      {uploadNotice && (
+        <div style={{
+          padding: '8px 16px', background: 'var(--red-bg, #fdecea)',
+          borderTop: `1px solid ${C.gray200}`, flexShrink: 0,
+        }}>
+          <p style={{
+            fontFamily: 'inherit', fontSize: 12, color: 'var(--red, #c0392b)',
+            margin: 0, textAlign: 'center',
+          }}>
+            ⚠ {uploadNotice}
+          </p>
+        </div>
+      )}
+
       {/* ── Input bar ── */}
       <div style={{
         padding: compact ? '10px 12px' : '12px 16px',
@@ -364,6 +406,36 @@ export default function ChatWindow({
         background: C.white,
         display: 'flex', gap: 8, alignItems: 'flex-end', flexShrink: 0,
       }}>
+        {onUpload && (
+          <>
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept=".pdf,.jpg,.jpeg,.png"
+              onChange={handleFileChange}
+              style={{ display: 'none' }}
+              aria-hidden="true"
+              tabIndex={-1}
+            />
+            <button
+              type="button"
+              onClick={handleAttachClick}
+              disabled={inputDisabled}
+              aria-label="Attach a lab report"
+              title="Attach a lab report"
+              style={{
+                width: 44, height: 44, borderRadius: '50%', border: `1.5px solid ${C.gray200}`,
+                background: inputDisabled ? C.gray100 : C.white,
+                color: inputDisabled ? C.gray400 : T.tealDark,
+                cursor: inputDisabled ? 'not-allowed' : 'pointer',
+                fontSize: 18, display: 'flex', alignItems: 'center',
+                justifyContent: 'center', flexShrink: 0, transition: 'all 0.2s',
+              }}
+            >
+              📎
+            </button>
+          </>
+        )}
         <textarea
           ref={textareaRef}
           value={input}
