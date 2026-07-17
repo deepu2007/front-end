@@ -8,6 +8,7 @@ import TriageReportCard from './TriageReportCard';
 import LabTestPaymentCard from './LabTestPaymentCard';
 import AppointmentPaymentCard from './AppointmentPaymentCard';
 import { TRIAGE_STAGES } from '../../healthrecords/useAutoTriage';
+import { RECORD_TYPES_QUICK } from '../../../constants/recordTypes';
 
 const C = {
   navy:          '#0d1e35',
@@ -52,13 +53,73 @@ function AssistantAvatar({ size = 32 }) {
   );
 }
 
-export default function MessageBubble({ message, timestamp, compact }) {
+export default function MessageBubble({ message, timestamp, compact, onConfirmUploadType }) {
   const { role, text, streaming, toolStatuses = [], error } = message;
+
+  // 17 Jul 2026: document-type picker (Sprint 15 follow-up). Shown right
+  // after a 📎 attach, before anything is uploaded — closes the earlier
+  // mistagging gap (chat used to guess BLOOD_TEST vs OTHER from file format
+  // alone) by asking the patient what the document actually is. Chips call
+  // back into useChat.js's confirmUploadType(), which is what actually
+  // fires the upload with the chosen recordType.
+  if (role === 'document_type_picker') {
+    const { pickerId, fileName, answered, chosenType } = message;
+    const chosenConfig = answered ? RECORD_TYPES_QUICK.find(t => t.value === chosenType) : null;
+
+    return (
+      <div style={{
+        display: 'flex', flexDirection: 'row', alignItems: 'flex-end',
+        gap: 8, marginBottom: compact ? 10 : 14,
+      }}>
+        <AssistantAvatar size={compact ? 28 : 32} />
+        <div style={{
+          maxWidth: 300, padding: '12px 16px', borderRadius: '4px 16px 16px 16px',
+          background: C.goldLight, border: `1.5px solid ${C.goldBorder}`,
+        }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
+            <span style={{ fontSize: 14 }}>📎</span>
+            <span style={{ fontSize: 12.5, fontWeight: 600, color: C.textPrimary, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+              {fileName || 'Your file'}
+            </span>
+          </div>
+
+          {answered ? (
+            <div style={{ fontSize: 12, color: C.textMuted }}>
+              Saved as {chosenConfig ? `${chosenConfig.icon} ${chosenConfig.label}` : chosenType}
+            </div>
+          ) : (
+            <>
+              <div style={{ fontSize: 12, color: C.textMuted, marginBottom: 8 }}>
+                What kind of document is this?
+              </div>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                {RECORD_TYPES_QUICK.map(t => (
+                  <button
+                    key={t.value}
+                    type="button"
+                    onClick={() => onConfirmUploadType?.(pickerId, t.value)}
+                    style={{
+                      padding: '6px 12px', borderRadius: 20,
+                      border: `1px solid ${C.goldBorder}`, background: C.white,
+                      color: C.textPrimary, fontSize: 12, fontWeight: 500,
+                      cursor: 'pointer', fontFamily: 'inherit',
+                    }}
+                  >
+                    {t.icon} {t.label}
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
+        </div>
+      </div>
+    );
+  }
 
   // 17 Jul 2026: chat-based upload progress (Sprint 15). Lives entirely as a
   // display-only widget message — the actual upload/triage pipeline runs in
-  // useChat.js's uploadReport(), which keeps updating this same message's
-  // `stage` field in place (matched by uploadId, not array index).
+  // useChat.js's confirmUploadType(), which keeps updating this same
+  // message's `stage` field in place (matched by uploadId, not array index).
   if (role === 'upload_status') {
     const isFailed  = message.stage === 'FAILED';
     const isSkipped = message.stage === 'SKIPPED';

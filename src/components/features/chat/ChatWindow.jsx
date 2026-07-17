@@ -148,7 +148,7 @@ function QuickActions({ onSelect, disabled }) {
 
 // ─── Main ChatWindow ─────────────────────────────────────────────────────────
 export default function ChatWindow({
-  displayMessages, isLoading, onSend, onUpload, onClear, patient, onClose, compact,
+  displayMessages, isLoading, onSend, onUpload, onConfirmUploadType, onClear, patient, onClose, compact,
   welcomeSummary, initialPrompt, summaryReady = true,
 }) {
   // summaryReady=false means triage context is still loading — disable input
@@ -360,7 +360,7 @@ export default function ChatWindow({
             return (
               <React.Fragment key={i}>
                 {dateLabel && <DateSeparator label={dateLabel} />}
-                <MessageBubble message={msg} timestamp={formatTime(ts)} compact={compact} />
+                <MessageBubble message={msg} timestamp={formatTime(ts)} compact={compact} onConfirmUploadType={onConfirmUploadType} />
               </React.Fragment>
             );
           })}

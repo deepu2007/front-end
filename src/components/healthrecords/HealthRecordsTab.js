@@ -5,21 +5,11 @@ import { createPortal } from 'react-dom';
 import { healthRecordAPI } from '../../services/api';
 import { useAutoTriage, TRIAGE_STAGES } from './useAutoTriage';
 import TriageReportModal from './TriageReportModal';
+import { RECORD_TYPES, getTypeConfig } from '../../constants/recordTypes';
 import '../labtriage/labtriage.css';
 
 // ── Constants ─────────────────────────────────────────────────────────────────
 
-const RECORD_TYPES = [
-  { value: 'BLOOD_TEST',        label: 'Blood Test',   icon: '🩸' },
-  { value: 'XRAY',              label: 'X-Ray',        icon: '🫁' },
-  { value: 'MRI',               label: 'MRI',          icon: '🧲' },
-  { value: 'CT_SCAN',           label: 'CT Scan',      icon: '🖥️' },
-  { value: 'ECG',               label: 'ECG',          icon: '💓' },
-  { value: 'PRESCRIPTION',      label: 'Prescription', icon: '💊' },
-  { value: 'DISCHARGE_SUMMARY', label: 'Discharge',    icon: '📋' },
-  { value: 'VACCINATION',       label: 'Vaccination',  icon: '💉' },
-  { value: 'OTHER',             label: 'Other',        icon: '📄' },
-];
 
 const STATUS_CONFIG = {
   UPLOADED:             { label: 'Uploaded',      color: '#7a6e62', bg: '#f5f0ea' },
@@ -52,9 +42,6 @@ const formatDate = (dateStr) => {
   if (!dateStr) return '—';
   return new Date(dateStr).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
 };
-
-const getTypeConfig = (recordType) =>
-  RECORD_TYPES.find(t => t.value === recordType) || RECORD_TYPES[RECORD_TYPES.length - 1];
 
 // ── Sub-components ────────────────────────────────────────────────────────────
 

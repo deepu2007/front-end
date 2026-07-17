@@ -37,6 +37,12 @@ export function useChat(patient, triageContext) {
   // turn (with fresh triageContext) so Claude can acknowledge the result.
   const { stage: uploadStage, triageError: uploadError, runAutoTriage } = useAutoTriage();
   const uploadIdRef = useRef(null);
+  // Files staged after 📎 attach, waiting on the patient to pick a document
+  // type (document_type_picker widget) before the actual upload fires.
+  // Keyed by pickerId — a File object can't safely live in React state
+  // (not serializable, and we don't want re-renders holding onto it), so a
+  // ref-backed Map is the right tool here.
+  const pendingFilesRef = useRef(new Map());
 
   // Mirror useAutoTriage's stage into whichever upload_status widget message
   // is currently active. uploadIdRef (not array index) survives re-renders
@@ -302,45 +308,68 @@ export function useChat(patient, triageContext) {
   }, [apiMessages, isLoading, patient]);
 
   /**
-   * uploadReport — attach a lab report file directly from the chat composer.
+   * stageUpload — called when the patient attaches a file via 📎. Doesn't
+   * upload anything yet — shows a document_type_picker widget (blood test /
+   * prescription / medical bill / x-ray / other) so the patient says what
+   * the document actually is before it gets tagged and saved. Closes the
+   * earlier mistagging gap (chat used to guess BLOOD_TEST vs OTHER purely
+   * from file format) by asking instead of guessing.
    *
-   * No content validation of what's actually in the file — chat has no type
-   * picker like the dedicated /patient/upload page, and there's no
-   * server-side check that a PDF's content is actually a blood test panel.
-   * If Claude's extraction finds no lab markers, /triage/cardiac just
-   * reports that honestly ("no markers provided") — the health_record still
-   * saves either way. recordType below only reflects file FORMAT, not
-   * content, and only gates whether auto-triage runs — it does not verify
-   * what the document actually is.
-   *
-   * recordType is inferred from the file itself rather than always assumed
-   * BLOOD_TEST: only a PDF can go through the auto-triage pipeline at all
-   * (pdf.js text extraction — no client-side OCR for images), so only PDFs
-   * are tagged BLOOD_TEST; JPG/PNG are tagged OTHER so a photo of, say, a
-   * prescription or an X-ray doesn't get mislabeled in health_records.
-   * options.recordType can still override this if a caller ever wants to.
-   *
-   * Defaults: drawDate = today. Chat is a low-friction entry point — there's
-   * no form here to ask the actual draw date, unlike the dedicated
-   * /patient/upload page. If the date matters for a specific report, the
-   * patient can still use that page. Flagging this default per
-   * FIGMA_TO_CODE_CHECKLIST's "ambiguous values" rule — confirm today's-date
-   * default is acceptable, or whether chat should ask the patient first.
+   * The File object itself lives in pendingFilesRef (keyed by pickerId)
+   * until confirmUploadType() retrieves it — File objects aren't safe to
+   * hold in React state (not serializable, and re-renders shouldn't be
+   * carrying binary data around).
    */
-  const uploadReport = useCallback(async (file, options = {}) => {
+  const stageUpload = useCallback((file) => {
     if (!file || !patient?.id) return;
+    const pickerId = Date.now();
+    pendingFilesRef.current.set(pickerId, file);
+    setDisplayMessages(prev => [
+      ...prev,
+      { role: 'document_type_picker', pickerId, fileName: file.name, fileSize: file.size, answered: false },
+    ]);
+  }, [patient]);
+
+  /**
+   * confirmUploadType — called when the patient taps a type chip on the
+   * document_type_picker widget. Runs the actual upload, then (only for
+   * BLOOD_TEST PDFs) the auto-triage pipeline — same rule as the dedicated
+   * /patient/upload page: only a PDF can go through client-side text
+   * extraction (pdf.js — no OCR for images), so a non-PDF tagged BLOOD_TEST
+   * still just saves without triage, same as that page's own behaviour.
+   *
+   * No content validation beyond the patient's own answer — there's no
+   * server-side check that a PDF tagged BLOOD_TEST is actually a blood
+   * panel. If Claude's extraction finds nothing lab-shaped in it,
+   * /triage/cardiac just reports that honestly; the health_record still
+   * saves either way.
+   *
+   * Defaults: drawDate = today — chat has no date field, unlike the
+   * dedicated upload page. Flagging per FIGMA_TO_CODE_CHECKLIST's
+   * "ambiguous values" rule — confirm this default is acceptable.
+   */
+  const confirmUploadType = useCallback(async (pickerId, recordType) => {
+    const file = pendingFilesRef.current.get(pickerId);
+    pendingFilesRef.current.delete(pickerId);
+    if (!file || !patient?.id) return;
+
+    // Mark the picker answered — MessageBubble hides the chips and shows
+    // the chosen type instead, so the patient can't tap twice.
+    setDisplayMessages(prev => prev.map(m =>
+      m.role === 'document_type_picker' && m.pickerId === pickerId
+        ? { ...m, answered: true, chosenType: recordType }
+        : m
+    ));
 
     const uploadId = Date.now();
     uploadIdRef.current = uploadId;
-
     setDisplayMessages(prev => [
       ...prev,
       { role: 'upload_status', uploadId, fileName: file.name, fileSize: file.size, stage: 'UPLOADING' },
     ]);
 
-    const isPdf      = file.type === 'application/pdf';
-    const recordType = options.recordType || (isPdf ? 'BLOOD_TEST' : 'OTHER');
-    const drawDate   = options.drawDate    || new Date().toISOString().slice(0, 10);
+    const isPdf    = file.type === 'application/pdf';
+    const drawDate = new Date().toISOString().slice(0, 10);
 
     let record;
     try {
@@ -353,10 +382,9 @@ export function useChat(patient, triageContext) {
       return;
     }
 
-    // Auto-triage only runs for blood-test PDFs — same rule as the dedicated
-    // upload page. Other files (images) still save successfully; just no
-    // automatic AI analysis, since there's no client-side text extraction
-    // path for anything but PDF.
+    // Auto-triage only runs for blood-test PDFs — everything else (images,
+    // or a PDF tagged as something other than BLOOD_TEST) still saves
+    // successfully; just no automatic AI analysis.
     const isPdfBloodTest = recordType === 'BLOOD_TEST' && isPdf;
     if (!isPdfBloodTest) {
       setDisplayMessages(prev => prev.map(m => m.uploadId === uploadId ? { ...m, stage: 'SKIPPED' } : m));
@@ -407,5 +435,5 @@ export function useChat(patient, triageContext) {
     setError(null);
   }, []);
 
-  return { displayMessages, isLoading, error, sendMessage, uploadReport, clearChat, TOOL_LABELS };
+  return { displayMessages, isLoading, error, sendMessage, stageUpload, confirmUploadType, clearChat, TOOL_LABELS };
 }
