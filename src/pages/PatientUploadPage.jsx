@@ -24,20 +24,9 @@ import { PatientAppShell } from '../components/PatientLayout';
 import { usePatient } from '../context/PatientContext';
 import { healthRecordAPI } from '../services/api';
 import { useAutoTriage, TRIAGE_STAGES } from '../components/healthrecords/useAutoTriage';
+import { RECORD_TYPES } from '../constants/recordTypes';
 
 const MAX_FILE_MB = 20;
-
-// ── Record type options (blood test only surfaced as primary; others available) ─
-const RECORD_TYPES = [
-  { value: 'BLOOD_TEST',        label: 'Blood Test',   icon: '🩸', primary: true },
-  { value: 'XRAY',              label: 'X-Ray',        icon: '🫁' },
-  { value: 'MRI',               label: 'MRI',          icon: '🧲' },
-  { value: 'CT_SCAN',           label: 'CT Scan',      icon: '🖥️' },
-  { value: 'ECG',               label: 'ECG',          icon: '💓' },
-  { value: 'PRESCRIPTION',      label: 'Prescription', icon: '💊' },
-  { value: 'DISCHARGE_SUMMARY', label: 'Discharge',    icon: '📋' },
-  { value: 'OTHER',             label: 'Other',        icon: '📄' },
-];
 
 function formatSize(bytes) {
   if (!bytes) return '';
