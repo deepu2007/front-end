@@ -2005,7 +2005,7 @@ function ConvergenceTab({ triage, markers }) {
 // Backward compat: if triageResult.actionPlanJson is null (pre-V6 record),
 // falls back to building the plan live from triage fields — same as the old behaviour.
 
-function ActionPlanTab({ triage, missing, patientId, recordId, navigatorId, patient, drawDate }) {
+function ActionPlanTab({ triage, missing, patientId, recordId, navigatorId, patient, drawDate, readOnly = false }) {
   const saveTimerRef = useRef(null);
 
   // Resolve action plan items — prefer stored (post-V6), fall back to live build
@@ -2032,13 +2032,14 @@ function ActionPlanTab({ triage, missing, patientId, recordId, navigatorId, pati
   }, [patientId, recordId]);
 
   const handleToggle = useCallback((itemId) => {
+    if (readOnly) return; // Patient view: action plan is view-only, no navigator-checkbox writes
     setDone(prev => {
       const currentlyChecked = prev[itemId]?.checked || false;
       const newState = toggleCheckedState(prev, itemId, !currentlyChecked, navigatorId);
       persistState(newState);
       return newState;
     });
-  }, [navigatorId, persistState]);
+  }, [navigatorId, persistState, readOnly]);
 
   const groups = [
     { p:'P1', label:'Immediate', desc:'Act within 48 hours', cls:'p1', items: actions.filter(a=>a.priority==='P1') },
@@ -2087,19 +2088,21 @@ function ActionPlanTab({ triage, missing, patientId, recordId, navigatorId, pati
         <div className="rpt-st">Action Plan <span className="a">· {actions.length} steps</span></div>
         <div style={{ display:'flex', alignItems:'center', gap:10 }}>
           <div className="rpt-ss">{checkedCount} of {actions.length} completed</div>
-          <button
-            type="button"
-            className="rpt-wa-btn"
-            onClick={handleOpenWaDraft}
-            title="Draft a WhatsApp message for this patient"
-          >
-            <span>💬</span> WhatsApp Draft
-          </button>
+          {!readOnly && (
+            <button
+              type="button"
+              className="rpt-wa-btn"
+              onClick={handleOpenWaDraft}
+              title="Draft a WhatsApp message for this patient"
+            >
+              <span>💬</span> WhatsApp Draft
+            </button>
+          )}
         </div>
       </div>
 
-      {/* WhatsApp draft modal */}
-      {showWaDraft && (
+      {/* WhatsApp draft modal — navigator-only, never rendered in readOnly (patient) mode */}
+      {!readOnly && showWaDraft && (
         <div className="rpt-wa-overlay" onClick={() => setShowWaDraft(false)}>
           <div className="rpt-wa-modal" onClick={e => e.stopPropagation()}>
             <div className="rpt-wa-modal-header">
@@ -2141,12 +2144,12 @@ function ActionPlanTab({ triage, missing, patientId, recordId, navigatorId, pati
             const isChecked = done[a.id]?.checked || false;
             const checkedAt = done[a.id]?.checkedAt;
             return (
-              <div key={a.id} className="rpt-action" style={{ opacity: isChecked ? .55 : 1, cursor:'pointer' }}
+              <div key={a.id} className="rpt-action" style={{ opacity: isChecked ? .55 : 1, cursor: readOnly ? 'default' : 'pointer' }}
                    onClick={() => handleToggle(a.id)}>
                 <div
-                  role="checkbox" aria-checked={isChecked} tabIndex={0}
-                  onKeyDown={e => e.key === ' ' && handleToggle(a.id)}
-                  style={{ width:22, height:22, borderRadius:'50%', border:`1.5px solid ${isChecked ? 'var(--rpt-gold)' : 'var(--rpt-line-strong)'}`, background: isChecked ? 'var(--rpt-gold)' : 'var(--rpt-surface)', cursor:'pointer', display:'grid', placeItems:'center', marginTop:2, flexShrink:0 }}>
+                  role={readOnly ? undefined : 'checkbox'} aria-checked={readOnly ? undefined : isChecked} tabIndex={readOnly ? -1 : 0}
+                  onKeyDown={e => !readOnly && e.key === ' ' && handleToggle(a.id)}
+                  style={{ width:22, height:22, borderRadius:'50%', border:`1.5px solid ${isChecked ? 'var(--rpt-gold)' : 'var(--rpt-line-strong)'}`, background: isChecked ? 'var(--rpt-gold)' : 'var(--rpt-surface)', cursor: readOnly ? 'default' : 'pointer', display:'grid', placeItems:'center', marginTop:2, flexShrink:0 }}>
                   {isChecked && <span style={{ color:'#fff', fontSize:12, fontWeight:700 }}>✓</span>}
                 </div>
                 <div>
@@ -2575,7 +2578,7 @@ function LifestyleTab({ triage, patientId, recordId }) {
   );
 }
 
-export default function TriageReportModal({ triageResult, healthRecord, patient, triageHistory = [], onClose }) {
+export default function TriageReportModal({ triageResult, healthRecord, patient, triageHistory = [], onClose, readOnly = false }) {
   const [tab, setTab] = useState('overview');
   // Read navigatorId here at modal level — always mounted, always inside AuthProvider context.
   // Passed down as prop to ActionPlanTab so it doesn't need its own useAuth() call.
@@ -2743,7 +2746,7 @@ export default function TriageReportModal({ triageResult, healthRecord, patient,
             {tab === 'risk'        && <RiskErrorBoundary><RiskTab triage={triageResult} markers={markers} /></RiskErrorBoundary>}
             {tab === 'trajectory'  && <TrajectoryTab  triage={triageResult} markers={markers} history={triageHistory} healthRecord={healthRecord} />}
             {tab === 'convergence' && <ConvergenceTab triage={triageResult} markers={markers} />}
-            {tab === 'actions'     && <ActionPlanTab  triage={triageResult} missing={allMissing} patientId={patient?.id} recordId={healthRecord?.id} navigatorId={navigatorId} patient={patient} drawDate={healthRecord?.drawDate} />}
+            {tab === 'actions'     && <ActionPlanTab  triage={triageResult} missing={allMissing} patientId={patient?.id} recordId={healthRecord?.id} navigatorId={navigatorId} patient={patient} drawDate={healthRecord?.drawDate} readOnly={readOnly} />}
             {tab === 'lifestyle'   && <LifestyleTab   triage={triageResult} patientId={patient?.id} recordId={healthRecord?.id} />}
           </div>
 
