@@ -941,6 +941,71 @@ export default function DoctorTriageView({
 }) {
   useEffect(() => { injectCss(); }, []);
 
+  // ── Rules of Hooks fix (17 Jul 2026) ────────────────────────────────────
+  // Both hooks below used to be declared AFTER the `if (!report) return`
+  // guard further down. React requires the same hooks, in the same order,
+  // on every render of a mounted component — but DoctorPatientDetailPage
+  // fetches triageReports asynchronously, so the FIRST render here always
+  // has report === null (early return, only useEffect ran), then a later
+  // render has report populated (useEffect + useCallback + useState all
+  // run). That mismatch in hook count between renders is a hard React
+  // error, not a data problem — and it's exactly what the "Triage report
+  // could not be displayed" ErrorBoundary fallback was catching. Moving
+  // both hooks above the early return so they always run, regardless of
+  // whether report is null yet.
+  const [expanded, setExpanded] = useState({
+    findings:    true,
+    risk:        true,
+    trajectory:  false,
+    convergence: false,
+    actions:     true,
+    lifestyle:   false,
+    markers:     false,
+    previuAge:   false,
+    notes:       false,
+  });
+
+  // handleDownload now recomputes everything it needs from the raw report/
+  // patient props at click time (rather than closing over consts that used
+  // to be declared post-early-return) — it only runs on click, so this is
+  // cheap, and it means the hook itself no longer needs report to be
+  // non-null just to be DECLARED, only to actually DO anything.
+  const handleDownload = useCallback(() => {
+    if (!report) return;
+    const win = window.open('', '_blank', 'width=1000,height=700');
+    if (!win) { return; }
+
+    const patientAdapted = adaptPatient(patient);
+    const triageResult   = adaptReport(report);
+    const claudeResult   = parseJson(report.claudeRawResponse);
+    const markers        = buildMarkers(claudeResult);
+    const missingC        = parseList(triageResult.claudeMissingMarkers);
+    const missingRf       = parseList(triageResult.rfMissingKeys);
+    const seen            = new Set();
+    const allMissing = [...missingC, ...missingRf].filter(m => {
+      const k = m.toLowerCase().trim();
+      return seen.has(k) ? false : (seen.add(k), true);
+    });
+    const healthRecord = {
+      id:       report.id,
+      drawDate: report.drawDate || report.createdAt,
+      labName:  report.triageType === 'BLOOD_TEST' ? 'Blood Test' : (report.triageType || 'Lab'),
+      fileName: `Report · ${fmtDate(report.drawDate || report.createdAt)}`,
+    };
+    const triageHistory = allReports
+      .filter(r => r.id !== report.id)
+      .map(r => ({ ...adaptReport(r), drawDate: r.drawDate || r.createdAt }));
+
+    const reportId = `PRV-${String(patientAdapted?.id || '').replace(/-/g, '').slice(0, 8).toUpperCase()}-${new Date(report.createdAt || Date.now()).toISOString().slice(0, 10).replace(/-/g, '')}`;
+    const html = buildPrintHtml(reportId, patientAdapted, triageResult, markers, allMissing, healthRecord, triageHistory);
+    win.document.open();
+    win.document.write(html);
+    win.document.close();
+    win.onload = () => setTimeout(() => { win.focus(); win.print(); }, 800);
+  }, [report, patient, allReports]);
+
+  const toggle = (key) => setExpanded(p => ({ ...p, [key]: !p[key] }));
+
   if (!report) return (
     <EmptyState
       icon="🧬"
@@ -981,31 +1046,7 @@ export default function DoctorTriageView({
     fileName: `Report · ${fmtDate(report.drawDate || report.createdAt)}`,
   };
 
-  const handleDownload = useCallback(() => {
-    const win = window.open('', '_blank', 'width=1000,height=700');
-    if (!win) { return; }
-    const reportId = `PRV-${String(patientAdapted?.id || '').replace(/-/g, '').slice(0, 8).toUpperCase()}-${new Date(report.createdAt || Date.now()).toISOString().slice(0, 10).replace(/-/g, '')}`;
-    const html = buildPrintHtml(reportId, patientAdapted, triageResult, markers, allMissing, healthRecord, triageHistory);
-    win.document.open();
-    win.document.write(html);
-    win.document.close();
-    win.onload = () => setTimeout(() => { win.focus(); win.print(); }, 800);
-  }, [patientAdapted, triageResult, markers, allMissing, healthRecord, triageHistory, report.createdAt]);
-
   const pendingCount  = doctorItems.filter(i => !i.completed).length;
-
-  const [expanded, setExpanded] = useState({
-    findings:    true,
-    risk:        true,
-    trajectory:  false,
-    convergence: false,
-    actions:     true,
-    lifestyle:   false,
-    markers:     false,
-    previuAge:   false,
-    notes:       false,
-  });
-  const toggle = (key) => setExpanded(p => ({ ...p, [key]: !p[key] }));
 
   const SectionHeader = ({ id, label, badge, badgeCls, children }) => (
     <div style={{ marginBottom: 16 }}>
