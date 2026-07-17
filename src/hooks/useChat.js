@@ -4,7 +4,9 @@
 //   - Line breaks preserved in streamed assistant text
 
 import { useState, useCallback, useRef, useEffect } from 'react';
-import { sendChatMessage } from '../services/chatService';
+import { sendChatMessage, buildTriageContext } from '../services/chatService';
+import { useAutoTriage } from '../components/healthrecords/useAutoTriage';
+import { healthRecordAPI } from '../services/api';
 
 const TOOL_LABELS = {
   book_appointment:       { emoji: '📅', label: 'Checking available slots…' },
@@ -27,7 +29,28 @@ export function useChat(patient, triageContext) {
   const [isLoading, setIsLoading]           = useState(false);
   const [error, setError]                   = useState(null);
 
-  const sendMessage = useCallback(async (text) => {
+  // ── Chat-based upload (Sprint 15) ──────────────────────────────────────────
+  // Reuses the exact same pipeline as the dedicated /patient/upload page
+  // (useAutoTriage) rather than reimplementing extraction/Claude/RF here.
+  // The file itself never goes through the Claude conversation — it's a
+  // normal multipart upload to HealthRecordService, then a follow-up chat
+  // turn (with fresh triageContext) so Claude can acknowledge the result.
+  const { stage: uploadStage, triageError: uploadError, runAutoTriage } = useAutoTriage();
+  const uploadIdRef = useRef(null);
+
+  // Mirror useAutoTriage's stage into whichever upload_status widget message
+  // is currently active. uploadIdRef (not array index) survives re-renders
+  // and concurrent widget insertions safely.
+  useEffect(() => {
+    if (!uploadIdRef.current) return;
+    setDisplayMessages(prev => prev.map(m =>
+      m.role === 'upload_status' && m.uploadId === uploadIdRef.current
+        ? { ...m, stage: uploadStage, errorText: uploadStage === 'FAILED' ? uploadError : undefined }
+        : m
+    ));
+  }, [uploadStage, uploadError]);
+
+  const sendMessage = useCallback(async (text, contextOverride) => {
     if (!text.trim() || isLoading) return;
     setError(null);
 
@@ -60,7 +83,7 @@ export function useChat(patient, triageContext) {
       const { finalMessages } = await sendChatMessage({
         messages: nextApiMessages,
         patient,
-        triageContext: triageContextRef.current,
+        triageContext: contextOverride ?? triageContextRef.current,
 
         onToolResult: ({ toolName, result }) => {
           console.log('[useChat] onToolResult', toolName, 'type=', result?.type);
@@ -278,11 +301,93 @@ export function useChat(patient, triageContext) {
     }
   }, [apiMessages, isLoading, patient]);
 
+  /**
+   * uploadReport — attach a lab report file directly from the chat composer.
+   *
+   * Defaults: recordType BLOOD_TEST, drawDate = today. Chat is a low-friction
+   * entry point — there's no form here to ask the actual draw date, unlike
+   * the dedicated /patient/upload page. If the date matters for a specific
+   * report, the patient can still use that page. Flagging this default per
+   * FIGMA_TO_CODE_CHECKLIST's "ambiguous values" rule — confirm today's-date
+   * default is acceptable, or whether chat should ask the patient first.
+   */
+  const uploadReport = useCallback(async (file, options = {}) => {
+    if (!file || !patient?.id) return;
+
+    const uploadId = Date.now();
+    uploadIdRef.current = uploadId;
+
+    setDisplayMessages(prev => [
+      ...prev,
+      { role: 'upload_status', uploadId, fileName: file.name, fileSize: file.size, stage: 'UPLOADING' },
+    ]);
+
+    const recordType = options.recordType || 'BLOOD_TEST';
+    const drawDate    = options.drawDate    || new Date().toISOString().slice(0, 10);
+
+    let record;
+    try {
+      const res = await healthRecordAPI.upload(patient.id, file, { recordType, drawDate });
+      record = res.data;
+    } catch (e) {
+      setDisplayMessages(prev => prev.map(m => m.uploadId === uploadId
+        ? { ...m, stage: 'FAILED', errorText: e.response?.data?.message || 'Upload failed — please try again.' }
+        : m));
+      return;
+    }
+
+    // Auto-triage only runs for blood-test PDFs — same rule as the dedicated
+    // upload page. Other files (images, non-blood-test types) still save
+    // successfully; just no automatic AI analysis.
+    const isPdfBloodTest = recordType === 'BLOOD_TEST' && file.type === 'application/pdf';
+    if (!isPdfBloodTest) {
+      setDisplayMessages(prev => prev.map(m => m.uploadId === uploadId ? { ...m, stage: 'SKIPPED' } : m));
+      sendMessage(`I just uploaded a document (${file.name}).`);
+      return;
+    }
+
+    const triageResult = await runAutoTriage(record, file, patient, patient.id);
+    if (!triageResult?.id) {
+      // uploadStage/uploadError effect already marked the widget FAILED —
+      // nothing further to do here.
+      return;
+    }
+
+    // Reuse the exact same widget the download_triage_report chat tool
+    // already renders (TriageReportCard via MessageBubble) — no new UI
+    // needed for the result itself, only for the upload-progress state above.
+    setDisplayMessages(prev => [
+      ...prev,
+      {
+        role:          'triage_report_card',
+        patient,
+        triageResult,
+        triageHistory: [],
+        reportId:      `PRV-${String(patient?.id || '').slice(0, 8).toUpperCase()}-` +
+          `${new Date(triageResult.createdAt || Date.now()).toISOString().slice(0, 10).replace(/-/g, '')}`,
+        drawDate:      triageResult.drawDate || drawDate,
+        riskLevel:     triageResult.consensusRiskLevel,
+        riskScore:     triageResult.consensusRiskScore,
+      },
+    ]);
+
+    // Fresh triageContext for THIS acknowledgement turn only — built from the
+    // triage result that just landed, not the stale page-load welcomeSummary
+    // (ChatPage's triageContext prop won't reflect this until its own
+    // background refetch, which we don't wait on). Reuses the single
+    // source-of-truth formatter so the wording matches every other surface.
+    const contextOverride = buildTriageContext({
+      lastResult: triageResult, openActionItems: 0, totalActionItems: 0,
+      previuAge: null, previuAgeDelta: null,
+    });
+    sendMessage('I just uploaded a new lab report.', contextOverride);
+  }, [patient, runAutoTriage, sendMessage]);
+
   const clearChat = useCallback(() => {
     setApiMessages([]);
     setDisplayMessages([]);
     setError(null);
   }, []);
 
-  return { displayMessages, isLoading, error, sendMessage, clearChat, TOOL_LABELS };
+  return { displayMessages, isLoading, error, sendMessage, uploadReport, clearChat, TOOL_LABELS };
 }

@@ -7,6 +7,7 @@ import MarkerTrendWidget from './MarkerTrendWidget';
 import TriageReportCard from './TriageReportCard';
 import LabTestPaymentCard from './LabTestPaymentCard';
 import AppointmentPaymentCard from './AppointmentPaymentCard';
+import { TRIAGE_STAGES } from '../../healthrecords/useAutoTriage';
 
 const C = {
   navy:          '#0d1e35',
@@ -28,6 +29,15 @@ const TOOL_LABELS = {
   download_triage_report: { emoji: '📄', label: 'Preparing your report…' },
 };
 
+// 17 Jul 2026: chat-based upload (Sprint 15). 'UPLOADING' precedes
+// useAutoTriage's own pipeline (the raw multipart save), so it isn't part of
+// its TRIAGE_STAGES enum — added here, everything else reuses those exact
+// labels so the wording matches the dedicated /patient/upload page exactly.
+const UPLOAD_STAGE_LABELS = {
+  UPLOADING: 'Uploading your report…',
+  ...Object.fromEntries(Object.entries(TRIAGE_STAGES).map(([k, v]) => [k, v.label])),
+};
+
 function AssistantAvatar({ size = 32 }) {
   return (
     <div style={{
@@ -44,6 +54,57 @@ function AssistantAvatar({ size = 32 }) {
 
 export default function MessageBubble({ message, timestamp, compact }) {
   const { role, text, streaming, toolStatuses = [], error } = message;
+
+  // 17 Jul 2026: chat-based upload progress (Sprint 15). Lives entirely as a
+  // display-only widget message — the actual upload/triage pipeline runs in
+  // useChat.js's uploadReport(), which keeps updating this same message's
+  // `stage` field in place (matched by uploadId, not array index).
+  if (role === 'upload_status') {
+    const isFailed  = message.stage === 'FAILED';
+    const isSkipped = message.stage === 'SKIPPED';
+    const isDone    = message.stage === 'DONE';
+    const label = isSkipped
+      ? 'Saved — only PDF blood test reports are auto-analyzed today.'
+      : (UPLOAD_STAGE_LABELS[message.stage] || 'Working on it…');
+
+    return (
+      <div style={{
+        display: 'flex', flexDirection: 'row', alignItems: 'flex-end',
+        gap: 8, marginBottom: compact ? 10 : 14,
+      }}>
+        <AssistantAvatar size={compact ? 28 : 32} />
+        <div style={{
+          maxWidth: 280, padding: '12px 16px', borderRadius: '4px 16px 16px 16px',
+          background: isFailed ? 'var(--red-bg, #fdecea)' : C.goldLight,
+          border: `1.5px solid ${isFailed ? 'var(--red, #c0392b)' : C.goldBorder}`,
+        }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}>
+            <span style={{ fontSize: 14 }}>{isFailed ? '⚠' : isDone ? '✅' : '📎'}</span>
+            <span style={{ fontSize: 12.5, fontWeight: 600, color: C.textPrimary }}>
+              {message.fileName || 'Your report'}
+            </span>
+          </div>
+          <div style={{ fontSize: 12, color: isFailed ? 'var(--red, #c0392b)' : C.textMuted }}>
+            {isFailed ? (message.errorText || 'Something went wrong — please try again.') : label}
+          </div>
+          {!isFailed && !isDone && !isSkipped && (
+            <div style={{ marginTop: 8, height: 3, borderRadius: 2, background: C.gray200, overflow: 'hidden' }}>
+              <div style={{
+                height: '100%', width: '40%', background: C.gold, borderRadius: 2,
+                animation: 'upload-progress 1.2s ease-in-out infinite',
+              }} />
+            </div>
+          )}
+        </div>
+        <style>{`
+          @keyframes upload-progress {
+            0%   { transform: translateX(-100%); }
+            100% { transform: translateX(350%); }
+          }
+        `}</style>
+      </div>
+    );
+  }
 
   // Sprint 13 (20 Jun): inline marker trend widget
   // ⚠ Constitution §III: displays raw data only — no clinical interpretation.
