@@ -54,6 +54,7 @@ import PatientOnboardingPage   from './pages/PatientOnboardingPage';
 import PatientCarePlanPage     from './pages/PatientCarePlanPage';
 import PatientTriageResultPage from './pages/PatientTriageResultPage';
 import PatientUploadPage       from './pages/PatientUploadPage';
+import PatientRecordsPage      from './pages/PatientRecordsPage';
 
 
 // PrivateRoute guards navigator/doctor pages.
@@ -177,6 +178,8 @@ function AppRoutes() {
         element={<PatientRoute><PatientTriageResultPage /></PatientRoute>} />
       <Route path="/patient/upload"
         element={<PatientRoute><PatientUploadPage /></PatientRoute>} />
+      <Route path="/patient/records"
+        element={<PatientRoute><PatientRecordsPage /></PatientRoute>} />
 
       {/* ── Fallback ── */}
       <Route path="*" element={

@@ -10,6 +10,7 @@ import { usePatient } from '../context/PatientContext';
 const PATIENT_NAV = [
   { to: '/patient/chat',              icon: '💬', label: 'Chat Assistant',   section: null     },
   { to: '/patient/timeline',          icon: '📈', label: 'My Health Story',  section: 'Health' },
+  { to: '/patient/records',           icon: '🗂️', label: 'My Documents',     section: 'Health' },
   { to: '/patient/appointments',      icon: '📅', label: 'My Appointments',  section: 'Health' },
   { to: '/patient/appointments/book', icon: '➕', label: 'Book Appointment', section: null     },
   // Lab Tests merges "My Lab Tests" and "Order Lab Test" — patients don't distinguish these
