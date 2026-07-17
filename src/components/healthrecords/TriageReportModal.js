@@ -2161,7 +2161,7 @@ function ActionPlanTab({ triage, missing, patientId, recordId, navigatorId, pati
                       ✓ Completed {new Date(checkedAt).toLocaleDateString('en-IN', { day:'numeric', month:'short', year:'numeric' })}
                     </div>
                   )}
-                  <div className="rpt-chips">{a.tags.map((t,i) => <span key={i} className="rpt-chip">{t}</span>)}</div>
+                  <div className="rpt-chips">{(a.tags || []).map((t,i) => <span key={i} className="rpt-chip">{t}</span>)}</div>
                 </div>
                 <div className="rpt-awin">Window<strong>{a.window}</strong></div>
               </div>
