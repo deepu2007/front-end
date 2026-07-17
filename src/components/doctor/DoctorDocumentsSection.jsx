@@ -1,0 +1,189 @@
+// src/components/doctor/DoctorDocumentsSection.jsx
+//
+// Read-only list of every document a patient has uploaded — closes the gap
+// found while testing Sprint 15: DoctorPatientDetailPage only ever showed
+// the AI-generated triage report (via DoctorTriageView), with no way for a
+// doctor to see the patient's raw uploaded files — prescriptions, medical
+// bills, scans, or even the original blood test PDF the AI report was
+// generated from.
+//
+// Deliberately read-only — no upload/edit/delete — unlike the navigator's
+// HealthRecordsTab.js, which has those capabilities and was deliberately
+// NOT reused elsewhere for that exact reason (see PatientUploadPage.jsx's
+// own comment: "Does NOT reuse navigator HealthRecordsTab — different UX,
+// simpler, no delete/edit").
+//
+// Reuses, doesn't reinvent:
+//   - healthRecordAPI.list() / getDownloadUrl() — same endpoints already
+//     proven working on both the navigator and patient sides this sprint.
+//     Already IDOR-guarded server-side; DOCTOR role passes
+//     isSelfOrStaff(patientId, authentication) regardless of patientId,
+//     same as every other doctor-facing patient-scoped call in this app.
+//   - RECORD_TYPES / getTypeConfig from constants/recordTypes.js — the
+//     same single source of truth PatientRecordsPage.jsx and
+//     HealthRecordsTab.js already use.
+//
+// Styled to match this file's siblings in the doctor portal (inline hex +
+// dp-btn classes, per DoctorPatientDetailPage.jsx/DoctorTriageView.jsx's
+// own established local convention) rather than the patient portal's
+// CSS-variable-only rule, since this component only ever renders inside
+// the doctor portal.
+
+import React, { useState, useEffect, useCallback } from 'react';
+import { healthRecordAPI } from '../../services/api';
+import { RECORD_TYPES, getTypeConfig } from '../../constants/recordTypes';
+import { useToast } from '../../context/ToastContext';
+
+function formatDate(dateStr) {
+  if (!dateStr) return '—';
+  return new Date(dateStr).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+}
+
+function formatSize(bytes) {
+  if (!bytes) return '';
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+function chipStyle(active) {
+  return {
+    padding: '5px 12px', borderRadius: 20,
+    border: `1px solid ${active ? '#0d1e35' : '#ddd5c8'}`,
+    background: active ? '#0d1e35' : '#fff',
+    color: active ? '#fff' : '#5a5248',
+    fontSize: 11.5, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit',
+  };
+}
+
+export default function DoctorDocumentsSection({ patientId }) {
+  const toast = useToast();
+
+  const [records, setRecords]             = useState([]);
+  const [loading, setLoading]             = useState(true);
+  const [error, setError]                 = useState(null);
+  const [filterType, setFilterType]       = useState('ALL');
+  const [downloadingId, setDownloadingId] = useState(null);
+
+  useEffect(() => {
+    if (!patientId) return;
+    let cancelled = false;
+    setLoading(true);
+    setError(null);
+
+    healthRecordAPI.list(patientId)
+      .then(res => {
+        if (cancelled) return;
+        const data = Array.isArray(res.data) ? res.data : (res.data?.content || []);
+        const sorted = [...data].sort(
+          (a, b) => new Date(b.uploadedAt || 0) - new Date(a.uploadedAt || 0)
+        );
+        setRecords(sorted);
+      })
+      .catch(() => {
+        if (!cancelled) setError('Could not load documents for this patient.');
+      })
+      .finally(() => { if (!cancelled) setLoading(false); });
+
+    return () => { cancelled = true; };
+  }, [patientId]);
+
+  const handleDownload = useCallback(async (record) => {
+    if (!patientId) return;
+    setDownloadingId(record.id);
+    try {
+      const res = await healthRecordAPI.getDownloadUrl(patientId, record.id);
+      const win = window.open(res.data.downloadUrl, '_blank', 'noopener');
+      if (!win) {
+        toast.error('Pop-up blocked — please allow pop-ups for this site and try again.');
+      }
+    } catch {
+      toast.error('Could not generate a download link. Please try again.');
+    } finally {
+      setDownloadingId(null);
+    }
+  }, [patientId, toast]);
+
+  if (loading) {
+    return <p className="dp-empty-sec">Loading documents…</p>;
+  }
+
+  if (error) {
+    return <p className="dp-empty-sec" style={{ color: '#b22020' }}>{error}</p>;
+  }
+
+  if (records.length === 0) {
+    return <p className="dp-empty-sec">No documents uploaded yet.</p>;
+  }
+
+  const filtered = filterType === 'ALL'
+    ? records
+    : records.filter(r => r.recordType === filterType);
+
+  const typesPresent = RECORD_TYPES.filter(t => records.some(r => r.recordType === t.value));
+
+  return (
+    <div>
+      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 14 }}>
+        <button
+          type="button"
+          onClick={() => setFilterType('ALL')}
+          style={chipStyle(filterType === 'ALL')}
+        >
+          All ({records.length})
+        </button>
+        {typesPresent.map(t => (
+          <button
+            key={t.value}
+            type="button"
+            onClick={() => setFilterType(t.value)}
+            style={chipStyle(filterType === t.value)}
+          >
+            {t.icon} {t.label} ({records.filter(r => r.recordType === t.value).length})
+          </button>
+        ))}
+      </div>
+
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+        {filtered.map(record => {
+          const typeConfig = getTypeConfig(record.recordType);
+          return (
+            <div
+              key={record.id}
+              style={{
+                display: 'flex', alignItems: 'center', gap: 12,
+                padding: '10px 14px', borderRadius: 10,
+                border: '1px solid #ddd5c8', background: '#fff', flexWrap: 'wrap',
+              }}
+            >
+              <div style={{ fontSize: 20, flexShrink: 0 }} aria-hidden="true">
+                {typeConfig.icon}
+              </div>
+              <div style={{ flex: 1, minWidth: 160 }}>
+                <div style={{
+                  fontSize: 13, fontWeight: 600, color: '#0d1e35',
+                  overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
+                }}>
+                  {record.fileName}
+                </div>
+                <div style={{ fontSize: 11.5, color: '#7a6e62' }}>
+                  {typeConfig.label} · {formatDate(record.drawDate || record.uploadedAt)}
+                  {record.fileSizeBytes ? ` · ${formatSize(record.fileSizeBytes)}` : ''}
+                  {record.uploadedByName ? ` · Uploaded by ${record.uploadedByName}` : ''}
+                </div>
+              </div>
+              <button
+                type="button"
+                className="dp-btn dp-btn-ghost"
+                onClick={() => handleDownload(record)}
+                disabled={downloadingId === record.id}
+                style={{ fontSize: 12, padding: '6px 12px' }}
+              >
+                {downloadingId === record.id ? '⏳ Preparing…' : '⬇ Download'}
+              </button>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
