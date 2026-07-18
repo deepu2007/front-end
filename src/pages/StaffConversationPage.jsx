@@ -49,7 +49,7 @@ export default function StaffConversationPage({ conversationType }) {
 
   return (
     <AppShell breadcrumbs={[{ label: 'Chat' }]}>
-      <div style={{ height: 'calc(100vh - 140px)', maxWidth: 700, margin: '0 auto' }}>
+      <div style={{ height: 'calc(100dvh - 140px)', maxWidth: 700, margin: '0 auto' }}>
         {loading && (
           <div style={{ padding: 24, fontSize: 13, color: '#7a6e62' }}>Opening conversation…</div>
         )}
