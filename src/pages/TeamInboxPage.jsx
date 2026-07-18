@@ -14,7 +14,7 @@
 // navigator sees doctors, a doctor sees navigators — this page only needs
 // one "+ New message" button either way.
 
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { AppShell } from '../components/Layout';
 import { chatMessagingAPI } from '../services/chatMessagingAPI';
 import { useHumanChat } from '../hooks/useHumanChat';
@@ -53,7 +53,11 @@ export default function TeamInboxPage() {
 
   useEffect(() => { loadConversations(); }, [loadConversations]);
 
+  // Same fix as PatientCareTeamPage.jsx — only auto-select once on initial
+  // load, not every time the mobile "← Back" button sets activeId to null.
+  const autoSelectedRef = useRef(false);
   useEffect(() => {
+    if (autoSelectedRef.current) return;
     if (activeId || conversations.length === 0) return;
     const mostRecent = conversations.reduce((latest, c) => {
       const cTime = new Date(c.lastMessageAt || c.createdAt).getTime();
@@ -61,6 +65,7 @@ export default function TeamInboxPage() {
       return cTime > latestTime ? c : latest;
     });
     setActiveId(mostRecent.id);
+    autoSelectedRef.current = true;
   }, [conversations, activeId]);
 
   const active = conversations.find(c => c.id === activeId) || null;
