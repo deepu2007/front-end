@@ -57,8 +57,8 @@ export default function HumanChatWindow({
 
   return (
     <div style={{
-      display: 'flex', flexDirection: 'column', height: '100%',
-      background: 'var(--bg-canvas, #f0ece4)', borderRadius: 12,
+      display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0, width: '100%',
+      boxSizing: 'border-box', background: 'var(--bg-canvas, #f0ece4)', borderRadius: 12,
       border: '1px solid var(--border, #ddd8cf)', overflow: 'hidden',
     }}>
       {/* Header */}
@@ -107,7 +107,7 @@ export default function HumanChatWindow({
       </div>
 
       {/* Message list */}
-      <div style={{ flex: 1, overflowY: 'auto', padding: '16px 18px', display: 'flex', flexDirection: 'column', gap: 10 }}>
+      <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', overflowX: 'hidden', padding: '16px 18px', display: 'flex', flexDirection: 'column', gap: 10 }}>
         {loading && (
           <div style={{ textAlign: 'center', color: 'var(--text-muted, #9c9488)', fontSize: 13, marginTop: 20 }}>
             Loading conversation…
@@ -123,13 +123,14 @@ export default function HumanChatWindow({
         {messages.map((m) => {
           const isMine = m.senderId !== counterpartId;
           return (
-            <div key={m.id} style={{ display: 'flex', justifyContent: isMine ? 'flex-end' : 'flex-start' }}>
+            <div key={m.id} style={{ display: 'flex', minWidth: 0, justifyContent: isMine ? 'flex-end' : 'flex-start' }}>
               <div style={{
-                maxWidth: '75%', padding: '9px 14px', borderRadius: isMine ? '14px 14px 4px 14px' : '14px 14px 14px 4px',
+                maxWidth: '75%', minWidth: 0, padding: '9px 14px', borderRadius: isMine ? '14px 14px 4px 14px' : '14px 14px 14px 4px',
                 background: isMine ? 'var(--brand-dark, #0d1e35)' : 'var(--bg-surface, #ffffff)',
                 color: isMine ? 'var(--text-inverse, #fff)' : 'var(--text-primary, #1a1a2e)',
                 border: isMine ? 'none' : '1px solid var(--border, #ddd8cf)',
                 fontSize: 13.5, lineHeight: 1.5, fontFamily: 'var(--font-body, "DM Sans", sans-serif)',
+                boxSizing: 'border-box',
               }}>
                 {!isMine && (
                   <div style={{ fontSize: 11, fontWeight: 700, marginBottom: 3, color: 'var(--brand-accent, #b8843a)' }}>

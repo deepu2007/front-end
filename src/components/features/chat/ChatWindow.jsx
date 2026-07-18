@@ -251,7 +251,8 @@ export default function ChatWindow({
 
   return (
     <div style={{
-      display: 'flex', flexDirection: 'column', height: '100%',
+      display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0,
+      boxSizing: 'border-box',
       background: C.white,
       fontFamily: "'DM Sans', 'Segoe UI', system-ui, sans-serif",
       borderRadius: compact ? 16 : 0, overflow: 'hidden',
@@ -306,8 +307,19 @@ export default function ChatWindow({
       </div>
 
       {/* ── Scrollable message area ── */}
+      {/* 18 Jul 2026: added minHeight: 0 — same fix applied to the newer
+          human-to-human HumanChatWindow.jsx after a mobile bug there. A flex
+          child with flex:1 + overflow:auto but no min-height:0 defaults to
+          min-height:auto, meaning it won't shrink below its own content's
+          height — so instead of scrolling internally it just grows to fit
+          every message, pushing the input bar (and the whole page) below
+          the visible viewport. This is a DIFFERENT bug from the earlier
+          "quick actions pinned outside the scroll area" fix a few lines
+          below — that one was about placement (quick actions were INSIDE
+          the scroll area); this one is a missing flex property that can
+          cause the same symptom even with correct placement. */}
       <div style={{
-        flex: 1, overflowY: 'auto',
+        flex: 1, minHeight: 0, overflowY: 'auto',
         padding: compact ? '12px 14px' : '16px 20px',
         display: 'flex', flexDirection: 'column',
         background: C.cream,

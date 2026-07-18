@@ -68,12 +68,12 @@ export default function MessageBubble({ message, timestamp, compact, onConfirmUp
 
     return (
       <div style={{
-        display: 'flex', flexDirection: 'row', alignItems: 'flex-end',
+        display: 'flex', flexDirection: 'row', alignItems: 'flex-end', minWidth: 0,
         gap: 8, marginBottom: compact ? 10 : 14,
       }}>
         <AssistantAvatar size={compact ? 28 : 32} />
         <div style={{
-          maxWidth: 300, padding: '12px 16px', borderRadius: '4px 16px 16px 16px',
+          maxWidth: 300, minWidth: 0, padding: '12px 16px', borderRadius: '4px 16px 16px 16px',
           background: C.goldLight, border: `1.5px solid ${C.goldBorder}`,
         }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
@@ -130,12 +130,12 @@ export default function MessageBubble({ message, timestamp, compact, onConfirmUp
 
     return (
       <div style={{
-        display: 'flex', flexDirection: 'row', alignItems: 'flex-end',
+        display: 'flex', flexDirection: 'row', alignItems: 'flex-end', minWidth: 0,
         gap: 8, marginBottom: compact ? 10 : 14,
       }}>
         <AssistantAvatar size={compact ? 28 : 32} />
         <div style={{
-          maxWidth: 280, padding: '12px 16px', borderRadius: '4px 16px 16px 16px',
+          maxWidth: 280, minWidth: 0, padding: '12px 16px', borderRadius: '4px 16px 16px 16px',
           background: isFailed ? 'var(--red-bg, #fdecea)' : C.goldLight,
           border: `1.5px solid ${isFailed ? 'var(--red, #c0392b)' : C.goldBorder}`,
         }}>
@@ -173,7 +173,7 @@ export default function MessageBubble({ message, timestamp, compact, onConfirmUp
   if (role === 'marker_trend') {
     return (
       <div style={{
-        display: 'flex', flexDirection: 'row', alignItems: 'flex-end',
+        display: 'flex', flexDirection: 'row', alignItems: 'flex-end', minWidth: 0,
         gap: 8, marginBottom: compact ? 10 : 14,
       }}>
         <div style={{
@@ -199,7 +199,7 @@ export default function MessageBubble({ message, timestamp, compact, onConfirmUp
   if (role === 'triage_report_card') {
     return (
       <div style={{
-        display: 'flex', flexDirection: 'row', alignItems: 'flex-end',
+        display: 'flex', flexDirection: 'row', alignItems: 'flex-end', minWidth: 0,
         gap: 8, marginBottom: compact ? 10 : 14,
       }}>
         <div style={{
@@ -230,7 +230,7 @@ export default function MessageBubble({ message, timestamp, compact, onConfirmUp
   if (role === 'lab_test_payment_card') {
     return (
       <div style={{
-        display: 'flex', flexDirection: 'row', alignItems: 'flex-end',
+        display: 'flex', flexDirection: 'row', alignItems: 'flex-end', minWidth: 0,
         gap: 8, marginBottom: compact ? 10 : 14,
       }}>
         <div style={{
@@ -255,7 +255,7 @@ export default function MessageBubble({ message, timestamp, compact, onConfirmUp
   if (role === 'appointment_payment_card') {
     return (
       <div style={{
-        display: 'flex', flexDirection: 'row', alignItems: 'flex-end',
+        display: 'flex', flexDirection: 'row', alignItems: 'flex-end', minWidth: 0,
         gap: 8, marginBottom: compact ? 10 : 14,
       }}>
         <div style={{

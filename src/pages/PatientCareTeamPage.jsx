@@ -107,7 +107,7 @@ export default function PatientCareTeamPage() {
           / TeamInboxPage, all three of which have this same two-pane shape. */}
       <style>{`
         @media (max-width: 680px) {
-          .chatinbox-wrap { gap: 0 !important; height: calc(100vh - 100px) !important; }
+          .chatinbox-wrap { gap: 0 !important; height: calc(100dvh - 100px) !important; }
           .chatinbox-wrap.has-active .chatinbox-list { display: none !important; }
           .chatinbox-wrap:not(.has-active) .chatinbox-detail { display: none !important; }
           .chatinbox-list, .chatinbox-detail { width: 100% !important; border-radius: 0 !important; }
@@ -115,7 +115,7 @@ export default function PatientCareTeamPage() {
         }
       `}</style>
       <div className={`chatinbox-wrap${activeId ? ' has-active' : ''}`} style={{
-        display: 'flex', gap: 16, height: 'calc(100vh - 140px)',
+        display: 'flex', gap: 16, height: 'calc(100dvh - 140px)',
         maxWidth: 900, margin: '0 auto',
       }}>
         {/* Thread list */}
@@ -219,7 +219,7 @@ export default function PatientCareTeamPage() {
         </div>
 
         {/* Active thread */}
-        <div className="chatinbox-detail" style={{ flex: 1, minWidth: 0 }}>
+        <div className="chatinbox-detail" style={{ flex: 1, minWidth: 0, minHeight: 0 }}>
           {active ? (
             <HumanChatWindow
               counterpartName={active.counterpartName}

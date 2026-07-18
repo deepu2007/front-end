@@ -200,7 +200,7 @@ export default function ChatPage() {
     return (
       <div style={{
         display: 'flex', alignItems: 'center', justifyContent: 'center',
-        height: '100vh', fontFamily: 'var(--font-body)', color: 'var(--text-muted)',
+        height: '100dvh', fontFamily: 'var(--font-body)', color: 'var(--text-muted)',
       }}>
         <div style={{ textAlign: 'center' }}>
           <div style={{ fontSize: 32, marginBottom: 12 }}>🔒</div>
@@ -213,7 +213,7 @@ export default function ChatPage() {
   return (
     <PatientAppShell breadcrumbs={[{ label: 'Chat Assistant' }]}>
       <div style={{
-        height: 'calc(100vh - 64px)',
+        height: 'calc(100dvh - 64px)',
         display: 'flex', flexDirection: 'column',
         margin: '-24px', overflow: 'hidden',
       }}>
