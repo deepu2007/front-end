@@ -2,18 +2,19 @@
 // Route: /patient/care-team
 //
 // Lists the patient's conversations with their doctor(s) and navigator(s),
-// and renders the open thread inline. New conversations are started from
-// the DOCTOR/NAVIGATOR side today (their "Chat" button) — a patient-
-// initiated "start a new conversation" flow would need a doctor/navigator
-// picker endpoint that doesn't exist yet; not built here, flagged as the
-// natural next increment rather than scope-crept in silently.
+// and renders the open thread inline. "+ Message" buttons let the patient
+// start a new conversation themselves — picks from getEligibleCounterparts
+// (doctors they have a qualifying appointment with; any navigator, since
+// that pair is unrestricted today).
 
 import React, { useState, useEffect, useCallback } from 'react';
 import { PatientAppShell } from '../components/PatientLayout';
 import { usePatient } from '../context/PatientContext';
+import { useToast } from '../context/ToastContext';
 import { chatMessagingAPI } from '../services/chatMessagingAPI';
 import { useHumanChat } from '../hooks/useHumanChat';
 import HumanChatWindow from '../components/chat/HumanChatWindow';
+import NewConversationPicker from '../components/chat/NewConversationPicker';
 
 function initials(name) {
   if (!name) return '?';
@@ -32,10 +33,12 @@ function formatWhen(iso) {
 
 export default function PatientCareTeamPage() {
   const { patient } = usePatient();
+  const toast = useToast();
   const [conversations, setConversations] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [activeId, setActiveId] = useState(null);
+  const [pickerType, setPickerType] = useState(null); // 'PATIENT_DOCTOR' | 'PATIENT_NAVIGATOR' | null (closed)
 
   const loadConversations = useCallback(() => {
     setLoading(true);
@@ -68,6 +71,17 @@ export default function PatientCareTeamPage() {
   const active = conversations.find(c => c.id === activeId) || null;
   const chat = useHumanChat(activeId);
 
+  async function handlePickCounterpart(counterpart) {
+    try {
+      const conversation = await chatMessagingAPI.createOrGet(pickerType, counterpart.id);
+      setPickerType(null);
+      loadConversations();
+      setActiveId(conversation.id);
+    } catch (e) {
+      toast.error(e.message || 'Could not start that conversation.');
+    }
+  }
+
   return (
     <PatientAppShell breadcrumbs={[{ label: 'Care Team' }]}>
       <div style={{
@@ -82,9 +96,37 @@ export default function PatientCareTeamPage() {
         }}>
           <div style={{
             padding: '14px 16px', borderBottom: '1px solid var(--border, #ddd8cf)',
-            fontFamily: 'var(--font-display, serif)', fontSize: 16, color: 'var(--text-primary, #1a1a2e)',
+            display: 'flex', alignItems: 'center', justifyContent: 'space-between',
           }}>
-            Care Team
+            <span style={{ fontFamily: 'var(--font-display, serif)', fontSize: 16, color: 'var(--text-primary, #1a1a2e)' }}>
+              Care Team
+            </span>
+            <div style={{ display: 'flex', gap: 6 }}>
+              <button
+                type="button"
+                onClick={() => setPickerType('PATIENT_DOCTOR')}
+                title="Message a doctor"
+                aria-label="Message a doctor"
+                style={{
+                  width: 26, height: 26, borderRadius: '50%', border: '1px solid var(--border, #ddd8cf)',
+                  background: 'var(--bg-surface, #fff)', cursor: 'pointer', fontSize: 12,
+                }}
+              >
+                🩺
+              </button>
+              <button
+                type="button"
+                onClick={() => setPickerType('PATIENT_NAVIGATOR')}
+                title="Message a navigator"
+                aria-label="Message a navigator"
+                style={{
+                  width: 26, height: 26, borderRadius: '50%', border: '1px solid var(--border, #ddd8cf)',
+                  background: 'var(--bg-surface, #fff)', cursor: 'pointer', fontSize: 12,
+                }}
+              >
+                💬
+              </button>
+            </div>
           </div>
 
           {loading && (
@@ -171,6 +213,15 @@ export default function PatientCareTeamPage() {
           )}
         </div>
       </div>
+
+      {pickerType && (
+        <NewConversationPicker
+          conversationType={pickerType}
+          title={pickerType === 'PATIENT_DOCTOR' ? 'Message a doctor' : 'Message a navigator'}
+          onSelect={handlePickCounterpart}
+          onClose={() => setPickerType(null)}
+        />
+      )}
     </PatientAppShell>
   );
 }

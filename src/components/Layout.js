@@ -16,6 +16,11 @@ const NAV = [
   { to: '/doctor/patients',      icon: '👥', label: 'My Patients',    section: 'Clinical', doctorOnly: true },
   { to: '/doctor/appointments',  icon: '📅', label: 'Appointments',   section: null,       doctorOnly: true },
   { to: '/doctor/analytics',     icon: '📊', label: 'Analytics',      section: null,       doctorOnly: true },
+
+  // ── Team Chat (Navigator↔Doctor) — one nav item, two routes ─────────────
+  { to: '/team-chat',        icon: '💬', label: 'Team Chat', section: null, hideForDoctor: true },
+  { to: '/doctor/team-chat', icon: '💬', label: 'Team Chat', section: null, doctorOnly: true },
+
   // ── Shared ───────────────────────────────────────────────────────────────
   { to: '/settings', icon: '⚙️', label: 'Settings', section: null },
 ];

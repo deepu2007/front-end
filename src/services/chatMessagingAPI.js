@@ -51,6 +51,12 @@ export const chatMessagingAPI = {
   list: () =>
     fetch(`${API_BASE}/conversations`, { headers: authHeaders() }).then(handle),
 
+  /** conversationType: which relationship the caller wants to start — see backend controller's javadoc for which role+type combos are actually wired. */
+  getEligibleCounterparts: (conversationType) =>
+    fetch(`${API_BASE}/conversations/eligible-counterparts?conversationType=${encodeURIComponent(conversationType)}`, {
+      headers: authHeaders(),
+    }).then(handle),
+
   getMessages: (conversationId, page = 0, size = 30) =>
     fetch(`${API_BASE}/conversations/${conversationId}/messages?page=${page}&size=${size}`, {
       headers: authHeaders(),
