@@ -47,6 +47,24 @@ export default function PatientCareTeamPage() {
 
   useEffect(() => { loadConversations(); }, [loadConversations]);
 
+  // Auto-select the most recently active conversation once the list loads
+  // — otherwise the right-hand panel sits on "Select a conversation to view
+  // messages" even when there's an obvious most-recent thread to show.
+  // Picks explicitly by lastMessageAt (falling back to createdAt for a
+  // thread with no messages yet) rather than trusting the list's own order
+  // to stay sorted that way. Only fires when nothing is selected yet, so it
+  // won't yank the view away from whatever the patient is actively reading
+  // on a later re-fetch.
+  useEffect(() => {
+    if (activeId || conversations.length === 0) return;
+    const mostRecent = conversations.reduce((latest, c) => {
+      const cTime = new Date(c.lastMessageAt || c.createdAt).getTime();
+      const latestTime = new Date(latest.lastMessageAt || latest.createdAt).getTime();
+      return cTime > latestTime ? c : latest;
+    });
+    setActiveId(mostRecent.id);
+  }, [conversations, activeId]);
+
   const active = conversations.find(c => c.id === activeId) || null;
   const chat = useHumanChat(activeId);
 
