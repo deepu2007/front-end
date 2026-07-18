@@ -115,6 +115,10 @@ export default function PatientDetailPage() {
             onClick={() => navigate(`/patients/${id}/pre-call-briefing`)}>
             📋 View Call Brief
           </button>
+          <button className="btn btn-ghost" style={{ color: '#fff', borderColor: 'rgba(255,255,255,0.3)' }}
+            onClick={() => navigate(`/patients/${id}/chat`)}>
+            💬 Chat
+          </button>
           <button className="btn btn-accent"
             onClick={() => navigate(`/appointments/new?patientId=${id}`)}>
             + Book Appointment
