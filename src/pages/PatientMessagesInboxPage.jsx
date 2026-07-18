@@ -7,19 +7,27 @@
 // own detail page and click "Chat" — there was nowhere to discover that a
 // patient had started one without already knowing which patient to check.
 //
-// Same list/thread-view shape as TeamInboxPage.jsx (which covers
-// Navigator↔Doctor) — this is the patient-facing counterpart. Deliberately
-// no "+ New message" picker here: staff already have that entry point via
-// the patient's own "Chat" button on their detail page, which is where a
-// staff member decides which specific patient to message. This page is
-// purely "here's what's already come in," not another way to start one.
+// 18 Jul 2026: added a "+ New message" picker so staff can initiate too, not
+// just receive — previously a navigator/doctor could only ever reply to a
+// patient-started thread, never start one from here. Two DIFFERENT picker
+// UIs depending on role, because the two patient sets are different scales:
+//   DOCTOR    → NewConversationPicker (flat list) — bounded set, only
+//               patients with a real appointment (same eligibility rule
+//               enforced everywhere else in this feature).
+//   NAVIGATOR → PatientSearchPicker (type-ahead search) — unrestricted, and
+//               potentially hundreds of patients per navigator (per the
+//               hiring-ratio docs), so a flat list doesn't scale here.
+//               Reuses the EXISTING GET /api/patients/search endpoint.
 
 import React, { useState, useEffect, useCallback } from 'react';
 import { AppShell } from '../components/Layout';
 import { useAuth } from '../context/AuthContext';
+import { useToast } from '../context/ToastContext';
 import { chatMessagingAPI } from '../services/chatMessagingAPI';
 import { useHumanChat } from '../hooks/useHumanChat';
 import HumanChatWindow from '../components/chat/HumanChatWindow';
+import NewConversationPicker from '../components/chat/NewConversationPicker';
+import PatientSearchPicker from '../components/chat/PatientSearchPicker';
 
 function initials(name) {
   if (!name) return '?';
@@ -38,6 +46,7 @@ function formatWhen(iso) {
 
 export default function PatientMessagesInboxPage() {
   const { user } = useAuth();
+  const toast = useToast();
   const isDoctor = user?.role === 'DOCTOR';
   const relevantType = isDoctor ? 'PATIENT_DOCTOR' : 'PATIENT_NAVIGATOR';
 
@@ -45,6 +54,7 @@ export default function PatientMessagesInboxPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [activeId, setActiveId] = useState(null);
+  const [pickerOpen, setPickerOpen] = useState(false);
 
   const loadConversations = useCallback(() => {
     setLoading(true);
@@ -75,6 +85,21 @@ export default function PatientMessagesInboxPage() {
 
   const unreadTotal = conversations.reduce((sum, c) => sum + (c.unreadCount || 0), 0);
 
+  // Both pickers resolve to the same shape: { id, name } for whoever was
+  // picked. NewConversationPicker (doctor) already returns that shape
+  // (EligibleCounterpart); PatientSearchPicker normalizes to match it too,
+  // so this one handler works for both.
+  async function handlePickPatient(patient) {
+    try {
+      const conversation = await chatMessagingAPI.createOrGet(relevantType, patient.id);
+      setPickerOpen(false);
+      loadConversations();
+      setActiveId(conversation.id);
+    } catch (e) {
+      toast.error(e.message || 'Could not start that conversation.');
+    }
+  }
+
   return (
     <AppShell breadcrumbs={[{ label: 'Patient Messages' }]}>
       <div style={{ display: 'flex', gap: 16, height: 'calc(100vh - 140px)', maxWidth: 900, margin: '0 auto' }}>
@@ -83,15 +108,32 @@ export default function PatientMessagesInboxPage() {
           width: 280, flexShrink: 0, overflowY: 'auto',
           border: '1px solid #ddd5c8', borderRadius: 12, background: '#fff',
         }}>
-          <div style={{ padding: '14px 16px', borderBottom: '1px solid #ddd5c8' }}>
-            <div style={{ fontFamily: "'Playfair Display', serif", fontSize: 16, color: '#0d1e35' }}>
-              Patient Messages
-            </div>
-            {unreadTotal > 0 && (
-              <div style={{ fontSize: 11, color: '#b8843a', marginTop: 2 }}>
-                {unreadTotal} unread
+          <div style={{
+            padding: '14px 16px', borderBottom: '1px solid #ddd5c8',
+            display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between',
+          }}>
+            <div>
+              <div style={{ fontFamily: "'Playfair Display', serif", fontSize: 16, color: '#0d1e35' }}>
+                Patient Messages
               </div>
-            )}
+              {unreadTotal > 0 && (
+                <div style={{ fontSize: 11, color: '#b8843a', marginTop: 2 }}>
+                  {unreadTotal} unread
+                </div>
+              )}
+            </div>
+            <button
+              type="button"
+              onClick={() => setPickerOpen(true)}
+              title="New message"
+              aria-label="New message"
+              style={{
+                width: 26, height: 26, borderRadius: '50%', border: '1px solid #ddd5c8',
+                background: '#fff', cursor: 'pointer', fontSize: 14, flexShrink: 0,
+              }}
+            >
+              +
+            </button>
           </div>
 
           {loading && <div style={{ padding: 16, fontSize: 13, color: '#7a6e62' }}>Loading…</div>}
@@ -170,6 +212,21 @@ export default function PatientMessagesInboxPage() {
           )}
         </div>
       </div>
+
+      {pickerOpen && isDoctor && (
+        <NewConversationPicker
+          conversationType="PATIENT_DOCTOR"
+          title="Message a patient"
+          onSelect={handlePickPatient}
+          onClose={() => setPickerOpen(false)}
+        />
+      )}
+      {pickerOpen && !isDoctor && (
+        <PatientSearchPicker
+          onSelect={handlePickPatient}
+          onClose={() => setPickerOpen(false)}
+        />
+      )}
     </AppShell>
   );
 }
