@@ -1,0 +1,158 @@
+// src/pages/PatientCareTeamPage.jsx
+// Route: /patient/care-team
+//
+// Lists the patient's conversations with their doctor(s) and navigator(s),
+// and renders the open thread inline. New conversations are started from
+// the DOCTOR/NAVIGATOR side today (their "Chat" button) — a patient-
+// initiated "start a new conversation" flow would need a doctor/navigator
+// picker endpoint that doesn't exist yet; not built here, flagged as the
+// natural next increment rather than scope-crept in silently.
+
+import React, { useState, useEffect, useCallback } from 'react';
+import { PatientAppShell } from '../components/PatientLayout';
+import { usePatient } from '../context/PatientContext';
+import { chatMessagingAPI } from '../services/chatMessagingAPI';
+import { useHumanChat } from '../hooks/useHumanChat';
+import HumanChatWindow from '../components/chat/HumanChatWindow';
+
+function initials(name) {
+  if (!name) return '?';
+  return name.trim().split(/\s+/).map(w => w[0]).slice(0, 2).join('').toUpperCase();
+}
+
+function formatWhen(iso) {
+  if (!iso) return '';
+  const d = new Date(iso);
+  const today = new Date();
+  if (d.toDateString() === today.toDateString()) {
+    return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  }
+  return d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
+}
+
+export default function PatientCareTeamPage() {
+  const { patient } = usePatient();
+  const [conversations, setConversations] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+  const [activeId, setActiveId] = useState(null);
+
+  const loadConversations = useCallback(() => {
+    setLoading(true);
+    chatMessagingAPI.list()
+      .then(setConversations)
+      .catch((e) => setError(e.message || 'Could not load your care team messages.'))
+      .finally(() => setLoading(false));
+  }, []);
+
+  useEffect(() => { loadConversations(); }, [loadConversations]);
+
+  const active = conversations.find(c => c.id === activeId) || null;
+  const chat = useHumanChat(activeId);
+
+  return (
+    <PatientAppShell breadcrumbs={[{ label: 'Care Team' }]}>
+      <div style={{
+        display: 'flex', gap: 16, height: 'calc(100vh - 140px)',
+        maxWidth: 900, margin: '0 auto',
+      }}>
+        {/* Thread list */}
+        <div style={{
+          width: 280, flexShrink: 0, overflowY: 'auto',
+          border: '1px solid var(--border, #ddd8cf)', borderRadius: 12,
+          background: 'var(--bg-surface, #fff)',
+        }}>
+          <div style={{
+            padding: '14px 16px', borderBottom: '1px solid var(--border, #ddd8cf)',
+            fontFamily: 'var(--font-display, serif)', fontSize: 16, color: 'var(--text-primary, #1a1a2e)',
+          }}>
+            Care Team
+          </div>
+
+          {loading && (
+            <div style={{ padding: 16, fontSize: 13, color: 'var(--text-muted, #9c9488)' }}>Loading…</div>
+          )}
+          {error && (
+            <div style={{ padding: 16, fontSize: 13, color: 'var(--red, #c0392b)' }}>{error}</div>
+          )}
+          {!loading && !error && conversations.length === 0 && (
+            <div style={{ padding: 16, fontSize: 13, color: 'var(--text-muted, #9c9488)', lineHeight: 1.6 }}>
+              No conversations yet. Your doctor or navigator can start one with you.
+            </div>
+          )}
+
+          {conversations.map((c) => (
+            <button
+              key={c.id}
+              type="button"
+              onClick={() => setActiveId(c.id)}
+              style={{
+                width: '100%', display: 'flex', alignItems: 'center', gap: 10,
+                padding: '12px 16px', border: 'none', borderBottom: '1px solid var(--border, #f0ece4)',
+                background: c.id === activeId ? 'var(--bg-subtle, #f7f4ef)' : 'transparent',
+                cursor: 'pointer', textAlign: 'left', fontFamily: 'inherit',
+              }}
+            >
+              <div style={{
+                width: 34, height: 34, borderRadius: '50%', flexShrink: 0,
+                background: 'var(--brand-accent, #b8843a)', color: '#fff',
+                display: 'flex', alignItems: 'center', justifyContent: 'center',
+                fontSize: 12, fontWeight: 700,
+              }}>
+                {initials(c.counterpartName)}
+              </div>
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div style={{
+                  fontSize: 13, fontWeight: 600, color: 'var(--text-primary, #1a1a2e)',
+                  overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
+                }}>
+                  {c.counterpartName}
+                </div>
+                <div style={{ fontSize: 11, color: 'var(--text-muted, #9c9488)' }}>
+                  {c.counterpartRole === 'DOCTOR' ? 'Doctor' : 'Navigator'}
+                </div>
+              </div>
+              <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 4 }}>
+                <span style={{ fontSize: 10, color: 'var(--text-muted, #9c9488)' }}>{formatWhen(c.lastMessageAt)}</span>
+                {c.unreadCount > 0 && (
+                  <span style={{
+                    minWidth: 16, height: 16, borderRadius: 8, background: 'var(--red, #c0392b)',
+                    color: '#fff', fontSize: 10, fontWeight: 700, display: 'flex',
+                    alignItems: 'center', justifyContent: 'center', padding: '0 4px',
+                  }}>
+                    {c.unreadCount}
+                  </span>
+                )}
+              </div>
+            </button>
+          ))}
+        </div>
+
+        {/* Active thread */}
+        <div style={{ flex: 1, minWidth: 0 }}>
+          {active ? (
+            <HumanChatWindow
+              counterpartName={active.counterpartName}
+              counterpartRole={active.counterpartRole}
+              counterpartId={active.counterpartId}
+              messages={chat.messages}
+              loading={chat.loading}
+              error={chat.error}
+              sending={chat.sending}
+              onSend={chat.sendMessage}
+            />
+          ) : (
+            <div style={{
+              height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center',
+              color: 'var(--text-muted, #9c9488)', fontSize: 13,
+              border: '1px solid var(--border, #ddd8cf)', borderRadius: 12,
+              background: 'var(--bg-surface, #fff)',
+            }}>
+              Select a conversation to view messages.
+            </div>
+          )}
+        </div>
+      </div>
+    </PatientAppShell>
+  );
+}

@@ -55,6 +55,8 @@ import PatientCarePlanPage     from './pages/PatientCarePlanPage';
 import PatientTriageResultPage from './pages/PatientTriageResultPage';
 import PatientUploadPage       from './pages/PatientUploadPage';
 import PatientRecordsPage      from './pages/PatientRecordsPage';
+import PatientCareTeamPage     from './pages/PatientCareTeamPage';
+import StaffConversationPage   from './pages/StaffConversationPage';
 
 
 // PrivateRoute guards navigator/doctor pages.
@@ -112,6 +114,7 @@ function AppRoutes() {
       <Route path="/patients"  element={<PrivateRoute><PatientListPage /></PrivateRoute>} />
       <Route path="/patients/new" element={<PrivateRoute><PatientFormPage /></PrivateRoute>} />
       <Route path="/patients/:id" element={<PrivateRoute><PatientDetailPage /></PrivateRoute>} />
+      <Route path="/patients/:patientId/chat" element={<PrivateRoute><StaffConversationPage conversationType="PATIENT_NAVIGATOR" /></PrivateRoute>} />
       <Route path="/patients/:id/pre-call-briefing" element={<PrivateRoute><PreCallBriefingPage /></PrivateRoute>} />
       <Route path="/patients/:id/edit" element={<PrivateRoute><PatientFormPage /></PrivateRoute>} />
       <Route path="/patients/:id/addresses" element={<PrivateRoute><AddressPage /></PrivateRoute>} />
@@ -132,6 +135,8 @@ function AppRoutes() {
         element={<PrivateRoute><DoctorPatientsPage /></PrivateRoute>} />
       <Route path="/doctor/patients/:patientId"
         element={<PrivateRoute><DoctorPatientDetailPage /></PrivateRoute>} />
+      <Route path="/doctor/patients/:patientId/chat"
+        element={<PrivateRoute><StaffConversationPage conversationType="PATIENT_DOCTOR" /></PrivateRoute>} />
       <Route path="/doctor/appointments"
         element={<PrivateRoute><DoctorAppointmentsPage /></PrivateRoute>} />
       <Route path="/doctor/triage-reports"
@@ -180,6 +185,8 @@ function AppRoutes() {
         element={<PatientRoute><PatientUploadPage /></PatientRoute>} />
       <Route path="/patient/records"
         element={<PatientRoute><PatientRecordsPage /></PatientRoute>} />
+      <Route path="/patient/care-team"
+        element={<PatientRoute><PatientCareTeamPage /></PatientRoute>} />
 
       {/* ── Fallback ── */}
       <Route path="*" element={

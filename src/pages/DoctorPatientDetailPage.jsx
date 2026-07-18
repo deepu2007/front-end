@@ -596,7 +596,7 @@ export default function DoctorPatientDetailPage() {
             <span className="dp-badge badge-blue">{patient.visitCount} visit{patient.visitCount !== 1 ? 's' : ''}</span>)}
         </div>
         <div className="dp-hero-actions">
-          <button className="dp-btn dp-btn-ghost">Chat</button>
+          <button className="dp-btn dp-btn-ghost" onClick={() => navigate(`/doctor/patients/${patientId}/chat`)}>Chat</button>
         </div>
       </div>
 
