@@ -101,8 +101,18 @@ export const chatMessagingAPI = {
           buffer = lines.pop(); // keep incomplete line for next chunk
 
           for (const line of lines) {
-            if (!line.startsWith('data: ')) continue;
-            const raw = line.slice(6).trim();
+            // SSE spec: a "data:" field may be followed by at most one
+            // space before the value, and that space should be stripped —
+            // but it's optional. Spring's SseEmitter (used by this
+            // endpoint) writes "data:{json}" with NO space; the AI chat
+            // endpoint this parser was originally modeled on hand-writes
+            // "data: {json}" WITH a space. Checking for 'data:' alone and
+            // stripping at most one following space handles both, rather
+            // than silently dropping every frame from one of them.
+            if (!line.startsWith('data:')) continue;
+            let raw = line.slice(5);
+            if (raw.startsWith(' ')) raw = raw.slice(1);
+            raw = raw.trim();
             if (!raw) continue;
             try {
               onMessage(JSON.parse(raw));
