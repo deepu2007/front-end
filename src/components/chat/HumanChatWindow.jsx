@@ -33,6 +33,7 @@ export default function HumanChatWindow({
   error,
   sending,
   onSend,
+  onBack,            // optional — when provided, shows a "← Back" control (mobile only, via .chatinbox-back-btn CSS defined by the parent page) that returns to the thread list instead of showing both panes at once
 }) {
   const [input, setInput] = useState('');
   const bottomRef = useRef(null);
@@ -66,6 +67,22 @@ export default function HumanChatWindow({
         padding: '14px 18px', background: 'var(--brand-dark, #0d1e35)',
         flexShrink: 0,
       }}>
+        {onBack && (
+          <button
+            type="button"
+            onClick={onBack}
+            aria-label="Back to conversation list"
+            className="chatinbox-back-btn"
+            style={{
+              display: 'none', // shown only on mobile — see the media query each parent page defines
+              border: 'none', background: 'none', color: '#fff',
+              fontSize: 20, cursor: 'pointer', padding: '0 4px 0 0', flexShrink: 0,
+              alignItems: 'center', lineHeight: 1,
+            }}
+          >
+            ←
+          </button>
+        )}
         <div style={{
           width: 36, height: 36, borderRadius: '50%',
           background: 'var(--brand-accent, #b8843a)',

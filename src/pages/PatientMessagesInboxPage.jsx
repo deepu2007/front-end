@@ -102,9 +102,18 @@ export default function PatientMessagesInboxPage() {
 
   return (
     <AppShell breadcrumbs={[{ label: 'Patient Messages' }]}>
-      <div style={{ display: 'flex', gap: 16, height: 'calc(100vh - 140px)', maxWidth: 900, margin: '0 auto' }}>
+      <style>{`
+        @media (max-width: 680px) {
+          .chatinbox-wrap { gap: 0 !important; height: calc(100vh - 100px) !important; }
+          .chatinbox-wrap.has-active .chatinbox-list { display: none !important; }
+          .chatinbox-wrap:not(.has-active) .chatinbox-detail { display: none !important; }
+          .chatinbox-list, .chatinbox-detail { width: 100% !important; border-radius: 0 !important; }
+          .chatinbox-back-btn { display: inline-flex !important; }
+        }
+      `}</style>
+      <div className={`chatinbox-wrap${activeId ? ' has-active' : ''}`} style={{ display: 'flex', gap: 16, height: 'calc(100vh - 140px)', maxWidth: 900, margin: '0 auto' }}>
         {/* Thread list */}
-        <div style={{
+        <div className="chatinbox-list" style={{
           width: 280, flexShrink: 0, overflowY: 'auto',
           border: '1px solid #ddd5c8', borderRadius: 12, background: '#fff',
         }}>
@@ -190,7 +199,7 @@ export default function PatientMessagesInboxPage() {
         </div>
 
         {/* Active thread */}
-        <div style={{ flex: 1, minWidth: 0 }}>
+        <div className="chatinbox-detail" style={{ flex: 1, minWidth: 0 }}>
           {active ? (
             <HumanChatWindow
               counterpartName={active.counterpartName}
@@ -201,6 +210,7 @@ export default function PatientMessagesInboxPage() {
               error={chat.error}
               sending={chat.sending}
               onSend={chat.sendMessage}
+              onBack={() => setActiveId(null)}
             />
           ) : (
             <div style={{
