@@ -78,7 +78,7 @@ export default function PatientSearchPicker({ onSelect, onClose }) {
       <div
         onClick={(e) => e.stopPropagation()}
         style={{
-          width: 400, maxHeight: '70vh', display: 'flex', flexDirection: 'column',
+          width: 'min(400px, 92vw)', maxHeight: '70vh', display: 'flex', flexDirection: 'column',
           background: '#fff', borderRadius: 14, overflow: 'hidden',
           boxShadow: '0 12px 40px rgba(0,0,0,0.25)',
         }}

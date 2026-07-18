@@ -84,12 +84,30 @@ export default function PatientCareTeamPage() {
 
   return (
     <PatientAppShell breadcrumbs={[{ label: 'Care Team' }]}>
-      <div style={{
+      {/* 18 Jul 2026: mobile master-detail pattern — on a phone-width
+          viewport, a fixed 280px list + a flex chat panel side by side
+          simply doesn't fit (confirmed directly: the chat panel was
+          bleeding off the right edge of the screen on an actual iPhone).
+          Below 680px, show ONE pane at a time — the list by default, the
+          full-width thread once one is selected — with a "← Back" control
+          (rendered by HumanChatWindow via its onBack prop) to return.
+          Shared verbatim across PatientCareTeamPage / PatientMessagesInboxPage
+          / TeamInboxPage, all three of which have this same two-pane shape. */}
+      <style>{`
+        @media (max-width: 680px) {
+          .chatinbox-wrap { gap: 0 !important; height: calc(100vh - 100px) !important; }
+          .chatinbox-wrap.has-active .chatinbox-list { display: none !important; }
+          .chatinbox-wrap:not(.has-active) .chatinbox-detail { display: none !important; }
+          .chatinbox-list, .chatinbox-detail { width: 100% !important; border-radius: 0 !important; }
+          .chatinbox-back-btn { display: inline-flex !important; }
+        }
+      `}</style>
+      <div className={`chatinbox-wrap${activeId ? ' has-active' : ''}`} style={{
         display: 'flex', gap: 16, height: 'calc(100vh - 140px)',
         maxWidth: 900, margin: '0 auto',
       }}>
         {/* Thread list */}
-        <div style={{
+        <div className="chatinbox-list" style={{
           width: 280, flexShrink: 0, overflowY: 'auto',
           border: '1px solid var(--border, #ddd8cf)', borderRadius: 12,
           background: 'var(--bg-surface, #fff)',
@@ -189,7 +207,7 @@ export default function PatientCareTeamPage() {
         </div>
 
         {/* Active thread */}
-        <div style={{ flex: 1, minWidth: 0 }}>
+        <div className="chatinbox-detail" style={{ flex: 1, minWidth: 0 }}>
           {active ? (
             <HumanChatWindow
               counterpartName={active.counterpartName}
@@ -200,6 +218,7 @@ export default function PatientCareTeamPage() {
               error={chat.error}
               sending={chat.sending}
               onSend={chat.sendMessage}
+              onBack={() => setActiveId(null)}
             />
           ) : (
             <div style={{

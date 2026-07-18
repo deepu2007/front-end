@@ -59,7 +59,7 @@ export default function NewConversationPicker({ conversationType, title, onSelec
       <div
         onClick={(e) => e.stopPropagation()}
         style={{
-          width: 380, maxHeight: '70vh', display: 'flex', flexDirection: 'column',
+          width: 'min(380px, 92vw)', maxHeight: '70vh', display: 'flex', flexDirection: 'column',
           background: 'var(--bg-surface, #fff)', borderRadius: 14, overflow: 'hidden',
           boxShadow: '0 12px 40px rgba(0,0,0,0.25)',
         }}
