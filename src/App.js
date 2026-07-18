@@ -58,6 +58,7 @@ import PatientRecordsPage      from './pages/PatientRecordsPage';
 import PatientCareTeamPage     from './pages/PatientCareTeamPage';
 import StaffConversationPage   from './pages/StaffConversationPage';
 import TeamInboxPage           from './pages/TeamInboxPage';
+import PatientMessagesInboxPage from './pages/PatientMessagesInboxPage';
 
 
 // PrivateRoute guards navigator/doctor pages.
@@ -117,6 +118,7 @@ function AppRoutes() {
       <Route path="/patients/:id" element={<PrivateRoute><PatientDetailPage /></PrivateRoute>} />
       <Route path="/patients/:patientId/chat" element={<PrivateRoute><StaffConversationPage conversationType="PATIENT_NAVIGATOR" /></PrivateRoute>} />
       <Route path="/team-chat" element={<PrivateRoute><TeamInboxPage /></PrivateRoute>} />
+      <Route path="/patient-messages" element={<PrivateRoute><PatientMessagesInboxPage /></PrivateRoute>} />
       <Route path="/patients/:id/pre-call-briefing" element={<PrivateRoute><PreCallBriefingPage /></PrivateRoute>} />
       <Route path="/patients/:id/edit" element={<PrivateRoute><PatientFormPage /></PrivateRoute>} />
       <Route path="/patients/:id/addresses" element={<PrivateRoute><AddressPage /></PrivateRoute>} />
@@ -141,6 +143,8 @@ function AppRoutes() {
         element={<PrivateRoute><StaffConversationPage conversationType="PATIENT_DOCTOR" /></PrivateRoute>} />
       <Route path="/doctor/team-chat"
         element={<PrivateRoute><TeamInboxPage /></PrivateRoute>} />
+      <Route path="/doctor/patient-messages"
+        element={<PrivateRoute><PatientMessagesInboxPage /></PrivateRoute>} />
       <Route path="/doctor/appointments"
         element={<PrivateRoute><DoctorAppointmentsPage /></PrivateRoute>} />
       <Route path="/doctor/triage-reports"

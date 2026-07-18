@@ -21,6 +21,13 @@ const NAV = [
   { to: '/team-chat',        icon: '💬', label: 'Team Chat', section: null, hideForDoctor: true },
   { to: '/doctor/team-chat', icon: '💬', label: 'Team Chat', section: null, doctorOnly: true },
 
+  // ── Patient Messages (Patient↔Navigator / Patient↔Doctor inbox) ─────────
+  // 18 Jul 2026: added after a real gap — a patient-initiated conversation
+  // was only discoverable by already being on that exact patient's own
+  // page. This is the "did a patient message me" surface.
+  { to: '/patient-messages',        icon: '📨', label: 'Patient Messages', section: null, hideForDoctor: true },
+  { to: '/doctor/patient-messages', icon: '📨', label: 'Patient Messages', section: null, doctorOnly: true },
+
   // ── Shared ───────────────────────────────────────────────────────────────
   { to: '/settings', icon: '⚙️', label: 'Settings', section: null },
 ];
