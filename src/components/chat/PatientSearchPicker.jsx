@@ -41,7 +41,14 @@ export default function PatientSearchPicker({ onSelect, onClose }) {
       setLoading(true);
       setError(null);
       patientAPI.list({ search: query.trim(), size: 15 })
-        .then((res) => setResults(res.data?.content || res.data || []))
+        .then((res) => {
+          const patients = res.data?.patients;
+          // Defensive: this exact shape mismatch (a non-array reaching
+          // results.map() below, with no ErrorBoundary on this page) already
+          // crashed the whole app once — guard against it recurring for any
+          // future response-shape change, not just this one.
+          setResults(Array.isArray(patients) ? patients : []);
+        })
         .catch((e) => setError(e.message || 'Search failed.'))
         .finally(() => setLoading(false));
     }, 300); // debounced — avoids firing a request on every keystroke
