@@ -7,7 +7,7 @@
 // (doctors they have a qualifying appointment with; any navigator, since
 // that pair is unrestricted today).
 
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { PatientAppShell } from '../components/PatientLayout';
 import { usePatient } from '../context/PatientContext';
 import { useToast } from '../context/ToastContext';
@@ -58,7 +58,18 @@ export default function PatientCareTeamPage() {
   // to stay sorted that way. Only fires when nothing is selected yet, so it
   // won't yank the view away from whatever the patient is actively reading
   // on a later re-fetch.
+  // 18 Jul 2026 fix: this used to re-run and re-select the same conversation
+  // every time activeId became null — including when the mobile "← Back"
+  // button explicitly set it to null to return to the list. Invisible on
+  // desktop (which never sets activeId to null in normal use — clicking a
+  // different thread goes straight from one id to another), but on mobile
+  // it meant Back appeared to do nothing: it snapped straight back to the
+  // same conversation before the list was ever visible. autoSelectedRef
+  // makes this fire only once, on initial load — never again afterward,
+  // regardless of how many times the patient explicitly backs out.
+  const autoSelectedRef = useRef(false);
   useEffect(() => {
+    if (autoSelectedRef.current) return;
     if (activeId || conversations.length === 0) return;
     const mostRecent = conversations.reduce((latest, c) => {
       const cTime = new Date(c.lastMessageAt || c.createdAt).getTime();
@@ -66,6 +77,7 @@ export default function PatientCareTeamPage() {
       return cTime > latestTime ? c : latest;
     });
     setActiveId(mostRecent.id);
+    autoSelectedRef.current = true;
   }, [conversations, activeId]);
 
   const active = conversations.find(c => c.id === activeId) || null;

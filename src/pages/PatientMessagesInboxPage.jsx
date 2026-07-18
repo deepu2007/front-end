@@ -19,7 +19,7 @@
 //               hiring-ratio docs), so a flat list doesn't scale here.
 //               Reuses the EXISTING GET /api/patients/search endpoint.
 
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { AppShell } from '../components/Layout';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
@@ -70,7 +70,16 @@ export default function PatientMessagesInboxPage() {
   // PatientCareTeamPage.jsx / TeamInboxPage.jsx — otherwise the right panel
   // sits empty even when there's an obvious most-recent conversation, and
   // this is exactly the page meant to surface "did a patient message me."
+  //
+  // 18 Jul 2026 fix: only fire once, on initial load (autoSelectedRef) —
+  // this used to re-fire and re-select the same conversation every time
+  // activeId became null, including when the mobile "← Back" button
+  // explicitly cleared it to return to the list. Invisible on desktop
+  // (never sets activeId to null in normal use), but on mobile it meant
+  // Back appeared to do nothing.
+  const autoSelectedRef = useRef(false);
   useEffect(() => {
+    if (autoSelectedRef.current) return;
     if (activeId || conversations.length === 0) return;
     const mostRecent = conversations.reduce((latest, c) => {
       const cTime = new Date(c.lastMessageAt || c.createdAt).getTime();
@@ -78,6 +87,7 @@ export default function PatientMessagesInboxPage() {
       return cTime > latestTime ? c : latest;
     });
     setActiveId(mostRecent.id);
+    autoSelectedRef.current = true;
   }, [conversations, activeId]);
 
   const active = conversations.find(c => c.id === activeId) || null;
