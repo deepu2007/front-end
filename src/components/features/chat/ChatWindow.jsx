@@ -402,6 +402,7 @@ export default function ChatWindow({
           padding: compact ? '0 14px' : '0 20px',
           background: C.cream, flexShrink: 0,
           borderTop: `1px solid ${C.gray200}`,
+          overflowX: 'hidden',
         }}>
           <div className="cw-col" style={{ width: '100%', margin: '0 auto' }}>
             <QuickActions onSelect={onSend} disabled={inputDisabled} />
@@ -542,7 +543,16 @@ export default function ChatWindow({
           .cw-quick-actions { gap: 6px !important; }
           .cw-quick-actions button { font-size: 11px !important; padding: 8px 4px !important; }
         }
-        @media (max-width: 360px) {
+        /* 18 Jul 2026 fix: this was max-width: 360px, which doesn't cover
+           ANY standard phone width (iPhones/most Android phones are
+           375-430px CSS width) — so this fallback, the only one that
+           actually prevents 3 buttons overflowing the viewport, was never
+           firing on a real device. Every phone just got the smaller-font
+           ROW layout above, which still doesn't fit "Book appointment" /
+           "Order lab test" / "View care plan" side by side, overflowing
+           the viewport width and dragging the composer/send button along
+           with it via page-wide horizontal scroll. */
+        @media (max-width: 480px) {
           .cw-quick-actions { flex-direction: column !important; gap: 6px !important; }
           .cw-quick-actions button { font-size: 13px !important; padding: 10px 12px !important; text-align: left !important; }
         }
