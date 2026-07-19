@@ -317,9 +317,22 @@ export default function ChatWindow({
           "quick actions pinned outside the scroll area" fix a few lines
           below — that one was about placement (quick actions were INSIDE
           the scroll area); this one is a missing flex property that can
-          cause the same symptom even with correct placement. */}
+          cause the same symptom even with correct placement.
+
+          Also added overflow-anchor: none — found via a precise repro
+          (welcome bubble renders correctly, but breaks specifically after
+          sending the first message and scrolling up). The QuickActions
+          block a few lines below only renders while isEmpty===true; the
+          instant a message is sent it unmounts entirely, resizing this
+          scroll area's available height while the user may still be
+          scrolled up. Browsers' automatic scroll-anchoring — meant to keep
+          the same content in view when layout shifts nearby — can produce
+          exactly this kind of broken/overlapping-looking render in that
+          situation. overflow-anchor:none disables that behavior for this
+          container so a resize doesn't fight with the current scroll
+          position. */}
       <div style={{
-        flex: 1, minHeight: 0, overflowY: 'auto',
+        flex: 1, minHeight: 0, overflowY: 'auto', overflowAnchor: 'none',
         padding: compact ? '12px 14px' : '16px 20px',
         display: 'flex', flexDirection: 'column',
         background: C.cream,
