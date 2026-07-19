@@ -4,6 +4,15 @@
 // updates, exposes sendMessage(). Separate from useChat.js (the AI
 // HealthBot hook) — no Claude, no tool calls, no widget messages, just
 // two humans and a thread.
+//
+// 18 Jul 2026: added Page Visibility handling — the SSE connection is
+// closed while the tab is hidden/backgrounded and reopened when it becomes
+// visible again. This is NOT about server load (an idle SSE connection is
+// effectively free with virtual threads and doesn't hold a DB connection
+// once open-in-view is off) — it's about the user's OWN device: holding a
+// persistent connection open while a phone's screen is off or the tab is
+// backgrounded has a small but real battery/radio cost on their end, for
+// zero benefit since they're not looking at it anyway.
 
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { chatMessagingAPI } from '../services/chatMessagingAPI';
@@ -26,33 +35,43 @@ export function useHumanChat(conversationId) {
   const unsubscribeRef            = useRef(null);
   const reconnectTimeoutRef       = useRef(null);
   const reconnectAttemptsRef      = useRef(0);
+  const hiddenRef                 = useRef(false); // true while the tab is backgrounded — suppresses reconnect attempts until visible again
 
   // Load history + subscribe to live updates whenever conversationId changes.
   useEffect(() => {
     if (!conversationId) return;
     let cancelled = false;
     reconnectAttemptsRef.current = 0;
+    hiddenRef.current = document.visibilityState === 'hidden';
+
+    function loadHistory() {
+      return chatMessagingAPI.getMessages(conversationId)
+        .then((page) => {
+          if (cancelled) return;
+          // Page content is newest-first (findByConversationIdOrderByCreatedAtDesc)
+          // — reverse for oldest-first chat display.
+          const history = [...(page?.content || [])].reverse();
+          setMessages(history);
+        })
+        .catch((e) => { if (!cancelled) setError(e.message || 'Could not load messages.'); });
+    }
 
     setLoading(true);
     setError(null);
-
-    chatMessagingAPI.getMessages(conversationId)
-      .then((page) => {
-        if (cancelled) return;
-        // Page content is newest-first (findByConversationIdOrderByCreatedAtDesc)
-        // — reverse for oldest-first chat display.
-        const history = [...(page?.content || [])].reverse();
-        setMessages(history);
-      })
-      .catch((e) => { if (!cancelled) setError(e.message || 'Could not load messages.'); })
-      .finally(() => { if (!cancelled) setLoading(false); });
+    loadHistory().finally(() => { if (!cancelled) setLoading(false); });
 
     chatMessagingAPI.markRead(conversationId).catch(() => {
       // Non-critical — failing to mark read shouldn't block viewing the thread.
     });
 
-    function connect() {
+    function disconnect() {
+      clearTimeout(reconnectTimeoutRef.current);
       unsubscribeRef.current?.();
+      unsubscribeRef.current = null;
+    }
+
+    function connect() {
+      disconnect();
       unsubscribeRef.current = chatMessagingAPI.subscribeToConversation(
         conversationId,
         (incoming) => {
@@ -69,7 +88,7 @@ export function useHumanChat(conversationId) {
           });
         },
         () => {
-          if (cancelled) return;
+          if (cancelled || hiddenRef.current) return; // tab is backgrounded — don't retry until it's visible again
           reconnectAttemptsRef.current += 1;
 
           if (reconnectAttemptsRef.current >= ATTEMPTS_BEFORE_SHOWING_ERROR) {
@@ -89,13 +108,32 @@ export function useHumanChat(conversationId) {
         }
       );
     }
-    connect();
+
+    function handleVisibilityChange() {
+      if (document.visibilityState === 'hidden') {
+        hiddenRef.current = true;
+        disconnect();
+      } else {
+        hiddenRef.current = false;
+        reconnectAttemptsRef.current = 0;
+        setError(null);
+        // Catch up on anything sent while backgrounded — the SSE
+        // connection was closed, so any messages from the other party
+        // during that window never arrived via push.
+        loadHistory();
+        chatMessagingAPI.markRead(conversationId).catch(() => {});
+        connect();
+      }
+    }
+
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+
+    if (!hiddenRef.current) connect();
 
     return () => {
       cancelled = true;
-      unsubscribeRef.current?.();
-      unsubscribeRef.current = null;
-      clearTimeout(reconnectTimeoutRef.current);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      disconnect();
     };
   }, [conversationId]);
 
