@@ -303,6 +303,17 @@ export default function WelcomeBubble({ patient, summaryData, onNavigate }) {
         .wb-banner { padding: 20px 20px 18px; }
         @media (max-width: 480px) {
           .wb-stats-row { flex-direction: column !important; }
+          /* 18 Jul 2026 fix: .wb-stat's flex: '1 1 0' (see StatWidget below)
+             was written for ROW mode — dividing available WIDTH equally
+             among 2-3 side-by-side cards. Once flex-direction switches to
+             column here, that SAME property divides available HEIGHT
+             equally instead, and flex-basis:0 tells each card to ignore its
+             own content height entirely — squeezing it to whatever sliver
+             of height the equal split gives it. That's exactly why value
+             text like "6 open" was overflowing outside its own card into
+             the next one. flex:none lets each card size to its natural
+             content height in column mode, like it should. */
+          .wb-stat { flex: none !important; }
           .wb-banner { padding: 14px 14px 12px !important; }
           .wb-banner-heading { font-size: 18px !important; }
           .wb-banner-body { font-size: 12.5px !important; }
