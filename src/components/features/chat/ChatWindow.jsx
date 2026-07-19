@@ -551,10 +551,20 @@ export default function ChatWindow({
            ROW layout above, which still doesn't fit "Book appointment" /
            "Order lab test" / "View care plan" side by side, overflowing
            the viewport width and dragging the composer/send button along
-           with it via page-wide horizontal scroll. */
+           with it via page-wide horizontal scroll.
+
+           Also added button { flex: none } — the EXACT same bug just found
+           and fixed in WelcomeBubble.jsx's StatWidget: each button's
+           flex: '1 1 0' (set in QuickActions below) was written for ROW
+           mode, dividing available WIDTH equally. Once flex-direction
+           switches to column here, that same property divides available
+           HEIGHT equally instead, with flex-basis:0 telling each button to
+           ignore its own natural content height — stretching all 3 buttons
+           to huge, oversized heights instead of sizing to their text.
+           flex:none lets each one size to its own content in column mode. */
         @media (max-width: 480px) {
           .cw-quick-actions { flex-direction: column !important; gap: 6px !important; }
-          .cw-quick-actions button { font-size: 13px !important; padding: 10px 12px !important; text-align: left !important; }
+          .cw-quick-actions button { flex: none !important; font-size: 13px !important; padding: 10px 12px !important; text-align: left !important; }
         }
       `}</style>
     </div>
