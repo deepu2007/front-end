@@ -8,17 +8,30 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { chatMessagingAPI } from '../services/chatMessagingAPI';
 
+const RECONNECT_BASE_DELAY_MS = 2000;
+const RECONNECT_MAX_DELAY_MS  = 15000;
+// After this many failed reconnect attempts in a row, tell the user live
+// updates are paused — before that, retry silently. A single dropped SSE
+// connection is normal (network blip, an idle proxy timeout) and sending/
+// receiving still works via the plain REST calls underneath; there's no
+// reason to alarm the user with "Failed to fetch" over something this
+// routine and quick to recover from on its own.
+const ATTEMPTS_BEFORE_SHOWING_ERROR = 3;
+
 export function useHumanChat(conversationId) {
   const [messages, setMessages]   = useState([]);
   const [loading, setLoading]     = useState(true);
   const [error, setError]         = useState(null);
   const [sending, setSending]     = useState(false);
   const unsubscribeRef            = useRef(null);
+  const reconnectTimeoutRef       = useRef(null);
+  const reconnectAttemptsRef      = useRef(0);
 
   // Load history + subscribe to live updates whenever conversationId changes.
   useEffect(() => {
     if (!conversationId) return;
     let cancelled = false;
+    reconnectAttemptsRef.current = 0;
 
     setLoading(true);
     setError(null);
@@ -38,25 +51,51 @@ export function useHumanChat(conversationId) {
       // Non-critical — failing to mark read shouldn't block viewing the thread.
     });
 
-    unsubscribeRef.current?.();
-    unsubscribeRef.current = chatMessagingAPI.subscribeToConversation(
-      conversationId,
-      (incoming) => {
-        if (cancelled) return;
-        setMessages(prev => {
-          // Guard against a duplicate delivery (e.g. the sender's own optimistic
-          // echo arriving again via SSE) — dedupe by id.
-          if (prev.some(m => m.id === incoming.id)) return prev;
-          return [...prev, incoming];
-        });
-      },
-      (e) => { if (!cancelled) setError(e.message || 'Connection lost — messages may be delayed.'); }
-    );
+    function connect() {
+      unsubscribeRef.current?.();
+      unsubscribeRef.current = chatMessagingAPI.subscribeToConversation(
+        conversationId,
+        (incoming) => {
+          if (cancelled) return;
+          // A message just arrived, so the connection is clearly healthy —
+          // reset the backoff and clear any "live updates paused" notice.
+          reconnectAttemptsRef.current = 0;
+          setError(null);
+          setMessages(prev => {
+            // Guard against a duplicate delivery (e.g. the sender's own optimistic
+            // echo arriving again via SSE) — dedupe by id.
+            if (prev.some(m => m.id === incoming.id)) return prev;
+            return [...prev, incoming];
+          });
+        },
+        () => {
+          if (cancelled) return;
+          reconnectAttemptsRef.current += 1;
+
+          if (reconnectAttemptsRef.current >= ATTEMPTS_BEFORE_SHOWING_ERROR) {
+            // Softer than "Failed to fetch" — sending/receiving still work
+            // via refresh, only the live push is down, so don't make it
+            // sound like the chat itself is broken.
+            setError('Live updates paused — refresh to see new messages.');
+          }
+
+          const delay = Math.min(
+            RECONNECT_BASE_DELAY_MS * reconnectAttemptsRef.current,
+            RECONNECT_MAX_DELAY_MS
+          );
+          reconnectTimeoutRef.current = setTimeout(() => {
+            if (!cancelled) connect();
+          }, delay);
+        }
+      );
+    }
+    connect();
 
     return () => {
       cancelled = true;
       unsubscribeRef.current?.();
       unsubscribeRef.current = null;
+      clearTimeout(reconnectTimeoutRef.current);
     };
   }, [conversationId]);
 
