@@ -349,15 +349,6 @@ export default function ChatWindow({
             </div>
           )}
 
-          {/* Empty state hint */}
-          {isEmpty && !compact && (
-            <div style={{ textAlign: 'center', maxWidth: 280, margin: '0 auto 8px' }}>
-              <div style={{ fontSize: 13, color: C.textMuted, lineHeight: 1.6 }}>
-                Book appointments, order lab tests, or ask anything about your health.
-              </div>
-            </div>
-          )}
-
           {/* Compact empty state */}
           {isEmpty && compact && (
             <div style={{ margin: 'auto', textAlign: 'center', maxWidth: 260 }}>
