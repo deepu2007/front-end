@@ -18,6 +18,7 @@ import {
 } from '../healthrecords/TriageReportModal';
 import EmptyState from '../EmptyState';
 import ErrorBoundary from '../ErrorBoundary';
+import DoctorDocumentsSection from './DoctorDocumentsSection';
 
 // ── Adapter: TriageReportDto → TriageReportModal prop shapes ──────────────────
 
@@ -953,17 +954,27 @@ export default function DoctorTriageView({
   // could not be displayed" ErrorBoundary fallback was catching. Moving
   // both hooks above the early return so they always run, regardless of
   // whether report is null yet.
-  const [expanded, setExpanded] = useState({
-    findings:    true,
-    risk:        true,
-    trajectory:  false,
-    convergence: false,
-    actions:     true,
-    lifestyle:   false,
-    markers:     false,
-    previuAge:   false,
-    notes:       false,
-  });
+  // 20 Jul 2026: converted from accordions to tabs, matching the navigator's
+  // TriageReportModal.js exactly — same TABS shape, same reused tab
+  // components, same .rpt-tabs/.rpt-tab-panel CSS (shared via injectCss()).
+  // Two tabs added beyond the navigator's 7: Documents (previously bolted
+  // on below the whole report — flagged directly by Deepu as "looks a
+  // little clumsy") and Notes (was its own accordion). Previu Age folded
+  // into Overview rather than given its own tab — it's a single number +
+  // trend, not enough content to justify a whole tab of its own.
+  const [tab, setTab] = useState('overview');
+
+  const TABS = [
+    { id: 'overview',    n: '01', label: 'Overview' },
+    { id: 'markers',     n: '02', label: 'All Markers' },
+    { id: 'risk',        n: '03', label: 'Disease Risk' },
+    { id: 'trajectory',  n: '04', label: 'Trajectory' },
+    { id: 'convergence', n: '05', label: 'Convergence' },
+    { id: 'actions',     n: '06', label: 'Action Plan' },
+    { id: 'lifestyle',   n: '07', label: 'Lifestyle' },
+    { id: 'documents',   n: '08', label: 'Documents' },
+    { id: 'notes',       n: '09', label: 'Notes' },
+  ];
 
   // handleDownload now recomputes everything it needs from the raw report/
   // patient props at click time (rather than closing over consts that used
@@ -1003,8 +1014,6 @@ export default function DoctorTriageView({
     win.document.close();
     win.onload = () => setTimeout(() => { win.focus(); win.print(); }, 800);
   }, [report, patient, allReports]);
-
-  const toggle = (key) => setExpanded(p => ({ ...p, [key]: !p[key] }));
 
   if (!report) return (
     <EmptyState
@@ -1047,42 +1056,6 @@ export default function DoctorTriageView({
   };
 
   const pendingCount  = doctorItems.filter(i => !i.completed).length;
-
-  const SectionHeader = ({ id, label, badge, badgeCls, children }) => (
-    <div style={{ marginBottom: 16 }}>
-      <button
-        type="button"
-        onClick={() => toggle(id)}
-        style={{
-          width: '100%', display: 'flex', alignItems: 'center',
-          justifyContent: 'space-between', background: 'none', border: 'none',
-          padding: '8px 0', cursor: 'pointer',
-          borderBottom: `1px solid ${expanded[id] ? 'var(--rpt-line)' : 'var(--rpt-line-soft)'}`,
-          marginBottom: expanded[id] ? 12 : 0,
-        }}
-        aria-expanded={expanded[id]}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          <span style={{
-            fontSize: 10, fontWeight: 700, textTransform: 'uppercase',
-            letterSpacing: '.14em', color: 'var(--rpt-ink-3)',
-            fontFamily: 'var(--rpt-fs)',
-          }}>
-            {label}
-          </span>
-          {badge && (
-            <span className={`rpt-badge ${badgeCls || 'info'}`}>{badge}</span>
-          )}
-        </div>
-        <span style={{
-          fontSize: 13, color: 'var(--rpt-ink-4)',
-          transform: expanded[id] ? 'rotate(180deg)' : 'none',
-          transition: 'transform .2s', display: 'inline-block',
-        }}>▾</span>
-      </button>
-      {expanded[id] && children}
-    </div>
-  );
 
   return (
     <div style={{ background:'var(--rpt-bg)', borderRadius:12, padding:'20px 24px' }}>
@@ -1162,297 +1135,86 @@ export default function DoctorTriageView({
         </div>
       )}
 
-      {/* ── 2-col grid: Key findings + Disease risk ── */}
-      <div style={{
-        display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16, marginBottom: 16,
-      }}>
-        {/* Key findings */}
-        <div>
-          <div style={{
-            fontSize: 10, fontWeight: 700, textTransform: 'uppercase',
-            letterSpacing: '.14em', color: 'var(--rpt-ink-3)', marginBottom: 8,
-            fontFamily: 'var(--rpt-fs)',
-          }}>
-            Key findings
-          </div>
-          <div className="rpt-panel" style={{ padding: '12px 14px' }}>
-            {markers.filter(m => m.status !== 'good').slice(0, 5).map((m, i) => (
-              <div key={i} className="rpt-mrow" style={{ gridTemplateColumns: '1fr auto auto', gap: 8 }}>
-                <span style={{
-                  fontSize: 12, fontWeight: 500, color: 'var(--rpt-ink)',
-                  fontFamily: 'var(--rpt-fs)', overflow: 'hidden',
-                  textOverflow: 'ellipsis', whiteSpace: 'nowrap',
-                }}>
-                  {m.name}
-                </span>
-                <span className={`rpt-badge ${m.status === 'bad' ? 'bad' : 'warn'}`}
-                  style={{ fontSize: 9 }}>
-                  {m.status === 'bad' ? 'Elevated' : 'Borderline'}
-                </span>
-                <span style={{
-                  fontFamily: 'var(--rpt-ff)', fontSize: 14, fontWeight: 500,
-                  color: m.status === 'bad' ? 'var(--rpt-bad)' : 'var(--rpt-warn)',
-                  minWidth: 36, textAlign: 'right',
-                }}>
-                  {m.value} <span style={{ fontSize: 10, color: 'var(--rpt-ink-4)', fontFamily: 'var(--rpt-fs)' }}>{m.unit}</span>
-                </span>
-              </div>
-            ))}
-            {markers.filter(m => m.status !== 'good').length === 0 && (
-              <div style={{ padding: '12px 0', textAlign: 'center', fontSize: 12,
-                color: 'var(--rpt-good)', fontFamily: 'var(--rpt-ff)', fontStyle: 'italic' }}>
-                All markers within normal range
-              </div>
-            )}
-          </div>
-          <button type="button" onClick={() => toggle('markers')} style={{
-            background: 'none', border: 'none', padding: '6px 0', fontSize: 11,
-            color: 'var(--rpt-gold-deep)', cursor: 'pointer', fontFamily: 'var(--rpt-fs)',
-            fontWeight: 600,
-          }}>
-            {expanded.markers ? '▴ Hide' : '▾ See all'} {markers.length} markers
+      {/* ── Tab bar ── */}
+      <div className="rpt-tabs">
+        {TABS.map(t => (
+          <button
+            type="button"
+            key={t.id}
+            className={`rpt-tab ${tab === t.id ? 'active' : ''}`}
+            onClick={() => setTab(t.id)}
+          >
+            <span className="rpt-tab-n">{t.n}</span>
+            <span>{t.label}</span>
           </button>
-          {expanded.markers && (
-            <div style={{ marginTop: 4 }}>
-              <MarkersTab markers={markers} rfMarkers={rfMarkers} triage={triageResult} />
-            </div>
-          )}
-        </div>
+        ))}
+      </div>
 
-        {/* Disease risk */}
-        <div>
-          <div style={{
-            fontSize: 10, fontWeight: 700, textTransform: 'uppercase',
-            letterSpacing: '.14em', color: 'var(--rpt-ink-3)', marginBottom: 8,
-            fontFamily: 'var(--rpt-fs)',
-          }}>
-            Disease risk
+      {/* ── Tab panels ── */}
+      <div className="rpt-tab-panel">
+        {tab === 'overview' && (
+          <div>
+            <OverviewTab triage={triageResult} markers={markers} missing={allMissing} />
+            <div style={{ marginTop: 20 }}>
+              <div style={{
+                fontSize: 10, fontWeight: 700, textTransform: 'uppercase',
+                letterSpacing: '.14em', color: 'var(--rpt-ink-3)', marginBottom: 8,
+                fontFamily: 'var(--rpt-fs)',
+              }}>
+                Previu Age
+              </div>
+              <PreviuAgeWidget patientId={patientAdapted?.id} apiBase={API_BASE} />
+            </div>
           </div>
-          {/* ErrorBoundary: a malformed claudeRawResponse must not crash the
-              whole report view. Constitution §III: disease risk is a mandatory
-              triage output dimension — show a graceful fallback if parsing fails. */}
+        )}
+
+        {tab === 'markers' && (
+          <MarkersTab markers={markers} rfMarkers={rfMarkers} triage={triageResult} />
+        )}
+
+        {tab === 'risk' && (
           <ErrorBoundary label="Disease risk panel">
-          {(() => {
-            const cr = parseJson(report.claudeRawResponse);
-            const risks = cr?.diseaseRisks || cr?.disease_risks || [];
-            if (risks.length === 0) return (
-              <div className="rpt-panel" style={{ padding: '14px', fontSize: 12,
-                color: 'var(--rpt-ink-4)', fontStyle: 'italic', fontFamily: 'var(--rpt-ff)' }}>
-                Full disease risk analysis available
-              </div>
-            );
-            return (
-              <div className="rpt-panel" style={{ padding: '12px 14px' }}>
-                {risks.slice(0, 4).map((r, i) => {
-                  const pct = typeof r.probability === 'number'
-                    ? Math.round(r.probability * 100)
-                    : (typeof r.risk === 'number' ? Math.round(r.risk) : 0);
-                  const col = pct >= 70 ? 'var(--rpt-bad)' : pct >= 40 ? 'var(--rpt-warn)' : 'var(--rpt-good)';
-                  return (
-                    <div key={i} style={{ marginBottom: 10 }}>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 3 }}>
-                        <span style={{ fontSize: 11.5, color: 'var(--rpt-ink)', fontFamily: 'var(--rpt-fs)' }}>
-                          {r.disease || r.name}
-                        </span>
-                        <span style={{ fontSize: 12, fontWeight: 500, color: col, fontFamily: 'var(--rpt-ff)' }}>
-                          {pct}%
-                        </span>
-                      </div>
-                      <div className="rpt-bar-track">
-                        <div className="rpt-bar-fill" style={{ width: `${pct}%`, background: col }} />
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            );
-          })()}
+            <RiskTab triage={triageResult} markers={markers} />
           </ErrorBoundary>
-          <button type="button" onClick={() => toggle('risk')} style={{
-            background: 'none', border: 'none', padding: '6px 0', fontSize: 11,
-            color: 'var(--rpt-gold-deep)', cursor: 'pointer', fontFamily: 'var(--rpt-fs)',
-            fontWeight: 600,
-          }}>
-            {expanded.risk ? '▴ Hide full analysis' : '▾ Full risk analysis'}
-          </button>
-          {expanded.risk && (
-            <div style={{ marginTop: 4 }}>
-              <RiskTab triage={triageResult} markers={markers} />
-            </div>
-          )}
-        </div>
+        )}
+
+        {tab === 'trajectory' && (
+          <TrajectoryTab
+            triage={triageResult} markers={markers}
+            history={triageHistory} healthRecord={healthRecord}
+          />
+        )}
+
+        {tab === 'convergence' && (
+          <ConvergenceTab triage={triageResult} markers={markers} />
+        )}
+
+        {tab === 'actions' && (
+          <CombinedActionPlanTab
+            triageResult={triageResult}
+            allMissing={allMissing}
+            patientAdapted={patientAdapted}
+            healthRecord={healthRecord}
+            doctorItems={doctorItems}
+            onToggleItem={onToggleItem}
+            onAddItem={onAddItem}
+          />
+        )}
+
+        {tab === 'lifestyle' && (
+          <LifestyleTab triage={triageResult} patientId={patientAdapted?.id} recordId={healthRecord.id} />
+        )}
+
+        {tab === 'documents' && (
+          <ErrorBoundary label="Documents">
+            <DoctorDocumentsSection patientId={patientAdapted?.id} />
+          </ErrorBoundary>
+        )}
+
+        {tab === 'notes' && (
+          <DoctorNotesTab notes={notes} onAdd={onAddNote} />
+        )}
       </div>
-
-      {/* ── 2-col grid: Trajectory + Action plan ── */}
-      <div style={{
-        display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16, marginBottom: 16,
-      }}>
-        {/* Trajectory mini */}
-        <div>
-          <div style={{
-            fontSize: 10, fontWeight: 700, textTransform: 'uppercase',
-            letterSpacing: '.14em', color: 'var(--rpt-ink-3)', marginBottom: 8,
-            fontFamily: 'var(--rpt-fs)',
-          }}>
-            Score trajectory
-          </div>
-          <div className="rpt-panel" style={{ padding: '12px 14px' }}>
-            {triageHistory.length === 0 ? (
-              <div style={{ fontSize: 12, color: 'var(--rpt-ink-4)', fontFamily: 'var(--rpt-ff)',
-                fontStyle: 'italic', padding: '8px 0' }}>
-                First draw — no prior data for comparison
-              </div>
-            ) : (
-              [...triageHistory, triageResult]
-                .sort((a, b) => new Date(a.createdAt) - new Date(b.createdAt))
-                .map((r, i, arr) => {
-                  const score = r.consensusRiskScore ?? 0;
-                  const prev  = arr[i - 1]?.consensusRiskScore;
-                  const delta = prev != null ? score - prev : null;
-                  const col   = score >= 70 ? 'var(--rpt-bad)' : score >= 40 ? 'var(--rpt-warn)' : 'var(--rpt-good)';
-                  const isLatest = i === arr.length - 1;
-                  return (
-                    <div key={i} style={{
-                      display: 'flex', alignItems: 'center', gap: 8, padding: '5px 0',
-                      borderBottom: i < arr.length - 1 ? '0.5px solid var(--rpt-line-soft)' : 'none',
-                    }}>
-                      <span style={{ fontSize: 10, color: 'var(--rpt-ink-4)', fontFamily: 'var(--rpt-fs)', minWidth: 52 }}>
-                        {fmtDate(r.createdAt)}
-                      </span>
-                      <div className="rpt-bar-track" style={{ flex: 1 }}>
-                        <div className="rpt-bar-fill" style={{ width: `${score}%`, background: col }} />
-                      </div>
-                      <span style={{
-                        fontFamily: 'var(--rpt-ff)', fontSize: 14, fontWeight: 500,
-                        color: isLatest ? col : 'var(--rpt-ink-3)', minWidth: 24, textAlign: 'right',
-                      }}>
-                        {score}
-                      </span>
-                      <span style={{
-                        fontSize: 10, minWidth: 30, textAlign: 'right',
-                        color: delta == null ? 'transparent' : delta > 0 ? 'var(--rpt-bad)' : delta < 0 ? 'var(--rpt-good)' : 'var(--rpt-ink-4)',
-                        fontFamily: 'var(--rpt-fs)',
-                      }}>
-                        {delta == null ? '' : delta > 0 ? `+${delta}↑` : delta < 0 ? `${delta}↓` : '→'}
-                      </span>
-                    </div>
-                  );
-                })
-            )}
-          </div>
-          <button type="button" onClick={() => toggle('trajectory')} style={{
-            background: 'none', border: 'none', padding: '6px 0', fontSize: 11,
-            color: 'var(--rpt-gold-deep)', cursor: 'pointer', fontFamily: 'var(--rpt-fs)',
-            fontWeight: 600,
-          }}>
-            {expanded.trajectory ? '▴ Hide chart' : '▾ Full trajectory chart'}
-          </button>
-          {expanded.trajectory && (
-            <div style={{ marginTop: 4, overflowX: 'auto' }}>
-              <TrajectoryTab
-                triage={triageResult} markers={markers}
-                history={triageHistory} healthRecord={healthRecord}
-              />
-            </div>
-          )}
-        </div>
-
-        {/* Action plan mini */}
-        <div>
-          <div style={{
-            fontSize: 10, fontWeight: 700, textTransform: 'uppercase',
-            letterSpacing: '.14em', color: 'var(--rpt-ink-3)', marginBottom: 8,
-            fontFamily: 'var(--rpt-fs)', display: 'flex', justifyContent: 'space-between',
-          }}>
-            <span>Action plan</span>
-            {pendingCount > 0 && (
-              <span className="rpt-badge bad" style={{ fontSize: 9 }}>
-                {pendingCount} pending
-              </span>
-            )}
-          </div>
-          {(() => {
-            const plan = parseJson(triageResult.actionPlanJson) || [];
-            const items = Array.isArray(plan) ? plan : (plan.steps || []);
-            return (
-              <div className="rpt-panel" style={{ padding: '12px 14px' }}>
-                {items.slice(0, 3).map((item, i) => {
-                  const priority = item.priority || item.urgency || 'P3';
-                  const pCls = priority === 'P1' ? 'bad' : priority === 'P2' ? 'warn' : 'info';
-                  return (
-                    <div key={i} style={{
-                      display: 'flex', alignItems: 'flex-start', gap: 8,
-                      padding: '6px 0',
-                      borderBottom: i < Math.min(items.length, 3) - 1 ? '0.5px solid var(--rpt-line-soft)' : 'none',
-                    }}>
-                      <span className={`rpt-pb ${priority.toLowerCase()}`} style={{ marginTop: 1 }}>
-                        {priority}
-                      </span>
-                      <span style={{ fontSize: 12, color: 'var(--rpt-ink-2)', lineHeight: 1.4, flex: 1 }}>
-                        {item.action || item.title || item.description}
-                      </span>
-                    </div>
-                  );
-                })}
-                {items.length === 0 && (
-                  <div style={{ fontSize: 12, color: 'var(--rpt-ink-4)', fontFamily: 'var(--rpt-ff)',
-                    fontStyle: 'italic', padding: '8px 0' }}>
-                    No AI action plan items
-                  </div>
-                )}
-              </div>
-            );
-          })()}
-          <button type="button" onClick={() => toggle('actions')} style={{
-            background: 'none', border: 'none', padding: '6px 0', fontSize: 11,
-            color: 'var(--rpt-gold-deep)', cursor: 'pointer', fontFamily: 'var(--rpt-fs)',
-            fontWeight: 600,
-          }}>
-            {expanded.actions ? '▴ Hide prescription' : '▾ Manage prescription & actions'}
-          </button>
-          {expanded.actions && (
-            <div style={{ marginTop: 4 }}>
-              <CombinedActionPlanTab
-                triageResult={triageResult}
-                allMissing={allMissing}
-                patientAdapted={patientAdapted}
-                healthRecord={healthRecord}
-                doctorItems={doctorItems}
-                onToggleItem={onToggleItem}
-                onAddItem={onAddItem}
-              />
-            </div>
-          )}
-        </div>
-      </div>
-
-      {/* ── Convergence deep dive ── */}
-      <SectionHeader id="convergence" label="Convergence intelligence"
-        badge={parseJson(report.claudeRawResponse)?.convergence?.active ? 'Active' : null}
-        badgeCls="warn"
-      >
-        <ConvergenceTab triage={triageResult} markers={markers} />
-      </SectionHeader>
-
-      {/* ── Lifestyle recommendation ── */}
-      <SectionHeader id="lifestyle" label="Lifestyle recommendation">
-        <LifestyleTab triage={triageResult} patientId={patientAdapted?.id} recordId={healthRecord.id} />
-      </SectionHeader>
-
-      {/* ── Previu Age ── */}
-      <SectionHeader id="previuAge" label="Previu Age"
-        badge={null}
-      >
-        <PreviuAgeWidget patientId={patientAdapted?.id} apiBase={API_BASE} />
-      </SectionHeader>
-
-      {/* ── Doctor's notes ── */}
-      <SectionHeader id="notes" label="Clinical notes"
-        badge={notes.length > 0 ? `${notes.length} note${notes.length !== 1 ? 's' : ''}` : null}
-        badgeCls="info"
-      >
-        <DoctorNotesTab notes={notes} onAdd={onAddNote} />
-      </SectionHeader>
 
       <div className="rpt-footer" style={{ marginTop: 24 }}>
         <span>🔒 Read-only clinical view · Data is private and secure</span>
