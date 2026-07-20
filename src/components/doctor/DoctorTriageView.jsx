@@ -19,6 +19,7 @@ import {
 import EmptyState from '../EmptyState';
 import ErrorBoundary from '../ErrorBoundary';
 import DoctorDocumentsSection from './DoctorDocumentsSection';
+import SlideOverDrawer from './SlideOverDrawer';
 
 // ── Adapter: TriageReportDto → TriageReportModal prop shapes ──────────────────
 
@@ -957,12 +958,15 @@ export default function DoctorTriageView({
   // 20 Jul 2026: converted from accordions to tabs, matching the navigator's
   // TriageReportModal.js exactly — same TABS shape, same reused tab
   // components, same .rpt-tabs/.rpt-tab-panel CSS (shared via injectCss()).
-  // Two tabs added beyond the navigator's 7: Documents (previously bolted
-  // on below the whole report — flagged directly by Deepu as "looks a
-  // little clumsy") and Notes (was its own accordion). Previu Age folded
-  // into Overview rather than given its own tab — it's a single number +
-  // trend, not enough content to justify a whole tab of its own.
+  // Documents and Notes were tabs #8/#9 for one round, then pulled back out
+  // (UX pass, 20 Jul 2026) into icon buttons + slide-over drawers — they're
+  // reference material about the PATIENT, not interpretations of THIS
+  // triage result, and were competing for tab-bar space with the actual
+  // clinical tabs. Back to 7, matching the navigator exactly again.
+  // Previu Age folded into Overview rather than given its own tab — it's a
+  // single number + trend, not enough content to justify a whole tab.
   const [tab, setTab] = useState('overview');
+  const [drawer, setDrawer] = useState(null); // null | 'documents' | 'notes'
 
   const TABS = [
     { id: 'overview',    n: '01', label: 'Overview' },
@@ -972,8 +976,6 @@ export default function DoctorTriageView({
     { id: 'convergence', n: '05', label: 'Convergence' },
     { id: 'actions',     n: '06', label: 'Action Plan' },
     { id: 'lifestyle',   n: '07', label: 'Lifestyle' },
-    { id: 'documents',   n: '08', label: 'Documents' },
-    { id: 'notes',       n: '09', label: 'Notes' },
   ];
 
   // handleDownload now recomputes everything it needs from the raw report/
@@ -1136,25 +1138,47 @@ export default function DoctorTriageView({
       )}
 
       {/* ── Tab bar ── */}
-      <div className="rpt-tabs">
-        {TABS.map(t => (
+      <div className="rpt-tabs-bar">
+        <div className="rpt-tabs">
+          {TABS.map(t => (
+            <button
+              type="button"
+              key={t.id}
+              className={`rpt-tab ${tab === t.id ? 'active' : ''}`}
+              onClick={() => setTab(t.id)}
+            >
+              <span className="rpt-tab-n">{t.n}</span>
+              <span>{t.label}</span>
+            </button>
+          ))}
+        </div>
+        <div className="rpt-tabs-actions">
           <button
             type="button"
-            key={t.id}
-            className={`rpt-tab ${tab === t.id ? 'active' : ''}`}
-            onClick={() => setTab(t.id)}
+            className="rpt-tabs-action-btn"
+            onClick={() => setDrawer('documents')}
+            title="Documents"
+            aria-label="Open documents"
           >
-            <span className="rpt-tab-n">{t.n}</span>
-            <span>{t.label}</span>
+            📄
           </button>
-        ))}
+          <button
+            type="button"
+            className="rpt-tabs-action-btn"
+            onClick={() => setDrawer('notes')}
+            title="Notes"
+            aria-label="Open clinical notes"
+          >
+            📝
+          </button>
+        </div>
       </div>
 
       {/* ── Tab panels ── */}
       <div className="rpt-tab-panel">
         {tab === 'overview' && (
           <div>
-            <OverviewTab triage={triageResult} markers={markers} missing={allMissing} />
+            <OverviewTab triage={triageResult} markers={markers} missing={allMissing} hideAcuteAlert />
             <div style={{ marginTop: 20 }}>
               <div style={{
                 fontSize: 10, fontWeight: 700, textTransform: 'uppercase',
@@ -1204,17 +1228,31 @@ export default function DoctorTriageView({
         {tab === 'lifestyle' && (
           <LifestyleTab triage={triageResult} patientId={patientAdapted?.id} recordId={healthRecord.id} />
         )}
-
-        {tab === 'documents' && (
-          <ErrorBoundary label="Documents">
-            <DoctorDocumentsSection patientId={patientAdapted?.id} />
-          </ErrorBoundary>
-        )}
-
-        {tab === 'notes' && (
-          <DoctorNotesTab notes={notes} onAdd={onAddNote} />
-        )}
       </div>
+
+      {/* ── Documents / Notes — slide-over drawers, not tabs (20 Jul 2026 UX
+           pass) — reference material about the patient, not interpretations
+           of this specific triage result, so pulled out of the tab bar
+           into icon buttons that stay reachable from any tab. ── */}
+      <SlideOverDrawer
+        open={drawer === 'documents'}
+        title="Documents"
+        icon="📄"
+        onClose={() => setDrawer(null)}
+      >
+        <ErrorBoundary label="Documents">
+          <DoctorDocumentsSection patientId={patientAdapted?.id} />
+        </ErrorBoundary>
+      </SlideOverDrawer>
+
+      <SlideOverDrawer
+        open={drawer === 'notes'}
+        title="Clinical Notes"
+        icon="📝"
+        onClose={() => setDrawer(null)}
+      >
+        <DoctorNotesTab notes={notes} onAdd={onAddNote} />
+      </SlideOverDrawer>
 
       <div className="rpt-footer" style={{ marginTop: 24 }}>
         <span>🔒 Read-only clinical view · Data is private and secure</span>
