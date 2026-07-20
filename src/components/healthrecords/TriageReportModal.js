@@ -185,7 +185,20 @@ const REPORT_CSS = `
   display:flex; gap:2px; border-bottom:1px solid var(--rpt-line);
   margin-bottom:22px; background:var(--rpt-bg); padding-top:4px;
   position:sticky; top:0; z-index:5;
+  /* 20 Jul 2026: horizontal scroll + snap so this doesn't overflow on
+     mobile — 7-9 tabs never fit a phone width no matter how small the
+     font gets (confirmed by every "shrink to fit" attempt this project
+     has tried elsewhere). Scroll-snap is the same native pattern iOS/
+     Android tab bars use once there are more tabs than fit — familiar
+     without instruction. Shared here rather than doctor-only since this
+     stylesheet is injected by BOTH the navigator's modal and the doctor's
+     inline view (injectCss()) — the navigator's tab bar had this exact
+     same latent overflow risk, just never surfaced yet on mobile. */
+  overflow-x: auto; -webkit-overflow-scrolling: touch;
+  scroll-snap-type: x proximity;
+  scrollbar-width: none; /* Firefox */
 }
+.rpt-tabs::-webkit-scrollbar { display: none; } /* Chrome/Safari/Edge */
 .rpt-tab {
   appearance:none; background:transparent; border:0; padding:10px 14px 12px;
   font-size:11px; font-weight:500; color:var(--rpt-ink-3); cursor:pointer;
@@ -193,6 +206,7 @@ const REPORT_CSS = `
   display:inline-flex; align-items:center; gap:8px;
   text-transform:uppercase; letter-spacing:.06em; font-family:var(--rpt-fs);
   white-space:nowrap;
+  flex-shrink: 0; scroll-snap-align: start; /* never let a tab wrap/shrink — let the row scroll instead */
 }
 .rpt-tab:hover { color:var(--rpt-ink); }
 .rpt-tab.active { color:var(--rpt-navy); border-bottom-color:var(--rpt-gold); font-weight:600; }
