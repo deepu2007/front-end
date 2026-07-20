@@ -204,30 +204,6 @@ const REPORT_CSS = `
   flex: 1; min-width: 0;
 }
 .rpt-tabs::-webkit-scrollbar { display: none; } /* Chrome/Safari/Edge */
-/* ── Doctor view only: tabs-bar wraps the scrollable .rpt-tabs above with
-   a fixed (non-scrolling) icon cluster for Documents/Notes — 20 Jul 2026
-   UX pass, pulled these out of the tab bar itself since they're reference
-   material about the patient, not interpretations of this triage result.
-   .rpt-tabs keeps its own position:sticky (harmless when nested — both
-   reach their stuck position at the same scroll offset, so the tabs and
-   icons move together as one row) so nothing about the navigator's modal,
-   which never wraps .rpt-tabs in this container, needs to change. ── */
-.rpt-tabs-bar {
-  display: flex; align-items: stretch; gap: 8px;
-  position: sticky; top: 0; z-index: 6;
-  background: var(--rpt-bg);
-}
-.rpt-tabs-actions {
-  display: flex; align-items: center; gap: 2px; flex-shrink: 0;
-  padding-left: 8px; margin-left: 2px;
-  border-left: 1px solid var(--rpt-line);
-}
-.rpt-tabs-action-btn {
-  appearance: none; background: none; border: none; cursor: pointer;
-  font-size: 17px; padding: 8px 10px; border-radius: 8px;
-  color: var(--rpt-ink-3); display: flex; align-items: center;
-}
-.rpt-tabs-action-btn:hover { background: var(--rpt-bg-2); color: var(--rpt-navy); }
 .rpt-tab {
   appearance:none; background:transparent; border:0; padding:10px 14px 12px;
   font-size:11px; font-weight:500; color:var(--rpt-ink-3); cursor:pointer;

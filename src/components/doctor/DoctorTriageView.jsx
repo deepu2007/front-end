@@ -18,8 +18,6 @@ import {
 } from '../healthrecords/TriageReportModal';
 import EmptyState from '../EmptyState';
 import ErrorBoundary from '../ErrorBoundary';
-import DoctorDocumentsSection from './DoctorDocumentsSection';
-import SlideOverDrawer from './SlideOverDrawer';
 
 // ── Adapter: TriageReportDto → TriageReportModal prop shapes ──────────────────
 
@@ -966,7 +964,6 @@ export default function DoctorTriageView({
   // Previu Age folded into Overview rather than given its own tab — it's a
   // single number + trend, not enough content to justify a whole tab.
   const [tab, setTab] = useState('overview');
-  const [drawer, setDrawer] = useState(null); // null | 'documents' | 'notes'
 
   const TABS = [
     { id: 'overview',    n: '01', label: 'Overview' },
@@ -1138,40 +1135,18 @@ export default function DoctorTriageView({
       )}
 
       {/* ── Tab bar ── */}
-      <div className="rpt-tabs-bar">
-        <div className="rpt-tabs">
-          {TABS.map(t => (
-            <button
-              type="button"
-              key={t.id}
-              className={`rpt-tab ${tab === t.id ? 'active' : ''}`}
-              onClick={() => setTab(t.id)}
-            >
-              <span className="rpt-tab-n">{t.n}</span>
-              <span>{t.label}</span>
-            </button>
-          ))}
-        </div>
-        <div className="rpt-tabs-actions">
+      <div className="rpt-tabs">
+        {TABS.map(t => (
           <button
             type="button"
-            className="rpt-tabs-action-btn"
-            onClick={() => setDrawer('documents')}
-            title="Documents"
-            aria-label="Open documents"
+            key={t.id}
+            className={`rpt-tab ${tab === t.id ? 'active' : ''}`}
+            onClick={() => setTab(t.id)}
           >
-            📄
+            <span className="rpt-tab-n">{t.n}</span>
+            <span>{t.label}</span>
           </button>
-          <button
-            type="button"
-            className="rpt-tabs-action-btn"
-            onClick={() => setDrawer('notes')}
-            title="Notes"
-            aria-label="Open clinical notes"
-          >
-            📝
-          </button>
-        </div>
+        ))}
       </div>
 
       {/* ── Tab panels ── */}
@@ -1230,30 +1205,6 @@ export default function DoctorTriageView({
         )}
       </div>
 
-      {/* ── Documents / Notes — slide-over drawers, not tabs (20 Jul 2026 UX
-           pass) — reference material about the patient, not interpretations
-           of this specific triage result, so pulled out of the tab bar
-           into icon buttons that stay reachable from any tab. ── */}
-      <SlideOverDrawer
-        open={drawer === 'documents'}
-        title="Documents"
-        icon="📄"
-        onClose={() => setDrawer(null)}
-      >
-        <ErrorBoundary label="Documents">
-          <DoctorDocumentsSection patientId={patientAdapted?.id} />
-        </ErrorBoundary>
-      </SlideOverDrawer>
-
-      <SlideOverDrawer
-        open={drawer === 'notes'}
-        title="Clinical Notes"
-        icon="📝"
-        onClose={() => setDrawer(null)}
-      >
-        <DoctorNotesTab notes={notes} onAdd={onAddNote} />
-      </SlideOverDrawer>
-
       <div className="rpt-footer" style={{ marginTop: 24 }}>
         <span>🔒 Read-only clinical view · Data is private and secure</span>
         <span>© 2026 Previu Health · AI-assisted report</span>
@@ -1261,4 +1212,11 @@ export default function DoctorTriageView({
     </div>
   );
 }
+
+// ── Named export: DoctorNotesTab, reused by DoctorPatientDetailPage.jsx's
+// hero-card Notes drawer (20 Jul 2026 UX pass — Documents/Notes moved out
+// of this component's tab bar into icon buttons on the patient hero card,
+// since they're reference material about the patient, not interpretations
+// of this specific triage result). ──
+export { DoctorNotesTab };
 
