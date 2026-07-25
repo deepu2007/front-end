@@ -261,7 +261,7 @@ function PreviuAgeTrajectory({ history, latestRiskScore }) {
 
           return (
             <div key={score.id} style={{
-              display: 'flex', alignItems: 'center', gap: 14,
+              display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 14,
               padding: '10px 12px',
               background: isLatest ? 'var(--bg-subtle)' : 'transparent',
               borderRadius: 'var(--radius-md)',
@@ -273,24 +273,34 @@ function PreviuAgeTrajectory({ history, latestRiskScore }) {
                 background: isLatest ? 'var(--brand-accent)' : 'var(--border)',
               }} />
               {/* Date */}
-              <div style={{ minWidth: 90, fontSize: 12, color: 'var(--text-muted)' }}>
+              <div style={{
+                minWidth: 90, flexShrink: 0, whiteSpace: 'nowrap',
+                fontSize: 12, color: 'var(--text-muted)',
+              }}>
                 {formatDate(score.latestDrawDate || score.createdAt)}
               </div>
               {/* Age */}
               <div style={{
                 fontSize: 15, fontWeight: isLatest ? 600 : 400,
                 color: 'var(--text-primary)', minWidth: 60,
+                flexShrink: 0, whiteSpace: 'nowrap',
               }}>
                 {age} yrs
               </div>
               {/* Delta */}
               {delta != null && (
-                <div style={{ fontSize: 12, color: dColor, fontWeight: 500 }}>
+                <div style={{
+                  fontSize: 12, color: dColor, fontWeight: 500,
+                  flexShrink: 0, whiteSpace: 'nowrap',
+                }}>
                   {parseFloat(delta) >= 0 ? '+' : ''}{delta} vs actual
                 </div>
               )}
               {/* Draws used */}
-              <div style={{ fontSize: 11, color: 'var(--text-muted)', marginLeft: 'auto' }}>
+              <div style={{
+                fontSize: 11, color: 'var(--text-muted)', marginLeft: 'auto',
+                flexShrink: 0, whiteSpace: 'nowrap',
+              }}>
                 {score.drawsUsed} draw{score.drawsUsed !== 1 ? 's' : ''}
               </div>
             </div>

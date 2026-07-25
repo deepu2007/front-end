@@ -1109,6 +1109,21 @@ tbody tr:hover td { background: var(--bg-hover); }
   }
 }
 
+/* ─── App shell — 100dvh on mobile ───────────────────────────────────────── */
+/* .app-shell's base rule uses 100vh, which on iOS Safari is measured against */
+/* the LARGEST possible viewport (address bar hidden). When the address bar  */
+/* re-expands after a scroll-up, the layout viewport shrinks but .app-shell's */
+/* height doesn't, so the fixed .topbar (and the hamburger inside it) can end */
+/* up rendered outside the now-visible viewport. Same root cause and same    */
+/* fix already applied to the chat/messaging surfaces (100vh → 100dvh) —     */
+/* extending it here since PatientLayout was the one shell that hadn't been  */
+/* covered yet.                                                              */
+@media (max-width: 768px) {
+  .app-shell {
+    height: 100dvh;
+  }
+}
+
 /* ─── Topbar ─────────────────────────────────────────────────────────────── */
 @media (max-width: 768px) {
   .topbar {
@@ -1178,6 +1193,7 @@ tbody tr:hover td { background: var(--bg-hover); }
     margin-left: 0;
     margin-top: var(--topbar-h);
     padding: 16px;
+    min-height: calc(100dvh - var(--topbar-h));
   }
 }
 
