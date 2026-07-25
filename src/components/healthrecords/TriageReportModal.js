@@ -116,6 +116,10 @@ const REPORT_CSS = `
 .rpt-overlay {
   position:fixed; inset:0; background:rgba(26,40,65,.65);
   z-index:10000; display:flex; align-items:stretch; justify-content:center;
+  /* Requires viewport-fit=cover in public/index.html's viewport meta tag —
+     without it these resolve to 0px and this is a silent no-op. */
+  padding-top: env(safe-area-inset-top);
+  padding-bottom: env(safe-area-inset-bottom);
 }
 .rpt-shell {
   background:var(--rpt-bg); width:100%; max-width:1200px;
