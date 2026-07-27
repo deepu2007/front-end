@@ -6,8 +6,8 @@ import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { PatientAppShell } from '../components/PatientLayout';
 import { usePatient } from '../context/PatientContext';
-import { labTestAPI } from '../services/api';
-import { payAndCreateLabTestOrder } from '../utils/labTestPayment';
+import { labTestAPI, walletAPI } from '../services/api';
+import { payAndCreateLabTestOrder, payAndCreateLabTestOrderWithWallet } from '../utils/labTestPayment';
 
 function today() { return new Date().toISOString().slice(0, 10); }
 function maxDate() {
@@ -50,6 +50,15 @@ export default function PatientOrderLabTestPage() {
   const [date, setDate]                 = useState(today());
   const [selectedSlot, setSelectedSlot] = useState('');
   const [address, setAddress]           = useState({ addressLine1: '', city: '', state: '', pincode: '' });
+  const [walletBalanceMinorUnits, setWalletBalanceMinorUnits] = useState(0);
+
+  // 27 Jul 2026: new — powers the "Pay with wallet" option below.
+  useEffect(() => {
+    if (!patient?.id) return;
+    walletAPI.getBalance(patient.id)
+      .then(res => setWalletBalanceMinorUnits(res.data.balanceMinorUnits || 0))
+      .catch(() => { /* silent — wallet option just won't show if this fails */ });
+  }, [patient?.id]);
 
   // Load catalog
   // 15 Jul 2026: was calling labTestAPI.catalogList() — the raw Thyrocare
@@ -129,7 +138,7 @@ export default function PatientOrderLabTestPage() {
     }
   }
 
-  async function placeOrder() {
+  async function placeOrder(usingWallet) {
     setSubmitting(true);
     setError('');
     try {
@@ -181,7 +190,12 @@ export default function PatientOrderLabTestPage() {
         }],
       };
 
-      const result = await payAndCreateLabTestOrder({
+      // 27 Jul 2026: routes to the wallet-combined checkout when the patient
+      // picked "Pay with wallet" — same two functions used by the chat
+      // ordering flow (src/utils/labTestPayment.js), not a separate
+      // implementation.
+      const payFn = usingWallet ? payAndCreateLabTestOrderWithWallet : payAndCreateLabTestOrder;
+      const result = await payFn({
         patientId:    patient.id,
         panelCode:    selectedTest.panelCode,
         panelName:    selectedTest.name,
@@ -474,7 +488,7 @@ export default function PatientOrderLabTestPage() {
               ))}
             </div>
 
-            <button type="button" onClick={placeOrder} disabled={submitting}
+            <button type="button" onClick={() => placeOrder(false)} disabled={submitting}
               style={{
                 padding: '12px 28px', borderRadius: 'var(--radius-md)',
                 background: submitting ? 'var(--text-muted)' : 'var(--brand-accent)',
@@ -483,6 +497,23 @@ export default function PatientOrderLabTestPage() {
               }}>
               {submitting ? 'Processing…' : 'Pay & Place Order'}
             </button>
+
+            {/* 27 Jul 2026: new — wallet payment option, only shown once
+                there's an actual balance to offer. Mirrors the chat card's
+                approach (LabTestPaymentCard.jsx). */}
+            {walletBalanceMinorUnits > 0 && (
+              <button type="button" onClick={() => placeOrder(true)} disabled={submitting}
+                style={{
+                  padding: '10px 28px', borderRadius: 'var(--radius-md)',
+                  background: 'var(--bg-surface)',
+                  border: '1.5px solid var(--brand-dark)', color: 'var(--brand-dark)',
+                  fontWeight: 600, fontSize: 14,
+                  cursor: submitting ? 'not-allowed' : 'pointer',
+                  fontFamily: 'inherit', marginLeft: 12,
+                }}>
+                👛 Pay with wallet (₹{(walletBalanceMinorUnits / 100).toLocaleString('en-IN')} available)
+              </button>
+            )}
           </div>
         )}
       </div>
