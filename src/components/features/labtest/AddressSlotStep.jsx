@@ -1,7 +1,7 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
-  tomorrowISO,
+  todayISO,
   maxBookingDateISO,
   formatDisplayDate,
   slotLabel,
@@ -266,12 +266,12 @@ export default function AddressSlotStep({
                 className="form-input"
                 type="date"
                 value={appointmentDate}
-                min={tomorrowISO()}
+                min={todayISO()}
                 max={maxBookingDateISO()}
                 onChange={(e) => { setAppointmentDate(e.target.value); setSelectedSlot(null); }}
                 required
               />
-              <p className="lab-field-hint">Tomorrow through {formatDisplayDate(maxBookingDateISO())}</p>
+              <p className="lab-field-hint">Today through {formatDisplayDate(maxBookingDateISO())}</p>
             </div>
             <div className="form-group" style={{ display: 'flex', alignItems: 'flex-end' }}>
               <button type="button" className="btn btn-secondary" onClick={handleSearchSlots} disabled={slotsLoading}>

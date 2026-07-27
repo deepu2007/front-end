@@ -1,7 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { patientAPI, labTestAPI, addressAPI, labTestOrderAPI, paymentAPI } from '../services/api';
-import { openRazorpayCheckout } from '../services/razorpay';
+import { patientAPI, labTestAPI, addressAPI, labTestOrderAPI, walletAPI } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import {
   ageFromDob,
@@ -67,8 +66,25 @@ export function useLabTestBooking() {
   const [savedRzp,         setSavedRzp]         = useState(null);
   const savedApiBodyRef    = useRef(null);
   const savedPartnerIdRef  = useRef(null);
+  // 27 Jul 2026: new — navigator bookings are wallet-only now (Deepu, 27 Jul
+  // 2026), so the refund handler needs to know whether to request a wallet
+  // credit-back or a Razorpay refund. savedRzp being null used to be
+  // ambiguous (could mean "not paid yet" OR "paid via wallet"); this ref
+  // disambiguates explicitly.
+  const paidViaWalletRef   = useRef(false);
   const [refundRequesting, setRefundRequesting] = useState(false);
   const [refundResult,     setRefundResult]     = useState(null);
+
+  // 27 Jul 2026: new — same reasoning as BookAppointmentPage.js's identical
+  // check. Checked once on mount so LabTestFormPage.js can show a clear
+  // message up front if this is ever flipped without the Razorpay-enabled
+  // path actually being built.
+  const [razorpayEnabledForNavigator, setRazorpayEnabledForNavigator] = useState(false);
+  useEffect(() => {
+    walletAPI.getNavigatorConfig()
+      .then(res => setRazorpayEnabledForNavigator(!!res.data.razorpayEnabled))
+      .catch(() => setRazorpayEnabledForNavigator(false));
+  }, []);
 
   // ── Patient search logic ───────────────────────────────────────────────────
   const searchPatients = useCallback(async (q) => {
@@ -378,13 +394,26 @@ export function useLabTestBooking() {
     }
   };
 
-  // ── Full payment flow: WhatsApp link → Razorpay popup → Thyrocare → save ────
+  // ── Full payment flow: wallet debit → Thyrocare → save ─────────────────────
+  // 27 Jul 2026: was "WhatsApp link → Razorpay popup → Thyrocare → save".
+  // Deepu's explicit direction, 27 Jul 2026: navigator bookings are
+  // wallet-only, no Razorpay fallback. Steps 3+ below (Thyrocare order
+  // creation, /lab-test-orders persistence, retry-on-failure, refund
+  // fallback) are UNCHANGED — this only swaps out HOW payment happens, not
+  // what happens after it succeeds. Deliberately does NOT call the more
+  // elaborate LabTestServiceImpl.createOrderForNavigatorWithWallet backend
+  // method (which also calls Thyrocare itself) — that would mean Thyrocare
+  // gets called TWICE (once there, once in Step 3 below), creating a real
+  // duplicate-order risk. Uses the plain, gateway-agnostic
+  // POST /wallet/{patientId}/navigator-debit endpoint instead, which only
+  // ever does the debit and nothing else.
   const handleProceedToPayment = async () => {
     setError('');
     setOrderPhase('idle');
     setOrderAttempt(0);
     setRefundResult(null);
     setSavedRzp(null);
+    paidViaWalletRef.current  = false;
     savedApiBodyRef.current   = null;
     savedPartnerIdRef.current = null;
 
@@ -393,54 +422,25 @@ export function useLabTestBooking() {
 
     setOrderPhase('paying');
 
-    // ── Step 1: Send WhatsApp payment link to patient (before popup opens) ────
-    const patientName = `${selectedPatient.firstName || ''} ${selectedPatient.lastName || ''}`.trim();
+    // ── Step 1: Debit the patient's wallet for the full amount ────────────────
+    // Fails closed — if the balance is insufficient, WalletService.debit()
+    // (backend) throws a clear "Insufficient wallet balance: have X, need Y"
+    // message, surfaced here as-is. Thyrocare is never called in that case.
     try {
-      await paymentAPI.sendPaymentLink({
-        patientName,
-        patientPhone: selectedPatient.phone || '',
-        patientEmail: selectedPatient.email || '',
-        planName:     selectedSku.name || '',
-        amount:       priceInPaise(),
-        currency:     selectedSku?.rate?.currency || 'INR',
-      });
-    } catch {
-      // Non-fatal — continue to popup regardless
-    }
-
-    // ── Step 2: Razorpay checkout popup ───────────────────────────────────────
-    let rzpResp;
-    try {
-      rzpResp = await openRazorpayCheckout({
-        amount:      priceInPaise(),
-        currency:    selectedSku?.rate?.currency || 'INR',
-        name:        'Previu Health',
-        description: selectedSku?.name || 'Lab Test',
-        prefill: {
-          name:    `${selectedPatient.firstName || ''} ${selectedPatient.lastName || ''}`.trim(),
-          email:   selectedPatient.email || '',
-          contact: selectedPatient.phone || '',
-        },
-        notes: {
-          patientId: String(selectedPatient.id || ''),
-          planId:    selectedSku.id,
-          planName:  selectedSku.name,
-          slotDate:  appointmentDate,
-          slotStart: slotStart(selectedSlot),
-        },
-        themeColor: '#1a7a3a',
+      await walletAPI.navigatorDebit(selectedPatient.id, {
+        amountMinorUnits: priceInPaise(),
+        referenceType:    'LAB_ORDER',
+        description:      `Navigator-booked lab test: ${selectedSku?.name || 'Lab Test'}`,
       });
     } catch (err) {
-      setError(err.message || 'Payment failed.');
+      setError(err.response?.data?.message || err.message || 'Payment failed.');
       setOrderPhase('idle');
       return;
     }
 
-    if (!rzpResp) { setOrderPhase('idle'); return; }
+    paidViaWalletRef.current = true;
 
-    setSavedRzp(rzpResp);
-
-    // ── Step 3: Create Thyrocare partner order + save to Previu DB ────────────
+    // ── Step 2: Create Thyrocare partner order + save to Previu DB ────────────
     let partnerOrderId = null;
     let apiBody        = null;
 
@@ -452,7 +452,7 @@ export function useLabTestBooking() {
       const stored = buildLabTestStorageRecord({
         createOrderPayload: payload,
         partnerResponse:    partnerBody,
-        razorpay:           rzpResp,
+        razorpay:           null, // 27 Jul 2026: wallet-only flow — no Razorpay response to attach
         patient:            selectedPatient,
         sku:                selectedSku,
         slot:               selectedSlot,
@@ -470,7 +470,7 @@ export function useLabTestBooking() {
       const stored = buildLabTestStorageRecord({
         createOrderPayload: payload,
         partnerResponse:    {},
-        razorpay:           rzpResp,
+        razorpay:           null, // 27 Jul 2026: wallet-only flow — no Razorpay response to attach
         patient:            selectedPatient,
         sku:                selectedSku,
         slot:               selectedSlot,
@@ -501,15 +501,26 @@ export function useLabTestBooking() {
   };
 
   // ── Refund handler ─────────────────────────────────────────────────────────
+  // 27 Jul 2026: now branches on paidViaWalletRef — navigator bookings are
+  // wallet-only today, so this will always take the wallet branch in
+  // practice, but written to still handle a Razorpay-paid order correctly
+  // if previu.navigator.razorpay-enabled is ever turned on and that path
+  // gets built later (see NavigatorPaymentConfig.java's Javadoc).
   const handleRequestRefund = async () => {
     setRefundRequesting(true);
     setRefundResult(null);
     try {
       await labTestOrderAPI.refundRequest({
         patientId:         selectedPatient?.id,
-        razorpayPaymentId: savedRzp?.razorpay_payment_id,
-        razorpayOrderId:   savedRzp?.razorpay_order_id,
-        razorpaySignature: savedRzp?.razorpay_signature,
+        // Wallet-paid (the default today): credit the amount back to the
+        // patient's wallet — see LabTestOrderService.requestRefund()'s
+        // walletRefundAmountMinorUnits branch.
+        walletRefundAmountMinorUnits: paidViaWalletRef.current ? priceInPaise() : undefined,
+        // Razorpay-paid (only possible if previu.navigator.razorpay-enabled
+        // is true — not implemented yet): unchanged from before.
+        razorpayPaymentId: paidViaWalletRef.current ? undefined : savedRzp?.razorpay_payment_id,
+        razorpayOrderId:   paidViaWalletRef.current ? undefined : savedRzp?.razorpay_order_id,
+        razorpaySignature: paidViaWalletRef.current ? undefined : savedRzp?.razorpay_signature,
         amount:            selectedSku?.rate?.sellingPrice ?? selectedSku?.rate?.listingPrice,
         currency:          selectedSku?.rate?.currency || 'INR',
         planId:            selectedSku?.id,
@@ -658,6 +669,8 @@ export function useLabTestBooking() {
     handleProceedToPayment,
     handleRetry,
     handleRequestRefund,
+    // 27 Jul 2026: new
+    razorpayEnabledForNavigator,
     // Derived
     currentStep,
   };

@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { AppShell } from '../components/Layout';
-import { appointmentAPI, doctorAPI, patientAPI } from '../services/api';
+import { appointmentAPI, doctorAPI, patientAPI, walletAPI } from '../services/api';
 
 const MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
 const DAYS   = ['Su','Mo','Tu','We','Th','Fr','Sa'];
@@ -35,6 +35,30 @@ export default function BookAppointmentPage() {
 
   const [saving,   setSaving]   = useState(false);
   const [error,    setError]    = useState('');
+
+  // 27 Jul 2026: new — navigator bookings are wallet-only (Deepu, 27 Jul
+  // 2026). Shown so the navigator sees the patient's balance BEFORE
+  // clicking "Confirm Booking", rather than only discovering it's
+  // insufficient after submitting.
+  const [walletBalanceMinorUnits, setWalletBalanceMinorUnits] = useState(null);
+  useEffect(() => {
+    if (!selectedPatient?.id) { setWalletBalanceMinorUnits(null); return; }
+    walletAPI.getBalance(selectedPatient.id)
+      .then(res => setWalletBalanceMinorUnits(res.data.balanceMinorUnits ?? 0))
+      .catch(() => setWalletBalanceMinorUnits(null));
+  }, [selectedPatient?.id]);
+
+  // 27 Jul 2026: new — checked once on page load, not because this page can
+  // do anything different if Razorpay IS enabled (that path isn't built —
+  // see NavigatorPaymentConfig.java's Javadoc), but so the navigator sees a
+  // clear "this isn't available yet" message immediately rather than
+  // filling out the whole form and only finding out after clicking Confirm.
+  const [razorpayEnabledForNavigator, setRazorpayEnabledForNavigator] = useState(false);
+  useEffect(() => {
+    walletAPI.getNavigatorConfig()
+      .then(res => setRazorpayEnabledForNavigator(!!res.data.razorpayEnabled))
+      .catch(() => setRazorpayEnabledForNavigator(false)); // fail safe — assume wallet-only if the check itself fails
+  }, []);
 
   // Load doctors
   useEffect(() => {
@@ -126,7 +150,15 @@ export default function BookAppointmentPage() {
     try {
       const dateStr = `${calYear}-${String(calMonth + 1).padStart(2,'0')}-${String(selDate).padStart(2,'0')}`;
       const slotTime = typeof selSlot === 'string' ? selSlot : selSlot?.time || selSlot;
-      await appointmentAPI.create({
+      // 27 Jul 2026: was appointmentAPI.create() — unpaid, no gate at all.
+      // Navigator bookings are now wallet-only (Deepu, 27 Jul 2026):
+      // navigatorBook() debits the PATIENT's wallet server-side before the
+      // appointment is created, and fails closed with a clear message
+      // ("Insufficient wallet balance: have X, need Y") if the balance
+      // doesn't cover it — surfaced below via the same err.response?.data
+      // .message pattern already used for every other error on this page,
+      // not a new bespoke error type.
+      await appointmentAPI.navigatorBook({
         patientId:       selectedPatient.id,
         doctorId:        form.doctorId,
         appointmentDate: dateStr,
@@ -179,6 +211,19 @@ export default function BookAppointmentPage() {
         ← Back
       </span>
 
+      {/* 27 Jul 2026: new — see NavigatorPaymentConfig.java's Javadoc. This
+          should never actually render today (property defaults false), but
+          if it's ever flipped without the corresponding code being built,
+          this is a much clearer failure mode than a confusing 400 after
+          filling out the whole form. */}
+      {razorpayEnabledForNavigator && (
+        <div className="alert alert-error" style={{ marginBottom: 16 }}>
+          ⚠️ Razorpay-based navigator booking is enabled in configuration, but not yet built.
+          Please contact engineering before attempting to book — wallet-only booking below
+          may not behave as expected until this is resolved.
+        </div>
+      )}
+
       <div className="page-header fade-in-up">
         <div>
           <div className="page-title">Book Appointment</div>
@@ -228,6 +273,18 @@ export default function BookAppointmentPage() {
                     {selectedPatient.medicalHistory && (
                       <div style={{ fontSize: 12, color: 'var(--brand-blue)', marginTop: 2, fontWeight: 500 }}>
                         {selectedPatient.medicalHistory}
+                      </div>
+                    )}
+                    {/* 27 Jul 2026: new — navigator bookings are wallet-only,
+                        so the balance is worth seeing up front rather than
+                        only discovering it's short after clicking Confirm. */}
+                    {walletBalanceMinorUnits !== null && (
+                      <div style={{
+                        fontSize: 12, marginTop: 4, fontWeight: 600,
+                        color: walletBalanceMinorUnits > 0 ? 'var(--brand-blue)' : '#c0392b',
+                      }}>
+                        👛 Wallet balance: ₹{(walletBalanceMinorUnits / 100).toLocaleString('en-IN')}
+                        {walletBalanceMinorUnits === 0 && ' — patient needs to top up before booking'}
                       </div>
                     )}
                   </div>
@@ -372,7 +429,7 @@ export default function BookAppointmentPage() {
               <div style={{ marginTop: 16, display: 'flex', gap: 12, alignItems: 'center' }}>
                 <button className="btn btn-primary btn-lg" type="submit"
                   disabled={saving || !selectedPatient || !selDate || !selSlot || !form.doctorId}>
-                  {saving ? 'Booking…' : '✓ Confirm Booking'}
+                  {saving ? 'Booking…' : '👛 Confirm Booking (charged to patient wallet)'}
                 </button>
                 <button className="btn btn-ghost" type="button" onClick={() => navigate(-1)}>Cancel</button>
               </div>

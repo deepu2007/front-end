@@ -28,6 +28,7 @@ export default function LabTestFormPage() {
     currentStep,
     handleProceedToPayment, handleRetry, handleRequestRefund,
     appointmentDate, address,
+    razorpayEnabledForNavigator,
   } = booking;
 
   const pageSubtitle = !selectedPatient
@@ -51,6 +52,19 @@ export default function LabTestFormPage() {
             <div className="page-subtitle">{pageSubtitle}</div>
           </div>
         </div>
+
+        {/* 27 Jul 2026: new — see NavigatorPaymentConfig.java's Javadoc.
+            Should never render today (property defaults false); if it's
+            ever flipped without the Razorpay-enabled path being built, this
+            is a much clearer failure mode than a confusing error after
+            filling out the whole multi-step form. */}
+        {razorpayEnabledForNavigator && (
+          <div className="alert alert-error fade-in-up">
+            ⚠️ Razorpay-based navigator booking is enabled in configuration, but not yet built.
+            Please contact engineering before attempting to book — wallet-only booking below
+            may not behave as expected until this is resolved.
+          </div>
+        )}
 
         {error && <div className="alert alert-error fade-in-up">⚠️ {error}</div>}
 

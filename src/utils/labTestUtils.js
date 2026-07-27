@@ -187,6 +187,16 @@ export const groupTests = (testsIncluded = []) => {
   return Array.from(map.entries()).map(([groupName, tests]) => ({ groupName, tests }));
 };
 
+// 27 Jul 2026 — new. Was missing entirely — the only "today" reference
+// anywhere in this file was tomorrowISO(), which is why AddressSlotStep.jsx's
+// date input used `min={tomorrowISO()}` and blocked navigators from booking
+// a lab test for the current date at all. Deepu's explicit direction, 27 Jul
+// 2026: allow today.
+export const todayISO = () => {
+  const d = new Date();
+  return d.toISOString().slice(0, 10);
+};
+
 export const tomorrowISO = () => {
   const d = new Date();
   d.setDate(d.getDate() + 1);
