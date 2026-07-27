@@ -102,6 +102,12 @@ export const appointmentAPI = {
   reschedule:   (id, data)   => api.patch(`/appointments/${id}/reschedule`, data),
   availableSlots: (doctorId, date) =>
     api.get('/appointments/available-slots', { params: { doctorId, date } }),
+  // 27 Jul 2026: new — navigator-facing wallet-only booking (Deepu, 27 Jul
+  // 2026: navigator bookings are wallet-only, no Razorpay fallback). Replaces
+  // the previously unpaid `create()` call from BookAppointmentPage.js —
+  // that plain `create()` stays here unchanged for any other caller that
+  // still needs an unpaid appointment.
+  navigatorBook: (data) => api.post('/appointments/navigator/book', data),
 };
 
 // ─── Doctor Notes — clinical notes authored by doctors, visible to navigators ──
@@ -191,6 +197,19 @@ export const labTestAPI = {
   slotsSearch:  (payload)          => api.post('/labtest/slots/search', payload),
   createOrder:  (payload)          => api.post('/labtest/orders', payload),
   getOrder:     (orderId, params)  => api.get(`/labtest/orders/${encodeURIComponent(orderId)}`, { params }),
+  // 27 Jul 2026: new — navigator-facing wallet-only booking (Deepu, 27 Jul
+  // 2026), replacing the old Razorpay-popup + unguarded createOrder() flow
+  // in useLabTestBooking.js. Debits the patient's wallet server-side before
+  // this is even called — see LabTestController.bookOrderByNavigator() /
+  // LabTestServiceImpl... wait, no: this calls the plain wallet-debit
+  // endpoint (walletAPI.getNavigatorConfig/navigatorDebit below), NOT this
+  // navigatorBookOrder — that one's reserved for a future all-in-one
+  // navigator flow (see WALLET_BACKEND_INTEGRATION.md); useLabTestBooking.js
+  // deliberately still calls plain createOrder() above after the wallet
+  // debit succeeds, to avoid double-booking with Thyrocare. Kept here for
+  // completeness/symmetry with appointmentAPI.navigatorBook, not currently
+  // called by useLabTestBooking.js.
+  navigatorBookOrder: (payload) => api.post('/labtest/orders/navigator/book', payload),
 };
 
 // ─── Lab Test Orders (persisted bookings) ─────────────────────────────────
@@ -285,8 +304,18 @@ export const walletAPI = {
     api.post(`/wallet/${patientId}/topup/verify`, {
       razorpayOrderId, razorpayPaymentId, razorpaySignature, amountMinorUnits,
     }),
+
+  // 27 Jul 2026: new — navigator-initiated bookings (lab tests,
+  // appointments). getNavigatorConfig tells the frontend whether Razorpay
+  // is enabled for navigators at all (see NavigatorPaymentConfig.java —
+  // defaults false); navigatorDebit is the generic wallet-only debit used
+  // by useLabTestBooking.js (BookAppointmentPage.js uses
+  // appointmentAPI.navigatorBook instead, which debits+creates atomically
+  // server-side in one call).
+  getNavigatorConfig: () => api.get('/wallet/navigator-config'),
+
+  navigatorDebit: (patientId, { amountMinorUnits, referenceType, description }) =>
+    api.post(`/wallet/${patientId}/navigator-debit`, { amountMinorUnits, referenceType, description }),
 };
 
 export default api;
-
-
