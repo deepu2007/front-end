@@ -12,6 +12,9 @@
 // would need a bunch of resource-type branching inside it; two small,
 // obvious files are clearer than one with a type parameter threading
 // through everything.
+//
+// 27 Jul 2026 — added payAndCreateAppointmentWithWallet below, mirroring
+// labTestPayment.js's payAndCreateLabTestOrderWithWallet exactly.
 
 import { paymentAPI } from '../services/api';
 import { openRazorpayCheckout } from '../services/razorpay';
@@ -96,6 +99,87 @@ export async function payAndCreateAppointment({
   } catch (err) {
     // Payment DID succeed here — same "do not invite retry-by-paying-again"
     // reasoning as labTestPayment.js's identical case.
+    return {
+      success: false,
+      reason: 'appointment_creation_failed',
+      message: err?.response?.data?.message || err.message ||
+        'Payment succeeded but the appointment could not be created. Please contact support — do not pay again.',
+    };
+  }
+}
+
+/**
+ * 27 Jul 2026 — new. WALLET_BALANCE mode — mirrors
+ * payAndCreateLabTestOrderWithWallet in labTestPayment.js exactly: resolve
+ * the wallet/gateway split server-side → open Checkout ONLY for the
+ * shortfall (skipped if wallet covers it all) → complete the checkout
+ * intent, which creates the appointment only after the wallet debit +
+ * any gateway verification both succeed.
+ */
+export async function payAndCreateAppointmentWithWallet({
+  patientId, doctorId, appointmentType, doctorName, patientName, patientEmail, patientPhone,
+  appointmentPayload, countryCode, subscriptionPlanId,
+}) {
+  // Step 1 — resolve the wallet/gateway split
+  let split;
+  try {
+    const createRes = await paymentAPI.createAppointmentPaymentOrder({
+      patientId, doctorId, appointmentType, countryCode, subscriptionPlanId,
+      paymentMode: 'WALLET_BALANCE',
+    });
+    split = createRes.data;
+  } catch (err) {
+    return {
+      success: false,
+      reason: 'create_order_failed',
+      message: err?.response?.data?.error || err.message || 'Could not start the payment.',
+    };
+  }
+
+  // Step 2 — open Checkout only if there's a gateway shortfall
+  let gatewayPaymentId = null;
+  let gatewaySignature = null;
+
+  if (split.gatewayContributionMinorUnits > 0) {
+    let checkoutResult;
+    try {
+      checkoutResult = await openRazorpayCheckout({
+        orderId: split.razorpayOrderId,
+        amount: split.gatewayContributionMinorUnits,
+        currency: split.currency || 'INR',
+        name: 'Previu',
+        description: doctorName ? `Consultation with ${doctorName}` : 'Doctor consultation',
+        prefill: {
+          name: patientName || '',
+          email: patientEmail || '',
+          contact: patientPhone || '',
+        },
+        themeColor: '#b8843a',
+      });
+    } catch (err) {
+      return { success: false, reason: 'payment_failed', message: err.message };
+    }
+
+    if (!checkoutResult) {
+      return { success: false, reason: 'payment_cancelled' };
+    }
+    gatewayPaymentId = checkoutResult.razorpay_payment_id;
+    gatewaySignature = checkoutResult.razorpay_signature;
+  }
+
+  // Step 3 — complete the checkout intent, THEN create the appointment
+  try {
+    const res = await paymentAPI.payAndCreateAppointment({
+      appointment: appointmentPayload,
+      paymentMode: 'WALLET_BALANCE',
+      walletCheckoutIntentId: split.walletCheckoutIntentId,
+      razorpayPaymentId: gatewayPaymentId,
+      razorpaySignature: gatewaySignature,
+      countryCode,
+      subscriptionPlanId,
+    });
+    return { success: true, appointment: res.data };
+  } catch (err) {
     return {
       success: false,
       reason: 'appointment_creation_failed',
