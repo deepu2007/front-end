@@ -16,6 +16,7 @@ const PATIENT_NAV = [
   { to: '/patient/appointments/book', icon: '➕', label: 'Book Appointment', section: null     },
   // Lab Tests merges "My Lab Tests" and "Order Lab Test" — patients don't distinguish these
   { to: '/patient/lab-tests',         icon: '🧪', label: 'Lab Tests',        section: null     },
+  { to: '/patient/wallet',            icon: '👛', label: 'My Wallet',        section: null     },
   { to: '/patient/upload',            icon: '📄', label: 'Upload Report',   section: null     },
   { to: '/patient/previu-age',         icon: '🧬', label: 'My Biological Age', section: 'Health' },
   { to: '/patient/care-plan',          icon: '📋', label: 'My Care Plan',      section: 'Health' },

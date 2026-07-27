@@ -271,6 +271,22 @@ export const healthRecordAPI = {
     ),
 };
 
+export const walletAPI = {
+  getBalance: (patientId) =>
+    api.get(`/wallet/${patientId}/balance`),
+
+  getTransactions: (patientId, page = 0, size = 20) =>
+    api.get(`/wallet/${patientId}/transactions`, { params: { page, size } }),
+
+  createTopupOrder: (patientId, amountMinorUnits) =>
+    api.post(`/wallet/${patientId}/topup/create-order`, { amountMinorUnits }),
+
+  verifyTopup: (patientId, { razorpayOrderId, razorpayPaymentId, razorpaySignature, amountMinorUnits }) =>
+    api.post(`/wallet/${patientId}/topup/verify`, {
+      razorpayOrderId, razorpayPaymentId, razorpaySignature, amountMinorUnits,
+    }),
+};
+
 export default api;
 
 
