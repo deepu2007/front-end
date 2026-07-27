@@ -664,6 +664,10 @@ export function useLabTestBooking() {
     orderPhase,
     orderAttempt,
     savedRzp,
+    // 27 Jul 2026: new — lets pages distinguish wallet-paid orders from
+    // (future) Razorpay-paid ones, e.g. in the "payment received, order
+    // save failed" refund panel.
+    paidViaWallet: paidViaWalletRef.current,
     refundRequesting,
     refundResult,
     handleProceedToPayment,

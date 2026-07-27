@@ -22,7 +22,7 @@ export default function LabTestFormPage() {
 
   const {
     selectedPatient, selectedSku, selectedSlot,
-    orderPhase, orderAttempt, savedRzp,
+    orderPhase, orderAttempt, savedRzp, paidViaWallet,
     refundRequesting, refundResult,
     error,
     currentStep,
@@ -37,7 +37,7 @@ export default function LabTestFormPage() {
       ? 'Choose a lab test plan from the catalog'
       : !selectedSlot
         ? 'Pick an appointment slot at the patient location'
-        : 'Review and send payment link to patient';
+        : "Review and charge the patient's wallet";
 
   return (
     <AppShell breadcrumbs={BREADCRUMBS}>
@@ -91,15 +91,17 @@ export default function LabTestFormPage() {
             marginBottom: 16,
           }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 12 }}>
-              <span style={{ fontSize: 22 }}>💳</span>
+              <span style={{ fontSize: 22 }}>{paidViaWallet ? '👛' : '💳'}</span>
               <div>
                 <div style={{ fontWeight: 700, fontSize: 15, color: 'var(--text-primary)' }}>
-                  Payment received — order save failed
+                  {paidViaWallet ? 'Wallet charged — order save failed' : 'Payment received — order save failed'}
                 </div>
                 <div style={{ fontSize: 13, color: 'var(--text-muted)', marginTop: 2 }}>
-                  {savedRzp?.razorpay_payment_id
-                    ? `Razorpay Payment ID: ${savedRzp.razorpay_payment_id}`
-                    : 'Your payment was captured by Razorpay.'}
+                  {paidViaWallet
+                    ? "The patient's wallet was debited, but the order could not be saved."
+                    : savedRzp?.razorpay_payment_id
+                      ? `Razorpay Payment ID: ${savedRzp.razorpay_payment_id}`
+                      : 'Your payment was captured by Razorpay.'}
                 </div>
               </div>
             </div>
@@ -247,14 +249,14 @@ export default function LabTestFormPage() {
                     disabled={orderPhase !== 'idle' || !selectedPatient || !selectedSku || !selectedSlot}
                   >
                     {orderPhase === 'paying'
-                      ? 'Opening payment…'
+                      ? 'Charging wallet…'
                       : orderPhase === 'saving'
                         ? 'Saving order…'
                         : orderPhase === 'refund'
                           ? 'Order failed — use refund above'
                           : selectedSku
-                            ? `💳 Pay ${formatPrice(selectedSku.rate)} & Send Link`
-                            : '💳 Proceed to Payment'}
+                            ? `👛 Charge ${formatPrice(selectedSku.rate)} to Patient Wallet`
+                            : '👛 Charge Patient Wallet'}
                   </button>
                   <button className="btn btn-ghost" type="button" onClick={() => navigate('/lab-tests')}>
                     Cancel
