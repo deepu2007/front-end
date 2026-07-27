@@ -30,6 +30,23 @@ export function useLabTestBooking() {
   const [showDropdown,    setShowDropdown]    = useState(false);
   const searchRef = useRef(null);
 
+  // 27 Jul 2026: new — centralized here (rather than fetched separately by
+  // OrderSummary/ReviewPayStep) so there's one source of truth shared by the
+  // always-visible sticky sidebar, the review step, AND the submit button's
+  // disabled state below. Deepu's UX feedback, 27 Jul 2026: the insufficient-
+  // balance warning was easy to miss because it only appeared in inline
+  // content that scrolls away, while the "Charge" button sits in a sticky
+  // footer that's always visible — a navigator could click it without ever
+  // scrolling to see why it would fail. Fix: surface the balance in the
+  // ALSO-sticky Order Summary sidebar, and disable the button itself.
+  const [walletBalanceMinorUnits, setWalletBalanceMinorUnits] = useState(null);
+  useEffect(() => {
+    if (!selectedPatient?.id) { setWalletBalanceMinorUnits(null); return; }
+    walletAPI.getBalance(selectedPatient.id)
+      .then(res => setWalletBalanceMinorUnits(res.data.balanceMinorUnits ?? 0))
+      .catch(() => setWalletBalanceMinorUnits(null));
+  }, [selectedPatient?.id]);
+
   // ── Catalog / Plans ────────────────────────────────────────────────────────
   const [skuList,        setSkuList]        = useState([]);
   const [catalogLoading, setCatalogLoading] = useState(false);
@@ -420,6 +437,20 @@ export function useLabTestBooking() {
     const payload = buildOrderPayload();
     if (!payload) { setError('Please complete patient, plan, and slot.'); return; }
 
+    // 27 Jul 2026: new — client-side pre-check, defense-in-depth alongside
+    // the submit button's disabled state (which should normally prevent
+    // reaching this code at all when the balance is known to be
+    // insufficient). Fails with the same wording the backend would use, so
+    // there's no visible inconsistency if this guard is ever what actually
+    // catches it (e.g. stale state).
+    if (insufficientWalletBalance) {
+      setError(
+        `Insufficient wallet balance: have ₹${(walletBalanceMinorUnits / 100).toLocaleString('en-IN')}, ` +
+        `need ₹${priceRupees.toLocaleString('en-IN')}. Ask the patient to add money to their wallet.`
+      );
+      return;
+    }
+
     setOrderPhase('paying');
 
     // ── Step 1: Debit the patient's wallet for the full amount ────────────────
@@ -621,6 +652,13 @@ export function useLabTestBooking() {
 
   const currentStep = !selectedPatient ? 1 : !selectedSku ? 2 : !selectedSlot ? 3 : 4;
 
+  // 27 Jul 2026: new — derived once here rather than recomputed differently
+  // in each consumer, so OrderSummary's warning and the submit button's
+  // disabled state can never disagree with each other.
+  const priceRupees = selectedSku?.rate?.sellingPrice ?? selectedSku?.rate?.listingPrice ?? 0;
+  const insufficientWalletBalance =
+    walletBalanceMinorUnits !== null && (walletBalanceMinorUnits / 100) < priceRupees;
+
   return {
     // Patient search
     patientQuery, setPatientQuery,
@@ -629,6 +667,9 @@ export function useLabTestBooking() {
     searchLoading,
     showDropdown, setShowDropdown,
     searchRef,
+    // Wallet
+    walletBalanceMinorUnits,
+    insufficientWalletBalance,
     // Catalog
     skuList,
     catalogLoading,

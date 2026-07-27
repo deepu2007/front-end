@@ -48,6 +48,16 @@ export default function BookAppointmentPage() {
       .catch(() => setWalletBalanceMinorUnits(null));
   }, [selectedPatient?.id]);
 
+  // 27 Jul 2026: new — flat ₹250 today (AppointmentPricingService is the
+  // one place to change if/when per-doctor/visit-type pricing exists —
+  // same flag already used everywhere else in this codebase for this
+  // value). Used ONLY for this page's own disabled-button pre-check —
+  // the actual charge is always resolved server-side, never trusted from
+  // here.
+  const APPOINTMENT_FLAT_FEE_RUPEES = 250;
+  const insufficientWalletBalance =
+    walletBalanceMinorUnits !== null && (walletBalanceMinorUnits / 100) < APPOINTMENT_FLAT_FEE_RUPEES;
+
   // 27 Jul 2026: new — checked once on page load, not because this page can
   // do anything different if Razorpay IS enabled (that path isn't built —
   // see NavigatorPaymentConfig.java's Javadoc), but so the navigator sees a
@@ -146,6 +156,15 @@ export default function BookAppointmentPage() {
     if (!selectedPatient) { setError('Please select a patient.'); return; }
     if (!selDate || !selSlot) { setError('Please select a date and time slot.'); return; }
     if (!form.doctorId) { setError('Please select a doctor.'); return; }
+    // 27 Jul 2026: new — client-side pre-check, defense-in-depth alongside
+    // the submit button's disabled state below.
+    if (insufficientWalletBalance) {
+      setError(
+        `Insufficient wallet balance: have ₹${(walletBalanceMinorUnits / 100).toLocaleString('en-IN')}, ` +
+        `need ₹${APPOINTMENT_FLAT_FEE_RUPEES}. Ask the patient to add money to their wallet.`
+      );
+      return;
+    }
     setSaving(true); setError('');
     try {
       const dateStr = `${calYear}-${String(calMonth + 1).padStart(2,'0')}-${String(selDate).padStart(2,'0')}`;
@@ -428,16 +447,32 @@ export default function BookAppointmentPage() {
               />
               <div style={{ marginTop: 16, display: 'flex', gap: 12, alignItems: 'center' }}>
                 <button className="btn btn-primary btn-lg" type="submit"
-                  disabled={saving || !selectedPatient || !selDate || !selSlot || !form.doctorId}>
-                  {saving ? 'Booking…' : '👛 Confirm Booking (charged to patient wallet)'}
+                  disabled={
+                    saving || !selectedPatient || !selDate || !selSlot || !form.doctorId ||
+                    insufficientWalletBalance
+                  }>
+                  {saving
+                    ? 'Booking…'
+                    : insufficientWalletBalance
+                      ? '👛 Insufficient Wallet Balance'
+                      : '👛 Confirm Booking (charged to patient wallet)'}
                 </button>
                 <button className="btn btn-ghost" type="button" onClick={() => navigate(-1)}>Cancel</button>
               </div>
-              {(!selectedPatient || !selDate || !selSlot || !form.doctorId) && (
+              {/* 27 Jul 2026: new — insufficientWalletBalance check added
+                  here (Deepu's UX feedback, 27 Jul 2026): this text sits
+                  right next to the button, so it's visible even if the
+                  navigator never scrolls up to the patient card. */}
+              {(!selectedPatient || !selDate || !selSlot || !form.doctorId) ? (
                 <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 8 }}>
                   ℹ {!selectedPatient ? 'Select a patient' : !form.doctorId ? 'Select a doctor' : 'Select a date and time slot'} to confirm
                 </div>
-              )}
+              ) : insufficientWalletBalance ? (
+                <div style={{ fontSize: 12, color: '#c0392b', marginTop: 8, fontWeight: 600 }}>
+                  ⚠️ Patient's wallet balance (₹{(walletBalanceMinorUnits / 100).toLocaleString('en-IN')}) is too low.
+                  Ask them to top up first.
+                </div>
+              ) : null}
             </div>
           </div>
 

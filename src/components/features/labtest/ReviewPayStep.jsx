@@ -1,6 +1,5 @@
-import React, { useState, useEffect } from 'react';
+import React from 'react';
 import { formatDisplayDate, formatPrice, slotLabel } from '../../../utils/labTestUtils';
-import { walletAPI } from '../../../services/api';
 
 export default function ReviewPayStep({
   selectedPatient,
@@ -8,21 +7,11 @@ export default function ReviewPayStep({
   selectedSlot,
   appointmentDate,
   address,
+  walletBalanceMinorUnits,
+  insufficientWalletBalance,
 }) {
-  // 27 Jul 2026: new — navigator bookings are wallet-only (Deepu, 27 Jul
-  // 2026), so the navigator needs to see the balance BEFORE clicking
-  // "Pay" — not only discover it's insufficient after the request fails.
-  const [walletBalanceMinorUnits, setWalletBalanceMinorUnits] = useState(null);
-  useEffect(() => {
-    if (!selectedPatient?.id) return;
-    walletAPI.getBalance(selectedPatient.id)
-      .then(res => setWalletBalanceMinorUnits(res.data.balanceMinorUnits ?? 0))
-      .catch(() => setWalletBalanceMinorUnits(null));
-  }, [selectedPatient?.id]);
-
   const priceRupees = selectedSku?.rate?.sellingPrice ?? selectedSku?.rate?.listingPrice ?? 0;
   const balanceRupees = walletBalanceMinorUnits !== null ? walletBalanceMinorUnits / 100 : null;
-  const insufficientBalance = balanceRupees !== null && balanceRupees < priceRupees;
 
   return (
     <div className="form-section fade-in-up delay-4">
@@ -38,19 +27,23 @@ export default function ReviewPayStep({
       </div>
 
       {/* 27 Jul 2026: new — proactive wallet balance / insufficient-funds
-          notice, so the navigator can ask the patient to top up BEFORE
-          attempting to pay, not just after a failed request. */}
+          notice. Balance now comes from the centralized state in
+          useLabTestBooking.js (also shown in the always-visible Order
+          Summary sidebar and used to disable the submit button) rather
+          than a separate fetch here — three places showing the same value
+          from one source, not three independently-fetched copies that
+          could drift out of sync with each other. */}
       {walletBalanceMinorUnits !== null && (
         <div style={{
           marginTop: 10, marginBottom: 4, padding: '10px 14px',
           borderRadius: 'var(--radius-sm)',
-          background: insufficientBalance ? '#fdecea' : 'var(--blue-bg, #e8f4fd)',
-          border: `1px solid ${insufficientBalance ? '#e74c3c' : 'var(--brand-blue, #1a7a9a)'}`,
+          background: insufficientWalletBalance ? '#fdecea' : 'var(--blue-bg, #e8f4fd)',
+          border: `1px solid ${insufficientWalletBalance ? '#e74c3c' : 'var(--brand-blue, #1a7a9a)'}`,
           fontSize: 13, fontWeight: 600,
-          color: insufficientBalance ? '#c0392b' : 'var(--brand-blue, #1a7a9a)',
+          color: insufficientWalletBalance ? '#c0392b' : 'var(--brand-blue, #1a7a9a)',
         }}>
           👛 Patient wallet balance: ₹{balanceRupees.toLocaleString('en-IN')}
-          {insufficientBalance && (
+          {insufficientWalletBalance && (
             <> — insufficient for this ₹{priceRupees.toLocaleString('en-IN')} order.
               Ask the patient to add money to their wallet before proceeding.</>
           )}
