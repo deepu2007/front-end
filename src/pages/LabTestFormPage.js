@@ -29,6 +29,7 @@ export default function LabTestFormPage() {
     handleProceedToPayment, handleRetry, handleRequestRefund,
     appointmentDate, address,
     razorpayEnabledForNavigator,
+    walletBalanceMinorUnits, insufficientWalletBalance,
   } = booking;
 
   const pageSubtitle = !selectedPatient
@@ -208,6 +209,8 @@ export default function LabTestFormPage() {
                   selectedSlot={selectedSlot}
                   appointmentDate={appointmentDate}
                   address={address}
+                  walletBalanceMinorUnits={walletBalanceMinorUnits}
+                  insufficientWalletBalance={insufficientWalletBalance}
                 />
               )}
 
@@ -219,6 +222,8 @@ export default function LabTestFormPage() {
               selectedSlot={selectedSlot}
               appointmentDate={appointmentDate}
               address={address}
+              walletBalanceMinorUnits={walletBalanceMinorUnits}
+              insufficientWalletBalance={insufficientWalletBalance}
             />
           </div>
 
@@ -246,7 +251,10 @@ export default function LabTestFormPage() {
                   <button
                     className="btn btn-primary btn-lg"
                     type="submit"
-                    disabled={orderPhase !== 'idle' || !selectedPatient || !selectedSku || !selectedSlot}
+                    disabled={
+                      orderPhase !== 'idle' || !selectedPatient || !selectedSku || !selectedSlot ||
+                      insufficientWalletBalance
+                    }
                   >
                     {orderPhase === 'paying'
                       ? 'Charging wallet…'
@@ -254,14 +262,22 @@ export default function LabTestFormPage() {
                         ? 'Saving order…'
                         : orderPhase === 'refund'
                           ? 'Order failed — use refund above'
-                          : selectedSku
-                            ? `👛 Charge ${formatPrice(selectedSku.rate)} to Patient Wallet`
-                            : '👛 Charge Patient Wallet'}
+                          : insufficientWalletBalance
+                            ? '👛 Insufficient Wallet Balance'
+                            : selectedSku
+                              ? `👛 Charge ${formatPrice(selectedSku.rate)} to Patient Wallet`
+                              : '👛 Charge Patient Wallet'}
                   </button>
                   <button className="btn btn-ghost" type="button" onClick={() => navigate('/lab-tests')}>
                     Cancel
                   </button>
-                  {(!selectedPatient || !selectedSku || !selectedSlot) && (
+                  {/* 27 Jul 2026: new — insufficientWalletBalance check added
+                      here too (Deepu's UX feedback, 27 Jul 2026), so this
+                      helper text — which sits right next to the button,
+                      unlike the review-step warning further up the page —
+                      is the thing a navigator sees even if they never
+                      scroll. */}
+                  {(!selectedPatient || !selectedSku || !selectedSlot) ? (
                     <div style={{ fontSize: 12, color: 'var(--text-muted)', alignSelf: 'center' }}>
                       ℹ {!selectedPatient
                           ? 'Select a patient'
@@ -269,7 +285,12 @@ export default function LabTestFormPage() {
                             ? 'Select a plan'
                             : 'Select an appointment slot'} to continue
                     </div>
-                  )}
+                  ) : insufficientWalletBalance ? (
+                    <div style={{ fontSize: 12, color: '#c0392b', alignSelf: 'center', fontWeight: 600 }}>
+                      ⚠️ Patient's wallet balance (₹{(walletBalanceMinorUnits / 100).toLocaleString('en-IN')}) is too low.
+                      Ask them to top up first.
+                    </div>
+                  ) : null}
                 </>
               )}
             </div>

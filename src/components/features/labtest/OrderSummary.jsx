@@ -7,6 +7,8 @@ export default function OrderSummary({
   selectedSlot,
   appointmentDate,
   address,
+  walletBalanceMinorUnits,
+  insufficientWalletBalance,
 }) {
   const checklist = [
     { label: 'Patient selected', done: !!selectedPatient },
@@ -92,6 +94,34 @@ export default function OrderSummary({
             </div>
           )}
         </div>
+
+        {selectedSku && walletBalanceMinorUnits !== null && (
+          <div
+            className="lab-summary-row"
+            style={{
+              background: insufficientWalletBalance ? '#fdecea' : 'transparent',
+              borderRadius: 'var(--radius-sm)',
+              padding: insufficientWalletBalance ? '8px 10px' : 0,
+              marginTop: insufficientWalletBalance ? 8 : 0,
+            }}
+          >
+            <div className="lab-summary-icon">👛</div>
+            <div>
+              <div className="lab-summary-label">Patient wallet balance</div>
+              <div
+                className="lab-summary-value"
+                style={{ color: insufficientWalletBalance ? '#c0392b' : undefined, fontWeight: 700 }}
+              >
+                ₹{(walletBalanceMinorUnits / 100).toLocaleString('en-IN')}
+              </div>
+              {insufficientWalletBalance && (
+                <div style={{ fontSize: 11, color: '#c0392b', marginTop: 2, lineHeight: 1.4 }}>
+                  ⚠️ Not enough to cover this order. Ask the patient to top up first.
+                </div>
+              )}
+            </div>
+          </div>
+        )}
 
         {selectedSku && (
           <div className="lab-summary-total">
