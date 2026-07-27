@@ -21,6 +21,12 @@
 // with the payment result directly, so "communicating success back to chat"
 // isn't a separate problem to solve — the calling code gets the result in
 // the same call stack.
+//
+// 27 Jul 2026 — added payAndCreateLabTestOrderWithWallet below. Kept as a
+// SEPARATE function rather than a paymentMode branch inside
+// payAndCreateLabTestOrder — same reasoning already used throughout this
+// codebase for keeping paid/unpaid or wallet/gateway paths as distinct
+// functions: zero risk of changing the existing RAZORPAY_UPFRONT behaviour.
 
 import { paymentAPI } from '../services/api';
 import { openRazorpayCheckout } from '../services/razorpay';
@@ -143,6 +149,92 @@ export async function payAndCreateLabTestOrder({
     // one case that genuinely needs manual reconciliation, not just a
     // "click to retry" — the backend logs this loudly for exactly that
     // reason (see LabTestServiceImpl.createOrderWithPayment's Javadoc).
+    return {
+      success: false,
+      reason: 'order_creation_failed',
+      message: err?.response?.data?.message || err.message ||
+        'Payment succeeded but the order could not be created. Please contact support — do not pay again.',
+    };
+  }
+}
+
+/**
+ * 27 Jul 2026 — new. WALLET_BALANCE mode: asks the server how much of the
+ * panel price the patient's wallet can cover, opens Razorpay Checkout ONLY
+ * for the shortfall (skipped entirely if the wallet covers it all), then
+ * completes the order using the wallet checkout intent instead of a raw
+ * gateway signature. Same params/return shape as payAndCreateLabTestOrder
+ * above (minus paymentMode, which is always 'WALLET_BALANCE' here).
+ */
+export async function payAndCreateLabTestOrderWithWallet({
+  patientId, panelCode, testCode, panelName, patientName, patientEmail, patientPhone, orderPayload,
+  countryCode, subscriptionPlanId,
+}) {
+  // Step 1 — resolve the wallet/gateway split (server-side, same panel price
+  // resolution as the plain flow above — just also asks WalletService how
+  // much of it the wallet can cover).
+  let split;
+  try {
+    const createRes = await paymentAPI.createLabTestPaymentOrder({
+      patientId, panelCode, testCode, countryCode, subscriptionPlanId,
+      paymentMode: 'WALLET_BALANCE',
+    });
+    split = createRes.data;
+  } catch (err) {
+    return {
+      success: false,
+      reason: 'create_order_failed',
+      message: err?.response?.data?.error || err.message || 'Could not start the payment.',
+    };
+  }
+
+  // Step 2 — open Checkout ONLY if there's a gateway shortfall to cover.
+  let gatewayPaymentId = null;
+  let gatewaySignature = null;
+
+  if (split.gatewayContributionMinorUnits > 0) {
+    let checkoutResult;
+    try {
+      checkoutResult = await openRazorpayCheckout({
+        orderId: split.razorpayOrderId,
+        amount: split.gatewayContributionMinorUnits,
+        currency: split.currency || 'INR',
+        name: 'Previu',
+        description: panelName || split.panelName || `${panelCode} Panel`,
+        prefill: {
+          name: patientName || '',
+          email: patientEmail || '',
+          contact: patientPhone || '',
+        },
+        themeColor: '#b8843a',
+      });
+    } catch (err) {
+      return { success: false, reason: 'payment_failed', message: err.message };
+    }
+
+    if (!checkoutResult) {
+      return { success: false, reason: 'payment_cancelled' };
+    }
+    gatewayPaymentId = checkoutResult.razorpay_payment_id;
+    gatewaySignature = checkoutResult.razorpay_signature;
+  }
+  // else: wallet covered the full amount — no Checkout modal was ever shown,
+  // proceed straight to completing the intent below.
+
+  // Step 3 — complete the checkout intent (verifies gateway portion if any,
+  // debits wallet portion if any, THEN creates the Thyrocare order).
+  try {
+    const orderRes = await paymentAPI.payAndCreateLabTestOrder({
+      order: orderPayload,
+      paymentMode: 'WALLET_BALANCE',
+      walletCheckoutIntentId: split.walletCheckoutIntentId,
+      razorpayPaymentId: gatewayPaymentId,
+      razorpaySignature: gatewaySignature,
+      countryCode,
+      subscriptionPlanId,
+    });
+    return { success: true, order: orderRes.data };
+  } catch (err) {
     return {
       success: false,
       reason: 'order_creation_failed',

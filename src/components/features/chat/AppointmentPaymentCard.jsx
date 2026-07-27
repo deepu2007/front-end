@@ -6,9 +6,13 @@
 // appointment. Uses the standard Razorpay Checkout modal (confirmed with
 // Deepu for the lab-test card; same choice applies here — not a custom
 // panel or embedded screen).
+//
+// 27 Jul 2026 — added a wallet payment option, mirroring
+// LabTestPaymentCard.jsx exactly.
 
-import React, { useState } from 'react';
-import { payAndCreateAppointment } from '../../../utils/appointmentPayment';
+import React, { useState, useEffect } from 'react';
+import { payAndCreateAppointment, payAndCreateAppointmentWithWallet } from '../../../utils/appointmentPayment';
+import { walletAPI } from '../../../services/api';
 
 const C = {
   navy:       '#0d1e35',
@@ -35,13 +39,25 @@ export default function AppointmentPaymentCard({
   const [status, setStatus]   = useState('idle'); // idle | processing | success | failed
   const [message, setMessage] = useState('');
   const [apptRef, setApptRef] = useState(null);
+  const [walletBalanceMinorUnits, setWalletBalanceMinorUnits] = useState(0);
 
-  const handleClick = async () => {
+  useEffect(() => {
+    let cancelled = false;
+    if (patient?.id) {
+      walletAPI.getBalance(patient.id)
+        .then((res) => { if (!cancelled) setWalletBalanceMinorUnits(res.data.balanceMinorUnits || 0); })
+        .catch(() => { /* silent — wallet option just won't show if this fails */ });
+    }
+    return () => { cancelled = true; };
+  }, [patient?.id]);
+
+  const runPayment = async (usingWallet) => {
     if (status === 'processing' || status === 'success') return;
     setStatus('processing');
     setMessage('');
 
-    const result = await payAndCreateAppointment({
+    const payFn = usingWallet ? payAndCreateAppointmentWithWallet : payAndCreateAppointment;
+    const result = await payFn({
       patientId:    patient?.id,
       doctorId,
       appointmentType,
@@ -71,21 +87,15 @@ export default function AppointmentPaymentCard({
   };
 
   const clickable = status === 'idle' || status === 'failed';
+  const showWalletOption = clickable && walletBalanceMinorUnits > 0;
 
   return (
     <div style={{ maxWidth: 320 }}>
       <div
-        role="button"
-        tabIndex={clickable ? 0 : -1}
-        onClick={clickable ? handleClick : undefined}
-        onKeyDown={(e) => {
-          if (clickable && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); handleClick(); }
-        }}
         style={{
           border: `1.5px solid ${status === 'success' ? C.good : status === 'failed' ? C.bad : C.goldBorder}`,
           borderRadius: 12,
           overflow: 'hidden',
-          cursor: clickable ? 'pointer' : 'default',
           background: C.white,
           boxShadow: '0 1px 3px rgba(13,30,53,0.08)',
         }}
@@ -114,16 +124,46 @@ export default function AppointmentPaymentCard({
               ✅ Appointment confirmed{apptRef ? ` — Ref ${apptRef}` : ''}
             </div>
           ) : (
-            <div style={{
-              display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6,
-              padding: '8px 12px', borderRadius: 8,
-              background: status === 'failed' ? C.badTint : C.goldLight,
-              border: `1px solid ${status === 'failed' ? C.bad : C.goldBorder}`,
-              fontSize: 12, fontWeight: 600,
-              color: status === 'failed' ? C.bad : C.gold,
-            }}>
-              {status === 'processing' ? '⏳ Processing…' : status === 'failed' ? '⚠ Retry payment' : '💳 Pay & Book Appointment'}
-            </div>
+            <>
+              <div
+                role="button"
+                tabIndex={clickable ? 0 : -1}
+                onClick={clickable ? () => runPayment(false) : undefined}
+                onKeyDown={(e) => {
+                  if (clickable && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); runPayment(false); }
+                }}
+                style={{
+                  display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6,
+                  padding: '8px 12px', borderRadius: 8,
+                  background: status === 'failed' ? C.badTint : C.goldLight,
+                  border: `1px solid ${status === 'failed' ? C.bad : C.goldBorder}`,
+                  fontSize: 12, fontWeight: 600,
+                  color: status === 'failed' ? C.bad : C.gold,
+                  cursor: clickable ? 'pointer' : 'default',
+                }}
+              >
+                {status === 'processing' ? '⏳ Processing…' : status === 'failed' ? '⚠ Retry payment' : '💳 Pay & Book Appointment'}
+              </div>
+
+              {showWalletOption && (
+                <div
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => runPayment(true)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); runPayment(true); }
+                  }}
+                  style={{
+                    display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6,
+                    padding: '8px 12px', borderRadius: 8, marginTop: 8,
+                    background: C.white, border: `1px solid ${C.navy}`,
+                    fontSize: 12, fontWeight: 600, color: C.navy, cursor: 'pointer',
+                  }}
+                >
+                  👛 Pay with wallet ({formatRupees(walletBalanceMinorUnits)} available)
+                </div>
+              )}
+            </>
           )}
         </div>
       </div>
