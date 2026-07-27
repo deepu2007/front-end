@@ -6,8 +6,8 @@ import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { PatientAppShell } from '../components/PatientLayout';
 import { usePatient } from '../context/PatientContext';
-import { doctorAPI, appointmentAPI } from '../services/api';
-import { payAndCreateAppointment } from '../utils/appointmentPayment';
+import { doctorAPI, appointmentAPI, walletAPI } from '../services/api';
+import { payAndCreateAppointment, payAndCreateAppointmentWithWallet } from '../utils/appointmentPayment';
 
 // Date helpers
 function today() { return new Date().toISOString().slice(0, 10); }
@@ -37,6 +37,15 @@ export default function PatientBookAppointmentPage() {
   const [selectedDate, setSelectedDate]     = useState(today());
   const [selectedSlot, setSelectedSlot]     = useState('');
   const [apptType, setApptType]             = useState('CONSULTATION');
+  const [walletBalanceMinorUnits, setWalletBalanceMinorUnits] = useState(0);
+
+  // 27 Jul 2026: new — powers the "Pay with wallet" option below.
+  useEffect(() => {
+    if (!patient?.id) return;
+    walletAPI.getBalance(patient.id)
+      .then(res => setWalletBalanceMinorUnits(res.data.balanceMinorUnits || 0))
+      .catch(() => { /* silent — wallet option just won't show if this fails */ });
+  }, [patient?.id]);
 
   // Load doctors
   useEffect(() => {
@@ -63,7 +72,7 @@ export default function PatientBookAppointmentPage() {
       .finally(() => setLoadingSlots(false));
   }, [selectedDoctor, selectedDate]);
 
-  async function handleBook() {
+  async function handleBook(usingWallet) {
     if (!selectedDoctor || !selectedDate || !selectedSlot) {
       setError('Please select a doctor, date and time slot.');
       return;
@@ -89,7 +98,12 @@ export default function PatientBookAppointmentPage() {
         appointmentType: apptType,
       };
 
-      const result = await payAndCreateAppointment({
+      // 27 Jul 2026: routes to the wallet-combined checkout when the patient
+      // picked "Pay with wallet" — same two functions used by the chat
+      // ordering flow (src/utils/appointmentPayment.js), not a separate
+      // implementation.
+      const payFn = usingWallet ? payAndCreateAppointmentWithWallet : payAndCreateAppointment;
+      const result = await payFn({
         patientId:    patient.id,
         doctorId:     selectedDoctor,
         appointmentType: apptType,
@@ -338,7 +352,7 @@ export default function PatientBookAppointmentPage() {
           {/* Confirm button */}
           <button
             type="button"
-            onClick={handleBook}
+            onClick={() => handleBook(false)}
             disabled={submitting || !selectedDoctor || !selectedDate || !selectedSlot}
             style={{
               padding: '12px 24px', borderRadius: 'var(--radius-md)',
@@ -353,6 +367,26 @@ export default function PatientBookAppointmentPage() {
           >
             {submitting ? 'Processing…' : 'Pay & Confirm Appointment'}
           </button>
+
+          {/* 27 Jul 2026: new — wallet payment option, only shown once there's
+              an actual balance to offer. Mirrors the chat card's approach. */}
+          {walletBalanceMinorUnits > 0 && selectedDoctor && selectedDate && selectedSlot && (
+            <button
+              type="button"
+              onClick={() => handleBook(true)}
+              disabled={submitting}
+              style={{
+                padding: '10px 24px', borderRadius: 'var(--radius-md)',
+                background: 'var(--bg-surface)',
+                border: '1.5px solid var(--brand-dark)', color: 'var(--brand-dark)',
+                fontWeight: 600, fontSize: 14,
+                cursor: submitting ? 'not-allowed' : 'pointer',
+                fontFamily: 'inherit', marginTop: 4,
+              }}
+            >
+              👛 Pay with wallet (₹{(walletBalanceMinorUnits / 100).toLocaleString('en-IN')} available)
+            </button>
+          )}
         </div>
       </div>
     </PatientAppShell>
