@@ -72,6 +72,29 @@ export default function PatientWalletPage() {
 
   useEffect(() => { loadWallet(); }, [loadWallet]);
 
+  // 27 Jul 2026 — fix: after a UPI/netbanking redirect (leaves the browser
+  // tab, comes back), some mobile browsers discard the page's JS context and
+  // reload fresh — the in-page Razorpay `handler` callback that would have
+  // called loadWallet() never gets a chance to fire, since the JS execution
+  // that was waiting on it is gone. The wallet DOES get credited correctly
+  // server-side (that's why a manual refresh shows the right balance) — this
+  // just makes sure the UI catches up on its own instead of requiring one.
+  // Covers both: the tab regaining visibility (mobile: switching back from a
+  // UPI app) and the window regaining focus (desktop: alt-tabbing back).
+  useEffect(() => {
+    const handleVisibilityOrFocus = () => {
+      if (document.visibilityState === 'visible') {
+        loadWallet();
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibilityOrFocus);
+    window.addEventListener('focus', handleVisibilityOrFocus);
+    return () => {
+      document.removeEventListener('visibilitychange', handleVisibilityOrFocus);
+      window.removeEventListener('focus', handleVisibilityOrFocus);
+    };
+  }, [loadWallet]);
+
   const handleTopup = async (rupees) => {
     if (!patient?.id) return;
     if (rupees < MIN_TOPUP_RUPEES) {
