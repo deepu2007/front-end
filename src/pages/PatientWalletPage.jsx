@@ -31,13 +31,22 @@ function formatDate(iso) {
   });
 }
 
+// 28 Jul 2026 — updated. Backend's "Transaction History" endpoint now
+// returns the UNIFIED ledger (Deepu, 28 Jul 2026: same screen/endpoint for
+// patient and navigator) — wallet types are now prefixed WALLET_, and two
+// new synthetic types (RAZORPAY_LAB_ORDER/RAZORPAY_APPOINTMENT) represent
+// the gateway portion of a payment that never touched the wallet at all.
 const TXN_LABELS = {
-  CREDIT_TOPUP:      { label: 'Added money',        sign: '+', color: 'var(--green)' },
-  CREDIT_REFUND:     { label: 'Refund',              sign: '+', color: 'var(--green)' },
-  CREDIT_ADJUSTMENT: { label: 'Adjustment credit',   sign: '+', color: 'var(--green)' },
-  DEBIT_LAB_ORDER:   { label: 'Lab test order',      sign: '−', color: 'var(--red)' },
-  DEBIT_APPOINTMENT: { label: 'Doctor appointment',  sign: '−', color: 'var(--red)' },
-  DEBIT_ADJUSTMENT:  { label: 'Adjustment debit',    sign: '−', color: 'var(--red)' },
+  WALLET_CREDIT_TOPUP:      { label: 'Added money',        sign: '+', color: 'var(--green)' },
+  WALLET_CREDIT_REFUND:     { label: 'Refund',              sign: '+', color: 'var(--green)' },
+  WALLET_CREDIT_ADJUSTMENT: { label: 'Adjustment credit',   sign: '+', color: 'var(--green)' },
+  WALLET_DEBIT_LAB_ORDER:   { label: 'Lab test order',      sign: '−', color: 'var(--red)' },
+  WALLET_DEBIT_APPOINTMENT: { label: 'Doctor appointment',  sign: '−', color: 'var(--red)' },
+  WALLET_DEBIT_ADJUSTMENT:  { label: 'Adjustment debit',    sign: '−', color: 'var(--red)' },
+  // Gateway-only — paid entirely (or partly) via Razorpay, never debited
+  // from the wallet, so there's no running balance to show for these rows.
+  RAZORPAY_LAB_ORDER:       { label: 'Lab test order (card/UPI)',     sign: '−', color: 'var(--red)' },
+  RAZORPAY_APPOINTMENT:     { label: 'Doctor appointment (card/UPI)', sign: '−', color: 'var(--red)' },
 };
 
 export default function PatientWalletPage() {
@@ -46,6 +55,9 @@ export default function PatientWalletPage() {
 
   const [balanceMinorUnits, setBalanceMinorUnits] = useState(null);
   const [transactions, setTransactions] = useState([]);
+  const [txnPage, setTxnPage] = useState(0);
+  const [txnTotalPages, setTxnTotalPages] = useState(1);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
 
@@ -63,12 +75,32 @@ export default function PatientWalletPage() {
       ]);
       setBalanceMinorUnits(balanceRes.data.balanceMinorUnits);
       setTransactions(txnRes.data.transactions || []);
+      setTxnPage(0);
+      setTxnTotalPages(txnRes.data.totalPages ?? 1);
     } catch (e) {
       setError(true);
     } finally {
       setLoading(false);
     }
   }, [patient?.id]);
+
+  // 28 Jul 2026 — new. The unified ledger can genuinely be longer now
+  // (gateway-only entries added on top of wallet ones), so a flat 20-row
+  // list with no way to see more wasn't going to hold up.
+  const loadMoreTransactions = async () => {
+    if (!patient?.id || loadingMore || txnPage + 1 >= txnTotalPages) return;
+    setLoadingMore(true);
+    try {
+      const nextPage = txnPage + 1;
+      const res = await walletAPI.getTransactions(patient.id, nextPage, 20);
+      setTransactions(prev => [...prev, ...(res.data.transactions || [])]);
+      setTxnPage(nextPage);
+    } catch {
+      toast.error('Could not load more transactions.');
+    } finally {
+      setLoadingMore(false);
+    }
+  };
 
   useEffect(() => { loadWallet(); }, [loadWallet]);
 
@@ -264,7 +296,7 @@ export default function PatientWalletPage() {
               borderRadius: 'var(--radius-lg)', padding: '20px 24px',
             }}>
               <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-primary)', marginBottom: 14 }}>
-                Recent activity
+                Transaction History
               </div>
 
               {transactions.length === 0 && (
@@ -299,6 +331,23 @@ export default function PatientWalletPage() {
                   );
                 })}
               </div>
+
+              {txnPage + 1 < txnTotalPages && (
+                <button
+                  type="button"
+                  onClick={loadMoreTransactions}
+                  disabled={loadingMore}
+                  style={{
+                    marginTop: 14, width: '100%', padding: '9px 12px',
+                    borderRadius: 'var(--radius-sm)', border: '1px solid var(--border)',
+                    background: 'var(--bg-subtle)', color: 'var(--text-primary)',
+                    fontSize: 13, fontWeight: 500, cursor: loadingMore ? 'default' : 'pointer',
+                    opacity: loadingMore ? 0.6 : 1,
+                  }}
+                >
+                  {loadingMore ? 'Loading…' : 'Load more'}
+                </button>
+              )}
             </div>
           </>
         )}
