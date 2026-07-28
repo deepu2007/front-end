@@ -379,55 +379,94 @@ export default function LabTestOrderDetailPage() {
                   // reflect THEIR pipeline only, so a cancelled order still
                   // shows "ORDER PLACED" as the current step forever (their
                   // data was never updated to reflect our cancellation,
-                  // because their pipeline doesn't have a slot for it). Once
-                  // our own order.orderStatus says cancelled, stop trusting
-                  // those flags — grey out every step instead of leaving one
-                  // misleadingly highlighted as "in progress".
+                  // because their pipeline doesn't have a slot for it).
                   const isCancelled = String(order.orderStatus || '').toLowerCase().includes('cancel');
+
+                  // 28 Jul 2026 — new. Instead of a separate banner floating
+                  // above a row of grey circles, insert a real CANCELLED
+                  // node directly INTO the timeline, right after whichever
+                  // step Thyrocare actually reached before cancellation —
+                  // so the timeline itself reads as one continuous story
+                  // ("reached ASSIGNED, then cancelled") rather than two
+                  // disconnected pieces of information.
+                  let lastReachedIndex = -1;
+                  if (isCancelled) {
+                    tracking.forEach((step, i) => {
+                      const attrs = step.attributes || {};
+                      if (attrs.is_completed === true || attrs.is_current_status === true) {
+                        lastReachedIndex = i;
+                      }
+                    });
+                  }
+
                   return (
                   <div className="lab-order-card">
                     <div className="lab-order-card-title">Order tracking</div>
-                    {isCancelled && (
-                      <div style={{
-                        fontSize: 12, color: '#a32d2d', background: '#fdecea',
-                        border: '1px solid #f0c4c4', borderRadius: 8,
-                        padding: '8px 12px', marginBottom: 12,
-                      }}>
-                        ⓘ This order was cancelled — Thyrocare's own tracking below stopped
-                        updating at this point and won't reflect the cancellation itself.
-                      </div>
-                    )}
                     <ul className="lab-order-tracking">
                       {tracking.map((step, i) => {
                         const attrs = step.attributes || {};
+                        // Once cancelled, a step is only ever shown as
+                        // reached-and-done (green) — never "current"
+                        // (highlighted/in-progress) — the timeline's actual
+                        // current/terminal state is the synthetic CANCELLED
+                        // node inserted right after it below.
                         const isCurrent = !isCancelled && attrs.is_current_status === true;
-                        const isDone = attrs.is_completed === true;
+                        const isDone = isCancelled ? i <= lastReachedIndex : attrs.is_completed === true;
                         const isMuted = !isCurrent && !isDone;
                         return (
-                          <li
-                            key={`${step.status}-${i}`}
-                            className={[
-                              isCurrent ? 'is-current' : '',
-                              isDone ? 'is-done' : '',
-                              isMuted ? 'is-muted' : '',
-                            ].filter(Boolean).join(' ')}
-                          >
-                            <span className="lab-order-tracking-dot" aria-hidden />
-                            <div className="lab-order-tracking-title">
-                              {step.statusText || step.status}
-                            </div>
-                            {step.statusDescription && (
-                              <div className="lab-order-tracking-desc">{step.statusDescription}</div>
+                          <React.Fragment key={`${step.status}-${i}`}>
+                            <li
+                              className={[
+                                isCurrent ? 'is-current' : '',
+                                isDone ? 'is-done' : '',
+                                isMuted ? 'is-muted' : '',
+                              ].filter(Boolean).join(' ')}
+                            >
+                              <span className="lab-order-tracking-dot" aria-hidden />
+                              <div className="lab-order-tracking-title">
+                                {step.statusText || step.status}
+                              </div>
+                              {step.statusDescription && (
+                                <div className="lab-order-tracking-desc">{step.statusDescription}</div>
+                              )}
+                              {step.comments && (
+                                <div className="lab-order-tracking-desc">{step.comments}</div>
+                              )}
+                              {step.timestamp && (
+                                <div className="lab-order-tracking-time">{formatDateTime(step.timestamp)}</div>
+                              )}
+                            </li>
+                            {isCancelled && i === lastReachedIndex && (
+                              <li style={{ borderLeftColor: '#a32d2d' }}>
+                                <span
+                                  className="lab-order-tracking-dot"
+                                  aria-hidden
+                                  style={{ background: '#a32d2d', borderColor: '#a32d2d' }}
+                                />
+                                <div className="lab-order-tracking-title" style={{ color: '#a32d2d' }}>
+                                  CANCELLED
+                                </div>
+                                <div className="lab-order-tracking-desc">
+                                  Order was cancelled here — the steps above reflect Thyrocare's
+                                  own progress up to this point; they won't be updated further.
+                                </div>
+                              </li>
                             )}
-                            {step.comments && (
-                              <div className="lab-order-tracking-desc">{step.comments}</div>
-                            )}
-                            {step.timestamp && (
-                              <div className="lab-order-tracking-time">{formatDateTime(step.timestamp)}</div>
-                            )}
-                          </li>
+                          </React.Fragment>
                         );
                       })}
+                      {isCancelled && lastReachedIndex === -1 && (
+                        <li style={{ borderLeftColor: '#a32d2d' }}>
+                          <span
+                            className="lab-order-tracking-dot"
+                            aria-hidden
+                            style={{ background: '#a32d2d', borderColor: '#a32d2d' }}
+                          />
+                          <div className="lab-order-tracking-title" style={{ color: '#a32d2d' }}>
+                            CANCELLED
+                          </div>
+                        </li>
+                      )}
                     </ul>
                   </div>
                   );

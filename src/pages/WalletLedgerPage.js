@@ -199,16 +199,16 @@ export default function WalletLedgerPage() {
               ))}
             </div>
 
-            <div style={{ border: '1px solid #e5e5e5', borderRadius: 10, overflow: 'hidden' }}>
+            <div style={{ border: '1px solid #ccc', borderRadius: 10, overflow: 'hidden' }}>
               <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
                 <thead>
-                  <tr style={{ background: '#f7f5f0', textAlign: 'left' }}>
-                    <th style={{ padding: '10px 14px' }}>Date</th>
-                    <th style={{ padding: '10px 14px' }}>Type</th>
-                    <th style={{ padding: '10px 14px' }}>Description</th>
-                    <th style={{ padding: '10px 14px' }}>Reference</th>
-                    <th style={{ padding: '10px 14px' }}>Gateway</th>
-                    <th style={{ padding: '10px 14px', textAlign: 'right' }}>Amount</th>
+                  <tr style={{ background: '#f0ece4', textAlign: 'left', borderBottom: '2px solid #ccc' }}>
+                    <th style={{ padding: '10px 14px', borderRight: '1px solid #ddd' }}>Date</th>
+                    <th style={{ padding: '10px 14px', borderRight: '1px solid #ddd' }}>Type</th>
+                    <th style={{ padding: '10px 14px', borderRight: '1px solid #ddd' }}>Description</th>
+                    <th style={{ padding: '10px 14px', borderRight: '1px solid #ddd' }}>Reference</th>
+                    <th style={{ padding: '10px 14px', borderRight: '1px solid #ddd' }}>Gateway</th>
+                    <th style={{ padding: '10px 14px', textAlign: 'right', borderRight: '1px solid #ddd' }}>Amount</th>
                     <th style={{ padding: '10px 14px', textAlign: 'right' }}>Balance after</th>
                   </tr>
                 </thead>
@@ -221,15 +221,15 @@ export default function WalletLedgerPage() {
                   {filteredEntries.map((entry) => {
                     const meta = TYPE_META[entry.type] || { label: entry.type, sign: '', color: '#333' };
                     return (
-                      <tr key={entry.id} style={{ borderTop: '1px solid #f0f0f0' }}>
-                        <td style={{ padding: '10px 14px', whiteSpace: 'nowrap', color: '#666' }}>
+                      <tr key={entry.id} style={{ borderTop: '1px solid #ddd' }}>
+                        <td style={{ padding: '10px 14px', whiteSpace: 'nowrap', color: '#666', borderRight: '1px solid #eee' }}>
                           {formatDateTime(entry.createdAt)}
                         </td>
-                        <td style={{ padding: '10px 14px', fontWeight: 500 }}>{meta.label}</td>
-                        <td style={{ padding: '10px 14px', color: '#666', maxWidth: 260 }}>
+                        <td style={{ padding: '10px 14px', fontWeight: 500, borderRight: '1px solid #eee' }}>{meta.label}</td>
+                        <td style={{ padding: '10px 14px', color: '#666', maxWidth: 260, borderRight: '1px solid #eee' }}>
                           {entry.description}
                         </td>
-                        <td style={{ padding: '10px 14px' }}>
+                        <td style={{ padding: '10px 14px', borderRight: '1px solid #eee' }}>
                           {entry.referenceId ? (
                             <span
                               onClick={() => goToReference(entry)}
@@ -239,14 +239,14 @@ export default function WalletLedgerPage() {
                             </span>
                           ) : '—'}
                         </td>
-                        <td style={{ padding: '10px 14px', fontSize: 11, color: '#888' }}>
+                        <td style={{ padding: '10px 14px', fontSize: 11, color: '#888', borderRight: '1px solid #eee' }}>
                           {entry.gatewayPaymentId ? (
                             <span title={`Order: ${entry.gatewayOrderId || '—'}`}>
                               {entry.gatewayProvider || 'Razorpay'} · {entry.gatewayPaymentId}
                             </span>
                           ) : '—'}
                         </td>
-                        <td style={{ padding: '10px 14px', textAlign: 'right', fontWeight: 600, color: meta.color, whiteSpace: 'nowrap' }}>
+                        <td style={{ padding: '10px 14px', textAlign: 'right', fontWeight: 600, color: meta.color, whiteSpace: 'nowrap', borderRight: '1px solid #eee' }}>
                           {meta.sign}{formatRupees(entry.amountMinorUnits)}
                         </td>
                         <td style={{ padding: '10px 14px', textAlign: 'right', color: '#666', whiteSpace: 'nowrap' }}>
