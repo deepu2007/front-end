@@ -74,7 +74,11 @@ export default function LabTestOrderDetailPage() {
   // navigator decides the amount (unlike the automatic Group B refund),
   // since a cancellation here doesn't necessarily mean the whole order:
   // partial refunds (e.g. collection already happened) are a real case
-  // this form needs to support, not just "refund everything."
+  // this form needs to support, not just "refund everything." Sends only
+  // `amount` — backend's requestRefund() always credits it to the wallet
+  // now (Deepu, 28 Jul 2026: all refunds go to wallet, no more separate
+  // Razorpay-refund path), so the earlier walletRefundAmountMinorUnits
+  // field is gone — one number, one meaning.
   const handleRequestRefund = async (e) => {
     e.preventDefault();
     setRefundError('');
@@ -90,7 +94,6 @@ export default function LabTestOrderDetailPage() {
     try {
       const res = await labTestOrderAPI.refundRequest({
         patientId: patient?.attributes?.externalPatientId,
-        walletRefundAmountMinorUnits: Math.round(rupees * 100),
         amount: rupees,
         currency: 'INR',
         planId: planItem?.id,
