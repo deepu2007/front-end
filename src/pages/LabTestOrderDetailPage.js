@@ -16,6 +16,11 @@ export default function LabTestOrderDetailPage() {
   // 28 Jul 2026: new — Cancel Order (Group B: Thyrocare cancel + auto wallet refund)
   const [cancelling, setCancelling] = useState(false);
   const [cancelError, setCancelError] = useState('');
+  // 28 Jul 2026: new — replaces window.prompt() with a properly styled
+  // in-app modal, matching the rest of this page instead of the browser's
+  // native (and jarring) prompt dialog.
+  const [showCancelModal, setShowCancelModal] = useState(false);
+  const [cancelReasonInput, setCancelReasonInput] = useState('');
 
   // 28 Jul 2026: new — Request Refund (Group C: manual navigator refund form)
   const [showRefundForm, setShowRefundForm] = useState(false);
@@ -50,25 +55,27 @@ export default function LabTestOrderDetailPage() {
   // partner order id (this page's whole data model is keyed on it — see
   // labTestAPI.getOrder(orderId) above), which is exactly what the new
   // cancel endpoint expects, so no extra lookup is needed.
-  const handleCancelOrder = async () => {
-    if (!window.confirm(
-      'Cancel this order? This will cancel it with Thyrocare and automatically ' +
-      "refund any wallet portion of what the patient paid. This can't be undone."
-    )) return;
+  const handleCancelOrder = () => {
+    // 28 Jul 2026 — simplified: window.confirm()'s own native dialog is
+    // gone too — the modal below already asks for confirmation as part of
+    // its own Cancel/Confirm buttons, so a second native confirm on top of
+    // it was redundant.
+    setCancelReasonInput('');
+    setCancelError('');
+    setShowCancelModal(true);
+  };
 
-    // 28 Jul 2026 — new. Thyrocare's own cancellation API requires a reason
-    // in the request body (confirmed via their Postman collection) — asking
-    // here gives a real audit trail instead of always sending a generic
-    // placeholder. Leaving it blank still works (backend falls back to a
-    // default), so this doesn't block a navigator in a hurry.
-    const reason = window.prompt(
-      'Reason for cancellation (optional, sent to Thyrocare):', ''
-    );
-
+  // 28 Jul 2026 — new. Thyrocare's own cancellation API requires a reason
+  // in the request body (confirmed via their Postman collection) — asking
+  // here gives a real audit trail instead of always sending a generic
+  // placeholder. Leaving it blank still works (backend falls back to a
+  // default), so this doesn't block a navigator in a hurry.
+  const confirmCancelOrder = async () => {
+    setShowCancelModal(false);
     setCancelling(true);
     setCancelError('');
     try {
-      await labTestAPI.cancelOrder(orderId, reason || undefined);
+      await labTestAPI.cancelOrder(orderId, cancelReasonInput.trim() || undefined);
       await fetchOrder(true);
     } catch (err) {
       setCancelError(
@@ -141,6 +148,74 @@ export default function LabTestOrderDetailPage() {
 
   return (
     <AppShell breadcrumbs={breadcrumbs}>
+      {/* 28 Jul 2026: new — replaces window.prompt() with a properly styled
+          in-app modal. Rendered at the top of the tree as a fixed overlay,
+          same pattern as any other confirmation dialog in this app. */}
+      {showCancelModal && (
+        <div
+          style={{
+            position: 'fixed', inset: 0, background: 'rgba(13,30,53,0.55)',
+            display: 'flex', alignItems: 'center', justifyContent: 'center',
+            zIndex: 1000,
+          }}
+          onClick={() => setShowCancelModal(false)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              background: '#fff', borderRadius: 12, padding: '24px 28px',
+              width: '90%', maxWidth: 440, boxShadow: '0 8px 32px rgba(0,0,0,0.2)',
+            }}
+          >
+            <div style={{ fontSize: 16, fontWeight: 700, marginBottom: 6, color: '#0d1e35' }}>
+              Cancel this order?
+            </div>
+            <div style={{ fontSize: 13, color: '#666', marginBottom: 16, lineHeight: 1.5 }}>
+              This cancels it with Thyrocare and automatically refunds any wallet
+              portion of what the patient paid. This can't be undone.
+            </div>
+            <label style={{ fontSize: 12, fontWeight: 600, color: '#444', display: 'block', marginBottom: 6 }}>
+              Reason for cancellation <span style={{ fontWeight: 400, color: '#999' }}>(optional, sent to Thyrocare)</span>
+            </label>
+            <input
+              type="text"
+              autoFocus
+              value={cancelReasonInput}
+              onChange={(e) => setCancelReasonInput(e.target.value)}
+              onKeyDown={(e) => { if (e.key === 'Enter') confirmCancelOrder(); }}
+              placeholder="e.g. Patient has an emergency"
+              style={{
+                width: '100%', padding: '10px 12px', borderRadius: 8,
+                border: '1px solid #ddd', fontSize: 14, marginBottom: 20,
+                boxSizing: 'border-box',
+              }}
+            />
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10 }}>
+              <button
+                type="button"
+                onClick={() => setShowCancelModal(false)}
+                style={{
+                  padding: '9px 18px', borderRadius: 8, border: '1px solid #ddd',
+                  background: '#fff', color: '#333', fontSize: 13, fontWeight: 600, cursor: 'pointer',
+                }}
+              >
+                Keep order
+              </button>
+              <button
+                type="button"
+                onClick={confirmCancelOrder}
+                style={{
+                  padding: '9px 18px', borderRadius: 8, border: 'none',
+                  background: '#a32d2d', color: '#fff', fontSize: 13, fontWeight: 600, cursor: 'pointer',
+                }}
+              >
+                Cancel order
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       <div className="lab-order-detail">
         <span className="back-link fade-in-up" onClick={() => navigate('/lab-tests')}>
           ← Back to Lab Tests
@@ -298,13 +373,34 @@ export default function LabTestOrderDetailPage() {
 
             <div className="lab-order-detail-grid fade-in-up delay-1">
               <div className="lab-order-detail-main">
-                {tracking.length > 0 && (
+                {tracking.length > 0 && (() => {
+                  // 28 Jul 2026 — fix: Thyrocare's own tracking array has no
+                  // concept of "cancelled" — is_current_status/is_completed
+                  // reflect THEIR pipeline only, so a cancelled order still
+                  // shows "ORDER PLACED" as the current step forever (their
+                  // data was never updated to reflect our cancellation,
+                  // because their pipeline doesn't have a slot for it). Once
+                  // our own order.orderStatus says cancelled, stop trusting
+                  // those flags — grey out every step instead of leaving one
+                  // misleadingly highlighted as "in progress".
+                  const isCancelled = String(order.orderStatus || '').toLowerCase().includes('cancel');
+                  return (
                   <div className="lab-order-card">
                     <div className="lab-order-card-title">Order tracking</div>
+                    {isCancelled && (
+                      <div style={{
+                        fontSize: 12, color: '#a32d2d', background: '#fdecea',
+                        border: '1px solid #f0c4c4', borderRadius: 8,
+                        padding: '8px 12px', marginBottom: 12,
+                      }}>
+                        ⓘ This order was cancelled — Thyrocare's own tracking below stopped
+                        updating at this point and won't reflect the cancellation itself.
+                      </div>
+                    )}
                     <ul className="lab-order-tracking">
                       {tracking.map((step, i) => {
                         const attrs = step.attributes || {};
-                        const isCurrent = attrs.is_current_status === true;
+                        const isCurrent = !isCancelled && attrs.is_current_status === true;
                         const isDone = attrs.is_completed === true;
                         const isMuted = !isCurrent && !isDone;
                         return (
@@ -334,7 +430,8 @@ export default function LabTestOrderDetailPage() {
                       })}
                     </ul>
                   </div>
-                )}
+                  );
+                })()}
 
                 {patient && (
                   <div className="lab-order-card">
