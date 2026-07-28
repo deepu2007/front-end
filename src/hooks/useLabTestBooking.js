@@ -532,26 +532,27 @@ export function useLabTestBooking() {
   };
 
   // ── Refund handler ─────────────────────────────────────────────────────────
-  // 27 Jul 2026: now branches on paidViaWalletRef — navigator bookings are
-  // wallet-only today, so this will always take the wallet branch in
-  // practice, but written to still handle a Razorpay-paid order correctly
-  // if previu.navigator.razorpay-enabled is ever turned on and that path
-  // gets built later (see NavigatorPaymentConfig.java's Javadoc).
+  // 28 Jul 2026: no longer branches on paidViaWalletRef — backend always
+  // credits `amount` to the wallet now regardless of original payment
+  // method, so there's nothing left to branch on here. paidViaWalletRef is
+  // still used elsewhere (see the "Wallet charged" vs "Payment received"
+  // panel text in LabTestFormPage.js), just not in this payload anymore.
   const handleRequestRefund = async () => {
     setRefundRequesting(true);
     setRefundResult(null);
     try {
       await labTestOrderAPI.refundRequest({
         patientId:         selectedPatient?.id,
-        // Wallet-paid (the default today): credit the amount back to the
-        // patient's wallet — see LabTestOrderService.requestRefund()'s
-        // walletRefundAmountMinorUnits branch.
-        walletRefundAmountMinorUnits: paidViaWalletRef.current ? priceInPaise() : undefined,
-        // Razorpay-paid (only possible if previu.navigator.razorpay-enabled
-        // is true — not implemented yet): unchanged from before.
-        razorpayPaymentId: paidViaWalletRef.current ? undefined : savedRzp?.razorpay_payment_id,
-        razorpayOrderId:   paidViaWalletRef.current ? undefined : savedRzp?.razorpay_order_id,
-        razorpaySignature: paidViaWalletRef.current ? undefined : savedRzp?.razorpay_signature,
+        // 28 Jul 2026 — simplified. Backend's requestRefund() now always
+        // credits `amount` straight to the wallet, regardless of how the
+        // order was originally paid for — the old wallet-vs-razorpay
+        // branching (walletRefundAmountMinorUnits vs razorpayPaymentId)
+        // is gone on the backend, so it's removed here too. razorpayPaymentId/
+        // OrderId/Signature are still sent when available, purely as an
+        // audit trail (they no longer trigger any refund logic).
+        razorpayPaymentId: savedRzp?.razorpay_payment_id,
+        razorpayOrderId:   savedRzp?.razorpay_order_id,
+        razorpaySignature: savedRzp?.razorpay_signature,
         amount:            selectedSku?.rate?.sellingPrice ?? selectedSku?.rate?.listingPrice,
         currency:          selectedSku?.rate?.currency || 'INR',
         planId:            selectedSku?.id,
