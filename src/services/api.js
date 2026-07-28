@@ -213,7 +213,10 @@ export const labTestAPI = {
   // 28 Jul 2026: navigator-only order cancellation — Thyrocare cancel +
   // automatic wallet refund. orderId is the THYROCARE partner order id
   // (same one getOrder() above already uses), not Previu's internal UUID.
-  cancelOrder: (orderId) => api.delete(`/labtest/orders/${encodeURIComponent(orderId)}/cancel`),
+  // reason is optional — Thyrocare requires SOME cancellation reason text
+  // in its own API; if omitted, the backend falls back to a generic default.
+  cancelOrder: (orderId, reason) =>
+    api.delete(`/labtest/orders/${encodeURIComponent(orderId)}/cancel`, { params: { reason } }),
 };
 
 // ─── Lab Test Orders (persisted bookings) ─────────────────────────────────
