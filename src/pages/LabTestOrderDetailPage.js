@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { AppShell } from '../components/Layout';
-import { labTestAPI } from '../services/api';
+import { labTestAPI, labTestOrderAPI } from '../services/api';
 import { formatApiError, formatMoney, formatDateTime, statusBadgeClass } from '../utils/labTestUtils';
 import './LabTestOrderDetailPage.css';
 
@@ -12,6 +12,18 @@ export default function LabTestOrderDetailPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [refreshing, setRefreshing] = useState(false);
+
+  // 28 Jul 2026: new — Cancel Order (Group B: Thyrocare cancel + auto wallet refund)
+  const [cancelling, setCancelling] = useState(false);
+  const [cancelError, setCancelError] = useState('');
+
+  // 28 Jul 2026: new — Request Refund (Group C: manual navigator refund form)
+  const [showRefundForm, setShowRefundForm] = useState(false);
+  const [refundAmount, setRefundAmount] = useState('');
+  const [refundReason, setRefundReason] = useState('');
+  const [refundSubmitting, setRefundSubmitting] = useState(false);
+  const [refundError, setRefundError] = useState('');
+  const [refundSuccess, setRefundSuccess] = useState('');
 
   const fetchOrder = useCallback(async (silent = false) => {
     if (!orderId) return;
@@ -33,6 +45,74 @@ export default function LabTestOrderDetailPage() {
   useEffect(() => {
     fetchOrder(false);
   }, [orderId, fetchOrder]);
+
+  // 28 Jul 2026: new — Group B. orderId here is already the Thyrocare
+  // partner order id (this page's whole data model is keyed on it — see
+  // labTestAPI.getOrder(orderId) above), which is exactly what the new
+  // cancel endpoint expects, so no extra lookup is needed.
+  const handleCancelOrder = async () => {
+    if (!window.confirm(
+      'Cancel this order? This will cancel it with Thyrocare and automatically ' +
+      "refund any wallet portion of what the patient paid. This can't be undone."
+    )) return;
+
+    setCancelling(true);
+    setCancelError('');
+    try {
+      await labTestAPI.cancelOrder(orderId);
+      await fetchOrder(true);
+    } catch (err) {
+      setCancelError(
+        formatApiError(err.response?.data) || err.message || 'Failed to cancel order.'
+      );
+    } finally {
+      setCancelling(false);
+    }
+  };
+
+  // 28 Jul 2026: new — Group C. Manual navigator refund request — the
+  // navigator decides the amount (unlike the automatic Group B refund),
+  // since a cancellation here doesn't necessarily mean the whole order:
+  // partial refunds (e.g. collection already happened) are a real case
+  // this form needs to support, not just "refund everything."
+  const handleRequestRefund = async (e) => {
+    e.preventDefault();
+    setRefundError('');
+    setRefundSuccess('');
+
+    const rupees = Number(refundAmount);
+    if (!rupees || rupees <= 0) {
+      setRefundError('Enter a valid refund amount.');
+      return;
+    }
+
+    setRefundSubmitting(true);
+    try {
+      const res = await labTestOrderAPI.refundRequest({
+        patientId: patient?.attributes?.externalPatientId,
+        walletRefundAmountMinorUnits: Math.round(rupees * 100),
+        amount: rupees,
+        currency: 'INR',
+        planId: planItem?.id,
+        planName: planItem?.name,
+        noOfTests: tests.length || undefined,
+        patientName: patient?.name,
+        patientPhone: patient?.contactNumber || order?.contactNumber,
+        patientEmail: order?.email,
+        reason: refundReason || 'Refund requested by navigator',
+      });
+      setRefundSuccess(res.data?.message || 'Refund submitted successfully.');
+      setRefundAmount('');
+      setRefundReason('');
+      setShowRefundForm(false);
+    } catch (err) {
+      setRefundError(
+        formatApiError(err.response?.data) || err.message || 'Failed to submit refund request.'
+      );
+    } finally {
+      setRefundSubmitting(false);
+    }
+  };
 
   const breadcrumbs = [
     { label: 'Lab Tests', to: '/lab-tests' },
@@ -122,7 +202,87 @@ export default function LabTestOrderDetailPage() {
                   View patient profile →
                 </button>
               )}
+              {/* 28 Jul 2026: new — Group B. Hidden once the order is already
+                  cancelled; backend is idempotent regardless, this just
+                  avoids inviting a pointless click. */}
+              {!String(order.orderStatus || '').toLowerCase().includes('cancel') && (
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  style={{ borderColor: '#e24b4a', color: '#a32d2d' }}
+                  disabled={cancelling}
+                  onClick={handleCancelOrder}
+                >
+                  {cancelling ? 'Cancelling…' : '✕ Cancel order'}
+                </button>
+              )}
+              {/* 28 Jul 2026: new — Group C. Manual navigator refund — see
+                  handleRequestRefund's comment for why this stays a
+                  navigator-entered amount rather than an automatic full
+                  refund like Group B above. */}
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm"
+                onClick={() => setShowRefundForm(v => !v)}
+              >
+                {showRefundForm ? 'Hide refund form' : '👛 Request refund'}
+              </button>
             </div>
+
+            {cancelError && (
+              <div className="alert alert-error fade-in-up" style={{ marginBottom: 16 }}>
+                ⚠️ {cancelError}
+              </div>
+            )}
+
+            {showRefundForm && (
+              <form onSubmit={handleRequestRefund} className="lab-order-card fade-in-up" style={{ marginBottom: 16 }}>
+                <div className="lab-order-card-title">Request refund</div>
+                <p style={{ fontSize: 13, color: 'var(--text-muted)', marginTop: 0, marginBottom: 14 }}>
+                  Credits the entered amount straight to the patient's Previu wallet. Use this
+                  for partial refunds or orders paid via the wallet — see the automatic
+                  "Cancel order" button above for a full refund that also cancels with Thyrocare.
+                </p>
+                <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', marginBottom: 12 }}>
+                  <div style={{ flex: '1 1 160px' }}>
+                    <label style={{ fontSize: 12, color: 'var(--text-muted)', display: 'block', marginBottom: 4 }}>
+                      Refund amount (₹)
+                    </label>
+                    <input
+                      type="number"
+                      min="1"
+                      step="1"
+                      className="form-input"
+                      value={refundAmount}
+                      onChange={(e) => setRefundAmount(e.target.value)}
+                      placeholder={price?.netPayableAmount ? String(price.netPayableAmount) : 'e.g. 3999'}
+                      required
+                    />
+                  </div>
+                  <div style={{ flex: '2 1 240px' }}>
+                    <label style={{ fontSize: 12, color: 'var(--text-muted)', display: 'block', marginBottom: 4 }}>
+                      Reason
+                    </label>
+                    <input
+                      type="text"
+                      className="form-input"
+                      value={refundReason}
+                      onChange={(e) => setRefundReason(e.target.value)}
+                      placeholder="e.g. Patient requested cancellation before collection"
+                    />
+                  </div>
+                </div>
+                {refundError && (
+                  <div className="alert alert-error" style={{ marginBottom: 12 }}>⚠️ {refundError}</div>
+                )}
+                {refundSuccess && (
+                  <div className="alert alert-success" style={{ marginBottom: 12 }}>✅ {refundSuccess}</div>
+                )}
+                <button type="submit" className="btn btn-primary btn-sm" disabled={refundSubmitting}>
+                  {refundSubmitting ? 'Submitting…' : 'Submit refund'}
+                </button>
+              </form>
+            )}
 
             <div className="lab-order-detail-grid fade-in-up delay-1">
               <div className="lab-order-detail-main">

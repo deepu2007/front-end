@@ -210,6 +210,10 @@ export const labTestAPI = {
   // completeness/symmetry with appointmentAPI.navigatorBook, not currently
   // called by useLabTestBooking.js.
   navigatorBookOrder: (payload) => api.post('/labtest/orders/navigator/book', payload),
+  // 28 Jul 2026: navigator-only order cancellation — Thyrocare cancel +
+  // automatic wallet refund. orderId is the THYROCARE partner order id
+  // (same one getOrder() above already uses), not Previu's internal UUID.
+  cancelOrder: (orderId) => api.delete(`/labtest/orders/${encodeURIComponent(orderId)}/cancel`),
 };
 
 // ─── Lab Test Orders (persisted bookings) ─────────────────────────────────
