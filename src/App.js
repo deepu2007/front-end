@@ -17,6 +17,7 @@ import PatientLoginPage     from './pages/PatientLoginPage';    // new, at /logi
 import DashboardPage        from './pages/DashboardPage';
 import PatientListPage      from './pages/PatientListPage';
 import PatientDetailPage    from './pages/PatientDetailPage';
+import WalletLedgerPage     from './pages/WalletLedgerPage';
 import PatientFormPage      from './pages/PatientFormPage';
 import AppointmentsPage     from './pages/AppointmentsPage';
 import BookAppointmentPage  from './pages/BookAppointmentPage';
@@ -117,6 +118,7 @@ function AppRoutes() {
       <Route path="/patients"  element={<PrivateRoute><PatientListPage /></PrivateRoute>} />
       <Route path="/patients/new" element={<PrivateRoute><PatientFormPage /></PrivateRoute>} />
       <Route path="/patients/:id" element={<PrivateRoute><PatientDetailPage /></PrivateRoute>} />
+      <Route path="/patients/:patientId/wallet" element={<PrivateRoute><WalletLedgerPage /></PrivateRoute>} />
       <Route path="/patients/:patientId/chat" element={<PrivateRoute><StaffConversationPage conversationType="PATIENT_NAVIGATOR" /></PrivateRoute>} />
       <Route path="/team-chat" element={<PrivateRoute><TeamInboxPage /></PrivateRoute>} />
       <Route path="/patient-messages" element={<PrivateRoute><PatientMessagesInboxPage /></PrivateRoute>} />
