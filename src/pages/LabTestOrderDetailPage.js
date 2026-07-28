@@ -56,10 +56,19 @@ export default function LabTestOrderDetailPage() {
       "refund any wallet portion of what the patient paid. This can't be undone."
     )) return;
 
+    // 28 Jul 2026 — new. Thyrocare's own cancellation API requires a reason
+    // in the request body (confirmed via their Postman collection) — asking
+    // here gives a real audit trail instead of always sending a generic
+    // placeholder. Leaving it blank still works (backend falls back to a
+    // default), so this doesn't block a navigator in a hurry.
+    const reason = window.prompt(
+      'Reason for cancellation (optional, sent to Thyrocare):', ''
+    );
+
     setCancelling(true);
     setCancelError('');
     try {
-      await labTestAPI.cancelOrder(orderId);
+      await labTestAPI.cancelOrder(orderId, reason || undefined);
       await fetchOrder(true);
     } catch (err) {
       setCancelError(
