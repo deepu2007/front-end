@@ -62,6 +62,13 @@ import StaffConversationPage   from './pages/StaffConversationPage';
 import TeamInboxPage           from './pages/TeamInboxPage';
 import PatientMessagesInboxPage from './pages/PatientMessagesInboxPage';
 
+// ── Guardian Dubai — subscriber portal pages ──
+import SubscriberLoginPage      from './pages/SubscriberLoginPage';
+import SubscriberDashboardPage  from './pages/SubscriberDashboardPage';
+import SubscriberPlanPage       from './pages/SubscriberPlanPage';
+import SubscriberCheckoutPage   from './pages/SubscriberCheckoutPage';
+import { SubscriberProvider }   from './context/SubscriberContext';
+
 
 // PrivateRoute guards navigator/doctor pages.
 // Redirects to /nav-login (NOT /login) on missing session.
@@ -78,6 +85,17 @@ function PatientRoute({ children }) {
     catch { return null; }
   })();
   return patient ? children : <Navigate to="/login" replace />;
+}
+
+// SubscriberRoute guards Guardian Dubai subscriber portal pages.
+// Redirects to /subscriber-login if previu_subscriber not in localStorage —
+// same shape as PatientRoute above, for the third principal type.
+function SubscriberRoute({ children }) {
+  const subscriber = (() => {
+    try { return JSON.parse(localStorage.getItem('previu_subscriber')); }
+    catch { return null; }
+  })();
+  return subscriber ? children : <Navigate to="/subscriber-login" replace />;
 }
 
 function AppRoutes() {
@@ -201,6 +219,16 @@ function AppRoutes() {
       <Route path="/patient/care-team"
         element={<PatientRoute><PatientCareTeamPage /></PatientRoute>} />
 
+      {/* ── Guardian Dubai — subscriber portal routes ── */}
+      <Route path="/subscriber-login"    element={<SubscriberLoginPage />} />
+      <Route path="/subscriber-register" element={<SubscriberLoginPage />} />
+      <Route path="/subscriber/dashboard"
+        element={<SubscriberRoute><SubscriberDashboardPage /></SubscriberRoute>} />
+      <Route path="/subscriber/plan"
+        element={<SubscriberRoute><SubscriberPlanPage /></SubscriberRoute>} />
+      <Route path="/subscriber/checkout"
+        element={<SubscriberRoute><SubscriberCheckoutPage /></SubscriberRoute>} />
+
       {/* ── Fallback ── */}
       <Route path="*" element={
         user?.role === 'DOCTOR'
@@ -230,7 +258,9 @@ export default function App() {
         <AuthProvider>
           <ToastProvider>
             <PatientProvider>
-              <AppRoutes />
+              <SubscriberProvider>
+                <AppRoutes />
+              </SubscriberProvider>
             </PatientProvider>
           </ToastProvider>
         </AuthProvider>
