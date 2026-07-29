@@ -32,17 +32,19 @@ api.interceptors.response.use(
   (err) => {
     const status = err.response?.status;
     if (status === 401 || status === 403) {
-      const stored   = localStorage.getItem('previu_user');
-      const isPatient = !!localStorage.getItem('previu_patient') && !stored;
+      const stored      = localStorage.getItem('previu_user');
+      const isSubscriber = !!localStorage.getItem('previu_subscriber') && !stored;
+      const isPatient    = !isSubscriber && !!localStorage.getItem('previu_patient') && !stored;
 
       localStorage.removeItem('previu_token');
       localStorage.removeItem('previu_user');
       localStorage.removeItem('previu_patient');
+      localStorage.removeItem('previu_subscriber');
 
       window.dispatchEvent(new CustomEvent('previu:session-expired'));
 
       setTimeout(() => {
-        window.location.href = isPatient ? '/login' : '/nav-login';
+        window.location.href = isSubscriber ? '/subscriber-login' : isPatient ? '/login' : '/nav-login';
       }, 1200);
     }
     return Promise.reject(err);
@@ -166,6 +168,31 @@ export const watiAPI = {
     api.post('/whatsapp/send-action-plan', { toPhone, patientName, messageText }),
   sendTemplate: (toPhone, templateName, broadcastName, parameters) =>
     api.post('/whatsapp/send-template', { toPhone, templateName, broadcastName, parameters }),
+};
+
+// ─── Guardian Dubai — Subscribers ──────────────────────────────────────────
+// 29 Jul 2026 — new. Separate from authAPI/patientAPI: a Subscriber is a
+// third principal type (see SubscriberContext.js), not staff, not a patient.
+export const subscriberAPI = {
+  register: (data) => api.post('/subscriber-auth/register', data),
+  login:    (data) => api.post('/subscriber-auth/login', data),
+  beneficiaries: (subscriberId) =>
+    api.get(`/subscribers/${subscriberId}/beneficiaries`),
+  // Amount/currency/gateway are ALWAYS resolved server-side from the
+  // subscriber's own stored country — this only ever sends which plan.
+  createPlanOrder: (subscriberId, plan) =>
+    api.post(`/subscribers/${subscriberId}/plan/order`, { plan }),
+  verifyPlanOrder: (subscriberId, data) =>
+    api.post(`/subscribers/${subscriberId}/plan/verify`, data),
+};
+
+// ─── Guardian Dubai — Magic-link summary ───────────────────────────────────
+// Note: this hits a public, non-JSON HTML endpoint directly (not through the
+// `api` axios instance) — the token itself is the credential, no JWT
+// involved. Kept here only as a URL builder for consistency with the rest
+// of this file's exports.
+export const guardianAPI = {
+  summaryUrl: (token) => `${API_BASE}/guardian/summary/${token}`,
 };
 
 // ─── Stats ────────────────────────────────────────────────────────────────
