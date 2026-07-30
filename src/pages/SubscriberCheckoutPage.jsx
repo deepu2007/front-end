@@ -173,12 +173,12 @@ export default function SubscriberCheckoutPage() {
   }, [state, navigate]);
 
   if (!state?.order) return null;
-  const { plan, order } = state;
+  const { plan, householdSize, order } = state;
 
   async function handleVerified(verifyPayload) {
     setVerifying(true);
     try {
-      await subscriberAPI.verifyPlanOrder(subscriber.subscriberId, { plan, ...verifyPayload });
+      await subscriberAPI.verifyPlanOrder(subscriber.subscriberId, { plan, householdSize, ...verifyPayload });
       // Update the cached subscriber profile so the dashboard's
       // "no active plan" banner disappears without a full reload.
       const updated = { ...subscriber, subscriptionStatus: 'ACTIVE', subscriptionPlan: plan };

@@ -48,12 +48,17 @@ function BeneficiaryCardSkeleton() {
   );
 }
 
-function BeneficiaryCard({ beneficiary }) {
+function BeneficiaryCard({ beneficiary, onClick }) {
   return (
-    <div style={{
-      border: '1px solid var(--border, #e5e1d8)', borderRadius: 8, padding: 20,
-      marginBottom: 16, background: 'var(--bg-surface)',
-    }}>
+    <div
+      role="button"
+      tabIndex={0}
+      onClick={onClick}
+      onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') onClick(); }}
+      style={{
+        border: '1px solid var(--border, #e5e1d8)', borderRadius: 8, padding: 20,
+        marginBottom: 16, background: 'var(--bg-surface)', cursor: 'pointer',
+      }}>
       <div style={{
         fontFamily: 'var(--font-display)', fontSize: 18, fontWeight: 700,
         color: 'var(--brand-dark)', marginBottom: 8,
@@ -173,12 +178,26 @@ export default function SubscriberDashboardPage() {
           <EmptyState
             icon="👪"
             title="No family members enrolled yet"
-            message="Your Navigator will help enroll your first family member after your plan is active."
+            message={noActivePlan
+              ? "Choose a plan to start adding family members."
+              : "Add your first family member, or your Navigator can enroll them for you."}
+            action={noActivePlan ? undefined : { label: 'Add family member', onClick: () => navigate('/subscriber/add-beneficiary') }}
           />
         )}
 
+        {!loading && !error && beneficiaries.length > 0 && beneficiaries.length < (subscriber?.maxBeneficiaries || 1) && (
+          <button type="button" onClick={() => navigate('/subscriber/add-beneficiary')} style={{
+            background: 'none', border: '1.5px dashed var(--border, #ddd8cf)', borderRadius: 8,
+            padding: '12px 16px', width: '100%', color: 'var(--text-secondary)', fontSize: 14,
+            cursor: 'pointer', marginBottom: 16, fontFamily: 'var(--font-body)',
+          }}>
+            + Add another family member
+          </button>
+        )}
+
         {!loading && !error && beneficiaries.map((b) => (
-          <BeneficiaryCard key={b.patientId} beneficiary={b} />
+          <BeneficiaryCard key={b.patientId} beneficiary={b}
+            onClick={() => navigate(`/subscriber/beneficiaries/${b.patientId}`)} />
         ))}
       </div>
     </SubscriberAppShell>

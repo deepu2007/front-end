@@ -179,11 +179,29 @@ export const subscriberAPI = {
   beneficiaries: (subscriberId) =>
     api.get(`/subscribers/${subscriberId}/beneficiaries`),
   // Amount/currency/gateway are ALWAYS resolved server-side from the
-  // subscriber's own stored country — this only ever sends which plan.
-  createPlanOrder: (subscriberId, plan) =>
-    api.post(`/subscribers/${subscriberId}/plan/order`, { plan }),
+  // subscriber's own stored country — this only ever sends which plan +
+  // household size (Individual/Couple, per the confirmed pricing sheet).
+  createPlanOrder: (subscriberId, plan, householdSize) =>
+    api.post(`/subscribers/${subscriberId}/plan/order`, { plan, householdSize }),
   verifyPlanOrder: (subscriberId, data) =>
     api.post(`/subscribers/${subscriberId}/plan/verify`, data),
+  // 30 Jul 2026 — new. Subscriber self-service "add a family member".
+  addBeneficiary: (subscriberId, data) =>
+    api.post(`/subscribers/${subscriberId}/beneficiaries`, data),
+  triageReports: (subscriberId, patientId) =>
+    api.get(`/subscribers/${subscriberId}/beneficiaries/${patientId}/triage-reports`),
+  documents: (subscriberId, patientId) =>
+    api.get(`/subscribers/${subscriberId}/beneficiaries/${patientId}/documents`),
+  appointments: (subscriberId, patientId) =>
+    api.get(`/subscribers/${subscriberId}/beneficiaries/${patientId}/appointments`),
+};
+
+// ─── Navigator/Admin — link or detach a patient's subscriber ───────────────
+// 30 Jul 2026 — new. Body: { subscriberId: "<uuid>" } to link,
+// { subscriberId: null } to detach.
+export const patientSubscriberLinkAPI = {
+  updateLink: (patientId, subscriberId) =>
+    api.put(`/patients/${patientId}/subscriber-link`, { subscriberId }),
 };
 
 // ─── Guardian Dubai — Magic-link summary ───────────────────────────────────
