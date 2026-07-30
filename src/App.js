@@ -68,6 +68,7 @@ import SubscriberDashboardPage  from './pages/SubscriberDashboardPage';
 import SubscriberPlanPage       from './pages/SubscriberPlanPage';
 import SubscriberAddBeneficiaryPage    from './pages/SubscriberAddBeneficiaryPage';
 import SubscriberBeneficiaryDetailPage from './pages/SubscriberBeneficiaryDetailPage';
+import SubscriberChatPage       from './pages/SubscriberChatPage';
 import SubscriberCheckoutPage   from './pages/SubscriberCheckoutPage';
 import { SubscriberProvider }   from './context/SubscriberContext';
 import ErrorBoundary            from './components/ErrorBoundary';
@@ -240,6 +241,9 @@ function AppRoutes() {
       } />
       <Route path="/subscriber/beneficiaries/:patientId" element={
         <SubscriberRoute><ErrorBoundary label="Family member detail"><SubscriberBeneficiaryDetailPage /></ErrorBoundary></SubscriberRoute>
+      } />
+      <Route path="/subscriber/chat" element={
+        <SubscriberRoute><ErrorBoundary label="Chat"><SubscriberChatPage /></ErrorBoundary></SubscriberRoute>
       } />
       <Route path="/subscriber/checkout" element={
         <SubscriberRoute><ErrorBoundary label="Checkout"><SubscriberCheckoutPage /></ErrorBoundary></SubscriberRoute>

@@ -12,6 +12,7 @@ import { useSubscriber } from '../context/SubscriberContext';
 
 const SUBSCRIBER_NAV = [
   { to: '/subscriber/dashboard', icon: '👪', label: 'My Family',       section: null },
+  { to: '/subscriber/chat',      icon: '💬', label: 'Chat',            section: null },
   { to: '/subscriber/plan',      icon: '💳', label: 'Plan & Billing',  section: null },
 ];
 
