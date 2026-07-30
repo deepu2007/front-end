@@ -5,6 +5,7 @@ import { patientAPI, appointmentAPI, addressAPI, doctorNoteAPI } from '../servic
 // healthRecordAPI is used inside HealthRecordsTab directly — not needed here
 import LabTriageTab from '../components/labtriage/LabTriageTab';
 import HealthRecordsTab from '../components/healthrecords/HealthRecordsTab';
+import SubscriberLinkPanel from '../components/SubscriberLinkPanel';
 
 const TABS = ['Overview', 'Appointments', 'Health Records', 'Addresses', 'Notes', 'Lab Triage'];
 
@@ -163,6 +164,16 @@ export default function PatientDetailPage() {
             <InfoRow label="Enrolled"     value={patient.enrolledSince ? new Date(patient.enrolledSince).toLocaleDateString('en-IN') : null} />
             <InfoRow label="Program"      value={patient.program} />
             <InfoRow label="Risk Level"   value={patient.riskLevel} />
+          </div>
+
+          {/* 30 Jul 2026 — new. Feature #1: Navigator can link/detach a
+              patient's Guardian Dubai subscriber. Placed alongside Navigator
+              Info since it's conceptually the same kind of "who manages this
+              patient" assignment. patient.subscriberId comes from
+              PatientDTO.Response (added 30 Jul 2026 specifically for this). */}
+          <div className="card fade-in-up delay-2">
+            <div className="card-title"><span className="card-title-icon">🇦🇪</span>Guardian Dubai</div>
+            <SubscriberLinkPanel patientId={patient.id} currentSubscriberId={patient.subscriberId} />
           </div>
 
           <div className="card fade-in-up delay-1" style={{ gridColumn: '1/3' }}>

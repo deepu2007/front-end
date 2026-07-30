@@ -60,12 +60,8 @@ export default function SubscriberLinkPanel({ patientId, currentSubscriberId }) 
 
   return (
     <div style={{
-      border: '1px solid var(--border, #e5e1d8)', borderRadius: 8, padding: 16,
-      marginBottom: 16, background: 'var(--bg-surface, #fff)', fontFamily: 'var(--font-body)',
+      fontFamily: 'var(--font-body)',
     }}>
-      <div style={{ fontWeight: 600, fontSize: 14, marginBottom: 8, color: 'var(--brand-dark, #0d1e35)' }}>
-        Guardian Dubai — Subscriber Link
-      </div>
 
       {linkedId ? (
         <div style={{ display: 'flex', alignItems: 'center', gap: 12, fontSize: 13 }}>
