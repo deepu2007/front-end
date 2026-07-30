@@ -141,7 +141,7 @@ export default function SubscriberDashboardPage() {
 
         {!loading && error && (
           <EmptyState
-            icon="\u26a0\ufe0f"
+            icon="⚠️"
             title="Something went wrong"
             message={error}
             action={{ label: 'Try again', onClick: loadBeneficiaries }}
@@ -150,7 +150,7 @@ export default function SubscriberDashboardPage() {
 
         {!loading && !error && beneficiaries.length === 0 && (
           <EmptyState
-            icon="\ud83d\udc6a"
+            icon="👪"
             title="No family members enrolled yet"
             message="Your Navigator will help enroll your first family member after your plan is active."
           />

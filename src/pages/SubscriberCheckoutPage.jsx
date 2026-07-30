@@ -24,24 +24,20 @@ function StripeCheckout({ order, plan, subscriberId, onVerified, onError }) {
   const containerRef = useRef(null);
   const stripeRef = useRef(null);
   const elementsRef = useRef(null);
+  const paymentElementRef = useRef(null);
   const [ready, setReady] = useState(false);
   const [submitting, setSubmitting] = useState(false);
-  // Guards against StrictMode/effect-rerun double-mounting the Payment
-  // Element into the same container — a ref, not state, per the checklist's
-  // stale-closure-protection rule (Section 6).
-  const mountedRef = useRef(false);
 
   useEffect(() => {
     let cancelled = false;
     (async () => {
       try {
         const stripe = await getStripe();
-        if (cancelled) return;
+        if (cancelled || !containerRef.current) return;
         const elements = stripe.elements({ clientSecret: order.clientSecret });
         const paymentElement = elements.create('payment');
-        if (mountedRef.current || !containerRef.current) return;
         paymentElement.mount(containerRef.current);
-        mountedRef.current = true;
+        paymentElementRef.current = paymentElement;
         stripeRef.current = stripe;
         elementsRef.current = elements;
         setReady(true);
@@ -49,7 +45,20 @@ function StripeCheckout({ order, plan, subscriberId, onVerified, onError }) {
         onError(err.message || 'Could not load Stripe checkout.');
       }
     })();
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+      // Explicitly tell Stripe to detach its DOM (an iframe it inserted
+      // directly into containerRef, outside React's own tracking) BEFORE
+      // React's reconciler tries to clean up this same div. Without this,
+      // React and Stripe both think they own the container's children,
+      // which throws "removeChild ... not a child of this node" the moment
+      // React tries to unmount/remount it — happens on every StrictMode dev
+      // double-invoke, and on a normal route change away from checkout.
+      if (paymentElementRef.current) {
+        try { paymentElementRef.current.unmount(); } catch { /* already detached */ }
+        paymentElementRef.current = null;
+      }
+    };
   }, []);
 
   async function handleSubmit(e) {
@@ -75,11 +84,14 @@ function StripeCheckout({ order, plan, subscriberId, onVerified, onError }) {
 
   return (
     <form onSubmit={handleSubmit}>
-      <div ref={containerRef} style={{ marginBottom: 20, minHeight: ready ? 'auto' : 120 }}>
-        {!ready && (
-          <div style={{ color: 'var(--text-muted)', fontSize: 14 }}>Loading payment form\u2026</div>
-        )}
-      </div>
+      {!ready && (
+        <div style={{ color: 'var(--text-muted)', fontSize: 14, marginBottom: 20 }}>Loading payment form…</div>
+      )}
+      {/* Stripe mounts its Payment Element (an iframe) directly into this
+          div — it must never contain any React-rendered children, or React
+          and Stripe both try to manage its contents. See the effect above's
+          cleanup for the matching paymentElement.unmount() call. */}
+      <div ref={containerRef} style={{ marginBottom: 20, minHeight: ready ? 'auto' : 0 }} />
       <button
         type="submit"
         disabled={!ready || submitting}
@@ -210,7 +222,7 @@ export default function SubscriberCheckoutPage() {
 
         {verifying && (
           <div style={{ color: 'var(--text-secondary)', fontSize: 14, marginBottom: 16 }}>
-            Confirming your subscription\u2026
+            Confirming your subscription…
           </div>
         )}
 

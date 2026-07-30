@@ -76,7 +76,7 @@ function PlanTile({ plan, selected, loading, onSelect }) {
       </ul>
       {selected && loading && (
         <div style={{ marginTop: 16, fontSize: 13, color: plan.accent, fontWeight: 600 }}>
-          Setting up checkout\u2026
+          Setting up checkout…
         </div>
       )}
     </div>
