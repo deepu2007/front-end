@@ -57,6 +57,30 @@ export default function SubscriberBeneficiaryDetailPage() {
   const [documents, setDocuments] = useState(null);
   const [appointments, setAppointments] = useState(null);
   const [error, setError] = useState('');
+  const [uploading, setUploading] = useState(false);
+  const [uploadError, setUploadError] = useState('');
+
+  async function handleFileSelected(e) {
+    const file = e.target.files?.[0];
+    e.target.value = ''; // allow re-selecting the same file later
+    if (!file || !subscriber?.subscriberId) return;
+
+    setUploading(true); setUploadError('');
+    try {
+      const formData = new FormData();
+      formData.append('file', file);
+      formData.append('recordType', 'OTHER');
+      await subscriberAPI.uploadDocument(subscriber.subscriberId, patientId, formData);
+      toast.success('Document uploaded.');
+      load(); // refresh the list
+    } catch (err) {
+      const msg = err.response?.data?.error || err.response?.data?.message || 'Could not upload this document.';
+      setUploadError(msg);
+      toast.error(msg);
+    } finally {
+      setUploading(false);
+    }
+  }
 
   const load = useCallback(async () => {
     if (!subscriber?.subscriberId) return;
@@ -142,6 +166,19 @@ export default function SubscriberBeneficiaryDetailPage() {
             </SectionCard>
 
             <SectionCard title="Documents">
+              <label style={{
+                display: 'inline-block', marginBottom: 14, padding: '8px 16px', borderRadius: 8,
+                border: '1.5px dashed var(--border, #ddd8cf)', fontSize: 13, fontWeight: 600,
+                color: uploading ? 'var(--text-muted)' : 'var(--brand-dark)',
+                cursor: uploading ? 'not-allowed' : 'pointer', fontFamily: 'var(--font-body)',
+              }}>
+                {uploading ? 'Uploading…' : '+ Upload a document'}
+                <input type="file" onChange={handleFileSelected} disabled={uploading}
+                  style={{ display: 'none' }} accept="image/*,application/pdf" />
+              </label>
+              {uploadError && (
+                <div style={{ color: 'var(--red)', fontSize: 13, marginBottom: 10 }}>{uploadError}</div>
+              )}
               {documents.length === 0 && (
                 <EmptyState icon="📄" title="No documents yet"
                   message="Uploaded reports and files will appear here." />
