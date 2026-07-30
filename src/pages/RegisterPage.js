@@ -16,9 +16,17 @@ import ConsentCapture from '../components/ConsentCapture';
 const API_BASE = process.env.REACT_APP_API_URL
   || 'https://previuagenticplatform-production.up.railway.app/api';
 
+// Used as the DOB field's max attribute and as a submit-time backstop —
+// HTML5 date inputs' max attribute can still be bypassed by typing directly
+// in some browsers, so both matter. Added 30 Jul 2026 after a future DOB
+// (year typo) reached the backend and violated patients_age_check.
+function todayISO() {
+  return new Date().toISOString().slice(0, 10);
+}
+
 const EMPTY_FORM = {
   firstName: '', lastName: '', dateOfBirth: '', gender: '',
-  bloodType: '', phone: '', email: '',
+  bloodType: '', phone: '', email: '', country: 'IN',
   emergencyContactName: '', emergencyContactPhone: '', emergencyRelationship: '',
   medicalHistory: '', allergies: '', currentMedications: '',
   status: 'ACTIVE',
@@ -50,13 +58,13 @@ const inputBase = {
   width: '100%', boxSizing: 'border-box',
 };
 
-function Input({ value, onChange, type = 'text', placeholder, required, readOnly, autoComplete }) {
+function Input({ value, onChange, type = 'text', placeholder, required, readOnly, autoComplete, max, min }) {
   const [focused, setFocused] = useState(false);
   return (
     <input
       type={type} value={value} onChange={onChange}
       placeholder={placeholder} required={required} readOnly={readOnly}
-      autoComplete={autoComplete}
+      autoComplete={autoComplete} max={max} min={min}
       style={{
         ...inputBase,
         borderColor:  focused ? 'var(--brand-accent)' : 'var(--border, #ddd8cf)',
@@ -166,13 +174,27 @@ export default function RegisterPage() {
     return e => setForm(f => ({ ...f, [field]: e.target.value }));
   }
 
-  function validatePhone(raw) {
+  function validatePhone(raw, country) {
     const stripped = raw.replace(/[\s\-().]/g, '');
 
     // Reject clearly wrong inputs first with specific messages
     if (!stripped) return { error: 'Phone number is required.' };
     if (!/^\d+$/.test(stripped.replace(/^\+/, '')))
       return { error: 'Phone number should contain digits only.' };
+
+    if (country === 'AE') {
+      // Strip country code prefix if provided
+      let digits = stripped;
+      if (digits.startsWith('+971')) digits = digits.slice(4);
+      else if (digits.startsWith('971') && digits.length > 9) digits = digits.slice(3);
+
+      if (digits.length !== 9)
+        return { error: `Enter exactly 9 digits after the country code. You entered ${digits.length}.` };
+      if (!/^5/.test(digits))
+        return { error: `UAE mobile numbers must start with 5. "${digits[0]}" is not valid.` };
+
+      return { phone: '971' + digits }; // normalised to 971XXXXXXXXX
+    }
 
     // Strip country code prefix if provided
     let digits = stripped;
@@ -194,8 +216,15 @@ export default function RegisterPage() {
       return;
     }
 
+    // Backstop for the date input's max attribute — typed input can still
+    // bypass it in some browsers. Same message as the backend's guard.
+    if (form.dateOfBirth && form.dateOfBirth > todayISO()) {
+      setFieldErrors({ dateOfBirth: 'Date of birth cannot be in the future.' });
+      return;
+    }
+
     // Client-side phone validation — catches invalid numbers before hitting the API
-    const phoneResult = validatePhone(form.phone);
+    const phoneResult = validatePhone(form.phone, form.country);
     if (phoneResult.error) {
       setFieldErrors({ phone: phoneResult.error });
       return;
@@ -308,11 +337,25 @@ export default function RegisterPage() {
               </Field>
             </div>
 
+            <Field label="Country" required>
+              <Select
+                value={form.country}
+                required
+                onChange={e => {
+                  setForm(f => ({ ...f, country: e.target.value, phone: phonePrefilled ? f.phone : '' }));
+                  setFieldErrors(f => ({ ...f, phone: '' }));
+                }}
+              >
+                <option value="IN">India</option>
+                <option value="AE">United Arab Emirates</option>
+              </Select>
+            </Field>
+
             <Field label="Phone" required>
               <Input value={form.phone}
                 onChange={e => { set('phone')(e); setFieldErrors(f => ({ ...f, phone: '' })); }}
                 type="tel"
-                placeholder="9876543210"
+                placeholder={form.country === 'AE' ? '501234567' : '9876543210'}
                 autoComplete="off"
                 required
                 readOnly={phonePrefilled} />
@@ -323,7 +366,9 @@ export default function RegisterPage() {
               )}
               {!fieldErrors.phone && !phonePrefilled && (
                 <span style={{ fontSize: 11, color: 'var(--text-muted)', fontFamily: 'var(--font-body)', marginTop: 2 }}>
-                  10-digit number. No need to add +91 — we handle that for you.
+                  {form.country === 'AE'
+                    ? '9-digit number starting with 5. No need to add +971 — we handle that for you.'
+                    : '10-digit number. No need to add +91 — we handle that for you.'}
                 </span>
               )}
             </Field>
@@ -335,7 +380,14 @@ export default function RegisterPage() {
 
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14 }}>
               <Field label="Date of birth" required>
-                <Input value={form.dateOfBirth} onChange={set('dateOfBirth')} type="date" required />
+                <Input value={form.dateOfBirth}
+                  onChange={e => { set('dateOfBirth')(e); setFieldErrors(f => ({ ...f, dateOfBirth: '' })); }}
+                  type="date" required max={todayISO()} />
+                {fieldErrors.dateOfBirth && (
+                  <span style={{ fontSize: 12, color: 'var(--red)', fontFamily: 'var(--font-body)', marginTop: 2 }}>
+                    {fieldErrors.dateOfBirth}
+                  </span>
+                )}
               </Field>
               <Field label="Gender" required>
                 <Select value={form.gender} onChange={set('gender')} required>
