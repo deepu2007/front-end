@@ -14,6 +14,7 @@ import { useSubscriber } from '../context/SubscriberContext';
 import { subscriberAPI } from '../services/api';
 import { useToast } from '../context/ToastContext';
 import EmptyState from '../components/EmptyState';
+import { useAutoTriage, TRIAGE_STAGES } from '../components/healthrecords/useAutoTriage';
 
 const RISK_COLORS = {
   HIGH:     { bg: 'var(--red-bg)',   text: 'var(--red)' },
@@ -60,19 +61,49 @@ export default function SubscriberBeneficiaryDetailPage() {
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState('');
 
-  async function handleFileSelected(e) {
+  const autoTriage = useAutoTriage();
+
+  // Bound to this subscriber+patient — matches healthRecordAPI's own
+  // (patientId, recordId, ...) shape exactly, so useAutoTriage's default
+  // patient-upload behavior needs no changes, just these two functions
+  // swapped in via apiOverrides.
+  const subscriberApiOverrides = subscriber?.subscriberId ? {
+    saveExtractedText: (pId, recordId, text) =>
+      subscriberAPI.saveExtractedText(subscriber.subscriberId, pId, recordId, text),
+    saveTriage: (pId, recordId, triageData) =>
+      subscriberAPI.saveTriage(subscriber.subscriberId, pId, recordId, triageData),
+  } : {};
+
+  /**
+   * isBloodTest=true: upload as BLOOD_TEST and run the full Claude+RF
+   * triage pipeline afterward (Feature #3's "run triage" piece).
+   * isBloodTest=false: plain document upload (Feature #4), no triage.
+   */
+  async function handleFileSelected(e, isBloodTest) {
     const file = e.target.files?.[0];
     e.target.value = ''; // allow re-selecting the same file later
     if (!file || !subscriber?.subscriberId) return;
 
-    setUploading(true); setUploadError('');
+    setUploading(true); setUploadError(''); autoTriage.reset();
     try {
       const formData = new FormData();
       formData.append('file', file);
-      formData.append('recordType', 'OTHER');
-      await subscriberAPI.uploadDocument(subscriber.subscriberId, patientId, formData);
-      toast.success('Document uploaded.');
-      load(); // refresh the list
+      formData.append('recordType', isBloodTest ? 'BLOOD_TEST' : 'OTHER');
+      const uploadRes = await subscriberAPI.uploadDocument(subscriber.subscriberId, patientId, formData);
+      toast.success(isBloodTest ? 'Blood test uploaded — running triage…' : 'Document uploaded.');
+      load(); // refresh the document list immediately, don't wait on triage
+
+      if (isBloodTest) {
+        const triageResult = await autoTriage.runAutoTriage(
+          uploadRes.data, file, null, patientId, null, subscriberApiOverrides
+        );
+        if (triageResult) {
+          toast.success('Triage complete.');
+          load(); // refresh again — triage report now exists too
+        } else if (autoTriage.triageError) {
+          toast.error(autoTriage.triageError);
+        }
+      }
     } catch (err) {
       const msg = err.response?.data?.error || err.response?.data?.message || 'Could not upload this document.';
       setUploadError(msg);
@@ -166,16 +197,43 @@ export default function SubscriberBeneficiaryDetailPage() {
             </SectionCard>
 
             <SectionCard title="Documents">
-              <label style={{
-                display: 'inline-block', marginBottom: 14, padding: '8px 16px', borderRadius: 8,
-                border: '1.5px dashed var(--border, #ddd8cf)', fontSize: 13, fontWeight: 600,
-                color: uploading ? 'var(--text-muted)' : 'var(--brand-dark)',
-                cursor: uploading ? 'not-allowed' : 'pointer', fontFamily: 'var(--font-body)',
-              }}>
-                {uploading ? 'Uploading…' : '+ Upload a document'}
-                <input type="file" onChange={handleFileSelected} disabled={uploading}
-                  style={{ display: 'none' }} accept="image/*,application/pdf" />
-              </label>
+              <div style={{ display: 'flex', gap: 10, marginBottom: 14, flexWrap: 'wrap' }}>
+                <label style={{
+                  display: 'inline-block', padding: '8px 16px', borderRadius: 8,
+                  border: '1.5px dashed var(--brand-accent, #b8843a)', fontSize: 13, fontWeight: 600,
+                  color: uploading ? 'var(--text-muted)' : 'var(--brand-accent)',
+                  cursor: uploading ? 'not-allowed' : 'pointer', fontFamily: 'var(--font-body)',
+                }}>
+                  {uploading ? 'Uploading…' : '🩸 Upload blood test (PDF) & run triage'}
+                  <input type="file" onChange={(e) => handleFileSelected(e, true)} disabled={uploading}
+                    style={{ display: 'none' }} accept="application/pdf" />
+                </label>
+                <label style={{
+                  display: 'inline-block', padding: '8px 16px', borderRadius: 8,
+                  border: '1.5px dashed var(--border, #ddd8cf)', fontSize: 13, fontWeight: 600,
+                  color: uploading ? 'var(--text-muted)' : 'var(--brand-dark)',
+                  cursor: uploading ? 'not-allowed' : 'pointer', fontFamily: 'var(--font-body)',
+                }}>
+                  {uploading ? 'Uploading…' : '📄 Upload other document'}
+                  <input type="file" onChange={(e) => handleFileSelected(e, false)} disabled={uploading}
+                    style={{ display: 'none' }} accept="image/*,application/pdf" />
+                </label>
+              </div>
+
+              {autoTriage.isTriaging && (
+                <div style={{
+                  fontSize: 13, color: 'var(--brand-accent)', marginBottom: 14,
+                  display: 'flex', alignItems: 'center', gap: 8,
+                }}>
+                  <span>⏳</span> {TRIAGE_STAGES[autoTriage.stage]?.label || 'Processing…'}
+                </div>
+              )}
+              {autoTriage.stage === 'FAILED' && autoTriage.triageError && (
+                <div style={{ fontSize: 13, color: 'var(--red)', marginBottom: 14 }}>
+                  {autoTriage.triageError}
+                </div>
+              )}
+
               {uploadError && (
                 <div style={{ color: 'var(--red)', fontSize: 13, marginBottom: 10 }}>{uploadError}</div>
               )}

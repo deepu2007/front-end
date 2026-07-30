@@ -199,6 +199,13 @@ export const subscriberAPI = {
     api.post(`/subscribers/${subscriberId}/beneficiaries/${patientId}/documents`, formData, {
       headers: { 'Content-Type': 'multipart/form-data' },
     }),
+  // 30 Jul 2026 — Feature #3 ("run triage") completion. Mirrors
+  // healthRecordAPI.saveExtractedText/saveTriage exactly — same shape,
+  // subscriber-scoped URL. Used by useAutoTriage's apiOverrides param.
+  saveExtractedText: (subscriberId, patientId, recordId, extractedText) =>
+    api.patch(`/subscribers/${subscriberId}/beneficiaries/${patientId}/documents/${recordId}/extracted-text`, { extractedText }),
+  saveTriage: (subscriberId, patientId, recordId, triageData) =>
+    api.post(`/subscribers/${subscriberId}/beneficiaries/${patientId}/documents/${recordId}/triage`, triageData),
   appointments: (subscriberId, patientId) =>
     api.get(`/subscribers/${subscriberId}/beneficiaries/${patientId}/appointments`),
 };

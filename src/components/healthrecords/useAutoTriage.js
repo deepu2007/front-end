@@ -138,9 +138,22 @@ export function useAutoTriage() {
    * @param {UUID}   patientId        — patient UUID
    * @param {string} [preExtractedText] — already-extracted text (re-run path).
    *                                     When provided, Step 1 (PDF extraction) is skipped.
+   * @param {object} [apiOverrides]   — 30 Jul 2026, Feature #3. Optional
+   *                                    { saveExtractedText, saveTriage } functions,
+   *                                    each with the same (patientId, recordId, ...)
+   *                                    signature as healthRecordAPI's own. Defaults to
+   *                                    healthRecordAPI — every existing caller (patient
+   *                                    self-upload) is unaffected. The subscriber
+   *                                    upload page passes subscriberAPI's equivalents
+   *                                    instead, since PatientAccessGuard has no concept
+   *                                    of a subscriber and healthRecordAPI's endpoints
+   *                                    are gated by it.
    * @returns {object|null}           — triage result, or null if skipped/failed
    */
-  const runAutoTriage = useCallback(async (record, file, patient, patientId, preExtractedText = null) => {
+  const runAutoTriage = useCallback(async (record, file, patient, patientId, preExtractedText = null, apiOverrides = {}) => {
+    const saveExtractedTextFn = apiOverrides.saveExtractedText || healthRecordAPI.saveExtractedText;
+    const saveTriageFn        = apiOverrides.saveTriage        || healthRecordAPI.saveTriage;
+
     safeSetStage('IDLE');
     safeSetError(null);
 
@@ -181,7 +194,7 @@ export function useAutoTriage() {
         // ── Step 2: PATCH extracted text to backend ─────────────────────────────
         // Only on initial upload — re-run already has the text saved.
         safeSetStage('SAVING_TEXT');
-        await healthRecordAPI.saveExtractedText(patientId, record.id, extractedText);
+        await saveExtractedTextFn(patientId, record.id, extractedText);
       } else {
         // Re-run path: text already in DB — skip Steps 1 and 2, go straight to Claude
         safeSetStage('CLAUDE');
@@ -257,7 +270,7 @@ export function useAutoTriage() {
         actionPlanJson: serializeActionPlan(actionPlan),
       };
 
-      const triageResponse = await healthRecordAPI.saveTriage(patientId, record.id, triagePayload);
+      const triageResponse = await saveTriageFn(patientId, record.id, triagePayload);
 
       safeSetStage('DONE');
 
