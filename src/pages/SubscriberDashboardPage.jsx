@@ -132,6 +132,27 @@ export default function SubscriberDashboardPage() {
           </div>
         )}
 
+        {/* 30 Jul 2026 — new. Previously, an active plan showed NOTHING here —
+            the only signal of success was the amber warning above simply not
+            appearing, which is a confusing non-confirmation. */}
+        {!noActivePlan && (
+          <div style={{
+            background: 'var(--green-bg)', color: 'var(--green)', borderRadius: 8,
+            padding: '12px 16px', marginBottom: 20, fontSize: 14, fontFamily: 'var(--font-body)',
+            display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+          }}>
+            <span>
+              Plan: <strong>{subscriber?.subscriptionPlan === 'GUARDIAN_SENTINEL' ? 'Guardian Sentinel' : 'Guardian'}</strong> — Active
+            </span>
+            <button type="button" onClick={() => navigate('/subscriber/plan')} style={{
+              background: 'none', border: 'none', color: 'var(--brand-dark)', fontWeight: 600,
+              textDecoration: 'underline', cursor: 'pointer', fontFamily: 'var(--font-body)', padding: 0, fontSize: 13,
+            }}>
+              Manage plan
+            </button>
+          </div>
+        )}
+
         {loading && (
           <>
             <BeneficiaryCardSkeleton />
