@@ -101,7 +101,7 @@ export default function HumanChatWindow({
             {counterpartName || 'Conversation'}
           </div>
           <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.65)' }}>
-            {counterpartRole === 'DOCTOR' ? 'Doctor' : counterpartRole === 'NAVIGATOR' ? 'Navigator' : counterpartRole === 'PATIENT' ? 'Patient' : ''}
+            {counterpartRole === 'DOCTOR' ? 'Doctor' : counterpartRole === 'NAVIGATOR' ? 'Navigator' : counterpartRole === 'PATIENT' ? 'Patient' : counterpartRole === 'SUBSCRIBER' ? 'Subscriber' : ''}
           </div>
         </div>
       </div>
