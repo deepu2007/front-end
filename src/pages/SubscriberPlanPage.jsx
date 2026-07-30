@@ -1,11 +1,13 @@
 // src/pages/SubscriberPlanPage.jsx
 // Route: /subscriber/plan
 //
-// Plan tiles match the pricing Deepu shared (Guardian AED 899/individual,
-// Sentinel AED 1,999/individual) — internal cost-to-serve/margin figures
-// from that same source are NOT shown here; those are business-internal,
-// never subscriber-facing. No Figma frame exists for this screen — see
-// Gap Report.
+// Pricing confirmed against Guardian_Dubai_Operating_Manual_v1.0 and the
+// Stripe payment links in Previu_Guardian_Dubai_Ops_Runbook_July2026:
+//   Guardian: AED 899 Individual / AED 1,449 Couple (save AED 349)
+//   Sentinel: AED 1,999 Individual / AED 3,299 Couple (save AED 699)
+// Internal cost-to-serve/margin figures from that same pricing sheet are NOT
+// shown here — business-internal, never subscriber-facing. No Figma frame
+// exists for this screen — see Gap Report.
 
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -19,7 +21,9 @@ const PLANS = [
     id: 'GUARDIAN',
     name: 'Guardian',
     tagline: "We actively manage your parents' health.",
-    priceAed: 899,
+    priceIndividual: 899,
+    priceCouple: 1449,
+    saveCouple: 349,
     accent: 'var(--green)',
     features: [
       'Annual T2 blood panel + standard imaging',
@@ -32,18 +36,46 @@ const PLANS = [
     id: 'GUARDIAN_SENTINEL',
     name: 'Guardian Sentinel',
     tagline: 'We stand with your family through serious illness.',
-    priceAed: 1999,
+    priceIndividual: 1999,
+    priceCouple: 3299,
+    saveCouple: 699,
     accent: 'var(--brand-accent)',
     features: [
       'Annual T3 blood panel + advanced imaging',
       '12 Navigator calls / year, Medical Director review',
       '2-hour emergency activation',
-      'Unlimited escort \u00b7 full oncology navigation',
+      'Unlimited escort · full oncology navigation',
     ],
   },
 ];
 
-function PlanTile({ plan, selected, loading, onSelect }) {
+function HouseholdSizeToggle({ value, onChange, disabled }) {
+  const opt = (val, label) => (
+    <button
+      type="button"
+      disabled={disabled}
+      onClick={() => onChange(val)}
+      style={{
+        flex: 1, padding: '10px 16px', border: `1.5px solid var(--border, #ddd8cf)`,
+        borderRadius: 8, fontSize: 14, fontWeight: 600, cursor: disabled ? 'not-allowed' : 'pointer',
+        fontFamily: 'var(--font-body)',
+        background: value === val ? 'var(--brand-dark)' : 'var(--bg-surface)',
+        color: value === val ? 'var(--text-inverse)' : 'var(--text-primary)',
+      }}
+    >
+      {label}
+    </button>
+  );
+  return (
+    <div style={{ display: 'flex', gap: 8, maxWidth: 320, marginBottom: 24 }}>
+      {opt('INDIVIDUAL', 'Individual (1 parent)')}
+      {opt('COUPLE', 'Couple (2 parents)')}
+    </div>
+  );
+}
+
+function PlanTile({ plan, householdSize, selected, loading, onSelect }) {
+  const price = householdSize === 'COUPLE' ? plan.priceCouple : plan.priceIndividual;
   return (
     <div
       role="button"
@@ -68,9 +100,11 @@ function PlanTile({ plan, selected, loading, onSelect }) {
         {plan.tagline}
       </p>
       <div style={{ fontFamily: 'var(--font-display)', fontSize: 28, fontWeight: 700, color: 'var(--brand-dark)' }}>
-        AED {plan.priceAed.toLocaleString()}
+        AED {price.toLocaleString()}
       </div>
-      <div style={{ fontSize: 12, color: 'var(--text-muted)', marginBottom: 16 }}>per year, individual</div>
+      <div style={{ fontSize: 12, color: 'var(--text-muted)', marginBottom: 16 }}>
+        per year, {householdSize === 'COUPLE' ? `couple — save AED ${plan.saveCouple}` : 'individual'}
+      </div>
       <ul style={{ margin: 0, paddingLeft: 18, fontSize: 13, color: 'var(--text-primary)', lineHeight: 1.7 }}>
         {plan.features.map((f) => <li key={f}>{f}</li>)}
       </ul>
@@ -88,6 +122,7 @@ export default function SubscriberPlanPage() {
   const navigate = useNavigate();
   const { toast } = useToast();
 
+  const [householdSize, setHouseholdSize] = useState('INDIVIDUAL');
   const [selecting, setSelecting] = useState(null); // plan id currently being ordered
   const [error, setError] = useState('');
 
@@ -99,8 +134,8 @@ export default function SubscriberPlanPage() {
     if (selecting) return;
     setSelecting(planId); setError('');
     try {
-      const res = await subscriberAPI.createPlanOrder(subscriber.subscriberId, planId);
-      navigate('/subscriber/checkout', { state: { plan: planId, order: res.data } });
+      const res = await subscriberAPI.createPlanOrder(subscriber.subscriberId, planId, householdSize);
+      navigate('/subscriber/checkout', { state: { plan: planId, householdSize, order: res.data } });
     } catch (err) {
       const msg = err.response?.data?.error || 'Could not start checkout for this plan.';
       setError(msg);
@@ -118,9 +153,11 @@ export default function SubscriberPlanPage() {
         }}>
           Choose your plan
         </h1>
-        <p style={{ fontSize: 14, color: 'var(--text-secondary)', margin: '0 0 24px 0' }}>
+        <p style={{ fontSize: 14, color: 'var(--text-secondary)', margin: '0 0 20px 0' }}>
           Billed in {subscriber?.currency || 'AED'}, once a year.
         </p>
+
+        <HouseholdSizeToggle value={householdSize} onChange={setHouseholdSize} disabled={!!selecting} />
 
         {error && (
           <div role="alert" style={{
@@ -136,6 +173,7 @@ export default function SubscriberPlanPage() {
             <PlanTile
               key={plan.id}
               plan={plan}
+              householdSize={householdSize}
               selected={selecting === plan.id}
               loading={!!selecting}
               onSelect={handleSelect}

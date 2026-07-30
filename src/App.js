@@ -66,6 +66,8 @@ import PatientMessagesInboxPage from './pages/PatientMessagesInboxPage';
 import SubscriberLoginPage      from './pages/SubscriberLoginPage';
 import SubscriberDashboardPage  from './pages/SubscriberDashboardPage';
 import SubscriberPlanPage       from './pages/SubscriberPlanPage';
+import SubscriberAddBeneficiaryPage    from './pages/SubscriberAddBeneficiaryPage';
+import SubscriberBeneficiaryDetailPage from './pages/SubscriberBeneficiaryDetailPage';
 import SubscriberCheckoutPage   from './pages/SubscriberCheckoutPage';
 import { SubscriberProvider }   from './context/SubscriberContext';
 import ErrorBoundary            from './components/ErrorBoundary';
@@ -232,6 +234,12 @@ function AppRoutes() {
       } />
       <Route path="/subscriber/plan" element={
         <SubscriberRoute><ErrorBoundary label="Plan selection"><SubscriberPlanPage /></ErrorBoundary></SubscriberRoute>
+      } />
+      <Route path="/subscriber/add-beneficiary" element={
+        <SubscriberRoute><ErrorBoundary label="Add family member"><SubscriberAddBeneficiaryPage /></ErrorBoundary></SubscriberRoute>
+      } />
+      <Route path="/subscriber/beneficiaries/:patientId" element={
+        <SubscriberRoute><ErrorBoundary label="Family member detail"><SubscriberBeneficiaryDetailPage /></ErrorBoundary></SubscriberRoute>
       } />
       <Route path="/subscriber/checkout" element={
         <SubscriberRoute><ErrorBoundary label="Checkout"><SubscriberCheckoutPage /></ErrorBoundary></SubscriberRoute>
