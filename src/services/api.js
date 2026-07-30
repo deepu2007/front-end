@@ -218,6 +218,13 @@ export const patientSubscriberLinkAPI = {
     api.put(`/patients/${patientId}/subscriber-link`, { subscriberId }),
 };
 
+// ─── Navigator/Admin — subscriber search (staff-only) ──────────────────────
+// 30 Jul 2026 — new. Backs SubscriberSearchPicker.jsx, mirroring
+// patientAPI.list({ search }) / PatientSearchPicker.jsx exactly.
+export const subscriberSearchAPI = {
+  search: (q, size = 15) => api.get('/subscribers/search', { params: { q, size } }),
+};
+
 // ─── Guardian Dubai — Magic-link summary ───────────────────────────────────
 // Note: this hits a public, non-JSON HTML endpoint directly (not through the
 // `api` axios instance) — the token itself is the credential, no JWT

@@ -1,39 +1,40 @@
 // src/components/SubscriberLinkPanel.jsx
 //
-// Drop-in panel for PatientDetailPage.js (Feature #1: "Navigator can add
-// patients. He would also have permission to detach a patient from a
-// subscriber.") — NOT yet wired into PatientDetailPage.js itself; that file
-// is 513 lines and wasn't fully reviewed this turn, so rather than risk an
-// unreviewed edit, this ships as a self-contained component ready to import.
+// Feature #1: "Navigator can add patients. He would also have permission
+// to detach a patient from a subscriber." Wired into PatientDetailPage.js's
+// Overview tab, next to Navigator Info.
 //
-// Integration (in PatientDetailPage.js):
-//   import SubscriberLinkPanel from '../components/SubscriberLinkPanel';
-//   ...
-//   <SubscriberLinkPanel patientId={patient.id} currentSubscriberId={patient.subscriberId} />
+// 30 Jul 2026 — now uses SubscriberSearchPicker instead of a raw UUID input
+// (the earlier version's own note flagged this as "a real follow-up if
+// this gets used often" — building it now rather than waiting).
 //
-// Requires patient.subscriberId to be present on the PatientDTO.Response —
-// check PatientService.mapToResponse() includes it; if not, that's a small
-// backend addition (one line: r.setSubscriberId(...)) needed alongside this.
+// Requires patient.subscriberId to be present on the PatientDTO.Response
+// (added 30 Jul 2026 specifically for this panel).
 
 import { useState } from 'react';
 import { patientSubscriberLinkAPI } from '../services/api';
 import { useToast } from '../context/ToastContext';
+import SubscriberSearchPicker from './chat/SubscriberSearchPicker';
 
 export default function SubscriberLinkPanel({ patientId, currentSubscriberId }) {
   const { toast } = useToast();
-  const [subscriberIdInput, setSubscriberIdInput] = useState('');
   const [linkedId, setLinkedId] = useState(currentSubscriberId || null);
+  // Only known once linked via the picker THIS session — a fresh page load
+  // with an already-linked patient has no name, only the id from
+  // PatientDTO.Response, so this falls back to showing the id in that case.
+  const [linkedName, setLinkedName] = useState(null);
+  const [pickerOpen, setPickerOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
 
-  async function handleLink() {
-    if (!subscriberIdInput.trim()) return;
+  async function handlePick(subscriber) {
     setSubmitting(true); setError('');
     try {
-      await patientSubscriberLinkAPI.updateLink(patientId, subscriberIdInput.trim());
-      setLinkedId(subscriberIdInput.trim());
-      setSubscriberIdInput('');
-      toast.success('Linked to subscriber.');
+      await patientSubscriberLinkAPI.updateLink(patientId, subscriber.id);
+      setLinkedId(subscriber.id);
+      setLinkedName(subscriber.name);
+      setPickerOpen(false);
+      toast.success(`Linked to ${subscriber.name}.`);
     } catch (err) {
       const msg = err.response?.data?.error || 'Could not link this patient to that subscriber.';
       setError(msg);
@@ -48,6 +49,7 @@ export default function SubscriberLinkPanel({ patientId, currentSubscriberId }) 
     try {
       await patientSubscriberLinkAPI.updateLink(patientId, null);
       setLinkedId(null);
+      setLinkedName(null);
       toast.success('Detached from subscriber.');
     } catch (err) {
       const msg = err.response?.data?.error || 'Could not detach this patient.';
@@ -59,13 +61,12 @@ export default function SubscriberLinkPanel({ patientId, currentSubscriberId }) 
   }
 
   return (
-    <div style={{
-      fontFamily: 'var(--font-body)',
-    }}>
-
+    <div style={{ fontFamily: 'var(--font-body)' }}>
       {linkedId ? (
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12, fontSize: 13 }}>
-          <span>Linked to subscriber: <code>{linkedId}</code></span>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12, fontSize: 13, flexWrap: 'wrap' }}>
+          <span>
+            Linked to: <strong>{linkedName || `Subscriber ${linkedId.slice(0, 8)}…`}</strong>
+          </span>
           <button type="button" disabled={submitting} onClick={handleDetach} style={{
             background: 'none', border: '1px solid var(--red, #c0392b)', color: 'var(--red, #c0392b)',
             borderRadius: 6, padding: '4px 10px', fontSize: 12, cursor: submitting ? 'not-allowed' : 'pointer',
@@ -74,31 +75,19 @@ export default function SubscriberLinkPanel({ patientId, currentSubscriberId }) 
           </button>
         </div>
       ) : (
-        <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-          <input
-            value={subscriberIdInput}
-            onChange={(e) => setSubscriberIdInput(e.target.value)}
-            placeholder="Subscriber UUID"
-            style={{
-              flex: 1, padding: '8px 10px', fontSize: 13, borderRadius: 6,
-              border: '1px solid var(--border, #ddd8cf)',
-            }}
-          />
-          <button type="button" disabled={submitting} onClick={handleLink} style={{
-            background: 'var(--brand-accent, #b8843a)', color: '#fff', border: 'none',
-            borderRadius: 6, padding: '8px 14px', fontSize: 13, cursor: submitting ? 'not-allowed' : 'pointer',
-          }}>
-            {submitting ? 'Linking…' : 'Link'}
-          </button>
-        </div>
+        <button type="button" disabled={submitting} onClick={() => setPickerOpen(true)} style={{
+          background: 'var(--brand-accent, #b8843a)', color: '#fff', border: 'none',
+          borderRadius: 6, padding: '8px 14px', fontSize: 13, cursor: submitting ? 'not-allowed' : 'pointer',
+        }}>
+          {submitting ? 'Linking…' : 'Link to a subscriber'}
+        </button>
       )}
 
       {error && <div style={{ color: 'var(--red, #c0392b)', fontSize: 12, marginTop: 8 }}>{error}</div>}
 
-      <div style={{ fontSize: 11, color: 'var(--text-muted, #9ca3af)', marginTop: 8 }}>
-        Note: this takes a raw subscriber UUID for now — no subscriber search/picker exists yet.
-        That's a real follow-up if this gets used often.
-      </div>
+      {pickerOpen && (
+        <SubscriberSearchPicker onSelect={handlePick} onClose={() => setPickerOpen(false)} />
+      )}
     </div>
   );
 }
