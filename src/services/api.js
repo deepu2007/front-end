@@ -192,6 +192,13 @@ export const subscriberAPI = {
     api.get(`/subscribers/${subscriberId}/beneficiaries/${patientId}/triage-reports`),
   documents: (subscriberId, patientId) =>
     api.get(`/subscribers/${subscriberId}/beneficiaries/${patientId}/documents`),
+  // 30 Jul 2026 — Feature #4. formData must contain 'file' plus optional
+  // recordType/drawDate/labName/notes fields, same shape as the existing
+  // patient-facing upload.
+  uploadDocument: (subscriberId, patientId, formData) =>
+    api.post(`/subscribers/${subscriberId}/beneficiaries/${patientId}/documents`, formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    }),
   appointments: (subscriberId, patientId) =>
     api.get(`/subscribers/${subscriberId}/beneficiaries/${patientId}/appointments`),
 };

@@ -2,12 +2,15 @@
 // Route: /subscriber/plan
 //
 // Pricing confirmed against Guardian_Dubai_Operating_Manual_v1.0 and the
-// Stripe payment links in Previu_Guardian_Dubai_Ops_Runbook_July2026:
-//   Guardian: AED 899 Individual / AED 1,449 Couple (save AED 349)
-//   Sentinel: AED 1,999 Individual / AED 3,299 Couple (save AED 699)
-// Internal cost-to-serve/margin figures from that same pricing sheet are NOT
-// shown here — business-internal, never subscriber-facing. No Figma frame
-// exists for this screen — see Gap Report.
+// Stripe payment links in Previu_Guardian_Dubai_Ops_Runbook_July2026.
+//
+// 30 Jul 2026 — added: a "Current Plan" summary card (enterprise-SaaS-style,
+// per Deepu's explicit ask) when a plan is active, and upgrade-only tile
+// states — a tile representing the current plan, or any downgrade, is
+// disabled with an explanatory caption. This is UX sugar only: the
+// authoritative check is GuardianPlanChangeRules.validateChange() on the
+// backend (createPlanOrder/verifyPlanOrder) — a disabled tile here is never
+// the only thing standing between a subscriber and a downgrade.
 
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -49,6 +52,56 @@ const PLANS = [
   },
 ];
 
+const PLAN_RANK = { GUARDIAN: 1, GUARDIAN_SENTINEL: 2 };
+const SIZE_RANK = { INDIVIDUAL: 1, COUPLE: 2 };
+const PLAN_NAME = { GUARDIAN: 'Guardian', GUARDIAN_SENTINEL: 'Guardian Sentinel' };
+
+function isStillActive(subscriber) {
+  if (subscriber?.subscriptionStatus !== 'ACTIVE' || !subscriber?.subscriptionRenewalAt) return false;
+  return new Date(subscriber.subscriptionRenewalAt) > new Date();
+}
+
+function CurrentPlanCard({ subscriber }) {
+  const planLabel = PLAN_NAME[subscriber.subscriptionPlan] || subscriber.subscriptionPlan;
+  const sizeLabel = subscriber.householdSize === 'COUPLE' ? 'Couple' : 'Individual';
+  const renewalDate = subscriber.subscriptionRenewalAt
+    ? new Date(subscriber.subscriptionRenewalAt).toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' })
+    : null;
+
+  return (
+    <div style={{
+      border: '1px solid var(--border, #e5e1d8)', borderRadius: 12, padding: 24,
+      marginBottom: 28, background: 'var(--bg-surface)',
+    }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 12 }}>
+        <div>
+          <div style={{ fontSize: 12, fontWeight: 700, letterSpacing: 0.5, color: 'var(--text-muted)', textTransform: 'uppercase', marginBottom: 6 }}>
+            Current Plan
+          </div>
+          <div style={{ fontFamily: 'var(--font-display)', fontSize: 22, fontWeight: 700, color: 'var(--brand-dark)' }}>
+            {planLabel} — {sizeLabel}
+          </div>
+        </div>
+        <span style={{
+          display: 'inline-flex', alignItems: 'center', gap: 6, padding: '4px 12px', borderRadius: 14,
+          fontSize: 12, fontWeight: 700, background: 'var(--green-bg)', color: 'var(--green)', height: 'fit-content',
+        }}>
+          ● Active
+        </span>
+      </div>
+      {renewalDate && (
+        <div style={{ fontSize: 13, color: 'var(--text-secondary)', marginTop: 12 }}>
+          Renews on <strong>{renewalDate}</strong>
+        </div>
+      )}
+      <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 10 }}>
+        You can upgrade your plan or household size below at any time. Downgrades aren't available while
+        your plan is active — contact your Navigator if you need one.
+      </div>
+    </div>
+  );
+}
+
 function HouseholdSizeToggle({ value, onChange, disabled }) {
   const opt = (val, label) => (
     <button
@@ -74,19 +127,30 @@ function HouseholdSizeToggle({ value, onChange, disabled }) {
   );
 }
 
-function PlanTile({ plan, householdSize, selected, loading, onSelect }) {
+function PlanTile({ plan, householdSize, subscriber, selected, loading, onSelect }) {
   const price = householdSize === 'COUPLE' ? plan.priceCouple : plan.priceIndividual;
+  const active = isStillActive(subscriber);
+
+  const isCurrent = active && plan.id === subscriber.subscriptionPlan && householdSize === subscriber.householdSize;
+  const isDowngrade = active && !isCurrent && (
+    PLAN_RANK[plan.id] < PLAN_RANK[subscriber.subscriptionPlan] ||
+    SIZE_RANK[householdSize] < SIZE_RANK[subscriber.householdSize]
+  );
+  const tileDisabled = loading || isCurrent || isDowngrade;
+
   return (
     <div
       role="button"
-      tabIndex={0}
+      tabIndex={tileDisabled ? -1 : 0}
       aria-pressed={selected}
-      onClick={() => !loading && onSelect(plan.id)}
-      onKeyDown={(e) => { if (!loading && (e.key === 'Enter' || e.key === ' ')) onSelect(plan.id); }}
+      aria-disabled={tileDisabled}
+      onClick={() => !tileDisabled && onSelect(plan.id)}
+      onKeyDown={(e) => { if (!tileDisabled && (e.key === 'Enter' || e.key === ' ')) onSelect(plan.id); }}
       style={{
         flex: '1 1 260px', border: `2px solid ${selected ? plan.accent : 'var(--border, #e5e1d8)'}`,
         borderRadius: 12, padding: 24, background: 'var(--bg-surface)',
-        cursor: loading ? 'not-allowed' : 'pointer', opacity: loading && !selected ? 0.6 : 1,
+        cursor: tileDisabled ? 'not-allowed' : 'pointer',
+        opacity: (loading && !selected) || isDowngrade ? 0.5 : 1,
         transition: 'border-color 0.15s',
       }}
     >
@@ -108,6 +172,17 @@ function PlanTile({ plan, householdSize, selected, loading, onSelect }) {
       <ul style={{ margin: 0, paddingLeft: 18, fontSize: 13, color: 'var(--text-primary)', lineHeight: 1.7 }}>
         {plan.features.map((f) => <li key={f}>{f}</li>)}
       </ul>
+
+      {isCurrent && (
+        <div style={{ marginTop: 16, fontSize: 13, color: plan.accent, fontWeight: 700 }}>
+          ✓ Your current plan
+        </div>
+      )}
+      {isDowngrade && (
+        <div style={{ marginTop: 16, fontSize: 12, color: 'var(--text-muted)' }}>
+          Not available — downgrading requires contacting your Navigator
+        </div>
+      )}
       {selected && loading && (
         <div style={{ marginTop: 16, fontSize: 13, color: plan.accent, fontWeight: 600 }}>
           Setting up checkout…
@@ -122,9 +197,11 @@ export default function SubscriberPlanPage() {
   const navigate = useNavigate();
   const { toast } = useToast();
 
-  const [householdSize, setHouseholdSize] = useState('INDIVIDUAL');
+  const [householdSize, setHouseholdSize] = useState(subscriber?.householdSize || 'INDIVIDUAL');
   const [selecting, setSelecting] = useState(null); // plan id currently being ordered
   const [error, setError] = useState('');
+
+  const active = isStillActive(subscriber);
 
   // Only AED pricing exists today (GuardianPlanPricing.java) — a subscriber
   // registered with country=IN would hit a 400 from createPlanOrder; that's
@@ -151,11 +228,13 @@ export default function SubscriberPlanPage() {
           fontFamily: 'var(--font-display)', fontSize: 22, fontWeight: 700,
           color: 'var(--brand-dark)', margin: '0 0 4px 0',
         }}>
-          Choose your plan
+          {active ? 'Plan & Billing' : 'Choose your plan'}
         </h1>
         <p style={{ fontSize: 14, color: 'var(--text-secondary)', margin: '0 0 20px 0' }}>
           Billed in {subscriber?.currency || 'AED'}, once a year.
         </p>
+
+        {active && <CurrentPlanCard subscriber={subscriber} />}
 
         <HouseholdSizeToggle value={householdSize} onChange={setHouseholdSize} disabled={!!selecting} />
 
@@ -174,6 +253,7 @@ export default function SubscriberPlanPage() {
               key={plan.id}
               plan={plan}
               householdSize={householdSize}
+              subscriber={subscriber}
               selected={selecting === plan.id}
               loading={!!selecting}
               onSelect={handleSelect}
