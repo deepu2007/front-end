@@ -224,7 +224,7 @@ export default function RegisterPage() {
         if (res.status === 422 && body.error === 'CONSENT_REQUIRED') {
           setError('Consent is required. Please go back and accept the consent.');
         } else if (res.status === 409) {
-          setError('A patient with this phone or email is already registered.');
+          setError(body.message || 'A patient with this phone or email is already registered.');
         } else {
           setError(body.message || 'Registration failed. Please check your details and try again.');
         }
@@ -334,8 +334,8 @@ export default function RegisterPage() {
             </Field>
 
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14 }}>
-              <Field label="Date of birth">
-                <Input value={form.dateOfBirth} onChange={set('dateOfBirth')} type="date" />
+              <Field label="Date of birth" required>
+                <Input value={form.dateOfBirth} onChange={set('dateOfBirth')} type="date" required />
               </Field>
               <Field label="Gender" required>
                 <Select value={form.gender} onChange={set('gender')} required>
