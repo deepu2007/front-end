@@ -68,6 +68,7 @@ import SubscriberDashboardPage  from './pages/SubscriberDashboardPage';
 import SubscriberPlanPage       from './pages/SubscriberPlanPage';
 import SubscriberCheckoutPage   from './pages/SubscriberCheckoutPage';
 import { SubscriberProvider }   from './context/SubscriberContext';
+import ErrorBoundary            from './components/ErrorBoundary';
 
 
 // PrivateRoute guards navigator/doctor pages.
@@ -220,14 +221,21 @@ function AppRoutes() {
         element={<PatientRoute><PatientCareTeamPage /></PatientRoute>} />
 
       {/* ── Guardian Dubai — subscriber portal routes ── */}
+      {/* Wrapped in ErrorBoundary (30 Jul 2026) — a blank white screen with
+          no navy topbar/sidebar at all is the signature of an uncaught
+          render error with nothing catching it; these routes previously had
+          no safety net. */}
       <Route path="/subscriber-login"    element={<SubscriberLoginPage />} />
       <Route path="/subscriber-register" element={<SubscriberLoginPage />} />
-      <Route path="/subscriber/dashboard"
-        element={<SubscriberRoute><SubscriberDashboardPage /></SubscriberRoute>} />
-      <Route path="/subscriber/plan"
-        element={<SubscriberRoute><SubscriberPlanPage /></SubscriberRoute>} />
-      <Route path="/subscriber/checkout"
-        element={<SubscriberRoute><SubscriberCheckoutPage /></SubscriberRoute>} />
+      <Route path="/subscriber/dashboard" element={
+        <SubscriberRoute><ErrorBoundary label="Family dashboard"><SubscriberDashboardPage /></ErrorBoundary></SubscriberRoute>
+      } />
+      <Route path="/subscriber/plan" element={
+        <SubscriberRoute><ErrorBoundary label="Plan selection"><SubscriberPlanPage /></ErrorBoundary></SubscriberRoute>
+      } />
+      <Route path="/subscriber/checkout" element={
+        <SubscriberRoute><ErrorBoundary label="Checkout"><SubscriberCheckoutPage /></ErrorBoundary></SubscriberRoute>
+      } />
 
       {/* ── Fallback ── */}
       <Route path="*" element={
