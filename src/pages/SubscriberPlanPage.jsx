@@ -95,8 +95,9 @@ function CurrentPlanCard({ subscriber }) {
         </div>
       )}
       <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 10 }}>
-        You can upgrade your plan or household size below at any time. Downgrades aren't available while
-        your plan is active — contact your Navigator if you need one.
+        You can upgrade your plan or household size below at any time — you'll only pay the difference,
+        and your renewal date stays the same. Downgrades aren't available while your plan is active —
+        contact your Navigator if you need one.
       </div>
     </div>
   );
@@ -138,6 +139,21 @@ function PlanTile({ plan, householdSize, subscriber, selected, loading, onSelect
   );
   const tileDisabled = loading || isCurrent || isDowngrade;
 
+  // 31 Jul 2026 — Option C: an upgrade only charges the price DIFFERENCE
+  // between the subscriber's current plan and this one — matches
+  // SubscriberController's createPlanOrder exactly, so what's shown here
+  // is what checkout will actually charge, not the full sticker price.
+  const isUpgrade = active && !isCurrent && !isDowngrade;
+  let upgradeDelta = null;
+  if (isUpgrade) {
+    const currentPlanDef = PLANS.find(p => p.id === subscriber.subscriptionPlan);
+    if (currentPlanDef) {
+      const currentPrice = subscriber.householdSize === 'COUPLE'
+        ? currentPlanDef.priceCouple : currentPlanDef.priceIndividual;
+      upgradeDelta = price - currentPrice;
+    }
+  }
+
   return (
     <div
       role="button"
@@ -164,10 +180,12 @@ function PlanTile({ plan, householdSize, subscriber, selected, loading, onSelect
         {plan.tagline}
       </p>
       <div style={{ fontFamily: 'var(--font-display)', fontSize: 28, fontWeight: 700, color: 'var(--brand-dark)' }}>
-        AED {price.toLocaleString()}
+        AED {(upgradeDelta ?? price).toLocaleString()}
       </div>
       <div style={{ fontSize: 12, color: 'var(--text-muted)', marginBottom: 16 }}>
-        per year, {householdSize === 'COUPLE' ? `couple — save AED ${plan.saveCouple}` : 'individual'}
+        {upgradeDelta != null
+          ? `upgrade cost — you keep your current renewal date`
+          : `per year, ${householdSize === 'COUPLE' ? `couple — save AED ${plan.saveCouple}` : 'individual'}`}
       </div>
       <ul style={{ margin: 0, paddingLeft: 18, fontSize: 13, color: 'var(--text-primary)', lineHeight: 1.7 }}>
         {plan.features.map((f) => <li key={f}>{f}</li>)}
