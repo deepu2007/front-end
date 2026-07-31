@@ -30,6 +30,8 @@
 // sprint12     TC-143–TC-162 Consent capture, care plan, triage results (Sprint 12)
 // backfill      TC-163–TC-175 Previu Age backfill endpoint + GET contract hardening
 // wallet        TC-176–TC-186 Wallet refund — navigator bookings, refund-on-cancel, Group C
+// guardiandubai TC-187–TC-199 Guardian Dubai subscriber platform — auth, IDOR, plan billing
+// guardianphase2 TC-200–TC-213 Guardian Dubai phase 2 — plan rules, self-service, Navigator link, domestic plan
 
 import { results, BASE, EMAIL } from './lib.js';
 import { run as runAuth }         from './suite/tc01-auth.js';
@@ -52,6 +54,8 @@ import { run as runLayer11 }      from './suite/tc133-sprint11-layer11.js';
 import { run as runSprint12 }     from './suite/tc143-sprint12-patient-features.js';
 import { run as runBackfill }    from './suite/tc163-previu-age-backfill.js';
 import { run as runWallet }      from './suite/tc176-wallet-refund.js';
+import { run as runGuardianDubai }   from './suite/tc187-guardian-dubai-subscribers.js';
+import { run as runGuardianPhase2 }  from './suite/tc200-guardian-dubai-phase2.js';
 
 const ALL_SUITES = {
   auth:         runAuth,
@@ -74,6 +78,8 @@ const ALL_SUITES = {
   sprint12:     runSprint12,
   backfill:     runBackfill,
   wallet:       runWallet,
+  guardiandubai: runGuardianDubai,
+  guardianphase2: runGuardianPhase2,
 };
 
 // ── Parse CLI args ────────────────────────────────────────────────────────────
