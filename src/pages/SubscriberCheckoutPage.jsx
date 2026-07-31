@@ -178,10 +178,27 @@ export default function SubscriberCheckoutPage() {
   async function handleVerified(verifyPayload) {
     setVerifying(true);
     try {
-      await subscriberAPI.verifyPlanOrder(subscriber.subscriberId, { plan, householdSize, ...verifyPayload });
+      const verifyRes = await subscriberAPI.verifyPlanOrder(subscriber.subscriberId, { plan, householdSize, ...verifyPayload });
       // Update the cached subscriber profile so the dashboard's
       // "no active plan" banner disappears without a full reload.
-      const updated = { ...subscriber, subscriptionStatus: 'ACTIVE', subscriptionPlan: plan };
+      //
+      // 31 Jul 2026 — fixed a real bug here: householdSize was never
+      // included in this update, so it stayed stale (undefined) after every
+      // purchase. That silently broke SubscriberPlanPage's isCurrent check
+      // (`householdSize === subscriber.householdSize` compared a real
+      // string against undefined), which made the just-purchased plan's
+      // tile fall through to the "upgrade" branch and compute a bogus
+      // AED 0 delta instead of showing as disabled with "✓ Your current
+      // plan". Also now caches the real subscriptionRenewalAt from the
+      // verify response instead of leaving it stale too.
+      const updated = {
+        ...subscriber,
+        subscriptionStatus: 'ACTIVE',
+        subscriptionPlan: plan,
+        householdSize,
+        subscriptionRenewalAt: verifyRes.data?.subscriptionRenewalAt || subscriber.subscriptionRenewalAt,
+        maxBeneficiaries: householdSize === 'COUPLE' ? 2 : 1,
+      };
       localStorage.setItem('previu_subscriber', JSON.stringify(updated));
       refreshSubscriber();
       toast.success('Your plan is active!');

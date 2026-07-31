@@ -232,7 +232,8 @@ export default function SubscriberPlanPage() {
       const res = await subscriberAPI.createPlanOrder(subscriber.subscriberId, planId, householdSize);
       navigate('/subscriber/checkout', { state: { plan: planId, householdSize, order: res.data } });
     } catch (err) {
-      const msg = err.response?.data?.error || 'Could not start checkout for this plan.';
+      const msg = err.response?.data?.message || err.response?.data?.error
+        || 'Could not start checkout for this plan.';
       setError(msg);
       toast.error(msg);
       setSelecting(null);
