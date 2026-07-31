@@ -36,7 +36,8 @@ export default function SubscriberLinkPanel({ patientId, currentSubscriberId }) 
       setPickerOpen(false);
       toast.success(`Linked to ${subscriber.name}.`);
     } catch (err) {
-      const msg = err.response?.data?.error || 'Could not link this patient to that subscriber.';
+      const msg = err.response?.data?.message || err.response?.data?.error
+        || 'Could not link this patient to that subscriber.';
       setError(msg);
       toast.error(msg);
     } finally {
@@ -52,7 +53,8 @@ export default function SubscriberLinkPanel({ patientId, currentSubscriberId }) 
       setLinkedName(null);
       toast.success('Detached from subscriber.');
     } catch (err) {
-      const msg = err.response?.data?.error || 'Could not detach this patient.';
+      const msg = err.response?.data?.message || err.response?.data?.error
+        || 'Could not detach this patient.';
       setError(msg);
       toast.error(msg);
     } finally {
