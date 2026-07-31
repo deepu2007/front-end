@@ -40,6 +40,7 @@ import PatientAppointmentsPage  from './pages/PatientAppointmentsPage';
 import PatientBookAppointmentPage from './pages/PatientBookAppointmentPage';
 import PatientLabTestsPage      from './pages/PatientLabTestsPage';
 import PatientWalletPage        from './pages/PatientWalletPage';
+import PatientSubscriptionPage  from './pages/PatientSubscriptionPage';
 import PatientOrderLabTestPage  from './pages/PatientOrderLabTestPage';
 import PatientSettingsPage      from './pages/PatientSettingsPage';
 import PatientLabTestOrderDetailPage from './pages/PatientLabTestOrderDetailPage';
@@ -198,6 +199,8 @@ function AppRoutes() {
         element={<PatientRoute><PatientOrderLabTestPage /></PatientRoute>} />
       <Route path="/patient/wallet"
         element={<PatientRoute><PatientWalletPage /></PatientRoute>} />
+      <Route path="/patient/subscription"
+        element={<PatientRoute><PatientSubscriptionPage /></PatientRoute>} />
       <Route path="/patient/settings"
         element={<PatientRoute><PatientSettingsPage /></PatientRoute>} />
 

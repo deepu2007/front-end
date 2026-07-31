@@ -208,6 +208,9 @@ export const subscriberAPI = {
     api.post(`/subscribers/${subscriberId}/beneficiaries/${patientId}/documents/${recordId}/triage`, triageData),
   appointments: (subscriberId, patientId) =>
     api.get(`/subscribers/${subscriberId}/beneficiaries/${patientId}/appointments`),
+  // 30 Jul 2026 — Enhancement #4: Navigator/Doctor notes visible to subscriber.
+  notes: (subscriberId, patientId) =>
+    api.get(`/subscribers/${subscriberId}/beneficiaries/${patientId}/notes`),
 };
 
 // ─── Navigator/Admin — link or detach a patient's subscriber ───────────────
@@ -223,6 +226,14 @@ export const patientSubscriberLinkAPI = {
 // patientAPI.list({ search }) / PatientSearchPicker.jsx exactly.
 export const subscriberSearchAPI = {
   search: (q, size = 15) => api.get('/subscribers/search', { params: { q, size } }),
+};
+
+// ─── Domestic patient — ₹250 BASIC plan (Enhancement #3, 30 Jul 2026) ──────
+// Deliberately separate from subscriberAPI's plan endpoints — a domestic
+// patient subscribes for themselves, not through the NRI/beneficiary model.
+export const patientPlanAPI = {
+  createOrder: (patientId, plan) => api.post(`/patients/${patientId}/plan/order`, { plan }),
+  verifyOrder: (patientId, data) => api.post(`/patients/${patientId}/plan/verify`, data),
 };
 
 // ─── Guardian Dubai — Magic-link summary ───────────────────────────────────

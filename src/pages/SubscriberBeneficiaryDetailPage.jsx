@@ -57,6 +57,7 @@ export default function SubscriberBeneficiaryDetailPage() {
   const [triage, setTriage] = useState(null);
   const [documents, setDocuments] = useState(null);
   const [appointments, setAppointments] = useState(null);
+  const [notes, setNotes] = useState(null);
   const [error, setError] = useState('');
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState('');
@@ -117,14 +118,16 @@ export default function SubscriberBeneficiaryDetailPage() {
     if (!subscriber?.subscriberId) return;
     setError('');
     try {
-      const [triageRes, docsRes, apptRes] = await Promise.all([
+      const [triageRes, docsRes, apptRes, notesRes] = await Promise.all([
         subscriberAPI.triageReports(subscriber.subscriberId, patientId),
         subscriberAPI.documents(subscriber.subscriberId, patientId),
         subscriberAPI.appointments(subscriber.subscriberId, patientId),
+        subscriberAPI.notes(subscriber.subscriberId, patientId),
       ]);
       setTriage(triageRes.data || []);
       setDocuments(docsRes.data || []);
       setAppointments(apptRes.data || []);
+      setNotes(notesRes.data || []);
     } catch (err) {
       if (err.response?.status === 403) {
         setError('You don\u2019t have access to this family member\u2019s records.');
@@ -267,6 +270,29 @@ export default function SubscriberBeneficiaryDetailPage() {
                     </span>
                   </div>
                   <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 4 }}>{a.status}</div>
+                </Row>
+              ))}
+            </SectionCard>
+
+            {/* 30 Jul 2026 — Enhancement #4: Navigator/Doctor notes visible
+                to the subscriber. Read-only — subscribers can view but not
+                add notes, same as they can view but not create appointments. */}
+            <SectionCard title="Care Team Notes">
+              {notes.length === 0 && (
+                <EmptyState icon="📝" title="No notes yet"
+                  message="Notes from your Navigator or Doctor will appear here." />
+              )}
+              {notes.map((n) => (
+                <Row key={n.id}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 6 }}>
+                    <span style={{ fontWeight: 600, fontSize: 13, color: 'var(--brand-dark)' }}>
+                      {n.authorName || 'Care Team'}
+                    </span>
+                    <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+                      {n.createdAt ? new Date(n.createdAt).toLocaleDateString() : ''}
+                    </span>
+                  </div>
+                  <div style={{ color: 'var(--text-primary)' }}>{n.content}</div>
                 </Row>
               ))}
             </SectionCard>
