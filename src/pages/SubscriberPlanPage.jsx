@@ -132,10 +132,19 @@ function PlanTile({ plan, householdSize, subscriber, selected, loading, onSelect
   const price = householdSize === 'COUPLE' ? plan.priceCouple : plan.priceIndividual;
   const active = isStillActive(subscriber);
 
-  const isCurrent = active && plan.id === subscriber.subscriptionPlan && householdSize === subscriber.householdSize;
+  // 1 Aug 2026 — root-cause fix, defense-in-depth layer. subscriber.householdSize
+  // can be null for a subscriber whose plan was activated before this column
+  // was reliably persisted (see V69 migration for the backfill, and
+  // SubscriberController.verifyPlanOrder for the write-boundary fix) —
+  // normalizing it here too means this display logic is correct even for
+  // any row the backfill somehow misses, rather than silently
+  // miscomparing a real string against null.
+  const currentHouseholdSize = subscriber.householdSize || 'INDIVIDUAL';
+
+  const isCurrent = active && plan.id === subscriber.subscriptionPlan && householdSize === currentHouseholdSize;
   const isDowngrade = active && !isCurrent && (
     PLAN_RANK[plan.id] < PLAN_RANK[subscriber.subscriptionPlan] ||
-    SIZE_RANK[householdSize] < SIZE_RANK[subscriber.householdSize]
+    SIZE_RANK[householdSize] < SIZE_RANK[currentHouseholdSize]
   );
   const tileDisabled = loading || isCurrent || isDowngrade;
 
@@ -148,7 +157,7 @@ function PlanTile({ plan, householdSize, subscriber, selected, loading, onSelect
   if (isUpgrade) {
     const currentPlanDef = PLANS.find(p => p.id === subscriber.subscriptionPlan);
     if (currentPlanDef) {
-      const currentPrice = subscriber.householdSize === 'COUPLE'
+      const currentPrice = currentHouseholdSize === 'COUPLE'
         ? currentPlanDef.priceCouple : currentPlanDef.priceIndividual;
       upgradeDelta = price - currentPrice;
     }
