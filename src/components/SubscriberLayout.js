@@ -6,7 +6,7 @@
 // the existing shell pattern rather than inventing a new one, since no
 // Figma frame exists for this screen.
 
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useEffect, useRef } from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
 import { useSubscriber } from '../context/SubscriberContext';
 
@@ -37,13 +37,100 @@ function PreviuLogo({ size = 32 }) {
   );
 }
 
-export function SubscriberTopbar({ breadcrumbs = [], onMenuToggle }) {
-  const { subscriber, logout } = useSubscriber();
-  const navigate = useNavigate();
+// ── Avatar dropdown — same pattern as the Navigator shell's AvatarMenu
+// (components/Layout.js), ported here for consistency. That component's own
+// comment explains why: "clicking the avatar directly without a
+// confirmation is a common source of accidental logouts" — this shell was
+// doing exactly that (onClick={logout} directly on the avatar) until now.
+function SubscriberAvatarMenu({ subscriber, logout }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef(null);
 
   const initials = subscriber
     ? `${subscriber.firstName?.[0] ?? ''}${subscriber.lastName?.[0] ?? ''}`.toUpperCase()
     : 'G';
+
+  useEffect(() => {
+    if (!open) return;
+    function handleClick(e) {
+      if (ref.current && !ref.current.contains(e.target)) setOpen(false);
+    }
+    document.addEventListener('mousedown', handleClick);
+    return () => document.removeEventListener('mousedown', handleClick);
+  }, [open]);
+
+  useEffect(() => {
+    if (!open) return;
+    function handleKey(e) { if (e.key === 'Escape') setOpen(false); }
+    document.addEventListener('keydown', handleKey);
+    return () => document.removeEventListener('keydown', handleKey);
+  }, [open]);
+
+  const handleLogout = () => {
+    setOpen(false);
+    logout();
+  };
+
+  return (
+    <div ref={ref} style={{ position: 'relative' }}>
+      <button
+        className="topbar-avatar"
+        onClick={() => setOpen(o => !o)}
+        aria-label="Account menu"
+        aria-expanded={open}
+        aria-haspopup="true"
+        title={subscriber ? `${subscriber.firstName} ${subscriber.lastName} · Subscriber` : 'Account menu'}
+      >
+        {initials}
+      </button>
+
+      {open && (
+        <div style={{
+          position: 'absolute', top: 'calc(100% + 8px)', right: 0,
+          background: 'var(--bg-surface)', border: '1px solid var(--border)',
+          borderRadius: 10, minWidth: 200,
+          boxShadow: '0 4px 16px rgba(0,0,0,0.12)',
+          zIndex: 200, overflow: 'hidden',
+        }}>
+          <div style={{
+            padding: '12px 16px',
+            borderBottom: '1px solid var(--bg-canvas)',
+            background: 'var(--bg-subtle)',
+          }}>
+            <div style={{ fontWeight: 600, fontSize: 13, color: 'var(--text-primary)' }}>
+              {subscriber ? `${subscriber.firstName} ${subscriber.lastName}` : 'Guardian'}
+            </div>
+            <div style={{ fontSize: 11, color: 'var(--text-secondary)', marginTop: 2 }}>
+              Subscriber
+            </div>
+            <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 1 }}>
+              {subscriber?.email}
+            </div>
+          </div>
+
+          <button
+            onClick={handleLogout}
+            style={{
+              display: 'flex', alignItems: 'center', gap: 10,
+              width: '100%', padding: '11px 16px', fontSize: 13,
+              color: 'var(--red)', background: 'none', border: 'none',
+              cursor: 'pointer', fontFamily: "'DM Sans', sans-serif",
+              textAlign: 'left', transition: 'background .12s',
+            }}
+            onMouseEnter={e => e.currentTarget.style.background = 'var(--red-bg)'}
+            onMouseLeave={e => e.currentTarget.style.background = 'transparent'}
+          >
+            <span style={{ fontSize: 16 }}>🚪</span> Sign out
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function SubscriberTopbar({ breadcrumbs = [], onMenuToggle }) {
+  const { subscriber, logout } = useSubscriber();
+  const navigate = useNavigate();
 
   return (
     <header className="topbar">
@@ -80,14 +167,7 @@ export function SubscriberTopbar({ breadcrumbs = [], onMenuToggle }) {
       </nav>
 
       <div className="topbar-actions">
-        <div
-          className="topbar-avatar"
-          onClick={logout}
-          style={{ cursor: 'pointer' }}
-          title="Click to logout"
-        >
-          {initials}
-        </div>
+        <SubscriberAvatarMenu subscriber={subscriber} logout={logout} />
       </div>
     </header>
   );
