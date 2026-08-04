@@ -100,7 +100,7 @@ export default function PatientDetailPage() {
               {patient.status || 'Pending'}
             </span>
             {patient.medicalHistory && (
-              <span className="badge badge-confirmed">{patient.medicalHistory}</span>
+              <span className="badge badge-confirmed badge-prose">{patient.medicalHistory}</span>
             )}
             {patient.riskLevel && (
               <span className="badge badge-purple">⚠ {patient.riskLevel} Risk</span>
