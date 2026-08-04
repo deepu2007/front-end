@@ -4,6 +4,9 @@
 // Pricing confirmed against Guardian_Dubai_Operating_Manual_v1.0 and the
 // Stripe payment links in Previu_Guardian_Dubai_Ops_Runbook_July2026.
 //
+// Restyled onto the Navigator portal's shared .page-header/.card/.card-title/
+// .badge/.btn classes so plan cards read like the rest of the app.
+//
 // 30 Jul 2026 — added: a "Current Plan" summary card (enterprise-SaaS-style,
 // per Deepu's explicit ask) when a plan is active, and upgrade-only tile
 // states — a tile representing the current plan, or any downgrade, is
@@ -69,25 +72,15 @@ function CurrentPlanCard({ subscriber }) {
     : null;
 
   return (
-    <div style={{
-      border: '1px solid var(--border)', borderRadius: 12, padding: 24,
-      marginBottom: 28, background: 'var(--bg-surface)',
-    }}>
+    <div className="card">
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 12 }}>
         <div>
-          <div style={{ fontSize: 12, fontWeight: 700, letterSpacing: 0.5, color: 'var(--text-muted)', textTransform: 'uppercase', marginBottom: 6 }}>
-            Current Plan
-          </div>
-          <div style={{ fontFamily: 'var(--font-display)', fontSize: 22, fontWeight: 700, color: 'var(--brand-dark)' }}>
+          <div className="card-title" style={{ marginBottom: 6 }}>Current Plan</div>
+          <div style={{ fontFamily: 'var(--font-display)', fontSize: 22, fontWeight: 700, color: 'var(--text-primary)' }}>
             {planLabel} — {sizeLabel}
           </div>
         </div>
-        <span style={{
-          display: 'inline-flex', alignItems: 'center', gap: 6, padding: '4px 12px', borderRadius: 14,
-          fontSize: 12, fontWeight: 700, background: 'var(--green-bg)', color: 'var(--green)', height: 'fit-content',
-        }}>
-          ● Active
-        </span>
+        <span className="badge badge-active">● Active</span>
       </div>
       {renewalDate && (
         <div style={{ fontSize: 13, color: 'var(--text-secondary)', marginTop: 12 }}>
@@ -106,22 +99,18 @@ function CurrentPlanCard({ subscriber }) {
 function HouseholdSizeToggle({ value, onChange, disabled }) {
   const opt = (val, label) => (
     <button
+      key={val}
       type="button"
       disabled={disabled}
       onClick={() => onChange(val)}
-      style={{
-        flex: 1, padding: '10px 16px', border: `1.5px solid var(--border)`,
-        borderRadius: 8, fontSize: 14, fontWeight: 600, cursor: disabled ? 'not-allowed' : 'pointer',
-        fontFamily: 'var(--font-body)',
-        background: value === val ? 'var(--brand-dark)' : 'var(--bg-surface)',
-        color: value === val ? 'var(--text-inverse)' : 'var(--text-primary)',
-      }}
+      className={`btn btn-sm ${value === val ? 'btn-primary' : 'btn-ghost'}`}
+      style={{ flex: 1 }}
     >
       {label}
     </button>
   );
   return (
-    <div style={{ display: 'flex', gap: 8, maxWidth: 320, marginBottom: 24 }}>
+    <div style={{ display: 'flex', gap: 8, maxWidth: 340, marginBottom: 24 }}>
       {opt('INDIVIDUAL', 'Individual (1 parent)')}
       {opt('COUPLE', 'Couple (2 parents)')}
     </div>
@@ -165,6 +154,7 @@ function PlanTile({ plan, householdSize, subscriber, selected, loading, onSelect
 
   return (
     <div
+      className="card"
       role="button"
       tabIndex={tileDisabled ? -1 : 0}
       aria-pressed={selected}
@@ -172,8 +162,8 @@ function PlanTile({ plan, householdSize, subscriber, selected, loading, onSelect
       onClick={() => !tileDisabled && onSelect(plan.id)}
       onKeyDown={(e) => { if (!tileDisabled && (e.key === 'Enter' || e.key === ' ')) onSelect(plan.id); }}
       style={{
-        flex: '1 1 260px', border: `2px solid ${selected ? plan.accent : 'var(--border)'}`,
-        borderRadius: 12, padding: 24, background: 'var(--bg-surface)',
+        flex: '1 1 260px', marginBottom: 0,
+        border: `2px solid ${selected ? plan.accent : 'var(--border)'}`,
         cursor: tileDisabled ? 'not-allowed' : 'pointer',
         opacity: (loading && !selected) || isDowngrade ? 0.5 : 1,
         transition: 'border-color 0.15s',
@@ -188,7 +178,7 @@ function PlanTile({ plan, householdSize, subscriber, selected, loading, onSelect
       <p style={{ fontSize: 13, color: 'var(--text-secondary)', margin: '0 0 16px 0', minHeight: 36 }}>
         {plan.tagline}
       </p>
-      <div style={{ fontFamily: 'var(--font-display)', fontSize: 28, fontWeight: 700, color: 'var(--brand-dark)' }}>
+      <div style={{ fontFamily: 'var(--font-display)', fontSize: 28, fontWeight: 700, color: 'var(--text-primary)' }}>
         AED {(upgradeDelta ?? price).toLocaleString()}
       </div>
       <div style={{ fontSize: 12, color: 'var(--text-muted)', marginBottom: 16 }}>
@@ -251,43 +241,31 @@ export default function SubscriberPlanPage() {
 
   return (
     <SubscriberAppShell breadcrumbs={[{ label: 'My Family', to: '/subscriber/dashboard' }, { label: 'Plan & Billing' }]}>
-      <div style={{ padding: 24, maxWidth: 760, margin: '0 auto' }}>
-        <h1 style={{
-          fontFamily: 'var(--font-display)', fontSize: 22, fontWeight: 700,
-          color: 'var(--brand-dark)', margin: '0 0 4px 0',
-        }}>
-          {active ? 'Plan & Billing' : 'Choose your plan'}
-        </h1>
-        <p style={{ fontSize: 14, color: 'var(--text-secondary)', margin: '0 0 20px 0' }}>
-          Billed in {subscriber?.currency || 'AED'}, once a year.
-        </p>
-
-        {active && <CurrentPlanCard subscriber={subscriber} />}
-
-        <HouseholdSizeToggle value={householdSize} onChange={setHouseholdSize} disabled={!!selecting} />
-
-        {error && (
-          <div role="alert" style={{
-            background: 'var(--red-bg)', color: 'var(--red)', borderRadius: 8,
-            padding: '12px 16px', marginBottom: 20, fontSize: 14,
-          }}>
-            {error}
-          </div>
-        )}
-
-        <div style={{ display: 'flex', gap: 20, flexWrap: 'wrap' }}>
-          {PLANS.map((plan) => (
-            <PlanTile
-              key={plan.id}
-              plan={plan}
-              householdSize={householdSize}
-              subscriber={subscriber}
-              selected={selecting === plan.id}
-              loading={!!selecting}
-              onSelect={handleSelect}
-            />
-          ))}
+      <div className="page-header fade-in-up">
+        <div>
+          <div className="page-title">{active ? 'Plan & Billing' : 'Choose your plan'}</div>
+          <div className="page-subtitle">Billed in {subscriber?.currency || 'AED'}, once a year.</div>
         </div>
+      </div>
+
+      {active && <CurrentPlanCard subscriber={subscriber} />}
+
+      <HouseholdSizeToggle value={householdSize} onChange={setHouseholdSize} disabled={!!selecting} />
+
+      {error && <div role="alert" className="alert alert-error">{error}</div>}
+
+      <div style={{ display: 'flex', gap: 20, flexWrap: 'wrap' }}>
+        {PLANS.map((plan) => (
+          <PlanTile
+            key={plan.id}
+            plan={plan}
+            householdSize={householdSize}
+            subscriber={subscriber}
+            selected={selecting === plan.id}
+            loading={!!selecting}
+            onSelect={handleSelect}
+          />
+        ))}
       </div>
     </SubscriberAppShell>
   );
