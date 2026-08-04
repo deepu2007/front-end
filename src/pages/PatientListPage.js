@@ -137,8 +137,12 @@ export default function PatientListPage() {
       <div className="table-wrap fade-in-up delay-3">
         <table>
           <thead>
+            {/* 8 headers for 8 cells. "Patient ID" was missing, which shifted
+                every header one column left of the data it labelled — the
+                misalignment QA reported on this table. */}
             <tr>
               <th>Patient</th>
+              <th>Patient ID</th>
               <th>Date of Birth</th>
               <th>Contact</th>
               <th>Navigator</th>
@@ -171,9 +175,13 @@ export default function PatientListPage() {
               </tr>
             ) : patients.map((p) => (
               <tr key={p.id}>
-                <td>
+                {/* cell-stack keeps the diagnosis line under the name. The
+                    mobile .table-wrap rules turn each td into a space-between
+                    flex row, which otherwise sat the two side by side and let a
+                    long diagnosis overlap the name. */}
+                <td className="cell-stack">
                   <div style={{ fontWeight: 700 }}>{p.firstName} {p.lastName}</div>
-                  <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 2 }}>
+                  <div className="cell-sub">
                     {p.gender} · {p.medicalHistory || 'No diagnosis'}
                   </div>
                 </td>

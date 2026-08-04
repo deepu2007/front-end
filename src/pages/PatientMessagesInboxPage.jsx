@@ -114,14 +114,14 @@ export default function PatientMessagesInboxPage() {
     <AppShell breadcrumbs={[{ label: 'Patient Messages' }]}>
       <style>{`
         @media (max-width: 680px) {
-          .chatinbox-wrap { gap: 0 !important; height: calc(100dvh - 100px) !important; }
+          .chatinbox-wrap { gap: 0 !important; }
           .chatinbox-wrap.has-active .chatinbox-list { display: none !important; }
           .chatinbox-wrap:not(.has-active) .chatinbox-detail { display: none !important; }
           .chatinbox-list, .chatinbox-detail { width: 100% !important; border-radius: 0 !important; }
           .chatinbox-back-btn { display: inline-flex !important; }
         }
       `}</style>
-      <div className={`chatinbox-wrap${activeId ? ' has-active' : ''}`} style={{ display: 'flex', gap: 16, height: 'calc(100dvh - 140px)', maxWidth: 900, margin: '0 auto' }}>
+      <div className={`chat-pane chatinbox-wrap${activeId ? ' has-active' : ''}`}>
         {/* Thread list */}
         <div className="chatinbox-list" style={{
           width: 280, flexShrink: 0, overflowY: 'auto',

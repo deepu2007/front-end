@@ -34,7 +34,9 @@ function ToastItem({ toast, onDismiss }) {
         background: v.bg, border: `1px solid ${v.border}`,
         borderRadius: 10, padding: '12px 14px',
         boxShadow: '0 4px 16px rgba(13,30,53,0.10)',
-        minWidth: 260, maxWidth: 380,
+        // No minWidth: the stack constrains width on mobile, and a 260px floor
+        // would push the toast past the edge of a narrow screen.
+        boxSizing: 'border-box',
         animation: 'toast-in 0.2s ease',
         fontFamily: "'DM Sans', sans-serif",
       }}
@@ -142,22 +144,13 @@ export function ToastProvider({ children }) {
     <ToastContext.Provider value={{ toast }}>
       {children}
 
-      {/* Toast stack — fixed bottom-right, safe area aware */}
+      {/* Toast stack — bottom-right on desktop, top-anchored full-width on
+          mobile. Positioning lives in .toast-stack (index.css) because it has
+          to change at a breakpoint, which inline styles can't express: at
+          390px a bottom-right toast covered the login form's Sign In button
+          and its 380px max-width overflowed the screen. */}
       {toasts.length > 0 && (
-        <div
-          aria-label="Notifications"
-          style={{
-            position: 'fixed',
-            bottom: 'calc(16px + env(safe-area-inset-bottom))',
-            right: 16,
-            zIndex: 9999,
-            display: 'flex',
-            flexDirection: 'column',
-            gap: 8,
-            // On mobile with bottom tab bar, lift above it
-            paddingBottom: 'env(safe-area-inset-bottom)',
-          }}
-        >
+        <div className="toast-stack" aria-label="Notifications">
           {toasts.map(t => (
             <ToastItem key={t.id} toast={t} onDismiss={dismiss} />
           ))}
