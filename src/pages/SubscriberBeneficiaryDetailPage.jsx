@@ -2,8 +2,10 @@
 // Route: /subscriber/beneficiaries/:patientId
 //
 // Features #3 (blood test reports/triage/documents) and #5 (appointments).
-// No Figma frame exists — stacked read-only sections, matching the rest of
-// this portal's minimal styling. All three calls are gated server-side by
+// No Figma frame exists — stacked read-only sections. Restyled onto the
+// Navigator portal's shared .card/.card-title/.back-link/.loading-state
+// classes and the shared RiskBadge component so this reads like the rest of
+// the app. All three calls are gated server-side by
 // SubscriberAccessGuard.canViewPatient() — a subscriber requesting a
 // patientId that isn't their own linked beneficiary gets a 403, not data.
 
@@ -14,35 +16,21 @@ import { useSubscriber } from '../context/SubscriberContext';
 import { subscriberAPI } from '../services/api';
 import { useToast } from '../context/ToastContext';
 import EmptyState from '../components/EmptyState';
+import RiskBadge from '../components/RiskBadge';
 import { useAutoTriage, TRIAGE_STAGES } from '../components/healthrecords/useAutoTriage';
-
-const RISK_COLORS = {
-  HIGH:     { bg: 'var(--red-bg)',   text: 'var(--red)' },
-  MODERATE: { bg: 'var(--amber-bg)', text: 'var(--amber)' },
-  LOW:      { bg: 'var(--green-bg)', text: 'var(--green)' },
-  UNKNOWN:  { bg: 'var(--bg-subtle)', text: 'var(--text-muted)' },
-};
 
 function SectionCard({ title, children }) {
   return (
-    <div style={{ marginBottom: 32 }}>
-      <h2 style={{
-        fontFamily: 'var(--font-display)', fontSize: 17, fontWeight: 700,
-        color: 'var(--brand-dark)', margin: '0 0 12px 0',
-      }}>
-        {title}
-      </h2>
+    <div className="card fade-in-up">
+      <div className="card-title">{title}</div>
       {children}
     </div>
   );
 }
 
-function Row({ children }) {
+function ListRow({ children }) {
   return (
-    <div style={{
-      border: '1px solid var(--border)', borderRadius: 8, padding: '14px 16px',
-      marginBottom: 10, background: 'var(--bg-surface)', fontSize: 14, fontFamily: 'var(--font-body)',
-    }}>
+    <div className="sub-list-row" style={{ padding: '13px 0', borderBottom: '1px solid var(--bg-subtle)', fontSize: 13 }}>
       {children}
     </div>
   );
@@ -130,9 +118,9 @@ export default function SubscriberBeneficiaryDetailPage() {
       setNotes(notesRes.data || []);
     } catch (err) {
       if (err.response?.status === 403) {
-        setError('You don\u2019t have access to this family member\u2019s records.');
+        setError('You don’t have access to this family member’s records.');
       } else {
-        setError('Could not load this family member\u2019s records. Please try again.');
+        setError('Could not load this family member’s records. Please try again.');
         toast.error('Could not load records.');
       }
     }
@@ -147,158 +135,145 @@ export default function SubscriberBeneficiaryDetailPage() {
       { label: 'My Family', to: '/subscriber/dashboard' },
       { label: 'Family member' },
     ]}>
-      <div style={{ padding: 24, maxWidth: 720, margin: '0 auto' }}>
-        <button type="button" onClick={() => navigate('/subscriber/dashboard')} style={{
-          background: 'none', border: 'none', color: 'var(--text-secondary)', fontSize: 13,
-          cursor: 'pointer', padding: 0, marginBottom: 16, fontFamily: 'var(--font-body)',
-        }}>
-          ← Back to My Family
-        </button>
+      <style>{`.sub-list-row:last-child { border-bottom: none; }`}</style>
 
-        {error && (
-          <EmptyState icon="⚠️" title="Something went wrong" message={error}
-            action={{ label: 'Try again', onClick: load }} />
-        )}
+      <span className="back-link fade-in-up" onClick={() => navigate('/subscriber/dashboard')}>
+        ← Back to My Family
+      </span>
 
-        {loading && !error && (
-          <div style={{ color: 'var(--text-muted)', fontSize: 14 }}>Loading…</div>
-        )}
+      {error && (
+        <EmptyState icon="⚠️" title="Something went wrong" message={error}
+          action={{ label: 'Try again', onClick: load }} />
+      )}
 
-        {!loading && !error && (
-          <>
-            <SectionCard title="Blood Test Reports & Triage">
-              {triage.length === 0 && (
-                <EmptyState icon="🩸" title="No reports yet"
-                  message="Reports will appear here once a lab test is processed." />
-              )}
-              {triage.map((t) => {
-                const c = RISK_COLORS[t.consensusRiskLevel] || RISK_COLORS.UNKNOWN;
-                return (
-                  <Row key={t.id}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-                      <span style={{
-                        display: 'inline-block', padding: '2px 10px', borderRadius: 12,
-                        fontSize: 12, fontWeight: 600, background: c.bg, color: c.text,
-                      }}>
-                        {t.consensusRiskLevel}
-                      </span>
-                      <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-                        {t.createdAt ? new Date(t.createdAt).toLocaleDateString() : ''}
-                      </span>
-                    </div>
-                    {t.claudeKeyFindings && (
-                      <div style={{ color: 'var(--text-primary)' }}>{t.claudeKeyFindings}</div>
-                    )}
-                    {t.hasAcuteAlert && (
-                      <div style={{ color: 'var(--red)', fontWeight: 600, marginTop: 6, fontSize: 13 }}>
-                        ⚠️ Red flag — your Navigator has been notified
-                      </div>
-                    )}
-                  </Row>
-                );
-              })}
-            </SectionCard>
+      {loading && !error && (
+        <div className="loading-state">
+          <div className="spinner" />
+          Loading…
+        </div>
+      )}
 
-            <SectionCard title="Documents">
-              <div style={{ display: 'flex', gap: 10, marginBottom: 14, flexWrap: 'wrap' }}>
-                <label style={{
-                  display: 'inline-block', padding: '8px 16px', borderRadius: 8,
-                  border: '1.5px dashed var(--brand-accent)', fontSize: 13, fontWeight: 600,
-                  color: uploading ? 'var(--text-muted)' : 'var(--brand-accent)',
-                  cursor: uploading ? 'not-allowed' : 'pointer', fontFamily: 'var(--font-body)',
-                }}>
-                  {uploading ? 'Uploading…' : '🩸 Upload blood test (PDF) & run triage'}
-                  <input type="file" onChange={(e) => handleFileSelected(e, true)} disabled={uploading}
-                    style={{ display: 'none' }} accept="application/pdf" />
-                </label>
-                <label style={{
-                  display: 'inline-block', padding: '8px 16px', borderRadius: 8,
-                  border: '1.5px dashed var(--border)', fontSize: 13, fontWeight: 600,
-                  color: uploading ? 'var(--text-muted)' : 'var(--brand-dark)',
-                  cursor: uploading ? 'not-allowed' : 'pointer', fontFamily: 'var(--font-body)',
-                }}>
-                  {uploading ? 'Uploading…' : '📄 Upload other document'}
-                  <input type="file" onChange={(e) => handleFileSelected(e, false)} disabled={uploading}
-                    style={{ display: 'none' }} accept="image/*,application/pdf" />
-                </label>
+      {!loading && !error && (
+        <>
+          <SectionCard title="Blood Test Reports & Triage">
+            {triage.length === 0 && (
+              <EmptyState icon="🩸" title="No reports yet"
+                message="Reports will appear here once a lab test is processed." />
+            )}
+            {triage.map((t) => (
+              <ListRow key={t.id}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+                  <RiskBadge level={t.consensusRiskLevel} />
+                  <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+                    {t.createdAt ? new Date(t.createdAt).toLocaleDateString() : ''}
+                  </span>
+                </div>
+                {t.claudeKeyFindings && (
+                  <div style={{ color: 'var(--text-primary)' }}>{t.claudeKeyFindings}</div>
+                )}
+                {t.hasAcuteAlert && (
+                  <div style={{ color: 'var(--red)', fontWeight: 600, marginTop: 6, fontSize: 13 }}>
+                    ⚠️ Red flag — your Navigator has been notified
+                  </div>
+                )}
+              </ListRow>
+            ))}
+          </SectionCard>
+
+          <SectionCard title="Documents">
+            <div style={{ display: 'flex', gap: 10, marginBottom: 14, flexWrap: 'wrap' }}>
+              <label className="btn btn-ghost" style={{
+                border: '1.5px dashed var(--brand-accent)',
+                color: uploading ? 'var(--text-muted)' : 'var(--brand-accent)',
+                cursor: uploading ? 'not-allowed' : 'pointer',
+              }}>
+                {uploading ? 'Uploading…' : '🩸 Upload blood test (PDF) & run triage'}
+                <input type="file" onChange={(e) => handleFileSelected(e, true)} disabled={uploading}
+                  style={{ display: 'none' }} accept="application/pdf" />
+              </label>
+              <label className="btn btn-ghost" style={{
+                color: uploading ? 'var(--text-muted)' : 'var(--text-primary)',
+                cursor: uploading ? 'not-allowed' : 'pointer',
+              }}>
+                {uploading ? 'Uploading…' : '📄 Upload other document'}
+                <input type="file" onChange={(e) => handleFileSelected(e, false)} disabled={uploading}
+                  style={{ display: 'none' }} accept="image/*,application/pdf" />
+              </label>
+            </div>
+
+            {autoTriage.isTriaging && (
+              <div style={{
+                fontSize: 13, color: 'var(--brand-accent)', marginBottom: 14,
+                display: 'flex', alignItems: 'center', gap: 8,
+              }}>
+                <span>⏳</span> {TRIAGE_STAGES[autoTriage.stage]?.label || 'Processing…'}
               </div>
+            )}
+            {autoTriage.stage === 'FAILED' && autoTriage.triageError && (
+              <div className="alert alert-error">{autoTriage.triageError}</div>
+            )}
 
-              {autoTriage.isTriaging && (
-                <div style={{
-                  fontSize: 13, color: 'var(--brand-accent)', marginBottom: 14,
-                  display: 'flex', alignItems: 'center', gap: 8,
-                }}>
-                  <span>⏳</span> {TRIAGE_STAGES[autoTriage.stage]?.label || 'Processing…'}
+            {uploadError && (
+              <div className="alert alert-error">{uploadError}</div>
+            )}
+            {documents.length === 0 && (
+              <EmptyState icon="📄" title="No documents yet"
+                message="Uploaded reports and files will appear here." />
+            )}
+            {documents.map((d) => (
+              <ListRow key={d.id}>
+                <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                  <span>{d.fileName || d.recordType}</span>
+                  <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+                    {d.uploadedAt ? new Date(d.uploadedAt).toLocaleDateString() : ''}
+                  </span>
                 </div>
-              )}
-              {autoTriage.stage === 'FAILED' && autoTriage.triageError && (
-                <div style={{ fontSize: 13, color: 'var(--red)', marginBottom: 14 }}>
-                  {autoTriage.triageError}
+              </ListRow>
+            ))}
+          </SectionCard>
+
+          <SectionCard title="Appointments">
+            {appointments.length === 0 && (
+              <EmptyState icon="📅" title="No appointments yet"
+                message="Upcoming and past doctor appointments will appear here." />
+            )}
+            {appointments.map((a) => (
+              <ListRow key={a.id}>
+                <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                  <span>{a.doctorName ? `Dr. ${a.doctorName}` : 'Doctor'} — {a.appointmentType}</span>
+                  <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+                    {a.appointmentDate} {a.appointmentTime}
+                  </span>
                 </div>
-              )}
+                <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 4 }}>{a.status}</div>
+              </ListRow>
+            ))}
+          </SectionCard>
 
-              {uploadError && (
-                <div style={{ color: 'var(--red)', fontSize: 13, marginBottom: 10 }}>{uploadError}</div>
-              )}
-              {documents.length === 0 && (
-                <EmptyState icon="📄" title="No documents yet"
-                  message="Uploaded reports and files will appear here." />
-              )}
-              {documents.map((d) => (
-                <Row key={d.id}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                    <span>{d.fileName || d.recordType}</span>
-                    <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-                      {d.uploadedAt ? new Date(d.uploadedAt).toLocaleDateString() : ''}
-                    </span>
-                  </div>
-                </Row>
-              ))}
-            </SectionCard>
-
-            <SectionCard title="Appointments">
-              {appointments.length === 0 && (
-                <EmptyState icon="📅" title="No appointments yet"
-                  message="Upcoming and past doctor appointments will appear here." />
-              )}
-              {appointments.map((a) => (
-                <Row key={a.id}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                    <span>{a.doctorName ? `Dr. ${a.doctorName}` : 'Doctor'} — {a.appointmentType}</span>
-                    <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-                      {a.appointmentDate} {a.appointmentTime}
-                    </span>
-                  </div>
-                  <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 4 }}>{a.status}</div>
-                </Row>
-              ))}
-            </SectionCard>
-
-            {/* 30 Jul 2026 — Enhancement #4: Navigator/Doctor notes visible
-                to the subscriber. Read-only — subscribers can view but not
-                add notes, same as they can view but not create appointments. */}
-            <SectionCard title="Care Team Notes">
-              {notes.length === 0 && (
-                <EmptyState icon="📝" title="No notes yet"
-                  message="Notes from your Navigator or Doctor will appear here." />
-              )}
-              {notes.map((n) => (
-                <Row key={n.id}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 6 }}>
-                    <span style={{ fontWeight: 600, fontSize: 13, color: 'var(--brand-dark)' }}>
-                      {n.authorName || 'Care Team'}
-                    </span>
-                    <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-                      {n.createdAt ? new Date(n.createdAt).toLocaleDateString() : ''}
-                    </span>
-                  </div>
-                  <div style={{ color: 'var(--text-primary)' }}>{n.content}</div>
-                </Row>
-              ))}
-            </SectionCard>
-          </>
-        )}
-      </div>
+          {/* 30 Jul 2026 — Enhancement #4: Navigator/Doctor notes visible
+              to the subscriber. Read-only — subscribers can view but not
+              add notes, same as they can view but not create appointments. */}
+          <SectionCard title="Care Team Notes">
+            {notes.length === 0 && (
+              <EmptyState icon="📝" title="No notes yet"
+                message="Notes from your Navigator or Doctor will appear here." />
+            )}
+            {notes.map((n) => (
+              <ListRow key={n.id}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 6 }}>
+                  <span style={{ fontWeight: 600, fontSize: 13, color: 'var(--text-primary)' }}>
+                    {n.authorName || 'Care Team'}
+                  </span>
+                  <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+                    {n.createdAt ? new Date(n.createdAt).toLocaleDateString() : ''}
+                  </span>
+                </div>
+                <div style={{ color: 'var(--text-primary)' }}>{n.content}</div>
+              </ListRow>
+            ))}
+          </SectionCard>
+        </>
+      )}
     </SubscriberAppShell>
   );
 }
