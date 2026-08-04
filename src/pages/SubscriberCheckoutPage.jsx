@@ -95,12 +95,8 @@ function StripeCheckout({ order, plan, subscriberId, onVerified, onError }) {
       <button
         type="submit"
         disabled={!ready || submitting}
-        style={{
-          width: '100%', border: 'none', borderRadius: 'var(--radius-md)', padding: '13px 18px',
-          fontSize: 15, fontWeight: 600, color: 'var(--text-inverse)', fontFamily: 'var(--font-body)',
-          background: (!ready || submitting) ? 'var(--text-muted)' : 'var(--brand-accent)',
-          cursor: (!ready || submitting) ? 'not-allowed' : 'pointer',
-        }}
+        className="btn btn-accent btn-lg"
+        style={{ width: '100%' }}
       >
         {submitting ? 'Confirming payment\u2026' : `Pay AED ${(order.amountMinorUnits / 100).toLocaleString()}`}
       </button>
@@ -144,12 +140,8 @@ function RazorpayCheckout({ order, plan, subscriber, onVerified, onError }) {
       type="button"
       onClick={handlePay}
       disabled={opened}
-      style={{
-        width: '100%', border: 'none', borderRadius: 'var(--radius-md)', padding: '13px 18px',
-        fontSize: 15, fontWeight: 600, color: 'var(--text-inverse)', fontFamily: 'var(--font-body)',
-        background: opened ? 'var(--text-muted)' : 'var(--brand-accent)',
-        cursor: opened ? 'not-allowed' : 'pointer',
-      }}
+      className="btn btn-accent btn-lg"
+      style={{ width: '100%' }}
     >
       {opened ? 'Waiting for payment\u2026' : `Pay \u20b9${(order.amountMinorUnits / 100).toLocaleString()}`}
     </button>
@@ -220,25 +212,22 @@ export default function SubscriberCheckoutPage() {
       { label: 'Plan & Billing', to: '/subscriber/plan' },
       { label: 'Checkout' },
     ]}>
-      <div style={{ padding: 24, maxWidth: 480, margin: '0 auto' }}>
-        <h1 style={{
-          fontFamily: 'var(--font-display)', fontSize: 22, fontWeight: 700,
-          color: 'var(--brand-dark)', margin: '0 0 20px 0',
-        }}>
-          Complete your payment
-        </h1>
+      <div className="page-header fade-in-up">
+        <div>
+          <div className="page-title">Complete your payment</div>
+        </div>
+      </div>
 
+      <div className="form-section fade-in-up" style={{ maxWidth: 480 }}>
         {error && (
-          <div role="alert" style={{
-            background: 'var(--red-bg)', color: 'var(--red)', borderRadius: 8,
-            padding: '12px 16px', marginBottom: 20, fontSize: 14,
-          }}>
+          <div role="alert" className="alert alert-error">
             {error}
           </div>
         )}
 
         {verifying && (
-          <div style={{ color: 'var(--text-secondary)', fontSize: 14, marginBottom: 16 }}>
+          <div className="loading-state" style={{ padding: '20px 0' }}>
+            <div className="spinner" />
             Confirming your subscription…
           </div>
         )}
