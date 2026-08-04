@@ -9,12 +9,16 @@
 //   title    — what's missing
 //   message  — why it's empty + what to do
 //   action   — optional { label, onClick } for a CTA button
+//   compact  — tighter padding, for empty states inside small summary cards
+//              rather than filling a whole page
 import React from 'react';
 
-export default function EmptyState({ icon = '📭', title, message, action }) {
+export default function EmptyState({ icon = '📭', title, message, action, compact = false }) {
   return (
-    <div className="empty-state">
-      <div className="empty-icon" aria-hidden="true">{icon}</div>
+    <div className="empty-state" style={compact ? { padding: '20px 12px' } : undefined}>
+      <div className="empty-icon" aria-hidden="true" style={compact ? { fontSize: 28, marginBottom: 8 } : undefined}>
+        {icon}
+      </div>
       {title && <div className="empty-title">{title}</div>}
       {message && <p className="empty-desc">{message}</p>}
       {action && (
