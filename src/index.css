@@ -1657,18 +1657,15 @@ tbody tr:hover td { background: var(--bg-hover); }
 }
 
 /* ─── 3. Patient Detail — Overview 3-col card grid ─────────────────────── */
-/* Inline style: gridTemplateColumns: '1fr 1fr 1fr' — CSS attr selector    */
-@media (max-width: 768px) {
-  div[style*="gridTemplateColumns"][style*="1fr 1fr 1fr"] {
-    grid-template-columns: 1fr !important;
-  }
-
-  /* Upcoming appointments card: gridColumn: '1/3' → reset */
-  div[style*="gridColumn: '1/3'"],
-  div[style*="grid-column: 1/3"] {
-    grid-column: auto !important;
-  }
-}
+/* Superseded 4 Aug 2026 by the .detail-grid / .detail-grid-span classes at  */
+/* the end of this file. The two selectors that used to live here could      */
+/* never match: React assigns inline styles through the CSSOM, which         */
+/* re-serializes them, so `gridColumn: '1/3'` reaches the DOM as             */
+/* `grid-column: 1 / 3` (camelCase converted, spaces added) and neither      */
+/* [style*="gridColumn: '1/3'"] nor [style*="grid-column: 1/3"] matched it.  */
+/* The span therefore survived on mobile, and because the grid was collapsed */
+/* to one column it created a phantom implicit second column — which is what */
+/* squeezed the Overview cards down to ~34px slivers on phones.              */
 
 /* ─── 4. Patient Detail — Appointments tab: 4-col stat cards ───────────── */
 @media (max-width: 768px) {
@@ -2064,3 +2061,159 @@ tbody tr:hover td { background: var(--bg-hover); }
   }
 }
 
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   RESPONSIVE COMPONENTS — 4 Aug 2026 (mobile QA pass)
+   ───────────────────────────────────────────────────────────────────────────
+   These replace the [style*="…"] attribute-selector hacks used above for the
+   layouts QA reported as broken on a 390px viewport.
+
+   Why: React applies inline styles through the CSSOM, and the browser
+   re-serializes what it stores in the style attribute — camelCase becomes
+   kebab-case and value spacing is normalised. So `gridColumn: '1/3'` lands in
+   the DOM as `grid-column: 1 / 3`, and a selector written
+   [style*="grid-column: 1/3"] silently matches nothing. Rules of that shape
+   are invisible no-ops: they read like a working fix while doing nothing.
+   Prefer a real class for anything that has to change at a breakpoint.
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+/* ─── Detail card grid (Patient/beneficiary detail Overview tabs) ─────────── */
+.detail-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 18px;
+  align-items: start;
+}
+
+/* Grid items default to min-width:auto, so one long unbreakable string can
+   force a track wider than the viewport. */
+.detail-grid > * { min-width: 0; }
+.detail-grid > .card { margin-bottom: 0; }
+
+.detail-grid-span { grid-column: 1 / 3; }
+
+@media (max-width: 1100px) {
+  .detail-grid { grid-template-columns: 1fr 1fr; }
+}
+
+@media (max-width: 768px) {
+  .detail-grid { grid-template-columns: 1fr; gap: 12px; }
+  /* Must reset, or the span creates a phantom implicit second column. */
+  .detail-grid-span { grid-column: auto; }
+}
+
+/* Same phantom-column hazard for inline grid-column spans inside .form-grid,
+   which collapses to a single column on mobile (AddressPage, AddressSlotStep). */
+@media (max-width: 768px) {
+  .form-grid > * { grid-column: auto !important; }
+}
+
+/* ─── Stacking table, for small tables nested inside a .card ──────────────── */
+/* Distinct from .table-wrap: that carries page-specific nth-child column
+   hiding, which would blank out this table's Status column. */
+.stack-table { width: 100%; font-size: 13px; }
+
+@media (max-width: 768px) {
+  .stack-table thead { display: none; }
+
+  .stack-table tbody tr {
+    display: block;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .stack-table tbody tr:last-child { border-bottom: none; }
+  .stack-table tbody tr:hover td { background: transparent; }
+
+  .stack-table tbody td {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    padding: 3px 0;
+    border: none;
+  }
+
+  /* Column header travels with the cell via data-label. */
+  .stack-table tbody td::before {
+    content: attr(data-label);
+    flex-shrink: 0;
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    color: var(--text-muted);
+  }
+}
+
+/* ─── Stacked table cell (primary label + secondary detail line) ──────────── */
+/* overflow-wrap keeps a long diagnosis from setting the column's min-content
+   width and shoving the action buttons out of reach on desktop. */
+.cell-stack .cell-sub {
+  font-size: 11px;
+  color: var(--text-muted);
+  margin-top: 2px;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 768px) {
+  /* The mobile .table-wrap rules turn every td into a space-between flex row,
+     which would sit the detail line alongside the name and overlap it. */
+  .table-wrap tbody td.cell-stack {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0;
+  }
+}
+
+/* ─── Chat pane sizing ───────────────────────────────────────────────────── */
+/* Height is derived from the actual chrome — topbar plus .main-content's
+   vertical padding — instead of a hardcoded 140px that left dead space. */
+.chat-pane {
+  display: flex;
+  gap: 16px;
+  max-width: 900px;
+  margin: 0 auto;
+  height: calc(100dvh - var(--topbar-h) - 56px);
+  min-height: 320px;
+}
+
+@media (max-width: 768px) {
+  /* Gap is left to the pages' own 680px two-pane collapse rules. */
+  .chat-pane { height: calc(100dvh - var(--topbar-h) - 32px); }
+}
+
+/* ─── Toast stack ────────────────────────────────────────────────────────── */
+.toast-stack {
+  position: fixed;
+  z-index: 9999;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  bottom: calc(16px + env(safe-area-inset-bottom));
+  right: 16px;
+  max-width: 380px;
+}
+
+@media (max-width: 768px) {
+  /* Bottom-anchored toasts cover the primary CTA on phones — the Sign In
+     button sits at the bottom of the login card — and collide with the home
+     indicator. Anchor below the topbar instead and span the width so a
+     260px-min toast can never overflow a 390px screen. */
+  .toast-stack {
+    top: calc(var(--topbar-h) + 8px);
+    bottom: auto;
+    left: 12px;
+    right: 12px;
+    max-width: none;
+  }
+}
+
+.toast-stack > * { width: 100%; }
+
+/* ─── Badge overflow guard ───────────────────────────────────────────────── */
+/* .badge is inline-flex, so without this a long value (a full diagnosis
+   string in the patient hero) escapes its container instead of wrapping. */
+.badge {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
