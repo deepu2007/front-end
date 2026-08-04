@@ -70,7 +70,7 @@ function CurrentPlanCard({ subscriber }) {
 
   return (
     <div style={{
-      border: '1px solid var(--border, #e5e1d8)', borderRadius: 12, padding: 24,
+      border: '1px solid var(--border)', borderRadius: 12, padding: 24,
       marginBottom: 28, background: 'var(--bg-surface)',
     }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 12 }}>
@@ -110,7 +110,7 @@ function HouseholdSizeToggle({ value, onChange, disabled }) {
       disabled={disabled}
       onClick={() => onChange(val)}
       style={{
-        flex: 1, padding: '10px 16px', border: `1.5px solid var(--border, #ddd8cf)`,
+        flex: 1, padding: '10px 16px', border: `1.5px solid var(--border)`,
         borderRadius: 8, fontSize: 14, fontWeight: 600, cursor: disabled ? 'not-allowed' : 'pointer',
         fontFamily: 'var(--font-body)',
         background: value === val ? 'var(--brand-dark)' : 'var(--bg-surface)',
@@ -172,7 +172,7 @@ function PlanTile({ plan, householdSize, subscriber, selected, loading, onSelect
       onClick={() => !tileDisabled && onSelect(plan.id)}
       onKeyDown={(e) => { if (!tileDisabled && (e.key === 'Enter' || e.key === ' ')) onSelect(plan.id); }}
       style={{
-        flex: '1 1 260px', border: `2px solid ${selected ? plan.accent : 'var(--border, #e5e1d8)'}`,
+        flex: '1 1 260px', border: `2px solid ${selected ? plan.accent : 'var(--border)'}`,
         borderRadius: 12, padding: 24, background: 'var(--bg-surface)',
         cursor: tileDisabled ? 'not-allowed' : 'pointer',
         opacity: (loading && !selected) || isDowngrade ? 0.5 : 1,

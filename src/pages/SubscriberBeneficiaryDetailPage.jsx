@@ -40,7 +40,7 @@ function SectionCard({ title, children }) {
 function Row({ children }) {
   return (
     <div style={{
-      border: '1px solid var(--border, #e5e1d8)', borderRadius: 8, padding: '14px 16px',
+      border: '1px solid var(--border)', borderRadius: 8, padding: '14px 16px',
       marginBottom: 10, background: 'var(--bg-surface)', fontSize: 14, fontFamily: 'var(--font-body)',
     }}>
       {children}
@@ -203,7 +203,7 @@ export default function SubscriberBeneficiaryDetailPage() {
               <div style={{ display: 'flex', gap: 10, marginBottom: 14, flexWrap: 'wrap' }}>
                 <label style={{
                   display: 'inline-block', padding: '8px 16px', borderRadius: 8,
-                  border: '1.5px dashed var(--brand-accent, #b8843a)', fontSize: 13, fontWeight: 600,
+                  border: '1.5px dashed var(--brand-accent)', fontSize: 13, fontWeight: 600,
                   color: uploading ? 'var(--text-muted)' : 'var(--brand-accent)',
                   cursor: uploading ? 'not-allowed' : 'pointer', fontFamily: 'var(--font-body)',
                 }}>
@@ -213,7 +213,7 @@ export default function SubscriberBeneficiaryDetailPage() {
                 </label>
                 <label style={{
                   display: 'inline-block', padding: '8px 16px', borderRadius: 8,
-                  border: '1.5px dashed var(--border, #ddd8cf)', fontSize: 13, fontWeight: 600,
+                  border: '1.5px dashed var(--border)', fontSize: 13, fontWeight: 600,
                   color: uploading ? 'var(--text-muted)' : 'var(--brand-dark)',
                   cursor: uploading ? 'not-allowed' : 'pointer', fontFamily: 'var(--font-body)',
                 }}>

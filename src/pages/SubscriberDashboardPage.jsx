@@ -38,7 +38,7 @@ function RiskBadge({ level }) {
 function BeneficiaryCardSkeleton() {
   return (
     <div style={{
-      border: '1px solid var(--border, #e5e1d8)', borderRadius: 8, padding: 20,
+      border: '1px solid var(--border)', borderRadius: 8, padding: 20,
       marginBottom: 16, background: 'var(--bg-surface)',
     }} aria-hidden="true">
       <div style={{ width: '40%', height: 18, background: 'var(--bg-hover)', borderRadius: 4, marginBottom: 12 }} />
@@ -56,7 +56,7 @@ function BeneficiaryCard({ beneficiary, onClick }) {
       onClick={onClick}
       onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') onClick(); }}
       style={{
-        border: '1px solid var(--border, #e5e1d8)', borderRadius: 8, padding: 20,
+        border: '1px solid var(--border)', borderRadius: 8, padding: 20,
         marginBottom: 16, background: 'var(--bg-surface)', cursor: 'pointer',
       }}>
       <div style={{
@@ -187,7 +187,7 @@ export default function SubscriberDashboardPage() {
 
         {!loading && !error && beneficiaries.length > 0 && beneficiaries.length < (subscriber?.maxBeneficiaries || 1) && (
           <button type="button" onClick={() => navigate('/subscriber/add-beneficiary')} style={{
-            background: 'none', border: '1.5px dashed var(--border, #ddd8cf)', borderRadius: 8,
+            background: 'none', border: '1.5px dashed var(--border)', borderRadius: 8,
             padding: '12px 16px', width: '100%', color: 'var(--text-secondary)', fontSize: 14,
             cursor: 'pointer', marginBottom: 16, fontFamily: 'var(--font-body)',
           }}>

@@ -19,7 +19,7 @@ import { useToast } from '../context/ToastContext';
 
 const inputStyle = {
   width: '100%', boxSizing: 'border-box',
-  border: '1.5px solid var(--border, #ddd8cf)',
+  border: '1.5px solid var(--border)',
   borderRadius: 'var(--radius-md)',
   padding: '12px 14px', fontSize: 15,
   fontFamily: 'var(--font-body)',

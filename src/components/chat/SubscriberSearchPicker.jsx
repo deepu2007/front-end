@@ -72,28 +72,28 @@ export default function SubscriberSearchPicker({ onSelect, onClose }) {
         onClick={(e) => e.stopPropagation()}
         style={{
           width: 'min(400px, 92vw)', maxHeight: '70vh', display: 'flex', flexDirection: 'column',
-          background: '#fff', borderRadius: 14, overflow: 'hidden',
+          background: 'var(--bg-surface)', borderRadius: 14, overflow: 'hidden',
           boxShadow: '0 12px 40px rgba(0,0,0,0.25)',
         }}
       >
         <div style={{
           display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-          padding: '14px 18px', borderBottom: '1px solid #ddd5c8',
+          padding: '14px 18px', borderBottom: '1px solid var(--border)',
         }}>
-          <div style={{ fontFamily: "'Playfair Display', serif", fontSize: 16, color: '#0d1e35' }}>
+          <div style={{ fontFamily: "'Playfair Display', serif", fontSize: 16, color: 'var(--brand-dark)' }}>
             Find a subscriber
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close"
-            style={{ border: 'none', background: 'none', fontSize: 18, cursor: 'pointer', color: '#9c9488' }}
+            style={{ border: 'none', background: 'none', fontSize: 18, cursor: 'pointer', color: 'var(--text-muted)' }}
           >
             ✕
           </button>
         </div>
 
-        <div style={{ padding: '12px 18px', borderBottom: '1px solid #ddd5c8' }}>
+        <div style={{ padding: '12px 18px', borderBottom: '1px solid var(--border)' }}>
           <input
             ref={inputRef}
             type="text"
@@ -103,7 +103,7 @@ export default function SubscriberSearchPicker({ onSelect, onClose }) {
             aria-label="Search subscribers"
             style={{
               width: '100%', padding: '9px 14px', borderRadius: 20,
-              border: '1.5px solid #ddd5c8', fontSize: 13.5, outline: 'none',
+              border: '1.5px solid var(--border)', fontSize: 13.5, outline: 'none',
               fontFamily: 'inherit', boxSizing: 'border-box',
             }}
           />
@@ -111,18 +111,18 @@ export default function SubscriberSearchPicker({ onSelect, onClose }) {
 
         <div style={{ overflowY: 'auto', flex: 1, minHeight: 100 }}>
           {!query.trim() && (
-            <div style={{ padding: 20, fontSize: 13, color: '#9c9488' }}>
+            <div style={{ padding: 20, fontSize: 13, color: 'var(--text-muted)' }}>
               Start typing a subscriber's name or email.
             </div>
           )}
           {loading && (
-            <div style={{ padding: 20, fontSize: 13, color: '#9c9488' }}>Searching…</div>
+            <div style={{ padding: 20, fontSize: 13, color: 'var(--text-muted)' }}>Searching…</div>
           )}
           {error && (
-            <div style={{ padding: 20, fontSize: 13, color: '#b22020' }}>{error}</div>
+            <div style={{ padding: 20, fontSize: 13, color: 'var(--red)' }}>{error}</div>
           )}
           {!loading && !error && query.trim() && results.length === 0 && (
-            <div style={{ padding: 20, fontSize: 13, color: '#9c9488' }}>
+            <div style={{ padding: 20, fontSize: 13, color: 'var(--text-muted)' }}>
               No subscribers found for "{query.trim()}".
             </div>
           )}
@@ -135,25 +135,25 @@ export default function SubscriberSearchPicker({ onSelect, onClose }) {
               disabled={starting === s.id}
               style={{
                 width: '100%', display: 'flex', alignItems: 'center', gap: 10,
-                padding: '12px 18px', border: 'none', borderBottom: '1px solid #f0ece4',
+                padding: '12px 18px', border: 'none', borderBottom: '1px solid var(--border)',
                 background: 'transparent', cursor: starting === s.id ? 'not-allowed' : 'pointer',
                 textAlign: 'left', fontFamily: 'inherit',
               }}
             >
               <div style={{
                 width: 32, height: 32, borderRadius: '50%', flexShrink: 0,
-                background: '#b8843a', color: '#fff', display: 'flex',
+                background: 'var(--brand-accent)', color: 'var(--bg-surface)', display: 'flex',
                 alignItems: 'center', justifyContent: 'center', fontSize: 12, fontWeight: 700,
               }}>
                 {initials(`${s.firstName} ${s.lastName}`)}
               </div>
               <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontSize: 13.5, color: '#1a1a2e', fontWeight: 600 }}>
+                <div style={{ fontSize: 13.5, color: 'var(--text-primary)', fontWeight: 600 }}>
                   {s.firstName} {s.lastName}
                 </div>
-                {s.email && <div style={{ fontSize: 11.5, color: '#9c9488' }}>{s.email}</div>}
+                {s.email && <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>{s.email}</div>}
               </div>
-              {starting === s.id && <span style={{ fontSize: 12, color: '#9c9488' }}>⏳</span>}
+              {starting === s.id && <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>⏳</span>}
             </button>
           ))}
         </div>
