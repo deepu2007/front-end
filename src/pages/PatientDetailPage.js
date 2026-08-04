@@ -143,7 +143,7 @@ export default function PatientDetailPage() {
 
       {/* ── OVERVIEW ── */}
       {activeTab === 'Overview' && (
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 18 }}>
+        <div className="detail-grid">
           <div className="card fade-in-up">
             <div className="card-title"><span className="card-title-icon">📞</span>Contact Details</div>
             <InfoRow label="Mobile"    value={patient.phone} />
@@ -176,19 +176,22 @@ export default function PatientDetailPage() {
             <SubscriberLinkPanel patientId={patient.id} currentSubscriberId={patient.subscriberId} />
           </div>
 
-          <div className="card fade-in-up delay-1" style={{ gridColumn: '1/3' }}>
+          <div className="card fade-in-up delay-1 detail-grid-span">
             <div className="card-title"><span className="card-title-icon">📅</span>Upcoming Appointments</div>
             {upcoming.length === 0
               ? <div style={{ color: 'var(--text-muted)', fontSize: 13 }}>No upcoming appointments</div>
-              : <table style={{ width: '100%', fontSize: 13 }}>
+              /* .stack-table, not a bare table: four columns cannot fit a phone,
+                 and .main-content clips horizontal overflow, so the Status cell
+                 was cut to "SCH…" with no way to scroll to it. */
+              : <table className="stack-table">
                   <thead><tr><th>Date</th><th>Doctor</th><th>Type</th><th>Status</th></tr></thead>
                   <tbody>
                     {upcoming.slice(0, 3).map(a => (
                       <tr key={a.id}>
-                        <td>{new Date(a.appointmentDate || a.date).toLocaleDateString('en-IN', { day:'2-digit', month:'short', year:'numeric' })}</td>
-                        <td>{a.doctorName || a.doctor?.name || '—'}</td>
-                        <td>{a.appointmentType || a.type || '—'}</td>
-                        <td><span className={`badge badge-${a.status?.toLowerCase() === 'confirmed' ? 'confirmed' : a.status?.toLowerCase() === 'scheduled' ? 'confirmed' : 'pending'}`}>{a.status}</span></td>
+                        <td data-label="Date">{new Date(a.appointmentDate || a.date).toLocaleDateString('en-IN', { day:'2-digit', month:'short', year:'numeric' })}</td>
+                        <td data-label="Doctor">{a.doctorName || a.doctor?.name || '—'}</td>
+                        <td data-label="Type">{a.appointmentType || a.type || '—'}</td>
+                        <td data-label="Status"><span className={`badge badge-${a.status?.toLowerCase() === 'confirmed' ? 'confirmed' : a.status?.toLowerCase() === 'scheduled' ? 'confirmed' : 'pending'}`}>{a.status}</span></td>
                       </tr>
                     ))}
                   </tbody>

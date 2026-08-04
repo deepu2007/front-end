@@ -108,6 +108,13 @@ export default function HumanChatWindow({
 
       {/* Message list */}
       <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', overflowX: 'hidden', padding: '16px 18px', display: 'flex', flexDirection: 'column', gap: 10 }}>
+        {/* Auto-margin spacer: pushes a short thread down so it sits just above
+            the composer instead of stranding it at the top under a block of
+            empty space. Collapses to nothing once the list overflows, so
+            scrolling still behaves — unlike justify-content: flex-end, which
+            clips the first messages when the content is taller than the box. */}
+        <div style={{ marginTop: 'auto' }} />
+
         {loading && (
           <div style={{ textAlign: 'center', color: 'var(--text-muted, #9c9488)', fontSize: 13, marginTop: 20 }}>
             Loading conversation…

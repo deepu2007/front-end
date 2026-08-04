@@ -91,7 +91,7 @@ export default function SubscriberChatPage() {
     <SubscriberAppShell breadcrumbs={[{ label: 'Chat with Navigator' }]}>
       <style>{`
         @media (max-width: 680px) {
-          .subchat-wrap { gap: 0 !important; height: calc(100dvh - 100px) !important; }
+          .subchat-wrap { gap: 0 !important; }
           .subchat-wrap.has-active .subchat-list { display: none !important; }
           .subchat-wrap:not(.has-active) .subchat-detail { display: none !important; }
           .subchat-list, .subchat-detail { width: 100% !important; border-radius: 0 !important; }
@@ -107,9 +107,8 @@ export default function SubscriberChatPage() {
         </div>
       )}
 
-      <div className={`subchat-wrap${activeId ? ' has-active' : ''}`} style={{
-        display: 'flex', gap: 16, height: 'calc(100dvh - 140px)',
-        maxWidth: 900, margin: '0 auto', opacity: noActivePlan ? 0.5 : 1,
+      <div className={`chat-pane subchat-wrap${activeId ? ' has-active' : ''}`} style={{
+        opacity: noActivePlan ? 0.5 : 1,
         pointerEvents: noActivePlan ? 'none' : 'auto',
       }}>
         <div className="subchat-list" style={{
