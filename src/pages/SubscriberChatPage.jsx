@@ -100,9 +100,8 @@ export default function SubscriberChatPage() {
       `}</style>
 
       {noActivePlan && (
-        <div style={{
+        <div className="alert" style={{
           maxWidth: 900, margin: '0 auto 16px', background: 'var(--amber-bg)', color: 'var(--amber)',
-          borderRadius: 8, padding: '12px 16px', fontSize: 14, fontFamily: 'var(--font-body)',
         }}>
           Chat with your Navigator opens once your plan is active.
         </div>
@@ -115,14 +114,17 @@ export default function SubscriberChatPage() {
       }}>
         <div className="subchat-list" style={{
           width: 280, flexShrink: 0, overflowY: 'auto',
-          border: '1px solid var(--border)', borderRadius: 12,
-          background: 'var(--bg-surface)',
+          border: '1px solid var(--border)', borderRadius: 'var(--radius-md)',
+          background: 'var(--bg-surface)', boxShadow: 'var(--shadow-sm)',
         }}>
           <div style={{
             padding: '14px 16px', borderBottom: '1px solid var(--border)',
             display: 'flex', alignItems: 'center', justifyContent: 'space-between',
           }}>
-            <span style={{ fontFamily: 'var(--font-display, serif)', fontSize: 16, color: 'var(--text-primary)' }}>
+            <span style={{
+              fontSize: 13, fontWeight: 700, color: 'var(--text-primary)',
+              textTransform: 'uppercase', letterSpacing: '0.5px',
+            }}>
               Care Team
             </span>
             <button
@@ -213,8 +215,8 @@ export default function SubscriberChatPage() {
             <div style={{
               height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center',
               color: 'var(--text-muted)', fontSize: 13,
-              border: '1px solid var(--border)', borderRadius: 12,
-              background: 'var(--bg-surface)',
+              border: '1px solid var(--border)', borderRadius: 'var(--radius-md)',
+              background: 'var(--bg-surface)', boxShadow: 'var(--shadow-sm)',
             }}>
               Select a conversation to view messages.
             </div>
