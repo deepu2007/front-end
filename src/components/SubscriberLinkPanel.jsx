@@ -70,7 +70,7 @@ export default function SubscriberLinkPanel({ patientId, currentSubscriberId }) 
             Linked to: <strong>{linkedName || `Subscriber ${linkedId.slice(0, 8)}…`}</strong>
           </span>
           <button type="button" disabled={submitting} onClick={handleDetach} style={{
-            background: 'none', border: '1px solid var(--red, #c0392b)', color: 'var(--red, #c0392b)',
+            background: 'none', border: '1px solid var(--red)', color: 'var(--red)',
             borderRadius: 6, padding: '4px 10px', fontSize: 12, cursor: submitting ? 'not-allowed' : 'pointer',
           }}>
             {submitting ? 'Detaching…' : 'Detach'}
@@ -78,14 +78,14 @@ export default function SubscriberLinkPanel({ patientId, currentSubscriberId }) 
         </div>
       ) : (
         <button type="button" disabled={submitting} onClick={() => setPickerOpen(true)} style={{
-          background: 'var(--brand-accent, #b8843a)', color: '#fff', border: 'none',
+          background: 'var(--brand-accent)', color: '#fff', border: 'none',
           borderRadius: 6, padding: '8px 14px', fontSize: 13, cursor: submitting ? 'not-allowed' : 'pointer',
         }}>
           {submitting ? 'Linking…' : 'Link to a subscriber'}
         </button>
       )}
 
-      {error && <div style={{ color: 'var(--red, #c0392b)', fontSize: 12, marginTop: 8 }}>{error}</div>}
+      {error && <div style={{ color: 'var(--red)', fontSize: 12, marginTop: 8 }}>{error}</div>}
 
       {pickerOpen && (
         <SubscriberSearchPicker onSelect={handlePick} onClose={() => setPickerOpen(false)} />

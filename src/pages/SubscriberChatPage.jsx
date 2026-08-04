@@ -115,14 +115,14 @@ export default function SubscriberChatPage() {
       }}>
         <div className="subchat-list" style={{
           width: 280, flexShrink: 0, overflowY: 'auto',
-          border: '1px solid var(--border, #ddd8cf)', borderRadius: 12,
-          background: 'var(--bg-surface, #fff)',
+          border: '1px solid var(--border)', borderRadius: 12,
+          background: 'var(--bg-surface)',
         }}>
           <div style={{
-            padding: '14px 16px', borderBottom: '1px solid var(--border, #ddd8cf)',
+            padding: '14px 16px', borderBottom: '1px solid var(--border)',
             display: 'flex', alignItems: 'center', justifyContent: 'space-between',
           }}>
-            <span style={{ fontFamily: 'var(--font-display, serif)', fontSize: 16, color: 'var(--text-primary, #1a1a2e)' }}>
+            <span style={{ fontFamily: 'var(--font-display, serif)', fontSize: 16, color: 'var(--text-primary)' }}>
               Care Team
             </span>
             <button
@@ -131,8 +131,8 @@ export default function SubscriberChatPage() {
               title="Message a navigator"
               aria-label="Message a navigator"
               style={{
-                width: 26, height: 26, borderRadius: '50%', border: '1px solid var(--border, #ddd8cf)',
-                background: 'var(--bg-surface, #fff)', cursor: 'pointer', fontSize: 12,
+                width: 26, height: 26, borderRadius: '50%', border: '1px solid var(--border)',
+                background: 'var(--bg-surface)', cursor: 'pointer', fontSize: 12,
               }}
             >
               💬
@@ -140,13 +140,13 @@ export default function SubscriberChatPage() {
           </div>
 
           {loading && (
-            <div style={{ padding: 16, fontSize: 13, color: 'var(--text-muted, #9c9488)' }}>Loading…</div>
+            <div style={{ padding: 16, fontSize: 13, color: 'var(--text-muted)' }}>Loading…</div>
           )}
           {error && (
-            <div style={{ padding: 16, fontSize: 13, color: 'var(--red, #c0392b)' }}>{error}</div>
+            <div style={{ padding: 16, fontSize: 13, color: 'var(--red)' }}>{error}</div>
           )}
           {!loading && !error && conversations.length === 0 && (
-            <div style={{ padding: 16, fontSize: 13, color: 'var(--text-muted, #9c9488)', lineHeight: 1.6 }}>
+            <div style={{ padding: 16, fontSize: 13, color: 'var(--text-muted)', lineHeight: 1.6 }}>
               No conversations yet. Tap the message icon to reach your Navigator.
             </div>
           )}
@@ -158,14 +158,14 @@ export default function SubscriberChatPage() {
               onClick={() => setActiveId(c.id)}
               style={{
                 width: '100%', display: 'flex', alignItems: 'center', gap: 10,
-                padding: '12px 16px', border: 'none', borderBottom: '1px solid var(--border, #f0ece4)',
-                background: c.id === activeId ? 'var(--bg-subtle, #f7f4ef)' : 'transparent',
+                padding: '12px 16px', border: 'none', borderBottom: '1px solid var(--border)',
+                background: c.id === activeId ? 'var(--bg-subtle)' : 'transparent',
                 cursor: 'pointer', textAlign: 'left', fontFamily: 'inherit',
               }}
             >
               <div style={{
                 width: 34, height: 34, borderRadius: '50%', flexShrink: 0,
-                background: 'var(--brand-accent, #b8843a)', color: '#fff',
+                background: 'var(--brand-accent)', color: '#fff',
                 display: 'flex', alignItems: 'center', justifyContent: 'center',
                 fontSize: 12, fontWeight: 700,
               }}>
@@ -173,18 +173,18 @@ export default function SubscriberChatPage() {
               </div>
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{
-                  fontSize: 13, fontWeight: 600, color: 'var(--text-primary, #1a1a2e)',
+                  fontSize: 13, fontWeight: 600, color: 'var(--text-primary)',
                   overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
                 }}>
                   {c.counterpartName}
                 </div>
-                <div style={{ fontSize: 11, color: 'var(--text-muted, #9c9488)' }}>Navigator</div>
+                <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>Navigator</div>
               </div>
               <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 4 }}>
-                <span style={{ fontSize: 10, color: 'var(--text-muted, #9c9488)' }}>{formatWhen(c.lastMessageAt)}</span>
+                <span style={{ fontSize: 10, color: 'var(--text-muted)' }}>{formatWhen(c.lastMessageAt)}</span>
                 {c.unreadCount > 0 && (
                   <span style={{
-                    minWidth: 16, height: 16, borderRadius: 8, background: 'var(--red, #c0392b)',
+                    minWidth: 16, height: 16, borderRadius: 8, background: 'var(--red)',
                     color: '#fff', fontSize: 10, fontWeight: 700, display: 'flex',
                     alignItems: 'center', justifyContent: 'center', padding: '0 4px',
                   }}>
@@ -212,9 +212,9 @@ export default function SubscriberChatPage() {
           ) : (
             <div style={{
               height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center',
-              color: 'var(--text-muted, #9c9488)', fontSize: 13,
-              border: '1px solid var(--border, #ddd8cf)', borderRadius: 12,
-              background: 'var(--bg-surface, #fff)',
+              color: 'var(--text-muted)', fontSize: 13,
+              border: '1px solid var(--border)', borderRadius: 12,
+              background: 'var(--bg-surface)',
             }}>
               Select a conversation to view messages.
             </div>
