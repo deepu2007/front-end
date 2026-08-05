@@ -9,6 +9,7 @@
 
 import React, { useEffect, useState, useCallback } from 'react';
 import { PatientAppShell } from '../components/PatientLayout';
+import WalletBillingTabs from '../components/WalletBillingTabs';
 import { usePatient } from '../context/PatientContext';
 import { useToast } from '../context/ToastContext';
 import { walletAPI } from '../services/api';
@@ -175,12 +176,14 @@ export default function PatientWalletPage() {
   };
 
   return (
-    <PatientAppShell breadcrumbs={[{ label: 'My Wallet' }]}>
+    <PatientAppShell breadcrumbs={[{ label: 'Wallet & Billing', to: '/patient/wallet' }, { label: 'Wallet' }]}>
       <div style={{
         maxWidth: 560, margin: '0 auto',
         padding: '24px 16px 48px',
         fontFamily: 'var(--font-body)',
       }}>
+        <WalletBillingTabs />
+
         <div style={{
           fontSize: 12, fontWeight: 600, textTransform: 'uppercase',
           letterSpacing: '.1em', color: 'var(--text-muted)', marginBottom: 4,
