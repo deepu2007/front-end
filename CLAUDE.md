@@ -25,10 +25,25 @@ non-negotiable: no Tailwind, no component libraries, no hardcoded hex values
 The design system is one global stylesheet, `src/index.css` — CSS custom
 properties on `:root` plus a class library (`.card`, `.btn`, `.badge`,
 `.form-*`, `.page-header`, `.tabs-bar`, `.login-*`, `.empty-state`, `.alert`,
-…). Prefer those classes over new inline styles; the Navigator portal pages
-(`DashboardPage.js`, `PatientListPage.js`, `PatientDetailPage.js`,
-`PatientFormPage.js`) are the reference for how each one is used, and the
-subscriber/patient/doctor portals are expected to match them.
+`.stat-card`, `.table-wrap`, `.toolbar`, `.card-row`, `.skeleton`, `.meter-*`,
+`.avatar`, `.field-*`, …). Prefer those classes over new inline styles; the
+Navigator portal pages (`DashboardPage.js`, `PatientListPage.js`,
+`PatientDetailPage.js`, `PatientFormPage.js`) are the reference for how each
+one is used, and the subscriber/patient/doctor portals are expected to match
+them.
+
+**Never give a portal its own stylesheet or token namespace.** The doctor
+portal used to carry `DoctorPortal.css` — 747 lines with a private `--dp-*`
+namespace, its own colour scale and its own button/badge classes — and it read
+as a different product from the navigator portal despite sharing the same
+`AppShell`. If a portal needs something the shared system lacks, add it to
+`index.css` so every portal gets it, rather than solving it locally.
+
+`npm run check:design` enforces the machine-checkable parts of this (no private
+token namespaces repo-wide; no hardcoded hex, inline font names, or private
+stylesheet imports in the areas already converged). It runs on every PR via
+`.github/workflows/design-system.yml`. Its `CLEAN_GLOBS` list is the set of
+files held to the strict rules — extend it as more areas are cleaned up.
 
 ## Verifying changes
 

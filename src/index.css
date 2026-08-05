@@ -30,7 +30,12 @@
   /* Status */
   --green:   #2d7a4f;
   --green-bg:#e8f5ee;
-  --amber:   #b8843a;
+  --amber:   #b8843a;   /* decorative gold — fills, borders, icons */
+  /* Text-on-tint variant. --amber on --amber-bg is only 2.98:1, which fails
+     WCAG AA for the 11px badge text that uses it; this is 6.5:1. Promoted out
+     of the doctor portal's private stylesheet, which had already fixed this
+     locally, when that fork was retired. */
+  --amber-text: #7a4f08;
   --amber-bg:#fdf3e3;
   --red:     #c0392b;
   --red-bg:  #fdecea;
@@ -491,6 +496,34 @@ body {
 
 .stat-card:hover { box-shadow: var(--shadow-md); }
 
+/* Left accent for a figure that needs attention (e.g. escalations past SLA). */
+.stat-card--alert { border-left: 3px solid var(--red); }
+
+/* Optional icon tile + trailing menu row above the label. Promoted from the
+   doctor portal, which had these locally; available to every portal now. */
+.stat-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  margin-bottom: 16px;
+}
+
+.stat-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: var(--radius-md);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.stat-icon--blue   { background: var(--blue-bg); color: var(--blue); }
+.stat-icon--red    { background: var(--red-bg); color: var(--red); }
+.stat-icon--green  { background: var(--green-bg); color: var(--green); }
+.stat-icon--amber  { background: var(--amber-bg); color: var(--amber-text); }
+.stat-icon--purple { background: var(--purple-bg); color: var(--purple); }
+
 .stat-label {
   font-size: 11px;
   font-weight: 700;
@@ -513,6 +546,66 @@ body {
   color: var(--green);
   margin-top: 6px;
   font-weight: 500;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+/* Period-comparison deltas. --down is not automatically bad (fewer critical
+   cases is good), so direction only sets the arrow colour, never the meaning. */
+.stat-change--up   { color: var(--green); font-weight: 600; }
+.stat-change--down { color: var(--red);   font-weight: 600; }
+.stat-change-note  { color: var(--text-muted); font-weight: 400; font-size: 11px; }
+
+/* ─── Skeleton loaders ───────────────────────────────────────────────────── */
+/* Promoted from the doctor portal's private stylesheet (and from a copy
+   inline in PatientRecordsPage) so every portal loads with the same shimmer
+   instead of each re-implementing @keyframes pulse. */
+@keyframes skeleton-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }
+
+.skeleton {
+  background: var(--bg-subtle);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  animation: skeleton-pulse 1.5s ease-in-out infinite;
+}
+
+.skeleton-list { display: flex; flex-direction: column; gap: 8px; }
+.skeleton--row   { height: 76px; }
+.skeleton--hero  { height: 180px; }
+.skeleton--tabs  { height: 44px; }
+.skeleton--body  { height: 300px; }
+
+/* ─── Meters (distribution bars) ─────────────────────────────────────────── */
+.meter-list { display: flex; flex-direction: column; gap: 14px; }
+
+.meter-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  font-size: 12px;
+  color: var(--text-secondary);
+  margin-bottom: 5px;
+}
+
+.meter-value { font-weight: 700; color: var(--text-primary); }
+.meter-pct   { font-weight: 400; color: var(--text-muted); }
+
+.meter-track {
+  height: 8px;
+  border-radius: 99px;
+  background: var(--bg-subtle);
+  overflow: hidden;
+}
+
+.meter-fill {
+  height: 100%;
+  border-radius: 99px;
+  /* Any non-zero count stays visible: a 1-of-800 slice rounds to 0% and would
+     otherwise render as nothing, reading as "none" rather than "one". */
+  min-width: 2px;
+  transition: width 0.3s ease;
 }
 
 /* ─── Buttons ────────────────────────────────────────────────────────────── */
@@ -572,6 +665,138 @@ body {
 .btn-sm { padding: 6px 13px; font-size: 12px; }
 .btn-lg { padding: 12px 24px; font-size: 15px; }
 
+/* ─── Read-only detail fields ────────────────────────────────────────────── */
+/* Small uppercase caption over body copy — the shape used throughout the
+   triage/report panels in both portals. */
+.field-label {
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-muted);
+  margin-bottom: 3px;
+}
+
+.field-text {
+  font-size: 13px;
+  color: var(--text-secondary);
+  line-height: 1.6;
+  margin: 0;
+}
+
+.field-group { display: flex; flex-direction: column; gap: 5px; margin-bottom: 14px; }
+
+/* ─── Avatars (list / row size) ──────────────────────────────────────────── */
+/* Promoted from the doctor portal, which had these locally with a hardcoded
+   six-hex palette. Tints are token-based per PREVIU_DESIGN_TOKENS.md, and
+   assigned deterministically from the name so a patient keeps the same colour
+   between visits. */
+.avatar {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  font-weight: 700;
+  flex-shrink: 0;
+  background: var(--bg-subtle);
+  color: var(--text-secondary);
+}
+
+.avatar--sm { width: 32px; height: 32px; font-size: 11px; }
+
+.avatar--t1 { background: var(--blue-bg);   color: var(--blue); }
+.avatar--t2 { background: var(--green-bg);  color: var(--green); }
+.avatar--t3 { background: var(--amber-bg);  color: var(--amber-text); }
+.avatar--t4 { background: var(--purple-bg); color: var(--purple); }
+.avatar--t5 { background: var(--red-bg);    color: var(--red); }
+
+/* ─── Clickable list rows ────────────────────────────────────────────────── */
+/* For lists whose rows are themselves the primary action (appointments,
+   escalation queues) — a card-shaped alternative to .table-wrap. Render as a
+   <button> so keyboard and screen-reader users get the row for free. */
+.card-list { display: flex; flex-direction: column; gap: 8px; }
+
+.card-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 14px 16px;
+  text-align: left;
+  font-family: var(--font-body);
+  font-size: 13px;
+  color: var(--text-primary);
+  cursor: pointer;
+  transition: background 0.12s, box-shadow 0.2s;
+}
+
+.card-row:hover { background: var(--bg-hover); }
+
+.card-row-divider { width: 1px; height: 36px; background: var(--border); flex-shrink: 0; }
+.card-row-body    { flex: 1; min-width: 0; }
+.card-row-title   { font-size: 14px; font-weight: 700; color: var(--text-primary); }
+.card-row-meta    { font-size: 12px; color: var(--text-muted); margin-top: 2px; }
+
+/* Leading day/month block for date-ordered lists (appointments). */
+.date-chip {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 40px;
+  flex-shrink: 0;
+}
+
+.date-chip-day {
+  font-size: 20px;
+  font-weight: 800;
+  font-family: var(--font-display);
+  color: var(--text-primary);
+  line-height: 1;
+}
+
+.date-chip-month {
+  font-size: 11px;
+  color: var(--text-muted);
+  margin-top: 2px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+/* Count pill for the active tab in .tabs-bar. */
+.tab-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 99px;
+  background: var(--red);
+  color: var(--text-inverse);
+  font-size: 10px;
+  font-weight: 700;
+  margin-left: 6px;
+}
+
+/* ─── Focus visibility ───────────────────────────────────────────────────── */
+/* Keyboard focus has to be obvious on every interactive surface. The doctor
+   portal applied a gold ring to its own rows and cards; promoting it here
+   makes it the shared default rather than one portal's local nicety. */
+.btn:focus-visible,
+.page-btn:focus-visible,
+.tab-btn:focus-visible,
+.card-row:focus-visible,
+.search-input:focus-visible {
+  outline: 2px solid var(--brand-accent);
+  outline-offset: 2px;
+}
+
 /* ─── Badges ─────────────────────────────────────────────────────────────── */
 .badge {
   display: inline-flex;
@@ -585,11 +810,21 @@ body {
 }
 
 .badge-active   { background: var(--green-bg);  color: var(--green); }
-.badge-pending  { background: var(--amber-bg);  color: var(--amber); }
+.badge-pending  { background: var(--amber-bg);  color: var(--amber-text); }
 .badge-inactive { background: var(--red-bg);    color: var(--red); }
 .badge-confirmed{ background: var(--blue-bg);   color: var(--blue); }
 .badge-purple   { background: var(--purple-bg); color: var(--purple); }
 .badge-upcoming { background: #e8f4fd; color: #1557a0; }
+
+/* Clinical risk vocabulary — shared by the doctor and navigator portals so a
+   triage level reads identically in both. Previously the doctor portal carried
+   its own colour-named set (badge-red/amber/green/blue) in a private
+   stylesheet, which meant "critical" was styled by colour rather than meaning. */
+.badge-critical { background: var(--red-bg);    color: var(--red); }
+.badge-high     { background: var(--red-bg);    color: var(--red); }
+.badge-moderate { background: var(--amber-bg);  color: var(--amber-text); }
+.badge-low      { background: var(--green-bg);  color: var(--green); }
+.badge-unknown  { background: var(--bg-subtle); color: var(--text-muted); }
 
 /* ─── Table ──────────────────────────────────────────────────────────────── */
 .table-wrap {
