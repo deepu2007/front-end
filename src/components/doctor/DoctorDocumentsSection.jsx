@@ -62,7 +62,7 @@ export default function DoctorDocumentsSection({ patientId }) {
   const [loading, setLoading]             = useState(true);
   const [error, setError]                 = useState(null);
   const [filterType, setFilterType]       = useState('ALL');
-  const [downloadingId, setDownloadingId] = useState(null);
+  const [busyId, setBusyId]               = useState(null);
 
   useEffect(() => {
     if (!patientId) return;
@@ -87,19 +87,50 @@ export default function DoctorDocumentsSection({ patientId }) {
     return () => { cancelled = true; };
   }, [patientId]);
 
-  const handleDownload = useCallback(async (record) => {
+  /**
+   * DEF-026 / TC-D005 — "No View option on any document."
+   *
+   * The only action was Download, which for a PDF means leaving the patient's
+   * record to open a file from the downloads folder. A doctor reading through a
+   * patient's documents wants to look at them, not collect them.
+   *
+   * Both actions use the same presigned URL from getDownloadUrl(); the
+   * difference is only whether the browser is asked to render it in a tab or
+   * save it. So View adds no new endpoint and no new access path — the same
+   * server-side IDOR guard applies to both.
+   */
+  const openRecord = useCallback(async (record, mode) => {
     if (!patientId) return;
-    setDownloadingId(record.id);
+    setBusyId(`${record.id}:${mode}`);
     try {
       const res = await healthRecordAPI.getDownloadUrl(patientId, record.id);
-      const win = window.open(res.data.downloadUrl, '_blank', 'noopener');
-      if (!win) {
-        toast.error('Pop-up blocked — please allow pop-ups for this site and try again.');
+      const url = res.data.downloadUrl;
+
+      if (mode === 'view') {
+        const win = window.open(url, '_blank', 'noopener');
+        if (!win) {
+          toast.error('Pop-up blocked — please allow pop-ups for this site and try again.');
+        }
+        return;
       }
+
+      // Download: an <a download> rather than window.open, so the browser saves
+      // the file instead of rendering it. window.open on a PDF opens the viewer,
+      // which made the old "Download" button behave like a View — part of why
+      // the absence of a real View action was not obvious.
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = record.fileName || 'document';
+      link.rel = 'noopener';
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
     } catch {
-      toast.error('Could not generate a download link. Please try again.');
+      toast.error(mode === 'view'
+        ? 'Could not open this document. Please try again.'
+        : 'Could not generate a download link. Please try again.');
     } finally {
-      setDownloadingId(null);
+      setBusyId(null);
     }
   }, [patientId, toast]);
 
@@ -166,20 +197,49 @@ export default function DoctorDocumentsSection({ patientId }) {
                   {record.fileName}
                 </div>
                 <div style={{ fontSize: 11.5, color: '#7a6e62' }}>
-                  {typeConfig.label} · {formatDate(record.drawDate || record.uploadedAt)}
+                  {typeConfig.label}
+                  {/* DEF-026: "All 10 documents show Blood Test type only."
+                      Every upload path was sending a hardcoded BLOOD_TEST, so the
+                      stored type carried no information — and nothing on screen
+                      distinguished a type someone chose from one nobody checked.
+                      recordTypeInferred (server-side, RecordTypeInferencer) makes
+                      the difference visible. */}
+                  {record.recordTypeInferred && (
+                    <span title="Type detected automatically from the document — not confirmed by a person"
+                      style={{ marginLeft: 5, fontSize: 10.5, opacity: 0.75 }}>
+                      (auto-detected)
+                    </span>
+                  )}
+                  {' · '}{formatDate(record.drawDate || record.uploadedAt)}
                   {record.fileSizeBytes ? ` · ${formatSize(record.fileSizeBytes)}` : ''}
                   {record.uploadedByName ? ` · Uploaded by ${record.uploadedByName}` : ''}
                 </div>
               </div>
-              <button
-                type="button"
-                className="dp-btn dp-btn-ghost"
-                onClick={() => handleDownload(record)}
-                disabled={downloadingId === record.id}
-                style={{ fontSize: 12, padding: '6px 12px' }}
-              >
-                {downloadingId === record.id ? '⏳ Preparing…' : '⬇ Download'}
-              </button>
+              <div style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
+                {/* DEF-026: View is new. Offered for every record — the browser
+                    decides what it can render, and a type we cannot preview
+                    simply downloads, which is what Download does anyway. Gating
+                    View on a mime-type allowlist would hide it for records whose
+                    mimeType was never captured. */}
+                <button
+                  type="button"
+                  className="dp-btn dp-btn-ghost"
+                  onClick={() => openRecord(record, 'view')}
+                  disabled={busyId === `${record.id}:view`}
+                  style={{ fontSize: 12, padding: '6px 12px' }}
+                >
+                  {busyId === `${record.id}:view` ? '⏳ Opening…' : '👁 View'}
+                </button>
+                <button
+                  type="button"
+                  className="dp-btn dp-btn-ghost"
+                  onClick={() => openRecord(record, 'download')}
+                  disabled={busyId === `${record.id}:download`}
+                  style={{ fontSize: 12, padding: '6px 12px' }}
+                >
+                  {busyId === `${record.id}:download` ? '⏳ Preparing…' : '⬇ Download'}
+                </button>
+              </div>
             </div>
           );
         })}

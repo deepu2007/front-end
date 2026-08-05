@@ -609,3 +609,139 @@
 
 
 
+
+/* ─── Analytics page (DEF-029) ─────────────────────────────────────────────── */
+/* /doctor/analytics was in the sidebar and the mobile tab bar with no route
+   behind it, so the router fallback sent doctors to My Patients instead.
+   DoctorAnalyticsPage.jsx is the page; these are its styles.                   */
+
+.dp-analytics-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.dp-analytics-hint {
+  font-size: 11px;
+  color: var(--dp-red);
+  margin-top: 5px;
+  font-weight: 600;
+}
+
+.dp-analytics-panel {
+  background: var(--dp-surface);
+  border: 1px solid var(--dp-border);
+  border-radius: var(--dp-r-md);
+  padding: 18px 20px;
+  margin-bottom: 16px;
+}
+
+.dp-analytics-panel-title {
+  font-family: 'Playfair Display', serif;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--dp-navy);
+  margin: 0 0 16px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.dp-analytics-sla-badge {
+  font-family: 'DM Sans', sans-serif;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  padding: 3px 9px;
+  border-radius: 99px;
+  background: var(--dp-red-bg);
+  color: var(--dp-red);
+}
+
+/* ── Distribution bars ── */
+
+.dp-analytics-bars { display: flex; flex-direction: column; gap: 14px; }
+
+.dp-analytics-bar-label {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  font-size: 12px;
+  color: var(--dp-text);
+  margin-bottom: 5px;
+}
+
+.dp-analytics-bar-value { font-weight: 600; color: var(--dp-navy); }
+.dp-analytics-bar-pct   { font-weight: 400; color: var(--dp-muted); }
+
+.dp-analytics-bar-track {
+  height: 8px;
+  border-radius: 99px;
+  background: var(--dp-gold-dim);
+  overflow: hidden;
+}
+
+.dp-analytics-bar-fill {
+  height: 100%;
+  border-radius: 99px;
+  /* Any non-zero count stays visible: a 1-of-800 slice rounds to 0% and would
+     otherwise render as nothing, reading as "none" rather than "one". */
+  min-width: 2px;
+  transition: width 0.3s ease;
+}
+
+/* ── Escalation queue rows ── */
+
+.dp-analytics-esc-row {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 12px 14px;
+  background: var(--dp-surface);
+  border: 1px solid var(--dp-border);
+  border-radius: var(--dp-r-md);
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.dp-analytics-esc-row:hover { background: #faf8f4; }
+.dp-analytics-esc-row:focus-visible {
+  outline: 2px solid var(--dp-gold);
+  outline-offset: 2px;
+}
+
+.dp-analytics-esc-open     { background: var(--dp-gold-dim); color: var(--dp-gold); }
+.dp-analytics-esc-overdue  { background: var(--dp-red-bg);   color: var(--dp-red); }
+
+.dp-analytics-esc-detail {
+  font-size: 13px;
+  color: var(--dp-text);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dp-analytics-esc-when {
+  font-size: 11px;
+  color: var(--dp-muted);
+  white-space: nowrap;
+}
+
+@media (min-width: 900px) {
+  .dp-analytics-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+
+@media (max-width: 560px) {
+  /* Stack the escalation row: three columns in ~320px truncates the detail to
+     nothing, which is the only part that says what the escalation IS. */
+  .dp-analytics-esc-row {
+    grid-template-columns: 1fr;
+    gap: 6px;
+  }
+  .dp-analytics-esc-detail { white-space: normal; }
+}

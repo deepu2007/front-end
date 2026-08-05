@@ -58,6 +58,20 @@ export function getRazorpayKey() {
 }
 
 /**
+ * Checkout session window, in seconds — DEF-035.
+ *
+ * 10 minutes: long enough for a UPI collect request to reach the patient's bank
+ * app, be approved, and settle back (the slowest common path in India), without
+ * leaving a payment window open indefinitely against an order whose amount was
+ * fixed server-side at creation time.
+ *
+ * Passing this explicitly is the point. Razorpay Checkout shows a countdown
+ * either way; previously it counted down from an unstated default, so the number
+ * on screen was not one anybody here had chosen.
+ */
+export const CHECKOUT_TIMEOUT_SECONDS = 600;
+
+/**
  * Open Razorpay Checkout and resolve with payment response on success,
  * resolve null on user-dismiss, reject on payment failure.
  *
@@ -70,7 +84,15 @@ export function getRazorpayKey() {
  *   notes:  { ... },
  *   orderId,         // optional server-created order id (recommended for prod)
  *   themeColor,
+ *   timeoutSeconds,  // checkout session window; see CHECKOUT_TIMEOUT_SECONDS
  * }
+ *
+ * Resolves:
+ *   { razorpay_payment_id, ... }  — paid
+ *   null                          — the user closed the modal
+ * Rejects:
+ *   Error('…')                    — payment failed, or the session expired
+ *                                   (err.expired === true, see DEF-035)
  */
 export async function openRazorpayCheckout(options = {}) {
   const ok = await loadRazorpay();
@@ -89,6 +111,26 @@ export async function openRazorpayCheckout(options = {}) {
     throw new Error('Razorpay amount must be at least 100 paise (₹1.00) as a whole number.');
   }
 
+  // DEF-035 — "Razorpay payment timer shows during top-up. Expired session
+  // handling unclear."
+  //
+  // The timer the tester saw is Razorpay Checkout's own session countdown. It was
+  // appearing on whatever default Razorpay chose, because `timeout` was never
+  // passed — so neither the patient nor this code knew how long the window
+  // actually was.
+  //
+  // Two things are fixed. The window is now EXPLICIT, so the countdown shown is
+  // one we chose. And expiry is now DISTINGUISHABLE from the patient closing the
+  // modal: Razorpay fires modal.ondismiss for both, with no reason attached, so
+  // this compares elapsed time against the configured timeout. Slightly
+  // indirect, and marked as such — but the alternative was reporting an expired
+  // session as a deliberate cancellation, which is what made the handling
+  // "unclear": the patient saw a timer run out and then nothing explaining it.
+  const timeoutSeconds = Number(options.timeoutSeconds) > 0
+    ? Math.round(Number(options.timeoutSeconds))
+    : CHECKOUT_TIMEOUT_SECONDS;
+  const openedAt = Date.now();
+
   return new Promise((resolve, reject) => {
     const rzp = new window.Razorpay({
       key,
@@ -101,8 +143,25 @@ export async function openRazorpayCheckout(options = {}) {
       prefill:  options.prefill  || {},
       notes:    options.notes    || {},
       theme:    { color: options.themeColor || '#1a7a3a' },
+      timeout:  timeoutSeconds,
       modal: {
-        ondismiss: () => resolve(null),
+        ondismiss: () => {
+          // Razorpay closes the modal on expiry too, via this same callback and
+          // with no reason. If we are at or past the window we configured, it
+          // expired; anything sooner is the patient closing it.
+          const elapsedSeconds = (Date.now() - openedAt) / 1000;
+          // 2s of slack for the modal's own close animation and clock skew.
+          if (elapsedSeconds >= timeoutSeconds - 2) {
+            const expiredError = new Error(
+              'The payment window timed out before the payment completed. '
+              + 'Nothing was charged — please try again.',
+            );
+            expiredError.expired = true;
+            reject(expiredError);
+            return;
+          }
+          resolve(null);
+        },
       },
       handler: (response) => resolve(response),
     });

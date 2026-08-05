@@ -51,6 +51,7 @@ import DoctorPatientsPage       from './pages/DoctorPatientsPage';
 import DoctorPatientDetailPage  from './pages/DoctorPatientDetailPage';
 import DoctorAppointmentsPage   from './pages/DoctorAppointmentsPage';
 import DoctorTriageReportsPage from './pages/DoctorTriageReportsPage';
+import DoctorAnalyticsPage from './pages/DoctorAnalyticsPage';
 import PatientPreviuAgePage    from './pages/PatientPreviuAgePage';
 import PatientHealthTimeline   from './pages/PatientHealthTimeline';
 import PatientOnboardingPage   from './pages/PatientOnboardingPage';
@@ -175,6 +176,13 @@ function AppRoutes() {
         element={<PrivateRoute><DoctorAppointmentsPage /></PrivateRoute>} />
       <Route path="/doctor/triage-reports"
         element={<PrivateRoute><DoctorTriageReportsPage /></PrivateRoute>} />
+      {/* DEF-029 — "Analytics page redirects to My Patients."
+          /doctor/analytics was in the doctor sidebar (Layout.js NAV) and in the
+          mobile bottom tab bar, but there was no route for it, so the path="*"
+          fallback below caught it and sent DOCTOR users to /doctor/patients. The
+          nav advertised a page that did not exist. */}
+      <Route path="/doctor/analytics"
+        element={<PrivateRoute><ErrorBoundary label="Analytics"><DoctorAnalyticsPage /></ErrorBoundary></PrivateRoute>} />
 
       {/* ── Patient public routes (WhatsApp link entry) ── */}
       <Route path="/welcome"  element={<WelcomePage />} />

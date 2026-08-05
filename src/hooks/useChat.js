@@ -3,6 +3,7 @@
 //   - Tool status cards no longer duplicated across loop iterations
 //   - Line breaks preserved in streamed assistant text
 
+import { inferRecordTypeFromFileName } from '../constants/recordTypes';
 import { useState, useCallback, useRef, useEffect } from 'react';
 import { sendChatMessage, buildTriageContext } from '../services/chatService';
 import { useAutoTriage } from '../components/healthrecords/useAutoTriage';
@@ -324,9 +325,23 @@ export function useChat(patient, triageContext) {
     if (!file || !patient?.id) return;
     const pickerId = Date.now();
     pendingFilesRef.current.set(pickerId, file);
+    // DEF-015 / TC-P015 — "Document type NOT auto-inferred on upload. User asked
+    // to manually select." The picker stays (a human confirming the class of a
+    // medical document is worth one tap), but it now arrives with the likely
+    // answer already highlighted instead of five equal options. null means the
+    // filename gave no signal, and nothing is pre-selected — better than
+    // defaulting to BLOOD_TEST and having it accepted unread.
+    const suggestedType = inferRecordTypeFromFileName(file.name);
     setDisplayMessages(prev => [
       ...prev,
-      { role: 'document_type_picker', pickerId, fileName: file.name, fileSize: file.size, answered: false },
+      {
+        role: 'document_type_picker',
+        pickerId,
+        fileName: file.name,
+        fileSize: file.size,
+        suggestedType,
+        answered: false,
+      },
     ]);
   }, [patient]);
 
