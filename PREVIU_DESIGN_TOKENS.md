@@ -50,10 +50,18 @@
 --purple:     #6c3fa0   --purple-bg: #f3ecfd   /* AI, special/premium */
 ```
 
-### Dark panel tokens (used in `--dp-*` context — DoctorTriageView)
+### Text-on-tint variant
+`--amber` on `--amber-bg` is only 2.98:1, which fails WCAG AA for the 11px
+badge text that uses it. Use `--amber-text` whenever amber is the *text* colour
+on a tinted background; keep `--amber` for decorative fills, borders and icons.
 ```css
---dp-amber:  #7a4f08   /* darkened for WCAG AA 5.1:1 contrast on light bg */
+--amber-text: #7a4f08   /* 6.5:1 on --amber-bg */
 ```
+
+> Retired: the `--dp-*` namespace. The doctor portal used to define its own
+> parallel token set in `src/pages/DoctorPortal.css`; that file is gone and its
+> keepers (this contrast fix, skeleton loaders, stat icon/delta chips, meters,
+> avatars, gold focus rings) now live in `index.css` for every portal.
 
 ---
 
@@ -107,21 +115,26 @@
 ## Button Classes (from `index.css`)
 
 ```css
-.dp-btn         /* primary — brand-dark bg, white text */
-.dp-btn-outline /* outlined — brand-dark border, brand-dark text, transparent bg */
-.dp-btn-dark    /* dark variant — matches Figma dark buttons */
+.btn .btn-primary    /* primary — brand-dark bg, white text */
+.btn .btn-secondary  /* outlined — brand-dark border and text */
+.btn .btn-ghost      /* quiet — muted text, subtle border */
+.btn .btn-accent     /* gold CTA */
+.btn .btn-danger     /* destructive */
+.btn-sm / .btn-lg    /* size modifiers */
 ```
 
 Usage pattern:
 ```jsx
-<button className="dp-btn">Primary Action</button>
-<button className="dp-btn dp-btn-outline">Secondary</button>
+<button className="btn btn-primary">Primary Action</button>
+<button className="btn btn-ghost">Secondary</button>
 ```
 
-## Page Wrapper Class
-```css
-.dp-page   /* background: var(--dp-surface), min-height: 100% */
-```
+## Page Wrapper
+There is no page wrapper class. Page content sits directly on the canvas
+(`--bg-canvas`) inside `AppShell`'s `.main-content`, with `.card` / `.stat-card`
+/ `.table-wrap` surfaces on top. The doctor portal used to wrap every screen in
+a full-bleed white `.dp-page` panel, which is the main reason its screens read
+as a different product; don't reintroduce it.
 
 ---
 

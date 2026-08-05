@@ -1,0 +1,151 @@
+#!/usr/bin/env node
+// scripts/check-design-system.js
+//
+// Guards the rules in PREVIU_DESIGN_TOKENS.md that are machine-checkable, so a
+// portal cannot quietly grow its own parallel design system again.
+//
+// Background: the doctor portal had accumulated DoctorPortal.css — 747 lines
+// with a private `--dp-*` token namespace, its own colour scale, its own
+// button/badge classes and inline font names. It rendered as a visibly
+// different product from the navigator portal despite sharing the same
+// AppShell. Nothing caught it, because the convention lived only in prose.
+//
+// SCOPE, DELIBERATELY NARROW
+// --------------------------
+// `CLEAN_GLOBS` lists the areas that are fully converged onto index.css today
+// and are therefore held to the strict rules. The rest of src/ still carries
+// ~1000 pre-existing hardcoded hex values and inline font names; failing on
+// those would make this check permanently red and therefore useless. Clean up
+// an area, then add it here — the list is meant to grow.
+//
+// The private-namespace rule is the exception: it applies repo-wide, because
+// re-introducing a `--dp-*`-style fork anywhere is the exact regression this
+// exists to prevent.
+//
+// Usage: node scripts/check-design-system.js
+
+const fs = require('fs');
+const path = require('path');
+
+const SRC = path.join(__dirname, '..', 'src');
+
+// Areas fully migrated onto the shared design system. Add to this list as
+// other areas are converged.
+const CLEAN_GLOBS = [
+  'pages/DoctorPatientsPage.jsx',
+  'pages/DoctorAppointmentsPage.jsx',
+  'pages/DoctorAnalyticsPage.jsx',
+  'pages/DoctorPatientDetailPage.jsx',
+  'pages/DoctorTriageReportsPage.jsx',
+  'components/doctor/DoctorTriageView.jsx',
+  'components/doctor/DoctorDocumentsSection.jsx',
+  'components/doctor/SlideOverDrawer.jsx',
+];
+
+// The one stylesheet allowed to define tokens and the shared class library.
+const CANONICAL_STYLESHEET = 'index.css';
+
+const failures = [];
+
+function walk(dir) {
+  const out = [];
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) out.push(...walk(full));
+    else out.push(full);
+  }
+  return out;
+}
+
+const allFiles = walk(SRC);
+
+function rel(file) {
+  return path.relative(SRC, file).split(path.sep).join('/');
+}
+
+function lines(file) {
+  return fs.readFileSync(file, 'utf8').split('\n');
+}
+
+// Strip line comments so a rule name mentioned in prose isn't a violation.
+function isComment(line) {
+  const t = line.trim();
+  return t.startsWith('//') || t.startsWith('*') || t.startsWith('/*');
+}
+
+// ── Rule 1 (repo-wide): no private token namespaces ────────────────────────
+// A `--xx-` prefix that shadows the canonical tokens is how the last fork
+// started. Tokens belong on :root in index.css.
+const PRIVATE_NAMESPACES = [/--dp-/];
+
+for (const file of allFiles) {
+  if (!/\.(js|jsx|css)$/.test(file)) continue;
+  lines(file).forEach((line, i) => {
+    if (isComment(line)) return;
+    for (const re of PRIVATE_NAMESPACES) {
+      if (re.test(line)) {
+        failures.push(
+          `${rel(file)}:${i + 1}  private token namespace — define tokens on :root in ${CANONICAL_STYLESHEET}\n` +
+          `    ${line.trim()}`
+        );
+      }
+    }
+  });
+}
+
+// ── Rule 2 (clean areas): no hardcoded hex, no inline font names ───────────
+const HEX = /#[0-9a-fA-F]{3,8}\b/;
+const INLINE_FONT = /(Playfair Display|DM Sans|DM Mono)/;
+
+for (const target of CLEAN_GLOBS) {
+  const file = path.join(SRC, target);
+  if (!fs.existsSync(file)) {
+    failures.push(`${target}  listed in CLEAN_GLOBS but does not exist — update the list`);
+    continue;
+  }
+  lines(file).forEach((line, i) => {
+    if (isComment(line)) return;
+    if (HEX.test(line)) {
+      failures.push(
+        `${target}:${i + 1}  hardcoded hex — use a var(--token)\n    ${line.trim()}`
+      );
+    }
+    if (INLINE_FONT.test(line)) {
+      failures.push(
+        `${target}:${i + 1}  inline font name — use var(--font-body) / var(--font-display)\n    ${line.trim()}`
+      );
+    }
+  });
+}
+
+// ── Rule 3 (clean areas): no page-level stylesheet imports ────────────────
+for (const target of CLEAN_GLOBS) {
+  const file = path.join(SRC, target);
+  if (!fs.existsSync(file)) continue;
+  lines(file).forEach((line, i) => {
+    const m = line.match(/import\s+['"](.+\.css)['"]/);
+    if (m && !m[1].endsWith(CANONICAL_STYLESHEET)) {
+      failures.push(
+        `${target}:${i + 1}  imports a private stylesheet (${m[1]}) — put shared styles in ${CANONICAL_STYLESHEET}\n` +
+        `    ${line.trim()}`
+      );
+    }
+  });
+}
+
+if (failures.length > 0) {
+  console.error('\n✖ Design system check failed\n');
+  console.error(failures.map(f => `  ${f}`).join('\n\n'));
+  console.error(
+    `\n${failures.length} violation(s). See PREVIU_DESIGN_TOKENS.md.\n` +
+    'One global stylesheet (src/index.css): tokens on :root plus the shared\n' +
+    'class library. No per-portal stylesheets, no private token namespaces,\n' +
+    'no hardcoded hex, no inline font names.\n'
+  );
+  process.exit(1);
+}
+
+console.log(
+  `✔ Design system check passed — ${CLEAN_GLOBS.length} converged file(s) clean, ` +
+  'no private token namespaces repo-wide.'
+);
