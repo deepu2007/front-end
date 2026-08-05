@@ -107,24 +107,24 @@ export async function run() {
     }
   });
 
-  await test('TC-25', 'Patient list — triageRiskScore field present in summary', async () => {
+  await test('TC-25', 'Patient list — triageScore field present in summary', async () => {
     const { data } = await api(
       'GET',
       `/doctor/patients?doctorEmail=${encodeURIComponent(state.doctorEmail)}&page=0&size=10`,
       null, state.jwt
     );
-    const patients = data?.content ?? [];
+    const patients = data?.patients ?? data?.content ?? [];
     assert(patients.length > 0, 'No patients returned');
 
     const sample = patients[0];
-    assert('triageRiskScore' in sample,
-      'triageRiskScore missing from PatientSummaryDto — DoctorDtos.java not deployed');
+    assert('triageScore' in sample,
+      'triageScore missing from PatientSummaryDto — DoctorDtos.java not deployed');
 
-    if (sample.triagePriority !== 'UNKNOWN' && sample.triageRiskScore !== null) {
-      assert(typeof sample.triageRiskScore === 'number',
-        `triageRiskScore is ${typeof sample.triageRiskScore}, expected number`);
-      assert(sample.triageRiskScore >= 0 && sample.triageRiskScore <= 100,
-        `triageRiskScore ${sample.triageRiskScore} outside 0–100`);
+    if (sample.triagePriority !== 'UNKNOWN' && sample.triageScore !== null) {
+      assert(typeof sample.triageScore === 'number',
+        `triageScore is ${typeof sample.triageScore}, expected number`);
+      assert(sample.triageScore >= 0 && sample.triageScore <= 100,
+        `triageScore ${sample.triageScore} outside 0–100`);
     }
   });
 
