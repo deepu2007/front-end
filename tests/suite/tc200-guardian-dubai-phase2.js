@@ -128,6 +128,13 @@ export async function run() {
 
   await test('TC-208', 'Staff-only subscriber search succeeds for a Navigator/Admin JWT', async () => {
     if (!state.jwt) { console.log('   (skipped — no staff JWT from auth suite)'); return; }
+    // /subscribers/search is Admin/Navigator-only by design (SecurityConfig) —
+    // a DOCTOR-role JWT is correctly denied, not a bug. Needs DOCTOR_EMAIL in
+    // tests/.env to be an ADMIN or HEALTH_NAVIGATOR account to actually run.
+    if (state.staffRole === 'DOCTOR') {
+      console.log('   (skipped — DOCTOR_EMAIL is a DOCTOR-role account; needs ADMIN/HEALTH_NAVIGATOR to test this)');
+      return;
+    }
     const { status, data } = await api('GET', '/subscribers/search?q=test', null, state.jwt);
     assert(status === 200, `Expected HTTP 200 for staff search, got ${status}`);
     assert(Array.isArray(data), 'Expected an array response');
@@ -144,10 +151,18 @@ export async function run() {
 
   await test('TC-210', 'Domestic patient plan order resolves to Razorpay for a BASIC plan', async () => {
     if (!state.jwt) { console.log('   (skipped — no staff JWT to create a test patient)'); return; }
+    // /plan/order and /plan/verify are Admin/Navigator/Patient-only by design
+    // (SecurityConfig deliberately excludes DOCTOR here, unlike other
+    // patient-scoped endpoints) — a DOCTOR-role JWT is correctly denied.
+    if (state.staffRole === 'DOCTOR') {
+      console.log('   (skipped — DOCTOR_EMAIL is a DOCTOR-role account; /plan/order excludes DOCTOR by design)');
+      return;
+    }
     // Create a domestic patient via the staff-facing endpoint, then attempt
     // a BASIC plan order as that patient would (using the staff token here
-    // only to set up the fixture — the actual self-or-staff guard on
-    // /plan/order also allows staff, so this doubles as a staff-path check).
+    // only to set up the fixture — the endpoint's own PreAuthorize guard
+    // also allows ADMIN/HEALTH_NAVIGATOR staff, so this doubles as a
+    // staff-path check for those two roles specifically, not DOCTOR).
     const createRes = await api('POST', '/patients', {
       firstName: 'Domestic', lastName: 'TestPatient', email: uniqueEmail('dom-patient'),
       phone: uniquePhone(), gender: 'MALE', dateOfBirth: '1965-01-01',
@@ -166,6 +181,11 @@ export async function run() {
 
   await test('TC-211', 'Domestic patient plan verify fails closed on a bogus payment reference', async () => {
     if (!state.jwt) { console.log('   (skipped — no staff JWT to create a test patient)'); return; }
+    // Same DOCTOR exclusion as TC-210 — /plan/verify is Admin/Navigator/Patient-only.
+    if (state.staffRole === 'DOCTOR') {
+      console.log('   (skipped — DOCTOR_EMAIL is a DOCTOR-role account; /plan/verify excludes DOCTOR by design)');
+      return;
+    }
     const createRes = await api('POST', '/patients', {
       firstName: 'Domestic2', lastName: 'TestPatient', email: uniqueEmail('dom-patient2'),
       phone: uniquePhone(), gender: 'FEMALE', dateOfBirth: '1970-01-01',

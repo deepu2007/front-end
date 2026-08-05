@@ -96,6 +96,7 @@ export async function api(method, path, body, token) {
 
 export const state = {
   jwt:                  null,
+  staffRole:            null,   // role on the DOCTOR_EMAIL account — ADMIN | HEALTH_NAVIGATOR | DOCTOR
   doctorEmail:          EMAIL,
   allPatients:          [],
   triageReports:        [],
