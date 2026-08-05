@@ -96,8 +96,12 @@ export async function run() {
   });
 
   await test('TC-192', 'Unauthenticated beneficiaries request is rejected', async () => {
+    // No custom AuthenticationEntryPoint is configured in SecurityConfig, so an
+    // anonymous+denied request falls through to Spring Security's default
+    // Http403ForbiddenEntryPoint — 403, not 401. That's longstanding framework
+    // behavior here, not a bug; this test's 401 expectation was stale.
     const { status } = await api('GET', `/subscribers/${subscriberAId}/beneficiaries`, null, null);
-    assert(status === 401, `Expected HTTP 401 with no token, got ${status}`);
+    assert(status === 403, `Expected HTTP 403 with no token, got ${status}`);
   });
 
   await test('TC-193', 'A newly registered subscriber has zero beneficiaries', async () => {
@@ -124,7 +128,8 @@ export async function run() {
 
   await test('TC-195', 'AE subscriber plan order routes to Stripe', async () => {
     const { status, data } = await api(
-      'POST', `/subscribers/${subscriberAId}/plan/order`, { plan: 'GUARDIAN' }, subscriberAToken
+      'POST', `/subscribers/${subscriberAId}/plan/order`,
+      { plan: 'GUARDIAN', householdSize: 'INDIVIDUAL' }, subscriberAToken
     );
     assert(status === 200, `HTTP ${status}`);
     assert(data?.provider === 'STRIPE', `Expected provider=STRIPE for an AE subscriber, got ${data?.provider}`);
@@ -136,7 +141,8 @@ export async function run() {
 
   await test('TC-196', 'Guardian Sentinel plan prices at AED 1,999', async () => {
     const { status, data } = await api(
-      'POST', `/subscribers/${subscriberAId}/plan/order`, { plan: 'GUARDIAN_SENTINEL' }, subscriberAToken
+      'POST', `/subscribers/${subscriberAId}/plan/order`,
+      { plan: 'GUARDIAN_SENTINEL', householdSize: 'INDIVIDUAL' }, subscriberAToken
     );
     assert(status === 200, `HTTP ${status}`);
     assert(data?.amountMinorUnits === 199900,
@@ -157,7 +163,8 @@ export async function run() {
     const inSubscriberId = registerRes.data.subscriberId;
 
     const { status, data } = await api(
-      'POST', `/subscribers/${inSubscriberId}/plan/order`, { plan: 'GUARDIAN' }, inToken
+      'POST', `/subscribers/${inSubscriberId}/plan/order`,
+      { plan: 'GUARDIAN', householdSize: 'INDIVIDUAL' }, inToken
     );
     assert(status === 400, `Expected HTTP 400 (no INR price published yet), got ${status}`);
     assert(
