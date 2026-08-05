@@ -12,51 +12,11 @@
 // (SecurityConfig deliberately excludes DOCTOR from /subscribers/search,
 // /plan/order, /plan/verify) — state.jwt alone can't exercise them when
 // DOCTOR_EMAIL is a DOCTOR-role account, which it is in this repo's CI.
-//   Optional — set both to actually run TC-208/210/211 against a real
-//   ADMIN/HEALTH_NAVIGATOR account instead of soft-skipping them:
-//     NAVIGATOR_EMAIL
-//     NAVIGATOR_PASSWORD
+// staffJwtFor (lib.js) falls back to an optional NAVIGATOR_EMAIL/PASSWORD
+// login instead of soft-skipping — shared with tc176-wallet-refund.js,
+// which has the same DOCTOR-role-can't-reach-staff-only-endpoints problem.
 
-import { test, api, assert, state } from '../lib.js';
-
-const NAVIGATOR_EMAIL    = process.env.NAVIGATOR_EMAIL;
-const NAVIGATOR_PASSWORD = process.env.NAVIGATOR_PASSWORD;
-
-// Logs in fresh (once per run, cached) rather than accepting a pre-issued
-// JWT — same reasoning as DOCTOR_EMAIL/PASSWORD in lib.js: a saved token
-// would eventually expire and fail for the wrong reason.
-let navigatorJwtPromise = null;
-function getNavigatorJwt() {
-  if (!NAVIGATOR_EMAIL || !NAVIGATOR_PASSWORD) return Promise.resolve(null);
-  if (!navigatorJwtPromise) {
-    navigatorJwtPromise = api('POST', '/auth/login', { email: NAVIGATOR_EMAIL, password: NAVIGATOR_PASSWORD })
-      .then(({ status, data }) => {
-        if (status !== 200 || !data?.token) {
-          console.log(`   (NAVIGATOR_EMAIL login failed — HTTP ${status})`);
-          return null;
-        }
-        if (data.role !== 'ADMIN' && data.role !== 'HEALTH_NAVIGATOR') {
-          console.log(`   (NAVIGATOR_EMAIL account has role ${data.role}, not ADMIN/HEALTH_NAVIGATOR)`);
-          return null;
-        }
-        return data.token;
-      })
-      .catch(() => null);
-  }
-  return navigatorJwtPromise;
-}
-
-// Resolves the JWT to use for a staff-only call: state.jwt directly when
-// it's already ADMIN/HEALTH_NAVIGATOR, otherwise the dedicated Navigator
-// login above (or null if that isn't configured either).
-async function staffJwtFor(skipMessage) {
-  if (state.staffRole === 'ADMIN' || state.staffRole === 'HEALTH_NAVIGATOR') return state.jwt;
-  const jwt = await getNavigatorJwt();
-  if (!jwt) {
-    console.log(`   (skipped — ${skipMessage}; set NAVIGATOR_EMAIL + NAVIGATOR_PASSWORD in tests/.env to an ADMIN/HEALTH_NAVIGATOR account to run this)`);
-  }
-  return jwt;
-}
+import { test, api, assert, state, staffJwtFor } from '../lib.js';
 
 function uniqueEmail(prefix) {
   return `${prefix}+${Date.now()}.${Math.floor(Math.random() * 10000)}@test.previu.health`;
