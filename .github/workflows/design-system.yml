@@ -1,0 +1,28 @@
+name: Design System
+
+# Fast, secret-free check that the portals stay on one shared design system
+# (src/index.css). Runs on every PR so a private per-portal stylesheet or token
+# namespace can't land unnoticed the way DoctorPortal.css did.
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  design-system:
+    name: Check shared design system
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Check design system
+        run: node scripts/check-design-system.js

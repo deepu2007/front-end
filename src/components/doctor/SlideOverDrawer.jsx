@@ -45,7 +45,7 @@ export default function SlideOverDrawer({ open, title, icon, onClose, children }
         style={{
           position: 'relative', height: '100%',
           width: 'min(420px, 100vw)',
-          background: 'var(--rpt-bg, #f7f4ef)',
+          background: 'var(--bg-subtle)',
           boxShadow: '-8px 0 32px rgba(0,0,0,0.18)',
           display: 'flex', flexDirection: 'column',
           animation: 'rpt-drawer-in 0.2s ease-out',
@@ -60,14 +60,14 @@ export default function SlideOverDrawer({ open, title, icon, onClose, children }
 
         <div style={{
           display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-          padding: '16px 20px', borderBottom: '1px solid var(--rpt-line, #ddd8cf)',
-          background: 'var(--rpt-surface, #fff)', flexShrink: 0,
+          padding: '16px 20px', borderBottom: '1px solid var(--border)',
+          background: 'var(--bg-surface)', flexShrink: 0,
         }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
             {icon && <span style={{ fontSize: 18 }}>{icon}</span>}
             <span style={{
               fontFamily: 'var(--rpt-ff)', fontSize: 17,
-              color: 'var(--rpt-navy)', fontWeight: 500,
+              color: 'var(--brand-dark)', fontWeight: 500,
             }}>
               {title}
             </span>

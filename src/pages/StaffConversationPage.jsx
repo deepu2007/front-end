@@ -55,15 +55,12 @@ export default function StaffConversationPage({ conversationType }) {
         )}
 
         {!loading && error && (
-          <div style={{
-            padding: '20px 24px', borderRadius: 12, background: '#fef0f0',
-            border: '1px solid #f0b0b0', color: '#b22020', fontSize: 13, lineHeight: 1.6,
-          }}>
+          <div className="alert alert-error" style={{ display: 'block', lineHeight: 1.6 }}>
             {error}
             <div style={{ marginTop: 12 }}>
               <button
                 type="button"
-                className="dp-btn dp-btn-ghost"
+                className="btn btn-ghost"
                 onClick={() => navigate(-1)}
               >
                 ← Back

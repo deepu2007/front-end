@@ -30,7 +30,6 @@ import { useNavigate } from 'react-router-dom';
 import { AppShell } from '../components/Layout';
 import { useAuth } from '../context/AuthContext';
 import api from '../services/api';
-import './DoctorPortal.css';
 
 // The Constitution §III: a CRITICAL escalation must be acknowledged within 2h.
 // Mirrors CriticalEscalationService.SLA_HOURS and useNotifications' copy.
@@ -45,10 +44,16 @@ function isSlaBreached(escalation) {
 
 function StatCard({ label, value, tone = 'default', hint }) {
   return (
-    <div className={`dp-stat-card${tone === 'alert' ? ' dp-stat-card--alert' : ''}`}>
-      <div className={`dp-stat-val${tone === 'alert' ? ' dp-stat-val--red' : ''}`}>{value}</div>
-      <div className="dp-stat-lbl">{label}</div>
-      {hint && <div className="dp-analytics-hint">{hint}</div>}
+    <div className={`stat-card${tone === 'alert' ? ' stat-card--alert' : ''}`}>
+      <div className="stat-label">{label}</div>
+      <div className="stat-value" style={tone === 'alert' ? { color: 'var(--red)' } : undefined}>
+        {value}
+      </div>
+      {hint && (
+        <div className="stat-change">
+          <span className="stat-change--down">{hint}</span>
+        </div>
+      )}
     </div>
   );
 }
@@ -60,23 +65,25 @@ function StatCard({ label, value, tone = 'default', hint }) {
  */
 function DistributionBar({ rows, total }) {
   if (total === 0) {
-    return <div className="dp-empty">No patients in your cohort yet.</div>;
+    return <div className="empty-state" style={{ padding: '20px 0' }}>
+      <div className="empty-desc">No patients in your cohort yet.</div>
+    </div>;
   }
   return (
-    <div className="dp-analytics-bars">
+    <div className="meter-list">
       {rows.map(row => {
         const pct = Math.round((row.count / total) * 100);
         return (
-          <div key={row.label} className="dp-analytics-bar-row">
-            <div className="dp-analytics-bar-label">
+          <div key={row.label}>
+            <div className="meter-head">
               <span>{row.label}</span>
-              <span className="dp-analytics-bar-value">
-                {row.count} <span className="dp-analytics-bar-pct">({pct}%)</span>
+              <span className="meter-value">
+                {row.count} <span className="meter-pct">({pct}%)</span>
               </span>
             </div>
-            <div className="dp-analytics-bar-track">
+            <div className="meter-track">
               <div
-                className="dp-analytics-bar-fill"
+                className="meter-fill"
                 style={{ width: `${pct}%`, background: row.color }}
                 role="img"
                 aria-label={`${row.label}: ${row.count} of ${total} patients, ${pct} percent`}
@@ -169,10 +176,8 @@ export default function DoctorAnalyticsPage() {
   if (loading) {
     return (
       <AppShell breadcrumbs={[{ label: 'Analytics' }]}>
-        <div className="dp-page">
-          <div className="dp-skeleton-list">
-            {[...Array(5)].map((_, i) => <div key={i} className="dp-skeleton-row" />)}
-          </div>
+        <div className="skeleton-list">
+          {[...Array(5)].map((_, i) => <div key={i} className="skeleton skeleton--row" />)}
         </div>
       </AppShell>
     );
@@ -181,13 +186,10 @@ export default function DoctorAnalyticsPage() {
   if (error) {
     return (
       <AppShell breadcrumbs={[{ label: 'Analytics' }]}>
-        <div className="dp-page">
-          <div className="dp-error">{error}</div>
-          <button type="button" className="dp-btn dp-btn-outline" onClick={load}
-            style={{ marginTop: 12 }}>
-            Retry
-          </button>
-        </div>
+        <div className="alert alert-error">{error}</div>
+        <button type="button" className="btn btn-ghost" onClick={load}>
+          Retry
+        </button>
       </AppShell>
     );
   }
@@ -197,111 +199,113 @@ export default function DoctorAnalyticsPage() {
 
   return (
     <AppShell breadcrumbs={[{ label: 'Analytics' }]}>
-      <div className="dp-page">
 
-        <div className="dp-page-header" style={{ marginBottom: 20 }}>
-          <div>
-            <h1 className="dp-page-title">Analytics</h1>
-            <p className="dp-page-sub">
-              Current state of your cohort. Figures are live, not period comparisons.
-            </p>
+      <div className="page-header fade-in-up">
+        <div>
+          <div className="page-title">Analytics</div>
+          <div className="page-subtitle">
+            Current state of your cohort. Figures are live, not period comparisons.
           </div>
         </div>
+      </div>
 
-        {/* ── Cohort ─────────────────────────────────────────────────────── */}
-        <div className="dp-analytics-grid" style={{ marginBottom: 24 }}>
-          <StatCard label="PATIENTS IN COHORT" value={data.cohortSize} />
-          <StatCard
-            label="HIGH RISK"
-            value={data.highRisk}
-            tone={data.highRisk > 0 ? 'alert' : 'default'}
-          />
-          <StatCard label="PENDING ACTIONS" value={data.pendingActions} />
-          <StatCard
-            label="ESCALATIONS OPEN"
-            value={data.escalationsUnavailable ? '—' : openEscalations.length}
-            tone={breachedCount > 0 ? 'alert' : 'default'}
-            hint={breachedCount > 0 ? `${breachedCount} past the ${SLA_HOURS}h SLA` : null}
-          />
-        </div>
+      {/* ── Cohort ───────────────────────────────────────────────────────── */}
+      <div className="stats-row fade-in-up delay-1">
+        <StatCard label="Patients in cohort" value={data.cohortSize} />
+        <StatCard
+          label="High risk"
+          value={data.highRisk}
+          tone={data.highRisk > 0 ? 'alert' : 'default'}
+        />
+        <StatCard label="Pending actions" value={data.pendingActions} />
+        <StatCard
+          label="Escalations open"
+          value={data.escalationsUnavailable ? '—' : openEscalations.length}
+          tone={breachedCount > 0 ? 'alert' : 'default'}
+          hint={breachedCount > 0 ? `${breachedCount} past the ${SLA_HOURS}h SLA` : null}
+        />
+      </div>
 
-        {/* ── Risk distribution ──────────────────────────────────────────── */}
-        <section className="dp-analytics-panel">
-          <h2 className="dp-analytics-panel-title">Risk distribution</h2>
-          <DistributionBar
-            total={data.cohortSize}
-            rows={[
-              { label: 'High',     count: data.riskCounts.HIGH     || 0, color: 'var(--dp-red)' },
-              { label: 'Moderate', count: data.riskCounts.MODERATE || 0, color: 'var(--dp-gold)' },
-              { label: 'Low',      count: data.riskCounts.LOW      || 0, color: 'var(--dp-green)' },
-              { label: 'Not triaged', count: (data.riskCounts.UNKNOWN || 0) + (data.riskCounts.NONE || 0), color: 'var(--dp-border)' },
-            ]}
-          />
-        </section>
+      {/* ── Risk distribution ────────────────────────────────────────────── */}
+      <section className="card fade-in-up delay-2">
+        <div className="card-title">Risk distribution</div>
+        <DistributionBar
+          total={data.cohortSize}
+          rows={[
+            { label: 'High',     count: data.riskCounts.HIGH     || 0, color: 'var(--red)' },
+            { label: 'Moderate', count: data.riskCounts.MODERATE || 0, color: 'var(--amber)' },
+            { label: 'Low',      count: data.riskCounts.LOW      || 0, color: 'var(--green)' },
+            { label: 'Not triaged', count: (data.riskCounts.UNKNOWN || 0) + (data.riskCounts.NONE || 0), color: 'var(--border-strong)' },
+          ]}
+        />
+      </section>
 
-        {/* ── Appointment load ───────────────────────────────────────────── */}
-        <section className="dp-analytics-panel">
-          <h2 className="dp-analytics-panel-title">Appointments</h2>
+      {/* ── Appointment load ─────────────────────────────────────────────── */}
+      <section className="card fade-in-up delay-3">
+        <div className="card-title">Appointments</div>
           {/* Cancelled is its own bar, not folded into Past. DEF-025 counted a
               cancelled future appointment as Upcoming; DEF-017 filed it under
               Past. It is neither. */}
-          <DistributionBar
-            total={data.appointmentTotal}
-            rows={[
-              { label: 'Upcoming',  count: data.bucketCounts.UPCOMING  || 0, color: 'var(--dp-navy)' },
-              { label: 'Past',      count: data.bucketCounts.PAST      || 0, color: 'var(--dp-green)' },
-              { label: 'Cancelled', count: data.bucketCounts.CANCELLED || 0, color: 'var(--dp-muted)' },
-            ]}
-          />
-        </section>
+        <DistributionBar
+          total={data.appointmentTotal}
+          rows={[
+            { label: 'Upcoming',  count: data.bucketCounts.UPCOMING  || 0, color: 'var(--brand-dark)' },
+            { label: 'Past',      count: data.bucketCounts.PAST      || 0, color: 'var(--green)' },
+            { label: 'Cancelled', count: data.bucketCounts.CANCELLED || 0, color: 'var(--text-muted)' },
+          ]}
+        />
+      </section>
 
-        {/* ── Escalation queue — the surface TC-N002 found missing ───────── */}
-        <section className="dp-analytics-panel">
-          <h2 className="dp-analytics-panel-title">
-            Open escalations
-            {breachedCount > 0 && (
-              <span className="dp-analytics-sla-badge">
-                {breachedCount} overdue
-              </span>
-            )}
-          </h2>
-
-          {data.escalationsUnavailable ? (
-            <div className="dp-empty">Escalation queue is unavailable right now.</div>
-          ) : openEscalations.length === 0 ? (
-            <div className="dp-empty">No open escalations.</div>
-          ) : (
-            <div className="dp-list">
-              {openEscalations.map(e => {
-                const breached = isSlaBreached(e);
-                return (
-                  <button
-                    type="button"
-                    key={e.id}
-                    className="dp-analytics-esc-row"
-                    onClick={() => e.patientId && navigate(`/doctor/patients/${e.patientId}`)}
-                  >
-                    <span className={`dp-badge ${breached ? 'dp-analytics-esc-overdue' : 'dp-analytics-esc-open'}`}>
-                      {breached ? `Overdue · ${SLA_HOURS}h SLA` : e.status}
-                    </span>
-                    <span className="dp-analytics-esc-detail">
-                      {e.acuteAlertDetail || `Risk level ${e.riskLevel || 'HIGH'}`}
-                    </span>
-                    <span className="dp-analytics-esc-when">
-                      {e.notifiedAt || e.createdAt
-                        ? new Date(e.notifiedAt || e.createdAt).toLocaleString('en-IN', {
-                            day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit',
-                          })
-                        : ''}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
+      {/* ── Escalation queue — the surface TC-N002 found missing ─────────── */}
+      <section className="card fade-in-up delay-4">
+        <div className="card-title">
+          Open escalations
+          {breachedCount > 0 && (
+            <span className="badge badge-critical">{breachedCount} overdue</span>
           )}
-        </section>
+        </div>
 
-      </div>
+        {data.escalationsUnavailable ? (
+          <div className="empty-state" style={{ padding: '20px 0' }}>
+            <div className="empty-desc">Escalation queue is unavailable right now.</div>
+          </div>
+        ) : openEscalations.length === 0 ? (
+          <div className="empty-state" style={{ padding: '20px 0' }}>
+            <div className="empty-desc">No open escalations.</div>
+          </div>
+        ) : (
+          <div className="card-list">
+            {openEscalations.map(e => {
+              const breached = isSlaBreached(e);
+              return (
+                <button
+                  type="button"
+                  key={e.id}
+                  className="card-row"
+                  onClick={() => e.patientId && navigate(`/doctor/patients/${e.patientId}`)}
+                >
+                  <span className={`badge ${breached ? 'badge-critical' : 'badge-pending'}`}>
+                    {breached ? `Overdue · ${SLA_HOURS}h SLA` : e.status}
+                  </span>
+                  <span className="card-row-body" style={{
+                    overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
+                  }}>
+                    {e.acuteAlertDetail || `Risk level ${e.riskLevel || 'HIGH'}`}
+                  </span>
+                  <span className="card-row-meta" style={{ whiteSpace: 'nowrap', marginTop: 0 }}>
+                    {e.notifiedAt || e.createdAt
+                      ? new Date(e.notifiedAt || e.createdAt).toLocaleString('en-IN', {
+                          day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit',
+                        })
+                      : ''}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        )}
+      </section>
+
     </AppShell>
   );
 }
