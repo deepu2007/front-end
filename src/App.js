@@ -50,6 +50,7 @@ import { PatientProvider }      from './context/PatientContext';
 import DoctorPatientsPage       from './pages/DoctorPatientsPage';
 import DoctorPatientDetailPage  from './pages/DoctorPatientDetailPage';
 import DoctorAppointmentsPage   from './pages/DoctorAppointmentsPage';
+import DoctorAppointmentDetailPage from './pages/DoctorAppointmentDetailPage';
 import DoctorTriageReportsPage from './pages/DoctorTriageReportsPage';
 import DoctorAnalyticsPage from './pages/DoctorAnalyticsPage';
 import PatientPreviuAgePage    from './pages/PatientPreviuAgePage';
@@ -174,6 +175,8 @@ function AppRoutes() {
         element={<PrivateRoute><PatientMessagesInboxPage /></PrivateRoute>} />
       <Route path="/doctor/appointments"
         element={<PrivateRoute><DoctorAppointmentsPage /></PrivateRoute>} />
+      <Route path="/doctor/appointments/:appointmentId"
+        element={<PrivateRoute><DoctorAppointmentDetailPage /></PrivateRoute>} />
       <Route path="/doctor/triage-reports"
         element={<PrivateRoute><DoctorTriageReportsPage /></PrivateRoute>} />
       {/* DEF-029 — "Analytics page redirects to My Patients."

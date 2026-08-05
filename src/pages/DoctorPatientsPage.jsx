@@ -97,21 +97,16 @@ export default function DoctorPatientsPage() {
   return (
     <AppShell breadcrumbs={[{ label: 'My Patients' }]}>
 
-      {/* ── Header — canonical .page-header, same as PatientListPage ── */}
+      {/* ── Header — canonical .page-header, same as PatientListPage ──
+             No page actions: the Filter and Add Patient buttons that used to
+             sit here were never wired to anything (no onClick), and neither
+             belongs to a doctor anyway — filtering is already done by the
+             search + dropdowns in the toolbar below, and patients reach a
+             doctor's cohort via a navigator, not by the doctor adding them. */}
       <div className="page-header fade-in-up">
         <div>
           <div className="page-title">My Patients</div>
           <div className="page-subtitle">Manage and monitor patient health records</div>
-        </div>
-        <div className="page-actions">
-          <button className="btn btn-ghost">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-              strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/>
-            </svg>
-            Filter
-          </button>
-          <button className="btn btn-primary">+ Add Patient</button>
         </div>
       </div>
 
