@@ -19,6 +19,7 @@ export async function run() {
     );
     state.jwt         = data.token;
     state.doctorEmail = data.email;
+    state.staffRole   = data.role;
   });
 
   await test('TC-02', 'Patient list returns data', async () => {
