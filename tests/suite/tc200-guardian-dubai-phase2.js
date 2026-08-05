@@ -7,8 +7,56 @@
 // Depends on the 'auth' suite running first (enforced by run.js) for a valid
 // staff JWT (state.jwt) used for Navigator-role calls. Otherwise
 // self-contained — registers its own throwaway subscribers/patients per run.
+//
+// TC-208/210/211 hit endpoints that are Admin/Navigator-only by design
+// (SecurityConfig deliberately excludes DOCTOR from /subscribers/search,
+// /plan/order, /plan/verify) — state.jwt alone can't exercise them when
+// DOCTOR_EMAIL is a DOCTOR-role account, which it is in this repo's CI.
+//   Optional — set both to actually run TC-208/210/211 against a real
+//   ADMIN/HEALTH_NAVIGATOR account instead of soft-skipping them:
+//     NAVIGATOR_EMAIL
+//     NAVIGATOR_PASSWORD
 
 import { test, api, assert, state } from '../lib.js';
+
+const NAVIGATOR_EMAIL    = process.env.NAVIGATOR_EMAIL;
+const NAVIGATOR_PASSWORD = process.env.NAVIGATOR_PASSWORD;
+
+// Logs in fresh (once per run, cached) rather than accepting a pre-issued
+// JWT — same reasoning as DOCTOR_EMAIL/PASSWORD in lib.js: a saved token
+// would eventually expire and fail for the wrong reason.
+let navigatorJwtPromise = null;
+function getNavigatorJwt() {
+  if (!NAVIGATOR_EMAIL || !NAVIGATOR_PASSWORD) return Promise.resolve(null);
+  if (!navigatorJwtPromise) {
+    navigatorJwtPromise = api('POST', '/auth/login', { email: NAVIGATOR_EMAIL, password: NAVIGATOR_PASSWORD })
+      .then(({ status, data }) => {
+        if (status !== 200 || !data?.token) {
+          console.log(`   (NAVIGATOR_EMAIL login failed — HTTP ${status})`);
+          return null;
+        }
+        if (data.role !== 'ADMIN' && data.role !== 'HEALTH_NAVIGATOR') {
+          console.log(`   (NAVIGATOR_EMAIL account has role ${data.role}, not ADMIN/HEALTH_NAVIGATOR)`);
+          return null;
+        }
+        return data.token;
+      })
+      .catch(() => null);
+  }
+  return navigatorJwtPromise;
+}
+
+// Resolves the JWT to use for a staff-only call: state.jwt directly when
+// it's already ADMIN/HEALTH_NAVIGATOR, otherwise the dedicated Navigator
+// login above (or null if that isn't configured either).
+async function staffJwtFor(skipMessage) {
+  if (state.staffRole === 'ADMIN' || state.staffRole === 'HEALTH_NAVIGATOR') return state.jwt;
+  const jwt = await getNavigatorJwt();
+  if (!jwt) {
+    console.log(`   (skipped — ${skipMessage}; set NAVIGATOR_EMAIL + NAVIGATOR_PASSWORD in tests/.env to an ADMIN/HEALTH_NAVIGATOR account to run this)`);
+  }
+  return jwt;
+}
 
 function uniqueEmail(prefix) {
   return `${prefix}+${Date.now()}.${Math.floor(Math.random() * 10000)}@test.previu.health`;
@@ -129,13 +177,10 @@ export async function run() {
   await test('TC-208', 'Staff-only subscriber search succeeds for a Navigator/Admin JWT', async () => {
     if (!state.jwt) { console.log('   (skipped — no staff JWT from auth suite)'); return; }
     // /subscribers/search is Admin/Navigator-only by design (SecurityConfig) —
-    // a DOCTOR-role JWT is correctly denied, not a bug. Needs DOCTOR_EMAIL in
-    // tests/.env to be an ADMIN or HEALTH_NAVIGATOR account to actually run.
-    if (state.staffRole === 'DOCTOR') {
-      console.log('   (skipped — DOCTOR_EMAIL is a DOCTOR-role account; needs ADMIN/HEALTH_NAVIGATOR to test this)');
-      return;
-    }
-    const { status, data } = await api('GET', '/subscribers/search?q=test', null, state.jwt);
+    // a DOCTOR-role JWT is correctly denied, not a bug.
+    const jwt = await staffJwtFor('DOCTOR_EMAIL is a DOCTOR-role account');
+    if (!jwt) return;
+    const { status, data } = await api('GET', '/subscribers/search?q=test', null, jwt);
     assert(status === 200, `Expected HTTP 200 for staff search, got ${status}`);
     assert(Array.isArray(data), 'Expected an array response');
   });
@@ -154,10 +199,8 @@ export async function run() {
     // /plan/order and /plan/verify are Admin/Navigator/Patient-only by design
     // (SecurityConfig deliberately excludes DOCTOR here, unlike other
     // patient-scoped endpoints) — a DOCTOR-role JWT is correctly denied.
-    if (state.staffRole === 'DOCTOR') {
-      console.log('   (skipped — DOCTOR_EMAIL is a DOCTOR-role account; /plan/order excludes DOCTOR by design)');
-      return;
-    }
+    const jwt = await staffJwtFor('DOCTOR_EMAIL is a DOCTOR-role account');
+    if (!jwt) return;
     // Create a domestic patient via the staff-facing endpoint, then attempt
     // a BASIC plan order as that patient would (using the staff token here
     // only to set up the fixture — the endpoint's own PreAuthorize guard
@@ -166,14 +209,14 @@ export async function run() {
     const createRes = await api('POST', '/patients', {
       firstName: 'Domestic', lastName: 'TestPatient', email: uniqueEmail('dom-patient'),
       phone: uniquePhone(), gender: 'MALE', dateOfBirth: '1965-01-01',
-    }, state.jwt);
+    }, jwt);
     if (createRes.status !== 200 && createRes.status !== 201) {
       console.log(`   (skipped — could not create a test patient, status ${createRes.status})`);
       return;
     }
     const patientId = createRes.data.id;
     const { status, data } = await api('POST', `/patients/${patientId}/plan/order`,
-      { plan: 'BASIC' }, state.jwt);
+      { plan: 'BASIC' }, jwt);
     assert(status === 200, `HTTP ${status}`);
     assert(data?.provider === 'RAZORPAY', `Expected RAZORPAY for a domestic patient, got ${data?.provider}`);
     assert(data?.amountMinorUnits === 25000, `Expected 25000 paise (₹250), got ${data?.amountMinorUnits}`);
@@ -182,23 +225,21 @@ export async function run() {
   await test('TC-211', 'Domestic patient plan verify fails closed on a bogus payment reference', async () => {
     if (!state.jwt) { console.log('   (skipped — no staff JWT to create a test patient)'); return; }
     // Same DOCTOR exclusion as TC-210 — /plan/verify is Admin/Navigator/Patient-only.
-    if (state.staffRole === 'DOCTOR') {
-      console.log('   (skipped — DOCTOR_EMAIL is a DOCTOR-role account; /plan/verify excludes DOCTOR by design)');
-      return;
-    }
+    const jwt = await staffJwtFor('DOCTOR_EMAIL is a DOCTOR-role account');
+    if (!jwt) return;
     const createRes = await api('POST', '/patients', {
       firstName: 'Domestic2', lastName: 'TestPatient', email: uniqueEmail('dom-patient2'),
       phone: uniquePhone(), gender: 'FEMALE', dateOfBirth: '1970-01-01',
-    }, state.jwt);
+    }, jwt);
     if (createRes.status !== 200 && createRes.status !== 201) {
       console.log(`   (skipped — could not create a test patient, status ${createRes.status})`);
       return;
     }
     const patientId = createRes.data.id;
-    await api('POST', `/patients/${patientId}/plan/order`, { plan: 'BASIC' }, state.jwt);
+    await api('POST', `/patients/${patientId}/plan/order`, { plan: 'BASIC' }, jwt);
     const { status } = await api('POST', `/patients/${patientId}/plan/verify`, {
       plan: 'BASIC', gatewayOrderId: 'order_bogus_phase2', gatewayPaymentId: 'x', gatewaySignature: 'x',
-    }, state.jwt);
+    }, jwt);
     assert(status === 402, `Expected HTTP 402 for an unverifiable payment, got ${status}`);
   });
 
