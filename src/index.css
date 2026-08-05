@@ -2217,3 +2217,16 @@ tbody tr:hover td { background: var(--bg-hover); }
   max-width: 100%;
   overflow-wrap: anywhere;
 }
+
+/* Prose inside a badge — e.g. a full diagnosis string in the patient hero.
+   The 99px pill radius is designed for short single-line status tokens; once
+   the value wraps, the curved ends cut into the text and uppercasing a full
+   sentence hurts legibility. Keeps the chip affordance, drops the pill. */
+.badge-prose {
+  border-radius: var(--radius-sm);
+  padding: 5px 10px;
+  text-transform: none;
+  letter-spacing: 0;
+  text-align: left;
+  line-height: 1.5;
+}
