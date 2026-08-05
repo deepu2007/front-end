@@ -16,6 +16,7 @@
 import { useState } from 'react';
 import { usePatient } from '../context/PatientContext';
 import { PatientAppShell } from '../components/PatientLayout';
+import WalletBillingTabs from '../components/WalletBillingTabs';
 import { patientPlanAPI } from '../services/api';
 import { useToast } from '../context/ToastContext';
 import { openRazorpayCheckout } from '../services/razorpay';
@@ -87,8 +88,9 @@ export default function PatientSubscriptionPage() {
   }
 
   return (
-    <PatientAppShell breadcrumbs={[{ label: 'My Plan' }]}>
+    <PatientAppShell breadcrumbs={[{ label: 'Wallet & Billing', to: '/patient/wallet' }, { label: 'Subscription' }]}>
       <div style={{ padding: 24, maxWidth: 480, margin: '0 auto' }}>
+        <WalletBillingTabs />
         <h1 style={{
           fontFamily: 'var(--font-display)', fontSize: 22, fontWeight: 700,
           color: 'var(--brand-dark)', margin: '0 0 4px 0',

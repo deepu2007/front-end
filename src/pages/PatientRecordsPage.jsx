@@ -165,18 +165,34 @@ export default function PatientRecordsPage() {
   return (
     <PatientAppShell breadcrumbs={[{ label: 'My Documents' }]}>
       <div style={{ maxWidth: 680, margin: '0 auto', padding: '24px 16px 60px' }}>
-        <h1 style={{
-          fontFamily: 'var(--font-display)', fontSize: 22,
-          color: 'var(--text-primary)', margin: '0 0 6px',
-        }}>
-          My Documents
-        </h1>
-        <p style={{
-          fontSize: 13, color: 'var(--text-secondary)',
-          margin: '0 0 20px', fontFamily: 'var(--font-body)',
-        }}>
-          Everything you've uploaded — blood tests, prescriptions, bills, and scans.
-        </p>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12, flexWrap: 'wrap' }}>
+          <div>
+            <h1 style={{
+              fontFamily: 'var(--font-display)', fontSize: 22,
+              color: 'var(--text-primary)', margin: '0 0 6px',
+            }}>
+              My Documents
+            </h1>
+            <p style={{
+              fontSize: 13, color: 'var(--text-secondary)',
+              margin: '0 0 20px', fontFamily: 'var(--font-body)',
+            }}>
+              Everything you've uploaded — blood tests, prescriptions, bills, and scans.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => navigate('/patient/upload')}
+            style={{
+              padding: '10px 20px', borderRadius: 'var(--radius-md)',
+              background: 'var(--brand-accent)', border: 'none',
+              color: '#fff', fontWeight: 600, fontSize: 14,
+              cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap',
+            }}
+          >
+            + Upload
+          </button>
+        </div>
 
         {records.length === 0 ? (
           <EmptyState
