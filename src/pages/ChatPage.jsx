@@ -23,6 +23,7 @@
 //   ✅ No Tailwind, no MUI, no hardcoded hex
 
 import React, { useState, useEffect, useRef, useMemo } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { PatientAppShell } from '../components/PatientLayout';
 import ErrorBoundary from '../components/ErrorBoundary';
 import ChatWindow from '../components/features/chat/ChatWindow';
@@ -155,6 +156,13 @@ export default function ChatPage() {
   const patient = useMemo(() => getPatient(), []);
 
   const [welcomeSummary, setWelcomeSummary] = useState(null); // null = loading
+  // DEF-046: ?onboarding=incomplete is set by resolvePostLoginRoute for a
+  // patient who started but did not finish onboarding. Dismissal is per-visit on
+  // purpose — a persisted dismissal is how the nudge silently stops existing.
+  const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const [nudgeDismissed, setNudgeDismissed] = useState(false);
+  const onboardingIncomplete = searchParams.get('onboarding') === 'incomplete';
   const [initialPrompt,  setInitialPrompt]  = useState('');
 
   // Build clinical context string for system prompt injection.
@@ -212,6 +220,49 @@ export default function ChatPage() {
 
   return (
     <PatientAppShell breadcrumbs={[{ label: 'Chat Assistant' }]}>
+      {/* DEF-046 / TC-P002 — the third onboarding state.
+          TC-P002 expects "Skipped → nudge banner". Both "skipped" and "never
+          started" used to route to /patient/onboarding, so a patient who had
+          deliberately skipped was sent back through the same forced flow every
+          login with no way past it. resolvePostLoginRoute now sends them here
+          with ?onboarding=incomplete, and this is the nudge — dismissible, and
+          not in the way of what they came to do. */}
+      {onboardingIncomplete && !nudgeDismissed && (
+        <div className="alert" style={{
+          display: 'flex', alignItems: 'center', gap: 12, marginBottom: 14,
+          background: 'var(--amber-bg)', color: 'var(--amber)',
+          border: '1px solid var(--amber)', borderRadius: 'var(--radius-md)',
+          padding: '10px 14px', fontSize: 13, fontFamily: 'var(--font-body)',
+        }}>
+          <span aria-hidden="true">📋</span>
+          <span style={{ flex: 1 }}>
+            Your health profile isn&rsquo;t finished. Completing it improves the
+            accuracy of your risk score.
+          </span>
+          <button
+            type="button"
+            onClick={() => navigate('/patient/onboarding')}
+            style={{
+              border: 'none', background: 'var(--amber)', color: 'var(--text-inverse)',
+              borderRadius: 'var(--radius-sm)', padding: '6px 12px',
+              fontSize: 12, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit',
+            }}
+          >
+            Finish now
+          </button>
+          <button
+            type="button"
+            aria-label="Dismiss"
+            onClick={() => setNudgeDismissed(true)}
+            style={{
+              border: 'none', background: 'transparent', color: 'var(--amber)',
+              fontSize: 16, cursor: 'pointer', lineHeight: 1, padding: 2,
+            }}
+          >
+            ✕
+          </button>
+        </div>
+      )}
       <div style={{
         height: 'calc(100dvh - 64px)',
         display: 'flex', flexDirection: 'column',

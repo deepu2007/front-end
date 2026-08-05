@@ -63,7 +63,7 @@ export default function MessageBubble({ message, timestamp, compact, onConfirmUp
   // back into useChat.js's confirmUploadType(), which is what actually
   // fires the upload with the chosen recordType.
   if (role === 'document_type_picker') {
-    const { pickerId, fileName, answered, chosenType } = message;
+    const { pickerId, fileName, answered, chosenType, suggestedType } = message;
     const chosenConfig = answered ? RECORD_TYPES_QUICK.find(t => t.value === chosenType) : null;
 
     return (
@@ -89,8 +89,17 @@ export default function MessageBubble({ message, timestamp, compact, onConfirmUp
             </div>
           ) : (
             <>
+              {/* DEF-015: the suggested type is pre-highlighted, so the common
+                  case is confirming one chip rather than choosing among five.
+                  With no filename signal suggestedType is null and this reads as
+                  the original open question. */}
               <div style={{ fontSize: 12, color: C.textMuted, marginBottom: 8 }}>
-                What kind of document is this?
+                {suggestedType
+                  ? 'This looks like a ' +
+                    (RECORD_TYPES_QUICK.find(t => t.value === suggestedType)?.label
+                      || 'document').toLowerCase() +
+                    ' — tap to confirm, or pick another.'
+                  : 'What kind of document is this?'}
               </div>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
                 {RECORD_TYPES_QUICK.map(t => (
@@ -100,8 +109,14 @@ export default function MessageBubble({ message, timestamp, compact, onConfirmUp
                     onClick={() => onConfirmUploadType?.(pickerId, t.value)}
                     style={{
                       padding: '6px 12px', borderRadius: 20,
-                      border: `1px solid ${C.goldBorder}`, background: C.white,
-                      color: C.textPrimary, fontSize: 12, fontWeight: 500,
+                      // Suggested chip is filled rather than outlined — the
+                      // difference has to be visible at a glance for the
+                      // pre-selection to save the patient anything.
+                      border: `1px solid ${C.goldBorder}`,
+                      background: t.value === suggestedType ? C.goldBorder : C.white,
+                      color: C.textPrimary,
+                      fontSize: 12,
+                      fontWeight: t.value === suggestedType ? 700 : 500,
                       cursor: 'pointer', fontFamily: 'inherit',
                     }}
                   >

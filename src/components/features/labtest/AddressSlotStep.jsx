@@ -8,6 +8,7 @@ import {
   slotStart,
   slotIsAvailable,
   INDIAN_STATES,
+  addressTypeLabel,
 } from '../../../utils/labTestUtils';
 
 export default function AddressSlotStep({
@@ -116,11 +117,19 @@ export default function AddressSlotStep({
                       <span className="badge badge-confirmed">Default</span>
                     </div>
                   )}
+                  {/* DEF-039: was `{addr.addressType || 'HOME'}` — a raw enum
+                      token, upper-cased with letter-spacing, in a card whose
+                      top-right corner is already occupied by the absolutely
+                      positioned "Default" badge above. Long values had nowhere
+                      to go and clipped. Now a readable label, and the chip
+                      reserves room for the badge instead of running under it. */}
                   <div style={{
                     fontSize: 12, fontWeight: 700, color: 'var(--text-muted)',
-                    textTransform: 'uppercase', letterSpacing: '0.6px', marginBottom: 10,
+                    letterSpacing: '0.6px', marginBottom: 10,
+                    paddingRight: addr.isDefault ? 76 : 0,
+                    whiteSpace: 'nowrap',
                   }}>
-                    🏠 {addr.addressType || 'HOME'}
+                    🏠 {addressTypeLabel(addr.addressType)}
                   </div>
                   <div style={{ fontSize: 14, lineHeight: 1.75, color: 'var(--text-primary)' }}>
                     <strong>{addr.street || addr.addressLine1}</strong>

@@ -193,7 +193,13 @@ export default function LabTestListPage() {
                     {t.patientCode || ''}{t.patientPhone ? ` · ${t.patientPhone}` : ''}
                   </div>
                 </td>
-                <td>{t.plan || t.planName || '—'}</td>
+                {/* DEF-005 / TC-N020 — "Raw Thyrocare SKUs visible in Navigator
+                    catalog." planName is the lab partner's own product name,
+                    frozen into the order row, so historical orders still read
+                    "AAROGYAM 1.1". planDisplayName is the Previu-branded name
+                    the server resolves from the panel tier — prefer it, and keep
+                    planName only as a last resort so a row never renders blank. */}
+                <td>{t.planDisplayName || t.plan || t.planName || '—'}</td>
                 <td>{t.noOfTests ?? t.testsIncluded?.length ?? '—'}</td>
                 <td>
                   {t.price != null

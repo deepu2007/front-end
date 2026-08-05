@@ -102,7 +102,13 @@ export default function DoctorAppointmentsPage() {
 
         {/* Filter tabs */}
         <div className="dp-appt-filter-row">
-          {['upcoming', 'past', 'all'].map(f => (
+          {/* DEF-025 — "Cancelled future appointment appears under Upcoming
+              count." The server's filter was date-only, so a cancelled
+              appointment still counted as upcoming while its date was in the
+              future; AppointmentBucket now considers status too. A Cancelled tab
+              is added here so those appointments remain reachable rather than
+              disappearing from the doctor's view along with the bug. */}
+          {['upcoming', 'past', 'cancelled', 'all'].map(f => (
             <button
               key={f}
               className={`dp-appt-filter-btn ${filter === f ? 'dp-appt-filter-btn--active' : ''}`}
@@ -127,7 +133,10 @@ export default function DoctorAppointmentsPage() {
         ) : displayed.length === 0 ? (
           <EmptyState
             icon="📅"
-            title={filter === 'upcoming' ? 'No upcoming appointments' : filter === 'past' ? 'No past appointments' : 'No appointments yet'}
+            title={filter === 'upcoming' ? 'No upcoming appointments'
+              : filter === 'past' ? 'No past appointments'
+              : filter === 'cancelled' ? 'No cancelled appointments'
+              : 'No appointments yet'}
             message="Appointments appear here once a navigator schedules one for your patients."
           />
         ) : (

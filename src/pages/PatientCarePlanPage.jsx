@@ -100,18 +100,18 @@ function ActionItemCard({ item }) {
             fontFamily: 'var(--font-body)', lineHeight: 1.6,
             textDecoration: item.completed ? 'line-through' : 'none',
           }}>
-            {/* Strip internal [AUTO] metadata prefix — not patient-facing.
-                 Handles both storage formats from TriageActionOrchestrator:
-                   Format A: "[AUTO] triage:XXXXXXXX | ACUTE ALERT | HIGH | {clean text}"
-                   Format B: "[AUTO] CANONICAL_ID | URGENCY | Triage:XXXXXXXX | {clean text}"
-                 Strategy: if description contains [AUTO] prefix, extract everything
-                 after the last " | " separator. That is always the clean human-readable text.
-                 Falls back to stripping only the [AUTO] prefix if no pipe separators found. */}
-            {item.description.startsWith('[AUTO]')
-              ? item.description.includes(' | ')
-                ? item.description.substring(item.description.lastIndexOf(' | ') + 3).trim()
-                : item.description.replace(/^\[AUTO\]\s*/, '').trim()
-              : item.description}
+            {/* Rendered verbatim. The server strips its own "[AUTO] triage:… |
+                ACUTE ALERT | HIGH |" metadata now — see ActionItemDescription and
+                CarePlanAssembler on the backend.
+                This used to parse that format here, in the JSX, which put a
+                parser for a SERVER storage format in one client view. Every other
+                consumer of the same field either reimplemented it or leaked the
+                metadata to a human, and content-based de-duplication was
+                impossible server-side because the clinical text was only ever
+                recovered in the browser — which is how DEF-013's three identical
+                cards got through (three different triage ids, one identical
+                instruction). */}
+            {item.description}
           </p>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>

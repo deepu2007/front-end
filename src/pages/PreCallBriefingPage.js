@@ -48,27 +48,57 @@ export default function PreCallBriefingPage() {
       .finally(() => setLoading(false));
   }, [patientId]);
 
+  // DEF-004 / TC-N021 — "Pre-Call Briefing has AppShell: page renders WITHOUT
+  // sidebar. Only plain Back to patient text link."
+  //
+  // The success path below was already wrapped in <AppShell>, but these three
+  // early returns were not, so a navigator saw a bare, chrome-less page for the
+  // whole duration of the fetch — and permanently if it failed. All four exits
+  // from this component now render inside the shell.
+  //
+  // The breadcrumbs prop is also new. AppShell was being called with no
+  // breadcrumbs at all, which is why the only way back was the in-page text
+  // link the test called out: the topbar had nothing to navigate with.
+  const breadcrumbs = [
+    { label: 'Patients', to: '/patients' },
+    { label: briefing?.patientName || 'Patient', to: `/patients/${patientId}` },
+    { label: 'Pre-Call Briefing' },
+  ];
+
   if (loading) return (
-    <div className="pcb-loading">
-      <div className="pcb-spinner" />
-      <p>Preparing briefing…</p>
-    </div>
+    <AppShell breadcrumbs={breadcrumbs}>
+      <div className="pcb-loading">
+        <div className="pcb-spinner" />
+        <p>Preparing briefing…</p>
+      </div>
+    </AppShell>
   );
 
   if (error) return (
-    <div className="pcb-error">
-      <p>⚠️ {error}</p>
-      <button type="button" onClick={() => navigate(-1)} className="pcb-back-btn">Go back</button>
-    </div>
+    <AppShell breadcrumbs={breadcrumbs}>
+      <div className="pcb-error">
+        <p>⚠️ {error}</p>
+        <button type="button" onClick={() => navigate(-1)} className="pcb-back-btn">Go back</button>
+      </div>
+    </AppShell>
   );
 
-  if (!briefing) return null;
+  if (!briefing) return (
+    <AppShell breadcrumbs={breadcrumbs}>
+      <div className="pcb-error">
+        <p>No briefing available for this patient.</p>
+        <button type="button" onClick={() => navigate(`/patients/${patientId}`)} className="pcb-back-btn">
+          Back to patient
+        </button>
+      </div>
+    </AppShell>
+  );
 
   const risk       = RISK_CONFIG[briefing.consensusRiskLevel] || RISK_CONFIG.UNKNOWN;
   const trajectory = TRAJECTORY_CONFIG[briefing.trajectoryDirection] || TRAJECTORY_CONFIG.INSUFFICIENT_DATA;
 
   return (
-    <AppShell>
+    <AppShell breadcrumbs={breadcrumbs}>
     <div className="pcb-root">
 
       {/* ── Header ── */}
