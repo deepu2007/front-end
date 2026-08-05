@@ -32,9 +32,15 @@ export async function run() {
     console.log(`    ✓ ${data.length} escalation(s) found for patient`);
   });
 
-  await test('TC-55', 'Critical escalations — 400 when patientId missing', async () => {
-    const { status } = await api('GET', `/doctor/critical-escalations`, null, state.jwt);
-    assert(status === 400, `Expected 400 for missing patientId, got ${status}`);
+  await test('TC-55', 'Critical escalations — 200 + array (open queue) when patientId missing', async () => {
+    // TC-N002 (commit 4ddaa94) deliberately repurposed the no-patientId case
+    // to return the cross-patient open-escalations queue instead of a 400 —
+    // needed for a sidebar badge/queue view that doesn't have a patientId to
+    // hand. This test predates that change; updated to match the current,
+    // intentional contract (same shape as TC-54).
+    const { status, data } = await api('GET', `/doctor/critical-escalations`, null, state.jwt);
+    assert(status === 200, `Expected 200, got ${status}`);
+    assert(Array.isArray(data), `Expected array, got ${typeof data}`);
   });
 
   await test('TC-56', 'Acknowledge escalation — endpoint auth-guarded', async () => {
