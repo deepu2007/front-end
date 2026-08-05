@@ -33,7 +33,6 @@ import {
   doctorEscalationAPI,
 } from '../services/doctorApi';
 
-import './DoctorPortal.css';
 
 // ── Helpers ────────────────────────────────────────────────────────────────────
 
@@ -53,9 +52,9 @@ function fmtDate(iso) {
 
 const STATUS_DOT  = { normal: '🟢', elevated: '🟡', critical: '🔴', low: '🔵' };
 const RISK_EMOJI  = { low: '🟢', moderate: '🟡', high: '🔴' };
-const RISK_COLOR  = { low: '#1a6b3a', moderate: '#92600a', high: '#b22020' };
-const RISK_BG     = { low: '#e8f7ef', moderate: '#fef8ec', high: '#fef0f0' };
-const RISK_BORDER = { low: '#a8dfc0', moderate: '#f0d090', high: '#f0b0b0' };
+const RISK_COLOR  = { low: 'var(--green)', moderate: 'var(--amber-text)', high: 'var(--red)' };
+const RISK_BG     = { low: 'var(--green-bg)', moderate: 'var(--amber-bg)', high: 'var(--red-bg)' };
+const RISK_BORDER = { low: 'var(--green)', moderate: 'var(--amber)', high: 'var(--red)' };
 
 function parseClaudeRaw(raw) {
   if (!raw) return null;
@@ -75,9 +74,9 @@ function DiseaseRiskBadge({ level }) {
       padding: '4px 12px', borderRadius: 100,
       fontSize: 12, fontWeight: 700,
       letterSpacing: 0.5, textTransform: 'uppercase',
-      background: RISK_BG[level] || '#f0ece4',
-      color: RISK_COLOR[level] || '#3d3830',
-      border: `1px solid ${RISK_BORDER[level] || '#ddd5c8'}`,
+      background: RISK_BG[level] || 'var(--bg-canvas)',
+      color: RISK_COLOR[level] || 'var(--text-primary)',
+      border: `1px solid ${RISK_BORDER[level] || 'var(--border)'}`,
     }}>
       {RISK_EMOJI[level] || '⚪'} {level.toUpperCase()} RISK
     </span>
@@ -86,13 +85,13 @@ function DiseaseRiskBadge({ level }) {
 
 function DiseaseScoreBar({ score, level }) {
   const barColor = level === 'high'
-    ? 'linear-gradient(90deg,#d03030,#e86060)'
+    ? 'linear-gradient(90deg,var(--red),var(--red))'
     : level === 'moderate'
-    ? 'linear-gradient(90deg,#e6a020,#f0c050)'
-    : 'linear-gradient(90deg,#1a8040,#40b060)';
+    ? 'linear-gradient(90deg,var(--amber),var(--amber))'
+    : 'linear-gradient(90deg,var(--green),var(--green))';
   return (
     <div style={{ margin: '8px 0 4px' }}>
-      <div style={{ height: 7, background: '#f0ece4', borderRadius: 100, overflow: 'hidden' }}>
+      <div style={{ height: 7, background: 'var(--bg-canvas)', borderRadius: 100, overflow: 'hidden' }}>
         <div style={{
           height: '100%', borderRadius: 100,
           width: `${score ?? 0}%`,
@@ -151,7 +150,7 @@ function DiseaseRiskView({ report }) {
 
   if (!parsed) {
     return (
-      <p className="dp-empty-sec">
+      <p className="field-text">
         Disease risk detail is not available for this report. Re-run triage to generate it.
       </p>
     );
@@ -163,7 +162,7 @@ function DiseaseRiskView({ report }) {
 
   return (
     <div>
-      <div className="dp-triage-report-meta">
+      <div className="field-label" style={{ paddingBottom: 10, borderBottom: '1px solid var(--border)', marginBottom: 14 }}>
         Disease Risk Analysis · {fmtDate(report.createdAt)}
       </div>
 
@@ -171,16 +170,16 @@ function DiseaseRiskView({ report }) {
       <div style={{
         padding: '10px 16px', borderRadius: 8, marginBottom: 20,
         display: 'flex', alignItems: 'center', gap: 10,
-        background: agree ? '#e8f7ef' : '#fff8ec',
-        border: `1px solid ${agree ? '#a8dfc0' : '#f0d090'}`,
+        background: agree ? 'var(--green-bg)' : 'var(--amber-bg)',
+        border: `1px solid ${agree ? 'var(--green)' : 'var(--amber)'}`,
         fontSize: 13,
       }}>
         <span style={{ fontSize: 18 }}>{agree ? '✅' : '⚠️'}</span>
         <div>
-          <strong style={{ color: agree ? '#1a6b3a' : '#92600a' }}>
+          <strong style={{ color: agree ? 'var(--green)' : 'var(--amber-text)' }}>
             {agree ? 'Models agree' : 'Models differ'}
           </strong>
-          <span style={{ color: '#7a6e62', marginLeft: 6 }}>
+          <span style={{ color: 'var(--text-muted)', marginLeft: 6 }}>
             {agree
               ? `Both Claude AI and Random Forest predict ${claudeLevel?.toUpperCase()} risk.`
               : `Claude AI predicts ${claudeLevel?.toUpperCase()} risk; consensus is ${rfLevel?.toUpperCase()}. Consider running additional markers.`}
@@ -192,15 +191,15 @@ function DiseaseRiskView({ report }) {
       <div style={{ display: 'flex', gap: 16, marginBottom: 20, flexWrap: 'wrap' }}>
         {/* Claude AI card */}
         <div style={{
-          flex: '1 1 300px', border: '1px solid #ddd5c8', borderRadius: 12,
-          padding: '16px 18px', background: 'var(--bg-surface, #fff)',
-          borderTop: '3px solid var(--brand-dark, #0d1e35)',
+          flex: '1 1 300px', border: '1px solid var(--border)', borderRadius: 12,
+          padding: '16px 18px', background: 'var(--bg-surface)',
+          borderTop: '3px solid var(--brand-dark)',
         }}>
           <div style={{ marginBottom: 14 }}>
-            <div style={{ fontSize: 10, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '1px', color: '#7a6e62', marginBottom: 2 }}>
+            <div style={{ fontSize: 10, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '1px', color: 'var(--text-muted)', marginBottom: 2 }}>
               Large Language Model · Anthropic
             </div>
-            <div style={{ fontFamily: "'Playfair Display', serif", fontSize: 17, color: 'var(--brand-dark, #0d1e35)' }}>
+            <div style={{ fontFamily: 'var(--font-display)', fontSize: 17, color: 'var(--brand-dark)' }}>
               Claude AI
             </div>
             <div style={{ marginTop: 6 }}>
@@ -210,14 +209,14 @@ function DiseaseRiskView({ report }) {
 
           <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 12 }}>
             <div>
-              <div style={{ fontFamily: "'Playfair Display', serif", fontSize: 32, color: 'var(--brand-dark, #0d1e35)', lineHeight: 1 }}>
+              <div style={{ fontFamily: 'var(--font-display)', fontSize: 32, color: 'var(--brand-dark)', lineHeight: 1 }}>
                 {parsed.risk_score ?? report.claudeRiskScore ?? '—'}
               </div>
-              <div style={{ fontSize: 11, color: '#7a6e62' }}>Risk Score / 100</div>
+              <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>Risk Score / 100</div>
             </div>
             <div style={{ flex: 1 }}>
               <DiseaseScoreBar score={parsed.risk_score ?? report.claudeRiskScore} level={claudeLevel} />
-              <div style={{ fontSize: 11, color: '#7a6e62', marginTop: 2 }}>Accuracy ~82% · AUC 0.85</div>
+              <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 2 }}>Accuracy ~82% · AUC 0.85</div>
             </div>
           </div>
 
@@ -247,15 +246,15 @@ function DiseaseRiskView({ report }) {
 
         {/* Random Forest summary card */}
         <div style={{
-          flex: '1 1 300px', border: '1px solid #ddd5c8', borderRadius: 12,
-          padding: '16px 18px', background: 'var(--bg-surface, #fff)',
-          borderTop: '3px solid var(--brand-accent, #b8843a)',
+          flex: '1 1 300px', border: '1px solid var(--border)', borderRadius: 12,
+          padding: '16px 18px', background: 'var(--bg-surface)',
+          borderTop: '3px solid var(--brand-accent)',
         }}>
           <div style={{ marginBottom: 14 }}>
-            <div style={{ fontSize: 10, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '1px', color: '#7a6e62', marginBottom: 2 }}>
+            <div style={{ fontSize: 10, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '1px', color: 'var(--text-muted)', marginBottom: 2 }}>
               Ensemble ML · Cleveland Dataset
             </div>
-            <div style={{ fontFamily: "'Playfair Display', serif", fontSize: 17, color: 'var(--brand-dark, #0d1e35)' }}>
+            <div style={{ fontFamily: 'var(--font-display)', fontSize: 17, color: 'var(--brand-dark)' }}>
               Random Forest
             </div>
             <div style={{ marginTop: 6 }}>
@@ -265,33 +264,33 @@ function DiseaseRiskView({ report }) {
 
           <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 16 }}>
             <div>
-              <div style={{ fontFamily: "'Playfair Display', serif", fontSize: 32, color: 'var(--brand-dark, #0d1e35)', lineHeight: 1 }}>
+              <div style={{ fontFamily: 'var(--font-display)', fontSize: 32, color: 'var(--brand-dark)', lineHeight: 1 }}>
                 {report.rfRiskScore ?? '—'}
               </div>
-              <div style={{ fontSize: 11, color: '#7a6e62' }}>Risk Score / 100</div>
+              <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>Risk Score / 100</div>
             </div>
             <div style={{ flex: 1 }}>
               <DiseaseScoreBar score={report.rfRiskScore} level={rfLevel} />
-              <div style={{ fontSize: 11, color: '#7a6e62', marginTop: 2 }}>Accuracy ~87% · AUC 0.91</div>
+              <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 2 }}>Accuracy ~87% · AUC 0.91</div>
             </div>
           </div>
 
           <div style={{
-            padding: '10px 14px', background: '#fdf6ec',
-            borderLeft: '3px solid var(--brand-accent, #b8843a)',
+            padding: '10px 14px', background: 'var(--amber-bg)',
+            borderLeft: '3px solid var(--brand-accent)',
             borderRadius: '0 8px 8px 0',
           }}>
-            <div style={{ fontSize: 10, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '1px', color: 'var(--brand-accent, #b8843a)', marginBottom: 3 }}>
+            <div style={{ fontSize: 10, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '1px', color: 'var(--brand-accent)', marginBottom: 3 }}>
               Consensus
             </div>
-            <div style={{ fontSize: 13, color: 'var(--brand-dark, #0d1e35)', lineHeight: 1.55 }}>
+            <div style={{ fontSize: 13, color: 'var(--brand-dark)', lineHeight: 1.55 }}>
               {report.consensusRiskScore != null
                 ? `Consensus risk score: ${report.consensusRiskScore} / 100 · ${report.consensusRiskLevel}`
                 : 'Consensus score not available.'}
             </div>
           </div>
 
-          <div style={{ marginTop: 12, fontSize: 12, color: '#7a6e62', fontStyle: 'italic' }}>
+          <div style={{ marginTop: 12, fontSize: 12, color: 'var(--text-muted)', fontStyle: 'italic' }}>
             Full RF feature breakdown available when running a new triage from the navigator portal.
           </div>
         </div>
@@ -308,12 +307,12 @@ function DiseaseRiskView({ report }) {
 // ── Sub-components ─────────────────────────────────────────────────────────────
 
 const PRIORITY_COLORS = {
-  P1: { bg: '#9b2c2c', label: 'Immediate',   sub: 'Act within 48 hours' },
-  P2: { bg: '#92600a', label: 'Short-term',  sub: 'Within 2 weeks' },
-  P3: { bg: '#1a4a7a', label: 'Ongoing',     sub: 'Schedule and monitor' },
+  P1: { bg: 'var(--red)', label: 'Immediate',   sub: 'Act within 48 hours' },
+  P2: { bg: 'var(--amber-text)', label: 'Short-term',  sub: 'Within 2 weeks' },
+  P3: { bg: 'var(--blue)', label: 'Ongoing',     sub: 'Schedule and monitor' },
 };
 
-const RISK_BADGE = { HIGH: 'badge-red', MODERATE: 'badge-amber', LOW: 'badge-blue' };
+const RISK_BADGE = { HIGH: 'badge-critical', MODERATE: 'badge-moderate', LOW: 'badge-low' };
 
 function ExpandableText({ text, max = 200 }) {
   const [exp, setExp] = useState(false);
@@ -323,7 +322,7 @@ function ExpandableText({ text, max = 200 }) {
       {exp ? text : text.slice(0, max) + '…'}
       <button
         onClick={() => setExp(v => !v)}
-        style={{ background: 'none', border: 'none', color: 'var(--brand-accent,#b8843a)', cursor: 'pointer', fontSize: 12, marginLeft: 4 }}
+        style={{ background: 'none', border: 'none', color: 'var(--brand-accent)', cursor: 'pointer', fontSize: 12, marginLeft: 4 }}
       >
         {exp ? 'Show less' : 'Show more'}
       </button>
@@ -339,42 +338,42 @@ function PreviousReports({ reports, fields }) {
   const [expanded, setExpanded] = useState(null);
   if (!reports?.length) return null;
   return (
-    <div className="dp-triage-history">
-      <div className="dp-section-lbl" style={{ marginTop: 8 }}>
+    <div style={{ marginTop: 4 }}>
+      <div className="field-label" style={{ marginTop: 8 }}>
         Previous reports ({reports.length})
       </div>
       {reports.map((r, idx) => (
-        <div key={r.id || idx} className="dp-triage-hist-item">
+        <div key={r.id || idx} className="card" style={{ padding: 0, overflow: 'hidden', marginBottom: 8 }}>
           <button
-            className="dp-triage-hist-toggle"
+            className="card-row" style={{ border: 'none', borderRadius: 0 }}
             onClick={() => setExpanded(expanded === idx ? null : idx)}
           >
             <span>Blood Test Triage · {fmtDate(r.createdAt)}</span>
-            <span className={`dp-badge ${RISK_BADGE[r.consensusRiskLevel] || 'badge-blue'}`}>
+            <span className={`badge ${RISK_BADGE[r.consensusRiskLevel] || 'badge-unknown'}`}>
               {r.consensusRiskLevel} · {r.consensusRiskScore}
             </span>
             <span>{expanded === idx ? '▲' : '▼'}</span>
           </button>
           {expanded === idx && (
-            <div className="dp-triage-hist-body">
+            <div style={{ padding: '12px 16px', borderTop: '1px solid var(--border)', background: 'var(--bg-subtle)', display: 'flex', flexDirection: 'column', gap: 10 }}>
               {fields.includes('findings') && r.claudeKeyFindings && (
-                <p className="dp-triage-body"><ExpandableText text={r.claudeKeyFindings} /></p>
+                <p className="field-text"><ExpandableText text={r.claudeKeyFindings} /></p>
               )}
               {fields.includes('findings') && r.claudeRecommendation && (
-                <div className="dp-triage-section">
-                  <div className="dp-triage-section-lbl">Recommendation</div>
-                  <p className="dp-triage-body"><ExpandableText text={r.claudeRecommendation} /></p>
+                <div className="field-group">
+                  <div className="field-label">Recommendation</div>
+                  <p className="field-text"><ExpandableText text={r.claudeRecommendation} /></p>
                 </div>
               )}
               {fields.includes('action') && r.actionPlan?.map((item, i) => (
-                <div key={i} className="dp-triage-section">
-                  <div className="dp-triage-section-lbl">{item.category} · {item.window}</div>
-                  <div className="dp-triage-body" style={{ fontWeight: 500 }}>{item.title}</div>
-                  <p className="dp-triage-body">{item.body}</p>
+                <div key={i} className="field-group">
+                  <div className="field-label">{item.category} · {item.window}</div>
+                  <div className="field-text" style={{ fontWeight: 500 }}>{item.title}</div>
+                  <p className="field-text">{item.body}</p>
                 </div>
               ))}
               {fields.includes('lifestyle') && r.lifestyleRecommendation && (
-                <p className="dp-triage-body"><ExpandableText text={r.lifestyleRecommendation} /></p>
+                <p className="field-text"><ExpandableText text={r.lifestyleRecommendation} /></p>
               )}
               {/* Sprint 11: DiseaseRiskView wrapped in ErrorBoundary */}
               {fields.includes('disease') && r.claudeRawResponse && (
@@ -534,19 +533,20 @@ export default function DoctorPatientDetailPage() {
 
   if (loading) return (
     <AppShell breadcrumbs={[{ label: 'My Patients', to: '/doctor/patients' }, { label: 'Patient' }]}>
-      <div className="dp-detail-loading">
-        <div className="dp-skel dp-skel--hero" />
-        <div className="dp-skel dp-skel--tabs" />
-        <div className="dp-skel dp-skel--body" />
+      <div className="skeleton-list">
+        <div className="skeleton skeleton--hero" />
+        <div className="skeleton skeleton--tabs" />
+        <div className="skeleton skeleton--body" />
       </div>
     </AppShell>
   );
 
   if (error || !patient) return (
     <AppShell breadcrumbs={[{ label: 'My Patients', to: '/doctor/patients' }, { label: 'Patient' }]}>
-      <div className="dp-error-state">
-        <p>{error || 'Patient not found.'}</p>
-        <button className="dp-btn dp-btn-primary"
+      <div className="empty-state">
+        <div className="empty-icon">🔍</div>
+        <div className="empty-title">{error || 'Patient not found.'}</div>
+        <button className="btn btn-primary" style={{ marginTop: 16 }}
           onClick={() => navigate('/doctor/patients')}>Back to patients</button>
       </div>
     </AppShell>
@@ -557,65 +557,61 @@ export default function DoctorPatientDetailPage() {
       { label: 'My Patients', to: '/doctor/patients' },
       { label: `${patient.firstName} ${patient.lastName}` }
     ]}>
-    <div className="dp-detail-page">
 
-      {/* Back row */}
-      <div className="dp-back-row">
-        <button className="dp-back-btn"
-          onClick={() => navigate('/doctor/patients')}>
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none"
-            stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-            <polyline points="15 18 9 12 15 6"/>
-          </svg>
-          My Patients
-        </button>
-        <span className="dp-back-id">PRV-{patient.shortId}</span>
-      </div>
+      {/* Back link — canonical .back-link */}
+      <button className="back-link" onClick={() => navigate('/doctor/patients')}>
+        ← My Patients
+      </button>
 
-      {/* Hero */}
-      <div className="dp-hero">
-        <div className="dp-hero-row">
-          <div className="dp-hero-avatar" aria-hidden="true">
-            {initials(patient.firstName, patient.lastName)}
+      {/* Hero — canonical .patient-hero, same component the navigator's
+          PatientDetailPage uses */}
+      <div className="patient-hero fade-in-up">
+        <div className="patient-avatar-lg" aria-hidden="true">
+          {initials(patient.firstName, patient.lastName)}
+        </div>
+        <div style={{ position: 'relative', zIndex: 1, minWidth: 0 }}>
+          <h2
+            className="patient-name-lg"
+            ref={headingRef}
+            tabIndex={-1}
+            style={{ outline: 'none' }}
+          >
+            {patient.firstName} {patient.lastName}
+          </h2>
+          <div className="patient-meta-lg">
+            {[
+              patient.age ? `${patient.age} yrs` : null,
+              patient.gender,
+              patient.phone,
+              `PRV-${patient.shortId}`,
+            ].filter(Boolean).join(' · ')}
           </div>
-          <div className="dp-hero-info">
-            <h2
-              className="dp-hero-name"
-              ref={headingRef}
-              tabIndex={-1}
-              style={{ outline: 'none' }}
-            >
-              {patient.firstName} {patient.lastName}
-            </h2>
-            <div className="dp-hero-meta">
-              {patient.age    && <span>{patient.age} yrs</span>}
-              {patient.gender && <span>{patient.gender}</span>}
-              {patient.phone  && <span>{patient.phone}</span>}
-            </div>
+          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 10 }}>
+            {patient.triagePriority === 'HIGH' && (
+              <span className="badge badge-critical">Critical</span>)}
+            {patient.primaryCondition && (
+              <span className="badge badge-moderate">{patient.primaryCondition}</span>)}
+            {patient.visitCount != null && (
+              <span className="badge badge-confirmed">
+                {patient.visitCount} visit{patient.visitCount !== 1 ? 's' : ''}
+              </span>)}
           </div>
         </div>
-        <div className="dp-hero-badges">
-          {patient.triagePriority === 'HIGH' && (
-            <span className="dp-badge badge-red">High priority</span>)}
-          {patient.primaryCondition && (
-            <span className="dp-badge badge-amber">{patient.primaryCondition}</span>)}
-          {patient.visitCount != null && (
-            <span className="dp-badge badge-blue">{patient.visitCount} visit{patient.visitCount !== 1 ? 's' : ''}</span>)}
-        </div>
-        <div className="dp-hero-actions">
-          <button className="dp-btn dp-btn-ghost" onClick={() => navigate(`/doctor/patients/${patientId}/chat`)}>Chat</button>
+        <div className="patient-hero-actions">
+          <button className="btn btn-ghost" style={{ color: 'var(--text-inverse)' }}
+            onClick={() => navigate(`/doctor/patients/${patientId}/chat`)}>Chat</button>
           <button
-            className="dp-btn dp-btn-ghost"
+            className="btn btn-ghost"
+            style={{ color: 'var(--text-inverse)' }}
             onClick={() => setDrawer('documents')}
-            title="Documents"
             aria-label="Open documents"
           >
             📄 Documents
           </button>
           <button
-            className="dp-btn dp-btn-ghost"
+            className="btn btn-ghost"
+            style={{ color: 'var(--text-inverse)' }}
             onClick={() => setDrawer('notes')}
-            title="Clinical notes"
             aria-label="Open clinical notes"
           >
             📝 Notes
@@ -624,7 +620,7 @@ export default function DoctorPatientDetailPage() {
       </div>
 
       {/* Triage Report — DoctorTriageView handles all sub-tabs */}
-      <div className="dp-detail-content">
+      <div>
         {/*
           Sprint 11:
           - DoctorTriageView receives enrichedReports[0] which now includes
@@ -647,7 +643,6 @@ export default function DoctorPatientDetailPage() {
           />
         </ErrorBoundary>
       </div>
-    </div>
 
       {/* ── Documents / Notes — slide-over drawers, opened from the hero
            card icons above (20 Jul 2026 UX pass). Same components DoctorTriageView

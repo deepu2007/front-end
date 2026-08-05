@@ -79,7 +79,7 @@ function ReportHeader({ report, patient, onDownload }) {
   const r2       = (ringSize - rs) / 2;
   const C2       = 2 * Math.PI * r2;
   const offset   = C2 * (1 - score / 100);
-  const rColor   = score >= 70 ? 'var(--rpt-bad)' : score >= 40 ? 'var(--rpt-warn)' : 'var(--rpt-good)';
+  const rColor   = score >= 70 ? 'var(--red)' : score >= 40 ? 'var(--rpt-warn)' : 'var(--green)';
   const reportId = `PRV-${String(patient?.id || '').replace(/-/g, '').slice(0, 8).toUpperCase()}-${new Date(report.createdAt || Date.now()).toISOString().slice(0, 10).replace(/-/g, '')}`;
 
   const ageMs    = Date.now() - new Date(report.createdAt || 0).getTime();
@@ -106,7 +106,7 @@ function ReportHeader({ report, patient, onDownload }) {
             transform={`rotate(-90 ${ringSize/2} ${ringSize/2})`}/>
         </svg>
         <div>
-          <div style={{ fontFamily:'var(--rpt-ff)', fontWeight:500, fontSize:30, lineHeight:1, color:'var(--rpt-navy)' }}>
+          <div style={{ fontFamily:'var(--rpt-ff)', fontWeight:500, fontSize:30, lineHeight:1, color:'var(--brand-dark)' }}>
             {score}<sup style={{ fontSize:11, color:'var(--rpt-ink-4)' }}>/100</sup>
           </div>
           <div style={{ fontSize:9, textTransform:'uppercase', letterSpacing:'.14em', color:'var(--rpt-ink-4)', marginTop:3 }}>Risk Score</div>
@@ -118,14 +118,14 @@ function ReportHeader({ report, patient, onDownload }) {
 
       <div style={{ fontSize:12, color:'var(--rpt-ink-3)', display:'flex', flexDirection:'column', gap:4 }}>
         <div style={{ fontSize:11 }}>
-          Report <strong style={{ color:'var(--rpt-navy)' }}>{reportId}</strong>
+          Report <strong style={{ color:'var(--brand-dark)' }}>{reportId}</strong>
         </div>
         <div style={{ display:'flex', alignItems:'center', gap:6, flexWrap:'wrap' }}>
           <span>Generated <strong>{fmtDate(report.createdAt)}</strong></span>
           <span style={{
             fontSize: 11, padding: '1px 7px', borderRadius: 99,
             background: isStale ? 'var(--rpt-warn-tint)' : 'var(--rpt-good-tint)',
-            color: isStale ? 'var(--rpt-gold-deep, #8a6020)' : 'var(--rpt-good)',
+            color: isStale ? 'var(--amber-text)' : 'var(--green)',
             fontWeight: 500,
           }}>
             {ageLabel}
@@ -134,7 +134,7 @@ function ReportHeader({ report, patient, onDownload }) {
         {isStale && (
           <div style={{
             display: 'inline-flex', alignItems: 'center', gap: 5,
-            fontSize: 11, color: 'var(--rpt-gold-deep, #8a6020)',
+            fontSize: 11, color: 'var(--amber-text)',
             background: 'var(--rpt-warn-tint)', padding: '3px 8px',
             borderRadius: 6, fontWeight: 500, marginTop: 2,
           }}
@@ -146,7 +146,7 @@ function ReportHeader({ report, patient, onDownload }) {
         )}
         {report.hasAcuteAlert && (
           <div style={{ marginTop:4, display:'inline-flex', alignItems:'center', gap:6,
-            background:'var(--rpt-bad-tint)', color:'var(--rpt-bad)',
+            background:'var(--rpt-bad-tint)', color:'var(--red)',
             padding:'3px 10px', borderRadius:99, fontSize:11, fontWeight:600 }}>
             🚨 Acute alert — immediate review required
           </div>
@@ -175,7 +175,7 @@ function ReportHeader({ report, patient, onDownload }) {
             title="Download PDF"
             style={{
               marginLeft: 8,
-              background: 'var(--rpt-navy)', color: '#FBF7EE',
+              background: 'var(--brand-dark)', color: 'var(--text-inverse)',
               border: 'none', borderRadius: 7,
               padding: '7px 13px', fontSize: 12, fontWeight: 600,
               cursor: 'pointer', fontFamily: 'var(--rpt-fs)',
@@ -208,8 +208,8 @@ function LowConfidenceBanner({ drawCount }) {
       style={{
         display: 'flex', alignItems: 'flex-start', gap: 10,
         background: 'var(--rpt-warn-tint)',
-        border: '1px solid var(--rpt-warn, #b8843a)',
-        borderLeft: '4px solid var(--rpt-warn, #b8843a)',
+        border: '1px solid var(--amber)',
+        borderLeft: '4px solid var(--amber)',
         borderRadius: 10, padding: '12px 16px', marginBottom: 16,
       }}
     >
@@ -217,7 +217,7 @@ function LowConfidenceBanner({ drawCount }) {
       <div>
         <div style={{
           fontSize: 11, fontWeight: 700, textTransform: 'uppercase',
-          letterSpacing: '.1em', color: 'var(--rpt-gold-deep, #8a6020)',
+          letterSpacing: '.1em', color: 'var(--amber-text)',
           fontFamily: 'var(--rpt-fs)', marginBottom: 4,
         }}>
           First draw — LOW confidence
@@ -256,9 +256,9 @@ function ProhibitionZoneBanner({ details }) {
       aria-live="assertive"
       style={{
         display: 'flex', alignItems: 'flex-start', gap: 10,
-        background: '#fdecea',
-        border: '1px solid var(--rpt-bad)',
-        borderLeft: '4px solid var(--rpt-bad)',
+        background: 'var(--red-bg)',
+        border: '1px solid var(--red)',
+        borderLeft: '4px solid var(--red)',
         borderRadius: 10, padding: '12px 16px', marginBottom: 16,
       }}
     >
@@ -266,7 +266,7 @@ function ProhibitionZoneBanner({ details }) {
       <div>
         <div style={{
           fontSize: 11, fontWeight: 700, textTransform: 'uppercase',
-          letterSpacing: '.1em', color: 'var(--rpt-bad)',
+          letterSpacing: '.1em', color: 'var(--red)',
           fontFamily: 'var(--rpt-fs)', marginBottom: 4,
         }}>
           AI safety review required
@@ -282,7 +282,7 @@ function ProhibitionZoneBanner({ details }) {
         </div>
         {details && (
           <div style={{
-            marginTop: 8, fontSize: 11, color: 'var(--rpt-bad)',
+            marginTop: 8, fontSize: 11, color: 'var(--red)',
             fontFamily: 'var(--rpt-fs)', fontWeight: 500,
             background: 'rgba(192,57,43,0.06)', borderRadius: 6,
             padding: '6px 10px',
@@ -349,7 +349,7 @@ function EscalationSlaBadge({ status, notifiedAt }) {
       style={{
         marginTop: 4, display: 'inline-flex', alignItems: 'center', gap: 5,
         background: isOverdue ? 'var(--rpt-bad-tint)' : 'var(--rpt-warn-tint)',
-        color: isOverdue ? 'var(--rpt-bad)' : 'var(--rpt-warn)',
+        color: isOverdue ? 'var(--red)' : 'var(--rpt-warn)',
         padding: '3px 10px', borderRadius: 99, fontSize: 11, fontWeight: 600,
       }}
     >
@@ -411,13 +411,13 @@ function PreviuAgeWidget({ patientId, apiBase }) {
   const deltaVal     = delta != null ? parseFloat(delta).toFixed(1) : null;
   const yoyVal       = yoy != null ? parseFloat(yoy).toFixed(1) : null;
 
-  const deltaColor = deltaVal == null ? '#b8843a'
-    : parseFloat(deltaVal) <= -2 ? 'var(--rpt-good)'
-    : parseFloat(deltaVal) <= 1 ? '#b8843a'
-    : 'var(--rpt-bad)';
+  const deltaColor = deltaVal == null ? 'var(--amber)'
+    : parseFloat(deltaVal) <= -2 ? 'var(--green)'
+    : parseFloat(deltaVal) <= 1 ? 'var(--amber)'
+    : 'var(--red)';
 
-  const yoyColor = direction === 'IMPROVING' ? 'var(--rpt-good)'
-    : direction === 'DETERIORATING' ? 'var(--rpt-bad)'
+  const yoyColor = direction === 'IMPROVING' ? 'var(--green)'
+    : direction === 'DETERIORATING' ? 'var(--red)'
     : 'var(--rpt-ink-3)';
 
   const yoyIcon = direction === 'IMPROVING' ? '↓' : direction === 'DETERIORATING' ? '↑' : '→';
@@ -449,7 +449,7 @@ function PreviuAgeWidget({ patientId, apiBase }) {
           <div style={{ display: 'flex', alignItems: 'baseline', gap: 6 }}>
             <span style={{
               fontFamily: 'var(--rpt-ff)', fontSize: 40, fontWeight: 500,
-              color: 'var(--rpt-navy)', lineHeight: 1,
+              color: 'var(--brand-dark)', lineHeight: 1,
             }}>
               {previuAgeVal}
             </span>
@@ -509,8 +509,8 @@ function PreviuAgeWidget({ patientId, apiBase }) {
             const chrono = data.chronologicalAgeYears || 35;
             const d = (dim.val - chrono).toFixed(1);
             const pct = Math.min(Math.max((parseFloat(d) + 10) / 20 * 100, 0), 100);
-            const col = parseFloat(d) <= -1 ? 'var(--rpt-good)'
-              : parseFloat(d) <= 2 ? '#b8843a' : 'var(--rpt-bad)';
+            const col = parseFloat(d) <= -1 ? 'var(--green)'
+              : parseFloat(d) <= 2 ? 'var(--amber)' : 'var(--red)';
             return (
               <div key={i}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 3 }}>
@@ -592,7 +592,7 @@ function DoctorPrescriptionSection({ doctorItems, onToggleItem, onAddItem }) {
         <div style={{
           display: 'flex', alignItems: 'center', gap: 8,
           padding: '5px 14px',
-          background: 'var(--rpt-navy)',
+          background: 'var(--brand-dark)',
           borderRadius: 99,
           flexShrink: 0,
         }}>
@@ -631,9 +631,9 @@ function DoctorPrescriptionSection({ doctorItems, onToggleItem, onAddItem }) {
           onKeyDown={e => e.key === 'Enter' && handleAdd()}
           onBlur={() => setTouched(true)}
           style={{
-            flex: '1 1 240px', border: `1px solid ${isEmpty ? 'var(--rpt-bad)' : 'var(--rpt-line-strong)'}`,
+            flex: '1 1 240px', border: `1px solid ${isEmpty ? 'var(--red)' : 'var(--rpt-line-strong)'}`,
             borderRadius: 7, padding: '8px 12px', fontSize: 13,
-            fontFamily: 'var(--rpt-fs)', color: 'var(--rpt-navy)',
+            fontFamily: 'var(--rpt-fs)', color: 'var(--brand-dark)',
             background: 'var(--rpt-bg)', outline: 'none',
           }}
         />
@@ -643,7 +643,7 @@ function DoctorPrescriptionSection({ doctorItems, onToggleItem, onAddItem }) {
           style={{
             border: '1px solid var(--rpt-line-strong)', borderRadius: 7,
             padding: '8px 10px', fontSize: 12, fontFamily: 'var(--rpt-fs)',
-            color: 'var(--rpt-navy)', background: 'var(--rpt-bg)',
+            color: 'var(--brand-dark)', background: 'var(--rpt-bg)',
             cursor: 'pointer',
           }}
           aria-label="Priority"
@@ -656,8 +656,8 @@ function DoctorPrescriptionSection({ doctorItems, onToggleItem, onAddItem }) {
           onClick={handleAdd}
           disabled={adding || !newDesc.trim()}
           style={{
-            background: adding || !newDesc.trim() ? 'var(--rpt-ink-5)' : 'var(--rpt-navy)',
-            color: '#FBF7EE', border: 'none', borderRadius: 7,
+            background: adding || !newDesc.trim() ? 'var(--rpt-ink-5)' : 'var(--brand-dark)',
+            color: 'var(--text-inverse)', border: 'none', borderRadius: 7,
             padding: '8px 18px', fontSize: 13, fontWeight: 600,
             fontFamily: 'var(--rpt-fs)', cursor: adding || !newDesc.trim() ? 'not-allowed' : 'pointer',
             transition: 'background .15s',
@@ -670,7 +670,7 @@ function DoctorPrescriptionSection({ doctorItems, onToggleItem, onAddItem }) {
       <div style={{ display:'flex', justifyContent:'space-between', marginTop: 4, minHeight: 18 }}>
         {isEmpty ? (
           <span id="rx-error" role="alert" style={{
-            fontSize: 11, color: 'var(--rpt-bad)', fontFamily: 'var(--rpt-fs)',
+            fontSize: 11, color: 'var(--red)', fontFamily: 'var(--rpt-fs)',
           }}>
             Prescription item cannot be empty
           </span>
@@ -678,7 +678,7 @@ function DoctorPrescriptionSection({ doctorItems, onToggleItem, onAddItem }) {
         {isNearLimit && !isEmpty && (
           <span id="rx-counter" style={{
             fontSize: 11, fontFamily: 'var(--rpt-fs)',
-            color: charsLeft <= 10 ? 'var(--rpt-bad)' : 'var(--rpt-gold-deep, #8a6020)',
+            color: charsLeft <= 10 ? 'var(--red)' : 'var(--amber-text)',
             marginLeft: 'auto',
           }}>
             {charsLeft} character{charsLeft !== 1 ? 's' : ''} remaining
@@ -702,7 +702,7 @@ function DoctorPrescriptionSection({ doctorItems, onToggleItem, onAddItem }) {
           <div
             key={item.id}
             className="rpt-action"
-            style={{ cursor: 'pointer', borderLeft: '3px solid var(--rpt-navy)' }}
+            style={{ cursor: 'pointer', borderLeft: '3px solid var(--brand-dark)' }}
             onClick={() => onToggleItem(item.id, true)}
           >
             <div style={{
@@ -715,7 +715,7 @@ function DoctorPrescriptionSection({ doctorItems, onToggleItem, onAddItem }) {
             <div>
               <div style={{
                 fontSize: 10, fontWeight: 700, textTransform: 'uppercase',
-                letterSpacing: '.12em', color: 'var(--rpt-navy)',
+                letterSpacing: '.12em', color: 'var(--brand-dark)',
                 marginBottom: 3, fontFamily: 'var(--rpt-fs)',
                 display: 'flex', alignItems: 'center', gap: 6,
               }}>
@@ -744,7 +744,7 @@ function DoctorPrescriptionSection({ doctorItems, onToggleItem, onAddItem }) {
             listStyle: 'none', display: 'flex', alignItems: 'center', gap: 6,
           }}>
             <span style={{
-              background: 'var(--rpt-good-tint)', color: 'var(--rpt-good)',
+              background: 'var(--rpt-good-tint)', color: 'var(--green)',
               padding: '2px 8px', borderRadius: 99, fontSize: 10, fontWeight: 600,
             }}>
               ✓ {completed.length} completed
@@ -756,7 +756,7 @@ function DoctorPrescriptionSection({ doctorItems, onToggleItem, onAddItem }) {
               <div
                 key={item.id}
                 className="rpt-action"
-                style={{ cursor: 'pointer', borderLeft: '3px solid var(--rpt-good)' }}
+                style={{ cursor: 'pointer', borderLeft: '3px solid var(--green)' }}
                 onClick={() => onToggleItem(item.id, false)}
               >
                 <div style={{
@@ -766,11 +766,11 @@ function DoctorPrescriptionSection({ doctorItems, onToggleItem, onAddItem }) {
                   display: 'grid', placeItems: 'center',
                   marginTop: 2, flexShrink: 0,
                 }}>
-                  <span style={{ color: '#fff', fontSize: 12, fontWeight: 700 }}>✓</span>
+                  <span style={{ color: 'var(--text-inverse)', fontSize: 12, fontWeight: 700 }}>✓</span>
                 </div>
                 <div>
                   <div style={{ fontSize: 10, fontWeight: 700, textTransform: 'uppercase',
-                    letterSpacing: '.12em', color: 'var(--rpt-good)', marginBottom: 3,
+                    letterSpacing: '.12em', color: 'var(--green)', marginBottom: 3,
                     fontFamily: 'var(--rpt-fs)' }}>
                     👨‍⚕️ Doctor · Done
                   </div>
@@ -779,7 +779,7 @@ function DoctorPrescriptionSection({ doctorItems, onToggleItem, onAddItem }) {
                   </div>
                 </div>
                 <div className="rpt-awin">
-                  <strong style={{ fontStyle: 'normal', fontSize: 11, color: 'var(--rpt-good)' }}>
+                  <strong style={{ fontStyle: 'normal', fontSize: 11, color: 'var(--green)' }}>
                     ✓ Done
                   </strong>
                 </div>
@@ -834,7 +834,7 @@ function DoctorNotesTab({ notes, onAdd }) {
           style={{
             width: '100%', border: '1px solid var(--rpt-line-strong)',
             borderRadius: 7, padding: '10px 12px', fontSize: 13,
-            fontFamily: 'var(--rpt-fs)', color: 'var(--rpt-navy)',
+            fontFamily: 'var(--rpt-fs)', color: 'var(--brand-dark)',
             background: 'var(--rpt-bg)', resize: 'vertical', outline: 'none',
             lineHeight: 1.6,
           }}
@@ -845,8 +845,8 @@ function DoctorNotesTab({ notes, onAdd }) {
             onClick={handleSave}
             disabled={saving || !text.trim()}
             style={{
-              background: saving || !text.trim() ? 'var(--rpt-ink-5)' : 'var(--rpt-navy)',
-              color: '#FBF7EE', border: 'none', borderRadius: 7,
+              background: saving || !text.trim() ? 'var(--rpt-ink-5)' : 'var(--brand-dark)',
+              color: 'var(--text-inverse)', border: 'none', borderRadius: 7,
               padding: '8px 20px', fontSize: 13, fontWeight: 600,
               fontFamily: 'var(--rpt-fs)', cursor: saving || !text.trim() ? 'not-allowed' : 'pointer',
             }}
@@ -870,7 +870,7 @@ function DoctorNotesTab({ notes, onAdd }) {
           <div key={note.id} style={{
             background: 'var(--rpt-surface)',
             border: '1px solid var(--rpt-line)',
-            borderLeft: '3px solid var(--rpt-navy)',
+            borderLeft: '3px solid var(--brand-dark)',
             borderRadius: 11, padding: '14px 16px', marginBottom: 10,
           }}>
             <div style={{
@@ -879,7 +879,7 @@ function DoctorNotesTab({ notes, onAdd }) {
             }}>
               <div style={{
                 fontSize: 10, fontWeight: 700, textTransform: 'uppercase',
-                letterSpacing: '.12em', color: 'var(--rpt-navy)',
+                letterSpacing: '.12em', color: 'var(--brand-dark)',
                 fontFamily: 'var(--rpt-fs)', display: 'flex', alignItems: 'center', gap: 6,
               }}>
                 <span>👨‍⚕️</span>

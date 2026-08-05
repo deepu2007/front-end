@@ -12,7 +12,8 @@
   },
   "scripts": {
     "start": "react-scripts start",
-    "build": "react-scripts build"
+    "build": "react-scripts build",
+    "check:design": "node scripts/check-design-system.js"
   },
   "browserslist": {
     "production": [

@@ -8,7 +8,6 @@ import { useSearchParams, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { AppShell } from '../components/Layout';
 import { triageReportAPI, doctorPatientAPI } from '../services/doctorApi';
-import './DoctorPortal.css';
 
 const API_BASE = process.env.REACT_APP_API_URL
   || 'https://previuagenticplatform-production.up.railway.app/api';
@@ -36,32 +35,32 @@ function PreviuAgeSummary({ patientId }) {
   const chronAge  = data.chronologicalAgeYears;
   const direction = data.yoyDeltaDirection;
 
-  const dColor = delta == null ? 'var(--dp-muted)'
-    : parseFloat(delta) <= -2 ? 'var(--dp-green)'
-    : parseFloat(delta) <= 1  ? 'var(--dp-amber)'
-    : 'var(--dp-red)';
+  const dColor = delta == null ? 'var(--text-muted)'
+    : parseFloat(delta) <= -2 ? 'var(--green)'
+    : parseFloat(delta) <= 1  ? 'var(--amber-text)'
+    : 'var(--red)';
 
   const yoyIcon = direction === 'IMPROVING' ? '↓' : direction === 'DETERIORATING' ? '↑' : '→';
 
   return (
     <div style={{
-      background: 'var(--dp-surface)', border: '1px solid var(--dp-border)',
-      borderRadius: 'var(--dp-r-lg)', padding: '16px 20px', marginBottom: 20,
+      background: 'var(--bg-surface)', border: '1px solid var(--border)',
+      borderRadius: 'var(--radius-lg)', padding: '16px 20px', marginBottom: 20,
       display: 'flex', alignItems: 'center', gap: 32, flexWrap: 'wrap',
     }}>
       <div>
         <div style={{ fontSize: 10, fontWeight: 700, textTransform: 'uppercase',
-          letterSpacing: '.08em', color: 'var(--dp-muted)', marginBottom: 2 }}>
+          letterSpacing: '.08em', color: 'var(--text-muted)', marginBottom: 2 }}>
           Previu Age
         </div>
         <div style={{ display: 'flex', alignItems: 'baseline', gap: 6 }}>
-          <span style={{ fontSize: 32, fontWeight: 500, color: 'var(--dp-navy)', lineHeight: 1 }}>
+          <span style={{ fontSize: 32, fontWeight: 500, color: 'var(--text-primary)', lineHeight: 1 }}>
             {previuAge ?? '—'}
           </span>
-          <span style={{ fontSize: 13, color: 'var(--dp-muted)' }}>yrs biological</span>
+          <span style={{ fontSize: 13, color: 'var(--text-muted)' }}>yrs biological</span>
         </div>
         {chronAge != null && (
-          <div style={{ fontSize: 11, color: 'var(--dp-muted)', marginTop: 2 }}>
+          <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 2 }}>
             Calendar age: {chronAge} yrs
           </div>
         )}
@@ -69,7 +68,7 @@ function PreviuAgeSummary({ patientId }) {
       {delta != null && (
         <div>
           <div style={{ fontSize: 10, fontWeight: 700, textTransform: 'uppercase',
-            letterSpacing: '.08em', color: 'var(--dp-muted)', marginBottom: 2 }}>
+            letterSpacing: '.08em', color: 'var(--text-muted)', marginBottom: 2 }}>
             Delta
           </div>
           <div style={{ fontSize: 22, fontWeight: 500, color: dColor, lineHeight: 1 }}>
@@ -84,17 +83,17 @@ function PreviuAgeSummary({ patientId }) {
       {direction && (
         <div>
           <div style={{ fontSize: 10, fontWeight: 700, textTransform: 'uppercase',
-            letterSpacing: '.08em', color: 'var(--dp-muted)', marginBottom: 2 }}>
+            letterSpacing: '.08em', color: 'var(--text-muted)', marginBottom: 2 }}>
             Year-on-year
           </div>
           <div style={{ fontSize: 16, fontWeight: 500,
-            color: direction === 'IMPROVING' ? 'var(--dp-green)'
-              : direction === 'DETERIORATING' ? 'var(--dp-red)' : 'var(--dp-muted)' }}>
+            color: direction === 'IMPROVING' ? 'var(--green)'
+              : direction === 'DETERIORATING' ? 'var(--red)' : 'var(--text-muted)' }}>
             {yoyIcon} {direction.charAt(0) + direction.slice(1).toLowerCase()}
           </div>
         </div>
       )}
-      <div style={{ fontSize: 11, color: 'var(--dp-muted)', marginLeft: 'auto',
+      <div style={{ fontSize: 11, color: 'var(--text-muted)', marginLeft: 'auto',
         fontStyle: 'italic', alignSelf: 'flex-end' }}>
         Based on {data.drawsUsed} draw{data.drawsUsed !== 1 ? 's' : ''} · Ref: Constitution §VI
       </div>
@@ -103,10 +102,10 @@ function PreviuAgeSummary({ patientId }) {
 }
 
 const RISK_BADGE = {
-  HIGH:     'badge-red',
-  MODERATE: 'badge-amber',
-  LOW:      'badge-green',
-  UNKNOWN:  'badge-blue',
+  HIGH:     'badge-critical',
+  MODERATE: 'badge-moderate',
+  LOW:      'badge-low',
+  UNKNOWN:  'badge-confirmed',
 };
 
 const RISK_LABEL = {
@@ -128,12 +127,12 @@ function fmtDateTime(iso) {
   });
 }
 
-// Skeleton loader — matches dp-skeleton-row style from DoctorPortal.css
+// Skeleton loader — shared .skeleton classes from index.css
 function SkeletonList() {
   return (
-    <div className="dp-skeleton-list">
+    <div className="skeleton-list">
       {[1, 2, 3].map(i => (
-        <div key={i} className="dp-skeleton-row" style={{ height: 88 }} />
+        <div key={i} className="skeleton skeleton--row" style={{ height: 88 }} />
       ))}
     </div>
   );
@@ -142,32 +141,32 @@ function SkeletonList() {
 // Single triage report card — expandable
 function TriageReportCard({ report, onViewDetail, patientId }) {
   const [expanded, setExpanded] = useState(false);
-  const riskBadge = RISK_BADGE[report.consensusRiskLevel] || 'badge-blue';
+  const riskBadge = RISK_BADGE[report.consensusRiskLevel] || 'badge-confirmed';
   const riskLabel = RISK_LABEL[report.consensusRiskLevel] || report.consensusRiskLevel;
 
   return (
-    <div className="dp-triage-hist-item" style={{ marginBottom: 8 }}>
+    <div className="card" style={{ padding: 0, overflow: 'hidden', marginBottom: 8 }}>
       {/* Header row — always visible */}
       <button
-        className="dp-triage-hist-toggle"
+        className="card-row" style={{ border: 'none', borderRadius: 0 }}
         onClick={() => setExpanded(e => !e)}
         aria-expanded={expanded}
       >
         <div style={{ display: 'flex', flexDirection: 'column', gap: 3, flex: 1, textAlign: 'left' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-            <span style={{ fontWeight: 500, fontSize: 13, color: 'var(--dp-navy)' }}>
+            <span style={{ fontWeight: 500, fontSize: 13, color: 'var(--text-primary)' }}>
               {report.triageType === 'BLOOD_TEST' ? 'Blood Test Triage'
                 : report.triageType === 'RADIOLOGY' ? 'Radiology'
                 : report.triageType || 'Triage'}
             </span>
-            <span className={`dp-badge ${riskBadge}`}>{riskLabel}</span>
+            <span className={`badge ${riskBadge}`}>{riskLabel}</span>
             {report.hasAcuteAlert && (
-              <span className="dp-badge badge-red" style={{ gap: 4 }}>
+              <span className="badge badge-critical" style={{ gap: 4 }}>
                 ⚠ Acute alert
               </span>
             )}
           </div>
-          <span style={{ fontSize: 11, color: 'var(--dp-text-lt)' }}>
+          <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>
             {fmtDateTime(report.createdAt)}
           </span>
         </div>
@@ -176,13 +175,13 @@ function TriageReportCard({ report, onViewDetail, patientId }) {
         <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexShrink: 0 }}>
           {report.consensusRiskScore != null && (
             <span style={{
-              fontSize: 18, fontWeight: 700, color: 'var(--dp-navy)',
-              fontFamily: "'Playfair Display', serif",
+              fontSize: 18, fontWeight: 700, color: 'var(--text-primary)',
+              fontFamily: 'var(--font-display)',
             }}>
               {report.consensusRiskScore}
             </span>
           )}
-          <span style={{ fontSize: 11, color: 'var(--dp-text-lt)' }}>
+          <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>
             {expanded ? '▲' : '▼'}
           </span>
         </div>
@@ -190,33 +189,38 @@ function TriageReportCard({ report, onViewDetail, patientId }) {
 
       {/* Expanded body */}
       {expanded && (
-        <div className="dp-triage-hist-body">
+        <div style={{ padding: '12px 16px', borderTop: '1px solid var(--border)', background: 'var(--bg-subtle)', display: 'flex', flexDirection: 'column', gap: 10 }}>
           {/* Score strip */}
-          <div className="dp-triage-scores-row">
-            <div className="dp-triage-score-card">
-              <div className="dp-triage-score-card-val"
-                style={{ color: { HIGH: '#9b2c2c', MODERATE: '#92600a', LOW: '#1a7a4a', UNKNOWN: '#6b7280' }[report.consensusRiskLevel] || '#6b7280' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0,1fr))', gap: 10 }}>
+            <div className="stat-card" style={{ textAlign: 'center', padding: '12px' }}>
+              <div className="stat-value" style={{
+                fontSize: 26,
+                color: {
+                  HIGH: 'var(--red)', MODERATE: 'var(--amber-text)',
+                  LOW: 'var(--green)', UNKNOWN: 'var(--text-muted)',
+                }[report.consensusRiskLevel] || 'var(--text-muted)',
+              }}>
                 {report.consensusRiskScore ?? '—'}
               </div>
-              <div className="dp-triage-score-card-lbl">Consensus</div>
+              <div className="stat-label" style={{ marginTop: 4, marginBottom: 0 }}>Consensus</div>
             </div>
             {report.claudeRiskScore != null && (
-              <div className="dp-triage-score-card">
-                <div className="dp-triage-score-card-val">{report.claudeRiskScore}</div>
-                <div className="dp-triage-score-card-lbl">Claude AI</div>
+              <div className="stat-card" style={{ textAlign: 'center', padding: '12px' }}>
+                <div className="stat-value" style={{ fontSize: 26 }}>{report.claudeRiskScore}</div>
+                <div className="stat-label" style={{ marginTop: 4, marginBottom: 0 }}>Claude AI</div>
               </div>
             )}
             {report.rfRiskScore != null && (
-              <div className="dp-triage-score-card">
-                <div className="dp-triage-score-card-val">{report.rfRiskScore}</div>
-                <div className="dp-triage-score-card-lbl">Random Forest</div>
+              <div className="stat-card" style={{ textAlign: 'center', padding: '12px' }}>
+                <div className="stat-value" style={{ fontSize: 26 }}>{report.rfRiskScore}</div>
+                <div className="stat-label" style={{ marginTop: 4, marginBottom: 0 }}>Random Forest</div>
               </div>
             )}
           </div>
 
           {/* Acute alert */}
           {report.hasAcuteAlert && report.acuteAlertDetail && (
-            <div className="dp-acute-alert dp-acute-alert--banner">
+            <div className="alert alert-error">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none"
                 stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                 <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/>
@@ -229,9 +233,9 @@ function TriageReportCard({ report, onViewDetail, patientId }) {
 
           {/* Key findings preview */}
           {report.claudeKeyFindings && (
-            <div className="dp-triage-section">
-              <div className="dp-triage-section-lbl">Key findings</div>
-              <p className="dp-triage-body">
+            <div className="field-group">
+              <div className="field-label">Key findings</div>
+              <p className="field-text">
                 {report.claudeKeyFindings.slice(0, 300)}
                 {report.claudeKeyFindings.length > 300 ? '…' : ''}
               </p>
@@ -240,18 +244,18 @@ function TriageReportCard({ report, onViewDetail, patientId }) {
 
           {/* Action plan summary */}
           {report.actionPlan?.length > 0 && (
-            <div className="dp-triage-section">
-              <div className="dp-triage-section-lbl">
+            <div className="field-group">
+              <div className="field-label">
                 Action plan · {report.actionPlan.length} item{report.actionPlan.length !== 1 ? 's' : ''}
               </div>
               {report.actionPlan.slice(0, 3).map((item, i) => (
                 <div key={i} style={{
                   display: 'flex', gap: 8, alignItems: 'flex-start',
-                  fontSize: 12, color: 'var(--dp-muted)', marginBottom: 4,
+                  fontSize: 12, color: 'var(--text-muted)', marginBottom: 4,
                 }}>
-                  <span className={`dp-badge ${
-                    item.priority === 'P1' ? 'badge-red' :
-                    item.priority === 'P2' ? 'badge-amber' : 'badge-blue'
+                  <span className={`badge ${
+                    item.priority === 'P1' ? 'badge-critical' :
+                    item.priority === 'P2' ? 'badge-moderate' : 'badge-confirmed'
                   }`} style={{ flexShrink: 0, marginTop: 1 }}>
                     {item.priority}
                   </span>
@@ -259,7 +263,7 @@ function TriageReportCard({ report, onViewDetail, patientId }) {
                 </div>
               ))}
               {report.actionPlan.length > 3 && (
-                <p style={{ fontSize: 11, color: 'var(--dp-text-lt)', margin: 0 }}>
+                <p style={{ fontSize: 11, color: 'var(--text-muted)', margin: 0 }}>
                   +{report.actionPlan.length - 3} more items
                 </p>
               )}
@@ -269,7 +273,7 @@ function TriageReportCard({ report, onViewDetail, patientId }) {
           {/* CTA — view full detail */}
           <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 4 }}>
             <button
-              className="dp-btn dp-btn-primary dp-btn-sm"
+              className="btn btn-primary btn-sm"
               onClick={() => onViewDetail(patientId)}
             >
               View full report →
@@ -290,14 +294,14 @@ function EmptyState() {
       gap: 12, padding: '60px 16px', textAlign: 'center',
     }}>
       <div style={{ fontSize: 40 }}>🧬</div>
-      <div style={{ fontSize: 16, fontWeight: 500, color: 'var(--dp-navy)' }}>
+      <div style={{ fontSize: 16, fontWeight: 500, color: 'var(--text-primary)' }}>
         No patient selected
       </div>
-      <p style={{ fontSize: 13, color: 'var(--dp-muted)', maxWidth: 280, margin: 0, lineHeight: 1.5 }}>
+      <p style={{ fontSize: 13, color: 'var(--text-muted)', maxWidth: 280, margin: 0, lineHeight: 1.5 }}>
         Open a patient's detail page and their triage reports will appear here.
       </p>
       <button
-        className="dp-btn dp-btn-primary dp-btn-sm"
+        className="btn btn-primary btn-sm"
         onClick={() => navigate('/doctor/patients')}
       >
         Go to My Patients
@@ -366,19 +370,19 @@ export default function DoctorTriageReportsPage() {
 
   return (
     <AppShell breadcrumbs={breadcrumbs}>
-      <div className="dp-page">
+      <>
 
         {/* Page header */}
-        <div className="dp-page-header">
+        <div className="page-header fade-in-up">
           <div>
-            <h1 className="dp-page-title">Triage Reports</h1>
+            <div className="page-title">Triage Reports</div>
             {patientName && (
-              <p className="dp-page-sub">{patientName}</p>
+              <div className="page-subtitle">{patientName}</div>
             )}
           </div>
           {patientId && (
             <button
-              className="dp-btn dp-btn-primary dp-btn-sm"
+              className="btn btn-primary btn-sm"
               onClick={() => navigate(`/doctor/patients/${patientId}`)}
             >
               ← Patient detail
@@ -392,11 +396,11 @@ export default function DoctorTriageReportsPage() {
         {patientId && loading && <SkeletonList />}
 
         {patientId && !loading && error && (
-          <div className="dp-error">{error}</div>
+          <div className="alert alert-error">{error}</div>
         )}
 
         {patientId && !loading && !error && reports.length === 0 && (
-          <div className="dp-empty">
+          <div className="empty-state">
             <div style={{ fontSize: 32, marginBottom: 8 }}>🧬</div>
             <div>No triage reports found for this patient.</div>
             <p style={{ fontSize: 12, marginTop: 6 }}>
@@ -411,7 +415,7 @@ export default function DoctorTriageReportsPage() {
         {/* Report list */}
         {!loading && reports.length > 0 && (
           <>
-            <div style={{ fontSize: 12, color: 'var(--dp-muted)' }}>
+            <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
               {reports.length} report{reports.length !== 1 ? 's' : ''} · most recent first
             </div>
             <div>
@@ -426,8 +430,7 @@ export default function DoctorTriageReportsPage() {
             </div>
           </>
         )}
-
-      </div>
+      </>
     </AppShell>
   );
 }

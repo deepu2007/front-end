@@ -24,7 +24,7 @@
 //     HealthRecordsTab.js already use.
 //
 // Styled to match this file's siblings in the doctor portal (inline hex +
-// dp-btn classes, per DoctorPatientDetailPage.jsx/DoctorTriageView.jsx's
+// shared .btn classes from index.css, per DoctorPatientDetailPage.jsx's
 // own established local convention) rather than the patient portal's
 // CSS-variable-only rule, since this component only ever renders inside
 // the doctor portal.
@@ -48,9 +48,9 @@ function formatSize(bytes) {
 function chipStyle(active) {
   return {
     padding: '5px 12px', borderRadius: 20,
-    border: `1px solid ${active ? '#0d1e35' : '#ddd5c8'}`,
-    background: active ? '#0d1e35' : '#fff',
-    color: active ? '#fff' : '#5a5248',
+    border: `1px solid ${active ? 'var(--brand-dark)' : 'var(--border)'}`,
+    background: active ? 'var(--brand-dark)' : 'var(--bg-surface)',
+    color: active ? 'var(--bg-surface)' : 'var(--text-secondary)',
     fontSize: 11.5, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit',
   };
 }
@@ -135,15 +135,15 @@ export default function DoctorDocumentsSection({ patientId }) {
   }, [patientId, toast]);
 
   if (loading) {
-    return <p className="dp-empty-sec">Loading documents…</p>;
+    return <p className="field-text">Loading documents…</p>;
   }
 
   if (error) {
-    return <p className="dp-empty-sec" style={{ color: '#b22020' }}>{error}</p>;
+    return <p className="field-text" style={{ color: 'var(--red)' }}>{error}</p>;
   }
 
   if (records.length === 0) {
-    return <p className="dp-empty-sec">No documents uploaded yet.</p>;
+    return <p className="field-text">No documents uploaded yet.</p>;
   }
 
   const filtered = filterType === 'ALL'
@@ -183,7 +183,7 @@ export default function DoctorDocumentsSection({ patientId }) {
               style={{
                 display: 'flex', alignItems: 'center', gap: 12,
                 padding: '10px 14px', borderRadius: 10,
-                border: '1px solid #ddd5c8', background: '#fff', flexWrap: 'wrap',
+                border: '1px solid var(--border)', background: 'var(--bg-surface)', flexWrap: 'wrap',
               }}
             >
               <div style={{ fontSize: 20, flexShrink: 0 }} aria-hidden="true">
@@ -191,12 +191,12 @@ export default function DoctorDocumentsSection({ patientId }) {
               </div>
               <div style={{ flex: 1, minWidth: 160 }}>
                 <div style={{
-                  fontSize: 13, fontWeight: 600, color: '#0d1e35',
+                  fontSize: 13, fontWeight: 600, color: 'var(--brand-dark)',
                   overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
                 }}>
                   {record.fileName}
                 </div>
-                <div style={{ fontSize: 11.5, color: '#7a6e62' }}>
+                <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>
                   {typeConfig.label}
                   {/* DEF-026: "All 10 documents show Blood Test type only."
                       Every upload path was sending a hardcoded BLOOD_TEST, so the
@@ -223,7 +223,7 @@ export default function DoctorDocumentsSection({ patientId }) {
                     mimeType was never captured. */}
                 <button
                   type="button"
-                  className="dp-btn dp-btn-ghost"
+                  className="btn btn-ghost"
                   onClick={() => openRecord(record, 'view')}
                   disabled={busyId === `${record.id}:view`}
                   style={{ fontSize: 12, padding: '6px 12px' }}
@@ -232,7 +232,7 @@ export default function DoctorDocumentsSection({ patientId }) {
                 </button>
                 <button
                   type="button"
-                  className="dp-btn dp-btn-ghost"
+                  className="btn btn-ghost"
                   onClick={() => openRecord(record, 'download')}
                   disabled={busyId === `${record.id}:download`}
                   style={{ fontSize: 12, padding: '6px 12px' }}
