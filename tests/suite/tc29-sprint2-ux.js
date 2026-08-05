@@ -13,7 +13,7 @@ export async function run() {
       null, state.jwt
     );
     assert(status === 200, `HTTP ${status}`);
-    const patients = data?.content ?? data ?? [];
+    const patients = data?.patients ?? data?.content ?? [];
     assert(Array.isArray(patients), 'Response is not an array');
     assert(patients.length === 0,
       `Expected 0 results for nonsense search, got ${patients.length}`);
@@ -110,7 +110,7 @@ export async function run() {
       `/doctor/patients?doctorEmail=${encodeURIComponent(state.doctorEmail)}&page=0&size=10`,
       null, state.jwt
     );
-    const patients = data?.content ?? [];
+    const patients = data?.patients ?? data?.content ?? [];
     assert(patients.length > 0, 'No patients to check');
 
     for (const p of patients.slice(0, 3)) {

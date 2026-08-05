@@ -126,7 +126,12 @@ export async function run() {
     assert(data.oncologyHoldCount === 1, `oncologyHoldCount should be 1. Got: ${data.oncologyHoldCount}`);
   });
 
-  await test('TC-46', 'Conditional rule — insulin 10 returns CONDITIONAL_PENDING', async () => {
+  await test('TC-46', 'Insulin 10 classifies as AMBER (unconditional, per Clinical Architecture v5.7 A4)', async () => {
+    // V48__clinical_architecture_precedence.sql deliberately retired the
+    // conditional MET.INS.AMB.COND rule (which gated on BMI/TG-HDL/HbA1c/
+    // family-history context) and replaced it with unconditional AMBER/RED
+    // bands. This test originally asserted the pre-V48 CONDITIONAL_PENDING
+    // behavior; updated to match the current, sign-off-governed rule set.
     const p = state.patientWithTriages ?? state.allPatients[0];
     assert(p, 'No patients available');
 
@@ -138,11 +143,11 @@ export async function run() {
     assert(status === 200, `HTTP ${status}`);
     const result = data.results.find(r => r.biomarkerCode === 'MET.INS');
     assert(result, 'MET.INS not in results');
-    assert(result.severityLevel === 'CONDITIONAL_PENDING',
-      `Insulin 10 should be CONDITIONAL_PENDING. Got: ${result.severityLevel}`);
-    assert(result.conditionalPending === true, `conditionalPending flag should be true`);
-    assert(data.conditionalPendingCount === 1,
-      `conditionalPendingCount should be 1. Got: ${data.conditionalPendingCount}`);
+    assert(result.severityLevel === 'AMBER',
+      `Insulin 10 should be AMBER. Got: ${result.severityLevel}`);
+    assert(!result.conditionalPending, `conditionalPending flag should be false`);
+    assert(data.conditionalPendingCount === 0,
+      `conditionalPendingCount should be 0. Got: ${data.conditionalPendingCount}`);
   });
 
   await test('TC-47', 'Classify endpoint — 401 without JWT', async () => {
