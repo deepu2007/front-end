@@ -13,7 +13,7 @@ export async function run() {
       `/doctor/patients?doctorEmail=${encodeURIComponent(state.doctorEmail)}&page=0&size=10`,
       null, state.jwt
     );
-    const patients = data?.content ?? [];
+    const patients = data?.patients ?? data?.content ?? [];
     assert(patients.length > 0, 'No patients returned');
     assert('primaryCondition' in patients[0],
       'primaryCondition missing from PatientSummaryDto — DoctorDtos.java not deployed');
@@ -28,7 +28,7 @@ export async function run() {
       `/doctor/patients?doctorEmail=${encodeURIComponent(state.doctorEmail)}&page=0&size=20`,
       null, state.jwt
     );
-    const summary = (data?.content ?? []).find(x => x.id === p.id);
+    const summary = (data?.patients ?? data?.content ?? []).find(x => x.id === p.id);
 
     if (!summary) {
       const { data: detail } = await api(
