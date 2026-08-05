@@ -6,6 +6,7 @@
 import React, { useState, useCallback } from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
 import { usePatient } from '../context/PatientContext';
+import NotificationBell from './NotificationBell';
 
 const PATIENT_NAV = [
   { to: '/patient/chat',              icon: '💬', label: 'Chat Assistant',   section: null     },
@@ -88,6 +89,11 @@ export function PatientTopbar({ breadcrumbs = [], onMenuToggle }) {
       </nav>
 
       <div className="topbar-actions">
+        {/* DEF-027: the patient topbar had NO bell at all — the navigator and
+            doctor topbars had a non-functional one. Same component for all
+            three; role='PATIENT' polls unread messages plus open urgent care
+            plan actions. */}
+        <NotificationBell role="PATIENT" patientId={patient?.id} />
         <div
           className="topbar-avatar"
           title={`${patient?.firstName} ${patient?.lastName} · Patient`}

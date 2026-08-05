@@ -113,7 +113,9 @@ export default function LabTestOrderDetailPage() {
         amount: rupees,
         currency: 'INR',
         planId: planItem?.id,
-        planName: planItem?.name,
+        // DEF-005: prefer the server-resolved Previu branded name over the
+        // partner's own product name. See LabTestOrderDTO.planDisplayName.
+        planName: d.planDisplayName || planItem?.name,
         noOfTests: tests.length || undefined,
         patientName: patient?.name,
         patientPhone: patient?.contactNumber || order?.contactNumber,

@@ -1,0 +1,250 @@
+// src/hooks/useNotifications.js
+//
+// Aggregates the notification bell's contents from the signals the platform
+// already produces.
+//
+// DEF-027 — "Notification bell non-functional across Patient, Navigator,
+// Doctor." The bell was literally this, in Layout.js:
+//
+//     <button className="topbar-icon-btn" title="Notifications">🔔</button>
+//
+// No handler, no data, no panel. It rendered in all three portals and did
+// nothing in any of them. TC-N002 was blocked by the same gap from the other
+// side: the navigator's 2-hour escalation SLA badge had no surface to appear on,
+// because "the escalation surface does not exist in the UI".
+//
+// WHY AGGREGATE RATHER THAN ADD A NOTIFICATIONS TABLE
+// ---------------------------------------------------
+// Every signal a user would want in a bell is already an endpoint:
+//
+//   unread messages   → GET /conversations       (unreadCount per thread)
+//   open care actions → GET /patients/{id}/care-plan
+//   escalations       → GET /doctor/critical-escalations
+//
+// A notifications table would be a second copy of that state, needing a writer
+// on every path that can raise one and a reconciliation story when the two
+// disagree. Deriving the list at read time cannot drift from the thing it
+// describes. If notifications later need to be individually dismissible or to
+// outlive their source, that is the point to introduce storage — noting it here
+// so the trade-off is a decision rather than an omission.
+//
+// The cost is one fan-out per poll. Promise.allSettled means a single failing
+// endpoint degrades that section only, rather than emptying the bell.
+
+import { useState, useEffect, useCallback, useRef } from 'react';
+
+const API_BASE = process.env.REACT_APP_API_URL
+  || 'https://previuagenticplatform-production.up.railway.app/api';
+
+// Polling interval. Deliberately slow: the bell is an ambient indicator, not a
+// live feed — the chat surfaces have their own SSE stream for anything that
+// needs to arrive immediately (see useHumanChat). A 60s bell costs three
+// requests a minute per open tab and nothing in perceived latency, because the
+// user is not watching it.
+const POLL_INTERVAL_MS = 60_000;
+
+/** Sort order — most urgent first, then newest. */
+const SEVERITY_RANK = { CRITICAL: 0, URGENT: 0, HIGH: 1, INFO: 2 };
+
+function authHeaders() {
+  const jwt = localStorage.getItem('previu_token');
+  return {
+    'Content-Type': 'application/json',
+    ...(jwt ? { Authorization: `Bearer ${jwt}` } : {}),
+  };
+}
+
+async function getJson(path) {
+  const res = await fetch(`${API_BASE}${path}`, { headers: authHeaders() });
+  if (!res.ok) throw new Error(`${path} → ${res.status}`);
+  if (res.status === 204) return null;
+  return res.json();
+}
+
+/**
+ * @param {object}  options
+ * @param {'PATIENT'|'NAVIGATOR'|'DOCTOR'} options.role  which portal is asking —
+ *        decides which sources are polled and where each item links to
+ * @param {string}  options.patientId  required for role PATIENT (care plan)
+ * @param {boolean} options.enabled    false while the session is still loading
+ */
+export function useNotifications({ role, patientId, enabled = true }) {
+  const [items, setItems]     = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError]     = useState(null);
+
+  // Survives re-renders so an in-flight poll that resolves after unmount (or
+  // after the role changes) cannot write into stale state.
+  const generationRef = useRef(0);
+
+  const load = useCallback(async () => {
+    if (!enabled) return;
+    const generation = ++generationRef.current;
+
+    const sources = [getJson('/conversations')];
+
+    // Care plan is patient-scoped. A navigator's or doctor's queue is
+    // per-patient too and would need a patient in view, so their equivalent is
+    // the escalation list below rather than a care plan.
+    sources.push(role === 'PATIENT' && patientId
+      ? getJson(`/patients/${patientId}/care-plan`)
+      : Promise.resolve(null));
+
+    // Escalations are staff-only. Requesting them as a patient would 403 —
+    // handled by allSettled, but not asking is clearer than swallowing a
+    // predictable rejection.
+    //
+    // No patientId: the endpoint returns the OPEN queue across all patients.
+    // It used to 400 without one, which is why there was no escalation surface
+    // at all (TC-N002) — see DoctorPortalController.getCriticalEscalations.
+    sources.push(role === 'PATIENT'
+      ? Promise.resolve(null)
+      : getJson('/doctor/critical-escalations'));
+
+    const [conversationsRes, carePlanRes, escalationsRes] =
+      await Promise.allSettled(sources);
+
+    if (generation !== generationRef.current) return;
+
+    const next = [];
+    let anySourceFailed = false;
+
+    // ── Unread messages ───────────────────────────────────────────────────
+    if (conversationsRes.status === 'fulfilled' && Array.isArray(conversationsRes.value)) {
+      conversationsRes.value
+        .filter(c => (c.unreadCount || 0) > 0)
+        .forEach(c => next.push({
+          id: `msg-${c.id}`,
+          severity: 'INFO',
+          icon: '💬',
+          title: `${c.unreadCount} new message${c.unreadCount === 1 ? '' : 's'}`,
+          body: c.counterpartName
+            ? `From ${c.counterpartName}`
+            : 'In one of your conversations',
+          at: c.lastMessageAt || c.createdAt,
+          to: messagesRouteFor(role),
+        }));
+    } else if (conversationsRes.status === 'rejected') {
+      anySourceFailed = true;
+    }
+
+    // ── Open urgent care plan items ───────────────────────────────────────
+    // Only URGENT/HIGH reach the bell. The care plan page is the place to read
+    // the whole plan; a bell that lists every routine monitoring item is the
+    // alert fatigue the Constitution names as a patient harm (§I.1 Principle 05).
+    if (carePlanRes.status === 'fulfilled' && Array.isArray(carePlanRes.value)) {
+      carePlanRes.value
+        .filter(i => !i.completed && (i.priority === 'URGENT' || i.priority === 'HIGH'))
+        .forEach(i => next.push({
+          id: `care-${i.id}`,
+          severity: i.priority,
+          icon: i.priority === 'URGENT' ? '🚨' : '⚠️',
+          title: i.priority === 'URGENT' ? 'Urgent care plan action' : 'Care plan action',
+          // description already arrives as clean clinical text — the server
+          // strips its own [AUTO] metadata now (see ActionItemDescription).
+          body: i.description,
+          at: i.createdAt,
+          to: '/patient/care-plan',
+        }));
+    } else if (carePlanRes.status === 'rejected') {
+      anySourceFailed = true;
+    }
+
+    // ── Critical escalations (staff) ──────────────────────────────────────
+    // TC-N002: this is the surface the 2-hour SLA badge was missing. slaOverdue
+    // is computed here from notifiedAt rather than trusting a server field that
+    // may not exist yet, so the badge is correct even before the API grows one.
+    if (escalationsRes.status === 'fulfilled' && Array.isArray(escalationsRes.value)) {
+      escalationsRes.value.forEach(e => {
+        const overdue = isSlaBreached(e);
+        next.push({
+          id: `esc-${e.id}`,
+          severity: 'CRITICAL',
+          icon: '🚨',
+          title: overdue
+            ? 'Escalation OVERDUE — 2h SLA breached'
+            : 'Critical escalation awaiting acknowledgement',
+          body: e.acuteAlertDetail || `Risk level ${e.riskLevel || 'HIGH'}`,
+          at: e.notifiedAt || e.createdAt,
+          to: role === 'DOCTOR' ? '/doctor/patients' : '/dashboard',
+        });
+      });
+    } else if (escalationsRes.status === 'rejected') {
+      anySourceFailed = true;
+    }
+
+    next.sort((a, b) => {
+      const bySeverity = (SEVERITY_RANK[a.severity] ?? 9) - (SEVERITY_RANK[b.severity] ?? 9);
+      if (bySeverity !== 0) return bySeverity;
+      return new Date(b.at || 0) - new Date(a.at || 0);
+    });
+
+    setItems(next);
+    // Only surface an error when EVERY source failed — one endpoint being down
+    // shouldn't make the bell claim it is broken while still holding real items.
+    setError(anySourceFailed && next.length === 0
+      ? 'Could not load notifications.'
+      : null);
+    setLoading(false);
+  }, [role, patientId, enabled]);
+
+  useEffect(() => {
+    if (!enabled) return undefined;
+    load();
+    const timer = setInterval(load, POLL_INTERVAL_MS);
+
+    // Refresh on tab focus as well as on the timer: coming back to a tab that
+    // has been open for an hour should not show an hour-old bell for up to a
+    // minute. Same reasoning as the visibility handling in useHumanChat.
+    const onVisible = () => { if (document.visibilityState === 'visible') load(); };
+    document.addEventListener('visibilitychange', onVisible);
+
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', onVisible);
+      // Invalidate any in-flight poll so it cannot setState after unmount.
+      generationRef.current++;
+    };
+  }, [load, enabled]);
+
+  return {
+    items,
+    loading,
+    error,
+    unreadCount: items.length,
+    hasCritical: items.some(i => i.severity === 'CRITICAL' || i.severity === 'URGENT'),
+    refresh: load,
+  };
+}
+
+// ── Helpers ─────────────────────────────────────────────────────────────────
+
+function messagesRouteFor(role) {
+  switch (role) {
+    case 'PATIENT':   return '/patient/care-team';
+    case 'DOCTOR':    return '/doctor/patient-messages';
+    default:          return '/patient-messages';
+  }
+}
+
+/**
+ * The Constitution §III requires a CRITICAL escalation to be acknowledged within
+ * 2 hours. An escalation notified longer ago than that and still unacknowledged
+ * is in breach.
+ *
+ * Mirrors CriticalEscalationService.SLA_HOURS on the server. Duplicated
+ * deliberately: this is a display decision about a value the API already
+ * returns, and the alternative is showing nothing until the API grows an
+ * `slaOverdue` field. If the SLA changes, both need updating — flagged so that
+ * is a known cost rather than a surprise.
+ */
+const SLA_HOURS = 2;
+
+function isSlaBreached(escalation) {
+  if (escalation.status === 'ACKNOWLEDGED') return false;
+  if (escalation.status === 'ESCALATED') return true;
+  const notifiedAt = escalation.notifiedAt;
+  if (!notifiedAt) return false;
+  const hoursSince = (Date.now() - new Date(notifiedAt).getTime()) / 3_600_000;
+  return hoursSince >= SLA_HOURS;
+}

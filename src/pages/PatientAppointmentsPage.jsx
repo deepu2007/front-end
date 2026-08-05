@@ -121,8 +121,29 @@ export default function PatientAppointmentsPage() {
     }
   }
 
-  const upcoming = appointments.filter(a => a.status === 'SCHEDULED' || a.status === 'PENDING');
-  const past     = appointments.filter(a => a.status !== 'SCHEDULED' && a.status !== 'PENDING');
+  // DEF-017 — "Cancelled future appointment appears under Past section."
+  //
+  // Bucketing used to be derived here from STATUS ALONE: SCHEDULED/PENDING were
+  // upcoming and everything else fell through to past. A cancelled appointment
+  // NEXT WEEK is not in the past, and calling it that told the patient something
+  // untrue about their own record. The doctor portal made the mirror-image
+  // mistake with a date-only rule and counted the same appointment as Upcoming
+  // (DEF-025) — two views, two rules, two different wrong answers.
+  //
+  // The server now computes this once and sends it as `bucket`
+  // (UPCOMING | CANCELLED | PAST — see AppointmentBucket on the backend), so
+  // every view agrees. Falling back to the old status test keeps this page
+  // working against an API that predates the field, rather than showing an empty
+  // list if it is missing.
+  const bucketOf = (a) => a.bucket
+    || (a.status === 'CANCELLED' ? 'CANCELLED'
+      : (a.status === 'SCHEDULED' || a.status === 'PENDING' || a.status === 'CONFIRMED')
+        ? 'UPCOMING'
+        : 'PAST');
+
+  const upcoming  = appointments.filter(a => bucketOf(a) === 'UPCOMING');
+  const cancelled = appointments.filter(a => bucketOf(a) === 'CANCELLED');
+  const past      = appointments.filter(a => bucketOf(a) === 'PAST');
 
   return (
     <PatientAppShell breadcrumbs={[{ label: 'My Appointments' }]}>
@@ -243,6 +264,24 @@ export default function PatientAppointmentsPage() {
               </div>
             )}
           </section>
+
+          {/* Cancelled — DEF-017. Its own section rather than folded into Past.
+              The patient booked these and may have paid for them, so they belong
+              in the record; they just are not something to attend, and they are
+              not history either. */}
+          {cancelled.length > 0 && (
+            <section style={{ marginBottom: 36 }}>
+              <h2 style={{ fontSize: 13, fontWeight: 600, textTransform: 'uppercase',
+                letterSpacing: '0.8px', color: 'var(--text-muted)', marginBottom: 12 }}>
+                Cancelled ({cancelled.length})
+              </h2>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                {cancelled.map(a => (
+                  <AppointmentCard key={a.id} appt={a} onCancel={handleCancel} />
+                ))}
+              </div>
+            </section>
+          )}
 
           {/* Past */}
           {past.length > 0 && (

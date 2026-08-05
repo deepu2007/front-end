@@ -350,3 +350,48 @@ export const statusBadgeClass = (status) => {
   if (s.includes('PLACED') || s.includes('ORDER')) return 'badge-pending';
   return 'badge-confirmed';
 };
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Address type label — DEF-039
+// ─────────────────────────────────────────────────────────────────────────────
+
+/**
+ * Human-readable label for an address type.
+ *
+ * DEF-039 — "Address badge shows DEFAU instead of DEFAULT — text truncated."
+ *
+ * Two things were wrong with how that chip was rendered, and this fixes the one
+ * that is a code defect:
+ *
+ *   1. It printed the RAW enum token (`{addr.addressType}`) with
+ *      textTransform: uppercase and letter-spacing on top, inside a card that
+ *      also carries an absolutely-positioned "Default" badge over the same
+ *      corner. A long token had nowhere to go and visibly clipped. Raw enum
+ *      tokens reaching a user is the same class of leak as TC-D001 flagged for
+ *      doctor action items.
+ *
+ *   2. The literal string "DEFAULT" is not a value this code can produce:
+ *      Address.AddressType is HOME | OFFICE | OTHER, AddressService calls
+ *      AddressType.valueOf() (so anything else is a 400), and
+ *      V1__create_patient_management_tables.sql has
+ *      CHECK (address_type IN ('HOME','OFFICE','OTHER')). Whatever the tester
+ *      saw, no code path here writes or reads a DEFAULT address type — most
+ *      likely the "Default" badge itself clipping, or environment-specific data.
+ *
+ * So this returns a proper label and, for a value it does not recognise,
+ * Title-cases it rather than passing an unknown token through in caps. Unknown
+ * values are surfaced as-is-but-readable instead of being mapped to "Other",
+ * which would hide the very data problem worth seeing.
+ */
+export const addressTypeLabel = (addressType) => {
+  const raw = String(addressType || '').trim();
+  if (!raw) return 'Home';
+  switch (raw.toUpperCase()) {
+    case 'HOME':   return 'Home';
+    case 'OFFICE': return 'Office';
+    case 'WORK':   return 'Office';
+    case 'OTHER':  return 'Other';
+    default:
+      return raw.charAt(0).toUpperCase() + raw.slice(1).toLowerCase();
+  }
+};

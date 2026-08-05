@@ -1,3 +1,4 @@
+import { addressTypeLabel } from '../utils/labTestUtils';
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { AppShell } from '../components/Layout';
@@ -167,9 +168,14 @@ export default function AddressPage() {
                   </span>
                 </div>
               )}
+              {/* DEF-039 — same chip as AddressSlotStep; see addressTypeLabel().
+                  paddingRight keeps it clear of the absolutely positioned
+                  Default/Editing badges above rather than clipping under them. */}
               <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-muted)',
-                textTransform: 'uppercase', letterSpacing: '0.6px', marginBottom: 10 }}>
-                🏠 {addr.addressType}
+                letterSpacing: '0.6px', marginBottom: 10,
+                paddingRight: (addr.isDefault || editId === addr.id) ? 76 : 0,
+                whiteSpace: 'nowrap' }}>
+                🏠 {addressTypeLabel(addr.addressType)}
               </div>
               <div style={{ fontSize: 14, lineHeight: 1.8, color: 'var(--text-primary)' }}>
                 <strong>{addr.street}</strong><br />

@@ -60,7 +60,12 @@ export default function DoctorPatientsPage() {
   const [page,              setPage]              = useState(0);
   const [totalPages,        setTotalPages]        = useState(1);
   const [totalCount,        setTotalCount]        = useState(0);
-  const [stats,             setStats]             = useState({ total: 0, thisMonth: 0, pendingFollowUp: 0, highPriority: 0 });
+  // Field names match PatientStatsDto on the server: total, highRisk,
+  // pendingActions, recentUploads. They previously read thisMonth /
+  // pendingFollowUp / highPriority — none of which the API returns — so three of
+  // the four cards rendered `undefined`. Found while building the Analytics page
+  // (DEF-029), which reads the same figures.
+  const [stats,             setStats]             = useState({ total: 0, highRisk: 0, pendingActions: 0, recentUploads: 0 });
   const [triagePriorityFilter, setTriagePriorityFilter] = useState('ALL');
   const [statusFilter,      setStatusFilter]      = useState('ALL');
 
@@ -157,7 +162,7 @@ export default function DoctorPatientsPage() {
             ),
             iconBg: 'var(--dp-red-bg)',
             label: 'CRITICAL CASES',
-            value: stats.highPriority,
+            value: stats.highRisk,
             delta: '-25%',
             deltaUp: false,
           },
@@ -169,8 +174,8 @@ export default function DoctorPatientsPage() {
               </svg>
             ),
             iconBg: 'var(--dp-green-bg)',
-            label: 'NEW THIS MONTH',
-            value: stats.thisMonth,
+            label: 'UPLOADS (30 DAYS)',
+            value: stats.recentUploads,
             delta: '+35%',
             deltaUp: true,
           },
@@ -182,8 +187,8 @@ export default function DoctorPatientsPage() {
               </svg>
             ),
             iconBg: 'var(--purple-bg)',
-            label: 'ACTIVE TREATMENT',
-            value: stats.pendingFollowUp,
+            label: 'PENDING ACTIONS',
+            value: stats.pendingActions,
             delta: '+8.2%',
             deltaUp: true,
           },
