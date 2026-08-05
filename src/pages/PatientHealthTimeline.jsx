@@ -23,7 +23,7 @@
 //   - "View full report →" CTA on each risk row
 
 import React, { useEffect, useState, useCallback } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, Link } from 'react-router-dom';
 import { PatientAppShell } from '../components/PatientLayout';
 import { usePatient } from '../context/PatientContext';
 
@@ -105,7 +105,7 @@ function Sparkline({ points, color, width = 200, height = 48 }) {
 
 // ── Section wrapper ──────────────────────────────────────────────────────────
 
-function Section({ title, subtitle, children }) {
+function Section({ title, subtitle, action, children }) {
   return (
     <div style={{
       background: 'var(--bg-surface)',
@@ -114,16 +114,22 @@ function Section({ title, subtitle, children }) {
       padding: '20px 24px',
       marginBottom: 20,
     }}>
-      <div style={{ marginBottom: 16 }}>
-        <div style={{
-          fontSize: 15, fontWeight: 600,
-          color: 'var(--text-primary)',
-        }}>{title}</div>
-        {subtitle && (
-          <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 2 }}>
-            {subtitle}
-          </div>
-        )}
+      <div style={{
+        display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start',
+        gap: 12, marginBottom: 16,
+      }}>
+        <div>
+          <div style={{
+            fontSize: 15, fontWeight: 600,
+            color: 'var(--text-primary)',
+          }}>{title}</div>
+          {subtitle && (
+            <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 2 }}>
+              {subtitle}
+            </div>
+          )}
+        </div>
+        {action}
       </div>
       {children}
     </div>
@@ -708,6 +714,17 @@ export default function PatientHealthTimeline() {
             <Section
               title="Biological age over time"
               subtitle="Powered by Previu Age Engine · Ref: The Constitution §VI"
+              action={
+                <Link
+                  to="/patient/previu-age"
+                  style={{
+                    fontSize: 12, fontWeight: 600, color: 'var(--brand-accent)',
+                    whiteSpace: 'nowrap', flexShrink: 0,
+                  }}
+                >
+                  View full breakdown →
+                </Link>
+              }
             >
               <PreviuAgeTrajectory
                 history={ageHistory}
