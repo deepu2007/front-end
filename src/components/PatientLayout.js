@@ -1,28 +1,38 @@
 // src/components/PatientLayout.js
 // Patient-facing AppShell — mirrors Layout.js exactly.
 // Same Topbar/Sidebar structure, same CSS classes, same nav pattern.
-// Patient nav items: Chat, Appointments, Book Appointment, Lab Tests.
+//
+// IA cleanup (Aug 2026): the sidebar had grown to 13 flat items, several of
+// them actions rather than destinations. Trimmed to 9 by:
+//   - Book Appointment  → still routes to /patient/appointments/book, now
+//     reached via the "+ Book Appointment" button on My Appointments
+//   - Upload Report     → still routes to /patient/upload, now reached via
+//     the "+ Upload" button on My Documents
+//   - My Biological Age → still routes to /patient/previu-age, now reached
+//     via the "View full breakdown →" link on My Health Story
+//   - My Plan           → folded into Wallet & Billing as a second tab
+//     (still routes to /patient/subscription)
+// No routes were removed, so no redirects were needed — every dropped nav
+// item is still one click away from its new home.
 
 import React, { useState, useCallback } from 'react';
-import { NavLink, useNavigate } from 'react-router-dom';
+import { NavLink, useNavigate, useLocation } from 'react-router-dom';
 import { usePatient } from '../context/PatientContext';
 import NotificationBell from './NotificationBell';
 
 const PATIENT_NAV = [
-  { to: '/patient/chat',              icon: '💬', label: 'Chat Assistant',   section: null     },
-  { to: '/patient/timeline',          icon: '📈', label: 'My Health Story',  section: 'Health' },
-  { to: '/patient/records',           icon: '🗂️', label: 'My Documents',     section: 'Health' },
-  { to: '/patient/care-team',         icon: '🩺', label: 'Care Team',        section: 'Health' },
-  { to: '/patient/appointments',      icon: '📅', label: 'My Appointments',  section: 'Health' },
-  { to: '/patient/appointments/book', icon: '➕', label: 'Book Appointment', section: null     },
+  { to: '/patient/chat',         icon: '💬', label: 'Chat Assistant',    section: null     },
+  { to: '/patient/timeline',     icon: '📈', label: 'My Health Story',   section: 'Health' },
+  { to: '/patient/records',      icon: '🗂️', label: 'My Documents',      section: 'Health' },
   // Lab Tests merges "My Lab Tests" and "Order Lab Test" — patients don't distinguish these
-  { to: '/patient/lab-tests',         icon: '🧪', label: 'Lab Tests',        section: null     },
-  { to: '/patient/wallet',            icon: '👛', label: 'My Wallet',        section: null     },
-  { to: '/patient/subscription',      icon: '💳', label: 'My Plan',          section: null     },
-  { to: '/patient/upload',            icon: '📄', label: 'Upload Report',   section: null     },
-  { to: '/patient/previu-age',         icon: '🧬', label: 'My Biological Age', section: 'Health' },
-  { to: '/patient/care-plan',          icon: '📋', label: 'My Care Plan',      section: 'Health' },
-  { to: '/patient/settings',          icon: '⚙️', label: 'Settings',         section: 'Account'},
+  { to: '/patient/lab-tests',    icon: '🧪', label: 'Lab Tests',         section: 'Health' },
+  { to: '/patient/care-team',    icon: '🩺', label: 'Care Team',         section: 'Health' },
+  { to: '/patient/appointments', icon: '📅', label: 'My Appointments',   section: 'Health' },
+  { to: '/patient/care-plan',    icon: '📋', label: 'My Care Plan',      section: 'Health' },
+  // Also covers /patient/subscription — that page is now the "Subscription"
+  // tab inside Wallet & Billing rather than its own nav item.
+  { to: '/patient/wallet', alsoActiveOn: ['/patient/subscription'], icon: '👛', label: 'Wallet & Billing', section: 'Account'},
+  { to: '/patient/settings',     icon: '⚙️', label: 'Settings',          section: 'Account'},
 ];
 
 function PreviuLogo({ size = 32 }) {
@@ -110,12 +120,16 @@ export function PatientTopbar({ breadcrumbs = [], onMenuToggle }) {
 
 export function PatientSidebar({ isOpen, onClose }) {
   let lastSection = null;
+  const location = useLocation();
 
   return (
     <aside className={`sidebar${isOpen ? ' open' : ''}`}>
       {PATIENT_NAV.map((item) => {
         const showSection = item.section && item.section !== lastSection;
         if (item.section) lastSection = item.section;
+
+        const matchesPath = (p) => location.pathname === p || location.pathname.startsWith(`${p}/`);
+        const isActive = matchesPath(item.to) || (item.alsoActiveOn || []).some(matchesPath);
 
         return (
           <React.Fragment key={item.to}>
@@ -124,7 +138,7 @@ export function PatientSidebar({ isOpen, onClose }) {
             )}
             <NavLink
               to={item.to}
-              className={({ isActive }) => `nav-item${isActive ? ' active' : ''}`}
+              className={`nav-item${isActive ? ' active' : ''}`}
               onClick={onClose}
             >
               <span className="nav-icon">{item.icon}</span>
