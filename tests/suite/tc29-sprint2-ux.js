@@ -1,7 +1,7 @@
 // tests/suite/tc29-sprint2-ux.js
 // TC-29–TC-38  Sprint 2 — empty states, prescription lifecycle, PDF, a11y, sort regression
 
-import { test, api, assert, results, state } from '../lib.js';
+import { test, skip, api, assert, state } from '../lib.js';
 
 export async function run() {
   console.log('\n\x1b[2mSprint 2 — UX significant\x1b[0m');
@@ -19,17 +19,26 @@ export async function run() {
       `Expected 0 results for nonsense search, got ${patients.length}`);
   });
 
-  await test('TC-30', 'Patient detail — loads without triage (EmptyState path)', async () => {
-    const p = state.allPatients[state.allPatients.length - 1];
-    if (!p) { results[results.length-1].pass = null; results[results.length-1].skip = 'No patients'; return; }
-
-    const { status } = await api(
-      'GET', `/doctor/patients/${p.id}?doctorEmail=${encodeURIComponent(state.doctorEmail)}`,
-      null, state.jwt
-    );
-    assert(status === 200 || status === 404,
-      `Patient detail returned HTTP ${status} — 5xx would show error state instead of EmptyState`);
-  });
+  // Precondition checked BEFORE test() (not by mutating results[] from inside
+  // the callback) — results.push() for the CURRENT test only happens after
+  // its callback returns, so "the last entry" at that point was always the
+  // PREVIOUS test's, not this one's. The old pattern silently relabeled
+  // TC-29's result as skipped, while TC-30 itself fell through to a
+  // false-positive pass without running any assertion. Same class of bug
+  // fixed in tc08-fix2-claude-raw.js's TC-09/TC-10.
+  if (!state.allPatients[state.allPatients.length - 1]) {
+    skip('TC-30', 'Patient detail — loads without triage (EmptyState path)', 'No patients');
+  } else {
+    await test('TC-30', 'Patient detail — loads without triage (EmptyState path)', async () => {
+      const p = state.allPatients[state.allPatients.length - 1];
+      const { status } = await api(
+        'GET', `/doctor/patients/${p.id}?doctorEmail=${encodeURIComponent(state.doctorEmail)}`,
+        null, state.jwt
+      );
+      assert(status === 200 || status === 404,
+        `Patient detail returned HTTP ${status} — 5xx would show error state instead of EmptyState`);
+    });
+  }
 
   await test('TC-31', 'Prescription toggle — accepts true and false (rollback path)', async () => {
     const p = state.patientWithTriages ?? state.allPatients[0];
@@ -90,19 +99,18 @@ export async function run() {
     }
   });
 
-  await test('TC-34', 'PDF export — risk score is 0-100 for ring chart', async () => {
-    if (!state.patientWithTriages || state.triageReports.length === 0) {
-      results[results.length-1].pass = null;
-      results[results.length-1].skip = 'No patient with triage reports';
-      return;
-    }
-    const score = state.triageReports[0].consensusRiskScore;
-    if (score === null || score === undefined) return;
+  if (!state.patientWithTriages || state.triageReports.length === 0) {
+    skip('TC-34', 'PDF export — risk score is 0-100 for ring chart', 'No patient with triage reports');
+  } else {
+    await test('TC-34', 'PDF export — risk score is 0-100 for ring chart', async () => {
+      const score = state.triageReports[0].consensusRiskScore;
+      if (score === null || score === undefined) return;
 
-    assert(typeof score === 'number', `consensusRiskScore is ${typeof score}, expected number`);
-    assert(score >= 0 && score <= 100,
-      `consensusRiskScore ${score} outside 0–100 — score ring will render incorrectly`);
-  });
+      assert(typeof score === 'number', `consensusRiskScore is ${typeof score}, expected number`);
+      assert(score >= 0 && score <= 100,
+        `consensusRiskScore ${score} outside 0–100 — score ring will render incorrectly`);
+    });
+  }
 
   await test('TC-35', 'Semantic HTML — patient summary has firstName, lastName, triagePriority', async () => {
     const { data } = await api(
@@ -165,7 +173,7 @@ export async function run() {
       null, state.jwt
     );
     assert(status === 200, `HTTP ${status}`);
-    const patients = data?.content ?? [];
+    const patients = data?.patients ?? data?.content ?? [];
     if (patients.length < 2) return;
 
     const order = { HIGH: 0, MODERATE: 1, LOW: 2, UNKNOWN: 3 };

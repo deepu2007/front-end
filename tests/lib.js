@@ -109,3 +109,47 @@ export const state = {
   criticalEscalationId: null,   // escalation id discovered in TC-58
 };
 
+// ── Optional Navigator/Admin fallback ───────────────────────────────────────
+// DOCTOR_EMAIL is sometimes a DOCTOR-role account (not ADMIN/HEALTH_NAVIGATOR),
+// which can't reach staff-only endpoints. Set both to let suites that need a
+// real Admin/Navigator JWT actually run instead of soft-skipping:
+//   NAVIGATOR_EMAIL
+//   NAVIGATOR_PASSWORD
+const NAVIGATOR_EMAIL    = process.env.NAVIGATOR_EMAIL;
+const NAVIGATOR_PASSWORD = process.env.NAVIGATOR_PASSWORD;
+
+// Logs in fresh (once per run, cached) rather than accepting a pre-issued
+// JWT — a saved token would eventually expire and fail for the wrong reason.
+let navigatorJwtPromise = null;
+export function getNavigatorJwt() {
+  if (!NAVIGATOR_EMAIL || !NAVIGATOR_PASSWORD) return Promise.resolve(null);
+  if (!navigatorJwtPromise) {
+    navigatorJwtPromise = api('POST', '/auth/login', { email: NAVIGATOR_EMAIL, password: NAVIGATOR_PASSWORD })
+      .then(({ status, data }) => {
+        if (status !== 200 || !data?.token) {
+          console.log(`   (NAVIGATOR_EMAIL login failed — HTTP ${status})`);
+          return null;
+        }
+        if (data.role !== 'ADMIN' && data.role !== 'HEALTH_NAVIGATOR') {
+          console.log(`   (NAVIGATOR_EMAIL account has role ${data.role}, not ADMIN/HEALTH_NAVIGATOR)`);
+          return null;
+        }
+        return data.token;
+      })
+      .catch(() => null);
+  }
+  return navigatorJwtPromise;
+}
+
+// Resolves the JWT to use for a staff-only call: state.jwt directly when
+// it's already ADMIN/HEALTH_NAVIGATOR, otherwise the dedicated Navigator
+// login above (or null if that isn't configured either).
+export async function staffJwtFor(skipMessage) {
+  if (state.staffRole === 'ADMIN' || state.staffRole === 'HEALTH_NAVIGATOR') return state.jwt;
+  const jwt = await getNavigatorJwt();
+  if (!jwt) {
+    console.log(`   (skipped — ${skipMessage}; set NAVIGATOR_EMAIL + NAVIGATOR_PASSWORD in tests/.env to an ADMIN/HEALTH_NAVIGATOR account to run this)`);
+  }
+  return jwt;
+}
+
