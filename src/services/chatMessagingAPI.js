@@ -100,7 +100,22 @@ export const chatMessagingAPI = {
 
         while (true) {
           const { done, value } = await reader.read();
-          if (done) break;
+          if (done) {
+            // DEF-034 — "SSE stream repeatedly cancels/reconnects without
+            // backgrounding."
+            //
+            // A stream that ends CLEANLY (Railway's edge proxy closing an idle
+            // connection, which this codebase has already hit — see
+            // ChatEventBroadcaster's logging comment) lands here, not in the
+            // catch below. The loop used to just `break`, the promise resolved,
+            // and onError was never called — so the hook never rearmed and the
+            // connection was silently dead until the tab was hidden and shown
+            // again. Reporting it as an error is what lets the caller's backoff
+            // reconnect, and combined with the server-side heartbeat the idle
+            // closes that caused the churn no longer happen in the first place.
+            onError?.(new Error('Stream closed by server'));
+            break;
+          }
 
           buffer += decoder.decode(value, { stream: true });
           const lines = buffer.split('\n');

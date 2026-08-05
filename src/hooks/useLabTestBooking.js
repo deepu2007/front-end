@@ -287,7 +287,25 @@ export function useLabTestBooking() {
     }
   }, [selectedSku, selectedPatient, appointmentDate, address.pincode]);
 
-  // Auto-search slots once per (plan + mapped patient gender) when prerequisites are ready
+  // ── Auto-search slots when the search inputs are ready or change ──────────
+  //
+  // DEF-040 — "Slots don't auto-load — manual Refresh required. Confusing UX."
+  // The hint banner in AddressSlotStep promises "Slots load automatically when
+  // you pick a date and have a valid PIN code", and it was telling the truth
+  // exactly once per plan.
+  //
+  // The de-duplication key used to be `${selectedSku.id}|${gender}` — it left
+  // out appointmentDate and pincode, which are the two inputs the user actually
+  // changes while booking. So the first search fired, the key was stored, and
+  // every later date or PIN change re-ran this effect, matched the unchanged
+  // key, and returned early. The navigator was left tapping "Refresh slots"
+  // after every edit with no indication why.
+  //
+  // The key's purpose is "don't repeat a search we've already run", so it has to
+  // contain every input to that search. Adding the two missing ones is the whole
+  // fix — the guard still prevents genuine duplicates (an unrelated re-render,
+  // or selectedPatient being replaced by an equal object), it just no longer
+  // suppresses searches for inputs it never looked at.
   useEffect(() => {
     if (!selectedSku?.id) {
       lastAutoSlotKeyRef.current = '';
@@ -295,7 +313,7 @@ export function useLabTestBooking() {
     }
     if (!selectedPatient || !appointmentDate || !address.pincode) return;
     const gender = defaultCatalogGenderFromPatient(selectedPatient.gender);
-    const key = `${selectedSku.id}|${gender}`;
+    const key = `${selectedSku.id}|${gender}|${appointmentDate}|${address.pincode}`;
     if (lastAutoSlotKeyRef.current === key) return;
     lastAutoSlotKeyRef.current = key;
     void handleSearchSlots();

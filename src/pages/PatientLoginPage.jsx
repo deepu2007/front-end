@@ -44,19 +44,74 @@ function ErrorMsg({ msg }) {
   return <div style={{ fontSize: 13, color: 'var(--red)', marginTop: 8 }}>{msg}</div>;
 }
 
-// ── Post-login navigation helper ─────────────────────────────────────────────
-// Returns the route the patient should land on after authentication.
+// ── Post-login navigation ────────────────────────────────────────────────────
 //
-// Logic (Sprint 13):
-//   previu_onboarding_complete = 'true'  → chat (fully onboarded)
-//   previu_onboarding_skipped  = 'true'  → onboarding (nudge to complete profile)
-//   neither flag set             → onboarding (brand new patient)
-function postLoginRoute() {
-  const onboardingDone    = localStorage.getItem('previu_onboarding_complete');
-  const onboardingSkipped = localStorage.getItem('previu_onboarding_skipped');
-  if (onboardingDone) return '/patient/chat';
-  if (onboardingSkipped) return '/patient/onboarding'; // nudge back
-  return '/patient/onboarding'; // first-time patient
+// DEF-046 / TC-P002 — "postLoginRoute not working correctly. All accounts land
+// on the same patient dashboard regardless of onboarding state."
+//
+// The old implementation read the answer out of localStorage:
+//
+//     const onboardingDone = localStorage.getItem('previu_onboarding_complete');
+//
+// Onboarding state is a property of the PATIENT, not of the browser. Reading it
+// from localStorage means:
+//   - a patient logging in on a new device or a cleared browser looks brand new,
+//     however much onboarding they have completed
+//   - a patient on a shared device inherits whoever used it last
+//   - the flags are written by PatientOnboardingPage and HealthProfileForm, so
+//     any patient who completed onboarding through a path that does not write
+//     them is invisible to this check
+// which is why every account landed in the same place.
+//
+// It also collapsed two of the three states TC-P002 specifies: "skipped" and
+// "never started" both routed to /patient/onboarding, when skipped is supposed
+// to reach chat with a nudge.
+//
+// The symptom questionnaire IS the onboarding intake (Constitution §VIII, 20
+// questions), and GET /api/patients/{id}/symptoms already reports how many are
+// answered. That is the server-side source of truth, so ask it.
+
+const TOTAL_ONBOARDING_QUESTIONS = 20; // Q1..Q20 — Previu_Symptom_Questionnaire_v1.0
+
+/**
+ * Resolves the post-login route from SERVER state.
+ *
+ * @returns {Promise<string>} one of:
+ *   /patient/onboarding                  — never started
+ *   /patient/chat?onboarding=incomplete  — started but not finished (nudge)
+ *   /patient/chat                        — done
+ *
+ * Falls back to the localStorage flags if the lookup fails. That is the old,
+ * broken behaviour — but as a fallback on a failed request it is strictly better
+ * than blocking login, and it no longer decides the answer when the server can.
+ */
+async function resolvePostLoginRoute(patientId) {
+  if (!patientId) return '/patient/onboarding';
+
+  try {
+    const res = await fetch(`${API_BASE}/patients/${patientId}/symptoms`, {
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${localStorage.getItem('previu_token')}`,
+      },
+    });
+    if (!res.ok) throw new Error(`symptoms → ${res.status}`);
+
+    const data = await res.json();
+    const answered = Array.isArray(data?.currentAnswers) ? data.currentAnswers.length : 0;
+
+    if (answered === 0) return '/patient/onboarding';
+    if (answered < TOTAL_ONBOARDING_QUESTIONS) {
+      // Skipped/partial: land on chat so the patient can get on with what they
+      // came for, and carry a query flag the chat page turns into a nudge banner
+      // rather than another forced detour through onboarding.
+      return '/patient/chat?onboarding=incomplete';
+    }
+    return '/patient/chat';
+  } catch {
+    const onboardingDone = localStorage.getItem('previu_onboarding_complete');
+    return onboardingDone ? '/patient/chat' : '/patient/onboarding';
+  }
 }
 
 // ── Change Password screen ───────────────────────────────────────────────────
@@ -284,7 +339,7 @@ export default function PatientLoginPage() {
   const [screen, setScreen] = useState('login'); // 'login' | 'change-password'
   const [pendingPhone, setPendingPhone] = useState('');
 
-  function handleAuthSuccess(data) {
+  async function handleAuthSuccess(data) {
     localStorage.setItem('previu_token', data.token);
     const nameParts = (data.name || '').trim().split(' ');
     localStorage.setItem('previu_patient', JSON.stringify({
@@ -305,8 +360,10 @@ export default function PatientLoginPage() {
       setPendingPhone(data.phone);
       setScreen('change-password');
     } else {
-      // Sprint 13: first-login check — route new patients to onboarding
-      navigate(postLoginRoute());
+      // Onboarding state comes from the server now — see resolvePostLoginRoute
+      // (DEF-046). Awaited so the patient lands in one place rather than being
+      // redirected out from under themselves.
+      navigate(await resolvePostLoginRoute(data.patientId));
     }
   }
 
@@ -341,7 +398,15 @@ export default function PatientLoginPage() {
           <ChangePasswordScreen
             phone={pendingPhone}
             // After setting password, apply same first-login check
-            onDone={() => navigate(postLoginRoute())}
+            // Reads the id back from the record handleAuthSuccess just stored —
+            // this screen is only reachable after a successful auth.
+            onDone={async () => {
+              let patientId = null;
+              try {
+                patientId = JSON.parse(localStorage.getItem('previu_patient') || '{}').id || null;
+              } catch { /* malformed — resolvePostLoginRoute handles a null id */ }
+              navigate(await resolvePostLoginRoute(patientId));
+            }}
           />
         ) : (
           <>

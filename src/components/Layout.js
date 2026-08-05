@@ -1,6 +1,7 @@
 import React, { useState, useCallback, useRef, useEffect } from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import NotificationBell from './NotificationBell';
 
 const NAV = [
   // ── Navigator + Admin only ───────────────────────────────────────────────
@@ -226,7 +227,11 @@ export function Topbar({ breadcrumbs = [], onMenuToggle, isDoctor = false }) {
       </nav>
 
       <div className="topbar-actions">
-        <button className="topbar-icon-btn" title="Notifications">🔔</button>
+        {/* DEF-027: was `<button className="topbar-icon-btn" title="Notifications">🔔</button>`
+            — no handler, no data, no panel, in all three portals. Role drives
+            which sources the bell polls and where each item links to; see
+            useNotifications. */}
+        <NotificationBell role={user?.role === 'DOCTOR' ? 'DOCTOR' : 'NAVIGATOR'} />
         <button className="topbar-icon-btn" title="Help">❓</button>
         {/* Avatar with dropdown — replaces naked onClick logout */}
         <AvatarMenu user={user} logout={logout} />
