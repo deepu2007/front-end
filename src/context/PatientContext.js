@@ -2,10 +2,71 @@
 // Mirrors AuthContext pattern but for patient sessions.
 // Reads previu_patient + previu_token from localStorage (set by PatientLoginPage / WelcomePage).
 
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { patientAPI } from '../services/api';
 
 const PatientContext = createContext(null);
+
+// Derives the plan the shell displays. Kept here rather than in a component so
+// the sidebar chip, the notification bell and the subscription page can never
+// disagree about which plan a patient is on.
+//
+// Three states, in precedence order:
+//   1. Covered by a subscriber — an NRI subscriber enrolled this patient, so
+//      their care is paid for under the subscriber's plan and this patient must
+//      not be sold one of their own. PatientPlanController is explicitly for a
+//      patient paying for themselves; the two are separate systems by design
+//      (see its Javadoc), and nothing reconciles a double purchase.
+//   2. On a paid plan — subscriptionStatus ACTIVE and not past renewal.
+//   3. Free — everyone else. There is no "no plan" state in the product: a
+//      patient without a subscription is on the free tier.
+export function derivePlan(profile) {
+  if (!profile) {
+    return { loading: true, isPaid: false, coveredBySubscriber: false, label: '—' };
+  }
+
+  if (profile.subscriberId) {
+    return {
+      loading: false,
+      // Covered counts as paid for prompting purposes — never nudge this
+      // patient to buy a plan they already benefit from.
+      isPaid: true,
+      coveredBySubscriber: true,
+      subscriberName: profile.subscriberName || null,
+      label: 'Covered',
+      detail: profile.subscriberName ? `by ${profile.subscriberName}` : 'by a subscriber',
+    };
+  }
+
+  const renewalAt = profile.subscriptionRenewalAt ? new Date(profile.subscriptionRenewalAt) : null;
+  const active = profile.subscriptionStatus === 'ACTIVE' && (!renewalAt || renewalAt > new Date());
+
+  if (active) {
+    // Title-case the stored enum ("BASIC" → "Basic") so the chip reads as a
+    // plan name rather than a database value.
+    const raw = profile.subscriptionPlan || 'Paid';
+    const name = raw.charAt(0).toUpperCase() + raw.slice(1).toLowerCase();
+    return {
+      loading: false,
+      isPaid: true,
+      coveredBySubscriber: false,
+      label: name,
+      detail: renewalAt
+        ? `renews ${renewalAt.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}`
+        : 'active',
+      renewalAt,
+    };
+  }
+
+  return {
+    loading: false,
+    isPaid: false,
+    coveredBySubscriber: false,
+    label: 'Free',
+    detail: 'upgrade for more',
+  };
+}
 
 export function PatientProvider({ children }) {
   const navigate = useNavigate();
@@ -15,6 +76,14 @@ export function PatientProvider({ children }) {
       return raw ? JSON.parse(raw) : null;
     } catch { return null; }
   });
+
+  // The cached `patient` above comes from the login response, which is a thin
+  // map (token/patientId/name/phone/email) carrying no subscription or
+  // subscriber fields at all — and it would go stale the moment a patient
+  // subscribes or a navigator links them to a subscriber. `profile` is the
+  // live record from GET /api/patients/{id}, which a patient may read for
+  // themselves (PatientAccessGuard.isSelfOrStaff).
+  const [profile, setProfile] = useState(null);
 
   // Keep in sync if another tab logs in/out
   useEffect(() => {
@@ -29,10 +98,25 @@ export function PatientProvider({ children }) {
     return () => window.removeEventListener('storage', onStorage);
   }, []);
 
+  const patientId = patient?.id;
+
+  const refreshProfile = useCallback(() => {
+    if (!patientId) { setProfile(null); return; }
+    patientAPI.get(patientId)
+      .then(res => setProfile(res.data))
+      // Silent by design: the shell falls back to the cached patient for name
+      // and initials, and the plan chip simply doesn't render. A failed
+      // profile fetch must not block the portal.
+      .catch(() => { /* keep whatever we already had */ });
+  }, [patientId]);
+
+  useEffect(() => { refreshProfile(); }, [refreshProfile]);
+
   function logout() {
     localStorage.removeItem('previu_token');
     localStorage.removeItem('previu_patient');
     setPatient(null);
+    setProfile(null);
     navigate('/login');
   }
 
@@ -47,8 +131,12 @@ export function PatientProvider({ children }) {
     } catch { setPatient(null); }
   }
 
+  const plan = derivePlan(profile);
+
   return (
-    <PatientContext.Provider value={{ patient, logout, refreshPatient }}>
+    <PatientContext.Provider
+      value={{ patient, profile, plan, logout, refreshPatient, refreshProfile }}
+    >
       {children}
     </PatientContext.Provider>
   );
