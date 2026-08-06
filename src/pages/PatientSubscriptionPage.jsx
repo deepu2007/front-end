@@ -27,7 +27,7 @@ function isStillActive(patient) {
 }
 
 export default function PatientSubscriptionPage() {
-  const { patient, refreshPatient } = usePatient();
+  const { patient, plan, refreshPatient, refreshProfile } = usePatient();
   const { toast } = useToast();
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
@@ -76,6 +76,10 @@ export default function PatientSubscriptionPage() {
       };
       localStorage.setItem('previu_patient', JSON.stringify(updated));
       refreshPatient?.();
+      // Also re-read the server record, which is what the sidebar plan chip
+      // and the notification bell derive from — without this they keep
+      // showing "Free" until the next page load.
+      refreshProfile?.();
 
       toast.success('Your plan is active!');
     } catch (err) {
@@ -101,7 +105,23 @@ export default function PatientSubscriptionPage() {
           Billed in INR, once a year.
         </p>
 
-        {active ? (
+        {plan?.coveredBySubscriber ? (
+          /* A patient enrolled by a subscriber is already covered under that
+             subscriber's plan. PatientPlanController exists for a patient
+             paying for themselves and is a deliberately separate system from
+             the Subscriber one (see its Javadoc) — nothing reconciles a double
+             purchase, so selling a second plan here would just take money for
+             cover the patient already has. */
+          <div className="card" style={{ borderLeft: '3px solid var(--green)' }}>
+            <div className="card-title" style={{ marginBottom: 8 }}>Covered by your subscriber</div>
+            <div className="field-text">
+              Your Previu membership is paid for
+              {plan.subscriberName ? <> by <strong>{plan.subscriberName}</strong></> : ' by your subscriber'}.
+              There's nothing for you to buy — and any change to the plan is made
+              from their account.
+            </div>
+          </div>
+        ) : active ? (
           <div style={{
             border: '1px solid var(--border, #e5e1d8)', borderRadius: 12, padding: 24,
             background: 'var(--green-bg)', color: 'var(--green)',

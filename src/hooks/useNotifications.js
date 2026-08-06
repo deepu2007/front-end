@@ -67,8 +67,12 @@ async function getJson(path) {
  *        decides which sources are polled and where each item links to
  * @param {string}  options.patientId  required for role PATIENT (care plan)
  * @param {boolean} options.enabled    false while the session is still loading
+ * @param {object}  [options.plan]     patient plan from PatientContext. When
+ *        the patient is neither on a paid plan nor covered by a subscriber, a
+ *        standing "upgrade" item is added and stays until that changes — it is
+ *        derived state, not a polled source, so it needs no request.
  */
-export function useNotifications({ role, patientId, enabled = true }) {
+export function useNotifications({ role, patientId, enabled = true, plan }) {
   const [items, setItems]     = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError]     = useState(null);
@@ -173,6 +177,28 @@ export function useNotifications({ role, patientId, enabled = true }) {
       anySourceFailed = true;
     }
 
+    // ── Standing upgrade prompt (patient, free tier) ──────────────────────
+    // Not polled — derived from the plan the context already resolved, so it
+    // costs no request and persists across reloads until the patient is
+    // actually on a paid plan. Deliberately INFO: it sorts below every
+    // clinical item, so a commercial nudge can never outrank an urgent care
+    // plan action in the bell (alert fatigue — Constitution §I.1 Principle 05).
+    // Suppressed for a patient covered by a subscriber, who must not be sold
+    // a second plan.
+    if (role === 'PATIENT' && plan && !plan.loading && !plan.isPaid) {
+      next.push({
+        id: 'plan-upgrade',
+        severity: 'INFO',
+        icon: '⭐',
+        title: "You're on the Free plan",
+        body: 'Upgrade to unlock the full Previu programme.',
+        // No `at`: this is a standing state, not an event, and stamping it
+        // with "now" on every poll would make it look perpetually new.
+        at: null,
+        to: '/patient/subscription',
+      });
+    }
+
     next.sort((a, b) => {
       const bySeverity = (SEVERITY_RANK[a.severity] ?? 9) - (SEVERITY_RANK[b.severity] ?? 9);
       if (bySeverity !== 0) return bySeverity;
@@ -186,7 +212,7 @@ export function useNotifications({ role, patientId, enabled = true }) {
       ? 'Could not load notifications.'
       : null);
     setLoading(false);
-  }, [role, patientId, enabled]);
+  }, [role, patientId, enabled, plan?.isPaid, plan?.loading]);
 
   useEffect(() => {
     if (!enabled) return undefined;
