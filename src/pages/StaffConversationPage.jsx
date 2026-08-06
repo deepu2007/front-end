@@ -51,7 +51,7 @@ export default function StaffConversationPage({ conversationType }) {
     <AppShell breadcrumbs={[{ label: 'Chat' }]}>
       <div className="chat-pane" style={{ maxWidth: 700 }}>
         {loading && (
-          <div style={{ padding: 24, fontSize: 13, color: '#7a6e62' }}>Opening conversation…</div>
+          <div style={{ padding: 24, fontSize: 13, color: 'var(--text-muted)' }}>Opening conversation…</div>
         )}
 
         {!loading && error && (

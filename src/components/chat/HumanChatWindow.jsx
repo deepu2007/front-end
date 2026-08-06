@@ -1,11 +1,11 @@
 // src/components/chat/HumanChatWindow.jsx
 //
 // Shared two-way chat UI for Patient↔Doctor, Patient↔Navigator, and
-// Navigator↔Doctor threads. Used from all three portals — CSS variables
-// with hex fallbacks throughout (var(--token, #hex)) rather than the
-// patient portal's strict CSS-var-only rule or the doctor/navigator
-// portal's inline-hex convention, since this one component genuinely
-// renders in both.
+// Navigator↔Doctor threads. Used from all three portals — pure
+// var(--token) throughout, no hex fallbacks, same convention as the
+// converged doctor-portal pages (PREVIU_DESIGN_TOKENS.md), since a chat
+// screen looking like a different product from the rest of the portal it's
+// embedded in was the actual bug this cleanup fixes.
 //
 // Deliberately NOT built on top of ChatWindow.jsx (the AI HealthBot UI) —
 // that component carries a lot of AI-specific chrome (tool status cards,
@@ -13,6 +13,7 @@
 // here. This is a plain two-person message list + composer.
 
 import React, { useEffect, useRef, useState } from 'react';
+import avatarTint from '../../utils/avatarTint';
 
 function formatTime(iso) {
   if (!iso) return '';
@@ -58,13 +59,13 @@ export default function HumanChatWindow({
   return (
     <div style={{
       display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0, width: '100%',
-      boxSizing: 'border-box', background: 'var(--bg-canvas, #f0ece4)', borderRadius: 12,
-      border: '1px solid var(--border, #ddd8cf)', overflow: 'hidden',
+      boxSizing: 'border-box', background: 'var(--bg-canvas)', borderRadius: 'var(--radius-md)',
+      border: '1px solid var(--border)', overflow: 'hidden',
     }}>
       {/* Header */}
       <div style={{
         display: 'flex', alignItems: 'center', gap: 10,
-        padding: '14px 18px', background: 'var(--brand-dark, #0d1e35)',
+        padding: '14px 18px', background: 'var(--brand-dark)',
         flexShrink: 0,
       }}>
         {onBack && (
@@ -75,7 +76,7 @@ export default function HumanChatWindow({
             className="chatinbox-back-btn"
             style={{
               display: 'none', // shown only on mobile — see the media query each parent page defines
-              border: 'none', background: 'none', color: '#fff',
+              border: 'none', background: 'none', color: 'var(--text-inverse)',
               fontSize: 20, cursor: 'pointer', padding: '0 4px 0 0', flexShrink: 0,
               alignItems: 'center', lineHeight: 1,
             }}
@@ -83,19 +84,13 @@ export default function HumanChatWindow({
             ←
           </button>
         )}
-        <div style={{
-          width: 36, height: 36, borderRadius: '50%',
-          background: 'var(--brand-accent, #b8843a)',
-          color: 'var(--text-inverse, #fff)', display: 'flex',
-          alignItems: 'center', justifyContent: 'center',
-          fontSize: 13, fontWeight: 700, flexShrink: 0,
-        }}>
+        <div className={`avatar ${avatarTint(counterpartName)}`} aria-hidden="true">
           {initials(counterpartName)}
         </div>
         <div style={{ minWidth: 0 }}>
           <div style={{
-            fontFamily: 'var(--font-body, "DM Sans", sans-serif)', fontSize: 14,
-            fontWeight: 700, color: 'var(--text-inverse, #fff)',
+            fontFamily: 'var(--font-body)', fontSize: 14,
+            fontWeight: 700, color: 'var(--text-inverse)',
             overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
           }}>
             {counterpartName || 'Conversation'}
@@ -116,13 +111,13 @@ export default function HumanChatWindow({
         <div style={{ marginTop: 'auto' }} />
 
         {loading && (
-          <div style={{ textAlign: 'center', color: 'var(--text-muted, #9c9488)', fontSize: 13, marginTop: 20 }}>
+          <div style={{ textAlign: 'center', color: 'var(--text-muted)', fontSize: 13, marginTop: 20 }}>
             Loading conversation…
           </div>
         )}
 
         {!loading && messages.length === 0 && (
-          <div style={{ textAlign: 'center', color: 'var(--text-muted, #9c9488)', fontSize: 13, marginTop: 20 }}>
+          <div style={{ textAlign: 'center', color: 'var(--text-muted)', fontSize: 13, marginTop: 20 }}>
             No messages yet — say hello.
           </div>
         )}
@@ -133,21 +128,21 @@ export default function HumanChatWindow({
             <div key={m.id} style={{ display: 'flex', minWidth: 0, justifyContent: isMine ? 'flex-end' : 'flex-start' }}>
               <div style={{
                 maxWidth: '75%', minWidth: 0, padding: '9px 14px', borderRadius: isMine ? '14px 14px 4px 14px' : '14px 14px 14px 4px',
-                background: isMine ? 'var(--brand-dark, #0d1e35)' : 'var(--bg-surface, #ffffff)',
-                color: isMine ? 'var(--text-inverse, #fff)' : 'var(--text-primary, #1a1a2e)',
-                border: isMine ? 'none' : '1px solid var(--border, #ddd8cf)',
-                fontSize: 13.5, lineHeight: 1.5, fontFamily: 'var(--font-body, "DM Sans", sans-serif)',
+                background: isMine ? 'var(--brand-dark)' : 'var(--bg-surface)',
+                color: isMine ? 'var(--text-inverse)' : 'var(--text-primary)',
+                border: isMine ? 'none' : '1px solid var(--border)',
+                fontSize: 13.5, lineHeight: 1.5, fontFamily: 'var(--font-body)',
                 boxSizing: 'border-box',
               }}>
                 {!isMine && (
-                  <div style={{ fontSize: 11, fontWeight: 700, marginBottom: 3, color: 'var(--brand-accent, #b8843a)' }}>
+                  <div style={{ fontSize: 11, fontWeight: 700, marginBottom: 3, color: 'var(--brand-accent)' }}>
                     {m.senderName}
                   </div>
                 )}
                 <div style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>{m.body}</div>
                 <div style={{
                   fontSize: 10, marginTop: 4, textAlign: 'right',
-                  color: isMine ? 'rgba(255,255,255,0.6)' : 'var(--text-muted, #9c9488)',
+                  color: isMine ? 'rgba(255,255,255,0.6)' : 'var(--text-muted)',
                 }}>
                   {formatTime(m.createdAt)}
                 </div>
@@ -160,32 +155,28 @@ export default function HumanChatWindow({
 
       {/* Error banner */}
       {error && (
-        <div style={{ padding: '8px 18px', background: 'var(--red-bg, #fdecea)', color: 'var(--red, #c0392b)', fontSize: 12, flexShrink: 0 }}>
+        <div style={{ padding: '8px 18px', background: 'var(--red-bg)', color: 'var(--red)', fontSize: 12, flexShrink: 0 }}>
           ⚠ {error}
         </div>
       )}
 
-      {/* Composer */}
+      {/* Composer — same .form-textarea every other text input in the app
+          uses, not a bespoke pill shape, per the design-system convergence. */}
       <div style={{
         display: 'flex', gap: 8, padding: '12px 14px',
-        borderTop: '1px solid var(--border, #ddd8cf)',
-        background: 'var(--bg-surface, #ffffff)', flexShrink: 0,
+        borderTop: '1px solid var(--border)',
+        background: 'var(--bg-surface)', flexShrink: 0,
       }}>
         <textarea
           ref={textareaRef}
+          className="form-textarea"
           value={input}
           onChange={(e) => setInput(e.target.value)}
           onKeyDown={handleKeyDown}
           rows={1}
           placeholder="Type a message…"
           aria-label="Type a message"
-          style={{
-            flex: 1, resize: 'none', borderRadius: 20,
-            border: '1.5px solid var(--border, #ddd8cf)', padding: '9px 16px',
-            fontSize: 13.5, fontFamily: 'var(--font-body, "DM Sans", sans-serif)',
-            outline: 'none', maxHeight: 100, overflowY: 'auto',
-            background: 'var(--bg-subtle, #f7f4ef)', color: 'var(--text-primary, #1a1a2e)',
-          }}
+          style={{ flex: 1, resize: 'none', minHeight: 'auto', maxHeight: 100, overflowY: 'auto' }}
         />
         <button
           type="button"
@@ -194,8 +185,8 @@ export default function HumanChatWindow({
           aria-label="Send message"
           style={{
             width: 40, height: 40, borderRadius: '50%', border: 'none', flexShrink: 0,
-            background: !input.trim() || sending ? 'var(--bg-subtle, #e8e4dc)' : 'var(--brand-accent, #b8843a)',
-            color: !input.trim() || sending ? 'var(--text-muted, #9c9488)' : '#fff',
+            background: !input.trim() || sending ? 'var(--bg-subtle)' : 'var(--brand-accent)',
+            color: !input.trim() || sending ? 'var(--text-muted)' : 'var(--text-inverse)',
             cursor: !input.trim() || sending ? 'not-allowed' : 'pointer',
             fontSize: 16,
           }}
