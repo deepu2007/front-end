@@ -1,6 +1,29 @@
 // src/pages/PatientBookAppointmentPage.jsx
 // Route: /patient/appointments/book
 // Patient selects a doctor, date and available slot then confirms booking.
+//
+// Rebuilt onto the shared design system to match the navigator portal's own
+// BookAppointmentPage (src/pages/BookAppointmentPage.js), which is the
+// reference for this screen. Previously this page hand-rolled every control —
+// its own `inputStyle` object, its own label styling, its own error box (with
+// hardcoded hex), its own pill-shaped slot buttons and its own submit button —
+// on a bare canvas with no form sections, so it read as a different product
+// from the navigator booking the same appointment.
+//
+// The three UX gaps that came with that, beyond the styling:
+//   1. The confirm button sat greyed out with nothing saying why. A patient who
+//      hadn't picked a slot yet just saw a dead button. The navigator page
+//      solves this with a line under the button naming the missing step, which
+//      this now mirrors.
+//   2. The subtitle promised "a convenient time slot" but no slot UI existed
+//      until a doctor was chosen — the page looked like it had no time
+//      selection at all. The date/time panel is now always visible and says
+//      what to do next.
+//   3. A raw <input type="date"> made the 7-day booking window invisible until
+//      you hit the min/max. The calendar greys out everything outside it.
+//
+// Payment flow (Razorpay / wallet), the 7-day window and the flat ₹250 fee are
+// unchanged — this is a presentation change, not a behaviour change.
 
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -9,16 +32,53 @@ import { usePatient } from '../context/PatientContext';
 import { doctorAPI, appointmentAPI, walletAPI } from '../services/api';
 import { payAndCreateAppointment, payAndCreateAppointmentWithWallet } from '../utils/appointmentPayment';
 
-// Date helpers
-function today() { return new Date().toISOString().slice(0, 10); }
-function maxDate() {
-  const d = new Date(); d.setDate(d.getDate() + 7);
-  return d.toISOString().slice(0, 10);
+const MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+const DAYS   = ['Su','Mo','Tu','We','Th','Fr','Sa'];
+
+// Patients may book up to a week ahead — a product rule this page has always
+// had. It used to live only in the date input's max attribute plus a caption;
+// the calendar now shows it directly by disabling out-of-range days.
+const BOOKING_WINDOW_DAYS = 7;
+
+// Display only. AppointmentPricingService resolves the real charge server-side;
+// this page never sends a price.
+const CONSULTATION_FEE_RUPEES = 250;
+
+function startOfToday() {
+  const d = new Date();
+  d.setHours(0, 0, 0, 0);
+  return d;
 }
+
+function isoFor(year, month, day) {
+  return `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+}
+
 function formatDate(iso) {
   return new Date(iso).toLocaleDateString('en-IN', {
     weekday: 'short', day: 'numeric', month: 'short', year: 'numeric',
   });
+}
+
+// The slots endpoint has returned both plain "HH:mm" strings and
+// { startTime, formattedTime, available } objects depending on the caller.
+// Normalise once so the rest of the page doesn't branch on shape: `value` is
+// what gets submitted, `label` is what the patient reads.
+function normaliseSlots(payload) {
+  const raw = Array.isArray(payload) ? payload
+    : Array.isArray(payload?.slots) ? payload.slots
+    : Array.isArray(payload?.availableSlots) ? payload.availableSlots
+    : [];
+  return raw.map((slot, i) => (
+    typeof slot === 'string'
+      ? { key: slot, label: slot, value: slot, available: true }
+      : {
+          key: slot.startTime ?? String(i),
+          label: slot.formattedTime ?? slot.startTime ?? String(i),
+          value: slot.startTime ?? slot.formattedTime,
+          available: slot.available !== false,
+        }
+  ));
 }
 
 export default function PatientBookAppointmentPage() {
@@ -34,10 +94,21 @@ export default function PatientBookAppointmentPage() {
   const [error, setError]               = useState('');
 
   const [selectedDoctor, setSelectedDoctor] = useState('');
-  const [selectedDate, setSelectedDate]     = useState(today());
-  const [selectedSlot, setSelectedSlot]     = useState('');
   const [apptType, setApptType]             = useState('CONSULTATION');
   const [walletBalanceMinorUnits, setWalletBalanceMinorUnits] = useState(0);
+
+  // Calendar state — mirrors the navigator page's calendar rather than a raw
+  // date input, so both portals pick a date the same way.
+  const today = startOfToday();
+  const [calYear, setCalYear]   = useState(today.getFullYear());
+  const [calMonth, setCalMonth] = useState(today.getMonth());
+  const [selDay, setSelDay]     = useState(today.getDate());
+  const [selectedSlot, setSelectedSlot] = useState(null);
+
+  const selectedDate = selDay ? isoFor(calYear, calMonth, selDay) : '';
+
+  const lastBookableDate = new Date(today);
+  lastBookableDate.setDate(lastBookableDate.getDate() + BOOKING_WINDOW_DAYS);
 
   // 27 Jul 2026: new — powers the "Pay with wallet" option below.
   useEffect(() => {
@@ -59,15 +130,9 @@ export default function PatientBookAppointmentPage() {
   useEffect(() => {
     if (!selectedDoctor || !selectedDate) { setSlots([]); return; }
     setLoadingSlots(true);
-    setSelectedSlot('');
+    setSelectedSlot(null);
     appointmentAPI.availableSlots(selectedDoctor, selectedDate)
-      .then(res => {
-        const d = res.data;
-        if (Array.isArray(d)) setSlots(d);
-        else if (Array.isArray(d?.slots)) setSlots(d.slots);
-        else if (Array.isArray(d?.availableSlots)) setSlots(d.availableSlots);
-        else setSlots([]);
-      })
+      .then(res => setSlots(normaliseSlots(res.data)))
       .catch(() => setSlots([]))
       .finally(() => setLoadingSlots(false));
   }, [selectedDoctor, selectedDate]);
@@ -86,7 +151,6 @@ export default function PatientBookAppointmentPage() {
       // first — see src/utils/appointmentPayment.js. Flat ₹250 today
       // (AppointmentPricingService resolves the actual amount server-side;
       // this page never trusts a client-side number for the real charge).
-      const appointmentTime = typeof selectedSlot === 'string' ? selectedSlot : selectedSlot?.startTime;
       const doctor = doctors.find(d => d.id === selectedDoctor);
       const doctorName = doctor ? `Dr. ${doctor.firstName || ''} ${doctor.lastName || ''}`.trim() : undefined;
 
@@ -94,7 +158,7 @@ export default function PatientBookAppointmentPage() {
         patientId:       patient.id,
         doctorId:        selectedDoctor,
         appointmentDate: selectedDate,
-        appointmentTime,
+        appointmentTime: selectedSlot.value,
         appointmentType: apptType,
       };
 
@@ -146,38 +210,21 @@ export default function PatientBookAppointmentPage() {
         { label: 'My Appointments', to: '/patient/appointments' },
         { label: 'Booking Confirmed' },
       ]}>
-        <div style={{ maxWidth: 480, margin: '60px auto', textAlign: 'center' }}>
-          <div style={{ fontSize: 56, marginBottom: 16 }}>✅</div>
-          <h2 style={{ fontFamily: 'var(--font-display)', fontSize: 22,
-            color: 'var(--text-primary)', marginBottom: 8 }}>
-            Appointment Confirmed!
-          </h2>
-          <p style={{ color: 'var(--text-secondary)', fontSize: 14, marginBottom: 28 }}>
+        <div className="empty-state" style={{ paddingTop: 60 }}>
+          <div className="empty-icon">✅</div>
+          <div className="empty-title">Appointment confirmed</div>
+          <div className="empty-desc">
             Your appointment on <strong>{formatDate(selectedDate)}</strong> at{' '}
-            <strong>{typeof selectedSlot === 'string' ? selectedSlot : selectedSlot?.formattedTime ?? selectedSlot?.startTime}</strong> has been booked.
-          </p>
-          <div style={{ display: 'flex', gap: 12, justifyContent: 'center' }}>
-            <button
-              onClick={() => navigate('/patient/appointments')}
-              style={{
-                padding: '10px 20px', borderRadius: 'var(--radius-md)',
-                background: 'var(--brand-accent)', border: 'none',
-                color: '#fff', fontWeight: 600, fontSize: 14,
-                cursor: 'pointer', fontFamily: 'inherit',
-              }}
-            >
-              View Appointments
+            <strong>{selectedSlot?.label}</strong> has been booked.
+          </div>
+          <div style={{ display: 'flex', gap: 12, justifyContent: 'center', marginTop: 24 }}>
+            <button className="btn btn-primary"
+              onClick={() => navigate('/patient/appointments')}>
+              View appointments
             </button>
-            <button
-              onClick={() => { setSuccess(false); setSelectedSlot(''); setSelectedDoctor(''); }}
-              style={{
-                padding: '10px 20px', borderRadius: 'var(--radius-md)',
-                border: '1px solid var(--border)',
-                background: 'var(--bg-subtle)', color: 'var(--text-secondary)',
-                fontSize: 14, cursor: 'pointer', fontFamily: 'inherit',
-              }}
-            >
-              Book Another
+            <button className="btn btn-ghost"
+              onClick={() => { setSuccess(false); setSelectedSlot(null); setSelectedDoctor(''); }}>
+              Book another
             </button>
           </div>
         </div>
@@ -185,208 +232,251 @@ export default function PatientBookAppointmentPage() {
     );
   }
 
-  const inputStyle = {
-    width: '100%', boxSizing: 'border-box',
-    border: '1.5px solid var(--border)',
-    borderRadius: 'var(--radius-md)',
-    padding: '10px 14px', fontSize: 14,
-    fontFamily: 'var(--font-body)',
-    color: 'var(--text-primary)',
-    background: 'var(--bg-subtle)',
-    outline: 'none',
+  // ── Calendar maths ──────────────────────────────────────────────────────
+  const firstDay       = new Date(calYear, calMonth, 1).getDay();
+  const daysInMonth    = new Date(calYear, calMonth + 1, 0).getDate();
+  const isCurrentMonth = calYear === today.getFullYear() && calMonth === today.getMonth();
+
+  const prevMonth = () => {
+    if (calMonth === 0) { setCalYear(y => y - 1); setCalMonth(11); }
+    else setCalMonth(m => m - 1);
+    setSelDay(null); setSelectedSlot(null);
   };
+  const nextMonth = () => {
+    if (calMonth === 11) { setCalYear(y => y + 1); setCalMonth(0); }
+    else setCalMonth(m => m + 1);
+    setSelDay(null); setSelectedSlot(null);
+  };
+
+  // What the patient still has to do, in the order the form asks for it —
+  // shown under the confirm button so a disabled button always says why.
+  const missingStep = !selectedDoctor ? 'Select a doctor'
+    : !selectedDate ? 'Select a date'
+    : !selectedSlot ? 'Select a time slot'
+    : null;
+
+  const canSubmit = !missingStep && !submitting;
 
   return (
     <PatientAppShell breadcrumbs={[
       { label: 'My Appointments', to: '/patient/appointments' },
       { label: 'Book Appointment' },
     ]}>
-      <div style={{ maxWidth: 560 }}>
-        <h1 style={{ fontFamily: 'var(--font-display)', fontSize: 24, fontWeight: 700,
-          color: 'var(--text-primary)', marginBottom: 6 }}>
-          Book an Appointment
-        </h1>
-        <p style={{ fontSize: 14, color: 'var(--text-secondary)', marginBottom: 28 }}>
-          Choose a doctor and a convenient time slot.
-        </p>
+      {/* <button>, not the <span> the navigator page uses — same styling, but
+          reachable by keyboard and announced as a control. */}
+      <button className="back-link fade-in-up" onClick={() => navigate('/patient/appointments')}>
+        ← Back
+      </button>
 
-        {error && (
-          <div style={{ padding: '10px 14px', background: '#fee2e2', borderRadius: 8,
-            color: '#c0392b', fontSize: 13, marginBottom: 20 }}>
-            {error}
-          </div>
-        )}
+      <div className="page-header fade-in-up">
+        <div>
+          <div className="page-title">Book an Appointment</div>
+          <div className="page-subtitle">Choose a doctor and a convenient time slot.</div>
+        </div>
+      </div>
 
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+      {error && <div className="alert alert-error">⚠️ {error}</div>}
 
-          {/* Doctor */}
-          <div>
-            <label style={{ fontSize: 13, fontWeight: 500, color: 'var(--text-secondary)',
-              display: 'block', marginBottom: 6 }}>
-              Select Doctor
-            </label>
-            {loadingDocs ? (
-              <div style={{ fontSize: 13, color: 'var(--text-muted)' }}>Loading doctors…</div>
-            ) : (
-              <select
-                value={selectedDoctor}
-                onChange={e => setSelectedDoctor(e.target.value)}
-                style={inputStyle}
-              >
-                <option value="">— Choose a doctor —</option>
-                {doctors.map(d => (
-                  <option key={d.id} value={d.id}>
-                    Dr. {d.firstName} {d.lastName}
-                    {d.specialty ? ` · ${d.specialty}` : ''}
-                  </option>
-                ))}
-              </select>
-            )}
-          </div>
+      <div className="form-split">
 
-          {/* Appointment Type */}
-          <div>
-            <label style={{ fontSize: 13, fontWeight: 500, color: 'var(--text-secondary)',
-              display: 'block', marginBottom: 6 }}>
-              Appointment Type
-            </label>
-            <select
-              value={apptType}
-              onChange={e => setApptType(e.target.value)}
-              style={inputStyle}
-            >
-              <option value="CONSULTATION">Consultation</option>
-              <option value="FOLLOW_UP">Follow Up</option>
-              <option value="REVIEW">Review</option>
-            </select>
-          </div>
+        {/* ── Left column ── */}
+        <div>
+          <div className="form-section fade-in-up delay-1">
+            <div className="form-section-title">1. Doctor &amp; Type</div>
+            <div className="form-grid" style={{ gridTemplateColumns: '1fr' }}>
+              <div className="form-group">
+                <label className="form-label" htmlFor="book-doctor">
+                  Doctor <span className="required">*</span>
+                </label>
+                {loadingDocs ? (
+                  <div className="loading-state" style={{ padding: '10px 0', justifyContent: 'flex-start' }}>
+                    <div className="spinner" style={{ width: 16, height: 16, borderWidth: 2 }} />
+                    Loading doctors…
+                  </div>
+                ) : (
+                  <select
+                    id="book-doctor"
+                    className="form-select"
+                    value={selectedDoctor}
+                    onChange={e => { setSelectedDoctor(e.target.value); setError(''); }}
+                  >
+                    <option value="">— Choose a doctor —</option>
+                    {doctors.map(d => (
+                      <option key={d.id} value={d.id}>
+                        Dr. {d.firstName} {d.lastName}
+                        {d.specialty ? ` — ${d.specialty}` : ''}
+                      </option>
+                    ))}
+                  </select>
+                )}
+              </div>
 
-          {/* Date */}
-          <div>
-            <label style={{ fontSize: 13, fontWeight: 500, color: 'var(--text-secondary)',
-              display: 'block', marginBottom: 6 }}>
-              Preferred Date
-            </label>
-            <input
-              type="date"
-              value={selectedDate}
-              min={today()}
-              max={maxDate()}
-              onChange={e => setSelectedDate(e.target.value)}
-              style={inputStyle}
-            />
-            <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 4 }}>
-              Bookings available up to 7 days from today
+              <div className="form-group">
+                <label className="form-label" htmlFor="book-type">
+                  Appointment Type <span className="required">*</span>
+                </label>
+                <select
+                  id="book-type"
+                  className="form-select"
+                  value={apptType}
+                  onChange={e => setApptType(e.target.value)}
+                >
+                  <option value="CONSULTATION">Consultation</option>
+                  <option value="FOLLOW_UP">Follow Up</option>
+                  <option value="REVIEW">Review</option>
+                </select>
+              </div>
             </div>
           </div>
 
-          {/* Slots */}
-          {selectedDoctor && selectedDate && (
-            <div>
-              <label style={{ fontSize: 13, fontWeight: 500, color: 'var(--text-secondary)',
-                display: 'block', marginBottom: 6 }}>
-                Available Time Slots
-              </label>
-              {loadingSlots ? (
-                <div style={{ fontSize: 13, color: 'var(--text-muted)' }}>Loading slots…</div>
-              ) : slots.length === 0 ? (
-                <div style={{ fontSize: 13, color: 'var(--text-muted)',
-                  padding: '12px 14px', background: 'var(--bg-subtle)',
-                  borderRadius: 'var(--radius-md)', border: '1px solid var(--border)' }}>
-                  No slots available for this date. Try another date.
-                </div>
-              ) : (
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-                  {slots.map((slot, i) => {
-                    // Slot may be a string "HH:mm" or an object {startTime, formattedTime, available}
-                    const slotKey   = typeof slot === 'string' ? slot : (slot.startTime ?? i);
-                    const slotLabel = typeof slot === 'string' ? slot : (slot.formattedTime ?? slot.startTime ?? String(i));
-                    const isSelected = typeof slot === 'string'
-                      ? selectedSlot === slot
-                      : selectedSlot?.startTime === slot.startTime;
-                    const isUnavailable = typeof slot === 'object' && slot.available === false;
-                    return (
-                      <button
-                        key={slotKey}
-                        type="button"
-                        disabled={isUnavailable}
-                        onClick={() => setSelectedSlot(slot)}
-                        style={{
-                          padding: '8px 16px', borderRadius: 20, fontSize: 13,
-                          fontWeight: 500, fontFamily: 'inherit',
-                          cursor: isUnavailable ? 'not-allowed' : 'pointer',
-                          opacity: isUnavailable ? 0.45 : 1,
-                          border: isSelected
-                            ? '2px solid var(--brand-accent)'
-                            : '1.5px solid var(--border)',
-                          background: isSelected
-                            ? 'var(--brand-accent)' : 'var(--bg-surface)',
-                          color: isSelected ? '#fff' : 'var(--text-primary)',
-                          transition: 'all 0.15s',
-                        }}
-                      >
-                        {slotLabel}
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-          )}
+          <div className="form-section fade-in-up delay-3">
+            <div className="form-section-title">3. Confirm &amp; Pay</div>
 
-          {/* Consultation fee — flat ₹250 today, matches AppointmentPricingService's
-              current behaviour; server always resolves the actual charge
-              independently, this is display-only. */}
-          {selectedDoctor && selectedDate && selectedSlot && (
+            {/* Consultation fee — flat ₹250 today, matches
+                AppointmentPricingService's current behaviour; the server always
+                resolves the actual charge independently, this is display-only. */}
             <div style={{
               display: 'flex', justifyContent: 'space-between', alignItems: 'center',
-              padding: '10px 14px', background: 'var(--bg-subtle)',
+              padding: '12px 14px', background: 'var(--bg-subtle)',
               borderRadius: 'var(--radius-md)', border: '1px solid var(--border)',
-              fontSize: 13,
+              fontSize: 13, marginBottom: 16,
             }}>
-              <span style={{ color: 'var(--text-secondary)' }}>Consultation Fee</span>
-              <span style={{ fontWeight: 700, color: 'var(--text-primary)' }}>₹250</span>
+              <span style={{ color: 'var(--text-secondary)' }}>Consultation fee</span>
+              <span style={{ fontWeight: 700, color: 'var(--text-primary)' }}>
+                ₹{CONSULTATION_FEE_RUPEES}
+              </span>
             </div>
-          )}
 
-          {/* Confirm button */}
-          <button
-            type="button"
-            onClick={() => handleBook(false)}
-            disabled={submitting || !selectedDoctor || !selectedDate || !selectedSlot}
-            style={{
-              padding: '12px 24px', borderRadius: 'var(--radius-md)',
-              background: (!selectedDoctor || !selectedDate || !selectedSlot || submitting)
-                ? 'var(--text-muted)' : 'var(--brand-accent)',
-              border: 'none', color: '#fff', fontWeight: 600, fontSize: 15,
-              cursor: (!selectedDoctor || !selectedDate || !selectedSlot || submitting)
-                ? 'not-allowed' : 'pointer',
-              fontFamily: 'inherit', marginTop: 8,
-              transition: 'background 0.2s',
-            }}
-          >
-            {submitting ? 'Processing…' : 'Pay & Confirm Appointment'}
-          </button>
+            <div style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
+              <button
+                type="button"
+                className="btn btn-primary btn-lg"
+                onClick={() => handleBook(false)}
+                disabled={!canSubmit}
+              >
+                {submitting ? 'Processing…' : 'Pay & Confirm Appointment'}
+              </button>
+              <button type="button" className="btn btn-ghost"
+                onClick={() => navigate('/patient/appointments')}>
+                Cancel
+              </button>
+            </div>
 
-          {/* 27 Jul 2026: new — wallet payment option, only shown once there's
-              an actual balance to offer. Mirrors the chat card's approach. */}
-          {walletBalanceMinorUnits > 0 && selectedDoctor && selectedDate && selectedSlot && (
-            <button
-              type="button"
-              onClick={() => handleBook(true)}
-              disabled={submitting}
-              style={{
-                padding: '10px 24px', borderRadius: 'var(--radius-md)',
-                background: 'var(--bg-surface)',
-                border: '1.5px solid var(--brand-dark)', color: 'var(--brand-dark)',
-                fontWeight: 600, fontSize: 14,
-                cursor: submitting ? 'not-allowed' : 'pointer',
-                fontFamily: 'inherit', marginTop: 4,
-              }}
-            >
-              👛 Pay with wallet (₹{(walletBalanceMinorUnits / 100).toLocaleString('en-IN')} available)
-            </button>
-          )}
+            {/* A disabled button with no explanation was the main complaint
+                this screen invited — same treatment as the navigator page. */}
+            {missingStep && (
+              <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 8 }}>
+                ℹ {missingStep} to confirm
+              </div>
+            )}
+
+            {/* 27 Jul 2026: wallet payment option, only shown once there's an
+                actual balance to offer. Mirrors the chat card's approach. */}
+            {walletBalanceMinorUnits > 0 && (
+              <button
+                type="button"
+                className="btn btn-secondary"
+                style={{ marginTop: 12 }}
+                onClick={() => handleBook(true)}
+                disabled={!canSubmit}
+              >
+                👛 Pay with wallet (₹{(walletBalanceMinorUnits / 100).toLocaleString('en-IN')} available)
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* ── Right column — calendar + slots ── */}
+        <div className="form-section fade-in-up delay-2" style={{ alignSelf: 'start' }}>
+          <div className="form-section-title">2. Select Date &amp; Time</div>
+
+          <div className="calendar-header">
+            <button type="button" className="btn btn-ghost btn-sm" onClick={prevMonth}
+              aria-label="Previous month">‹</button>
+            <span style={{ fontWeight: 700, fontSize: 14, color: 'var(--text-primary)' }}>
+              {MONTHS[calMonth]} {calYear}
+            </span>
+            <button type="button" className="btn btn-ghost btn-sm" onClick={nextMonth}
+              aria-label="Next month">›</button>
+          </div>
+
+          <div className="calendar-grid" style={{ marginBottom: 4 }}>
+            {DAYS.map(d => <div key={d} className="cal-day header">{d}</div>)}
+            {Array.from({ length: firstDay }).map((_, i) => <div key={`e-${i}`} className="cal-day" />)}
+            {Array.from({ length: daysInMonth }, (_, i) => i + 1).map(day => {
+              const date       = new Date(calYear, calMonth, day);
+              const isPast     = date < today;
+              const isBeyond   = date > lastBookableDate;
+              const isToday    = isCurrentMonth && day === today.getDate();
+              const isSelected = selDay === day;
+              const disabled   = isPast || isBeyond;
+              return (
+                <div key={day}
+                  className={`cal-day ${disabled ? 'past' : isSelected ? 'selected' : isToday ? 'today' : 'available'}`}
+                  onClick={() => { if (!disabled) { setSelDay(day); setSelectedSlot(null); setError(''); } }}
+                >
+                  {day}
+                </div>
+              );
+            })}
+          </div>
+
+          <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 8 }}>
+            Bookings available up to {BOOKING_WINDOW_DAYS} days from today
+          </div>
+
+          {/* The slot panel is always present, rather than appearing only once a
+              doctor is picked — otherwise the page shows no time selection at
+              all and the subtitle's promise of "a convenient time slot" has
+              nothing behind it. */}
+          <div style={{ marginTop: 18 }}>
+            {!selectedDoctor ? (
+              <div style={{ textAlign: 'center', padding: '20px 0', color: 'var(--text-muted)', fontSize: 13 }}>
+                ☝ Choose a doctor to see available slots
+              </div>
+            ) : !selDay ? (
+              <div style={{ textAlign: 'center', padding: '20px 0', color: 'var(--text-muted)', fontSize: 13 }}>
+                ☝ Select a date to see available slots
+              </div>
+            ) : (
+              <>
+                <div className="form-label" style={{ marginBottom: 10 }}>
+                  Available slots — {selDay} {MONTHS[calMonth].slice(0, 3)}
+                </div>
+                {loadingSlots ? (
+                  <div className="loading-state" style={{ padding: '12px 0', justifyContent: 'flex-start' }}>
+                    <div className="spinner" style={{ width: 16, height: 16, borderWidth: 2 }} />
+                    Loading slots…
+                  </div>
+                ) : slots.length === 0 ? (
+                  <div style={{ color: 'var(--text-muted)', fontSize: 13, padding: '12px 0' }}>
+                    No slots available for this date. Try another date.
+                  </div>
+                ) : (
+                  <>
+                    <div className="slot-grid">
+                      {slots.map(slot => {
+                        const isSelSlot = selectedSlot?.key === slot.key;
+                        return (
+                          <div key={slot.key}
+                            className={`slot ${!slot.available ? 'taken' : isSelSlot ? 'selected' : 'available'}`}
+                            onClick={() => { if (slot.available) { setSelectedSlot(slot); setError(''); } }}
+                          >
+                            {slot.label}{isSelSlot ? ' ✓' : ''}
+                          </div>
+                        );
+                      })}
+                    </div>
+                    <div style={{ marginTop: 10, display: 'flex', gap: 14, fontSize: 12, color: 'var(--text-muted)' }}>
+                      <span>🟦 Available</span>
+                      <span style={{ opacity: 0.5 }}>⬜ Booked</span>
+                      <span style={{ color: 'var(--brand-blue)' }}>✓ Selected</span>
+                    </div>
+                  </>
+                )}
+              </>
+            )}
+          </div>
         </div>
       </div>
     </PatientAppShell>

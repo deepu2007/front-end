@@ -41,6 +41,8 @@ const CLEAN_GLOBS = [
   'components/doctor/DoctorTriageView.jsx',
   'components/doctor/DoctorDocumentsSection.jsx',
   'components/doctor/SlideOverDrawer.jsx',
+  'pages/BookAppointmentPage.js',
+  'pages/PatientBookAppointmentPage.jsx',
 ];
 
 // The one stylesheet allowed to define tokens and the shared class library.

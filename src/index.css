@@ -975,6 +975,21 @@ tbody tr:hover td { background: var(--bg-hover); }
 .form-grid.three-col { grid-template-columns: 1fr 1fr 1fr; }
 .form-full { grid-column: 1 / -1; }
 
+/* Two-column page layout for a long form — sections down one side, calendar or
+   summary down the other. Named class rather than an inline grid: the mobile
+   collapse used to depend on `div[style*="grid-template-columns: 1fr 1fr"]`
+   attribute selectors, which match the browser's re-serialization of the inline
+   style and silently stop matching when a gap value changes (see the note
+   further down this file about exactly that failure). */
+.form-split {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 22px;
+  align-items: start;
+}
+
+.form-split > * { min-width: 0; }
+
 .form-group {
   display: flex;
   flex-direction: column;
@@ -1284,8 +1299,20 @@ tbody tr:hover td { background: var(--bg-hover); }
   font-weight: 500;
   text-decoration: none;
   transition: gap 0.15s;
+  /* Element-agnostic: this is used on <span>, <a> and <button>. Without the
+     reset a <button className="back-link"> picks up the browser's default
+     button chrome (grey fill and border) — prefer the <button> form, since it
+     is the only one keyboard users can reach. */
+  background: none;
+  border: none;
+  padding: 0;
+  font-family: var(--font-body);
 }
 .back-link:hover { gap: 10px; }
+.back-link:focus-visible {
+  outline: 2px solid var(--brand-accent);
+  outline-offset: 2px;
+}
 
 /* ─── Login ──────────────────────────────────────────────────────────────── */
 .login-page {
@@ -1675,6 +1702,11 @@ tbody tr:hover td { background: var(--bg-hover); }
 @media (max-width: 768px) {
   .form-grid {
     grid-template-columns: 1fr !important;
+    gap: 14px;
+  }
+
+  .form-split {
+    grid-template-columns: 1fr;
     gap: 14px;
   }
 
