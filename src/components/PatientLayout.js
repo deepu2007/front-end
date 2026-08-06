@@ -19,6 +19,7 @@ import React, { useState, useCallback } from 'react';
 import { NavLink, useNavigate, useLocation } from 'react-router-dom';
 import { usePatient } from '../context/PatientContext';
 import NotificationBell from './NotificationBell';
+import AccountMenu from './AccountMenu';
 
 const PATIENT_NAV = [
   { to: '/patient/chat',         icon: '💬', label: 'Chat Assistant',    section: null     },
@@ -56,8 +57,40 @@ function PreviuLogo({ size = 32 }) {
   );
 }
 
+// Plan summary shown inside the account dropdown and, in a wider form, pinned
+// to the bottom of the sidebar. A patient should be able to answer "what am I
+// on?" from any screen without hunting for the billing page.
+function PlanBlock({ plan }) {
+  if (!plan || plan.loading) return null;
+  return (
+    <NavLink
+      to="/patient/subscription"
+      style={{
+        display: 'block', padding: '11px 16px', textDecoration: 'none',
+        borderBottom: '1px solid var(--bg-canvas)',
+      }}
+      onMouseEnter={e => { e.currentTarget.style.background = 'var(--bg-subtle)'; }}
+      onMouseLeave={e => { e.currentTarget.style.background = 'transparent'; }}
+    >
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+        <span className={`badge ${plan.isPaid ? 'badge-active' : 'badge-pending'}`}>
+          {plan.label}
+        </span>
+        {!plan.isPaid && (
+          <span style={{ fontSize: 11, color: 'var(--brand-accent)', fontWeight: 600 }}>
+            Upgrade →
+          </span>
+        )}
+      </div>
+      <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 4 }}>
+        {plan.coveredBySubscriber ? plan.detail : `Your plan · ${plan.detail}`}
+      </div>
+    </NavLink>
+  );
+}
+
 export function PatientTopbar({ breadcrumbs = [], onMenuToggle }) {
-  const { patient, logout } = usePatient();
+  const { patient, plan, logout } = usePatient();
   const navigate = useNavigate();
 
   const initials = patient
@@ -103,16 +136,23 @@ export function PatientTopbar({ breadcrumbs = [], onMenuToggle }) {
             doctor topbars had a non-functional one. Same component for all
             three; role='PATIENT' polls unread messages plus open urgent care
             plan actions. */}
-        <NotificationBell role="PATIENT" patientId={patient?.id} />
-        <div
-          className="topbar-avatar"
-          title={`${patient?.firstName} ${patient?.lastName} · Patient`}
-          onClick={logout}
-          style={{ cursor: 'pointer' }}
-          title="Click to logout"
+        <NotificationBell role="PATIENT" patientId={patient?.id} plan={plan} />
+        {/* Was a bare div that called logout() on a single click (and carried
+            two conflicting title attributes). Now the same dropdown every
+            other portal uses — see AccountMenu. */}
+        <AccountMenu
+          initials={initials}
+          name={`${patient?.firstName ?? ''} ${patient?.lastName ?? ''}`.trim() || 'Patient'}
+          role="Patient"
+          secondary={patient?.phone || patient?.email}
+          settingsTo="/patient/settings"
+          onLogout={logout}
         >
-          {initials}
-        </div>
+          {/* Plan is repeated here as well as in the sidebar: on mobile the
+              sidebar is behind the hamburger, so this is the only place it is
+              reachable without opening the nav. */}
+          <PlanBlock plan={plan} />
+        </AccountMenu>
       </div>
     </header>
   );
@@ -121,6 +161,7 @@ export function PatientTopbar({ breadcrumbs = [], onMenuToggle }) {
 export function PatientSidebar({ isOpen, onClose }) {
   let lastSection = null;
   const location = useLocation();
+  const { plan } = usePatient();
 
   return (
     <aside className={`sidebar${isOpen ? ' open' : ''}`}>
@@ -147,6 +188,31 @@ export function PatientSidebar({ isOpen, onClose }) {
           </React.Fragment>
         );
       })}
+
+      {/* Pinned to the bottom, the way the navigator/doctor sidebar pins its
+          identity card — so the current plan is on screen on every patient
+          route rather than only on the billing page. */}
+      {!plan?.loading && (
+        <NavLink
+          to="/patient/subscription"
+          onClick={onClose}
+          className="sidebar-plan-card"
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+            <span className={`badge ${plan.isPaid ? 'badge-active' : 'badge-pending'}`}>
+              {plan.label}
+            </span>
+            {!plan.isPaid && (
+              <span style={{ fontSize: 11, color: 'var(--brand-accent)', fontWeight: 700 }}>
+                Upgrade →
+              </span>
+            )}
+          </div>
+          <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.55)', marginTop: 5 }}>
+            {plan.coveredBySubscriber ? plan.detail : `Your plan · ${plan.detail}`}
+          </div>
+        </NavLink>
+      )}
     </aside>
   );
 }
