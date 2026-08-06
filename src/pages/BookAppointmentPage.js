@@ -257,7 +257,7 @@ export default function BookAppointmentPage() {
       {error && <div className="alert alert-error">⚠️ {error}</div>}
 
       <form onSubmit={handleSubmit}>
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 22 }}>
+        <div className="form-split">
 
           {/* ── Left column ── */}
           <div>
@@ -276,7 +276,7 @@ export default function BookAppointmentPage() {
                     width: 44, height: 44, borderRadius: '50%',
                     background: 'linear-gradient(135deg, var(--brand-blue), var(--brand-accent))',
                     display: 'flex', alignItems: 'center', justifyContent: 'center',
-                    fontSize: 16, fontWeight: 700, color: '#fff', flexShrink: 0,
+                    fontSize: 16, fontWeight: 700, color: 'var(--text-inverse)', flexShrink: 0,
                   }}>
                     {selectedPatient.firstName?.[0]}{selectedPatient.lastName?.[0]}
                   </div>
@@ -300,7 +300,7 @@ export default function BookAppointmentPage() {
                     {walletBalanceMinorUnits !== null && (
                       <div style={{
                         fontSize: 12, marginTop: 4, fontWeight: 600,
-                        color: walletBalanceMinorUnits > 0 ? 'var(--brand-blue)' : '#c0392b',
+                        color: walletBalanceMinorUnits > 0 ? 'var(--brand-blue)' : 'var(--red)',
                       }}>
                         👛 Wallet balance: ₹{(walletBalanceMinorUnits / 100).toLocaleString('en-IN')}
                         {walletBalanceMinorUnits === 0 && ' — patient needs to top up before booking'}
@@ -468,7 +468,7 @@ export default function BookAppointmentPage() {
                   ℹ {!selectedPatient ? 'Select a patient' : !form.doctorId ? 'Select a doctor' : 'Select a date and time slot'} to confirm
                 </div>
               ) : insufficientWalletBalance ? (
-                <div style={{ fontSize: 12, color: '#c0392b', marginTop: 8, fontWeight: 600 }}>
+                <div style={{ fontSize: 12, color: 'var(--red)', marginTop: 8, fontWeight: 600 }}>
                   ⚠️ Patient's wallet balance (₹{(walletBalanceMinorUnits / 100).toLocaleString('en-IN')}) is too low.
                   Ask them to top up first.
                 </div>
