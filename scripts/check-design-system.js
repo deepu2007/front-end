@@ -34,6 +34,7 @@ const SRC = path.join(__dirname, '..', 'src');
 const CLEAN_GLOBS = [
   'pages/DoctorPatientsPage.jsx',
   'pages/DoctorAppointmentsPage.jsx',
+  'pages/DoctorAppointmentDetailPage.jsx',
   'pages/DoctorAnalyticsPage.jsx',
   'pages/DoctorPatientDetailPage.jsx',
   'pages/DoctorTriageReportsPage.jsx',
