@@ -29,6 +29,7 @@ import { useHumanChat } from '../hooks/useHumanChat';
 import HumanChatWindow from '../components/chat/HumanChatWindow';
 import NewConversationPicker from '../components/chat/NewConversationPicker';
 import SubscriberSearchPicker from '../components/chat/SubscriberSearchPicker';
+import avatarTint from '../utils/avatarTint';
 
 function initials(name) {
   if (!name) return '?';
@@ -120,13 +121,13 @@ export default function TeamInboxPage() {
         {/* Thread list */}
         <div className="chatinbox-list" style={{
           width: 280, flexShrink: 0, overflowY: 'auto',
-          border: '1px solid #ddd5c8', borderRadius: 12, background: '#fff',
+          border: '1px solid var(--border)', borderRadius: 'var(--radius-md)', background: 'var(--bg-surface)',
         }}>
           <div style={{
-            padding: '14px 16px', borderBottom: '1px solid #ddd5c8',
+            padding: '14px 16px', borderBottom: '1px solid var(--border)',
             display: 'flex', alignItems: 'center', justifyContent: 'space-between',
           }}>
-            <span style={{ fontFamily: "'Playfair Display', serif", fontSize: 16, color: '#0d1e35' }}>
+            <span style={{ fontFamily: 'var(--font-display)', fontSize: 16, color: 'var(--text-primary)' }}>
               Team Chat
             </span>
             <div style={{ display: 'flex', gap: 6 }}>
@@ -136,8 +137,8 @@ export default function TeamInboxPage() {
                 title="Message a doctor or navigator"
                 aria-label="Message a doctor or navigator"
                 style={{
-                  width: 26, height: 26, borderRadius: '50%', border: '1px solid #ddd5c8',
-                  background: '#fff', cursor: 'pointer', fontSize: 12,
+                  width: 26, height: 26, borderRadius: '50%', border: '1px solid var(--border)',
+                  background: 'var(--bg-surface)', cursor: 'pointer', fontSize: 12,
                 }}
               >
                 🩺
@@ -148,8 +149,8 @@ export default function TeamInboxPage() {
                 title="Message a subscriber"
                 aria-label="Message a subscriber"
                 style={{
-                  width: 26, height: 26, borderRadius: '50%', border: '1px solid #ddd5c8',
-                  background: '#fff', cursor: 'pointer', fontSize: 12,
+                  width: 26, height: 26, borderRadius: '50%', border: '1px solid var(--border)',
+                  background: 'var(--bg-surface)', cursor: 'pointer', fontSize: 12,
                 }}
               >
                 🇦🇪
@@ -157,10 +158,10 @@ export default function TeamInboxPage() {
             </div>
           </div>
 
-          {loading && <div style={{ padding: 16, fontSize: 13, color: '#7a6e62' }}>Loading…</div>}
-          {error && <div style={{ padding: 16, fontSize: 13, color: '#b22020' }}>{error}</div>}
+          {loading && <div style={{ padding: 16, fontSize: 13, color: 'var(--text-muted)' }}>Loading…</div>}
+          {error && <div style={{ padding: 16, fontSize: 13, color: 'var(--red)' }}>{error}</div>}
           {!loading && !error && conversations.length === 0 && (
-            <div style={{ padding: 16, fontSize: 13, color: '#7a6e62', lineHeight: 1.6 }}>
+            <div style={{ padding: 16, fontSize: 13, color: 'var(--text-muted)', lineHeight: 1.6 }}>
               No conversations yet — tap + to start one.
             </div>
           )}
@@ -172,39 +173,31 @@ export default function TeamInboxPage() {
               onClick={() => setActiveId(c.id)}
               style={{
                 width: '100%', display: 'flex', alignItems: 'center', gap: 10,
-                padding: '12px 16px', border: 'none', borderBottom: '1px solid #f0ece4',
-                background: c.id === activeId ? '#f7f4ef' : 'transparent',
+                padding: '12px 16px', border: 'none', borderBottom: '1px solid var(--bg-canvas)',
+                background: c.id === activeId ? 'var(--bg-subtle)' : 'transparent',
                 cursor: 'pointer', textAlign: 'left', fontFamily: 'inherit',
               }}
             >
-              <div style={{
-                width: 34, height: 34, borderRadius: '50%', flexShrink: 0,
-                background: '#b8843a', color: '#fff', display: 'flex',
-                alignItems: 'center', justifyContent: 'center', fontSize: 12, fontWeight: 700,
-              }}>
+              <div className={`avatar avatar--sm ${avatarTint(c.counterpartName)}`} aria-hidden="true">
                 {initials(c.counterpartName)}
               </div>
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{
-                  fontSize: 13, fontWeight: 600, color: '#0d1e35',
+                  fontSize: 13, fontWeight: 600, color: 'var(--text-primary)',
                   overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
                 }}>
                   {c.counterpartName}
                 </div>
-                <div style={{ fontSize: 11, color: '#9c9488' }}>
+                <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>
                   {c.counterpartRole === 'DOCTOR' ? 'Doctor'
                     : c.counterpartRole === 'SUBSCRIBER' ? 'Subscriber'
                     : 'Navigator'}
                 </div>
               </div>
               <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 4 }}>
-                <span style={{ fontSize: 10, color: '#9c9488' }}>{formatWhen(c.lastMessageAt)}</span>
+                <span style={{ fontSize: 10, color: 'var(--text-muted)' }}>{formatWhen(c.lastMessageAt)}</span>
                 {c.unreadCount > 0 && (
-                  <span style={{
-                    minWidth: 16, height: 16, borderRadius: 8, background: '#c0392b',
-                    color: '#fff', fontSize: 10, fontWeight: 700, display: 'flex',
-                    alignItems: 'center', justifyContent: 'center', padding: '0 4px',
-                  }}>
+                  <span className="tab-count" style={{ marginLeft: 0 }}>
                     {c.unreadCount}
                   </span>
                 )}
@@ -230,7 +223,8 @@ export default function TeamInboxPage() {
           ) : (
             <div style={{
               height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center',
-              color: '#9c9488', fontSize: 13, border: '1px solid #ddd5c8', borderRadius: 12, background: '#fff',
+              color: 'var(--text-muted)', fontSize: 13, border: '1px solid var(--border)',
+              borderRadius: 'var(--radius-md)', background: 'var(--bg-surface)',
             }}>
               Select a conversation to view messages.
             </div>

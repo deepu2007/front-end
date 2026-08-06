@@ -22,6 +22,7 @@ import { chatMessagingAPI } from '../services/chatMessagingAPI';
 import { useHumanChat } from '../hooks/useHumanChat';
 import HumanChatWindow from '../components/chat/HumanChatWindow';
 import NewConversationPicker from '../components/chat/NewConversationPicker';
+import avatarTint from '../utils/avatarTint';
 
 function initials(name) {
   if (!name) return '?';
@@ -164,12 +165,7 @@ export default function SubscriberChatPage() {
                 cursor: 'pointer', textAlign: 'left', fontFamily: 'inherit',
               }}
             >
-              <div style={{
-                width: 34, height: 34, borderRadius: '50%', flexShrink: 0,
-                background: 'var(--brand-accent)', color: '#fff',
-                display: 'flex', alignItems: 'center', justifyContent: 'center',
-                fontSize: 12, fontWeight: 700,
-              }}>
+              <div className={`avatar avatar--sm ${avatarTint(c.counterpartName)}`} aria-hidden="true">
                 {initials(c.counterpartName)}
               </div>
               <div style={{ flex: 1, minWidth: 0 }}>
@@ -184,11 +180,7 @@ export default function SubscriberChatPage() {
               <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 4 }}>
                 <span style={{ fontSize: 10, color: 'var(--text-muted)' }}>{formatWhen(c.lastMessageAt)}</span>
                 {c.unreadCount > 0 && (
-                  <span style={{
-                    minWidth: 16, height: 16, borderRadius: 8, background: 'var(--red)',
-                    color: '#fff', fontSize: 10, fontWeight: 700, display: 'flex',
-                    alignItems: 'center', justifyContent: 'center', padding: '0 4px',
-                  }}>
+                  <span className="tab-count" style={{ marginLeft: 0 }}>
                     {c.unreadCount}
                   </span>
                 )}
