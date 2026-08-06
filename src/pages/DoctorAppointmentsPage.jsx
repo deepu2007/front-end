@@ -123,8 +123,8 @@ export default function DoctorAppointmentsPage() {
                 key={a.id}
                 className="card-row"
                 type="button"
-                onClick={() => navigate(`/doctor/patients/${a.patient?.id}`)}
-                aria-label={`View appointment with ${a.patient?.firstName} ${a.patient?.lastName}`}
+                onClick={() => navigate(`/doctor/appointments/${a.id}`)}
+                aria-label={`View appointment with ${a.patient?.firstName} ${a.patient?.lastName} on ${a.appointmentDate}`}
               >
                 <div className="date-chip">
                   <div className="date-chip-day">
