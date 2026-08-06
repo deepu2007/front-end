@@ -1,6 +1,7 @@
 import React, { useState, useCallback, useRef, useEffect } from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import AccountMenu from './AccountMenu';
 import NotificationBell from './NotificationBell';
 
 const NAV = [
@@ -60,117 +61,6 @@ function PreviuLogo({ size = 36 }) {
         fill="none"
       />
     </svg>
-  );
-}
-
-// ── Avatar dropdown — correct logout UX ──────────────────────────────────────
-// Best practice: avatar opens a dropdown with the user's name + role displayed,
-// then a labelled "Sign out" action. Clicking the avatar directly without
-// a confirmation is a common source of accidental logouts.
-function AvatarMenu({ user, logout }) {
-  const [open, setOpen] = useState(false);
-  const ref = useRef(null);
-
-  const initials = user
-    ? (user.firstName?.[0] || '') + (user.lastName?.[0] || '') || user.name?.split(' ').map(n => n[0]).join('').slice(0, 2)
-    : 'NA';
-
-  // Close on outside click
-  useEffect(() => {
-    if (!open) return;
-    function handleClick(e) {
-      if (ref.current && !ref.current.contains(e.target)) setOpen(false);
-    }
-    document.addEventListener('mousedown', handleClick);
-    return () => document.removeEventListener('mousedown', handleClick);
-  }, [open]);
-
-  // Close on Escape
-  useEffect(() => {
-    if (!open) return;
-    function handleKey(e) { if (e.key === 'Escape') setOpen(false); }
-    document.addEventListener('keydown', handleKey);
-    return () => document.removeEventListener('keydown', handleKey);
-  }, [open]);
-
-  const handleLogout = () => {
-    setOpen(false);
-    logout();
-  };
-
-  return (
-    <div ref={ref} style={{ position: 'relative' }}>
-      <button
-        className="topbar-avatar"
-        onClick={() => setOpen(o => !o)}
-        aria-label="Account menu"
-        aria-expanded={open}
-        aria-haspopup="true"
-        title={`${user?.name} · ${user?.role || 'Navigator'}`}
-      >
-        {initials.toUpperCase()}
-      </button>
-
-      {open && (
-        <div style={{
-          position: 'absolute', top: 'calc(100% + 8px)', right: 0,
-          background: 'var(--bg-surface)', border: '1px solid var(--border)',
-          borderRadius: 10, minWidth: 200,
-          boxShadow: '0 4px 16px rgba(0,0,0,0.12)',
-          zIndex: 200, overflow: 'hidden',
-        }}>
-          {/* User identity */}
-          <div style={{
-            padding: '12px 16px',
-            borderBottom: '1px solid var(--bg-canvas)',
-            background: 'var(--bg-subtle)',
-          }}>
-            <div style={{ fontWeight: 600, fontSize: 13, color: 'var(--text-primary)' }}>
-              {user?.name || user?.email}
-            </div>
-            <div style={{ fontSize: 11, color: 'var(--text-secondary)', marginTop: 2 }}>
-              {user?.role === 'DOCTOR' ? 'Doctor' :
-               user?.role === 'ADMIN' ? 'Admin' : 'Health Navigator'}
-            </div>
-            <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 1 }}>
-              {user?.email}
-            </div>
-          </div>
-
-          {/* Settings link */}
-          <NavLink
-            to="/settings"
-            onClick={() => setOpen(false)}
-            style={{ display: 'flex', alignItems: 'center', gap: 10,
-              padding: '11px 16px', fontSize: 13, color: 'var(--text-primary)',
-              textDecoration: 'none', transition: 'background .12s',
-            }}
-            onMouseEnter={e => e.currentTarget.style.background = 'var(--bg-subtle)'}
-            onMouseLeave={e => e.currentTarget.style.background = 'transparent'}
-          >
-            <span style={{ fontSize: 16 }}>⚙️</span> Settings
-          </NavLink>
-
-          <div style={{ height: 1, background: 'var(--bg-canvas)' }} />
-
-          {/* Sign out — clearly labelled, gold left accent on hover */}
-          <button
-            onClick={handleLogout}
-            style={{
-              display: 'flex', alignItems: 'center', gap: 10,
-              width: '100%', padding: '11px 16px', fontSize: 13,
-              color: 'var(--red)', background: 'none', border: 'none',
-              cursor: 'pointer', fontFamily: "'DM Sans', sans-serif",
-              textAlign: 'left', transition: 'background .12s',
-            }}
-            onMouseEnter={e => e.currentTarget.style.background = 'var(--red-bg)'}
-            onMouseLeave={e => e.currentTarget.style.background = 'transparent'}
-          >
-            <span style={{ fontSize: 16 }}>🚪</span> Sign out
-          </button>
-        </div>
-      )}
-    </div>
   );
 }
 
@@ -234,7 +124,18 @@ export function Topbar({ breadcrumbs = [], onMenuToggle, isDoctor = false }) {
         <NotificationBell role={user?.role === 'DOCTOR' ? 'DOCTOR' : 'NAVIGATOR'} />
         <button className="topbar-icon-btn" title="Help">❓</button>
         {/* Avatar with dropdown — replaces naked onClick logout */}
-        <AvatarMenu user={user} logout={logout} />
+        <AccountMenu
+          initials={
+            ((user?.firstName?.[0] || '') + (user?.lastName?.[0] || ''))
+            || (user?.name?.split(' ').map(n => n[0]).join('').slice(0, 2) || 'NA')
+          }
+          name={user?.name || user?.email}
+          role={user?.role === 'DOCTOR' ? 'Doctor'
+            : user?.role === 'ADMIN' ? 'Admin' : 'Health Navigator'}
+          secondary={user?.email}
+          settingsTo="/settings"
+          onLogout={logout}
+        />
       </div>
     </header>
   );
