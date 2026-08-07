@@ -281,7 +281,6 @@ export default function PatientLabTestOrderDetailPage() {
             {/* Test details */}
             <Card title="Test Details">
               <KV label="Plan"         value={order.planName} />
-              <KV label="Plan ID"      value={order.planId} />
               <KV label="No. of Tests" value={order.noOfTests} />
               <KV label="Fasting"      value={order.fastingRequired === 'Yes' ? 'Required' : order.fastingRequired === 'No' ? 'Not required' : order.fastingRequired} />
               <KV label="Ordered on"   value={fmt(order.orderAudit?.createdTs)} />
@@ -329,7 +328,6 @@ export default function PatientLabTestOrderDetailPage() {
               <KV label="Name"   value={order.patientName} />
               <KV label="Phone"  value={order.patientPhone} />
               <KV label="Email"  value={order.patientEmail} />
-              <KV label="Code"   value={order.patientCode} />
             </Card>
 
           </div>
