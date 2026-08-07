@@ -21,6 +21,20 @@ import { patientPlanAPI } from '../services/api';
 import { useToast } from '../context/ToastContext';
 import { openRazorpayCheckout } from '../services/razorpay';
 
+async function handleDownloadPlanInvoice(patientId, toast, setDownloading) {
+  if (!patientId) return;
+  setDownloading(true);
+  try {
+    const res = await patientPlanAPI.downloadInvoice(patientId);
+    const win = window.open(res.data.downloadUrl, '_blank', 'noopener');
+    if (!win) toast.error('Pop-up blocked — please allow pop-ups for this site and try again.');
+  } catch (err) {
+    toast.error(err.response?.data?.message || 'Could not generate an invoice for your plan.');
+  } finally {
+    setDownloading(false);
+  }
+}
+
 function isStillActive(patient) {
   if (patient?.subscriptionStatus !== 'ACTIVE' || !patient?.subscriptionRenewalAt) return false;
   return new Date(patient.subscriptionRenewalAt) > new Date();
@@ -31,6 +45,7 @@ export default function PatientSubscriptionPage() {
   const { toast } = useToast();
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
+  const [downloadingInvoice, setDownloadingInvoice] = useState(false);
 
   const active = isStillActive(patient);
 
@@ -132,6 +147,18 @@ export default function PatientSubscriptionPage() {
                 year: 'numeric', month: 'long', day: 'numeric',
               })}
             </div>
+            <button
+              type="button"
+              onClick={() => handleDownloadPlanInvoice(patient.id, toast, setDownloadingInvoice)}
+              disabled={downloadingInvoice}
+              style={{
+                marginTop: 14, background: 'none', border: '1px solid var(--green)',
+                borderRadius: 'var(--radius-sm)', padding: '7px 14px', fontSize: 13, fontWeight: 600,
+                color: 'var(--green)', cursor: downloadingInvoice ? 'not-allowed' : 'pointer',
+              }}
+            >
+              {downloadingInvoice ? 'Generating…' : '⬇ Download Invoice'}
+            </button>
           </div>
         ) : (
           <div style={{

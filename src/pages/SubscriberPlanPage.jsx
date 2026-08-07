@@ -65,11 +65,27 @@ function isStillActive(subscriber) {
 }
 
 function CurrentPlanCard({ subscriber }) {
+  const { toast } = useToast();
+  const [downloadingInvoice, setDownloadingInvoice] = useState(false);
   const planLabel = PLAN_NAME[subscriber.subscriptionPlan] || subscriber.subscriptionPlan;
   const sizeLabel = subscriber.householdSize === 'COUPLE' ? 'Couple' : 'Individual';
   const renewalDate = subscriber.subscriptionRenewalAt
     ? new Date(subscriber.subscriptionRenewalAt).toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' })
     : null;
+
+  async function handleDownloadInvoice() {
+    if (downloadingInvoice) return;
+    setDownloadingInvoice(true);
+    try {
+      const res = await subscriberAPI.downloadInvoice(subscriber.subscriberId);
+      const win = window.open(res.data.downloadUrl, '_blank', 'noopener');
+      if (!win) toast.error('Pop-up blocked — please allow pop-ups for this site and try again.');
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Could not generate an invoice for your plan.');
+    } finally {
+      setDownloadingInvoice(false);
+    }
+  }
 
   return (
     <div className="card">
@@ -87,6 +103,15 @@ function CurrentPlanCard({ subscriber }) {
           Renews on <strong>{renewalDate}</strong>
         </div>
       )}
+      <button
+        type="button"
+        className="btn btn-secondary btn-sm"
+        onClick={handleDownloadInvoice}
+        disabled={downloadingInvoice}
+        style={{ marginTop: 12 }}
+      >
+        {downloadingInvoice ? 'Generating…' : '⬇ Download Invoice'}
+      </button>
       <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 10 }}>
         You can upgrade your plan or household size below at any time — you'll only pay the difference,
         and your renewal date stays the same. Downgrades aren't available while your plan is active —

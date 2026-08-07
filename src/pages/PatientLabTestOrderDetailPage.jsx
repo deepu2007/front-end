@@ -170,6 +170,21 @@ export default function PatientLabTestOrderDetailPage() {
   const [order, setOrder]   = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError]   = useState('');
+  const [downloadingInvoice, setDownloadingInvoice] = useState(false);
+
+  async function handleDownloadInvoice() {
+    if (!order?.patientId || downloadingInvoice) return;
+    setDownloadingInvoice(true);
+    try {
+      const res = await labTestOrderAPI.downloadInvoice(order.patientId, orderId);
+      const win = window.open(res.data.downloadUrl, '_blank', 'noopener');
+      if (!win) setError('Pop-up blocked — please allow pop-ups for this site and try again.');
+    } catch (err) {
+      setError(err.response?.data?.message || 'Could not generate an invoice for this order.');
+    } finally {
+      setDownloadingInvoice(false);
+    }
+  }
 
   const fetchOrder = useCallback(async () => {
     if (!orderId) return;
@@ -293,6 +308,20 @@ export default function PatientLabTestOrderDetailPage() {
               <KV label="Currency"   value={order.currency} />
               <KV label="Payment ID" value={order.razorpayPaymentId} />
               <KV label="Order ID"   value={order.razorpayOrderId} />
+              {order.razorpayPaymentId && (
+                <button
+                  type="button"
+                  onClick={handleDownloadInvoice}
+                  disabled={downloadingInvoice}
+                  style={{
+                    marginTop: 12, background: 'none', border: '1px solid var(--brand-accent)',
+                    borderRadius: 'var(--radius-sm)', padding: '7px 14px', fontSize: 13, fontWeight: 600,
+                    color: 'var(--brand-accent)', cursor: downloadingInvoice ? 'not-allowed' : 'pointer',
+                  }}
+                >
+                  {downloadingInvoice ? 'Generating…' : '⬇ Download Invoice'}
+                </button>
+              )}
             </Card>
 
             {/* Patient info */}
