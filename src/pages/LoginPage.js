@@ -275,7 +275,7 @@ export default function LoginPage() {
         {/* ── Divider ──────────────────────────────────────── */}
         <div className="login-divider"><span>or</span></div>
 
-        {/* ── Hospital SSO ─────────────────────────────────── */}
+        {/* ── Previu SSO ────────────────────────────────────── */}
         <button
           className="login-sso-btn"
           type="button"
@@ -284,7 +284,7 @@ export default function LoginPage() {
           style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10 }}
         >
           <GoogleIcon />
-          Sign in with Hospital SSO
+          Sign in with Previu SSO
         </button>
         <div style={{ fontSize: 11, color: 'var(--text-muted)', textAlign: 'center', marginTop: 5 }}>
           For @previu.health Google accounts only
@@ -294,6 +294,13 @@ export default function LoginPage() {
           Are you a customer?{' '}
           <a href="/login" style={{ color: 'var(--brand-blue)', fontWeight: 600, textDecoration: 'none' }}>
             Customer login →
+          </a>
+        </div>
+
+        <div style={{ marginTop: 8, textAlign: 'center', fontSize: 12, color: 'var(--text-muted)' }}>
+          Are you a subscriber?{' '}
+          <a href="/subscriber-login" style={{ color: 'var(--brand-blue)', fontWeight: 600, textDecoration: 'none' }}>
+            Subscriber login →
           </a>
         </div>
 

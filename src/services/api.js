@@ -110,6 +110,11 @@ export const appointmentAPI = {
   // that plain `create()` stays here unchanged for any other caller that
   // still needs an unpaid appointment.
   navigatorBook: (data) => api.post('/appointments/navigator/book', data),
+  // Aug 2026 — returns { downloadUrl, expiresAt, fileName }, same shape as
+  // healthRecordAPI.getDownloadUrl. Only appointments with a real payment
+  // record have an invoice; caller should handle a 400 gracefully.
+  downloadInvoice: (patientId, appointmentId) =>
+    api.get(`/patients/${patientId}/appointments/${appointmentId}/invoice`),
 };
 
 // ─── Doctor Notes — clinical notes authored by doctors, visible to navigators ──
@@ -211,6 +216,12 @@ export const subscriberAPI = {
   // 30 Jul 2026 — Enhancement #4: Navigator/Doctor notes visible to subscriber.
   notes: (subscriberId, patientId) =>
     api.get(`/subscribers/${subscriberId}/beneficiaries/${patientId}/notes`),
+  // Aug 2026 — returns { downloadUrl, expiresAt, fileName }. Best-effort:
+  // no per-transaction payment record exists for subscriber plan purchases,
+  // so the amount shown is today's published price, not necessarily what
+  // was actually charged historically.
+  downloadInvoice: (subscriberId) =>
+    api.get(`/subscribers/${subscriberId}/plan/invoice`),
 };
 
 // ─── Navigator/Admin — link or detach a patient's subscriber ───────────────
@@ -234,6 +245,10 @@ export const subscriberSearchAPI = {
 export const patientPlanAPI = {
   createOrder: (patientId, plan) => api.post(`/patients/${patientId}/plan/order`, { plan }),
   verifyOrder: (patientId, data) => api.post(`/patients/${patientId}/plan/verify`, data),
+  // Aug 2026 — returns { downloadUrl, expiresAt, fileName }. Best-effort:
+  // no per-transaction payment record exists for this flow either, so the
+  // amount shown is today's published BASIC plan price.
+  downloadInvoice: (patientId) => api.get(`/patients/${patientId}/plan/invoice`),
 };
 
 // ─── Guardian Dubai — Magic-link summary ───────────────────────────────────
@@ -315,6 +330,11 @@ export const labTestOrderAPI = {
   create: (data) => api.post('/lab-test-orders', data),
   update: (id, data) => api.put(`/lab-test-orders/${id}`, data),
   refundRequest: (data) => api.post('/lab-test-orders/refund-request', data),
+  // Aug 2026 — returns { downloadUrl, expiresAt, fileName }. Only orders
+  // with a recorded payment have an invoice; caller should handle a 400
+  // gracefully (e.g. an order still awaiting payment confirmation).
+  downloadInvoice: (patientId, orderId) =>
+    api.get(`/patients/${patientId}/lab-tests/${orderId}/invoice`),
 };
 
 // ─── Navigators (User Management) ─────────────────────────────────────────

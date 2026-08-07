@@ -7,6 +7,7 @@ import { useNavigate } from 'react-router-dom';
 import { PatientAppShell } from '../components/PatientLayout';
 import { usePatient } from '../context/PatientContext';
 import { appointmentAPI } from '../services/api';
+import { useToast } from '../context/ToastContext';
 
 const STATUS_COLORS = {
   SCHEDULED:  { bg: '#e8f5ec', color: '#166534', label: 'Scheduled' },
@@ -19,13 +20,29 @@ function statusStyle(status) {
   return STATUS_COLORS[status] ?? { bg: '#f1f5f9', color: '#475569', label: status };
 }
 
-function AppointmentCard({ appt, onCancel }) {
+function AppointmentCard({ appt, onCancel, patientId }) {
+  const { toast } = useToast();
+  const [downloadingInvoice, setDownloadingInvoice] = useState(false);
   const s = statusStyle(appt.status);
   const dt = appt.appointmentDate
     ? new Date(appt.appointmentDate).toLocaleDateString('en-IN', {
         weekday: 'short', day: 'numeric', month: 'short', year: 'numeric',
       })
     : '—';
+
+  async function handleDownloadInvoice() {
+    if (!patientId || downloadingInvoice) return;
+    setDownloadingInvoice(true);
+    try {
+      const res = await appointmentAPI.downloadInvoice(patientId, appt.id);
+      const win = window.open(res.data.downloadUrl, '_blank', 'noopener');
+      if (!win) toast.error('Pop-up blocked — please allow pop-ups for this site and try again.');
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Could not generate an invoice for this appointment.');
+    } finally {
+      setDownloadingInvoice(false);
+    }
+  }
 
   return (
     <div style={{
@@ -79,6 +96,21 @@ function AppointmentCard({ appt, onCancel }) {
             }}
           >
             Cancel
+          </button>
+        )}
+        {appt.status === 'COMPLETED' && (
+          <button
+            onClick={handleDownloadInvoice}
+            disabled={downloadingInvoice}
+            style={{
+              padding: '6px 14px', borderRadius: 'var(--radius-md)',
+              border: '1px solid var(--brand-accent)',
+              background: 'none', color: 'var(--brand-accent)',
+              fontSize: 13, fontWeight: 600, cursor: downloadingInvoice ? 'not-allowed' : 'pointer',
+              fontFamily: 'inherit',
+            }}
+          >
+            {downloadingInvoice ? 'Generating…' : '⬇ Invoice'}
           </button>
         )}
       </div>
@@ -259,7 +291,7 @@ export default function PatientAppointmentsPage() {
             ) : (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
                 {upcoming.map(a => (
-                  <AppointmentCard key={a.id} appt={a} onCancel={handleCancel} />
+                  <AppointmentCard key={a.id} appt={a} onCancel={handleCancel} patientId={patient?.id} />
                 ))}
               </div>
             )}
@@ -277,7 +309,7 @@ export default function PatientAppointmentsPage() {
               </h2>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
                 {cancelled.map(a => (
-                  <AppointmentCard key={a.id} appt={a} onCancel={handleCancel} />
+                  <AppointmentCard key={a.id} appt={a} onCancel={handleCancel} patientId={patient?.id} />
                 ))}
               </div>
             </section>
@@ -292,7 +324,7 @@ export default function PatientAppointmentsPage() {
               </h2>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
                 {past.map(a => (
-                  <AppointmentCard key={a.id} appt={a} onCancel={handleCancel} />
+                  <AppointmentCard key={a.id} appt={a} onCancel={handleCancel} patientId={patient?.id} />
                 ))}
               </div>
             </section>
