@@ -25,6 +25,7 @@ import EmptyState from '../components/EmptyState';
 import ErrorBoundary from '../components/ErrorBoundary';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
+import { effectivePanelAPI } from '../services/api';
 import {
   doctorPatientAPI,
   triageReportAPI,
@@ -406,6 +407,7 @@ export default function DoctorPatientDetailPage() {
   const [notes,         setNotes]         = useState([]);
   const [loading,       setLoading]       = useState(true);
   const [error,         setError]         = useState(null);
+  const [recommendedRetests, setRecommendedRetests] = useState(0);
   // 20 Jul 2026 UX pass: Documents/Notes moved out of DoctorTriageView's
   // tab bar into icon buttons on the hero card, next to Chat — they're
   // reference material about the patient, not interpretations of a
@@ -476,6 +478,17 @@ export default function DoctorPatientDetailPage() {
     }
     load();
   }, [patientId, user?.email]);
+
+  // Independent of the load() above, same "fetch on its own, a failure here
+  // is just no badge, never a page error" pattern EffectivePanelTab itself
+  // uses for the same endpoint. Only the count is needed here — the full
+  // breakdown lives in the Current Markers tab this badge points at.
+  useEffect(() => {
+    if (!patientId) return;
+    effectivePanelAPI.get(patientId)
+      .then(res => setRecommendedRetests(res.data?.recommendations?.length || 0))
+      .catch(() => {});
+  }, [patientId]);
 
   useEffect(() => {
     if (patient) {
@@ -594,6 +607,10 @@ export default function DoctorPatientDetailPage() {
             {patient.visitCount != null && (
               <span className="badge badge-confirmed">
                 {patient.visitCount} visit{patient.visitCount !== 1 ? 's' : ''}
+              </span>)}
+            {recommendedRetests > 0 && (
+              <span className="badge badge-moderate" title="See the Current Markers tab">
+                🔁 {recommendedRetests} retest{recommendedRetests !== 1 ? 's' : ''} recommended
               </span>)}
           </div>
         </div>

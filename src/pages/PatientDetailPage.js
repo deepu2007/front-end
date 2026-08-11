@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { AppShell } from '../components/Layout';
-import { patientAPI, appointmentAPI, addressAPI, doctorNoteAPI } from '../services/api';
+import { patientAPI, appointmentAPI, addressAPI, doctorNoteAPI, effectivePanelAPI } from '../services/api';
 // healthRecordAPI is used inside HealthRecordsTab directly — not needed here
 import LabTriageTab from '../components/labtriage/LabTriageTab';
 import HealthRecordsTab from '../components/healthrecords/HealthRecordsTab';
@@ -31,6 +31,7 @@ export default function PatientDetailPage() {
   const [activeTab,    setActiveTab]    = useState(searchParams.get('tab') || 'Overview');
   const autoOpenRecordId = searchParams.get('recordId') || null;
   const [loading,      setLoading]      = useState(true);
+  const [recommendedRetests, setRecommendedRetests] = useState(0);
 
   // Reschedule modal state — kept local to this component, not in URL/global state
   const [rescheduleTarget, setRescheduleTarget] = useState(null); // appointment object or null
@@ -62,6 +63,17 @@ export default function PatientDetailPage() {
     };
     load();
   }, [id, navigate]);
+
+  // Independent of the load() above, same "fetch on its own, a failure here
+  // is just no badge, never a page error" pattern EffectivePanelTab itself
+  // uses for the same endpoint. Only the count is needed here — the full
+  // breakdown lives in the Current Markers tab this badge points at.
+  useEffect(() => {
+    if (!id) return;
+    effectivePanelAPI.get(id)
+      .then(res => setRecommendedRetests(res.data?.recommendations?.length || 0))
+      .catch(() => {});
+  }, [id]);
 
   if (loading) return (
     <AppShell breadcrumbs={[{ label: 'Patients', to: '/patients' }, { label: 'Loading…' }]}>
@@ -105,6 +117,11 @@ export default function PatientDetailPage() {
             )}
             {patient.riskLevel && (
               <span className="badge badge-purple">⚠ {patient.riskLevel} Risk</span>
+            )}
+            {recommendedRetests > 0 && (
+              <span className="badge badge-moderate" title="See the Current Markers tab">
+                🔁 {recommendedRetests} retest{recommendedRetests !== 1 ? 's' : ''} recommended
+              </span>
             )}
           </div>
         </div>
