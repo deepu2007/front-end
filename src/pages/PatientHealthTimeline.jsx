@@ -710,6 +710,33 @@ export default function PatientHealthTimeline() {
 
         {!loading && hasData && (
           <>
+            {/* Section 0 — Current markers link-out. Deliberately no data
+                fetched here — the full fresh/stale/never-tested breakdown
+                lives on its own page (PatientCurrentMarkersPage), reached
+                the same "link from here, not a new sidebar item" way My
+                Biological Age already is. */}
+            <Section
+              title="Your current markers"
+              subtitle="Every draw on file, not just your latest report"
+              action={
+                <Link
+                  to="/patient/markers"
+                  style={{
+                    fontSize: 12, fontWeight: 600, color: 'var(--brand-accent)',
+                    whiteSpace: 'nowrap', flexShrink: 0,
+                  }}
+                >
+                  View all →
+                </Link>
+              }
+            >
+              <div style={{ fontSize: 13, color: 'var(--text-secondary)', lineHeight: 1.6 }}>
+                A single report doesn't retest everything — this pulls together your most
+                recent value for every marker you've ever had checked, so nothing looks
+                "gone" just because a recent report only covered a few things.
+              </div>
+            </Section>
+
             {/* Section 1 — Previu Age trajectory */}
             <Section
               title="Biological age over time"
