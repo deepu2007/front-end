@@ -150,6 +150,14 @@ export const preCallBriefingAPI = {
   get: (patientId) => api.get(`/patients/${patientId}/pre-call-briefing`),
 };
 
+// ─── Effective Panel (correction reports, Phase 2) ─────────────────────────
+// The patient's current marker picture assembled across every draw on file —
+// fresh (within its validity window), stale (aged out but still shown), and
+// never-tested — rather than whichever single triage ran most recently.
+export const effectivePanelAPI = {
+  get: (patientId) => api.get(`/patients/${patientId}/effective-panel`),
+};
+
 // ─── Payments ─────────────────────────────────────────────────────────────
 export const paymentAPI = {
   sendPaymentLink: (data) => api.post('/payments/send-payment-link', data),
