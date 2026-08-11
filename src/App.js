@@ -58,6 +58,7 @@ import PatientHealthTimeline   from './pages/PatientHealthTimeline';
 import PatientOnboardingPage   from './pages/PatientOnboardingPage';
 import PatientCarePlanPage     from './pages/PatientCarePlanPage';
 import PatientTriageResultPage from './pages/PatientTriageResultPage';
+import PatientCurrentMarkersPage from './pages/PatientCurrentMarkersPage';
 import PatientUploadPage       from './pages/PatientUploadPage';
 import PatientRecordsPage      from './pages/PatientRecordsPage';
 import PatientCareTeamPage     from './pages/PatientCareTeamPage';
@@ -230,6 +231,8 @@ function AppRoutes() {
         element={<PatientRoute><PatientCarePlanPage /></PatientRoute>} />
       <Route path="/patient/results/:triageId?"
         element={<PatientRoute><PatientTriageResultPage /></PatientRoute>} />
+      <Route path="/patient/markers"
+        element={<PatientRoute><PatientCurrentMarkersPage /></PatientRoute>} />
       <Route path="/patient/upload"
         element={<PatientRoute><PatientUploadPage /></PatientRoute>} />
       <Route path="/patient/records"
