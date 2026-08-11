@@ -5,9 +5,10 @@ import { patientAPI, appointmentAPI, addressAPI, doctorNoteAPI } from '../servic
 // healthRecordAPI is used inside HealthRecordsTab directly — not needed here
 import LabTriageTab from '../components/labtriage/LabTriageTab';
 import HealthRecordsTab from '../components/healthrecords/HealthRecordsTab';
+import EffectivePanelTab from '../components/healthrecords/EffectivePanelTab';
 import SubscriberLinkPanel from '../components/SubscriberLinkPanel';
 
-const TABS = ['Overview', 'Appointments', 'Health Records', 'Addresses', 'Notes', 'Lab Triage'];
+const TABS = ['Overview', 'Appointments', 'Health Records', 'Current Markers', 'Addresses', 'Notes', 'Lab Triage'];
 
 const DOC_ICONS = {
   'Lab Results': '🧪',
@@ -283,6 +284,13 @@ export default function PatientDetailPage() {
       {activeTab === 'Health Records' && (
         <div className="fade-in-up">
           <HealthRecordsTab patient={patient} autoOpenRecordId={autoOpenRecordId} />
+        </div>
+      )}
+
+      {/* ── CURRENT MARKERS ── */}
+      {activeTab === 'Current Markers' && (
+        <div className="fade-in-up">
+          <EffectivePanelTab patient={patient} />
         </div>
       )}
 
