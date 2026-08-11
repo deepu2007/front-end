@@ -85,13 +85,13 @@ export default function PatientListPage() {
       <div className="stats-row fade-in-up delay-1">
         <div className="stat-card">
           <div className="stat-label">Total Patients</div>
-          <div className="stat-value">{stats.total ?? totalCount ?? '—'}</div>
+          <div className="stat-value">{stats.totalPatients ?? totalCount ?? '—'}</div>
           <div className="stat-change">↑ registered</div>
         </div>
         <div className="stat-card">
           <div className="stat-label">Active</div>
           <div className="stat-value" style={{ color: 'var(--green)' }}>
-            {stats.active ?? '—'}
+            {stats.totalActive ?? '—'}
           </div>
           <div className="stat-change">currently enrolled</div>
         </div>
