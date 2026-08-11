@@ -159,6 +159,7 @@ export default function PatientTriageResultPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError]     = useState(null);
   const [markers, setMarkers] = useState([]);
+  const [markerCount, setMarkerCount] = useState(null); // total, before the top-8 slice below
   const fetchedRef            = useRef(false);
 
   // Full clinical report (6-tab TriageReportModal — same component navigators use).
@@ -196,6 +197,7 @@ export default function PatientTriageResultPage() {
           try {
             const raw  = JSON.parse(found.claudeRawResponse);
             const mkrs = raw.markers || raw.sub_scores?.markers || [];
+            setMarkerCount(mkrs.length);
             setMarkers(mkrs.slice(0, 8)); // show top 8
           } catch { /* claudeRawResponse may be null or malformed — safe to ignore */ }
         }
@@ -331,6 +333,70 @@ export default function PatientTriageResultPage() {
             </div>
           )}
         </div>
+
+        {/* Follow-up scope notice — this report didn't retest everything.
+            reportScope/riskFloorApplied come straight through from
+            /triage-history (V75, HealthRecordService.toTriageResponse) —
+            the backend has always computed these; nothing here recomputes
+            anything, it just surfaces what was already being returned and
+            ignored. Placed before "What this means" so the caveat is read
+            before any reassuring risk-level copy. */}
+        {result.reportScope === 'FOLLOW_UP' && (
+          <div style={{
+            padding: '14px 16px', borderRadius: 10,
+            background: 'var(--blue-bg)', border: '1.5px solid var(--blue)',
+            marginBottom: 16, display: 'flex', gap: 10, alignItems: 'flex-start',
+          }}>
+            <span style={{ fontSize: 18 }}>ℹ️</span>
+            <div>
+              <div style={{
+                fontWeight: 700, fontSize: 13, color: 'var(--blue)',
+                fontFamily: 'var(--font-body)', marginBottom: 4,
+              }}>
+                This was a follow-up test, not a full panel
+              </div>
+              <p style={{
+                fontSize: 13, color: 'var(--text-secondary)', margin: 0,
+                fontFamily: 'var(--font-body)', lineHeight: 1.6,
+              }}>
+                {markerCount
+                  ? `This report covers ${markerCount} marker${markerCount === 1 ? '' : 's'}`
+                  : 'This report covers a small set of markers'} — it doesn't
+                re-check everything. Markers not in this report keep their last known
+                value rather than resetting to "unknown".{' '}
+                <button
+                  type="button"
+                  onClick={() => navigate('/patient/markers')}
+                  style={{
+                    background: 'none', border: 'none', padding: 0,
+                    color: 'var(--blue)', fontWeight: 700, cursor: 'pointer',
+                    textDecoration: 'underline', fontSize: 13, fontFamily: 'var(--font-body)',
+                  }}
+                >
+                  View your full current picture →
+                </button>
+              </p>
+            </div>
+          </div>
+        )}
+
+        {result.riskFloorApplied && (
+          <div style={{
+            padding: '14px 16px', borderRadius: 10,
+            background: 'var(--amber-bg)', border: '1.5px solid var(--amber)',
+            marginBottom: 16, display: 'flex', gap: 10, alignItems: 'flex-start',
+          }}>
+            <span style={{ fontSize: 18 }}>⚠️</span>
+            <p style={{
+              fontSize: 13, color: 'var(--text-secondary)', margin: 0,
+              fontFamily: 'var(--font-body)', lineHeight: 1.6,
+            }}>
+              The risk level above reflects a higher reading carried over from an earlier
+              report — this recheck alone didn't show enough to lower it. We never reduce
+              your risk level based on a partial recheck by itself.
+            </p>
+          </div>
+        )}
 
         {/* What this means */}
         <section style={{
