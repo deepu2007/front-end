@@ -2,12 +2,20 @@
 //
 // Inline triage report viewer for the doctor portal.
 // 8 sub-tabs: Overview · All Markers · Disease Risk · Trajectory ·
-//             Convergence · Action Plan · Lifestyle · Notes
+//             Convergence · Action Plan · Lifestyle · Current Markers
 //
 // Gap 2 addition: LOW confidence banner — shown when confidenceLevel === 'LOW'
 // (first draw). The Constitution §I.1: "First draw only = LOW confidence.
 // Escalation above AMBER blocked. Confidence basis must be stated in every
 // clinical output."
+//
+// Current Markers tab (11 Aug 2026): reuses EffectivePanelTab from the
+// navigator portal's Current Markers tab verbatim — it is portal-agnostic
+// (fetches GET /api/patients/{patientId}/effective-panel from the `patient`
+// prop it's given) so nothing doctor-specific needed to be built. Unlike the
+// other 7 tabs here, it is not derived from `report` — it reflects every
+// draw on file, not just the one being viewed — which is why it reads
+// patientAdapted directly rather than any triage-result-shaped data.
 
 import React, { useState, useEffect, useCallback } from 'react';
 import {
@@ -18,6 +26,7 @@ import {
 } from '../healthrecords/TriageReportModal';
 import EmptyState from '../EmptyState';
 import ErrorBoundary from '../ErrorBoundary';
+import EffectivePanelTab from '../healthrecords/EffectivePanelTab';
 
 // ── Adapter: TriageReportDto → TriageReportModal prop shapes ──────────────────
 
@@ -973,6 +982,7 @@ export default function DoctorTriageView({
     { id: 'convergence', n: '05', label: 'Convergence' },
     { id: 'actions',     n: '06', label: 'Action Plan' },
     { id: 'lifestyle',   n: '07', label: 'Lifestyle' },
+    { id: 'current',     n: '08', label: 'Current Markers' },
   ];
 
   // handleDownload now recomputes everything it needs from the raw report/
@@ -1202,6 +1212,12 @@ export default function DoctorTriageView({
 
         {tab === 'lifestyle' && (
           <LifestyleTab triage={triageResult} patientId={patientAdapted?.id} recordId={healthRecord.id} />
+        )}
+
+        {tab === 'current' && (
+          <ErrorBoundary label="Current markers panel">
+            <EffectivePanelTab patient={patientAdapted} />
+          </ErrorBoundary>
         )}
       </div>
 
