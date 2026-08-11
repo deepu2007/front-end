@@ -236,7 +236,7 @@ export default function LoginPage() {
 
         {/* ── Email & Password tab ─────────────────────────── */}
         {activeTab === 'email' && (
-          <form onSubmit={handleEmailLogin}>
+          <form onSubmit={handleEmailLogin} noValidate>
             <div className="form-group" style={{ marginBottom: 16 }}>
               <label className="form-label">Email Address</label>
               <input

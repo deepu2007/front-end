@@ -52,7 +52,7 @@ const TXN_LABELS = {
 
 export default function PatientWalletPage() {
   const { patient } = usePatient();
-  const toast = useToast();
+  const { toast } = useToast();
 
   const [balanceMinorUnits, setBalanceMinorUnits] = useState(null);
   const [transactions, setTransactions] = useState([]);

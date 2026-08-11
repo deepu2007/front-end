@@ -65,7 +65,7 @@ function AppointmentCard({ appt, onCancel, patientId }) {
         </div>
         <div>
           <div style={{ fontWeight: 600, fontSize: 15, color: 'var(--text-primary)', marginBottom: 3 }}>
-            Dr. {appt.doctorName ?? appt.doctor?.firstName ?? '—'} {appt.doctor?.lastName ?? ''}
+            {appt.doctorName ?? `Dr. ${appt.doctor?.firstName ?? '—'} ${appt.doctor?.lastName ?? ''}`}
           </div>
           <div style={{ fontSize: 13, color: 'var(--text-secondary)' }}>
             {dt} {appt.appointmentTime ? `· ${appt.appointmentTime}` : ''}
@@ -199,7 +199,7 @@ export default function PatientAppointmentsPage() {
             </div>
             <p style={{ fontSize: 13, color: 'var(--text-secondary)', lineHeight: 1.6, marginBottom: 20 }}>
               Your appointment with{' '}
-              <strong>Dr. {confirmAppt.doctorName ?? confirmAppt.doctor?.firstName ?? '—'}</strong>
+              <strong>{confirmAppt.doctorName ?? `Dr. ${confirmAppt.doctor?.firstName ?? '—'}`}</strong>
               {confirmAppt.appointmentDate && (
                 <> on <strong>{new Date(confirmAppt.appointmentDate)
                   .toLocaleDateString('en-IN', { weekday:'short', day:'numeric', month:'short' })}</strong></>

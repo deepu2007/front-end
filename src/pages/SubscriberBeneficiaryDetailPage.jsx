@@ -150,7 +150,7 @@ function AppointmentRow({ appointment }) {
     <ListRow>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
         <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-primary)' }}>
-          {appointment.doctorName ? `Dr. ${appointment.doctorName}` : 'Doctor'}
+          {appointment.doctorName || 'Doctor'}
           {appointment.appointmentType ? ` — ${appointment.appointmentType}` : ''}
         </div>
         <RowMeta>{formatApptWhen(appointment)}</RowMeta>

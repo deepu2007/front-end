@@ -228,7 +228,7 @@ function OtpTab({ onSuccess }) {
   }
 
   if (step === 'phone') return (
-    <form onSubmit={sendOtp}>
+    <form onSubmit={sendOtp} noValidate>
       <label style={{ fontSize: 13, fontWeight: 500, color: 'var(--text-secondary)', display: 'block', marginBottom: 6 }}>Phone number</label>
       <input type="tel" value={phone} onChange={e => setPhone(e.target.value)}
         placeholder="e.g. 9876543210" style={inputStyle} autoFocus required
@@ -242,7 +242,7 @@ function OtpTab({ onSuccess }) {
   );
 
   return (
-    <form onSubmit={verifyOtp}>
+    <form onSubmit={verifyOtp} noValidate>
       <button type="button" onClick={() => { setStep('phone'); setOtp(''); setError(''); }}
         style={{ background: 'none', border: 'none', color: 'var(--text-muted)', fontSize: 13, cursor: 'pointer', padding: 0, marginBottom: 16 }}>
         ← Back
@@ -302,7 +302,7 @@ function PasswordTab({ onSuccess }) {
   }
 
   return (
-    <form onSubmit={handleSubmit}>
+    <form onSubmit={handleSubmit} noValidate>
       <label style={{ fontSize: 13, fontWeight: 500, color: 'var(--text-secondary)', display: 'block', marginBottom: 6 }}>Phone number</label>
       <input type="tel" value={phone} onChange={e => setPhone(e.target.value)}
         placeholder="e.g. 9876543210" style={inputStyle} autoFocus required
