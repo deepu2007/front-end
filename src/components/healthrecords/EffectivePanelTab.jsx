@@ -13,6 +13,13 @@
 // patient's other 30+ markers look silently "fine" simply because they
 // weren't in that document. This view makes the gap visible instead.
 //
+// `recommendations` (added alongside the fresh/stale/neverTested split) is a
+// narrower, actionable subset of stale + never-tested: only markers
+// EffectivePanelAssembler has a clinically reviewed retest window for.
+// Acute markers, gender-split ALT/GGT, and anything without a reviewed
+// window never appear there even if they're stale or never-tested — see
+// EffectivePanelAssembler.buildRecommendations's Javadoc.
+//
 // Read-only. Does not affect, and is not affected by, any risk score shown
 // elsewhere on this patient — see EffectivePanelAssembler's own Javadoc for
 // why that separation is deliberate at this stage.
@@ -46,6 +53,28 @@ function groupByDomain(codes) {
     (groups[domain] = groups[domain] || []).push(code);
   }
   return Object.entries(groups).sort(([a], [b]) => a.localeCompare(b));
+}
+
+const REASON_LABEL = { STALE: 'Retest', NEVER_TESTED: 'Baseline needed' };
+const REASON_BADGE = { STALE: 'badge-moderate', NEVER_TESTED: 'badge-unknown' };
+
+function RecommendationRow({ rec }) {
+  return (
+    <tr>
+      <td data-label="Marker">
+        <strong>{rec.markerName || rec.canonicalCode}</strong>
+        <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>{rec.canonicalCode}</div>
+      </td>
+      <td data-label="Reason">
+        <span className={`badge ${REASON_BADGE[rec.reason] || 'badge-unknown'}`}>
+          {REASON_LABEL[rec.reason] || rec.reason}
+        </span>
+      </td>
+      <td data-label="Detail">
+        <span style={{ fontSize: 12.5, color: 'var(--text-muted)' }}>{rec.detail}</span>
+      </td>
+    </tr>
+  );
 }
 
 function MarkerRow({ marker, showOverdue }) {
@@ -141,6 +170,23 @@ export default function EffectivePanelTab({ patient }) {
             <div className="empty-title">No lab data yet</div>
             <div className="empty-desc">This patient hasn't had any blood markers recorded.</div>
           </div>
+        </div>
+      )}
+
+      {panel.recommendations?.length > 0 && (
+        <div className="card" style={{ marginBottom: 18 }}>
+          <div className="card-title">🔁 Recommended Retests ({panel.recommendations.length})</div>
+          <div style={{ fontSize: 12.5, color: 'var(--text-muted)', marginBottom: 12 }}>
+            Worth ordering on the next visit — either aged out of their retest window or never
+            drawn for this patient. Excludes acute markers and anything without a clinically
+            reviewed retest window, so this list is deliberately narrower than Stale + Never Tested.
+          </div>
+          <table className="stack-table">
+            <thead><tr><th>Marker</th><th>Reason</th><th>Detail</th></tr></thead>
+            <tbody>
+              {panel.recommendations.map(r => <RecommendationRow key={r.canonicalCode} rec={r} />)}
+            </tbody>
+          </table>
         </div>
       )}
 
