@@ -35,7 +35,7 @@ function formatWhen(iso) {
 
 export default function PatientCareTeamPage() {
   const { patient } = usePatient();
-  const toast = useToast();
+  const { toast } = useToast();
   const [members, setMembers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);

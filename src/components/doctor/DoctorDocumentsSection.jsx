@@ -56,7 +56,7 @@ function chipStyle(active) {
 }
 
 export default function DoctorDocumentsSection({ patientId }) {
-  const toast = useToast();
+  const { toast } = useToast();
 
   const [records, setRecords]             = useState([]);
   const [loading, setLoading]             = useState(true);

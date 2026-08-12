@@ -240,7 +240,7 @@ export default function PreCallBriefingPage() {
                     })}
                   </div>
                   {briefing.nextAppointment.doctorName && (
-                    <div className="pcb-appt-doctor">Dr. {briefing.nextAppointment.doctorName}</div>
+                    <div className="pcb-appt-doctor">{briefing.nextAppointment.doctorName}</div>
                   )}
                   {briefing.nextAppointment.appointmentType && (
                     <div className="pcb-appt-type">{briefing.nextAppointment.appointmentType}</div>

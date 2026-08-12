@@ -47,7 +47,7 @@ function formatWhen(iso) {
 
 export default function PatientMessagesInboxPage() {
   const { user } = useAuth();
-  const toast = useToast();
+  const { toast } = useToast();
   const isDoctor = user?.role === 'DOCTOR';
   const relevantType = isDoctor ? 'PATIENT_DOCTOR' : 'PATIENT_NAVIGATOR';
 
