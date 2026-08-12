@@ -170,8 +170,8 @@ function ReportHeader({ report, patient, onDownload }) {
 
       <div style={{ display:'flex', gap:18, paddingLeft:18, borderLeft:'1px solid var(--rpt-line)', alignItems:'center' }}>
         {[
-          { l:'Claude AI',  v: report.claudeRiskScore },
-          { l:'Rnd Forest', v: report.rfRiskScore     },
+          { l:'Model1',  v: report.claudeRiskScore },
+          { l:'Model2', v: report.rfRiskScore     },
         ].map((s, i) => (
           <div key={i}>
             <div className="rpt-ss-l">{s.l}</div>

@@ -409,8 +409,8 @@ function AgreementBanner({ claudeLevel, rfLevel }) {
         </strong>
         <span style={{ color: 'var(--text-secondary)', marginLeft: 6 }}>
           {agree
-            ? `Both Claude AI and Random Forest predict ${claudeLevel.toUpperCase()} risk.`
-            : `Claude AI predicts ${claudeLevel?.toUpperCase()} risk; Random Forest predicts ${rfLevel?.toUpperCase()} risk. Consider running additional markers for clarity.`}
+            ? `Both Model1 and Model2 predict ${claudeLevel.toUpperCase()} risk.`
+            : `Model1 predicts ${claudeLevel?.toUpperCase()} risk; Model2 predicts ${rfLevel?.toUpperCase()} risk. Consider running additional markers for clarity.`}
         </span>
       </div>
     </div>
@@ -813,7 +813,7 @@ export default function LabTriageEngine({ patient }) {
         {loading && (
           <div className="lt-loading">
             <div className="lt-loading-dots"><div className="lt-dot" /><div className="lt-dot" /><div className="lt-dot" /></div>
-            <div className="lt-loading-text">Running India Registry + Claude AI + Random Forest…</div>
+            <div className="lt-loading-text">Running India Registry + Model1 + Model2…</div>
           </div>
         )}
 
@@ -821,7 +821,7 @@ export default function LabTriageEngine({ patient }) {
           <div className="lt-result-empty">
             <div className="lt-result-empty-icon">🫀</div>
             <div className="lt-result-empty-text">
-              Enter lab data and click <strong>Run Analysis</strong> to get India-calibrated severity levels + Claude AI + Random Forest
+              Enter lab data and click <strong>Run Analysis</strong> to get India-calibrated severity levels + Model1 + Model2
             </div>
           </div>
         )}
@@ -846,7 +846,7 @@ export default function LabTriageEngine({ patient }) {
 
               {/* ── Claude AI card ── */}
               <ModelCard
-                title="Claude AI"
+                title="Model1"
                 subtitle="Large Language Model · Anthropic"
                 accent="var(--brand-dark)"
                 badge={<RiskBadge level={claudeResult.risk_level} />}
@@ -896,7 +896,7 @@ export default function LabTriageEngine({ patient }) {
 
               {/* ── Random Forest card ── */}
               <ModelCard
-                title="Random Forest"
+                title="Model2"
                 subtitle={`Ensemble ML · ${rfResult.treesUsed}/${rfResult.totalTrees} Trees Used · Cleveland Dataset`}
                 accent="var(--brand-accent)"
                 badge={<RiskBadge level={rfResult.riskLevel} />}

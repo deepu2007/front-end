@@ -560,8 +560,8 @@ function OverviewTab({ triage, markers, missing, hideAcuteAlert = false }) {
         </div>
         <div style={{ display:'flex', gap:22 }}>
           {[
-            { l:'Claude AI', v:triage.claudeRiskScore, rl:triage.claudeRiskLevel },
-            { l:'Rnd Forest', v:triage.rfRiskScore, rl:triage.rfRiskLevel },
+            { l:'Model1', v:triage.claudeRiskScore, rl:triage.claudeRiskLevel },
+            { l:'Model2', v:triage.rfRiskScore, rl:triage.rfRiskLevel },
             { l:'Confidence', v:`${triage.rfConfidence ?? '—'}%`, sub:`${triage.rfTreesUsed}/${triage.rfTotalTrees} trees` },
           ].map((s,i) => (
             <React.Fragment key={i}>
@@ -581,7 +581,7 @@ function OverviewTab({ triage, markers, missing, hideAcuteAlert = false }) {
         <div className="rpt-ai">
           <div className="rpt-ai-glyph">🧠</div>
           <div>
-            <div className="rpt-ai-lbl">Claude AI · Clinical Intelligence</div>
+            <div className="rpt-ai-lbl">Model1 · Clinical Intelligence</div>
             <div className="rpt-ai-title">Key Findings</div>
             <div className="rpt-ai-body">{triage.claudeKeyFindings}</div>
           </div>
@@ -658,14 +658,14 @@ function MarkersTab({ markers, rfMarkers, triage }) {
     <div>
       <div className="rpt-sh" style={{ marginTop:0 }}>
         <div className="rpt-st">All Markers <span className="a">· {markers.length} detected</span></div>
-        <div className="rpt-ss">Claude AI extraction · {fmtDate(triage.createdAt)}</div>
+        <div className="rpt-ss">Model1 extraction · {fmtDate(triage.createdAt)}</div>
       </div>
 
       {markers.length === 0 && (
         <div className="rpt-placeholder">
           <div className="rpt-placeholder-icon">🔬</div>
           <div className="rpt-placeholder-title">No marker details available</div>
-          <div className="rpt-placeholder-body">Marker data could not be parsed from this report. The Claude AI raw response may not include structured marker data.</div>
+          <div className="rpt-placeholder-body">Marker data could not be parsed from this report. The Model1 raw response may not include structured marker data.</div>
         </div>
       )}
 
@@ -677,7 +677,7 @@ function MarkersTab({ markers, rfMarkers, triage }) {
       {rfMarkers.length > 0 && (
         <div>
           <div className="rpt-sh">
-            <div className="rpt-st">Random Forest <span className="a">· Feature Flags</span></div>
+            <div className="rpt-st">Model2 <span className="a">· Feature Flags</span></div>
             <div className="rpt-ss">{triage.rfTreesUsed}/{triage.rfTotalTrees} trees · {triage.rfConfidence}% confidence</div>
           </div>
           <div className="rpt-panel">
@@ -2328,7 +2328,7 @@ body{font-family:"Inter Tight",sans-serif;background:#F4EEE3;color:#1A2841;font-
       </div>
     </div>
     <div class="stats">
-      <div><div class="sl">Claude AI</div><div class="sv">${triage.claudeRiskScore??'—'}</div></div>
+      <div><div class="sl">Model1</div><div class="sv">${triage.claudeRiskScore??'—'}</div></div>
       <div><div class="sl">Rnd Forest</div><div class="sv">${triage.rfRiskScore??'—'}</div></div>
       <div><div class="sl">Markers</div><div class="sv">${markers.length}</div></div>
     </div>
@@ -2344,7 +2344,7 @@ ${triage.claudeKeyFindings ? `
 <div class="ai-box">
   <div class="ai-glyph">🧠</div>
   <div>
-    <div class="ai-lbl">Claude AI · Clinical Intelligence</div>
+    <div class="ai-lbl">Model1 · Clinical Intelligence</div>
     <div class="ai-title">Key Findings</div>
     <div class="ai-body">${triage.claudeKeyFindings}</div>
   </div>
@@ -2751,7 +2751,7 @@ export default function TriageReportModal({ triageResult, healthRecord, patient,
                 </div>
               </div>
               <div className="rpt-sum-stats">
-                <div><div className="rpt-ss-l">Claude AI</div><div className={`rpt-ss-v ${rl(triageResult.claudeRiskLevel)}`}>{triageResult.claudeRiskScore??'—'}</div></div>
+                <div><div className="rpt-ss-l">Model1</div><div className={`rpt-ss-v ${rl(triageResult.claudeRiskLevel)}`}>{triageResult.claudeRiskScore??'—'}</div></div>
                 <div><div className="rpt-ss-l">Rnd Forest</div><div className={`rpt-ss-v ${rl(triageResult.rfRiskLevel)}`}>{triageResult.rfRiskScore??'—'}</div></div>
                 <div><div className="rpt-ss-l">Markers</div><div className={`rpt-ss-v ${markers.filter(m=>m.status==='bad').length > 0 ? 'bad' : markers.filter(m=>m.status==='warn').length > 0 ? 'warn' : 'good'}`}>{markers.length}</div></div>
               </div>

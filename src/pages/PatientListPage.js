@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { AppShell } from '../components/Layout';
 import { patientAPI, statsAPI } from '../services/api';
+import PlanBadge from '../components/PlanBadge';
 
 const BREADCRUMBS = [{ label: 'Patients' }];
 const PAGE_SIZE = 10;
@@ -137,9 +138,10 @@ export default function PatientListPage() {
       <div className="table-wrap fade-in-up delay-3">
         <table>
           <thead>
-            {/* 8 headers for 8 cells. "Patient ID" was missing, which shifted
+            {/* 9 headers for 9 cells. "Patient ID" was missing, which shifted
                 every header one column left of the data it labelled — the
-                misalignment QA reported on this table. */}
+                misalignment QA reported on this table. Keep this count and the
+                colSpan values below in step with the cells. */}
             <tr>
               <th>Patient</th>
               <th>Patient ID</th>
@@ -147,6 +149,7 @@ export default function PatientListPage() {
               <th>Contact</th>
               <th>Navigator</th>
               <th>Last Visit</th>
+              <th>Plan</th>
               <th>Status</th>
               <th>Actions</th>
             </tr>
@@ -154,7 +157,7 @@ export default function PatientListPage() {
           <tbody>
             {loading ? (
               <tr>
-                <td colSpan={8}>
+                <td colSpan={9}>
                   <div className="loading-state">
                     <div className="spinner" />
                     Loading patients…
@@ -163,7 +166,7 @@ export default function PatientListPage() {
               </tr>
             ) : patients.length === 0 ? (
               <tr>
-                <td colSpan={8}>
+                <td colSpan={9}>
                   <div className="empty-state">
                     <div className="empty-icon">👥</div>
                     <div className="empty-title">No patients found</div>
@@ -190,6 +193,7 @@ export default function PatientListPage() {
                 <td>{p.phone || '—'}</td>
                 <td>{p.navigatorName || p.navigator?.name || '—'}</td>
                 <td>{p.lastVisit ? new Date(p.lastVisit).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : '—'}</td>
+                <td><PlanBadge patient={p} /></td>
                 <td>
                   <span className={`badge ${STATUS_COLORS[p.status] || 'badge-pending'}`}>
                     {p.status || 'Pending'}

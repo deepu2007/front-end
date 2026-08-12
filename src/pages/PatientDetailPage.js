@@ -7,6 +7,7 @@ import LabTriageTab from '../components/labtriage/LabTriageTab';
 import HealthRecordsTab from '../components/healthrecords/HealthRecordsTab';
 import EffectivePanelTab from '../components/healthrecords/EffectivePanelTab';
 import SubscriberLinkPanel from '../components/SubscriberLinkPanel';
+import PlanBadge from '../components/PlanBadge';
 
 const TABS = ['Overview', 'Appointments', 'Health Records', 'Current Markers', 'Addresses', 'Notes', 'Lab Triage'];
 
@@ -112,6 +113,10 @@ export default function PatientDetailPage() {
             <span className={`badge ${patient.status === 'ACTIVE' ? 'badge-active' : patient.status === 'INACTIVE' ? 'badge-inactive' : 'badge-pending'}`}>
               {patient.status || 'Pending'}
             </span>
+            {/* Sits in the hero rather than on one tab, so a navigator sees
+                whether this is a Guardian Dubai customer — and which plan they
+                are on — from every tab of the patient record. */}
+            <PlanBadge patient={patient} />
             {patient.medicalHistory && (
               <span className="badge badge-confirmed badge-prose">{patient.medicalHistory}</span>
             )}
