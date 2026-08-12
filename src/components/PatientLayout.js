@@ -217,6 +217,30 @@ export function PatientSidebar({ isOpen, onClose }) {
   );
 }
 
+// DEF-023: gender is a mandatory field on every current patient-creation path
+// (self-registration, navigator creation, subscriber-added beneficiary all
+// require it), but a legacy record predating that enforcement — or any
+// future path that doesn't go through PatientDTO.CreateRequest — could still
+// have it missing. Rather than the app silently guessing a gender in that
+// case (the exact "don't assume" bug DEF-023 flagged), show this banner on
+// every patient page and send them to Settings to fill it in themselves.
+function MissingGenderBanner() {
+  const { patient } = usePatient();
+  if (!patient || patient.gender) return null;
+
+  return (
+    <div className="alert alert-info" style={{ marginBottom: 20 }}>
+      <span>⚠️</span>
+      <span>
+        Your profile is missing your gender — some health assessments depend on it.{' '}
+        <NavLink to="/patient/settings" style={{ fontWeight: 700, textDecoration: 'underline' }}>
+          Update your profile →
+        </NavLink>
+      </span>
+    </div>
+  );
+}
+
 export function PatientAppShell({ children, breadcrumbs }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const toggleMenu = useCallback(() => setMenuOpen(prev => !prev), []);
@@ -230,6 +254,7 @@ export function PatientAppShell({ children, breadcrumbs }) {
         <div className="sidebar-overlay" onClick={closeMenu} aria-hidden="true" />
       )}
       <main className="main-content">
+        <MissingGenderBanner />
         {children}
       </main>
     </div>
