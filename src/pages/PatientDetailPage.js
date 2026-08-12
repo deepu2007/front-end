@@ -105,7 +105,7 @@ export default function PatientDetailPage() {
           <div className="patient-name-lg">{fullName}</div>
           <div className="patient-meta-lg">
             {patient.patientCode || `PRV-${String(patient.id).padStart(5,'0')}`}
-            &nbsp;·&nbsp;{patient.gender}
+            &nbsp;·&nbsp;{patient.gender || 'Gender not on file'}
             &nbsp;·&nbsp;Born {patient.dateOfBirth ? new Date(patient.dateOfBirth).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : '—'}
             {patient.bloodType && <>&nbsp;·&nbsp;Blood: {patient.bloodType}</>}
           </div>
@@ -126,6 +126,13 @@ export default function PatientDetailPage() {
             {recommendedRetests > 0 && (
               <span className="badge badge-moderate" title="See the Current Markers tab">
                 🔁 {recommendedRetests} retest{recommendedRetests !== 1 ? 's' : ''} recommended
+              </span>
+            )}
+            {/* DEF-023: legacy/incomplete record — nudge staff to fix it via
+                the existing Edit action rather than the app assuming a gender. */}
+            {!patient.gender && (
+              <span className="badge badge-pending" title="Click Edit to set this patient's gender">
+                ⚠️ Gender missing — please update
               </span>
             )}
           </div>
