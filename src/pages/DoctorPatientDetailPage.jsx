@@ -182,8 +182,8 @@ function DiseaseRiskView({ report }) {
           </strong>
           <span style={{ color: 'var(--text-muted)', marginLeft: 6 }}>
             {agree
-              ? `Both Claude AI and Random Forest predict ${claudeLevel?.toUpperCase()} risk.`
-              : `Claude AI predicts ${claudeLevel?.toUpperCase()} risk; consensus is ${rfLevel?.toUpperCase()}. Consider running additional markers.`}
+              ? `Both Model1 and Model2 predict ${claudeLevel?.toUpperCase()} risk.`
+              : `Model1 predicts ${claudeLevel?.toUpperCase()} risk; consensus is ${rfLevel?.toUpperCase()}. Consider running additional markers.`}
           </span>
         </div>
       </div>
@@ -201,7 +201,7 @@ function DiseaseRiskView({ report }) {
               Large Language Model · Anthropic
             </div>
             <div style={{ fontFamily: 'var(--font-display)', fontSize: 17, color: 'var(--brand-dark)' }}>
-              Claude AI
+              Model1
             </div>
             <div style={{ marginTop: 6 }}>
               <DiseaseRiskBadge level={claudeLevel} />
@@ -256,7 +256,7 @@ function DiseaseRiskView({ report }) {
               Ensemble ML · Cleveland Dataset
             </div>
             <div style={{ fontFamily: 'var(--font-display)', fontSize: 17, color: 'var(--brand-dark)' }}>
-              Random Forest
+              Model2
             </div>
             <div style={{ marginTop: 6 }}>
               <DiseaseRiskBadge level={rfLevel} />

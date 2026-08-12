@@ -247,15 +247,21 @@ export const subscriberSearchAPI = {
   search: (q, size = 15) => api.get('/subscribers/search', { params: { q, size } }),
 };
 
-// ─── Domestic patient — ₹250 BASIC plan (Enhancement #3, 30 Jul 2026) ──────
+// ─── Domestic patient plans (Enhancement #3, 30 Jul 2026) ──────────────────
 // Deliberately separate from subscriberAPI's plan endpoints — a domestic
 // patient subscribes for themselves, not through the NRI/beneficiary model.
+// One ₹250 BASIC tier until V78 (12 Aug 2026), now RECORD_VAULT / NAVIGATOR /
+// FAMILY.
 export const patientPlanAPI = {
+  // 12 Aug 2026 — returns [{ plan, label, amountMinorUnits, currency, current }].
+  // Prices come from the server's own config, so this page never hardcodes a
+  // price that could drift from what the patient is actually charged.
+  catalog: (patientId) => api.get(`/patients/${patientId}/plan/catalog`),
   createOrder: (patientId, plan) => api.post(`/patients/${patientId}/plan/order`, { plan }),
   verifyOrder: (patientId, data) => api.post(`/patients/${patientId}/plan/verify`, data),
   // Aug 2026 — returns { downloadUrl, expiresAt, fileName }. Best-effort:
   // no per-transaction payment record exists for this flow either, so the
-  // amount shown is today's published BASIC plan price.
+  // amount shown is today's published price for the patient's tier.
   downloadInvoice: (patientId) => api.get(`/patients/${patientId}/plan/invoice`),
 };
 

@@ -2,18 +2,21 @@
 // Route: /patient/subscription
 //
 // Enhancement #3, 30 Jul 2026: domestic (non-Dubai) patients get their own
-// ₹250/year BASIC plan. Deliberately built as a patient-facing page (not
-// routed through the Subscriber/beneficiary system) — this is a patient
-// paying for themselves, not an NRI paying for someone else. See
-// PatientPlanController.java's Javadoc for the backend side of this
-// distinction.
+// plan. Deliberately built as a patient-facing page (not routed through the
+// Subscriber/beneficiary system) — this is a patient paying for themselves,
+// not an NRI paying for someone else. See PatientPlanController.java's Javadoc
+// for the backend side of this distinction.
 //
-// No Figma frame exists for this screen — single-plan layout matching the
-// simpler shape of what's actually being offered (one plan, one currency,
-// one gateway), rather than reusing SubscriberPlanPage's household-size/
-// multi-currency machinery which doesn't apply here.
+// 12 Aug 2026: the single ₹250 BASIC tier became three (V78) — Record Vault,
+// Navigator, Family. The tiers and their prices are read from
+// GET /plan/catalog rather than hardcoded here, so a price change is a server
+// env var edit and this page cannot quote a number the patient won't be
+// charged.
+//
+// No Figma frame exists for this screen — the card-per-tier layout follows the
+// same shape SubscriberPlanPage already uses for its own tier choice.
 
-import { useState } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { usePatient } from '../context/PatientContext';
 import { PatientAppShell } from '../components/PatientLayout';
 import WalletBillingTabs from '../components/WalletBillingTabs';
@@ -40,27 +43,48 @@ function isStillActive(patient) {
   return new Date(patient.subscriptionRenewalAt) > new Date();
 }
 
+function formatInr(amountMinorUnits) {
+  return `₹${(amountMinorUnits / 100).toLocaleString('en-IN')}`;
+}
+
 export default function PatientSubscriptionPage() {
-  const { patient, plan, refreshPatient, refreshProfile } = usePatient();
+  const { patient, profile, plan, refreshPatient, refreshProfile } = usePatient();
   const { toast } = useToast();
-  const [submitting, setSubmitting] = useState(false);
+  const [submitting, setSubmitting] = useState(null); // the plan code being bought
   const [error, setError] = useState('');
   const [downloadingInvoice, setDownloadingInvoice] = useState(false);
+  const [catalog, setCatalog] = useState([]);
+  const [loadingCatalog, setLoadingCatalog] = useState(true);
 
+  const patientId = patient?.id;
   const active = isStillActive(patient);
+  // The tier the server says this patient is on — the same answer the sidebar
+  // chip and the navigator portal render.
+  const currentPlanCode = profile?.planCode || null;
 
-  async function handleSubscribe() {
-    if (submitting || !patient?.id) return;
-    setSubmitting(true); setError('');
+  const loadCatalog = useCallback(() => {
+    if (!patientId) return;
+    setLoadingCatalog(true);
+    patientPlanAPI.catalog(patientId)
+      .then(res => setCatalog(Array.isArray(res.data) ? res.data : []))
+      .catch(() => setCatalog([]))
+      .finally(() => setLoadingCatalog(false));
+  }, [patientId]);
+
+  useEffect(() => { loadCatalog(); }, [loadCatalog]);
+
+  async function handleSubscribe(option) {
+    if (submitting || !patientId) return;
+    setSubmitting(option.plan); setError('');
     try {
-      const orderRes = await patientPlanAPI.createOrder(patient.id, 'BASIC');
+      const orderRes = await patientPlanAPI.createOrder(patientId, option.plan);
       const order = orderRes.data;
 
       const response = await openRazorpayCheckout({
         amount: order.amountMinorUnits,
         currency: order.currency,
         name: 'Previu Health',
-        description: 'Previu BASIC plan',
+        description: `Previu ${option.label}`,
         orderId: order.gatewayOrderId,
         prefill: {
           name: `${patient.firstName || ''} ${patient.lastName || ''}`.trim(),
@@ -68,10 +92,10 @@ export default function PatientSubscriptionPage() {
         },
         themeColor: '#0d1e35',
       });
-      if (!response) { setSubmitting(false); return; } // user dismissed checkout
+      if (!response) { setSubmitting(null); return; } // user dismissed checkout
 
-      await patientPlanAPI.verifyOrder(patient.id, {
-        plan: 'BASIC',
+      await patientPlanAPI.verifyOrder(patientId, {
+        plan: option.plan,
         gatewayOrderId: response.razorpay_order_id,
         gatewayPaymentId: response.razorpay_payment_id,
         gatewaySignature: response.razorpay_signature,
@@ -86,36 +110,32 @@ export default function PatientSubscriptionPage() {
       const updated = {
         ...patient,
         subscriptionStatus: 'ACTIVE',
-        subscriptionPlan: 'BASIC',
+        subscriptionPlan: option.plan,
         subscriptionRenewalAt: renewalAt.toISOString(),
       };
       localStorage.setItem('previu_patient', JSON.stringify(updated));
       refreshPatient?.();
       // Also re-read the server record, which is what the sidebar plan chip
       // and the notification bell derive from — without this they keep
-      // showing "Free" until the next page load.
+      // showing the old tier until the next page load.
       refreshProfile?.();
+      loadCatalog();
 
-      toast.success('Your plan is active!');
+      toast.success(`Your ${option.label} is active!`);
     } catch (err) {
       const msg = err.response?.data?.error || 'Could not complete your subscription.';
       setError(msg);
       toast.error(msg);
     } finally {
-      setSubmitting(false);
+      setSubmitting(null);
     }
   }
 
   return (
     <PatientAppShell breadcrumbs={[{ label: 'Wallet & Billing', to: '/patient/wallet' }, { label: 'Subscription' }]}>
-      <div style={{ padding: 24, maxWidth: 480, margin: '0 auto' }}>
+      <div style={{ padding: 24, maxWidth: 720, margin: '0 auto' }}>
         <WalletBillingTabs />
-        <h1 style={{
-          fontFamily: 'var(--font-display)', fontSize: 22, fontWeight: 700,
-          color: 'var(--brand-dark)', margin: '0 0 4px 0',
-        }}>
-          My Plan
-        </h1>
+        <h1 className="page-title">My Plan</h1>
         <p style={{ fontSize: 14, color: 'var(--text-secondary)', margin: '0 0 20px 0' }}>
           Billed in INR, once a year.
         </p>
@@ -125,10 +145,12 @@ export default function PatientSubscriptionPage() {
              subscriber's plan. PatientPlanController exists for a patient
              paying for themselves and is a deliberately separate system from
              the Subscriber one (see its Javadoc) — nothing reconciles a double
-             purchase, so selling a second plan here would just take money for
-             cover the patient already has. */
+             purchase, so selling a plan here would just take money for cover
+             the patient already has. */
           <div className="card" style={{ borderLeft: '3px solid var(--green)' }}>
-            <div className="card-title" style={{ marginBottom: 8 }}>Covered by your subscriber</div>
+            <div className="card-title" style={{ marginBottom: 8 }}>
+              {plan.guardianDubai ? 'Covered under Guardian Dubai' : 'Covered by your subscriber'}
+            </div>
             <div className="field-text">
               Your Previu membership is paid for
               {plan.subscriberName ? <> by <strong>{plan.subscriberName}</strong></> : ' by your subscriber'}.
@@ -136,45 +158,29 @@ export default function PatientSubscriptionPage() {
               from their account.
             </div>
           </div>
-        ) : active ? (
-          <div style={{
-            border: '1px solid var(--border, #e5e1d8)', borderRadius: 12, padding: 24,
-            background: 'var(--green-bg)', color: 'var(--green)',
-          }}>
-            <div style={{ fontWeight: 700, fontSize: 16, marginBottom: 6 }}>Plan: BASIC — Active</div>
-            <div style={{ fontSize: 13 }}>
-              Renews on {new Date(patient.subscriptionRenewalAt).toLocaleDateString(undefined, {
-                year: 'numeric', month: 'long', day: 'numeric',
-              })}
-            </div>
-            <button
-              type="button"
-              onClick={() => handleDownloadPlanInvoice(patient.id, toast, setDownloadingInvoice)}
-              disabled={downloadingInvoice}
-              style={{
-                marginTop: 14, background: 'none', border: '1px solid var(--green)',
-                borderRadius: 'var(--radius-sm)', padding: '7px 14px', fontSize: 13, fontWeight: 600,
-                color: 'var(--green)', cursor: downloadingInvoice ? 'not-allowed' : 'pointer',
-              }}
-            >
-              {downloadingInvoice ? 'Generating…' : '⬇ Download Invoice'}
-            </button>
-          </div>
         ) : (
-          <div style={{
-            border: '2px solid var(--brand-accent)', borderRadius: 12, padding: 24,
-            background: 'var(--bg-surface)',
-          }}>
-            <div style={{
-              fontFamily: 'var(--font-display)', fontSize: 20, fontWeight: 700,
-              color: 'var(--brand-accent)', marginBottom: 6,
-            }}>
-              BASIC
-            </div>
-            <div style={{ fontFamily: 'var(--font-display)', fontSize: 28, fontWeight: 700, color: 'var(--brand-dark)' }}>
-              ₹250
-            </div>
-            <div style={{ fontSize: 12, color: 'var(--text-muted)', marginBottom: 20 }}>per year</div>
+          <>
+            {active && (
+              <div className="alert" style={{ marginBottom: 20 }}>
+                <div style={{ fontWeight: 700, marginBottom: 4 }}>
+                  {profile?.planLabel || 'Your plan'} — Active
+                </div>
+                <div style={{ fontSize: 13 }}>
+                  Renews on {new Date(patient.subscriptionRenewalAt).toLocaleDateString(undefined, {
+                    year: 'numeric', month: 'long', day: 'numeric',
+                  })}
+                </div>
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  onClick={() => handleDownloadPlanInvoice(patientId, toast, setDownloadingInvoice)}
+                  disabled={downloadingInvoice}
+                  style={{ marginTop: 12 }}
+                >
+                  {downloadingInvoice ? 'Generating…' : '⬇ Download Invoice'}
+                </button>
+              </div>
+            )}
 
             {error && (
               <div role="alert" style={{ color: 'var(--red)', fontSize: 13, marginBottom: 16 }}>
@@ -182,20 +188,60 @@ export default function PatientSubscriptionPage() {
               </div>
             )}
 
-            <button
-              type="button"
-              onClick={handleSubscribe}
-              disabled={submitting}
-              style={{
-                width: '100%', border: 'none', borderRadius: 'var(--radius-md)', padding: '13px 18px',
-                fontSize: 15, fontWeight: 600, color: 'var(--text-inverse)', fontFamily: 'var(--font-body)',
-                background: submitting ? 'var(--text-muted)' : 'var(--brand-accent)',
-                cursor: submitting ? 'not-allowed' : 'pointer',
-              }}
-            >
-              {submitting ? 'Please wait…' : 'Subscribe — ₹250'}
-            </button>
-          </div>
+            {loadingCatalog ? (
+              <div className="skeleton" style={{ height: 120 }} />
+            ) : catalog.length === 0 ? (
+              <div className="empty-state">
+                <div className="empty-title">Plans unavailable</div>
+                <div className="empty-desc">We couldn't load the plans just now. Please try again shortly.</div>
+              </div>
+            ) : (
+              <div style={{ display: 'grid', gap: 14 }}>
+                {catalog.map((option) => {
+                  const isCurrent = option.plan === currentPlanCode;
+                  return (
+                    <div
+                      key={option.plan}
+                      className="card"
+                      style={isCurrent ? { borderLeft: '3px solid var(--green)' } : undefined}
+                    >
+                      <div className="card-row">
+                        <div>
+                          <div className="card-title">
+                            {option.label}
+                            {isCurrent && <span className="badge badge-active" style={{ marginLeft: 8 }}>Current</span>}
+                          </div>
+                          <div style={{ fontSize: 13, color: 'var(--text-muted)' }}>
+                            {formatInr(option.amountMinorUnits)} per year
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          className="btn btn-primary"
+                          onClick={() => handleSubscribe(option)}
+                          disabled={Boolean(submitting) || isCurrent}
+                        >
+                          {submitting === option.plan
+                            ? 'Please wait…'
+                            : isCurrent ? 'Your plan' : `Choose — ${formatInr(option.amountMinorUnits)}`}
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+
+            {/* Downgrades are refused server-side while a paid year is running
+                (PatientPlanChangeRules), so say so here rather than letting the
+                patient find out at the 409. */}
+            {active && (
+              <p style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 14 }}>
+                You can move up a tier at any time. Moving down is available once your
+                current year ends — talk to your Navigator if you need it sooner.
+              </p>
+            )}
+          </>
         )}
       </div>
     </PatientAppShell>

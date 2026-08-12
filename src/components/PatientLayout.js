@@ -21,6 +21,16 @@ import { usePatient } from '../context/PatientContext';
 import NotificationBell from './NotificationBell';
 import AccountMenu from './AccountMenu';
 
+// Tone for the sidebar/topbar plan chip. Guardian Dubai is a program rather
+// than a tier the patient bought, so it gets its own colour instead of reading
+// as just another paid plan — same distinction PlanBadge.jsx makes in the
+// navigator portal. The chip stays here rather than reusing PlanBadge because
+// it also carries the "Upgrade →" affordance and the renewal line.
+function planChipTone(plan) {
+  if (plan.guardianDubai) return 'badge-purple';
+  return plan.isPaid ? 'badge-active' : 'badge-pending';
+}
+
 const PATIENT_NAV = [
   { to: '/patient/chat',         icon: '💬', label: 'Chat Assistant',    section: null     },
   { to: '/patient/timeline',     icon: '📈', label: 'My Health Story',   section: 'Health' },
@@ -73,8 +83,8 @@ function PlanBlock({ plan }) {
       onMouseLeave={e => { e.currentTarget.style.background = 'transparent'; }}
     >
       <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-        <span className={`badge ${plan.isPaid ? 'badge-active' : 'badge-pending'}`}>
-          {plan.label}
+        <span className={`badge ${planChipTone(plan)}`}>
+          {plan.guardianDubai ? '🇦🇪 ' : ''}{plan.label}
         </span>
         {!plan.isPaid && (
           <span style={{ fontSize: 11, color: 'var(--brand-accent)', fontWeight: 600 }}>
@@ -199,8 +209,8 @@ export function PatientSidebar({ isOpen, onClose }) {
           className="sidebar-plan-card"
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-            <span className={`badge ${plan.isPaid ? 'badge-active' : 'badge-pending'}`}>
-              {plan.label}
+            <span className={`badge ${planChipTone(plan)}`}>
+              {plan.guardianDubai ? '🇦🇪 ' : ''}{plan.label}
             </span>
             {!plan.isPaid && (
               <span style={{ fontSize: 11, color: 'var(--brand-accent)', fontWeight: 700 }}>

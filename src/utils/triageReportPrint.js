@@ -188,7 +188,7 @@ body{font-family:"Inter Tight",sans-serif;background:#F4EEE3;color:#1A2841;font-
       </div>
     </div>
     <div class="stats">
-      <div><div class="sl">Claude AI</div><div class="sv">${triage.claudeRiskScore??'—'}</div></div>
+      <div><div class="sl">Model1</div><div class="sv">${triage.claudeRiskScore??'—'}</div></div>
       <div><div class="sl">Rnd Forest</div><div class="sv">${triage.rfRiskScore??'—'}</div></div>
       <div><div class="sl">Markers</div><div class="sv">${markers.length}</div></div>
     </div>
@@ -204,7 +204,7 @@ ${triage.claudeKeyFindings ? `
 <div class="ai-box">
   <div class="ai-glyph">🧠</div>
   <div>
-    <div class="ai-lbl">Claude AI · Clinical Intelligence</div>
+    <div class="ai-lbl">Model1 · Clinical Intelligence</div>
     <div class="ai-title">Key Findings</div>
     <div class="ai-body">${triage.claudeKeyFindings}</div>
   </div>

@@ -70,8 +70,8 @@ export const TRIAGE_STAGES = {
   IDLE:        { label: '',                          step: 0 },
   EXTRACTING:  { label: 'Extracting PDF text…',      step: 1 },
   SAVING_TEXT: { label: 'Saving extracted text…',    step: 2 },
-  CLAUDE:      { label: 'Running Claude AI…',        step: 3 },
-  RF:          { label: 'Running Random Forest…',    step: 4 },
+  CLAUDE:      { label: 'Running Model1…',        step: 3 },
+  RF:          { label: 'Running Model2…',    step: 4 },
   SAVING:      { label: 'Saving triage results…',    step: 5 },
   DONE:        { label: 'Triage complete',           step: 6 },
   FAILED:      { label: 'Triage failed',             step: -1 },
@@ -206,7 +206,7 @@ export function useAutoTriage() {
       const claudeResponse = await api.post('/triage/cardiac', { labText, patientId });
 
       if (!claudeResponse.data.success) {
-        throw new Error(claudeResponse.data.error || 'Claude AI triage failed');
+        throw new Error(claudeResponse.data.error || 'Model1 triage failed');
       }
 
       const claudeResult = JSON.parse(
