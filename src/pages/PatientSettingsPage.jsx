@@ -64,6 +64,7 @@ export default function PatientSettingsPage() {
     firstName: patient?.firstName || '',
     lastName:  patient?.lastName  || '',
     email:     patient?.email     || '',
+    gender:    patient?.gender    || '',
   });
   const [profileSaving, setProfileSaving] = useState(false);
   const [profileMsg,    setProfileMsg]    = useState({ type: '', text: '' });
@@ -111,18 +112,26 @@ export default function PatientSettingsPage() {
     if (!profileForm.firstName.trim() || !profileForm.lastName.trim()) {
       setProfileMsg({ type: 'error', text: 'First and last name are required.' }); return;
     }
+    // DEF-023: gender is required on every current creation path — treat it
+    // the same way here rather than letting a legacy record stay incomplete
+    // forever because the save button never enforced it.
+    if (!profileForm.gender) {
+      setProfileMsg({ type: 'error', text: 'Gender is required.' }); return;
+    }
     setProfileSaving(true); setProfileMsg({ type: '', text: '' });
     try {
       await api.put(`/patients/${patient.id}`, {
         firstName: profileForm.firstName.trim(),
         lastName:  profileForm.lastName.trim(),
         email:     profileForm.email.trim() || undefined,
+        gender:    profileForm.gender,
       });
       // Update localStorage
       const updated = { ...patient,
         firstName: profileForm.firstName.trim(),
         lastName:  profileForm.lastName.trim(),
         email:     profileForm.email.trim(),
+        gender:    profileForm.gender,
       };
       localStorage.setItem('previu_patient', JSON.stringify(updated));
       setProfileMsg({ type: 'success', text: 'Profile updated successfully!' });
@@ -240,6 +249,28 @@ export default function PatientSettingsPage() {
               onFocus={e => (e.target.style.borderColor = 'var(--brand-accent)')}
               onBlur={e  => (e.target.style.borderColor = 'var(--border)')}
             />
+          </div>
+          <div style={{ marginBottom: 20 }}>
+            <label style={labelStyle}>Gender <span style={{ color: '#c0392b' }}>*</span></label>
+            <select
+              className="form-select"
+              style={inputStyle()}
+              value={profileForm.gender}
+              onChange={setProfile('gender')}
+              required
+              onFocus={e => (e.target.style.borderColor = 'var(--brand-accent)')}
+              onBlur={e  => (e.target.style.borderColor = 'var(--border)')}
+            >
+              <option value="">Select gender</option>
+              <option value="MALE">Male</option>
+              <option value="FEMALE">Female</option>
+              <option value="OTHER">Other</option>
+            </select>
+            {!patient?.gender && (
+              <div style={{ fontSize: 11, color: '#c0392b', marginTop: 4 }}>
+                Missing from your profile — some health assessments rely on this. Please set it.
+              </div>
+            )}
           </div>
           <div style={{ marginBottom: 20 }}>
             <label style={labelStyle}>Phone</label>
