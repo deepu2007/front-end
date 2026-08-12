@@ -5,6 +5,7 @@ import { createPortal } from 'react-dom';
 import { healthRecordAPI } from '../../services/api';
 import { useAutoTriage, TRIAGE_STAGES } from './useAutoTriage';
 import TriageReportModal from './TriageReportModal';
+import IdentityMismatchModal from './IdentityMismatchModal';
 import { RECORD_TYPES, getTypeConfig } from '../../constants/recordTypes';
 import '../labtriage/labtriage.css';
 
@@ -586,7 +587,11 @@ export default function HealthRecordsTab({ patient, autoOpenRecordId = null }) {
   const [triagingRecordId, setTriagingRecordId] = useState(null);
   // Re-run triage: tracks which existing record is being re-triaged
   const [rerunningRecordId, setRerunningRecordId] = useState(null);
-  const { stage: autoTriageStage, triageError: autoTriageError, isTriaging, runAutoTriage, reset: resetTriage } = useAutoTriage();
+  const {
+    stage: autoTriageStage, triageError: autoTriageError, isTriaging,
+    identityMismatch, runAutoTriage, confirmIdentityMismatch, cancelIdentityMismatch,
+    reset: resetTriage,
+  } = useAutoTriage();
   const triageClearTimer = useRef(null);
 
   // Cleanup timer on unmount to prevent setState-after-unmount warning
@@ -647,22 +652,13 @@ export default function HealthRecordsTab({ patient, autoOpenRecordId = null }) {
     });
   }, [autoOpenRecordId, loading, records, patientId]);
 
-  const handleUploaded = async (newRecord, file) => {
-    // Add record to list immediately so user sees it right away
-    setRecords(prev => [newRecord, ...prev]);
-
-    // Only auto-triage blood test PDFs
-    if (newRecord.recordType !== 'BLOOD_TEST' || newRecord.mimeType !== 'application/pdf') return;
-
-    setTriagingRecordId(newRecord.id);
-    resetTriage();
-
-    const triageResult = await runAutoTriage(newRecord, file, patient, patientId);
-
+  /** Applies a settled (DONE/FAILED/SKIPPED) triage outcome — updates the
+   * record in state and starts the 3s auto-clear. Never called while
+   * AWAITING_IDENTITY_CONFIRMATION — see handleUploaded/handleConfirmUploadIdentity. */
+  const applyTriageOutcome = useCallback((recordId, triageResult) => {
     if (triageResult) {
-      // Update the record in state with the triage result attached
       setRecords(prev => prev.map(r =>
-        r.id === newRecord.id
+        r.id === recordId
           ? {
               ...r,
               processingStatus: 'TRIAGED',
@@ -678,14 +674,43 @@ export default function HealthRecordsTab({ patient, autoOpenRecordId = null }) {
           : r
       ));
     }
-
-    // Clear triaging indicator after 3 seconds
     if (triageClearTimer.current) clearTimeout(triageClearTimer.current);
     triageClearTimer.current = setTimeout(() => {
       setTriagingRecordId(null);
       resetTriage();
     }, 3000);
+  }, [resetTriage]);
+
+  const handleUploaded = async (newRecord, file) => {
+    // Add record to list immediately so user sees it right away
+    setRecords(prev => [newRecord, ...prev]);
+
+    // Only auto-triage blood test PDFs
+    if (newRecord.recordType !== 'BLOOD_TEST' || newRecord.mimeType !== 'application/pdf') return;
+
+    setTriagingRecordId(newRecord.id);
+    resetTriage();
+
+    const { status, triageResult } = await runAutoTriage(newRecord, file, patient, patientId);
+
+    // DEF-023 follow-up: paused for confirmation — the modal (rendered
+    // below, off `identityMismatch`) takes over. Don't start the auto-clear
+    // timer, which would wipe the pending confirmation state from under it.
+    if (status === 'AWAITING_IDENTITY_CONFIRMATION') return;
+
+    applyTriageOutcome(newRecord.id, triageResult);
   };
+
+  const handleConfirmUploadIdentity = useCallback(async (comment) => {
+    const recordId = triagingRecordId;
+    const { triageResult } = await confirmIdentityMismatch(comment);
+    applyTriageOutcome(recordId, triageResult);
+  }, [triagingRecordId, confirmIdentityMismatch, applyTriageOutcome]);
+
+  const handleCancelUploadIdentity = useCallback(() => {
+    cancelIdentityMismatch();
+    setTriagingRecordId(null);
+  }, [cancelIdentityMismatch]);
 
   const handleShowReport = useCallback(async (record) => {
     if (!record.latestTriage) return;
@@ -802,7 +827,11 @@ export default function HealthRecordsTab({ patient, autoOpenRecordId = null }) {
         return;
       }
 
-      const triageResult = await runAutoTriage(record, null, patient, patientId, extractedText);
+      // Re-run always supplies preExtractedText, so the identity-mismatch
+      // check (which only runs on a fresh extracted-text save) never fires
+      // here — status is always DONE/FAILED/SKIPPED, never
+      // AWAITING_IDENTITY_CONFIRMATION.
+      const { triageResult } = await runAutoTriage(record, null, patient, patientId, extractedText);
 
       if (triageResult) {
         setRecords(prev => prev.map(r =>
@@ -879,6 +908,14 @@ export default function HealthRecordsTab({ patient, autoOpenRecordId = null }) {
           patient={patient}
           onClose={() => setShowUpload(false)}
           onUploaded={handleUploaded}
+        />
+      )}
+
+      {autoTriageStage === 'AWAITING_IDENTITY_CONFIRMATION' && (
+        <IdentityMismatchModal
+          mismatch={identityMismatch}
+          onConfirm={handleConfirmUploadIdentity}
+          onCancel={handleCancelUploadIdentity}
         />
       )}
 

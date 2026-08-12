@@ -215,8 +215,9 @@ export const subscriberAPI = {
   // 30 Jul 2026 — Feature #3 ("run triage") completion. Mirrors
   // healthRecordAPI.saveExtractedText/saveTriage exactly — same shape,
   // subscriber-scoped URL. Used by useAutoTriage's apiOverrides param.
-  saveExtractedText: (subscriberId, patientId, recordId, extractedText) =>
-    api.patch(`/subscribers/${subscriberId}/beneficiaries/${patientId}/documents/${recordId}/extracted-text`, { extractedText }),
+  saveExtractedText: (subscriberId, patientId, recordId, extractedText, identityMismatchConfirmed, identityMismatchComment) =>
+    api.patch(`/subscribers/${subscriberId}/beneficiaries/${patientId}/documents/${recordId}/extracted-text`,
+      { extractedText, identityMismatchConfirmed, identityMismatchComment }),
   saveTriage: (subscriberId, patientId, recordId, triageData) =>
     api.post(`/subscribers/${subscriberId}/beneficiaries/${patientId}/documents/${recordId}/triage`, triageData),
   appointments: (subscriberId, patientId) =>
@@ -389,8 +390,14 @@ export const healthRecordAPI = {
       headers: { 'Content-Type': 'multipart/form-data' },
     });
   },
-  saveExtractedText:    (patientId, recordId, extractedText) =>
-    api.patch(`/patients/${patientId}/health-records/${recordId}/extracted-text`, { extractedText }),
+  // DEF-023 follow-up: identityMismatchConfirmed/identityMismatchComment are
+  // optional — omit them for the normal case. If the backend detects the
+  // document's own name/age disagrees with the patient's profile and these
+  // aren't supplied, it responds 409 IDENTITY_MISMATCH with the compared
+  // values (see useAutoTriage.js's handling of this same call).
+  saveExtractedText:    (patientId, recordId, extractedText, identityMismatchConfirmed, identityMismatchComment) =>
+    api.patch(`/patients/${patientId}/health-records/${recordId}/extracted-text`,
+      { extractedText, identityMismatchConfirmed, identityMismatchComment }),
   update:               (patientId, recordId, data) =>
     api.patch(`/patients/${patientId}/health-records/${recordId}`, data),
   saveTriage:           (patientId, recordId, triageData) =>

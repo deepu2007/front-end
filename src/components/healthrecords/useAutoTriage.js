@@ -76,6 +76,12 @@ export const TRIAGE_STAGES = {
   DONE:        { label: 'Triage complete',           step: 6 },
   FAILED:      { label: 'Triage failed',             step: -1 },
   SKIPPED:     { label: 'Not a blood test PDF',      step: -2 },
+  // DEF-023 follow-up: the report's own printed name/age disagrees with the
+  // patient's profile (see IdentityMismatchException on the backend). The
+  // pipeline pauses HERE — not FAILED — pending the caller rendering a
+  // confirmation prompt and calling confirmIdentityMismatch()/cancelIdentityMismatch().
+  AWAITING_IDENTITY_CONFIRMATION: { label: 'Waiting for confirmation…', step: -3 },
+  CANCELLED:   { label: 'Upload cancelled',          step: -4 },
 };
 
 // ── Hook ────────────────────────────────────────────────────────────────────────
@@ -115,6 +121,11 @@ function extractRfFeatures(claudeMarkers) {
 export function useAutoTriage() {
   const [stage, setStage]     = useState('IDLE');
   const [triageError, setTriageError] = useState(null);
+  // DEF-023 follow-up: { extractedName, extractedAge, profileName, profileAge }
+  // from the backend's 409 IDENTITY_MISMATCH response, or null when there's
+  // nothing to confirm. Callers render a modal off this while stage is
+  // AWAITING_IDENTITY_CONFIRMATION.
+  const [identityMismatch, setIdentityMismatch] = useState(null);
   // isMounted guard — prevents setState after component unmounts
   const isMountedRef = useRef(true);
   useEffect(() => {
@@ -128,6 +139,12 @@ export function useAutoTriage() {
   const safeSetError = useCallback((e) => {
     if (isMountedRef.current) setTriageError(e);
   }, []);
+
+  // Stashed continuation state for the pause-for-confirmation flow — enough
+  // to both retry the extracted-text save (with confirmation) and carry on
+  // into Claude/RF/save exactly where the pipeline left off. Cleared on
+  // confirm, cancel, or a fresh runAutoTriage() call.
+  const pendingRef = useRef(null);
 
   /**
    * runAutoTriage — call this after upload OR to re-run triage on an existing record.
@@ -150,12 +167,97 @@ export function useAutoTriage() {
    *                                    are gated by it.
    * @returns {object|null}           — triage result, or null if skipped/failed
    */
+  /**
+   * Steps 3-5 (Claude → RF → save triage) — the part of the pipeline that
+   * runs identically whether the extracted-text save just succeeded
+   * normally, or succeeded on a retry after the uploader confirmed an
+   * identity mismatch. Extracted so confirmIdentityMismatch() below can
+   * resume here without duplicating this logic.
+   */
+  const runClaudeRfAndSave = useCallback(async (record, patient, patientId, extractedText, saveTriageFn) => {
+    // ── Step 3: Claude AI ──────────────────────────────────────────────────────
+    safeSetStage('CLAUDE');
+    const labText = buildLabText(patient, extractedText);
+    const claudeResponse = await api.post('/triage/cardiac', { labText, patientId });
+
+    if (!claudeResponse.data.success) {
+      throw new Error(claudeResponse.data.error || 'Model1 triage failed');
+    }
+
+    const claudeResult = JSON.parse(
+      claudeResponse.data.result.replace(/```json|```/g, '').trim()
+    );
+
+    // ── Step 4: Random Forest (server-side) ─────────────────────────────────
+    // RF model moved to POST /api/rf-score for IP protection (Sprint 10).
+    // Fallback to null result if backend call fails — triage still saves with Claude result.
+    safeSetStage('RF');
+    const rfFeatures = extractRfFeatures(claudeResult.markers);
+    const rfResponse = await api.post('/rf-score', rfFeatures);
+    const rfResult   = rfResponse.data;
+
+    // ── Step 5: Save triage result ────────────────────────────────────────────
+    safeSetStage('SAVING');
+
+    // Build the action plan from this triage result so it is stored atomically.
+    // Uses the same logic as ActionPlanTab in TriageReportModal — buildActionPlan()
+    // is the single source of truth for both.
+    const missingC   = claudeResult.missing_markers ?? [];
+    const missingRf  = rfResult.missingKeys ?? [];
+    const allMissing = [...new Set([
+      ...missingC.map(m => m.toLowerCase()),
+      ...missingRf.map(m => m.toLowerCase()),
+    ])].map(m => missingC.find(x => x.toLowerCase() === m) || missingRf.find(x => x.toLowerCase() === m) || m);
+
+    // consensusScore mirrors the backend: max(claude, rf)
+    const consensusScore = Math.max(claudeResult.risk_score ?? 0, rfResult.riskScore ?? 0);
+    const hasAcuteAlert  = !!(claudeResult.acute_alert_detail || consensusScore >= 85);
+
+    // Build action plan — same shape ActionPlanTab renders
+    const partialTriage = {
+      hasAcuteAlert,
+      acuteAlertDetail: claudeResult.acute_alert_detail || null,
+      claudeRecommendation: claudeResult.recommendation || claudeResult.clinical_recommendation || null,
+    };
+    const actionPlan = buildActionPlan(partialTriage, allMissing);
+
+    const triagePayload = {
+      triggeredBy: 'AUTO_UPLOAD',
+
+      // Claude AI output
+      claudeRiskLevel:      claudeResult.risk_level,
+      claudeRiskScore:      claudeResult.risk_score,
+      claudeKeyFindings:    claudeResult.key_findings,
+      claudeRecommendation: claudeResult.recommendation,
+      claudeMissingMarkers: missingC,
+      claudeRawResponse:    JSON.stringify(claudeResult),
+
+      // Random Forest output
+      rfRiskLevel:    rfResult.riskLevel,
+      rfRiskScore:    rfResult.riskScore,
+      rfConfidence:   rfResult.confidence,
+      rfTreesUsed:    rfResult.treesUsed,
+      rfTotalTrees:   rfResult.totalTrees,
+      rfMissingKeys:  missingRf,
+      rfFeatureFlagsJson: JSON.stringify(rfResult.featureFlags ?? []),
+
+      // Action plan — stored atomically with the triage result (V6)
+      actionPlanJson: serializeActionPlan(actionPlan),
+    };
+
+    const triageResponse = await saveTriageFn(patientId, record.id, triagePayload);
+    safeSetStage('DONE');
+    return triageResponse.data;
+  }, [safeSetStage]);
+
   const runAutoTriage = useCallback(async (record, file, patient, patientId, preExtractedText = null, apiOverrides = {}) => {
     const saveExtractedTextFn = apiOverrides.saveExtractedText || healthRecordAPI.saveExtractedText;
     const saveTriageFn        = apiOverrides.saveTriage        || healthRecordAPI.saveTriage;
 
     safeSetStage('IDLE');
     safeSetError(null);
+    setIdentityMismatch(null);
+    pendingRef.current = null;
 
     // Only auto-triage blood test PDFs — other types need different handling.
     // For re-runs (preExtractedText provided), we skip the mimeType check
@@ -165,7 +267,7 @@ export function useAutoTriage() {
 
     if (!isBloodTestPdf) {
       safeSetStage('SKIPPED');
-      return null;
+      return { status: 'SKIPPED', triageResult: null };
     }
 
     try {
@@ -180,121 +282,104 @@ export function useAutoTriage() {
           extractedText = await extractPdfText(file);
         } catch (err) {
           // pdf.js failed — scanned PDF or corrupted.
+          const msg = 'PDF text extraction failed — document may be scanned. Please use the Lab Triage tab to run manually.';
           safeSetStage('FAILED');
-          safeSetError('PDF text extraction failed — document may be scanned. Please use the Lab Triage tab to run manually.');
-          return null;
+          safeSetError(msg);
+          return { status: 'FAILED', triageResult: null, error: msg };
         }
 
         if (!extractedText || extractedText.length < 50) {
+          const msg = 'PDF appears to be scanned (no readable text). Please run triage manually from the Lab Triage tab.';
           safeSetStage('FAILED');
-          safeSetError('PDF appears to be scanned (no readable text). Please run triage manually from the Lab Triage tab.');
-          return null;
+          safeSetError(msg);
+          return { status: 'FAILED', triageResult: null, error: msg };
         }
 
         // ── Step 2: PATCH extracted text to backend ─────────────────────────────
         // Only on initial upload — re-run already has the text saved.
         safeSetStage('SAVING_TEXT');
-        await saveExtractedTextFn(patientId, record.id, extractedText);
+        try {
+          await saveExtractedTextFn(patientId, record.id, extractedText);
+        } catch (err) {
+          // DEF-023 follow-up: the report's own printed name/age disagrees
+          // with the patient's profile. Pause here rather than failing —
+          // stash what's needed to retry+resume once the caller has shown a
+          // confirmation prompt and gotten a yes/no.
+          if (err.response?.status === 409 && err.response?.data?.error === 'IDENTITY_MISMATCH') {
+            pendingRef.current = { record, patient, patientId, extractedText, saveExtractedTextFn, saveTriageFn };
+            setIdentityMismatch(err.response.data);
+            safeSetStage('AWAITING_IDENTITY_CONFIRMATION');
+            return { status: 'AWAITING_IDENTITY_CONFIRMATION', triageResult: null };
+          }
+          throw err;
+        }
       } else {
         // Re-run path: text already in DB — skip Steps 1 and 2, go straight to Claude
         safeSetStage('CLAUDE');
       }
 
-      // ── Step 3: Claude AI ──────────────────────────────────────────────────────
-      safeSetStage('CLAUDE');
-      const labText = buildLabText(patient, extractedText);
-      const claudeResponse = await api.post('/triage/cardiac', { labText, patientId });
-
-      if (!claudeResponse.data.success) {
-        throw new Error(claudeResponse.data.error || 'Model1 triage failed');
-      }
-
-      const claudeResult = JSON.parse(
-        claudeResponse.data.result.replace(/```json|```/g, '').trim()
-      );
-
-      // ── Step 4: Random Forest (server-side) ─────────────────────────────────
-      // RF model moved to POST /api/rf-score for IP protection (Sprint 10).
-      // Fallback to null result if backend call fails — triage still saves with Claude result.
-      safeSetStage('RF');
-      const rfFeatures = extractRfFeatures(claudeResult.markers);
-      const rfResponse = await api.post('/rf-score', rfFeatures);
-      const rfResult   = rfResponse.data;
-
-      // ── Step 5: Save triage result ────────────────────────────────────────────
-      safeSetStage('SAVING');
-
-      // Build the action plan from this triage result so it is stored atomically.
-      // Uses the same logic as ActionPlanTab in TriageReportModal — buildActionPlan()
-      // is the single source of truth for both.
-      const missingC   = claudeResult.missing_markers ?? [];
-      const missingRf  = rfResult.missingKeys ?? [];
-      const allMissing = [...new Set([
-        ...missingC.map(m => m.toLowerCase()),
-        ...missingRf.map(m => m.toLowerCase()),
-      ])].map(m => missingC.find(x => x.toLowerCase() === m) || missingRf.find(x => x.toLowerCase() === m) || m);
-
-      // consensusScore mirrors the backend: max(claude, rf)
-      const consensusScore = Math.max(claudeResult.risk_score ?? 0, rfResult.riskScore ?? 0);
-      const hasAcuteAlert  = !!(claudeResult.acute_alert_detail || consensusScore >= 85);
-
-      // Build action plan — same shape ActionPlanTab renders
-      const partialTriage = {
-        hasAcuteAlert,
-        acuteAlertDetail: claudeResult.acute_alert_detail || null,
-        claudeRecommendation: claudeResult.recommendation || claudeResult.clinical_recommendation || null,
-      };
-      const actionPlan = buildActionPlan(partialTriage, allMissing);
-
-      const triagePayload = {
-        triggeredBy: 'AUTO_UPLOAD',
-
-        // Claude AI output
-        claudeRiskLevel:      claudeResult.risk_level,
-        claudeRiskScore:      claudeResult.risk_score,
-        claudeKeyFindings:    claudeResult.key_findings,
-        claudeRecommendation: claudeResult.recommendation,
-        claudeMissingMarkers: missingC,
-        claudeRawResponse:    JSON.stringify(claudeResult),
-
-        // Random Forest output
-        rfRiskLevel:    rfResult.riskLevel,
-        rfRiskScore:    rfResult.riskScore,
-        rfConfidence:   rfResult.confidence,
-        rfTreesUsed:    rfResult.treesUsed,
-        rfTotalTrees:   rfResult.totalTrees,
-        rfMissingKeys:  missingRf,
-        rfFeatureFlagsJson: JSON.stringify(rfResult.featureFlags ?? []),
-
-        // Action plan — stored atomically with the triage result (V6)
-        actionPlanJson: serializeActionPlan(actionPlan),
-      };
-
-      const triageResponse = await saveTriageFn(patientId, record.id, triagePayload);
-
-      safeSetStage('DONE');
-
-      // Return the triage result so the caller can update the record in state
-      return triageResponse.data;
+      const triageResult = await runClaudeRfAndSave(record, patient, patientId, extractedText, saveTriageFn);
+      return { status: 'DONE', triageResult };
 
     } catch (err) {
       console.error('Auto-triage failed:', err);
+      const msg = err.response?.data?.message || err.message || 'Auto-triage failed';
       safeSetStage('FAILED');
-      safeSetError(err.response?.data?.message || err.message || 'Auto-triage failed');
-      return null;
+      safeSetError(msg);
+      return { status: 'FAILED', triageResult: null, error: msg };
     }
-  }, []);
+  }, [runClaudeRfAndSave, safeSetStage, safeSetError]);
+
+  /**
+   * Call after the uploader confirms they want to proceed despite the
+   * identity mismatch shown from `identityMismatch`. Retries the
+   * extracted-text save with confirmation, then resumes the pipeline
+   * exactly where it paused. Returns the same { status, triageResult } shape
+   * runAutoTriage() does.
+   */
+  const confirmIdentityMismatch = useCallback(async (comment) => {
+    const pending = pendingRef.current;
+    if (!pending) return { status: 'FAILED', triageResult: null, error: 'Nothing to confirm.' };
+    const { record, patient, patientId, extractedText, saveExtractedTextFn, saveTriageFn } = pending;
+
+    try {
+      safeSetStage('SAVING_TEXT');
+      await saveExtractedTextFn(patientId, record.id, extractedText, true, comment);
+      setIdentityMismatch(null);
+      pendingRef.current = null;
+      const triageResult = await runClaudeRfAndSave(record, patient, patientId, extractedText, saveTriageFn);
+      return { status: 'DONE', triageResult };
+    } catch (err) {
+      console.error('Auto-triage failed after identity confirmation:', err);
+      const msg = err.response?.data?.message || err.message || 'Auto-triage failed';
+      safeSetStage('FAILED');
+      safeSetError(msg);
+      return { status: 'FAILED', triageResult: null, error: msg };
+    }
+  }, [runClaudeRfAndSave, safeSetStage, safeSetError]);
+
+  /** Call when the uploader says "no, this isn't my report" — aborts the pipeline cleanly. */
+  const cancelIdentityMismatch = useCallback(() => {
+    pendingRef.current = null;
+    setIdentityMismatch(null);
+    safeSetStage('CANCELLED');
+  }, [safeSetStage]);
 
   const reset = useCallback(() => {
     safeSetStage('IDLE');
     safeSetError(null);
-  }, []);
+    setIdentityMismatch(null);
+    pendingRef.current = null;
+  }, [safeSetStage, safeSetError]);
 
   return {
     stage,
     triageError,
-    isTriaging: !['IDLE', 'DONE', 'FAILED', 'SKIPPED'].includes(stage),
+    isTriaging: !['IDLE', 'DONE', 'FAILED', 'SKIPPED', 'AWAITING_IDENTITY_CONFIRMATION', 'CANCELLED'].includes(stage),
+    identityMismatch,
     runAutoTriage,
+    confirmIdentityMismatch,
+    cancelIdentityMismatch,
     reset,
   };
 }

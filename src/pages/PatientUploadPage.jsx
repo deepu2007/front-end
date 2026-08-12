@@ -24,6 +24,7 @@ import { PatientAppShell } from '../components/PatientLayout';
 import { usePatient } from '../context/PatientContext';
 import { healthRecordAPI } from '../services/api';
 import { useAutoTriage, TRIAGE_STAGES } from '../components/healthrecords/useAutoTriage';
+import IdentityMismatchModal from '../components/healthrecords/IdentityMismatchModal';
 import { RECORD_TYPES } from '../constants/recordTypes';
 
 const MAX_FILE_MB = 20;
@@ -45,6 +46,8 @@ const PATIENT_STAGE_LABELS = {
   DONE:        'Done! Preparing your results…',
   FAILED:      'Analysis failed',
   SKIPPED:     'Not a blood test — no triage available',
+  AWAITING_IDENTITY_CONFIRMATION: 'Please confirm this report is yours…',
+  CANCELLED:   'Upload cancelled',
 };
 
 // ── Upload form ───────────────────────────────────────────────────────────────
@@ -67,7 +70,10 @@ export default function PatientUploadPage() {
     stage,
     triageError,
     isTriaging,
+    identityMismatch,
     runAutoTriage,
+    confirmIdentityMismatch,
+    cancelIdentityMismatch,
     reset: resetTriage,
   } = useAutoTriage();
 
@@ -118,23 +124,49 @@ export default function PatientUploadPage() {
 
     // Auto-triage only runs on blood test PDFs
     if (isBloodTestPdf) {
-      const triageResult = await runAutoTriage(newRecord, file, patient, patient.id);
-      if (triageResult?.id) {
-        // Navigate to results page with the new triage ID
-        navigate(`/patient/results/${triageResult.id}`);
-        return;
-      }
-      // Triage completed but no result returned — go to timeline
-      if (stage !== 'FAILED') {
-        navigate('/patient/timeline');
-        return;
-      }
-      // Triage failed — stay on page, show error
-      setError(triageError || 'AI analysis failed. Your report was saved — your navigator will review it shortly.');
+      const outcome = await runAutoTriage(newRecord, file, patient, patient.id);
+      handleTriagePipelineOutcome(outcome);
     } else {
       // Non-blood-test or non-PDF — just go to timeline
       navigate('/patient/timeline');
     }
+  }
+
+  /**
+   * Shared outcome handling for both the initial upload and the resumed
+   * pipeline after an identity-mismatch confirmation. Reads the {status}
+   * useAutoTriage just returned, NOT the hook's `stage` state — that state
+   * update is scheduled by React, not guaranteed visible in this same
+   * synchronous continuation, so the returned status is the only value this
+   * function can trust right after an await.
+   */
+  function handleTriagePipelineOutcome({ status, triageResult, error: outcomeError } = {}) {
+    if (triageResult?.id) {
+      navigate(`/patient/results/${triageResult.id}`);
+      return;
+    }
+    // DEF-023 follow-up: paused for confirmation — stay put, the modal
+    // renders itself off `identityMismatch` below. Don't treat this as
+    // "done, go to timeline" or "failed."
+    if (status === 'AWAITING_IDENTITY_CONFIRMATION' || status === 'CANCELLED') {
+      return;
+    }
+    if (status === 'FAILED') {
+      setError(outcomeError || 'AI analysis failed. Your report was saved — your navigator will review it shortly.');
+      return;
+    }
+    // DONE with no triage result, or SKIPPED — go to timeline
+    navigate('/patient/timeline');
+  }
+
+  async function handleConfirmIdentity(comment) {
+    const outcome = await confirmIdentityMismatch(comment);
+    handleTriagePipelineOutcome(outcome);
+  }
+
+  function handleCancelIdentity() {
+    cancelIdentityMismatch();
+    setError('Upload cancelled — the report was not saved.');
   }
 
   // ── Step indicator ───────────────────────────────────────────────────────
@@ -548,6 +580,14 @@ export default function PatientUploadPage() {
         </div>
 
       </div>
+
+      {stage === 'AWAITING_IDENTITY_CONFIRMATION' && (
+        <IdentityMismatchModal
+          mismatch={identityMismatch}
+          onConfirm={handleConfirmIdentity}
+          onCancel={handleCancelIdentity}
+        />
+      )}
     </PatientAppShell>
   );
 }
