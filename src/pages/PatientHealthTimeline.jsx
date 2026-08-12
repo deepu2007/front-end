@@ -307,7 +307,7 @@ function PreviuAgeTrajectory({ history, latestRiskScore }) {
                 fontSize: 11, color: 'var(--text-muted)', marginLeft: 'auto',
                 flexShrink: 0, whiteSpace: 'nowrap',
               }}>
-                {score.drawsUsed} draw{score.drawsUsed !== 1 ? 's' : ''}
+                {score.drawsUsed} draw{score.drawsUsed !== 1 ? 's' : ''} used in this score
               </div>
             </div>
           );
@@ -359,7 +359,7 @@ function RiskTimeline({ reports, onViewReport }) {
               width={160} height={40} />
           </div>
           <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-            {sorted.length} blood draw{sorted.length !== 1 ? 's' : ''} on record
+            {sorted.length} total blood draw{sorted.length !== 1 ? 's' : ''} on record
           </div>
         </div>
       )}
@@ -554,7 +554,7 @@ function MarkerTrends({ reports }) {
               </span>
             </div>
             <div style={{ fontSize: 10, color: 'var(--text-muted)', marginTop: 2 }}>
-              {pts.length} draw{pts.length !== 1 ? 's' : ''}
+              {pts.length} draw{pts.length !== 1 ? 's' : ''} with this marker
             </div>
           </div>
         );
