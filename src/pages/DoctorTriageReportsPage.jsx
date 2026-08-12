@@ -207,13 +207,13 @@ function TriageReportCard({ report, onViewDetail, patientId }) {
             {report.claudeRiskScore != null && (
               <div className="stat-card" style={{ textAlign: 'center', padding: '12px' }}>
                 <div className="stat-value" style={{ fontSize: 26 }}>{report.claudeRiskScore}</div>
-                <div className="stat-label" style={{ marginTop: 4, marginBottom: 0 }}>Claude AI</div>
+                <div className="stat-label" style={{ marginTop: 4, marginBottom: 0 }}>Model1</div>
               </div>
             )}
             {report.rfRiskScore != null && (
               <div className="stat-card" style={{ textAlign: 'center', padding: '12px' }}>
                 <div className="stat-value" style={{ fontSize: 26 }}>{report.rfRiskScore}</div>
-                <div className="stat-label" style={{ marginTop: 4, marginBottom: 0 }}>Random Forest</div>
+                <div className="stat-label" style={{ marginTop: 4, marginBottom: 0 }}>Model2</div>
               </div>
             )}
           </div>
