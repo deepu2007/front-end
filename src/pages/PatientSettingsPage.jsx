@@ -57,7 +57,7 @@ function Section({ title, children }) {
 }
 
 export default function PatientSettingsPage() {
-  const { patient } = usePatient();
+  const { patient, refreshPatient } = usePatient();
 
   // Profile form
   const [profileForm, setProfileForm] = useState({
@@ -134,6 +134,11 @@ export default function PatientSettingsPage() {
         gender:    profileForm.gender,
       };
       localStorage.setItem('previu_patient', JSON.stringify(updated));
+      // Same-tab localStorage writes don't fire the 'storage' event, so without
+      // this the context's `patient` stays stale and both this page's own
+      // "missing gender" warning and the shell's MissingGenderBanner keep
+      // showing even though the save succeeded.
+      refreshPatient();
       setProfileMsg({ type: 'success', text: 'Profile updated successfully!' });
     } catch (err) {
       setProfileMsg({ type: 'error',
