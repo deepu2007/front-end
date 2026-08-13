@@ -76,10 +76,19 @@ export default function PlanCatalogStep({
                         <span className="badge badge-confirmed" style={{ fontSize: 10 }}>🏠 Home Collection</span>
                       )}
                     </div>
-                    <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 4 }}>
+                    {/* DEF-005: this line used to append the partner's raw SKU id
+                        and type code — rendering as "… · AAROGYAM 1.1 · SSKU".
+                        "SSKU" is a Thyrocare-internal item-type enum that means
+                        nothing to a navigator, and the id is a partner reference,
+                        not a plan name; the same class of leak as the raw enum
+                        token DEF-039 removed from the address chip. Both are kept
+                        on the element's title so support can still read them on
+                        hover without putting them in the visible UI. */}
+                    <div
+                      style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 4 }}
+                      title={`Partner reference: ${sku.id}${sku.type ? ` (${sku.type})` : ''}`}
+                    >
                       {sku.noOfTestsIncluded ?? sku.testsIncluded?.length ?? 0} tests included
-                      {' · '}<span className="mono">{sku.id}</span>
-                      {sku.type ? ` · ${sku.type}` : ''}
                     </div>
                   </div>
                   <div style={{ textAlign: 'right', flexShrink: 0 }}>
