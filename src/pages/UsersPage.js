@@ -15,6 +15,10 @@ const ROLE_LABELS = {
 const EMPTY_FORM = {
   firstName: '', lastName: '', email: '',
   password: '', role: 'HEALTH_NAVIGATOR', phone: '',
+  // Whether patients may start a chat with this person. Defaults to true
+  // because the default role is HEALTH_NAVIGATOR, for whom it is true anyway;
+  // switching the role below re-derives it (see setRole).
+  patientMessageable: true,
 };
 
 export default function UsersPage() {
@@ -57,7 +61,13 @@ export default function UsersPage() {
 
   const openEdit = (u) => {
     setEditId(u.id);
-    setForm({ firstName: u.firstName, lastName: u.lastName, email: u.email, password: '', role: u.role, phone: u.phone || '' });
+    setForm({
+      firstName: u.firstName, lastName: u.lastName, email: u.email,
+      password: '', role: u.role, phone: u.phone || '',
+      // The API returns the EFFECTIVE value (role-derived when unset), so the
+      // checkbox always reflects what the patient picker actually does today.
+      patientMessageable: u.patientMessageable !== false,
+    });
     setError(''); setSuccess('');
     setShowForm(true);
     setTimeout(() => document.getElementById('user-form')?.scrollIntoView({ behavior: 'smooth' }), 100);
@@ -78,6 +88,10 @@ export default function UsersPage() {
           lastName:  form.lastName,
           role:      form.role,
           phone:     form.phone || '',
+          // Always sent explicitly — the backend leaves this untouched when the
+          // field is absent, precisely so the self-service profile save (which
+          // never sends it) cannot reset it.
+          patientMessageable: form.patientMessageable,
         });
         setSuccess('User updated successfully!');
       } else {
@@ -205,6 +219,21 @@ export default function UsersPage() {
                       <span className={`badge ${ROLE_LABELS[u.role]?.color || 'badge-pending'}`}>
                         {ROLE_LABELS[u.role]?.label || u.role}
                       </span>
+                      {/* Only worth showing where it differs from what the role
+                          implies — an admin who takes patient chats, or a
+                          navigator who does not. Flagging every navigator would
+                          be noise. */}
+                      {u.role !== 'DOCTOR' && u.patientMessageable !== (u.role === 'HEALTH_NAVIGATOR') && (
+                        <span
+                          className={`badge ${u.patientMessageable ? 'badge-confirmed' : 'badge-pending'}`}
+                          style={{ marginLeft: 6, fontSize: 10 }}
+                          title={u.patientMessageable
+                            ? 'Patients can start a chat with this user'
+                            : 'Hidden from the patient’s “Message a navigator” list'}
+                        >
+                          {u.patientMessageable ? '💬 Patient chat' : '🚫 No patient chat'}
+                        </span>
+                      )}
                     </td>
                     <td>
                       <span className={`badge ${u.isActive ? 'badge-active' : 'badge-inactive'}`}>
@@ -321,11 +350,48 @@ export default function UsersPage() {
               </div>
               <div className="form-group">
                 <label className="form-label">Role <span className="required">*</span></label>
-                <select className="form-select" value={form.role} onChange={set('role')} required>
+                <select
+                  className="form-select"
+                  value={form.role}
+                  onChange={(e) => {
+                    // Re-derive the patient-chat default from the new role, so
+                    // switching to Admin/Support doesn't silently leave someone
+                    // messageable just because the previous role was Navigator.
+                    // Still overridable below — that is the whole point of it
+                    // being a separate capability rather than part of the role.
+                    const role = e.target.value;
+                    setForm(f => ({ ...f, role, patientMessageable: role === 'HEALTH_NAVIGATOR' }));
+                  }}
+                  required
+                >
                   {ROLES.map(r => (
                     <option key={r} value={r}>{ROLE_LABELS[r]?.label || r}</option>
                   ))}
                 </select>
+              </div>
+              {/* Patient-chat capability — deliberately separate from Role.
+                  navigators.role is single-valued, so an admin who also carries
+                  patients had no way to be offered in the patient's "Message a
+                  navigator" picker without giving up admin rights. Doctors are
+                  excluded server-side regardless of this box; they are reached
+                  through the dedicated doctor picker. */}
+              <div className="form-group">
+                <label className="form-label">Patient Chat</label>
+                <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer',
+                  fontSize: 13, color: 'var(--text-primary)', padding: '9px 0' }}>
+                  <input
+                    type="checkbox"
+                    checked={!!form.patientMessageable}
+                    onChange={(e) => setForm(f => ({ ...f, patientMessageable: e.target.checked }))}
+                    disabled={form.role === 'DOCTOR'}
+                  />
+                  Patients can start a chat with this user
+                </label>
+                <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 4 }}>
+                  {form.role === 'DOCTOR'
+                    ? 'Doctors are messaged through the patient’s Care Team, not the navigator list.'
+                    : 'Controls whether this user appears in the patient’s “Message a navigator” list.'}
+                </div>
               </div>
               <div className="form-group">
                 <label className="form-label">WhatsApp Number</label>
