@@ -112,8 +112,15 @@ export default function AddressSlotStep({
                   className={`address-card${addr.isDefault ? ' primary' : ''}${selectedSavedAddressId === addr.id ? ' is-selected' : ''}`}
                   style={{ cursor: 'pointer', position: 'relative' }}
                 >
+                  {/* DEF-039: the "Default" badge and the selected-state
+                      checkmark (.address-card.is-selected::after, top:12 right:12)
+                      were both absolutely positioned into the same corner, so
+                      selecting a default address drew the 24px checkmark on top of
+                      the badge and visibly clipped it to "DEFAU". The class lets
+                      the stylesheet shift the badge clear of the checkmark when
+                      both are present — see LabTestFormPage.css. */}
                   {addr.isDefault && (
-                    <div style={{ position: 'absolute', top: 14, right: 14 }}>
+                    <div className="address-card-default-badge">
                       <span className="badge badge-confirmed">Default</span>
                     </div>
                   )}
@@ -126,7 +133,11 @@ export default function AddressSlotStep({
                   <div style={{
                     fontSize: 12, fontWeight: 700, color: 'var(--text-muted)',
                     letterSpacing: '0.6px', marginBottom: 10,
-                    paddingRight: addr.isDefault ? 76 : 0,
+                    // Reserve room for whatever occupies the top-right corner:
+                    // the Default badge, the selected checkmark, or both.
+                    paddingRight:
+                      (addr.isDefault ? 76 : 0) +
+                      (selectedSavedAddressId === addr.id ? 36 : 0),
                     whiteSpace: 'nowrap',
                   }}>
                     🏠 {addressTypeLabel(addr.addressType)}
