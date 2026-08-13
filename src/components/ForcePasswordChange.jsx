@@ -11,6 +11,12 @@
 // work. It survives a reload (the flag is persisted with the session) and cannot
 // be stepped around by navigating to another portal route.
 //
+// No current password is asked for: the backend does not require it during a
+// forced rotation (V84). Demanding the credential being retired would strand an
+// SSO user who has a dormant hash they were never told, and anyone who mislaid
+// the temporary password an admin relayed — with the whole portal gated on it.
+// The patient forced-change flow already works this way.
+//
 // Honest limitation, worth stating: this is a client-side gate. Someone holding
 // a valid JWT could still call the API directly. It is not trying to stop that —
 // they already have working credentials, so there is no privilege to gain. What
@@ -27,7 +33,6 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 export default function ForcePasswordChange() {
   const { user, logout, clearMustChangePassword } = useAuth();
 
-  const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword,     setNewPassword]     = useState('');
   const [confirm,         setConfirm]         = useState('');
   const [showPw,          setShowPw]          = useState(false);
@@ -36,11 +41,10 @@ export default function ForcePasswordChange() {
 
   const mismatch = confirm.length > 0 && newPassword !== confirm;
   const tooShort = newPassword.length > 0 && newPassword.length < 8;
-  const reused   = newPassword.length > 0 && newPassword === currentPassword;
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (mismatch || tooShort || reused) return;
+    if (mismatch || tooShort) return;
     setSaving(true); setError('');
     try {
       // The JWT subject is the email for navigator accounts, so user.id may be
@@ -51,11 +55,18 @@ export default function ForcePasswordChange() {
         id = res.data.find(u => u.email === user?.email)?.id;
         if (!id) throw new Error('Could not resolve your account. Please sign out and back in.');
       }
-      await navigatorAPI.changePassword(id, { currentPassword, newPassword });
+      // No currentPassword: this is a FORCED rotation, so the backend does not
+      // require the password being retired (see NavigatorManagementService's
+      // forcedRotation branch). Asking for it would strand two real groups —
+      // SSO users who have a dormant hash they were never told, and anyone who
+      // mislaid the temporary password an admin relayed — behind a screen that
+      // gates the entire portal. Matches what the patient forced-change already
+      // sends: { newPassword } only.
+      await navigatorAPI.changePassword(id, { newPassword });
       clearMustChangePassword();
     } catch (err) {
       setError(err.response?.data?.message || err.message
-        || 'Could not change the password. Check your current password and try again.');
+        || 'Could not change the password. Please try again.');
     } finally { setSaving(false); }
   };
 
@@ -67,27 +78,13 @@ export default function ForcePasswordChange() {
       <div className="card fade-in-up" style={{ maxWidth: 460, width: '100%' }}>
         <div className="card-title">🔑 Choose a new password</div>
         <div className="alert alert-warning" style={{ margin: '12px 0 18px' }}>
-          Your current password was set for you. Please choose your own before continuing.
+          Your password was set by someone else. Please choose your own before continuing.
         </div>
 
         {error && <div className="alert alert-error" style={{ marginBottom: 14 }}>⚠️ {error}</div>}
 
         <form onSubmit={handleSubmit}>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-            <div className="form-group">
-              <label className="form-label">
-                Current password <span className="required">*</span>
-              </label>
-              <input
-                className="form-input" style={{ width: '100%' }}
-                type={showPw ? 'text' : 'password'}
-                value={currentPassword}
-                onChange={(e) => setCurrentPassword(e.target.value)}
-                placeholder="The password you were given"
-                autoComplete="current-password"
-                required
-              />
-            </div>
             <div className="form-group">
               <label className="form-label">
                 New password <span className="required">*</span>
@@ -104,11 +101,6 @@ export default function ForcePasswordChange() {
               {tooShort && (
                 <div style={{ fontSize: 12, color: 'var(--red)', marginTop: 4 }}>
                   Must be at least 8 characters.
-                </div>
-              )}
-              {reused && (
-                <div style={{ fontSize: 12, color: 'var(--red)', marginTop: 4 }}>
-                  Choose something different from the password you were given.
                 </div>
               )}
             </div>
@@ -140,7 +132,7 @@ export default function ForcePasswordChange() {
 
           <div className="form-actions">
             <button className="btn btn-primary" type="submit"
-              disabled={saving || mismatch || tooShort || reused}>
+              disabled={saving || mismatch || tooShort}>
               {saving ? 'Saving…' : '✓ Set password and continue'}
             </button>
             <button className="btn btn-ghost" type="button" onClick={logout}>
