@@ -30,6 +30,7 @@ import { useToast } from '../context/ToastContext';
 import EmptyState from '../components/EmptyState';
 import RiskBadge from '../components/RiskBadge';
 import { useAutoTriage, TRIAGE_STAGES } from '../components/healthrecords/useAutoTriage';
+import IdentityMismatchModal from '../components/healthrecords/IdentityMismatchModal';
 
 const TAB_OVERVIEW     = 'Overview';
 const TAB_REPORTS      = 'Health Reports';
@@ -225,8 +226,9 @@ export default function SubscriberBeneficiaryDetailPage() {
   // patient-upload behavior needs no changes, just these two functions
   // swapped in via apiOverrides.
   const subscriberApiOverrides = subscriber?.subscriberId ? {
-    saveExtractedText: (pId, recordId, text) =>
-      subscriberAPI.saveExtractedText(subscriber.subscriberId, pId, recordId, text),
+    saveExtractedText: (pId, recordId, text, identityMismatchConfirmed, identityMismatchComment) =>
+      subscriberAPI.saveExtractedText(subscriber.subscriberId, pId, recordId, text,
+        identityMismatchConfirmed, identityMismatchComment),
     saveTriage: (pId, recordId, triageData) =>
       subscriberAPI.saveTriage(subscriber.subscriberId, pId, recordId, triageData),
   } : {};
@@ -282,14 +284,17 @@ export default function SubscriberBeneficiaryDetailPage() {
       load(); // refresh the document list immediately, don't wait on triage
 
       if (isBloodTest) {
-        const triageResult = await autoTriage.runAutoTriage(
+        const { status, triageResult, error: outcomeError } = await autoTriage.runAutoTriage(
           uploadRes.data, file, null, patientId, null, subscriberApiOverrides
         );
         if (triageResult) {
           toast.success('Triage complete.');
           load(); // refresh again — triage report now exists too
-        } else if (autoTriage.triageError) {
-          toast.error(autoTriage.triageError);
+        } else if (status === 'AWAITING_IDENTITY_CONFIRMATION') {
+          // DEF-023 follow-up: modal (rendered below, off autoTriage.identityMismatch)
+          // takes over — nothing to toast yet, the pipeline is paused, not failed.
+        } else if (status === 'FAILED') {
+          toast.error(outcomeError || autoTriage.triageError || 'Triage failed.');
         }
       }
     } catch (err) {
@@ -299,6 +304,21 @@ export default function SubscriberBeneficiaryDetailPage() {
     } finally {
       setUploading(false);
     }
+  }
+
+  async function handleConfirmUploadIdentity(comment) {
+    const { triageResult, error: outcomeError } = await autoTriage.confirmIdentityMismatch(comment);
+    if (triageResult) {
+      toast.success('Triage complete.');
+      load();
+    } else if (outcomeError) {
+      toast.error(outcomeError);
+    }
+  }
+
+  function handleCancelUploadIdentity() {
+    autoTriage.cancelIdentityMismatch();
+    toast.error('Upload cancelled — the report was not saved.');
   }
 
   const loading = triage === null && !error;
@@ -651,6 +671,14 @@ export default function SubscriberBeneficiaryDetailPage() {
             </SectionCard>
           )}
         </>
+      )}
+
+      {autoTriage.stage === 'AWAITING_IDENTITY_CONFIRMATION' && (
+        <IdentityMismatchModal
+          mismatch={autoTriage.identityMismatch}
+          onConfirm={handleConfirmUploadIdentity}
+          onCancel={handleCancelUploadIdentity}
+        />
       )}
     </SubscriberAppShell>
   );
