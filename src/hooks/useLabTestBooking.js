@@ -13,6 +13,7 @@ import {
   extractSlots,
   slotStart,
   tomorrowISO,
+  formatDisplayDate,
   generateTestCode,
   buildLabTestStorageRecord,
   buildLabTestOrderApiPayload,
@@ -258,7 +259,14 @@ export function useLabTestBooking() {
       const gender = defaultCatalogGenderFromPatient(selectedPatient.gender);
       const payload = {
         appointmentDate,
-        pincode: Number(address.pincode),
+        // DEF-030: send the pincode as a STRING. Thyrocare's schema expects a
+        // string ("560078") and the backend DTO field is a String for exactly
+        // that reason — sending a JSON number was what produced the original
+        // "Bad Request" on every slot search. Jackson currently coerces the
+        // number back to a String on the way in, which is why this stopped
+        // 400ing without this line being touched, but relying on that coercion
+        // leaves the contract one config change away from breaking again.
+        pincode: String(address.pincode).trim(),
         patients: [{
           name:    `${selectedPatient.firstName || ''} ${selectedPatient.lastName || ''}`.trim(),
           gender,
@@ -277,7 +285,19 @@ export function useLabTestBooking() {
         setSlotsError(apiErr);
         setSlots([]);
       } else {
-        setSlots(extractSlots(res.data));
+        const found = extractSlots(res.data);
+        setSlots(found);
+        // DEF-030/DEF-040: a successful search that returns nothing used to
+        // render as an empty panel with no message, which is indistinguishable
+        // from "the search never ran" — the retest read it as the feature being
+        // broken and as auto-load not firing. Say which one it is.
+        if (!found.length) {
+          setSlotsError(
+            `No collection slots were returned for PIN ${payload.pincode} on `
+            + `${formatDisplayDate(appointmentDate)}. Try another date, or check that the `
+            + `PIN code is served by the lab partner.`
+          );
+        }
       }
     } catch (err) {
       setSlotsError(formatSlotsSearchError(err));
