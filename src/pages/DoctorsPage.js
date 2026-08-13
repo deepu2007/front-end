@@ -22,6 +22,7 @@ export default function DoctorsPage() {
   const [saving,     setSaving]     = useState(false);
   const [error,      setError]      = useState('');
   const [success,    setSuccess]    = useState('');
+  const [tempPassword, setTempPassword] = useState('');
   const [search,     setSearch]     = useState('');
   const [filter,     setFilter]     = useState('ALL');
 
@@ -75,7 +76,7 @@ export default function DoctorsPage() {
 
   const handleSubmit = async e => {
     e.preventDefault();
-    setSaving(true); setError(''); setSuccess('');
+    setSaving(true); setError(''); setSuccess(''); setTempPassword('');
     try {
       if (editId) {
         await doctorAPI.update(editId, {
@@ -88,8 +89,16 @@ export default function DoctorsPage() {
         });
         setSuccess('Doctor updated successfully!');
       } else {
-        await doctorAPI.create(form);
-        setSuccess('Doctor added successfully!');
+        const res = await doctorAPI.create(form);
+        // The backend generates a one-time login password for the doctor's
+        // auto-created account and returns it exactly once, here — there is no
+        // automated credential delivery for staff accounts, so the admin has to
+        // relay it. Held separately from the success banner so it can be shown
+        // as something to copy rather than a message that scrolls away.
+        setTempPassword(res.data?.temporaryPassword || '');
+        setSuccess(res.data?.temporaryPassword
+          ? 'Doctor added. Share the temporary password below — it is shown only once.'
+          : 'Doctor added successfully!');
       }
       setShowForm(false);
       setEditId(null);
@@ -166,6 +175,26 @@ export default function DoctorsPage() {
 
       {error   && <div className="alert alert-error">⚠️ {error}</div>}
       {success && <div className="alert alert-success">✓ {success}</div>}
+      {tempPassword && (
+        <div className="alert alert-warning" style={{ display: 'flex', alignItems: 'center',
+          justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
+          <div>
+            <div style={{ fontWeight: 700, marginBottom: 4 }}>Temporary password</div>
+            <code style={{ fontSize: 15, letterSpacing: '0.5px' }}>{tempPassword}</code>
+            <div style={{ fontSize: 12, marginTop: 6 }}>
+              Give this to the doctor directly. They must change it the first time they sign in.
+              It cannot be retrieved again — reset the password from Users if it is lost.
+            </div>
+          </div>
+          <button
+            type="button"
+            className="btn btn-ghost btn-sm"
+            onClick={() => navigator.clipboard?.writeText(tempPassword)}
+          >
+            Copy
+          </button>
+        </div>
+      )}
 
       {/* Toolbar */}
       <div className="toolbar fade-in-up delay-2">

@@ -1,6 +1,7 @@
 import React, { useState, useCallback, useRef, useEffect } from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import ForcePasswordChange from './ForcePasswordChange';
 import AccountMenu from './AccountMenu';
 import NotificationBell from './NotificationBell';
 
@@ -260,6 +261,14 @@ export function AppShell({ children, breadcrumbs }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const { user } = useAuth();
   const isDoctor = user?.role === 'DOCTOR';
+
+  // V83 — a password chosen by someone else (admin reset, or the generated
+  // one-time password for a new doctor login) must be rotated before the portal
+  // is usable. Gated here rather than in LoginPage so it also holds on reload
+  // and cannot be stepped around by navigating to another route.
+  if (user?.mustChangePassword) {
+    return <ForcePasswordChange />;
+  }
 
   const toggleMenu = useCallback(() => setMenuOpen(prev => !prev), []);
   const closeMenu  = useCallback(() => setMenuOpen(false), []);
