@@ -14,6 +14,8 @@ const ROLE_LABELS = {
   SUPPORT_STAFF:    'Support Staff',
 };
 
+const GENDER_LABELS = { MALE: 'Male', FEMALE: 'Female', OTHER: 'Other' };
+
 // JWT subject is email for navigator accounts — user.id may be the email string
 // rather than a UUID. Validate before using directly.
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -42,7 +44,30 @@ export default function ProfilePage() {
     firstName: user?.firstName || '',
     lastName:  user?.lastName  || '',
     phone:     user?.phone     || '',
+    gender:    '',
   });
+
+  // The login response (and therefore `user`) never carries phone or gender
+  // — those only exist on the full navigator record, so fetch it on mount
+  // rather than showing blanks until an edit happens to patch them in.
+  const [navigatorProfile, setNavigatorProfile] = useState(null);
+
+  React.useEffect(() => {
+    if (!user) return;
+    resolveNavigatorId(user)
+      .then(id => navigatorAPI.get(id))
+      .then(res => {
+        setNavigatorProfile(res.data);
+        setProfileForm(f => ({
+          ...f,
+          firstName: res.data.firstName || '',
+          lastName:  res.data.lastName  || '',
+          phone:     res.data.phone     || '',
+          gender:    res.data.gender    || '',
+        }));
+      })
+      .catch(() => { /* keep the blanks from `user` — not fatal */ });
+  }, [user?.id, user?.email]);
 
   // Password form
   const [pwForm, setPwForm] = useState({
@@ -68,6 +93,7 @@ export default function ProfilePage() {
         firstName: profileForm.firstName.trim(),
         lastName:  profileForm.lastName.trim(),
         phone:     profileForm.phone.trim() || null,
+        gender:    profileForm.gender || null,
       });
       // Update previu_user in localStorage so AuthContext reflects changes immediately
       const updated = res.data;
@@ -79,11 +105,15 @@ export default function ProfilePage() {
         name:      updated.name || `${updated.firstName} ${updated.lastName}`,
         phone:     updated.phone,
       }));
-      // Refresh form state so displayed values update immediately
+      // The response already carries the saved gender/phone — use it directly
+      // instead of a second fetch, so the Profile Details tab reflects the
+      // change immediately too.
+      setNavigatorProfile(updated);
       setProfileForm({
         firstName: updated.firstName || '',
         lastName:  updated.lastName  || '',
         phone:     updated.phone     || '',
+        gender:    updated.gender    || '',
       });
       setSuccess('Profile updated successfully. Refresh the page to see changes in the header.');
     } catch (err) {
@@ -186,7 +216,8 @@ export default function ProfilePage() {
             <InfoRow label="Last Name"  value={user?.lastName} />
             <InfoRow label="Full Name"  value={user?.name} />
             <InfoRow label="Email"      value={user?.email} />
-            <InfoRow label="Phone"      value={user?.phone} />
+            <InfoRow label="Phone"      value={navigatorProfile?.phone} />
+            <InfoRow label="Gender"     value={GENDER_LABELS[navigatorProfile?.gender] || navigatorProfile?.gender} />
           </div>
           <div className="card">
             <div className="card-title">🔐 Account Details</div>
@@ -227,6 +258,16 @@ export default function ProfilePage() {
                   placeholder="e.g. +919876543210" />
               </div>
               <div className="form-group">
+                <label className="form-label">Gender</label>
+                <select className="form-select" style={{ width: '100%' }}
+                  value={profileForm.gender} onChange={setProfile('gender')}>
+                  <option value="">Select gender</option>
+                  <option value="MALE">Male</option>
+                  <option value="FEMALE">Female</option>
+                  <option value="OTHER">Other</option>
+                </select>
+              </div>
+              <div className="form-group">
                 <label className="form-label">Email</label>
                 <input className="form-input" style={{ width: '100%', opacity: 0.6 }}
                   type="email" value={user?.email || ''} disabled
@@ -242,9 +283,10 @@ export default function ProfilePage() {
               </button>
               <button className="btn btn-ghost" type="button"
                 onClick={() => setProfileForm({
-                  firstName: user?.firstName || '',
-                  lastName:  user?.lastName  || '',
-                  phone:     user?.phone     || '',
+                  firstName: navigatorProfile?.firstName || user?.firstName || '',
+                  lastName:  navigatorProfile?.lastName  || user?.lastName  || '',
+                  phone:     navigatorProfile?.phone      || '',
+                  gender:    navigatorProfile?.gender     || '',
                 })}>
                 Reset
               </button>
