@@ -243,6 +243,20 @@
   box-shadow: 0 0 0 2px var(--blue-bg);
 }
 
+/* DEF-039 — the "Default" badge lives in this same corner. Unselected it sits
+   at the corner; once the card is selected the checkmark below occupies that
+   spot, so the badge shifts left by the checkmark's width (24px) plus its
+   offset, instead of being overdrawn and clipped to "DEFAU". */
+.address-card-default-badge {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+}
+
+.address-card.is-selected .address-card-default-badge {
+  right: 46px;
+}
+
 .address-card.is-selected::after {
   content: '✓';
   position: absolute;
