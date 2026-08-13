@@ -19,6 +19,7 @@ const STATUS_CONFIG = {
   TRIAGED:              { label: 'Triaged',       color: '#1a3a8a', bg: '#eef2ff' },
   NEEDS_MANUAL_REVIEW:  { label: 'Needs Review',  color: '#b22020', bg: '#fef0f0' },
   FAILED:               { label: 'Failed',        color: '#b22020', bg: '#fef0f0' },
+  AWAITING_IDENTITY_CONFIRMATION: { label: 'Needs Confirmation', color: '#b22020', bg: '#fef0f0' },
 };
 
 const RISK_CONFIG = {
