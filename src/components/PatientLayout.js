@@ -235,8 +235,11 @@ export function PatientSidebar({ isOpen, onClose }) {
 // case (the exact "don't assume" bug DEF-023 flagged), show this banner on
 // every patient page and send them to Settings to fill it in themselves.
 function MissingGenderBanner() {
-  const { patient } = usePatient();
-  if (!patient || patient.gender) return null;
+  // profile (the live GET /api/patients/{id} record), not the login-cached
+  // `patient` object — the latter never carries gender at all except when
+  // PatientSettingsPage happens to have patched it into localStorage.
+  const { profile } = usePatient();
+  if (!profile || profile.gender) return null;
 
   return (
     <div className="alert alert-info" style={{ marginBottom: 20 }}>
