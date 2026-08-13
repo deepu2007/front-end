@@ -57,15 +57,25 @@ function Section({ title, children }) {
 }
 
 export default function PatientSettingsPage() {
-  const { patient, refreshPatient } = usePatient();
+  const { patient, refreshPatient, profile, refreshProfile } = usePatient();
 
   // Profile form
   const [profileForm, setProfileForm] = useState({
     firstName: patient?.firstName || '',
     lastName:  patient?.lastName  || '',
     email:     patient?.email     || '',
-    gender:    patient?.gender    || '',
+    // patient (login-cached) never carries gender at all; profile (the live
+    // GET /api/patients/{id} record) is the real source of truth for it.
+    gender:    profile?.gender    || patient?.gender || '',
   });
+
+  // profile loads asynchronously after mount — backfill gender once it
+  // arrives if the form doesn't already have a value from the line above.
+  React.useEffect(() => {
+    if (profile?.gender) {
+      setProfileForm(f => (f.gender ? f : { ...f, gender: profile.gender }));
+    }
+  }, [profile]);
   const [profileSaving, setProfileSaving] = useState(false);
   const [profileMsg,    setProfileMsg]    = useState({ type: '', text: '' });
 
@@ -135,10 +145,12 @@ export default function PatientSettingsPage() {
       };
       localStorage.setItem('previu_patient', JSON.stringify(updated));
       // Same-tab localStorage writes don't fire the 'storage' event, so without
-      // this the context's `patient` stays stale and both this page's own
-      // "missing gender" warning and the shell's MissingGenderBanner keep
-      // showing even though the save succeeded.
+      // this the context's `patient` stays stale for things like the header name.
       refreshPatient();
+      // profile (not patient) is what the gender warnings actually check —
+      // refetch it so this page and the shell's MissingGenderBanner drop the
+      // warning immediately everywhere, without needing a reload.
+      refreshProfile();
       setProfileMsg({ type: 'success', text: 'Profile updated successfully!' });
     } catch (err) {
       setProfileMsg({ type: 'error',
@@ -271,7 +283,7 @@ export default function PatientSettingsPage() {
               <option value="FEMALE">Female</option>
               <option value="OTHER">Other</option>
             </select>
-            {!patient?.gender && (
+            {!profile?.gender && (
               <div style={{ fontSize: 11, color: '#c0392b', marginTop: 4 }}>
                 Missing from your profile — some health assessments rely on this. Please set it.
               </div>
