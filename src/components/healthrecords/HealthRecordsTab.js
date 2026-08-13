@@ -643,13 +643,12 @@ export default function HealthRecordsTab({ patient, autoOpenRecordId = null }) {
         .filter(t => t.healthRecordId !== record.id)
         .slice(0, 2);
       setTriageHistory(history);
-    }).catch(() => {
-      // Fallback — open with summary data if full fetch fails
-      if (record.latestTriage) {
-        setReportRecord(record);
-        setReportTriage(record.latestTriage);
-        setTriageHistory([]);
-      }
+    }).catch((err) => {
+      // Same reasoning as handleShowReport's catch — never render the
+      // list-summary shape in the full report modal.
+      console.error('Failed to auto-open triage report:', err);
+      setError('Could not load the full report for this document. Please retry — '
+        + 'do not rely on a partially loaded report.');
     });
   }, [autoOpenRecordId, loading, records, patientId]);
 
@@ -728,10 +727,19 @@ export default function HealthRecordsTab({ patient, autoOpenRecordId = null }) {
         .filter(t => t.healthRecordId !== record.id)
         .slice(0, 2); // 2 prior + current = 3 total
       setTriageHistory(history);
-    } catch {
-      setReportRecord(record);
-      setReportTriage(record.latestTriage);
-      setTriageHistory([]);
+    } catch (err) {
+      // Do NOT fall back to record.latestTriage here. That is the list-summary
+      // shape — consensus score and acute-alert flags only, no markers, no
+      // per-engine scores — so rendering it in the full report modal produced a
+      // report that looked complete but showed "0 markers" and blank engine
+      // columns. A navigator read that as "nothing found" for a patient whose
+      // real report had out-of-range lipids needing review; the backend was
+      // 500ing (LazyInitializationException) and this catch hid it. Surface the
+      // failure instead — an error the navigator can retry is safe, a
+      // confidently empty clinical report is not.
+      console.error('Failed to load triage report:', err);
+      setError('Could not load the full report for this document. Please retry — '
+        + 'do not rely on a partially loaded report.');
     }
   }, [patientId]);
 
