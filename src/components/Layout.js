@@ -262,16 +262,23 @@ export function AppShell({ children, breadcrumbs }) {
   const { user } = useAuth();
   const isDoctor = user?.role === 'DOCTOR';
 
+  const toggleMenu = useCallback(() => setMenuOpen(prev => !prev), []);
+  const closeMenu  = useCallback(() => setMenuOpen(false), []);
+
   // V83 — a password chosen by someone else (admin reset, or the generated
   // one-time password for a new doctor login) must be rotated before the portal
   // is usable. Gated here rather than in LoginPage so it also holds on reload
   // and cannot be stepped around by navigating to another route.
+  //
+  // This return MUST stay below every hook above it. It first sat directly
+  // after `isDoctor`, which put it ahead of the two useCallbacks: while the flag
+  // was set only two hooks ran, and the instant it cleared four did. React threw
+  // "Rendered more hooks than during the previous render", the tree unmounted,
+  // and the user got a blank page the moment they submitted a new password —
+  // the same Rules-of-Hooks shape CONTEXT.md records for DoctorTriageView.
   if (user?.mustChangePassword) {
     return <ForcePasswordChange />;
   }
-
-  const toggleMenu = useCallback(() => setMenuOpen(prev => !prev), []);
-  const closeMenu  = useCallback(() => setMenuOpen(false), []);
 
   return (
     <div className="app-shell">
