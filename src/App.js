@@ -134,11 +134,18 @@ function AppRoutes() {
       } />
 
       {/* ── Navigator / Doctor protected routes ── */}
+      {/* ErrorBoundary added Aug 2026: a render error on these two landing
+          routes had nothing to catch it, so the whole tree unmounted and the
+          user got a silent blank page with no clue what happened — which is
+          exactly how the AppShell hooks bug presented. An uncaught error here
+          should show a message, not nothing. */}
       <Route path="/dashboard" element={
         <PrivateRoute>
-          {user?.role === 'DOCTOR'
-            ? <Navigate to="/doctor/patients" replace />
-            : <DashboardPage />}
+          <ErrorBoundary label="Dashboard">
+            {user?.role === 'DOCTOR'
+              ? <Navigate to="/doctor/patients" replace />
+              : <DashboardPage />}
+          </ErrorBoundary>
         </PrivateRoute>
       } />
       <Route path="/patients"  element={<PrivateRoute><PatientListPage /></PrivateRoute>} />
@@ -165,7 +172,7 @@ function AppRoutes() {
 
       {/* ── Doctor portal routes ── */}
       <Route path="/doctor/patients"
-        element={<PrivateRoute><DoctorPatientsPage /></PrivateRoute>} />
+        element={<PrivateRoute><ErrorBoundary label="My Patients"><DoctorPatientsPage /></ErrorBoundary></PrivateRoute>} />
       <Route path="/doctor/patients/:patientId"
         element={<PrivateRoute><DoctorPatientDetailPage /></PrivateRoute>} />
       <Route path="/doctor/patients/:patientId/chat"
