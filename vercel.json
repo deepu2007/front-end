@@ -1,5 +1,5 @@
 {
-  "buildCommand": "npm run build",
+  "buildCommand": "REACT_APP_BUILD_SHA=$VERCEL_GIT_COMMIT_SHA REACT_APP_BUILD_TIME=$VERCEL_GIT_COMMIT_TIMESTAMP npm run build",
   "outputDirectory": "build",
   "framework": "create-react-app",
   "rewrites": [
@@ -26,8 +26,6 @@
     }
   ],
   "env": {
-    "REACT_APP_API_URL": "https://previuagenticplatform-production.up.railway.app/api",
-    "REACT_APP_BUILD_SHA": "$VERCEL_GIT_COMMIT_SHA",
-    "REACT_APP_BUILD_TIME": "$VERCEL_GIT_COMMIT_TIMESTAMP"
+    "REACT_APP_API_URL": "https://previuagenticplatform-production.up.railway.app/api"
   }
 }
