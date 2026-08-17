@@ -110,8 +110,17 @@ export default function DoctorPatientsPage() {
         </div>
       </div>
 
-      {/* ── Stats — canonical .stats-row/.stat-card, with the shared optional
-             icon tile and delta chip (both promoted into index.css). ── */}
+      {/* ── Stats — canonical .stats-row/.stat-card with the shared icon tile.
+             The caption slot under each value describes what the number counts.
+             It used to hold a trend chip — '+12.5%', '-25%', '+35%', '+8.2%'
+             next to 'vs last month' — and every one of those was a string
+             literal. On a brand-new doctor with no patients it rendered
+             '0  ↗ +12.5% vs last month', which is where this was spotted.
+             Nothing stores a historical snapshot to compute a delta from, so
+             there is no honest version of that chip; DoctorAnalyticsPage
+             already declined to add one for the same reason. The other portals
+             (PatientListPage, LabTestListPage) use this slot for a plain
+             description of the figure, which is what it does here now. ── */}
       <div className="stats-row fade-in-up delay-1">
         {[
           {
@@ -125,8 +134,7 @@ export default function DoctorPatientsPage() {
             ),
             label: 'Total patients',
             value: stats.total,
-            delta: '+12.5%',
-            deltaUp: true,
+            note: 'assigned to you',
           },
           {
             tint: 'stat-icon--red',
@@ -139,8 +147,7 @@ export default function DoctorPatientsPage() {
             ),
             label: 'Critical cases',
             value: stats.highRisk,
-            delta: '-25%',
-            deltaUp: false,
+            note: 'triaged critical',
           },
           {
             tint: 'stat-icon--green',
@@ -152,8 +159,7 @@ export default function DoctorPatientsPage() {
             ),
             label: 'Uploads (30 days)',
             value: stats.recentUploads,
-            delta: '+35%',
-            deltaUp: true,
+            note: 'across your patients',
           },
           {
             tint: 'stat-icon--purple',
@@ -165,8 +171,7 @@ export default function DoctorPatientsPage() {
             ),
             label: 'Pending actions',
             value: stats.pendingActions,
-            delta: '+8.2%',
-            deltaUp: true,
+            note: 'open items, all your patients',
           },
         ].map((s) => (
           <div className="stat-card" key={s.label}>
@@ -175,12 +180,7 @@ export default function DoctorPatientsPage() {
             </div>
             <div className="stat-label">{s.label}</div>
             <div className="stat-value">{s.value}</div>
-            <div className="stat-change">
-              <span className={s.deltaUp ? 'stat-change--up' : 'stat-change--down'}>
-                {s.deltaUp ? '↗' : '↘'} {s.delta}
-              </span>
-              <span className="stat-change-note">vs last month</span>
-            </div>
+            <div className="stat-change">{s.note}</div>
           </div>
         ))}
       </div>
