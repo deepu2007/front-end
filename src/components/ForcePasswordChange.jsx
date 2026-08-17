@@ -27,8 +27,7 @@
 import React, { useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { navigatorAPI } from '../services/api';
-
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+import { resolveNavigatorId } from '../utils/currentNavigator';
 
 export default function ForcePasswordChange() {
   const { user, logout, clearMustChangePassword } = useAuth();
@@ -48,13 +47,9 @@ export default function ForcePasswordChange() {
     setSaving(true); setError('');
     try {
       // The JWT subject is the email for navigator accounts, so user.id may be
-      // an email rather than a UUID — same resolution ProfilePage does.
-      let id = user?.id;
-      if (!UUID_RE.test(id || '')) {
-        const res = await navigatorAPI.list();
-        id = res.data.find(u => u.email === user?.email)?.id;
-        if (!id) throw new Error('Could not resolve your account. Please sign out and back in.');
-      }
+      // an email rather than a UUID. Shared with ProfilePage, and now asks
+      // /navigators/me instead of downloading every staff row to find one.
+      const id = await resolveNavigatorId(user);
       // No currentPassword: this is a FORCED rotation, so the backend does not
       // require the password being retired (see NavigatorManagementService's
       // forcedRotation branch). Asking for it would strand two real groups —
