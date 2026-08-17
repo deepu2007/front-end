@@ -6,6 +6,7 @@ import React, { useState } from 'react';
 import { AppShell } from '../components/Layout';
 import { useAuth } from '../context/AuthContext';
 import { navigatorAPI } from '../services/api';
+import { fetchCurrentNavigator, resolveNavigatorId } from '../utils/currentNavigator';
 
 const ROLE_LABELS = {
   ADMIN:            'Admin',
@@ -15,20 +16,6 @@ const ROLE_LABELS = {
 };
 
 const GENDER_LABELS = { MALE: 'Male', FEMALE: 'Female', OTHER: 'Other' };
-
-// JWT subject is email for navigator accounts — user.id may be the email string
-// rather than a UUID. Validate before using directly.
-const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-function isValidUUID(val) { return val && UUID_REGEX.test(val); }
-
-async function resolveNavigatorId(user) {
-  if (isValidUUID(user?.id)) return user.id;
-  // Fallback: look up by email
-  const res = await navigatorAPI.list();
-  const me  = res.data.find(u => u.email === user.email);
-  if (!me) throw new Error('User not found');
-  return me.id;
-}
 
 export default function ProfilePage() {
   const { user, login } = useAuth();
@@ -54,16 +41,19 @@ export default function ProfilePage() {
 
   React.useEffect(() => {
     if (!user) return;
-    resolveNavigatorId(user)
-      .then(id => navigatorAPI.get(id))
-      .then(res => {
-        setNavigatorProfile(res.data);
+    // fetchCurrentNavigator returns the whole row, so this no longer resolves
+    // an id and then GETs it — that second call went to /navigators/{id},
+    // which is admin-only, and a navigator reading their OWN profile is not an
+    // admin operation.
+    fetchCurrentNavigator(user)
+      .then(me => {
+        setNavigatorProfile(me);
         setProfileForm(f => ({
           ...f,
-          firstName: res.data.firstName || '',
-          lastName:  res.data.lastName  || '',
-          phone:     res.data.phone     || '',
-          gender:    res.data.gender    || '',
+          firstName: me.firstName || '',
+          lastName:  me.lastName  || '',
+          phone:     me.phone     || '',
+          gender:    me.gender    || '',
         }));
       })
       .catch(() => { /* keep the blanks from `user` — not fatal */ });

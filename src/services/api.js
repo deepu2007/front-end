@@ -357,10 +357,14 @@ export const labTestOrderAPI = {
 // GET    /api/navigators/{id}
 // POST   /api/navigators
 // PUT    /api/navigators/{id}
+// GET    /api/navigators/me
 // PATCH  /api/navigators/{id}/toggle-active
 // PATCH  /api/navigators/{id}/change-password
 export const navigatorAPI = {
   list:           ()         => api.get('/navigators'),
+  // The caller's own record. Prefer this over scanning list() to find
+  // yourself — see src/utils/currentNavigator.js.
+  me:             ()         => api.get('/navigators/me'),
   get:            (id)       => api.get(`/navigators/${id}`),
   create:         (data)     => api.post('/navigators', data),
   update:         (id, data) => api.put(`/navigators/${id}`, data),
