@@ -2,11 +2,17 @@
 //
 // 15 Jul 2026 — added after repeatedly losing time this session to "is the
 // fix actually deployed, or is the browser just showing a cached version?"
-// Vercel automatically exposes VERCEL_GIT_COMMIT_SHA and
-// VERCEL_GIT_COMMIT_TIMESTAMP as build-time env vars; vercel.json maps them
-// to REACT_APP_BUILD_SHA / REACT_APP_BUILD_TIME so Create React App bakes
-// them into the client bundle (only REACT_APP_-prefixed vars are exposed to
-// the browser — this is a CRA build-time restriction, not a Vercel one).
+// Vercel exposes VERCEL_GIT_COMMIT_SHA as a build-time env var; vercel.json's
+// buildCommand maps it to REACT_APP_BUILD_SHA, and stamps REACT_APP_BUILD_TIME
+// from `date` at build time. Only REACT_APP_-prefixed vars reach the browser —
+// a CRA restriction, not a Vercel one.
+//
+// BUILD_TIME is the time the bundle was BUILT, not the commit's timestamp.
+// The original mapping read $VERCEL_GIT_COMMIT_TIMESTAMP, which is not a
+// variable Vercel sets, so this silently stayed "local" on every deploy even
+// after the SHA started resolving. Build time is the more useful of the two
+// anyway: a redeploy of an unchanged commit is exactly the case you are trying
+// to tell apart when you go looking at this.
 //
 // This turns "is this deployed yet?" from a multi-round Network-tab/git-log
 // diagnostic into a 2-second console check: open DevTools, look for the
