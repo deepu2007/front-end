@@ -303,7 +303,18 @@ export default function App() {
           <ToastProvider>
             <PatientProvider>
               <SubscriberProvider>
-                <AppRoutes />
+                {/* Root boundary. Individual routes below have their own, but
+                    only some of them do, and nothing at all guarded AppRoutes,
+                    the providers, or PrivateRoute — a throw in any of those
+                    unmounted the entire tree and rendered literal nothing.
+                    That is what a "blank screen" report has meant every time:
+                    not a styling problem, an uncaught error with no floor under
+                    it. The inner boundaries stay because they fail smaller —
+                    one section breaks, the surrounding page survives. This one
+                    only ever catches what got past them. */}
+                <ErrorBoundary label="Previu" root>
+                  <AppRoutes />
+                </ErrorBoundary>
               </SubscriberProvider>
             </PatientProvider>
           </ToastProvider>
