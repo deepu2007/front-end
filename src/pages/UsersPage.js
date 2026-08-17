@@ -14,7 +14,7 @@ const ROLE_LABELS = {
 
 const EMPTY_FORM = {
   firstName: '', lastName: '', email: '',
-  password: '', role: 'HEALTH_NAVIGATOR', phone: '',
+  role: 'HEALTH_NAVIGATOR', phone: '',
   // Whether patients may start a chat with this person. Defaults to true
   // because the default role is HEALTH_NAVIGATOR, for whom it is true anyway;
   // switching the role below re-derives it (see setRole).
@@ -31,12 +31,11 @@ export default function UsersPage() {
   const [editId,     setEditId]     = useState(null);
   const [form,       setForm]       = useState(EMPTY_FORM);
   const [showPwForm, setShowPwForm] = useState(null); // userId
-  const [pwForm,     setPwForm]     = useState({ newPassword: '', confirmPassword: '' });
   const [saving,     setSaving]     = useState(false);
   const [error,      setError]      = useState('');
   const [success,    setSuccess]    = useState('');
+  const [tempPassword, setTempPassword] = useState('');
   const [search,     setSearch]     = useState('');
-  const [showPw,     setShowPw]     = useState(false);
 
   const load = () => {
     setLoading(true);
@@ -49,7 +48,6 @@ export default function UsersPage() {
   useEffect(() => { load(); }, []);
 
   const set  = k => e => setForm(f => ({ ...f, [k]: e.target.value }));
-  const setPw = k => e => setPwForm(f => ({ ...f, [k]: e.target.value }));
 
   const openAdd = () => {
     setEditId(null);
@@ -63,7 +61,7 @@ export default function UsersPage() {
     setEditId(u.id);
     setForm({
       firstName: u.firstName, lastName: u.lastName, email: u.email,
-      password: '', role: u.role, phone: u.phone || '',
+      role: u.role, phone: u.phone || '',
       // The API returns the EFFECTIVE value (role-derived when unset), so the
       // checkbox always reflects what the patient picker actually does today.
       patientMessageable: u.patientMessageable !== false,
@@ -80,7 +78,7 @@ export default function UsersPage() {
 
   const handleSubmit = async e => {
     e.preventDefault();
-    setSaving(true); setError(''); setSuccess('');
+    setSaving(true); setError(''); setSuccess(''); setTempPassword('');
     try {
       if (editId) {
         await navigatorAPI.update(editId, {
@@ -95,8 +93,15 @@ export default function UsersPage() {
         });
         setSuccess('User updated successfully!');
       } else {
-        await navigatorAPI.create(form);
-        setSuccess('User created successfully!');
+        const res = await navigatorAPI.create(form);
+        // The server generates the password now — the admin never chooses it.
+        // Shown once here because WhatsApp delivery is best-effort: no phone on
+        // the account, or a WATI failure, leaves this as the only route to the
+        // new user.
+        setTempPassword(res.data?.temporaryPassword || '');
+        setSuccess(res.data?.temporaryPassword
+          ? 'User created. Share the temporary password below — it is shown only once.'
+          : 'User created successfully!');
       }
       setShowForm(false); setEditId(null);
       setForm(EMPTY_FORM); load();
@@ -112,19 +117,20 @@ export default function UsersPage() {
     } catch { setError('Failed to update user status.'); }
   };
 
-  const handleChangePassword = async e => {
+  // The admin no longer picks the replacement password — the server generates
+  // one, WhatsApps it to the user and returns it here so it can be relayed if
+  // that send did not land. Same rule as account creation: a credential its
+  // owner did not choose is flagged for rotation at their next login.
+  const handleResetPassword = async e => {
     e.preventDefault();
-    if (pwForm.newPassword !== pwForm.confirmPassword) {
-      setError('Passwords do not match'); return;
-    }
-    setSaving(true); setError(''); setSuccess('');
+    setSaving(true); setError(''); setSuccess(''); setTempPassword('');
     try {
-      await navigatorAPI.changePassword(showPwForm, { newPassword: pwForm.newPassword });
-      setSuccess('Password changed successfully!');
+      const res = await navigatorAPI.changePassword(showPwForm, {});
+      setSuccess('Password reset. The user must change it at their next login.');
+      setTempPassword(res.data?.temporaryPassword || '');
       setShowPwForm(null);
-      setPwForm({ newPassword: '', confirmPassword: '' });
     } catch (err) {
-      setError(err.response?.data?.message || 'Failed to change password.');
+      setError(err.response?.data?.message || 'Failed to reset password.');
     } finally { setSaving(false); }
   };
 
@@ -171,6 +177,23 @@ export default function UsersPage() {
 
       {error   && <div className="alert alert-error">⚠️ {error}</div>}
       {success && <div className="alert alert-success">✓ {success}</div>}
+      {tempPassword && (
+        <div className="alert alert-warning" style={{ display: 'flex', alignItems: 'center',
+          justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
+          <div>
+            <div style={{ fontWeight: 700, marginBottom: 4 }}>Temporary password</div>
+            <code style={{ fontSize: 15, letterSpacing: '0.5px' }}>{tempPassword}</code>
+            <div style={{ fontSize: 12, marginTop: 6 }}>
+              Also sent on WhatsApp if the user has a number. It cannot be retrieved
+              again — reset the password to issue a new one.
+            </div>
+          </div>
+          <button type="button" className="btn btn-ghost btn-sm"
+            onClick={() => navigator.clipboard?.writeText(tempPassword)}>
+            Copy
+          </button>
+        </div>
+      )}
 
       {/* Toolbar */}
       <div className="toolbar fade-in-up delay-2">
@@ -246,7 +269,7 @@ export default function UsersPage() {
                     <td>
                       <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                         <button className="btn btn-secondary btn-sm" onClick={() => openEdit(u)}>✏ Edit</button>
-                        <button className="btn btn-ghost btn-sm" onClick={() => { setShowPwForm(u.id); setError(''); }}>🔑 Password</button>
+                        <button className="btn btn-ghost btn-sm" onClick={() => { setShowPwForm(u.id); setError(''); }}>🔑 Reset Password</button>
                         {u.id !== currentUser?.id && (
                           <button
                             className={`btn btn-sm ${u.isActive ? 'btn-danger' : 'btn-ghost'}`}
@@ -267,7 +290,7 @@ export default function UsersPage() {
         </div>
       </div>
 
-      {/* Change Password modal */}
+      {/* Reset Password modal */}
       {showPwForm && (
         <div style={{
           position: 'fixed', inset: 0, background: 'rgba(13,30,53,0.5)',
@@ -279,41 +302,22 @@ export default function UsersPage() {
             padding: 32, width: 420, boxShadow: 'var(--shadow-xl)',
           }}>
             <div style={{ fontFamily: 'var(--font-display)', fontSize: 20, fontWeight: 700, marginBottom: 6 }}>
-              🔑 Change Password
+              🔑 Reset Password
             </div>
             <div style={{ fontSize: 13, color: 'var(--text-muted)', marginBottom: 20 }}>
               {users.find(u => u.id === showPwForm)?.firstName} {users.find(u => u.id === showPwForm)?.lastName}
             </div>
             {error && <div className="alert alert-error" style={{ marginBottom: 16 }}>⚠️ {error}</div>}
-            <form onSubmit={handleChangePassword}>
-              <div className="form-group" style={{ marginBottom: 14 }}>
-                <label className="form-label">New Password <span className="required">*</span></label>
-                <div style={{ position: 'relative' }}>
-                  <input
-                    className="form-input" style={{ width: '100%', paddingRight: 40 }}
-                    type={showPw ? 'text' : 'password'}
-                    value={pwForm.newPassword} onChange={setPw('newPassword')}
-                    placeholder="Min 8 characters" required minLength={8} />
-                  <button type="button" onClick={() => setShowPw(p => !p)}
-                    style={{ position: 'absolute', right: 10, top: '50%', transform: 'translateY(-50%)',
-                      background: 'none', border: 'none', cursor: 'pointer', fontSize: 16 }}>
-                    {showPw ? '🙈' : '👁'}
-                  </button>
-                </div>
-              </div>
-              <div className="form-group" style={{ marginBottom: 20 }}>
-                <label className="form-label">Confirm Password <span className="required">*</span></label>
-                <input className="form-input" style={{ width: '100%' }}
-                  type={showPw ? 'text' : 'password'}
-                  value={pwForm.confirmPassword} onChange={setPw('confirmPassword')}
-                  placeholder="Repeat new password" required />
-                {pwForm.confirmPassword && pwForm.newPassword !== pwForm.confirmPassword && (
-                  <div style={{ fontSize: 12, color: 'var(--red)', marginTop: 4 }}>Passwords do not match</div>
-                )}
+            <form onSubmit={handleResetPassword}>
+              <div style={{ fontSize: 13, color: 'var(--text-secondary)', marginBottom: 20, lineHeight: 1.6 }}>
+                A new one-time password will be generated and sent to this user on
+                WhatsApp. It is shown to you once afterwards in case that message
+                does not arrive. Their current password stops working immediately,
+                and they must set a new one at their next login.
               </div>
               <div style={{ display: 'flex', gap: 10 }}>
-                <button className="btn btn-primary" type="submit" disabled={saving || pwForm.newPassword !== pwForm.confirmPassword}>
-                  {saving ? 'Saving…' : 'Change Password'}
+                <button className="btn btn-primary" type="submit" disabled={saving}>
+                  {saving ? 'Resetting…' : 'Reset Password'}
                 </button>
                 <button className="btn btn-ghost" type="button" onClick={() => { setShowPwForm(null); setError(''); }}>
                   Cancel
@@ -401,26 +405,16 @@ export default function UsersPage() {
                   Used for WhatsApp OTP login
                 </div>
               </div>
+              {/* No password field: the server generates a one-time password so
+                  the admin never chooses — or knows — another person's
+                  credential, the same way doctor logins are provisioned. It is
+                  WhatsApp'd to the user and shown once here as a fallback. */}
               {!editId && (
-                <>
-                  <div className="form-group">
-                    <label className="form-label">Password <span className="required">*</span></label>
-                    <div style={{ position: 'relative' }}>
-                      <input className="form-input" style={{ width: '100%', paddingRight: 40 }}
-                        type={showPw ? 'text' : 'password'} value={form.password} onChange={set('password')}
-                        placeholder="Min 8 characters" required minLength={8} />
-                      <button type="button" onClick={() => setShowPw(p => !p)}
-                        style={{ position: 'absolute', right: 10, top: '50%', transform: 'translateY(-50%)',
-                          background: 'none', border: 'none', cursor: 'pointer', fontSize: 16 }}>
-                        {showPw ? '🙈' : '👁'}
-                      </button>
-                    </div>
-                  </div>
-                  <div style={{ display: 'flex', alignItems: 'center', padding: '8px 0',
-                    fontSize: 13, color: 'var(--text-muted)', gap: 6 }}>
-                    ℹ️ User will be prompted to change password on first login
-                  </div>
-                </>
+                <div style={{ display: 'flex', alignItems: 'center', padding: '8px 0',
+                  fontSize: 13, color: 'var(--text-muted)', gap: 6 }}>
+                  ℹ️ A one-time password is generated and sent to the user on WhatsApp.
+                  They must change it at first login.
+                </div>
               )}
             </div>
             <div className="form-actions">
