@@ -21,6 +21,10 @@ export default function PatientFormPage() {
   const [saving,  setSaving]  = useState(false);
   const [error,   setError]   = useState('');
   const [patCode, setPatCode] = useState('');
+  // Set only when the server generated a login password for this new patient.
+  // While it is set the form stays put instead of navigating to the record, so
+  // the navigator actually sees the credential — it cannot be retrieved later.
+  const [created,  setCreated]  = useState(null);
 
   useEffect(() => {
     doctorAPI.list().then(r => setDoctors(Array.isArray(r.data) ? r.data : r.data?.content || [])).catch(() => setDoctors([]));
@@ -68,6 +72,17 @@ export default function PatientFormPage() {
       } else {
         const res = await patientAPI.create(form);
         const newId = res.data.id;
+        const tempPassword = res.data?.temporaryPassword;
+        if (tempPassword) {
+          // Hold here and show it. The password is hashed on save and never
+          // returned again, and the WhatsApp delivery that is supposed to carry
+          // it is best-effort — it was failing silently against a template that
+          // did not exist, which left patients with accounts they could not log
+          // into. The navigator reading it out is the fallback.
+          setCreated({ id: newId, tempPassword });
+          setSaving(false);
+          return;
+        }
         navigate(`/patients/${newId}`);
       }
     } catch (err) {
@@ -96,6 +111,33 @@ export default function PatientFormPage() {
       </div>
 
       {error && <div className="alert alert-error fade-in-up">⚠️ {error}</div>}
+
+      {created && (
+        <div className="alert alert-warning fade-in-up" style={{ display: 'block' }}>
+          <div style={{ fontWeight: 700, marginBottom: 6 }}>
+            Patient registered — temporary password
+          </div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+            <code style={{ fontSize: 16, letterSpacing: '0.5px' }}>{created.tempPassword}</code>
+            <button type="button" className="btn btn-ghost btn-sm"
+              onClick={() => navigator.clipboard?.writeText(created.tempPassword)}>
+              Copy
+            </button>
+          </div>
+          <div style={{ fontSize: 12, marginTop: 8, lineHeight: 1.6 }}>
+            They log in with their phone number and this password, and must change
+            it at first login. It is also sent on WhatsApp, but that delivery is
+            not guaranteed — pass it on directly if they do not receive it. This is
+            the only time it can be read; after this it has to be reset.
+          </div>
+          <div style={{ marginTop: 12 }}>
+            <button type="button" className="btn btn-primary btn-sm"
+              onClick={() => navigate(`/patients/${created.id}`)}>
+              Continue to patient record →
+            </button>
+          </div>
+        </div>
+      )}
 
       <form onSubmit={handleSubmit}>
         {/* Personal Info */}
