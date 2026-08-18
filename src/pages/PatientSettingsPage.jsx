@@ -182,7 +182,7 @@ export default function PatientSettingsPage() {
         const data = await res.json().catch(() => ({}));
         throw new Error(data.message || 'Failed to change password.');
       }
-      setPwMsg({ type: 'success', text: 'Password changed successfully!' });
+      setPwMsg({ type: 'success', text: 'Password saved. You can now sign in with it.' });
       setPwForm({ newPassword: '', confirmPassword: '' });
     } catch (err) {
       setPwMsg({ type: 'error', text: err.message || 'Failed to change password.' });
@@ -315,8 +315,14 @@ export default function PatientSettingsPage() {
         </form>
       </Section>
 
-      {/* ── Change Password ── */}
-      <Section title="🔑 Change Password">
+      {/* ── Password ──
+             Titled "Password", not "Change Password": a patient who registered
+             themselves has never had one (RegisterPage collects no password
+             field) and signs in by WhatsApp OTP, so for them this form sets a
+             first password rather than changing anything. The page cannot tell
+             the two apart — password_hash is deliberately never returned in any
+             DTO — so the copy covers both. */}
+      <Section title="🔑 Password">
         {pwMsg.text && (
           <div style={{
             padding: '10px 14px', borderRadius: 8, fontSize: 13, marginBottom: 16,
@@ -327,6 +333,12 @@ export default function PatientSettingsPage() {
             {pwMsg.type === 'success' ? '✓ ' : '⚠️ '}{pwMsg.text}
           </div>
         )}
+        <div style={{ fontSize: 13, color: 'var(--text-secondary)',
+          fontFamily: 'var(--font-body)', marginBottom: 18, lineHeight: 1.6 }}>
+          Set or change the password you sign in with. If you have been signing in
+          with a WhatsApp OTP, setting one here lets you use the Password tab on
+          the login screen instead — the OTP keeps working either way.
+        </div>
         <form onSubmit={handleChangePassword} style={{ maxWidth: 380 }}>
           <div style={{ marginBottom: 14 }}>
             <label style={labelStyle}>New Password <span style={{ color: '#c0392b' }}>*</span></label>
@@ -378,7 +390,7 @@ export default function PatientSettingsPage() {
               cursor: pwSaving ? 'not-allowed' : 'pointer', fontFamily: 'inherit',
             }}
           >
-            {pwSaving ? 'Saving…' : '🔑 Change Password'}
+            {pwSaving ? 'Saving…' : '🔑 Save Password'}
           </button>
         </form>
       </Section>
