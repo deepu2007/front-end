@@ -45,7 +45,7 @@ export default function ProfilePage() {
     // an id and then GETs it — that second call went to /navigators/{id},
     // which is admin-only, and a navigator reading their OWN profile is not an
     // admin operation.
-    fetchCurrentNavigator(user)
+    fetchCurrentNavigator()
       .then(me => {
         setNavigatorProfile(me);
         setProfileForm(f => ({
