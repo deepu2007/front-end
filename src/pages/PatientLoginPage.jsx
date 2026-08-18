@@ -276,7 +276,7 @@ function OtpTab({ onSuccess }) {
 }
 
 // ── Password tab ─────────────────────────────────────────────────────────────
-function PasswordTab({ onSuccess }) {
+function PasswordTab({ onSuccess, onUseOtp }) {
   const [phone, setPhone]       = useState('');
   const [password, setPassword] = useState('');
   const [showPw, setShowPw]     = useState(false);
@@ -327,6 +327,29 @@ function PasswordTab({ onSuccess }) {
       <button type="submit" style={primaryBtn(loading)} disabled={loading}>
         {loading ? 'Signing in…' : 'Sign in →'}
       </button>
+
+      {/* Not every patient has a password. Someone who registered themselves
+          never chose one — RegisterPage has no password field — and they sign in
+          by OTP. Without this line the Password tab answered them with
+          "Incorrect phone or password", which is true but unhelpful: it reads as
+          a wrong password rather than "you do not have one", and there was no
+          visible route to getting one.
+
+          Stated unconditionally rather than detected. Asking the server whether
+          a number has a password would answer "does this account exist?" to
+          anyone who asked, so the hint is shown to everyone and reveals nothing
+          about any particular number. */}
+      <div style={{ marginTop: 16, fontSize: 12.5, color: 'var(--text-muted)',
+        lineHeight: 1.6, textAlign: 'center' }}>
+        No password yet?{' '}
+        <button type="button" onClick={onUseOtp}
+          style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer',
+            color: 'var(--green)', fontWeight: 600, fontSize: 12.5,
+            fontFamily: 'inherit', textDecoration: 'underline' }}>
+          Sign in with WhatsApp OTP
+        </button>
+        {' '}— you can set one afterwards under Settings.
+      </div>
     </form>
   );
 }
@@ -433,7 +456,7 @@ export default function PatientLoginPage() {
 
             {tab === 'otp'
               ? <OtpTab      onSuccess={handleAuthSuccess} />
-              : <PasswordTab onSuccess={handleAuthSuccess} />
+              : <PasswordTab onSuccess={handleAuthSuccess} onUseOtp={() => setTab('otp')} />
             }
 
             {/* Footer links */}
