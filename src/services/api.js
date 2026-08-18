@@ -55,8 +55,11 @@ api.interceptors.response.use(
 export const authAPI = {
   login: (email, password) =>
     api.post('/auth/login', { email, password }),
-  register: (data) =>
-    api.post('/auth/register', data),
+  // No register() here. POST /api/auth/register has been removed from the API:
+  // it was unauthenticated, took the account's role from the request body, and
+  // returned a signed JWT — so anyone could mint themselves an ADMIN token.
+  // This wrapper was declared but never called by any component. Staff accounts
+  // are created by an admin through navigatorAPI.create().
   googleLogin: (accessToken) =>
     api.post('/auth/social/google', { accessToken }),
   requestOTP: (phone) =>
