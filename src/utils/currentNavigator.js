@@ -8,16 +8,15 @@
 // accounts, so AuthContext's decodeJwtId often stores an email string there.
 //
 // Both screens used to fall back to navigatorAPI.list() — fetching every staff
-// member in the system to find one row. That is the only reason the list
+// member in the system to find one row. That was the only reason the list
 // endpoint had to stay readable by non-admins, and it meant any staff member
 // could enumerate every colleague's email and phone. GET /api/navigators/me
-// exists so that stops being necessary.
+// replaced it, and the list endpoint is now @PreAuthorize("hasRole('ADMIN')").
 //
-// The list() fallback is kept deliberately, for one reason: it makes this work
-// against a backend that does not have /me yet, so the frontend can deploy
-// ahead of the API instead of in lockstep with it. Once the backend rollout is
-// everywhere, the fallback can go — and it will start failing with 403 for
-// non-admins at that point anyway, which is the correct end state.
+// The fallback is gone with it. It was kept for one release so the frontend
+// could deploy ahead of the API; now that both are live it can only 403 for a
+// non-admin, turning one clear failure into a second doomed request and a
+// vaguer message.
 
 import { navigatorAPI } from '../services/api';
 
@@ -31,20 +30,12 @@ export function isValidUUID(val) {
  * The caller's own navigator row.
  * @throws if the account cannot be resolved.
  */
-export async function fetchCurrentNavigator(user) {
-  try {
-    const res = await navigatorAPI.me();
-    if (res.data?.id) return res.data;
-  } catch {
-    // Older backend without /me — fall through to the list scan below.
+export async function fetchCurrentNavigator() {
+  const res = await navigatorAPI.me();
+  if (!res.data?.id) {
+    throw new Error('Could not resolve your account. Please sign out and back in.');
   }
-
-  const res = await navigatorAPI.list();
-  const me = Array.isArray(res.data)
-    ? res.data.find(u => u.email === user?.email)
-    : null;
-  if (!me) throw new Error('Could not resolve your account. Please sign out and back in.');
-  return me;
+  return res.data;
 }
 
 /**
@@ -53,5 +44,5 @@ export async function fetchCurrentNavigator(user) {
  */
 export async function resolveNavigatorId(user) {
   if (isValidUUID(user?.id)) return user.id;
-  return (await fetchCurrentNavigator(user)).id;
+  return (await fetchCurrentNavigator()).id;
 }
