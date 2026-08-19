@@ -1,6 +1,6 @@
 // src/context/PatientContext.js
 // Mirrors AuthContext pattern but for patient sessions.
-// Reads previu_patient + previu_token from localStorage (set by PatientLoginPage / WelcomePage).
+// Reads previu_patient + previu_token from localStorage (set by PatientLoginPage).
 
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
