@@ -1,7 +1,8 @@
 // src/pages/PatientSettingsPage.jsx
 // Route: /patient/settings
-// Patient can update name, email and change password.
-// Uses PUT /api/patients/{id} and POST /api/patient-auth/change-password
+// Patient can update name, email and set or change their password.
+// Uses PUT /api/patients/{id}, GET /api/patient-auth/me and
+// POST /api/patient-auth/change-password
 
 import React, { useState } from 'react';
 import { PatientAppShell } from '../components/PatientLayout';
@@ -87,6 +88,36 @@ export default function PatientSettingsPage() {
   const [showPw,   setShowPw]   = useState(false);
   const [pwSaving, setPwSaving] = useState(false);
   const [pwMsg,    setPwMsg]    = useState({ type: '', text: '' });
+
+  // Whether this patient has a password at all.
+  //
+  // null means "not known yet" — either still loading, or the request failed.
+  // The copy below falls back to wording that is true in both cases when it is
+  // null, so a failed request degrades to the old hedged text rather than
+  // asserting something wrong.
+  //
+  // GET /api/patient-auth/me is the only way to know: password_hash is
+  // deliberately absent from every patient DTO, and the endpoint answers only
+  // for the holder of the token (asking about someone else's number would be an
+  // account-enumeration oracle).
+  const [hasPassword, setHasPassword] = useState(null);
+
+  React.useEffect(() => {
+    const token = localStorage.getItem('previu_token');
+    if (!token) return;
+    let cancelled = false;
+    fetch(`${API_BASE}/patient-auth/me`, {
+      headers: { Authorization: `Bearer ${token}` },
+    })
+      .then(r => (r.ok ? r.json() : null))
+      .then(data => {
+        if (!cancelled && data && typeof data.hasPassword === 'boolean') {
+          setHasPassword(data.hasPassword);
+        }
+      })
+      .catch(() => { /* leave null — copy stays neutral */ });
+    return () => { cancelled = true; };
+  }, []);
 
   // ── Health profile data — loaded from API on mount ─────────────────────
   const [healthData,      setHealthData]      = useState(null);
@@ -182,8 +213,16 @@ export default function PatientSettingsPage() {
         const data = await res.json().catch(() => ({}));
         throw new Error(data.message || 'Failed to change password.');
       }
-      setPwMsg({ type: 'success', text: 'Password saved. You can now sign in with it.' });
+      setPwMsg({
+        type: 'success',
+        text: hasPassword === false
+          ? 'Password set. You can now sign in with your phone and this password, '
+            + 'or keep using the WhatsApp OTP.'
+          : 'Password saved. You can now sign in with it.',
+      });
       setPwForm({ newPassword: '', confirmPassword: '' });
+      // They have one now, so the section stops offering to set a first password.
+      setHasPassword(true);
     } catch (err) {
       setPwMsg({ type: 'error', text: err.message || 'Failed to change password.' });
     } finally { setPwSaving(false); }
@@ -316,13 +355,13 @@ export default function PatientSettingsPage() {
       </Section>
 
       {/* ── Password ──
-             Titled "Password", not "Change Password": a patient who registered
-             themselves has never had one (RegisterPage collects no password
-             field) and signs in by WhatsApp OTP, so for them this form sets a
-             first password rather than changing anything. The page cannot tell
-             the two apart — password_hash is deliberately never returned in any
-             DTO — so the copy covers both. */}
-      <Section title="🔑 Password">
+             A patient who registered themselves has never had a password
+             (RegisterPage collects no password field) and signs in by WhatsApp
+             OTP, so for them this form sets a FIRST password rather than
+             changing anything — a different thing to explain.
+             GET /api/patient-auth/me tells the two apart; until it answers,
+             hasPassword is null and the copy stays true for both. */}
+      <Section title={hasPassword === false ? '🔑 Set a Password' : '🔑 Password'}>
         {pwMsg.text && (
           <div style={{
             padding: '10px 14px', borderRadius: 8, fontSize: 13, marginBottom: 16,
@@ -335,9 +374,26 @@ export default function PatientSettingsPage() {
         )}
         <div style={{ fontSize: 13, color: 'var(--text-secondary)',
           fontFamily: 'var(--font-body)', marginBottom: 18, lineHeight: 1.6 }}>
-          Set or change the password you sign in with. If you have been signing in
-          with a WhatsApp OTP, setting one here lets you use the Password tab on
-          the login screen instead — the OTP keeps working either way.
+          {hasPassword === false ? (
+            <>
+              You do not have a password yet — you have been signing in with a
+              WhatsApp OTP. Set one here to use the <strong>Password</strong> tab
+              on the login screen as well. The OTP keeps working either way, so
+              this is an addition, not a replacement.
+            </>
+          ) : hasPassword === true ? (
+            <>
+              Change the password you sign in with. You will not be asked for your
+              current one — you are already signed in. The WhatsApp OTP keeps
+              working either way.
+            </>
+          ) : (
+            <>
+              Set or change the password you sign in with. If you have been signing
+              in with a WhatsApp OTP, setting one here lets you use the Password
+              tab on the login screen instead — the OTP keeps working either way.
+            </>
+          )}
         </div>
         <form onSubmit={handleChangePassword} style={{ maxWidth: 380 }}>
           <div style={{ marginBottom: 14 }}>
@@ -390,7 +446,9 @@ export default function PatientSettingsPage() {
               cursor: pwSaving ? 'not-allowed' : 'pointer', fontFamily: 'inherit',
             }}
           >
-            {pwSaving ? 'Saving…' : '🔑 Save Password'}
+            {pwSaving
+              ? 'Saving…'
+              : hasPassword === false ? '🔑 Set Password' : '🔑 Save Password'}
           </button>
         </form>
       </Section>
