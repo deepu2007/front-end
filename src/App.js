@@ -25,8 +25,6 @@ import AddressPage          from './pages/AddressPage';
 import DoctorsPage          from './pages/DoctorsPage';
 import UsersPage            from './pages/UsersPage';
 import ProfilePage          from './pages/ProfilePage';
-import SlotPicker           from './pages/SlotPicker';
-import WelcomePage          from './pages/WelcomePage';
 import RegisterPage         from './pages/RegisterPage';
 import LabTriagePage        from './pages/LabTriagePage';
 import LabTestListPage      from './pages/LabTestListPage';
@@ -195,9 +193,14 @@ function AppRoutes() {
       <Route path="/doctor/analytics"
         element={<PrivateRoute><ErrorBoundary label="Analytics"><DoctorAnalyticsPage /></ErrorBoundary></PrivateRoute>} />
 
-      {/* ── Patient public routes (WhatsApp link entry) ── */}
-      <Route path="/welcome"  element={<WelcomePage />} />
-      <Route path="/book"     element={<SlotPicker />} />
+      {/* ── Patient self-registration (public) ──
+          /welcome and /book used to sit here as the WhatsApp entry flow:
+          a WATI message linked to /welcome?token=..., which offered
+          "Book an appointment" -> /book?token=..., which fetched /slots
+          and POSTed to /webhook/confirm-booking. Booking from WhatsApp
+          directly was abandoned; the backend endpoints that flow depended
+          on are gone, so both pages are removed rather than left to 404.
+          Patients book through /patient/appointments/book now. */}
       <Route path="/register" element={<RegisterPage />} />
 
       {/* ── Patient chat (direct login entry) ── */}
