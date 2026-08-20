@@ -469,6 +469,47 @@ function buildCompleteOrderRequest(orderRequest, toolInput) {
   if (o.address.zipCode && !o.address.pincode) {
     o.address.pincode = String(o.address.zipCode);
   }
+
+  // ── Pincode must match the pincode the SLOTS were searched at ───────────
+  //
+  // Confirmed bug (browser DevTools payloads, 20 Aug 2026):
+  //   search_slots → pincode 333333        slots returned, patient picked 06:30
+  //   create_order → address.pincode 560078  the patient's SAVED address
+  // Thyrocare holds availability PER PINCODE, so it rejected the order with
+  //   400 "Given slot is not available. Please select available slot"
+  // — true and useless: the slot exists, just not at the pincode the order was
+  // placed against.
+  //
+  // The two values come from independent sources and nothing reconciled them.
+  // `slotSearchRequest.pincode` is whatever the conversation established;
+  // `orderRequest.address` is typically copied from a get_addresses result. The
+  // fallback above only ever applied when o.address was absent ENTIRELY, so an
+  // address object carrying a stale zipCode always won.
+  //
+  // The searched pincode wins, for two reasons that agree:
+  //   1. the slot being booked only exists at that pincode, so any other value
+  //      cannot produce a valid order;
+  //   2. it is the value the chat SHOWED the patient in the booking summary and
+  //      that they confirmed — an order disagreeing with what was agreed is the
+  //      bug, not a detail.
+  //
+  // The backend carries the same check (PanelSelectionGuardService) so a
+  // mismatch is caught even if this reconciliation is bypassed. Both are needed:
+  // this one produces a correct order, that one refuses an incorrect one.
+  const searchedPincode = toolInput.slotSearchRequest?.pincode;
+  if (searchedPincode) {
+    const searched = String(searchedPincode).replace(/\D/g, '');
+    const ordered  = String(o.address.pincode ?? '').replace(/\D/g, '');
+    if (searched && ordered && searched !== ordered) {
+      console.warn(
+        `[toolRouter] create_order pincode ${ordered} disagrees with the pincode slots were ` +
+        `searched at (${searched}). Using ${searched} — the chosen slot only exists there.`
+      );
+      o.address = { ...o.address, pincode: searched };
+    } else if (searched && !ordered) {
+      o.address = { ...o.address, pincode: searched };
+    }
+  }
   // Pass through optional address sub-fields from AddressDTO if present
   // Thyrocare sample includes these; omitting them is fine but including improves routing
   if (!o.address.addressLine2 && o.address.street) {
