@@ -325,6 +325,48 @@ async function handleUpdateProfile(input, jwt) {
       return apiPut(`/patients/${patientId}/addresses/${addressId}`, addressUpdates, jwt);
     }
 
+    case 'add_address': {
+      // 20 Aug 2026 — added because update_address cannot create.
+      //
+      // It requires an addressId, so when a patient gave a collection address
+      // at a NEW pincode the assistant had no way to save it. The observed
+      // consequence: a booking went ahead against pincode 333333 while the
+      // patient's stored address stayed at 560078, so nothing persisted and the
+      // order and the saved record disagreed. Worse, the only way to "save" it
+      // with the tools available was to edit an existing address — overwriting
+      // one the patient may still need.
+      //
+      // POST /patients/{patientId}/addresses — matches addressAPI.create() and
+      // AddressDTO.CreateRequest (street, city, state, zipCode, country,
+      // addressType, landmark, isDefault).
+      if (!confirmed) {
+        return {
+          status: 'awaiting_confirmation',
+          message: 'Please read the address back to the patient and confirm it before saving.',
+        };
+      }
+      if (!addressUpdates || Object.keys(addressUpdates).length === 0) {
+        return { error: 'Address fields are required for add_address.' };
+      }
+      // zipCode is the pincode a phlebotomist is dispatched to and the pincode
+      // Thyrocare checks availability against, so an address without one is not
+      // usable for home collection. Rejected here rather than saved incomplete.
+      if (!addressUpdates.zipCode || !String(addressUpdates.zipCode).trim()) {
+        return { error: 'zipCode (pincode) is required for a collection address.' };
+      }
+      if (!addressUpdates.street || !String(addressUpdates.street).trim()) {
+        return {
+          error: 'street is required — a pincode alone is not enough for a home visit. '
+               + 'Ask the patient for the house/flat and street at that pincode.',
+        };
+      }
+      return apiPost(`/patients/${patientId}/addresses`, {
+        addressType: 'HOME',
+        country:     'India',
+        ...addressUpdates,
+      }, jwt);
+    }
+
     default:
       return { error: `Unknown action: ${action}` };
   }
