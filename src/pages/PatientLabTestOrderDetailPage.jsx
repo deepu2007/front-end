@@ -288,14 +288,66 @@ export default function PatientLabTestOrderDetailPage() {
               <KV label="Partner Status" value={order.partnerOrderStatus} />
             </Card>
 
-            {/* Appointment */}
+            {/* Appointment — including WHERE, which this card never showed.
+                 The API only returned collectionAddressId, a bare UUID, so
+                 there was nothing displayable and the page said nothing at all
+                 about where a phlebotomist was coming. collectionAddress
+                 (backend V87) carries the real lines. */}
             <Card title="Appointment">
               <KV label="Date"       value={fmt(order.appointmentDate)} />
               <KV label="Time"       value={fmtTime(order.appointmentTime)} />
               <KV label="End Time"   value={fmtTime(order.appointmentEndTime)} />
               <KV label="Time Zone"  value={order.appointmentTimeZone} />
-              {!order.appointmentDate && (
+
+              {order.collectionAddress ? (
+                <div style={{ paddingTop: 4 }}>
+                  <div style={{ fontSize: 13, color: 'var(--text-muted)', marginBottom: 6 }}>
+                    Collection address
+                  </div>
+                  <div style={{ fontSize: 13, color: 'var(--text-primary)', fontWeight: 500,
+                    lineHeight: 1.6 }}>
+                    {[order.collectionAddress.addressLine1,
+                      order.collectionAddress.addressLine2]
+                      .filter(Boolean).join(', ')}
+                    {order.collectionAddress.landmark
+                      ? <>, near {order.collectionAddress.landmark}</> : null}
+                    <br />
+                    {[order.collectionAddress.city, order.collectionAddress.state]
+                      .filter(Boolean).join(', ')}
+                    {/* Pincode on its own line — it is what slot availability
+                        was checked against and where the phlebotomist is sent,
+                        so it is the line worth being able to verify. */}
+                    {order.collectionAddress.pincode && (
+                      <>
+                        <br />
+                        <span style={{ fontWeight: 700 }}>
+                          Pincode {order.collectionAddress.pincode}
+                        </span>
+                      </>
+                    )}
+                  </div>
+                  {/* fromOrderSnapshot=false means these lines were read off the
+                      patient's saved address because the order predates the
+                      snapshot — that row may have been edited since, so say so
+                      rather than presenting it as the collection location. */}
+                  {order.collectionAddress.fromOrderSnapshot === false && (
+                    <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 6,
+                      fontStyle: 'italic' }}>
+                      From your saved address — this order predates address
+                      recording, so it may have changed since.
+                    </div>
+                  )}
+                </div>
+              ) : (
                 <div style={{ fontSize: 13, color: 'var(--text-muted)', fontStyle: 'italic' }}>
+                  No collection address recorded for this order. Please check with
+                  your health navigator before the visit.
+                </div>
+              )}
+
+              {!order.appointmentDate && (
+                <div style={{ fontSize: 13, color: 'var(--text-muted)', fontStyle: 'italic',
+                  marginTop: 10 }}>
                   Appointment details not available yet.
                 </div>
               )}
