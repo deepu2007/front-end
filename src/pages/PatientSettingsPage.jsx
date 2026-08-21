@@ -1,8 +1,10 @@
 // src/pages/PatientSettingsPage.jsx
 // Route: /patient/settings
-// Patient can update name, email and set or change their password.
-// Uses PUT /api/patients/{id}, GET /api/patient-auth/me and
-// POST /api/patient-auth/change-password
+// Patient can update name, email, their collection addresses, and set or
+// change their password.
+// Uses PUT /api/patients/{id}, GET /api/patient-auth/me,
+// POST /api/patient-auth/change-password, and
+// GET/POST/PUT /api/patients/{id}/addresses
 
 import React, { useState } from 'react';
 import { PatientAppShell } from '../components/PatientLayout';
@@ -10,6 +12,12 @@ import { usePatient } from '../context/PatientContext';
 import api from '../services/api';
 import HealthProfileForm from '../components/HealthProfileForm';
 import SymptomLogSection from '../components/SymptomLogSection';
+
+const BLANK_ADDRESS = {
+  addressType: 'HOME',
+  street: '', city: '', state: '', zipCode: '',
+  landmark: '', country: 'India', isDefault: false,
+};
 
 const API_BASE = process.env.REACT_APP_API_URL
   || 'https://previuagenticplatform-production.up.railway.app/api';
@@ -118,6 +126,105 @@ export default function PatientSettingsPage() {
       .catch(() => { /* leave null — copy stays neutral */ });
     return () => { cancelled = true; };
   }, []);
+
+  // ── Collection addresses ────────────────────────────────────────────────
+  //
+  // Added 21 Aug 2026: the patient portal had NO address UI at all. AddressPage
+  // exists but is routed at /patients/:id/addresses behind PrivateRoute, which
+  // is the staff route — a patient could not reach it, and PatientSettingsPage
+  // had no address section. So the only way a patient could see or change where
+  // their blood sample gets collected was to ask the chat assistant.
+  //
+  // That matters more than a normal missing-screen gap: the pincode on these
+  // rows decides which slots Thyrocare offers AND where a phlebotomist is
+  // physically sent. A patient could not check it was right.
+  //
+  // The API was already fully open to them — AddressController carries
+  // @PreAuthorize("@patientAccess.isSelfOrStaff(#patientId, authentication)")
+  // at class level, so all four verbs work for a patient on their own
+  // addresses. This is UI only; no backend change was needed.
+  const [addresses,     setAddresses]     = useState(null); // null = loading
+  const [addrMsg,       setAddrMsg]       = useState({ type: '', text: '' });
+  const [addrSaving,    setAddrSaving]    = useState(false);
+  const [editingAddrId, setEditingAddrId] = useState(null); // 'new' | id | null
+  const [addrForm,      setAddrForm]      = useState(BLANK_ADDRESS);
+
+  const loadAddresses = React.useCallback(async () => {
+    if (!patient?.id) return;
+    try {
+      const res = await api.get(`/patients/${patient.id}/addresses`);
+      setAddresses(Array.isArray(res.data) ? res.data : []);
+    } catch {
+      setAddresses([]);
+      setAddrMsg({ type: 'error', text: 'Could not load your addresses. Please reload the page.' });
+    }
+  }, [patient?.id]);
+
+  React.useEffect(() => { loadAddresses(); }, [loadAddresses]);
+
+  function startAddAddress() {
+    setAddrForm(BLANK_ADDRESS);
+    setEditingAddrId('new');
+    setAddrMsg({ type: '', text: '' });
+  }
+
+  function startEditAddress(a) {
+    setAddrForm({
+      addressType: a.addressType || 'HOME',
+      street:      a.street      || '',
+      city:        a.city        || '',
+      state:       a.state       || '',
+      zipCode:     a.zipCode     || '',
+      landmark:    a.landmark    || '',
+      country:     a.country     || 'India',
+      isDefault:   !!a.isDefault,
+    });
+    setEditingAddrId(a.id);
+    setAddrMsg({ type: '', text: '' });
+  }
+
+  async function handleSaveAddress(e) {
+    e.preventDefault();
+    // street and pincode are the two fields a home visit cannot happen without,
+    // so they are required here rather than left to a server error.
+    if (!addrForm.street.trim()) {
+      setAddrMsg({ type: 'error', text: 'Please enter the house/flat and street.' }); return;
+    }
+    if (!/^\d{6}$/.test(addrForm.zipCode.trim())) {
+      setAddrMsg({ type: 'error', text: 'Pincode must be 6 digits.' }); return;
+    }
+    if (!addrForm.city.trim() || !addrForm.state.trim()) {
+      setAddrMsg({ type: 'error', text: 'Please enter the city and state.' }); return;
+    }
+    setAddrSaving(true); setAddrMsg({ type: '', text: '' });
+    try {
+      const payload = { ...addrForm, zipCode: addrForm.zipCode.trim() };
+      if (editingAddrId === 'new') {
+        await api.post(`/patients/${patient.id}/addresses`, payload);
+      } else {
+        await api.put(`/patients/${patient.id}/addresses/${editingAddrId}`, payload);
+      }
+      setEditingAddrId(null);
+      await loadAddresses();
+      setAddrMsg({ type: 'success', text: 'Address saved.' });
+    } catch (err) {
+      setAddrMsg({
+        type: 'error',
+        text: err?.response?.data?.message || 'Could not save the address. Please try again.',
+      });
+    } finally { setAddrSaving(false); }
+  }
+
+  async function handleMakeDefault(a) {
+    setAddrSaving(true); setAddrMsg({ type: '', text: '' });
+    try {
+      await api.put(`/patients/${patient.id}/addresses/${a.id}`, { ...a, isDefault: true });
+      await loadAddresses();
+      setAddrMsg({ type: 'success', text: 'Default collection address updated.' });
+    } catch {
+      setAddrMsg({ type: 'error', text: 'Could not update the default address.' });
+    } finally { setAddrSaving(false); }
+  }
 
   // ── Health profile data — loaded from API on mount ─────────────────────
   const [healthData,      setHealthData]      = useState(null);
@@ -454,6 +561,168 @@ export default function PatientSettingsPage() {
       </Section>
 
       {/* ── Health Profile ── */}
+      {/* ── Collection addresses ──
+             The pincode on these rows decides which slots Thyrocare offers and
+             where a phlebotomist is physically sent, so it is shown prominently
+             rather than buried at the end of one run-together line. */}
+      <Section title="📍 Collection Addresses">
+        {addrMsg.text && (
+          <div className={`alert ${addrMsg.type === 'success' ? 'alert-success' : 'alert-error'}`}
+               style={{ marginBottom: 16 }}>
+            {addrMsg.type === 'success' ? '✓ ' : '⚠️ '}{addrMsg.text}
+          </div>
+        )}
+
+        <div style={{ fontSize: 13, color: 'var(--text-secondary)',
+          fontFamily: 'var(--font-body)', marginBottom: 18, lineHeight: 1.6 }}>
+          Where a phlebotomist comes to collect your blood sample. The default
+          address is used unless you pick another one when booking.
+        </div>
+
+        {addresses === null ? (
+          <div style={{ fontSize: 13, color: 'var(--text-muted)' }}>Loading your addresses…</div>
+        ) : addresses.length === 0 && editingAddrId !== 'new' ? (
+          <div style={{ fontSize: 13, color: 'var(--text-secondary)', marginBottom: 16 }}>
+            You have no saved addresses yet. Add one so home collection can be booked.
+          </div>
+        ) : (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 12, marginBottom: 18 }}>
+            {addresses.map(a => (
+              <div key={a.id} style={{
+                border: `1px solid ${a.isDefault ? 'var(--brand-accent)' : 'var(--border)'}`,
+                borderRadius: 'var(--radius-md)',
+                padding: '14px 16px',
+                background: 'var(--bg-subtle)',
+              }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6,
+                  flexWrap: 'wrap' }}>
+                  <span style={{ fontSize: 12, fontWeight: 700, letterSpacing: '.04em',
+                    color: 'var(--text-secondary)' }}>
+                    {a.addressType || 'HOME'}
+                  </span>
+                  {a.isDefault && (
+                    <span className="badge" style={{ fontSize: 11 }}>Default</span>
+                  )}
+                </div>
+                <div style={{ fontSize: 14, color: 'var(--text-primary)', lineHeight: 1.55 }}>
+                  {a.street}
+                  {a.landmark ? <>, near {a.landmark}</> : null}
+                  <br />
+                  {a.city}{a.city && a.state ? ', ' : ''}{a.state}
+                </div>
+                {/* Pincode on its own line, emphasised — it is the field that
+                    decides slot availability and dispatch, and the one most
+                    worth a patient double-checking. */}
+                <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--text-primary)',
+                  marginTop: 6 }}>
+                  Pincode {a.zipCode || '—'}
+                </div>
+                <div style={{ display: 'flex', gap: 10, marginTop: 12, flexWrap: 'wrap' }}>
+                  <button type="button" className="btn btn-sm btn-secondary"
+                          onClick={() => startEditAddress(a)} disabled={addrSaving}>
+                    Edit
+                  </button>
+                  {!a.isDefault && (
+                    <button type="button" className="btn btn-sm btn-secondary"
+                            onClick={() => handleMakeDefault(a)} disabled={addrSaving}>
+                      Make default
+                    </button>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {editingAddrId === null ? (
+          <button type="button" className="btn btn-secondary" onClick={startAddAddress}>
+            + Add an address
+          </button>
+        ) : (
+          <form onSubmit={handleSaveAddress} style={{ maxWidth: 520 }}>
+            <div style={{ fontSize: 14, fontWeight: 700, marginBottom: 14,
+              color: 'var(--text-primary)' }}>
+              {editingAddrId === 'new' ? 'New address' : 'Edit address'}
+            </div>
+
+            <div style={{ marginBottom: 14 }}>
+              <label style={labelStyle}>
+                House / flat and street <span style={{ color: 'var(--red)' }}>*</span>
+              </label>
+              <input style={inputStyle()} value={addrForm.street}
+                     onChange={e => setAddrForm(f => ({ ...f, street: e.target.value }))}
+                     placeholder="860, 10th Cross, RBI Layout, JP Nagar" required />
+            </div>
+
+            <div style={{ display: 'flex', gap: 12, marginBottom: 14, flexWrap: 'wrap' }}>
+              <div style={{ flex: '1 1 180px' }}>
+                <label style={labelStyle}>City <span style={{ color: 'var(--red)' }}>*</span></label>
+                <input style={inputStyle()} value={addrForm.city}
+                       onChange={e => setAddrForm(f => ({ ...f, city: e.target.value }))}
+                       placeholder="Bangalore" required />
+              </div>
+              <div style={{ flex: '1 1 180px' }}>
+                <label style={labelStyle}>State <span style={{ color: 'var(--red)' }}>*</span></label>
+                <input style={inputStyle()} value={addrForm.state}
+                       onChange={e => setAddrForm(f => ({ ...f, state: e.target.value }))}
+                       placeholder="Karnataka" required />
+              </div>
+            </div>
+
+            <div style={{ display: 'flex', gap: 12, marginBottom: 14, flexWrap: 'wrap' }}>
+              <div style={{ flex: '1 1 160px' }}>
+                <label style={labelStyle}>
+                  Pincode <span style={{ color: 'var(--red)' }}>*</span>
+                </label>
+                <input style={inputStyle()} value={addrForm.zipCode} inputMode="numeric"
+                       maxLength={6}
+                       onChange={e => setAddrForm(f => ({
+                         ...f, zipCode: e.target.value.replace(/\D/g, ''),
+                       }))}
+                       placeholder="560078" required />
+                <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 4 }}>
+                  Decides which collection slots are available.
+                </div>
+              </div>
+              <div style={{ flex: '1 1 200px' }}>
+                <label style={labelStyle}>Landmark</label>
+                <input style={inputStyle()} value={addrForm.landmark}
+                       onChange={e => setAddrForm(f => ({ ...f, landmark: e.target.value }))}
+                       placeholder="Opposite the park (optional)" />
+              </div>
+            </div>
+
+            <div style={{ display: 'flex', gap: 12, marginBottom: 18, flexWrap: 'wrap' }}>
+              <div style={{ flex: '1 1 160px' }}>
+                <label style={labelStyle}>Type</label>
+                <select style={inputStyle()} value={addrForm.addressType}
+                        onChange={e => setAddrForm(f => ({ ...f, addressType: e.target.value }))}>
+                  <option value="HOME">Home</option>
+                  <option value="OFFICE">Office</option>
+                  <option value="OTHER">Other</option>
+                </select>
+              </div>
+              <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13,
+                color: 'var(--text-secondary)', flex: '1 1 200px' }}>
+                <input type="checkbox" checked={addrForm.isDefault}
+                       onChange={e => setAddrForm(f => ({ ...f, isDefault: e.target.checked }))} />
+                Use this as my default collection address
+              </label>
+            </div>
+
+            <div style={{ display: 'flex', gap: 10 }}>
+              <button type="submit" className="btn btn-primary" disabled={addrSaving}>
+                {addrSaving ? 'Saving…' : '📍 Save Address'}
+              </button>
+              <button type="button" className="btn btn-secondary" disabled={addrSaving}
+                      onClick={() => { setEditingAddrId(null); setAddrMsg({ type: '', text: '' }); }}>
+                Cancel
+              </button>
+            </div>
+          </form>
+        )}
+      </Section>
+
       <Section title="🩺 Health Profile">
         <div style={{ fontSize: 13, color: 'var(--text-secondary)',
           fontFamily: 'var(--font-body)', marginBottom: 20, lineHeight: 1.6 }}>
