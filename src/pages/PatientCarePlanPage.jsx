@@ -22,6 +22,22 @@ import { usePatient } from '../context/PatientContext';
 const API_BASE = process.env.REACT_APP_API_URL
   || 'https://previuagenticplatform-production.up.railway.app/api';
 
+// Test runs (automated and manual) write action items against real patient
+// records and tag them "[TEST]" — "[TEST] Toggle round-trip", "[TEST] Automated
+// test prescription item — safe to delete" — and nothing cleans them up. A
+// patient whose record has been used for testing opened this page and read 44
+// of them mixed in with their actual care.
+//
+// CarePlanAssembler now drops them server-side, which is where the rule belongs
+// (every other consumer of the care plan gets it too). This guard is here only
+// so the patient view is clean against an API that has not been deployed yet,
+// and so a marker that reaches the client some other way still never renders as
+// care. It is a marker check, not a parser — the clinical text still arrives
+// ready to render.
+const TEST_ITEM_MARKER = /\[TEST\]/i;
+
+const isTestItem = item => TEST_ITEM_MARKER.test(item?.description || '');
+
 // ── Priority styling ──────────────────────────────────────────────────────
 
 const PRIORITY_CONFIG = {
@@ -207,7 +223,9 @@ export default function PatientCarePlanPage() {
         );
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const data = await res.json();
-        setItems(data);
+        // Filtered before it reaches state, so the Open/Done/Total counts and
+        // the filter tabs are all counting real care items only.
+        setItems(Array.isArray(data) ? data.filter(i => !isTestItem(i)) : []);
       } catch (e) {
         setError('Could not load your care plan. Please try again.');
       } finally {
