@@ -26,6 +26,7 @@ import React, { useEffect, useRef, useState, useMemo, useCallback } from 'react'
 import { useNavigate } from 'react-router-dom';
 import MessageBubble from './MessageBubble';
 import WelcomeBubble from './WelcomeBubble';
+import AssistantMark, { SparkleIcon } from './AssistantMark';
 
 // Teal tokens (matching WelcomeBubble + Figma)
 const T = {
@@ -75,14 +76,6 @@ function DateSeparator({ label }) {
 }
 
 // ─── Sparkle SVG (header avatar + banner) ────────────────────────────────────
-function SparkleIcon({ size = 20, color = '#fff' }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill={color}>
-      <path d="M12 2l2.4 7.2L22 12l-7.6 2.8L12 22l-2.4-7.2L2 12l7.6-2.8L12 2z" />
-    </svg>
-  );
-}
-
 // ─── Quick action buttons (Figma: 3 equal buttons at bottom) ─────────────────
 const QUICK_ACTIONS = [
   { label: '📅 Book appointment',  text: "I'd like to book an appointment with a doctor.", primary: true },
@@ -265,24 +258,21 @@ export default function ChatWindow({
         background: C.navy, flexShrink: 0,
       }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          {/* Teal sparkle avatar (Figma) */}
-          <div style={{
-            width: compact ? 34 : 38, height: compact ? 34 : 38,
-            borderRadius: '50%', background: T.teal,
-            display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0,
-          }}>
-            <SparkleIcon size={compact ? 16 : 18} color="#fff" />
-          </div>
+          {/* Teal sparkle avatar (Figma) — the same mark the assistant's
+              messages carry, from AssistantMark.jsx */}
+          <AssistantMark size={compact ? 34 : 38} solid />
           <div>
             <div style={{ fontWeight: 700, fontSize: compact ? 13 : 15, color: C.white }}>
               Previu Assistant
             </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
-              <div style={{ width: 7, height: 7, borderRadius: '50%', background: '#4ade80', boxShadow: '0 0 0 2px rgba(74,222,128,0.3)' }} />
-              <span style={{ fontSize: 11, color: 'rgba(255,255,255,0.7)' }}>
-                {patient ? `Online · Hi ${patient.firstName}` : 'Online'}
-              </span>
-            </div>
+            {/* Says what this is. It used to read "Online · Hi <name>", which
+                borrowed the presence language of a person on shift — in an app
+                that also has a real human care-team chat, that is the one thing
+                this line must not be ambiguous about. The greeting moved out
+                too: the welcome bubble already opens with "Hello, <name> 👋". */}
+            <span style={{ fontSize: 11, color: 'rgba(255,255,255,0.7)' }}>
+              AI assistant · replies instantly
+            </span>
           </div>
         </div>
 
@@ -373,10 +363,21 @@ export default function ChatWindow({
           {displayMessages.map((msg, i) => {
             const ts = msgTimestampsRef.current.get(i) ?? new Date();
             const dateLabel = getDateLabel(i);
+            // The avatar marks the end of a run of assistant messages, not every
+            // one of them: a reply that arrives as text + a widget + a card is
+            // one turn from one speaker.
+            const nextIsAssistant = displayMessages[i + 1]
+              && displayMessages[i + 1].role !== 'user';
             return (
               <React.Fragment key={i}>
                 {dateLabel && <DateSeparator label={dateLabel} />}
-                <MessageBubble message={msg} timestamp={formatTime(ts)} compact={compact} onConfirmUploadType={onConfirmUploadType} />
+                <MessageBubble
+                  message={msg}
+                  timestamp={formatTime(ts)}
+                  compact={compact}
+                  onConfirmUploadType={onConfirmUploadType}
+                  showAvatar={!nextIsAssistant}
+                />
               </React.Fragment>
             );
           })}
