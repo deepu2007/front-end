@@ -74,6 +74,9 @@ export function buildTriageContext(welcomeSummary) {
  * @param {object}   patient   Patient identity from localStorage
  * @param {function} onChunk   Called with each streamed text delta string
  * @param {function} onToolUse Called when a tool call starts { toolName, input }
+ * @param {function} onToolResult Called when a tool call returns { toolName, input, result }
+ *                   — input is included so the caller can tell WHICH action of a
+ *                   multi-action tool finished (toolRouter.js dispatches on input.action)
  * @returns {Promise<string>}  Final full assistant text
  */
 export async function sendChatMessage({ messages, patient, triageContext, onChunk, onToolUse, onToolResult }) {
@@ -201,7 +204,7 @@ export async function sendChatMessage({ messages, patient, triageContext, onChun
               || (toolBlock.name === 'book_appointment' && toolBlock.input?.action === 'create_appointment'))
             ? result                           // raw — full data for widget
             : JSON.parse(resultContent);       // trimmed — all other tools
-          onToolResult({ toolName: toolBlock.name, result: forWidget });
+          onToolResult({ toolName: toolBlock.name, input: toolBlock.input, result: forWidget });
         } catch (e) {
           console.warn('[chatService] onToolResult failed for tool',
             toolBlock.name, e.message);
