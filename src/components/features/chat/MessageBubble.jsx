@@ -9,7 +9,6 @@ import LabTestPaymentCard from './LabTestPaymentCard';
 import AppointmentPaymentCard from './AppointmentPaymentCard';
 import { TRIAGE_STAGES } from '../../healthrecords/useAutoTriage';
 import { RECORD_TYPES_QUICK } from '../../../constants/recordTypes';
-import { TOOL_LABELS } from '../../../constants/chatToolLabels';
 
 const C = {
   navy:          '#0d1e35',
@@ -309,10 +308,10 @@ export default function MessageBubble({ message, timestamp, compact, onConfirmUp
           <div style={{ display: 'flex', flexDirection: 'column', gap: 4, width: '100%' }}>
             {toolStatuses.map((ts, i) => (
               <ToolStatusCard
-                key={`${ts.toolName}-${i}`}
+                key={`${ts.toolName}:${ts.action ?? ''}-${i}`}
                 toolName={ts.toolName}
+                action={ts.action}
                 status={ts.status}
-                labels={TOOL_LABELS}
               />
             ))}
           </div>

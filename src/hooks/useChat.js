@@ -8,19 +8,51 @@ import { useState, useCallback, useRef, useEffect } from 'react';
 import { sendChatMessage, buildTriageContext } from '../services/chatService';
 import { useAutoTriage } from '../components/healthrecords/useAutoTriage';
 import { healthRecordAPI } from '../services/api';
-import { TOOL_LABELS } from '../constants/chatToolLabels';
+import { persistsWhenDone } from '../constants/chatToolLabels';
 
-// Helpers for the tool status pills. A pill is created when a tool starts and
+// Helpers for the tool status pills. A pill is created when a step starts and
 // must be resolved when it finishes — a pill left in 'running' animates
 // forever, which is what left "Getting your panel details…" bouncing under the
 // panels it had already fetched.
-function settleToolStatuses(message, fallbackStatus = 'done') {
+//
+// Resolving means one of two things, decided per action in chatToolLabels.js: a
+// step whose result is already visible (any read, and the writes that render
+// their own payment card) drops its pill entirely, because the answer on screen
+// is the receipt; a write with no other receipt keeps its pill so the patient
+// can see their record was changed. A FAILED step always keeps its pill —
+// silently removing one is telling the patient it worked.
+function settleStatus(ts, outcome) {
+  if (outcome === 'error') return { ...ts, status: 'error' };
+  return persistsWhenDone(ts.toolName, ts.action) ? { ...ts, status: 'done' } : null;
+}
+
+function settleToolStatuses(message, outcome = 'done') {
   if (!message?.toolStatuses?.length) return message;
   if (!message.toolStatuses.some(ts => ts.status === 'running')) return message;
   return {
     ...message,
-    toolStatuses: message.toolStatuses.map(ts =>
-      ts.status === 'running' ? { ...ts, status: fallbackStatus } : ts),
+    toolStatuses: message.toolStatuses
+      .map(ts => (ts.status === 'running' ? settleStatus(ts, outcome) : ts))
+      .filter(Boolean),
+  };
+}
+
+// Settle ONE step — the oldest still-running pill for this tool and action.
+// Matching on the action too matters now that a single turn can run several
+// actions of the same tool (read the profile, read the addresses, save one),
+// each with its own pill.
+function settleOneToolStatus(message, toolName, action, outcome) {
+  const statuses = message?.toolStatuses;
+  if (!statuses?.length) return message;
+  const idx = statuses.findIndex(ts =>
+    ts.status === 'running' && ts.toolName === toolName && ts.action === action);
+  if (idx === -1) return message;
+  const settled = settleStatus(statuses[idx], outcome);
+  return {
+    ...message,
+    toolStatuses: settled
+      ? statuses.map((ts, i) => (i === idx ? settled : ts))
+      : statuses.filter((_, i) => i !== idx),
   };
 }
 
@@ -95,7 +127,7 @@ export function useChat(patient, triageContext) {
 
     setIsLoading(true);
 
-    // Track which tools have already been shown to avoid duplicates
+    // Track which steps (tool + action) have already been shown, to avoid duplicates
     const shownTools = new Set();
     // Capture marker_trend tool results for widget injection
     let capturedMarkerTrend = null;
@@ -112,25 +144,16 @@ export function useChat(patient, triageContext) {
         patient,
         triageContext: contextOverride ?? triageContextRef.current,
 
-        onToolResult: ({ toolName, result }) => {
+        onToolResult: ({ toolName, input, result }) => {
           console.log('[useChat] onToolResult', toolName, 'type=', result?.type);
 
-          // Resolve the pill this tool opened. Nothing did this before, so
+          // Resolve the pill this step opened. Nothing did this before, so
           // every pill stayed in its running state — "Getting your panel
           // details…", dots bouncing, sitting above the answer built from
           // those very details.
-          const settled = result?.error ? 'error' : 'done';
-          setDisplayMessages(prev => prev.map(m =>
-            m.toolStatuses?.some(ts => ts.toolName === toolName && ts.status === 'running')
-              ? {
-                  ...m,
-                  toolStatuses: m.toolStatuses.map(ts =>
-                    ts.toolName === toolName && ts.status === 'running'
-                      ? { ...ts, status: settled }
-                      : ts),
-                }
-              : m
-          ));
+          const outcome = result?.error ? 'error' : 'done';
+          setDisplayMessages(prev =>
+            prev.map(m => settleOneToolStatus(m, toolName, input?.action, outcome)));
 
           if (toolName === 'show_marker_trend' &&
               (result?.type === 'marker_trend' || result?.type === 'marker_trend_multi')) {
@@ -183,9 +206,17 @@ export function useChat(patient, triageContext) {
           });
         },
 
-        onToolUse: ({ toolName }) => {
-          if (shownTools.has(toolName)) return;
-          shownTools.add(toolName);
+        onToolUse: ({ toolName, input }) => {
+          // Deduped per ACTION, not per tool: one turn legitimately runs
+          // several actions of the same tool (read the profile, read the saved
+          // addresses, then save one), and each is its own step with its own
+          // label. Keyed on the tool alone, only the first of them was ever
+          // shown — and it was shown under whichever label that tool happened
+          // to carry.
+          const action  = input?.action;
+          const stepKey = `${toolName}:${action ?? ''}`;
+          if (shownTools.has(stepKey)) return;
+          shownTools.add(stepKey);
 
           setDisplayMessages(prev => {
             const next = [...prev];
@@ -203,7 +234,7 @@ export function useChat(patient, triageContext) {
               next[next.length - 1] = { ...last, text: last.text.trim(), streaming: false };
               next.push({
                 role: 'assistant', text: '', streaming: true,
-                toolStatuses: [{ toolName, status: 'running' }],
+                toolStatuses: [{ toolName, action, status: 'running' }],
               });
               return next;
             }
@@ -214,7 +245,7 @@ export function useChat(patient, triageContext) {
               text: '',
               toolStatuses: [
                 ...(last.toolStatuses ?? []),
-                { toolName, status: 'running' },
+                { toolName, action, status: 'running' },
               ],
             };
             return next;
@@ -509,5 +540,5 @@ export function useChat(patient, triageContext) {
     setError(null);
   }, []);
 
-  return { displayMessages, isLoading, error, sendMessage, stageUpload, confirmUploadType, clearChat, TOOL_LABELS };
+  return { displayMessages, isLoading, error, sendMessage, stageUpload, confirmUploadType, clearChat };
 }
