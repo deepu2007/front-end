@@ -62,7 +62,7 @@ function WelcomeStep({ onNext }) {
       {[
         { icon: '🧬', title: 'Understand your health', body: 'Upload your lab reports and get plain-language results — what they mean and what to do next.' },
         { icon: '📈', title: 'Track your health journey', body: 'Watch how your markers change over time. Catch trends before they become problems.' },
-        { icon: '💬', title: 'Ask anything', body: 'The HealthBot can answer health questions, book appointments, and order lab tests — any time.' },
+        { icon: '💬', title: 'Ask anything', body: 'The Previu Assistant can answer health questions, book appointments, and order lab tests — any time.' },
         { icon: '🏥', title: 'Care when you need it', body: 'Your health navigator and doctor are alerted when your results need attention.' },
       ].map(item => (
         <div key={item.title} style={{
@@ -159,9 +159,9 @@ function FirstActionStep({ onComplete }) {
         },
         {
           icon: '💬',
-          title: 'Ask the HealthBot',
+          title: 'Ask the Previu Assistant',
           body: 'Have health questions? Start a conversation with your AI health assistant.',
-          cta: 'Open HealthBot',
+          cta: 'Open Previu Assistant',
           path: '/patient/chat',
         },
       ].map(item => (

@@ -3,6 +3,7 @@
 
 import React from 'react';
 import ToolStatusCard from './ToolStatusCard';
+import AssistantMark from './AssistantMark';
 import MarkerTrendWidget from './MarkerTrendWidget';
 import TriageReportCard from './TriageReportCard';
 import LabTestPaymentCard from './LabTestPaymentCard';
@@ -30,21 +31,13 @@ const UPLOAD_STAGE_LABELS = {
   ...Object.fromEntries(Object.entries(TRIAGE_STAGES).map(([k, v]) => [k, v.label])),
 };
 
+// The assistant's avatar, wherever it appears in the transcript — one mark,
+// shared with the chat header and the welcome bubble (AssistantMark.jsx).
 function AssistantAvatar({ size = 32 }) {
-  return (
-    <div style={{
-      width: size, height: size, borderRadius: '50%',
-      background: C.goldLight,
-      border: `2px solid ${C.goldBorder}`,
-      display: 'flex', alignItems: 'center', justifyContent: 'center',
-      fontSize: size * 0.45, flexShrink: 0, alignSelf: 'flex-end',
-    }}>
-      🩺
-    </div>
-  );
+  return <AssistantMark size={size} />;
 }
 
-export default function MessageBubble({ message, timestamp, compact, onConfirmUploadType }) {
+export default function MessageBubble({ message, timestamp, compact, onConfirmUploadType, showAvatar = true }) {
   const { role, text, streaming, toolStatuses = [], error } = message;
 
   // 17 Jul 2026: document-type picker (Sprint 15 follow-up). Shown right
@@ -182,13 +175,7 @@ export default function MessageBubble({ message, timestamp, compact, onConfirmUp
         display: 'flex', flexDirection: 'row', alignItems: 'flex-end', minWidth: 0,
         gap: 8, marginBottom: compact ? 10 : 14,
       }}>
-        <div style={{
-          width: compact ? 28 : 32, height: compact ? 28 : 32,
-          borderRadius: '50%', background: C.goldLight,
-          border: `2px solid ${C.goldBorder}`,
-          display: 'flex', alignItems: 'center', justifyContent: 'center',
-          fontSize: 14, flexShrink: 0, alignSelf: 'flex-end',
-        }}>🩺</div>
+        <AssistantAvatar size={compact ? 28 : 32} />
         <MarkerTrendWidget
           data={message.data}
           markerName={message.markerName}
@@ -208,13 +195,7 @@ export default function MessageBubble({ message, timestamp, compact, onConfirmUp
         display: 'flex', flexDirection: 'row', alignItems: 'flex-end', minWidth: 0,
         gap: 8, marginBottom: compact ? 10 : 14,
       }}>
-        <div style={{
-          width: compact ? 28 : 32, height: compact ? 28 : 32,
-          borderRadius: '50%', background: C.goldLight,
-          border: `2px solid ${C.goldBorder}`,
-          display: 'flex', alignItems: 'center', justifyContent: 'center',
-          fontSize: 14, flexShrink: 0, alignSelf: 'flex-end',
-        }}>🩺</div>
+        <AssistantAvatar size={compact ? 28 : 32} />
         <TriageReportCard
           patient={message.patient}
           triageResult={message.triageResult}
@@ -239,13 +220,7 @@ export default function MessageBubble({ message, timestamp, compact, onConfirmUp
         display: 'flex', flexDirection: 'row', alignItems: 'flex-end', minWidth: 0,
         gap: 8, marginBottom: compact ? 10 : 14,
       }}>
-        <div style={{
-          width: compact ? 28 : 32, height: compact ? 28 : 32,
-          borderRadius: '50%', background: C.goldLight,
-          border: `2px solid ${C.goldBorder}`,
-          display: 'flex', alignItems: 'center', justifyContent: 'center',
-          fontSize: 14, flexShrink: 0, alignSelf: 'flex-end',
-        }}>🩺</div>
+        <AssistantAvatar size={compact ? 28 : 32} />
         <LabTestPaymentCard
           patient={message.patient}
           panelName={message.panelName}
@@ -264,13 +239,7 @@ export default function MessageBubble({ message, timestamp, compact, onConfirmUp
         display: 'flex', flexDirection: 'row', alignItems: 'flex-end', minWidth: 0,
         gap: 8, marginBottom: compact ? 10 : 14,
       }}>
-        <div style={{
-          width: compact ? 28 : 32, height: compact ? 28 : 32,
-          borderRadius: '50%', background: C.goldLight,
-          border: `2px solid ${C.goldBorder}`,
-          display: 'flex', alignItems: 'center', justifyContent: 'center',
-          fontSize: 14, flexShrink: 0, alignSelf: 'flex-end',
-        }}>🩺</div>
+        <AssistantAvatar size={compact ? 28 : 32} />
         <AppointmentPaymentCard
           patient={message.patient}
           doctorId={message.doctorId}
@@ -294,8 +263,13 @@ export default function MessageBubble({ message, timestamp, compact, onConfirmUp
       marginBottom: compact ? 10 : 14,
       animation: 'slide-up 0.18s ease',
     }}>
-      {/* Assistant avatar */}
-      {!isUser && <AssistantAvatar size={avatarSz} />}
+      {/* Assistant avatar — once per run of consecutive assistant messages, on
+          the last of them, so four replies in a row are one speaker rather than
+          four restatements of who is talking. The space is still reserved on
+          the others so the bubbles stay in one column. */}
+      {!isUser && (showAvatar
+        ? <AssistantAvatar size={avatarSz} />
+        : <div style={{ width: avatarSz, flexShrink: 0 }} />)}
 
       <div style={{
         display: 'flex', flexDirection: 'column',

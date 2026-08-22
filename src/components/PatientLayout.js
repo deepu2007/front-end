@@ -32,7 +32,7 @@ function planChipTone(plan) {
 }
 
 const PATIENT_NAV = [
-  { to: '/patient/chat',         icon: '💬', label: 'Chat Assistant',    section: null     },
+  { to: '/patient/chat',         icon: '💬', label: 'Previu Assistant',  section: null     },
   { to: '/patient/timeline',     icon: '📈', label: 'My Health Story',   section: 'Health' },
   { to: '/patient/records',      icon: '🗂️', label: 'My Documents',      section: 'Health' },
   // Lab Tests merges "My Lab Tests" and "Order Lab Test" — patients don't distinguish these
