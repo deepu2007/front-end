@@ -5,7 +5,18 @@ import React from 'react';
 
 export default function ToolStatusCard({ toolName, status, labels }) {
   const meta    = labels[toolName] ?? { emoji: '⚙️', label: toolName };
-  const running = !status || status === 'running';
+  const running = status === 'running';
+  const failed  = status === 'error';
+
+  // A pill with no status is a finished step, not a running one. It used to
+  // default to running, so any tool whose completion was never signalled sat
+  // there animating "Getting your panel details…" underneath the answer those
+  // details had already produced.
+  const text = running
+    ? meta.label
+    : failed
+      ? (meta.errorLabel ?? meta.doneLabel ?? meta.label)
+      : (meta.doneLabel ?? meta.label);
 
   return (
     <div style={{
@@ -13,14 +24,14 @@ export default function ToolStatusCard({ toolName, status, labels }) {
       padding: '5px 12px',
       borderRadius: 20,
       // Gold tint — matches brand-accent light usage in the app
-      background: running ? '#f5ede0' : '#f0fdf4',
-      border: `1px solid ${running ? '#e8d0aa' : '#86efac'}`,
+      background: running ? '#f5ede0' : failed ? '#fff5f5' : '#f0fdf4',
+      border: `1px solid ${running ? '#e8d0aa' : failed ? '#fca5a5' : '#86efac'}`,
       fontSize: 12, fontWeight: 500,
-      color: running ? '#7a5520' : '#15803d',
+      color: running ? '#7a5520' : failed ? '#dc2626' : '#15803d',
       width: 'fit-content',
     }}>
       <span style={{ fontSize: 13 }}>{meta.emoji}</span>
-      <span>{meta.label}</span>
+      <span>{text}</span>
       {running && (
         <span style={{ display: 'flex', gap: 3, alignItems: 'center', marginLeft: 2 }}>
           {[0, 0.2, 0.4].map((delay, i) => (
@@ -32,8 +43,8 @@ export default function ToolStatusCard({ toolName, status, labels }) {
           ))}
         </span>
       )}
-      {status === 'done'  && <span style={{ color: '#15803d' }}>✓</span>}
-      {status === 'error' && <span style={{ color: '#dc2626' }}>✗</span>}
+      {!running && !failed && <span style={{ color: '#15803d' }}>✓</span>}
+      {failed && <span style={{ color: '#dc2626' }}>✗</span>}
 
       <style>{`
         @keyframes dot-bounce {
