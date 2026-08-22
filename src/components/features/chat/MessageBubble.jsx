@@ -9,6 +9,7 @@ import LabTestPaymentCard from './LabTestPaymentCard';
 import AppointmentPaymentCard from './AppointmentPaymentCard';
 import { TRIAGE_STAGES } from '../../healthrecords/useAutoTriage';
 import { RECORD_TYPES_QUICK } from '../../../constants/recordTypes';
+import { TOOL_LABELS } from '../../../constants/chatToolLabels';
 
 const C = {
   navy:          '#0d1e35',
@@ -19,15 +20,6 @@ const C = {
   gray200:       '#e8e4dc',
   textPrimary:   '#1a1a2e',
   textMuted:     '#9c9488',
-};
-
-const TOOL_LABELS = {
-  book_appointment:       { emoji: '📅', label: 'Checking available slots…' },
-  order_lab_test:         { emoji: '🏠', label: 'Arranging your home collection…' },
-  update_profile:         { emoji: '✓',  label: 'Saving your details…' },
-  show_marker_trend:      { emoji: '📊', label: 'Pulling up your test history…' },
-  get_panel_pricing:      { emoji: '💡', label: 'Getting your panel details…' },
-  download_triage_report: { emoji: '📄', label: 'Preparing your report…' },
 };
 
 // 17 Jul 2026: chat-based upload (Sprint 15). 'UPLOADING' precedes

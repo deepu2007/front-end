@@ -8,15 +8,35 @@ import { useState, useCallback, useRef, useEffect } from 'react';
 import { sendChatMessage, buildTriageContext } from '../services/chatService';
 import { useAutoTriage } from '../components/healthrecords/useAutoTriage';
 import { healthRecordAPI } from '../services/api';
+import { TOOL_LABELS } from '../constants/chatToolLabels';
 
-const TOOL_LABELS = {
-  book_appointment:       { emoji: '📅', label: 'Checking available slots…' },
-  order_lab_test:         { emoji: '🏠', label: 'Arranging your home collection…' },
-  update_profile:         { emoji: '✓',  label: 'Saving your details…' },
-  show_marker_trend:      { emoji: '📊', label: 'Pulling up your test history…' },
-  get_panel_pricing:      { emoji: '💡', label: 'Getting your panel details…' },
-  download_triage_report: { emoji: '📄', label: 'Preparing your report…' },
-};
+// Helpers for the tool status pills. A pill is created when a tool starts and
+// must be resolved when it finishes — a pill left in 'running' animates
+// forever, which is what left "Getting your panel details…" bouncing under the
+// panels it had already fetched.
+function settleToolStatuses(message, fallbackStatus = 'done') {
+  if (!message?.toolStatuses?.length) return message;
+  if (!message.toolStatuses.some(ts => ts.status === 'running')) return message;
+  return {
+    ...message,
+    toolStatuses: message.toolStatuses.map(ts =>
+      ts.status === 'running' ? { ...ts, status: fallbackStatus } : ts),
+  };
+}
+
+// Claude sometimes narrates before it calls a tool ("Let me pull up the panel
+// options…"). That narration is worth keeping — it just must not be sitting in
+// the bubble the post-tool answer streams into, or it gets overwritten and the
+// patient sees a message appear and vanish. What is NOT worth keeping is the
+// bracketed pseudo-narration it occasionally emits instead ("[Calling
+// get_panel_pricing]"), which is the reason this text used to be discarded
+// wholesale.
+const TOOL_NARRATION_ONLY = /^\[[^\]]*\]$/;
+
+function isKeepableNarration(text) {
+  const trimmed = (text ?? '').trim();
+  return trimmed.length > 0 && !TOOL_NARRATION_ONLY.test(trimmed);
+}
 
 export function useChat(patient, triageContext) {
   // Keep triageContext in a ref so sendMessage always reads the latest value.
@@ -94,6 +114,24 @@ export function useChat(patient, triageContext) {
 
         onToolResult: ({ toolName, result }) => {
           console.log('[useChat] onToolResult', toolName, 'type=', result?.type);
+
+          // Resolve the pill this tool opened. Nothing did this before, so
+          // every pill stayed in its running state — "Getting your panel
+          // details…", dots bouncing, sitting above the answer built from
+          // those very details.
+          const settled = result?.error ? 'error' : 'done';
+          setDisplayMessages(prev => prev.map(m =>
+            m.toolStatuses?.some(ts => ts.toolName === toolName && ts.status === 'running')
+              ? {
+                  ...m,
+                  toolStatuses: m.toolStatuses.map(ts =>
+                    ts.toolName === toolName && ts.status === 'running'
+                      ? { ...ts, status: settled }
+                      : ts),
+                }
+              : m
+          ));
+
           if (toolName === 'show_marker_trend' &&
               (result?.type === 'marker_trend' || result?.type === 'marker_trend_multi')) {
             // Keep the result with the most data — Claude may call tool multiple times;
@@ -152,17 +190,33 @@ export function useChat(patient, triageContext) {
           setDisplayMessages(prev => {
             const next = [...prev];
             const last = next[next.length - 1];
-            if (last?.role === 'assistant') {
-              next[next.length - 1] = {
-                ...last,
-                // Suppress Claude's pre-tool narration text (e.g. "[Calling tool...]")
-                text: '',
-                toolStatuses: [
-                  ...(last.toolStatuses ?? []),
-                  { toolName, status: 'running' },
-                ],
-              };
+            if (last?.role !== 'assistant') return next;
+
+            // Anything Claude said before reaching for the tool has already been
+            // streamed into this bubble. It used to be blanked here, so the
+            // patient watched a sentence appear and disappear a second later,
+            // right before the answer arrived. Instead, close that bubble off as
+            // a finished message and open a new one for the post-tool answer to
+            // stream into — narration, then the pill, then the answer, and
+            // nothing on screen is ever taken back.
+            if (isKeepableNarration(last.text)) {
+              next[next.length - 1] = { ...last, text: last.text.trim(), streaming: false };
+              next.push({
+                role: 'assistant', text: '', streaming: true,
+                toolStatuses: [{ toolName, status: 'running' }],
+              });
+              return next;
             }
+
+            // Nothing worth keeping (empty, or "[Calling …]") — reuse the bubble.
+            next[next.length - 1] = {
+              ...last,
+              text: '',
+              toolStatuses: [
+                ...(last.toolStatuses ?? []),
+                { toolName, status: 'running' },
+              ],
+            };
             return next;
           });
         },
@@ -183,7 +237,11 @@ export function useChat(patient, triageContext) {
 
       let finalAssistantText = '';
       setDisplayMessages(prev => {
-        const next = [...prev];
+        // The turn is over, so no tool can still be running. onToolResult
+        // settles each pill as its tool returns; this catches the ones whose
+        // result never came back through that path (a result that failed to
+        // parse, an aborted tool loop) so nothing is left animating.
+        const next = prev.map(m => settleToolStatuses(m));
         const last = next[next.length - 1];
         if (last?.role === 'assistant') {
           finalAssistantText = last.text;
@@ -290,7 +348,8 @@ export function useChat(patient, triageContext) {
 
     } catch (err) {
       setDisplayMessages(prev => {
-        const next = [...prev];
+        // Whatever was mid-flight when this blew up is not running any more.
+        const next = prev.map(m => settleToolStatuses(m, 'error'));
         const last = next[next.length - 1];
         if (last?.role === 'assistant') {
           next[next.length - 1] = {
