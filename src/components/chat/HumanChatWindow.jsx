@@ -7,7 +7,7 @@
 // screen looking like a different product from the rest of the portal it's
 // embedded in was the actual bug this cleanup fixes.
 //
-// Deliberately NOT built on top of ChatWindow.jsx (the AI HealthBot UI) —
+// Deliberately NOT built on top of ChatWindow.jsx (the Previu Assistant UI) —
 // that component carries a lot of AI-specific chrome (tool status cards,
 // welcome bubble, quick actions, widget message types) that doesn't apply
 // here. This is a plain two-person message list + composer.
