@@ -179,7 +179,7 @@ function EmptyCarePlan() {
           fontFamily: 'var(--font-body)',
         }}
       >
-        Ask HealthBot about next steps
+        Ask Previu about next steps
       </button>
     </div>
   );
@@ -386,7 +386,7 @@ export default function PatientCarePlanPage() {
               <div style={{
                 fontSize: 12, color: 'var(--text-secondary)', fontFamily: 'var(--font-body)',
               }}>
-                Ask the HealthBot to explain any item or help you take the next step.
+                Ask the Previu Assistant to explain any item or help you take the next step.
               </div>
             </div>
             <a

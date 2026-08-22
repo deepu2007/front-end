@@ -31,6 +31,7 @@
 //   ✅ No Tailwind, no MUI, no window.confirm()
 
 import React from 'react';
+import { SparkleIcon } from './AssistantMark';
 
 // ─── Teal tokens (CSS var with fallback until index.css updated) ─────────────
 const T = {
@@ -43,14 +44,6 @@ const T = {
 };
 
 // ─── SVG Icons ───────────────────────────────────────────────────────────────
-function SparkleIcon({ size = 20, color = '#fff' }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill={color}>
-      <path d="M12 2l2.4 7.2L22 12l-7.6 2.8L12 22l-2.4-7.2L2 12l7.6-2.8L12 2z" />
-    </svg>
-  );
-}
-
 function CheckCircleIcon({ size = 24, color }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none">

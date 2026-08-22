@@ -2,7 +2,7 @@
 //
 // Manages a single conversation: loads history, subscribes to live SSE
 // updates, exposes sendMessage(). Separate from useChat.js (the AI
-// HealthBot hook) — no Claude, no tool calls, no widget messages, just
+// Previu Assistant hook) — no Claude, no tool calls, no widget messages, just
 // two humans and a thread.
 //
 // 18 Jul 2026: added Page Visibility handling — the SSE connection is

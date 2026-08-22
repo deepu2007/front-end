@@ -178,7 +178,7 @@ export default function ChatPage() {
     if (summaryFetchedRef.current) return;
     summaryFetchedRef.current = true;
 
-    // Pre-fill from PatientTriageResultPage "Ask HealthBot" button
+    // Pre-fill from PatientTriageResultPage "Ask Previu" button
     const savedPrompt = sessionStorage.getItem('previu_chat_prompt');
     if (savedPrompt) {
       setInitialPrompt(savedPrompt);
@@ -218,8 +218,13 @@ export default function ChatPage() {
     );
   }
 
+  // No breadcrumb: a single crumb with no parent is not navigation, it is the
+  // page title said a second time — and it was saying it under a different name
+  // from both the sidebar item and the chat header. The sidebar's active state
+  // answers "where am I", the panel header names the assistant, and the
+  // conversation gets the vertical space back.
   return (
-    <PatientAppShell breadcrumbs={[{ label: 'Chat Assistant' }]}>
+    <PatientAppShell>
       {/* DEF-046 / TC-P002 — the third onboarding state.
           TC-P002 expects "Skipped → nudge banner". Both "skipped" and "never
           started" used to route to /patient/onboarding, so a patient who had
@@ -276,7 +281,7 @@ export default function ChatPage() {
 
         {/* ErrorBoundary closes P0 open item (FIGMA_TO_CODE_CHECKLIST §5) */}
         {!error && (
-          <ErrorBoundary label="Chat Assistant">
+          <ErrorBoundary label="Previu Assistant">
             <ChatWindow
               displayMessages={displayMessages}
               isLoading={isLoading}

@@ -12,7 +12,7 @@ const API_BASE = process.env.REACT_APP_API_URL
 // Summarises the patient's latest triage result and care plan into a compact
 // string that ChatService injects into the governed system prompt (v1.1).
 // Only patient-readable fields included — no raw UUIDs or internal metadata.
-// Sprint 13 (18 Jun 2026): enables HealthBot to answer questions about the
+// Sprint 13 (18 Jun 2026): enables the Previu Assistant to answer questions about the
 // patient's own test results.
 export function buildTriageContext(welcomeSummary) {
   if (!welcomeSummary) return null;
