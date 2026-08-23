@@ -20,6 +20,7 @@ import { NavLink, useNavigate, useLocation } from 'react-router-dom';
 import { usePatient } from '../context/PatientContext';
 import NotificationBell from './NotificationBell';
 import AccountMenu from './AccountMenu';
+import avatarTint from '../utils/avatarTint';
 
 // Tone for the sidebar/topbar plan chip. Guardian Dubai is a program rather
 // than a tier the patient bought, so it gets its own colour instead of reading
@@ -29,6 +30,72 @@ import AccountMenu from './AccountMenu';
 function planChipTone(plan) {
   if (plan.guardianDubai) return 'badge-purple';
   return plan.isPaid ? 'badge-active' : 'badge-pending';
+}
+
+// Initials for a care-team member's avatar — same two-letter rule the Care
+// Team page uses, so the same person is the same tile on both screens.
+function personInitials(name) {
+  if (!name) return '?';
+  return name.trim().split(/\s+/).map(w => w[0]).slice(0, 2).join('').toUpperCase();
+}
+
+// The navigator assigned to this patient, pinned to the bottom of the sidebar.
+//
+// "Who is looking after me" was answerable only by opening Care Team and
+// reading a list — which is the one question a patient shouldn't have to
+// navigate to answer, least of all when something is wrong. It sits above the
+// plan card so the two pinned cards read as one block: the person, then the
+// plan.
+//
+// Three states, and the difference between the last two matters: a loaded team
+// with no navigator is a patient nobody has been assigned to (the server logs a
+// warning for exactly this), while a care team that hasn't loaded is simply
+// unknown — saying "being assigned" to a patient who HAS a navigator would be
+// a lie told by a failed fetch, so that case renders nothing at all.
+function NavigatorCard({ careTeam, careNavigator, onClose }) {
+  if (careTeam === null) return null;
+
+  return (
+    <NavLink to="/patient/care-team" onClick={onClose} className="sidebar-person-card">
+      <div className="sidebar-person-card-label">Your navigator</div>
+      {careNavigator ? (
+        <div className="sidebar-person-card-row">
+          <div className={`avatar avatar--sm ${avatarTint(careNavigator.name)}`} aria-hidden="true">
+            {personInitials(careNavigator.name)}
+          </div>
+          <div className="sidebar-person-card-body">
+            <div className="sidebar-person-card-name">{careNavigator.name}</div>
+            <div className="sidebar-person-card-meta">Message →</div>
+          </div>
+        </div>
+      ) : (
+        <div className="sidebar-person-card-meta">
+          Being assigned — see your care team →
+        </div>
+      )}
+    </NavLink>
+  );
+}
+
+// The same fact for small screens, where the sidebar is a drawer and the card
+// above is behind a tap. CSS shows exactly one of the two: this chip is hidden
+// above the sidebar breakpoint. Only rendered when there IS a navigator — the
+// "being assigned" state is worth a card's worth of words, not a cramped chip.
+function NavigatorChip({ careNavigator }) {
+  if (!careNavigator) return null;
+
+  return (
+    <NavLink
+      to="/patient/care-team"
+      className="navigator-chip"
+      title={`Your navigator: ${careNavigator.name}`}
+    >
+      <div className={`avatar avatar--sm ${avatarTint(careNavigator.name)}`} aria-hidden="true">
+        {personInitials(careNavigator.name)}
+      </div>
+      <span className="navigator-chip-name">{careNavigator.name}</span>
+    </NavLink>
+  );
 }
 
 const PATIENT_NAV = [
@@ -100,7 +167,7 @@ function PlanBlock({ plan }) {
 }
 
 export function PatientTopbar({ breadcrumbs = [], onMenuToggle }) {
-  const { patient, plan, logout } = usePatient();
+  const { patient, plan, careNavigator, logout } = usePatient();
   const navigate = useNavigate();
 
   const initials = patient
@@ -142,6 +209,8 @@ export function PatientTopbar({ breadcrumbs = [], onMenuToggle }) {
       </nav>
 
       <div className="topbar-actions">
+        {/* Small screens only — see NavigatorChip. */}
+        <NavigatorChip careNavigator={careNavigator} />
         {/* DEF-027: the patient topbar had NO bell at all — the navigator and
             doctor topbars had a non-functional one. Same component for all
             three; role='PATIENT' polls unread messages plus open urgent care
@@ -171,7 +240,7 @@ export function PatientTopbar({ breadcrumbs = [], onMenuToggle }) {
 export function PatientSidebar({ isOpen, onClose }) {
   let lastSection = null;
   const location = useLocation();
-  const { plan } = usePatient();
+  const { plan, careTeam, careNavigator } = usePatient();
 
   return (
     <aside className={`sidebar${isOpen ? ' open' : ''}`}>
@@ -200,8 +269,11 @@ export function PatientSidebar({ isOpen, onClose }) {
       })}
 
       {/* Pinned to the bottom, the way the navigator/doctor sidebar pins its
-          identity card — so the current plan is on screen on every patient
-          route rather than only on the billing page. */}
+          identity card — the person looking after this patient, then the plan
+          they are on, both on screen on every patient route rather than only on
+          the page that owns them. */}
+      <NavigatorCard careTeam={careTeam} careNavigator={careNavigator} onClose={onClose} />
+
       {!plan?.loading && (
         <NavLink
           to="/patient/subscription"
