@@ -5,6 +5,7 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { patientAPI } from '../services/api';
+import { careTeamAPI } from '../services/careTeamAPI';
 
 const PatientContext = createContext(null);
 
@@ -97,6 +98,14 @@ export function PatientProvider({ children }) {
   // themselves (PatientAccessGuard.isSelfOrStaff).
   const [profile, setProfile] = useState(null);
 
+  // The patient's care team — fetched in the shell rather than per page, so the
+  // navigator can be on screen on every route. null while it has not loaded (or
+  // could not load), which the shell renders differently from a loaded team
+  // that has no navigator in it: the first is "we don't know yet", the second
+  // is a patient with nobody assigned, and telling a patient the wrong one of
+  // those is worse than showing nothing.
+  const [careTeam, setCareTeam] = useState(null);
+
   // Keep in sync if another tab logs in/out
   useEffect(() => {
     function onStorage(e) {
@@ -124,11 +133,23 @@ export function PatientProvider({ children }) {
 
   useEffect(() => { refreshProfile(); }, [refreshProfile]);
 
+  const refreshCareTeam = useCallback(() => {
+    if (!patientId) { setCareTeam(null); return; }
+    careTeamAPI.list(patientId)
+      .then(members => setCareTeam(Array.isArray(members) ? members : []))
+      // Silent, for the same reason refreshProfile is: the shell falls back to
+      // not showing the navigator, and a failed fetch must not block the portal.
+      .catch(() => { /* keep whatever we already had */ });
+  }, [patientId]);
+
+  useEffect(() => { refreshCareTeam(); }, [refreshCareTeam]);
+
   function logout() {
     localStorage.removeItem('previu_token');
     localStorage.removeItem('previu_patient');
     setPatient(null);
     setProfile(null);
+    setCareTeam(null);
     navigate('/login');
   }
 
@@ -145,9 +166,20 @@ export function PatientProvider({ children }) {
 
   const plan = derivePlan(profile);
 
+  // The assigned navigator, or null. Deliberately keyed on the role the SERVER
+  // resolved, not on position in the list: PatientCareTeamController labels an
+  // assignment that actually points at a doctor's paired row as DOCTOR (DEF-031),
+  // and this must not undo that by treating "the navigator-shaped slot" as a
+  // navigator. Named careNavigator rather than navigator so nothing shadows
+  // window.navigator where it is destructured.
+  const careNavigator = Array.isArray(careTeam)
+    ? (careTeam.find(m => m.role === 'NAVIGATOR') ?? null)
+    : null;
+
   return (
     <PatientContext.Provider
-      value={{ patient, profile, plan, logout, refreshPatient, refreshProfile }}
+      value={{ patient, profile, plan, careTeam, careNavigator,
+               logout, refreshPatient, refreshProfile, refreshCareTeam }}
     >
       {children}
     </PatientContext.Provider>

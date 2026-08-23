@@ -392,6 +392,104 @@ body {
   outline-offset: 2px;
 }
 
+/* ─── Sidebar person card ────────────────────────────────────────────────── */
+/* A named human pinned to the bottom of the sidebar, above the plan card —
+   for the patient portal, the navigator assigned to this patient. Who is
+   looking after me is a question a patient should be able to answer from any
+   screen, without opening a page to find out. Shares the plan card's
+   treatment so the two read as one pinned block rather than two widgets.
+
+   `margin-top: auto` lives here now, and the plan card's own auto is
+   neutralised when it follows this one — two autos in a flex column split the
+   free space between them instead of pinning the pair to the bottom. */
+.sidebar-person-card {
+  margin-top: auto;
+  margin-left: 12px;
+  margin-right: 12px;
+  padding: 12px 14px;
+  border-radius: var(--radius-md);
+  background: rgba(255,255,255,0.06);
+  border: 1px solid rgba(255,255,255,0.10);
+  text-decoration: none;
+  display: block;
+  flex-shrink: 0;
+  transition: background 0.15s;
+}
+
+.sidebar-person-card:hover { background: rgba(255,255,255,0.11); }
+
+.sidebar-person-card:focus-visible {
+  outline: 2px solid var(--brand-accent);
+  outline-offset: 2px;
+}
+
+.sidebar-person-card + .sidebar-plan-card { margin-top: 8px; }
+
+.sidebar-person-card-label {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 1.2px;
+  text-transform: uppercase;
+  color: rgba(255,255,255,0.4);
+  margin-bottom: 8px;
+}
+
+.sidebar-person-card-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.sidebar-person-card-body { min-width: 0; }
+
+.sidebar-person-card-name {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-inverse);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sidebar-person-card-meta {
+  font-size: 11px;
+  color: rgba(255,255,255,0.55);
+  margin-top: 2px;
+}
+
+/* ─── Topbar navigator chip (small screens only) ─────────────────────────── */
+/* Below the sidebar breakpoint the sidebar is a drawer, so the pinned card
+   above is behind a tap. This is the same fact in the space that survives —
+   and it is display:none above the breakpoint precisely so the two are never
+   on screen together saying the same thing twice. */
+.navigator-chip {
+  display: none;
+  align-items: center;
+  gap: 7px;
+  max-width: 150px;
+  padding: 3px 10px 3px 3px;
+  border-radius: 999px;
+  background: rgba(255,255,255,0.06);
+  border: 1px solid rgba(255,255,255,0.10);
+  text-decoration: none;
+  flex-shrink: 1;
+  min-width: 0;
+}
+
+.navigator-chip-name {
+  font-size: 12px;
+  font-weight: 600;
+  color: rgba(255,255,255,0.85);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+@media (max-width: 768px) {
+  .navigator-chip { display: inline-flex; }
+}
+
 .sidebar-section {
   font-size: 10px;
   font-weight: 700;
