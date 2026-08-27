@@ -168,6 +168,26 @@ function ChangePasswordScreen({ phone, onDone }) {
 }
 
 // ── OTP tab ──────────────────────────────────────────────────────────────────
+
+/**
+ * Turns a failed send-otp response into something the patient can act on.
+ *
+ * The server's own message is preferred — it is written for the patient and
+ * knows which of the two failures happened. These are the fallbacks for when it
+ * is missing, and they must not claim the number is unregistered unless the
+ * server actually said 404: "not registered" sends the patient to their
+ * navigator, and for a delivery failure that is the wrong door.
+ */
+function sendOtpError(status, data) {
+  if (data && (data.message || data.error)) return data.message || data.error;
+  if (status === 404) return 'Phone number not registered. Please contact your navigator.';
+  if (status >= 500) {
+    return 'We could not send the code on WhatsApp just now. '
+      + 'Please try again, or sign in with your password.';
+  }
+  return 'Could not send the code. Please try again.';
+}
+
 function OtpTab({ onSuccess }) {
   const [step, setStep]       = useState('phone'); // 'phone' | 'otp'
   const [phone, setPhone]     = useState('');
@@ -181,6 +201,20 @@ function OtpTab({ onSuccess }) {
     const id = setInterval(() => setResend(t => { if (t <= 1) { clearInterval(id); return 0; } return t - 1; }), 1000);
   }
 
+  // POST /patient-auth/send-otp answers with three outcomes, and the difference
+  // between them is the whole content of the error message:
+  //
+  //   200 — code on its way
+  //   404 — no patient with this number
+  //   502 — the patient exists; WhatsApp would not take the message
+  //
+  // The old code read only `data.message` and fell back to "Phone number not
+  // found. Please try again." for everything else, so a delivery failure — the
+  // account being fine, the WhatsApp hop not — read as an unknown number. That
+  // is a dead end for the patient: nothing about their number is wrong, and the
+  // Password tab would have let them straight in. Both keys are read (the API
+  // uses `message` here and `error` elsewhere) and the fallback no longer
+  // asserts a cause it does not know.
   async function sendOtp(e) {
     e.preventDefault();
     const cleaned = phone.replace(/\D/g, '');
@@ -191,8 +225,8 @@ function OtpTab({ onSuccess }) {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ phone: cleaned }),
       });
-      const data = await res.json();
-      if (!res.ok) { setError(data.message || 'Phone number not found. Please try again.'); return; }
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) { setError(sendOtpError(res.status, data)); return; }
       setStep('otp'); startTimer();
     } catch { setError('Something went wrong. Please try again.'); }
     finally { setLoading(false); }
@@ -214,15 +248,23 @@ function OtpTab({ onSuccess }) {
     finally { setLoading(false); }
   }
 
+  // Resend used to ignore the response entirely and start the cooldown timer
+  // whichever way it went, so a patient whose code was never sent watched a
+  // 30-second countdown and had no idea anything had failed.
   async function resendOtp() {
     if (resend > 0) return;
     setLoading(true);
     try {
-      await fetch(`${API_BASE}/patient-auth/send-otp`, {
+      const res = await fetch(`${API_BASE}/patient-auth/send-otp`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ phone: phone.replace(/\D/g, '') }),
       });
-      startTimer();
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        setError(sendOtpError(res.status, data));
+        return;
+      }
+      setError(''); startTimer();
     } catch { setError('Could not resend. Please try again.'); }
     finally { setLoading(false); }
   }
