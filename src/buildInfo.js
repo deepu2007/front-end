@@ -34,11 +34,20 @@ export const BUILD_TIME = process.env.REACT_APP_BUILD_TIME || 'local';
 // and the bundle verification, and can carry uncommitted working-tree changes.
 export const BUILD_SOURCE = process.env.REACT_APP_BUILD_SOURCE || 'local';
 
+// The branch the bundle was built from. Two different sources, because neither
+// covers both paths: CI sets PREVIU_BUILD_BRANCH itself (`vercel build` on a
+// runner logs "Build not running on Vercel. System environment variables will
+// not be available", so VERCEL_GIT_COMMIT_REF is empty there), while a laptop
+// `npx vercel --prod` builds on Vercel's builders, where VERCEL_GIT_COMMIT_REF
+// is populated from the git metadata the CLI attaches. "unknown" means neither
+// was set — a build with no git context at all.
+export const BUILD_BRANCH = process.env.REACT_APP_BUILD_BRANCH || 'unknown';
+
 // Short SHA (7 chars, matching how git/GitHub display short commit hashes)
 export const BUILD_SHA_SHORT = BUILD_SHA === 'dev' ? 'dev' : BUILD_SHA.slice(0, 7);
 
 export function logBuildInfo() {
-  const info = { sha: BUILD_SHA_SHORT, fullSha: BUILD_SHA, builtAt: BUILD_TIME, source: BUILD_SOURCE };
+  const info = { sha: BUILD_SHA_SHORT, fullSha: BUILD_SHA, builtAt: BUILD_TIME, branch: BUILD_BRANCH, source: BUILD_SOURCE };
   console.log('[Previu] build:', info);
   // Also attach to window so it's checkable without scrolling console history —
   // just run `window.__PREVIU_BUILD__` in DevTools at any point.
