@@ -25,7 +25,7 @@ Vercel deploys run in CI — see `.github/workflows/deploy-vercel.yml`.
 |----------------------|-------------------------------------------------------|
 | PR against `main`    | Preview deploy; the URL is posted as a comment on the PR |
 | Push/merge to `main` | Production deploy                                     |
-| Actions → Run workflow | Manual deploy of the selected branch                |
+| Actions → Run workflow | **Production** deploy of the selected branch          |
 
 The build runs on the GitHub runner (`vercel build` + `vercel deploy
 --prebuilt`), so `scripts/check-design-system.js` and the CRA build gate the
