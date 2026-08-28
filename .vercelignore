@@ -1,0 +1,15 @@
+# Files that must never be uploaded to a Vercel build.
+#
+# Create React App reads .env from the project root at build time, and a manual
+# `npx vercel --prod` uploads the working directory — so without this file a
+# developer's local .env silently becomes production config.
+#
+# 28 Aug 2026: that happened. A laptop deploy shipped
+# REACT_APP_API_URL=http://localhost:8080/api to production; every API call
+# died with ERR_CONNECTION_REFUSED in users' browsers. Nothing in src/ mentions
+# localhost — the value came entirely from the uploaded .env.
+#
+# CI deploys were never exposed to this (the runner checks out from git, where
+# .env is gitignored). This protects the manual escape hatch.
+.env
+.env.*
