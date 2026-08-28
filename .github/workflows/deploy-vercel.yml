@@ -113,6 +113,11 @@ jobs:
           # window.__PREVIU_BUILD__ says which pipeline built what is running.
           # A laptop deploy leaves this unset and reads back as "local".
           PREVIU_BUILD_SOURCE: ci:${{ github.run_id }}
+          # head_ref is set only for pull_request and names the SOURCE branch;
+          # ref_name on a PR would read "<number>/merge", which is not a branch
+          # anyone can check out. For push and workflow_dispatch, ref_name is
+          # the branch.
+          PREVIU_BUILD_BRANCH: ${{ github.head_ref || github.ref_name }}
         run: |
           vercel build ${{ github.event_name == 'pull_request' && '' || '--prod' }} \
             --token="${{ secrets.VERCEL_TOKEN }}"
