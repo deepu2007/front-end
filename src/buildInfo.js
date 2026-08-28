@@ -43,11 +43,22 @@ export const BUILD_SOURCE = process.env.REACT_APP_BUILD_SOURCE || 'local';
 // was set — a build with no git context at all.
 export const BUILD_BRANCH = process.env.REACT_APP_BUILD_BRANCH || 'unknown';
 
+// Which environment this bundle is serving. Vercel calls the deployment behind
+// the main alias "Production" and that name cannot be changed — but this
+// deployment is our QA system, not a live production one, so the app says so.
+//
+//   qa       the previu-nav-app deployment — main, or a laptop deploy
+//   uat      the previu-nav-uat deployment — a release/** branch
+//   preview  a per-PR preview deployment
+//   local    `npm start` — vercel.json's buildCommand never runs, so nothing
+//            sets the variable at all
+export const BUILD_ENV = process.env.REACT_APP_BUILD_ENV || 'local';
+
 // Short SHA (7 chars, matching how git/GitHub display short commit hashes)
 export const BUILD_SHA_SHORT = BUILD_SHA === 'dev' ? 'dev' : BUILD_SHA.slice(0, 7);
 
 export function logBuildInfo() {
-  const info = { sha: BUILD_SHA_SHORT, fullSha: BUILD_SHA, builtAt: BUILD_TIME, branch: BUILD_BRANCH, source: BUILD_SOURCE };
+  const info = { env: BUILD_ENV, sha: BUILD_SHA_SHORT, fullSha: BUILD_SHA, builtAt: BUILD_TIME, branch: BUILD_BRANCH, source: BUILD_SOURCE };
   console.log('[Previu] build:', info);
   // Also attach to window so it's checkable without scrolling console history —
   // just run `window.__PREVIU_BUILD__` in DevTools at any point.
