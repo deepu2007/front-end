@@ -298,9 +298,23 @@ function Placeholder({ title }) {
   );
 }
 
+// Google OAuth client IDs are public by design — this one is already committed
+// in .env.example and travels in the URL of every OAuth request. It is defaulted
+// here, the same way every API base URL in this app defaults to the Railway host,
+// because an ABSENT value is fatal rather than degrading: GoogleOAuthProvider
+// throws "Missing required parameter client_id" on an empty string, and since it
+// wraps the whole tree that throw takes down every route — including /nav-login,
+// which has no Google button at all.
+//
+// 28 Aug 2026: that is exactly what happened. The variable was unset in the
+// build environment, `|| ''` did what it was written to do, and the entire app
+// rendered the ErrorBoundary card.
+const GOOGLE_CLIENT_ID = process.env.REACT_APP_GOOGLE_CLIENT_ID
+  || '68452655386-pb3qt3ol8oenfg5ivcr6k1qncvf9itm9.apps.googleusercontent.com';
+
 export default function App() {
   return (
-    <GoogleOAuthProvider clientId={process.env.REACT_APP_GOOGLE_CLIENT_ID || ''}>
+    <GoogleOAuthProvider clientId={GOOGLE_CLIENT_ID}>
       <BrowserRouter>
         <AuthProvider>
           <ToastProvider>
