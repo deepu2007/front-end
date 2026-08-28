@@ -107,14 +107,22 @@ jobs:
           vercel build ${{ github.event_name == 'push' && '--prod' || '' }} \
             --token="${{ secrets.VERCEL_TOKEN }}"
 
-      # Belt and braces for the above: whatever the source, a bundle containing
-      # the literal "[SENSITIVE]" is broken, and it must never reach a URL.
-      - name: Verify no placeholders survived into the bundle
+      # Belt and braces: whatever the source, these two strings mean the bundle
+      # picked up the wrong configuration, and it must never reach a URL.
+      #
+      #   [SENSITIVE]  an unreadable Vercel Secret baked in as a value
+      #   localhost    a developer's local .env reached the build
+      #
+      # Nothing in src/ mentions localhost — every API base URL falls back to
+      # the Railway host — so a clean build has zero occurrences of either.
+      - name: Verify the bundle picked up real configuration
         run: |
-          if grep -rq '\[SENSITIVE\]' .vercel/output/static 2>/dev/null; then
-            echo "::error title=Placeholder in build output::The built bundle contains the literal string [SENSITIVE]. An environment variable marked Sensitive in Vercel was baked in as a value. Refusing to deploy."
-            exit 1
-          fi
+          for bad in '\[SENSITIVE\]' 'localhost'; do
+            if grep -rq "$bad" .vercel/output/static 2>/dev/null; then
+              echo "::error title=Bad configuration in build output::The built bundle contains \"$bad\". Refusing to deploy. [SENSITIVE] means a Vercel variable marked Secret was baked in as a placeholder; localhost means a local .env reached the build."
+              exit 1
+            fi
+          done
 
       - name: Deploy
         id: deploy
