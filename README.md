@@ -55,6 +55,24 @@ the Vercel dashboard under Project → Settings → Environment Variables. CI ru
 `vercel pull`, so the build picks them up automatically — set them for both
 Production and Preview.
 
+### Which build is running?
+
+Open DevTools on any Previu page and run:
+
+```js
+window.__PREVIU_BUILD__
+// { sha: "d87fd45", builtAt: "2026-08-28T09:09:35Z", source: "ci:33158116692" }
+```
+
+`source` says which pipeline produced the bundle:
+
+| Value | Meaning |
+|---|---|
+| `ci:<run id>` | GitHub Actions. Open it at `github.com/Previu-Health/previu-frontend/actions/runs/<run id>` |
+| `local` | Someone's `npx vercel --prod` — no design check, no warning gate, no bundle verification, and possibly uncommitted changes |
+
+The SHA alone can't tell you: a laptop deploy stamps the same commit CI would.
+
 ### Manual deploy (still works)
 
 ```bash

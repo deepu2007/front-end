@@ -25,11 +25,20 @@
 export const BUILD_SHA  = process.env.REACT_APP_BUILD_SHA  || 'dev';
 export const BUILD_TIME = process.env.REACT_APP_BUILD_TIME || 'local';
 
+// Which pipeline produced this bundle. The SHA alone cannot tell you: a laptop
+// `npx vercel --prod` stamps the same commit CI would, so answering "is this
+// build from CI?" meant cross-referencing Actions runs by timestamp.
+// "ci:<run id>" for a GitHub Actions deploy — paste it after
+// github.com/Previu-Health/previu-frontend/actions/runs/ to open that exact run.
+// "local" for a laptop deploy, which skips the design check, the warning gate
+// and the bundle verification, and can carry uncommitted working-tree changes.
+export const BUILD_SOURCE = process.env.REACT_APP_BUILD_SOURCE || 'local';
+
 // Short SHA (7 chars, matching how git/GitHub display short commit hashes)
 export const BUILD_SHA_SHORT = BUILD_SHA === 'dev' ? 'dev' : BUILD_SHA.slice(0, 7);
 
 export function logBuildInfo() {
-  const info = { sha: BUILD_SHA_SHORT, fullSha: BUILD_SHA, builtAt: BUILD_TIME };
+  const info = { sha: BUILD_SHA_SHORT, fullSha: BUILD_SHA, builtAt: BUILD_TIME, source: BUILD_SOURCE };
   console.log('[Previu] build:', info);
   // Also attach to window so it's checkable without scrolling console history —
   // just run `window.__PREVIU_BUILD__` in DevTools at any point.
