@@ -47,7 +47,8 @@ export const BUILD_BRANCH = process.env.REACT_APP_BUILD_BRANCH || 'unknown';
 // the main alias "Production" and that name cannot be changed — but this
 // deployment is our QA system, not a live production one, so the app says so.
 //
-//   qa       the main previu-nav-app deployment, from main or a laptop deploy
+//   qa       the previu-nav-app deployment — main, or a laptop deploy
+//   uat      the previu-nav-uat deployment — a release/** branch
 //   preview  a per-PR preview deployment
 //   local    `npm start` — vercel.json's buildCommand never runs, so nothing
 //            sets the variable at all
