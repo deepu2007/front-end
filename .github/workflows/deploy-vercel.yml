@@ -107,19 +107,23 @@ jobs:
           vercel build ${{ github.event_name == 'push' && '--prod' || '' }} \
             --token="${{ secrets.VERCEL_TOKEN }}"
 
-      # Belt and braces: whatever the source, these two strings mean the bundle
-      # picked up the wrong configuration, and it must never reach a URL.
+      # Belt and braces: these two patterns mean the bundle picked up the wrong
+      # configuration, and it must never reach a URL.
       #
-      #   [SENSITIVE]  an unreadable Vercel Secret baked in as a value
-      #   localhost    a developer's local .env reached the build
+      #   [SENSITIVE]     an unreadable Vercel Secret baked in as a value
+      #   localhost:<port> a developer's local .env reached the build
       #
-      # Nothing in src/ mentions localhost — every API base URL falls back to
-      # the Railway host — so a clean build has zero occurrences of either.
+      # The port matters. A bare "localhost" match is useless here: a bundled
+      # dependency ships the literal `window.location.href||"http://localhost"`,
+      # so every clean build contains the word. Matching that blocked the deploy
+      # of the very PR that introduced this check (run 33150929195). A host:port
+      # pair is what an API base URL actually looks like, and a clean build has
+      # none — every base URL in src/ falls back to the Railway host.
       - name: Verify the bundle picked up real configuration
         run: |
-          for bad in '\[SENSITIVE\]' 'localhost'; do
-            if grep -rq "$bad" .vercel/output/static 2>/dev/null; then
-              echo "::error title=Bad configuration in build output::The built bundle contains \"$bad\". Refusing to deploy. [SENSITIVE] means a Vercel variable marked Secret was baked in as a placeholder; localhost means a local .env reached the build."
+          for bad in '\[SENSITIVE\]' 'localhost:[0-9]'; do
+            if grep -rqE "$bad" .vercel/output/static 2>/dev/null; then
+              echo "::error title=Bad configuration in build output::The built bundle matches \"$bad\". Refusing to deploy. [SENSITIVE] means a Vercel variable marked Secret was baked in as a placeholder; a localhost:port URL means a local .env reached the build."
               exit 1
             fi
           done
