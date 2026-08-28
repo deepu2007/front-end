@@ -61,8 +61,13 @@ Open DevTools on any Previu page and run:
 
 ```js
 window.__PREVIU_BUILD__
-// { sha: "d87fd45", builtAt: "2026-08-28T09:09:35Z", source: "ci:33158116692" }
+// { sha: "20eaa2b", builtAt: "2026-08-28T09:31:16Z",
+//   branch: "main", source: "ci:33159607136" }
 ```
+
+`branch` is the branch the bundle was built from — `main` for a production
+deploy, a feature branch for a preview, `unknown` if the build had no git
+context at all.
 
 `source` says which pipeline produced the bundle:
 
