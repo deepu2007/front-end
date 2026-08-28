@@ -26,6 +26,7 @@ import React, { useEffect, useState, useCallback } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { PatientAppShell } from '../components/PatientLayout';
 import { usePatient } from '../context/PatientContext';
+import EmptyState from '../components/EmptyState';
 
 const API_BASE = process.env.REACT_APP_API_URL
   || 'https://previuagenticplatform-production.up.railway.app/api';
@@ -565,30 +566,30 @@ function MarkerTrends({ reports }) {
 
 // ── Empty state ──────────────────────────────────────────────────────────────
 
-function EmptyTimeline() {
+/**
+ * The empty timeline asked the patient to upload a report and gave them no way
+ * to do it — no button, no link, on the highest-intent screen in the portal.
+ *
+ * The card was hand-rolled rather than using the shared EmptyState, which is
+ * how it came to skip the action: EmptyState has rendered a button from an
+ * `action` prop all along (PatientRecordsPage uses it), so the fix is to use
+ * the component rather than to add anything.
+ *
+ * .btn-primary (brand-dark) is what EmptyState renders. Deliberately not the
+ * gold of the topbar's Upload report: on a white card the primary button is the
+ * right weight, and the topbar only uses gold because primary would vanish
+ * against the navy bar.
+ */
+function EmptyTimeline({ onUpload }) {
   return (
-    <div style={{
-      textAlign: 'center', padding: '48px 24px',
-      background: 'var(--bg-surface)',
-      border: '1px solid var(--border)',
-      borderRadius: 'var(--radius-lg)',
-    }}>
-      <div style={{ fontSize: 40, marginBottom: 12 }}>🧬</div>
-      <div style={{
-        fontSize: 18, fontWeight: 600,
-        color: 'var(--text-primary)', marginBottom: 8,
-      }}>
-        Your health story starts here
-      </div>
-      <div style={{
-        fontSize: 14, color: 'var(--text-secondary)',
-        maxWidth: 360, margin: '0 auto', lineHeight: 1.6,
-      }}>
-        Upload your first blood test report to begin building your personal health timeline.
-        Each draw adds a new chapter — your Previu Age, risk trends, and marker trajectories
-        will appear here.
-      </div>
-    </div>
+    <EmptyState
+      icon="🧬"
+      title="Your health story starts here"
+      message={'Upload your first blood test report to begin building your personal health '
+        + 'timeline. Each draw adds a new chapter — your Previu Age, risk trends, and '
+        + 'marker trajectories will appear here.'}
+      action={{ label: 'Upload your first report', onClick: onUpload }}
+    />
   );
 }
 
@@ -706,7 +707,7 @@ export default function PatientHealthTimeline() {
           </div>
         )}
 
-        {!loading && !hasData && <EmptyTimeline />}
+        {!loading && !hasData && <EmptyTimeline onUpload={() => navigate('/patient/upload')} />}
 
         {!loading && hasData && (
           <>
