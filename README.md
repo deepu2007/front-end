@@ -17,13 +17,48 @@ npm start                     # http://localhost:3000
 npm run build                 # Output: /build
 ```
 
-## Deploy to Vercel / Netlify
+## Deployment
+
+Vercel deploys run in CI — see `.github/workflows/deploy-vercel.yml`.
+
+| Trigger              | Result                                                |
+|----------------------|-------------------------------------------------------|
+| PR against `main`    | Preview deploy; the URL is posted as a comment on the PR |
+| Push/merge to `main` | Production deploy                                     |
+| Actions → Run workflow | Manual deploy of the selected branch                |
+
+The build runs on the GitHub runner (`vercel build` + `vercel deploy
+--prebuilt`), so `scripts/check-design-system.js` and the CRA build gate the
+deploy. `CI=true` on Actions means a build warning fails the run — the same bar
+as building locally.
+
+Vercel's own Git integration is switched off (`git.deploymentEnabled: false` in
+`vercel.json`) so a push can't produce two competing deploys of the same commit.
+
+### One-time setup
+
+Three repository secrets (Settings → Secrets and variables → Actions):
+
+| Secret              | Where it comes from                                        |
+|---------------------|------------------------------------------------------------|
+| `VERCEL_TOKEN`      | https://vercel.com/account/tokens — scope it to the Previu team |
+| `VERCEL_ORG_ID`     | `.vercel/project.json` after `npx vercel link` (`orgId`)     |
+| `VERCEL_PROJECT_ID` | `.vercel/project.json` after `npx vercel link` (`projectId`) |
 
 ```bash
-# Vercel (one command)
-npx vercel --prod
+npx vercel link            # writes .vercel/project.json (gitignored)
+cat .vercel/project.json   # copy orgId / projectId into the secrets above
+```
 
-# Netlify
+Runtime env vars (`REACT_APP_API_URL`, `REACT_APP_GOOGLE_CLIENT_ID`, …) stay in
+the Vercel dashboard under Project → Settings → Environment Variables. CI runs
+`vercel pull`, so the build picks them up automatically — set them for both
+Production and Preview.
+
+### Manual deploy (still works)
+
+```bash
+npx vercel --prod          # bypasses CI; use only for emergencies
 npx netlify deploy --prod --dir=build
 ```
 
