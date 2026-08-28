@@ -109,6 +109,10 @@ jobs:
       - name: Build
         env:
           VERCEL_GIT_COMMIT_SHA: ${{ github.sha }}
+          # Stamped into the bundle via vercel.json's buildCommand, so
+          # window.__PREVIU_BUILD__ says which pipeline built what is running.
+          # A laptop deploy leaves this unset and reads back as "local".
+          PREVIU_BUILD_SOURCE: ci:${{ github.run_id }}
         run: |
           vercel build ${{ github.event_name == 'pull_request' && '' || '--prod' }} \
             --token="${{ secrets.VERCEL_TOKEN }}"
