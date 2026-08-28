@@ -2,8 +2,9 @@ name: Deploy to Vercel
 
 # Replaces the manual `npx vercel --prod` from a laptop.
 #
-#   pull_request -> Preview deploy, URL posted back on the PR
-#   push to main -> Production deploy
+#   pull_request      -> Preview deploy, URL posted back on the PR
+#   push to main      -> Production deploy
+#   workflow_dispatch -> Production deploy of the selected branch
 #
 # The build runs *here*, not on Vercel (`vercel build` + `vercel deploy
 # --prebuilt`), so the design-system check and the build gate the deploy:
@@ -15,6 +16,11 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+  # Manual runs deploy PRODUCTION, same as a merge. Every condition below keys
+  # off `pull_request`, not `push`, for exactly this reason: workflow_dispatch is
+  # neither, so keying off `push` silently sent manual runs down the preview path
+  # (run 33157220663) while the Actions tab and the README both called it a
+  # deploy of the selected branch.
   workflow_dispatch:
 
 # One deploy at a time per branch; superseded runs are cancelled rather than
@@ -29,7 +35,7 @@ env:
 
 jobs:
   deploy:
-    name: ${{ github.event_name == 'push' && 'Production deploy' || 'Preview deploy' }}
+    name: ${{ github.event_name == 'pull_request' && 'Preview deploy' || 'Production deploy' }}
     runs-on: ubuntu-latest
 
     # Fork PRs can't see repository secrets, so a deploy from one would fail
@@ -68,7 +74,7 @@ jobs:
       - name: Pull Vercel environment
         run: |
           vercel pull --yes \
-            --environment=${{ github.event_name == 'push' && 'production' || 'preview' }} \
+            --environment=${{ github.event_name == 'pull_request' && 'preview' || 'production' }} \
             --token="${{ secrets.VERCEL_TOKEN }}"
 
       # `vercel pull` cannot read back a variable marked Sensitive in the Vercel
@@ -104,7 +110,7 @@ jobs:
         env:
           VERCEL_GIT_COMMIT_SHA: ${{ github.sha }}
         run: |
-          vercel build ${{ github.event_name == 'push' && '--prod' || '' }} \
+          vercel build ${{ github.event_name == 'pull_request' && '' || '--prod' }} \
             --token="${{ secrets.VERCEL_TOKEN }}"
 
       # Belt and braces: these two patterns mean the bundle picked up the wrong
@@ -132,7 +138,7 @@ jobs:
         id: deploy
         run: |
           url=$(vercel deploy --prebuilt \
-            ${{ github.event_name == 'push' && '--prod' || '' }} \
+            ${{ github.event_name == 'pull_request' && '' || '--prod' }} \
             --token="${{ secrets.VERCEL_TOKEN }}")
           echo "url=$url" >> "$GITHUB_OUTPUT"
           echo "Deployed to $url"
