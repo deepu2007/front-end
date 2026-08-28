@@ -166,6 +166,48 @@ function PlanBlock({ plan }) {
   );
 }
 
+/**
+ * The one place a patient can always hand over a report.
+ *
+ * Upload used to live only inside My Documents — a filing-cabinet metaphor for
+ * an action that is the product's core loop ("every blood draw adds to your
+ * longitudinal record"). The trigger is external: the patient walks out of a
+ * lab holding a PDF or a photo of a report. They arrive with a file, not with a
+ * screen in mind, so the action belongs in the chrome on every patient screen
+ * rather than on a page they have to find first.
+ *
+ * Routes to the same /patient/upload flow every other entry point uses (My
+ * Documents, the chat attach, onboarding). Four buttons is fine; four upload
+ * implementations would let triage, identity-mismatch and consent capture drift
+ * apart, and a report that silently skipped triage looks identical to one that
+ * did not.
+ *
+ * .btn-accent, not .btn-primary: primary is brand-dark, which is also the
+ * topbar's background.
+ */
+function UploadReportButton() {
+  const navigate = useNavigate();
+  return (
+    <button
+      type="button"
+      className="btn btn-accent topbar-upload"
+      onClick={() => navigate('/patient/upload')}
+      /* The label is hidden below 768px (see .topbar-upload), so the accessible
+         name has to come from here rather than the button text. */
+      aria-label="Upload report"
+      title="Upload report"
+    >
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+           strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+        <path d="M17 8l-5-5-5 5" />
+        <path d="M12 3v12" />
+      </svg>
+      <span className="topbar-upload-label">Upload report</span>
+    </button>
+  );
+}
+
 export function PatientTopbar({ breadcrumbs = [], onMenuToggle }) {
   const { patient, plan, careNavigator, logout } = usePatient();
   const navigate = useNavigate();
@@ -209,6 +251,8 @@ export function PatientTopbar({ breadcrumbs = [], onMenuToggle }) {
       </nav>
 
       <div className="topbar-actions">
+        <UploadReportButton />
+        <span className="topbar-actions-sep" aria-hidden="true" />
         {/* Small screens only — see NavigatorChip. */}
         <NavigatorChip careNavigator={careNavigator} />
         {/* DEF-027: the patient topbar had NO bell at all — the navigator and
