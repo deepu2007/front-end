@@ -1,4 +1,7 @@
 {
+  "git": {
+    "deploymentEnabled": false
+  },
   "buildCommand": "REACT_APP_BUILD_SHA=$VERCEL_GIT_COMMIT_SHA REACT_APP_BUILD_TIME=\"$(date -u +%Y-%m-%dT%H:%M:%SZ)\" npm run build",
   "outputDirectory": "build",
   "framework": "create-react-app",
