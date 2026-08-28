@@ -1,0 +1,124 @@
+name: Deploy to Vercel
+
+# Replaces the manual `npx vercel --prod` from a laptop.
+#
+#   pull_request -> Preview deploy, URL posted back on the PR
+#   push to main -> Production deploy
+#
+# The build runs *here*, not on Vercel (`vercel build` + `vercel deploy
+# --prebuilt`), so the design-system check and the build gate the deploy:
+# nothing reaches a URL that didn't pass them. GitHub Actions sets CI=true,
+# which is what makes react-scripts fail the build on warnings — the same bar
+# CLAUDE.md asks for locally.
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+# One deploy at a time per branch; superseded runs are cancelled rather than
+# racing each other onto the same alias.
+concurrency:
+  group: vercel-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  VERCEL_ORG_ID:     ${{ secrets.VERCEL_ORG_ID }}
+  VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+
+jobs:
+  deploy:
+    name: ${{ github.event_name == 'push' && 'Production deploy' || 'Preview deploy' }}
+    runs-on: ubuntu-latest
+
+    # Fork PRs can't see repository secrets, so a deploy from one would fail
+    # noisily and pointlessly. Skip them; the design-system workflow still runs.
+    if: >-
+      github.event_name != 'pull_request' ||
+      github.event.pull_request.head.repo.full_name == github.repository
+
+    permissions:
+      contents: read
+      pull-requests: write
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      # Same check as design-system.yml. Cheap, and it means a token violation
+      # can never be the thing that ships.
+      - name: Check design system
+        run: node scripts/check-design-system.js
+
+      - name: Install Vercel CLI
+        run: npm install --global vercel@latest
+
+      # Resolves the project and pulls its environment variables (the ones set
+      # in the Vercel dashboard) into .vercel/ so the build below sees them.
+      - name: Pull Vercel environment
+        run: |
+          vercel pull --yes \
+            --environment=${{ github.event_name == 'push' && 'production' || 'preview' }} \
+            --token="${{ secrets.VERCEL_TOKEN }}"
+
+      # vercel.json's buildCommand reads VERCEL_GIT_COMMIT_SHA to stamp
+      # src/buildInfo.js. Vercel sets it on its own builders; here we set it,
+      # otherwise the version badge would read "dev" in production.
+      - name: Build
+        env:
+          VERCEL_GIT_COMMIT_SHA: ${{ github.sha }}
+        run: |
+          vercel build ${{ github.event_name == 'push' && '--prod' || '' }} \
+            --token="${{ secrets.VERCEL_TOKEN }}"
+
+      - name: Deploy
+        id: deploy
+        run: |
+          url=$(vercel deploy --prebuilt \
+            ${{ github.event_name == 'push' && '--prod' || '' }} \
+            --token="${{ secrets.VERCEL_TOKEN }}")
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+          echo "Deployed to $url"
+          echo "### Deployed to [$url]($url)" >> "$GITHUB_STEP_SUMMARY"
+
+      # One comment per PR, edited in place on every push, so the thread keeps
+      # a single link that always points at the latest preview.
+      - name: Comment preview URL on the PR
+        if: github.event_name == 'pull_request'
+        uses: actions/github-script@v7
+        env:
+          PREVIEW_URL: ${{ steps.deploy.outputs.url }}
+        with:
+          script: |
+            const marker = '<!-- vercel-preview -->';
+            const body = [
+              marker,
+              `**Preview deploy:** ${process.env.PREVIEW_URL}`,
+              '',
+              `Built from \`${context.sha.slice(0, 7)}\`.`,
+            ].join('\n');
+
+            const { owner, repo } = context.repo;
+            const issue_number = context.issue.number;
+            const comments = await github.paginate(
+              github.rest.issues.listComments, { owner, repo, issue_number });
+            const existing = comments.find(
+              (c) => c.user.type === 'Bot' && c.body.includes(marker));
+
+            if (existing) {
+              await github.rest.issues.updateComment(
+                { owner, repo, comment_id: existing.id, body });
+            } else {
+              await github.rest.issues.createComment(
+                { owner, repo, issue_number, body });
+            }
