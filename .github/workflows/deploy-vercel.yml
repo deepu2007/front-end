@@ -2,9 +2,22 @@ name: Deploy to Vercel
 
 # Replaces the manual `npx vercel --prod` from a laptop.
 #
-#   pull_request      -> Preview deploy, URL posted back on the PR
-#   push to main      -> Production deploy
-#   workflow_dispatch -> Production deploy of the selected branch
+#   pull_request         -> Preview deploy, URL posted back on the PR
+#   push to main         -> QA deploy      (previu-nav-app)
+#   push to release/**   -> UAT deploy     (previu-nav-uat)
+#   workflow_dispatch    -> whichever of the two the selected branch maps to
+#
+# The environment is derived from the BRANCH, not the event, so a manual run of
+# a release branch reaches UAT and a manual run of main reaches QA. Deriving it
+# from the event is what silently sent manual runs down the preview path in run
+# 33157220663 — there was a third case nobody had thought about. A branch always
+# has exactly one answer.
+#
+# QA and UAT are separate Vercel PROJECTS, not environments. Vercel's custom
+# environments (`--target=uat`) need a Pro plan; on Hobby a second project is how
+# you get a second isolated deployment, with its own env vars and domain. So
+# --prod below always means "this project's main alias" — it is Vercel's word
+# for an alias, never a claim that the environment is production.
 #
 # The build runs *here*, not on Vercel (`vercel build` + `vercel deploy
 # --prebuilt`), so the design-system check and the build gate the deploy:
@@ -13,14 +26,13 @@ name: Deploy to Vercel
 # CLAUDE.md asks for locally.
 on:
   push:
-    branches: [main]
+    branches:
+      - main            # -> QA
+      - 'release/**'    # -> UAT (release candidates)
   pull_request:
     branches: [main]
-  # Manual runs deploy PRODUCTION, same as a merge. Every condition below keys
-  # off `pull_request`, not `push`, for exactly this reason: workflow_dispatch is
-  # neither, so keying off `push` silently sent manual runs down the preview path
-  # (run 33157220663) while the Actions tab and the README both called it a
-  # deploy of the selected branch.
+  # Manual runs deploy to whichever environment the chosen branch maps to, the
+  # same as a push to it would.
   workflow_dispatch:
 
 # One deploy at a time per branch; superseded runs are cancelled rather than
@@ -30,12 +42,24 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  VERCEL_ORG_ID:     ${{ secrets.VERCEL_ORG_ID }}
-  VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+  VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+  # Which Vercel project this run deploys to. A release/** branch goes to the
+  # UAT project; everything else (main, and any PR preview, whose ref_name is
+  # "<number>/merge") goes to QA.
+  #
+  # VERCEL_PROJECT_ID_QA falls back to the original VERCEL_PROJECT_ID so QA keeps
+  # deploying on the secrets that already exist — adding UAT must not be able to
+  # break the environment that already works.
+  VERCEL_PROJECT_ID: >-
+    ${{ startsWith(github.ref_name, 'release/')
+        && secrets.VERCEL_PROJECT_ID_UAT
+        || (secrets.VERCEL_PROJECT_ID_QA || secrets.VERCEL_PROJECT_ID) }}
 
 jobs:
   deploy:
-    name: ${{ github.event_name == 'pull_request' && 'Preview deploy' || 'Production deploy' }}
+    name: >-
+      ${{ github.event_name == 'pull_request' && 'Preview deploy'
+          || (startsWith(github.ref_name, 'release/') && 'UAT deploy' || 'QA deploy') }}
     runs-on: ubuntu-latest
 
     # Fork PRs can't see repository secrets, so a deploy from one would fail
@@ -51,6 +75,16 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+
+      # An unset secret is an empty string in GitHub expressions, and `vercel pull`
+      # with an empty project id fails several minutes later with a message about
+      # project settings that says nothing about the real cause. Fail here, named.
+      - name: Check the target project is configured
+        run: |
+          if [ -z "$VERCEL_PROJECT_ID" ]; then
+            echo "::error title=No Vercel project for this branch::Branch '${{ github.ref_name }}' resolves to an empty VERCEL_PROJECT_ID. A release/** branch needs the VERCEL_PROJECT_ID_UAT repository secret (the projectId of the previu-nav-uat Vercel project); every other branch needs VERCEL_PROJECT_ID_QA or the original VERCEL_PROJECT_ID."
+            exit 1
+          fi
 
       - name: Setup Node 20
         uses: actions/setup-node@v4
@@ -118,6 +152,9 @@ jobs:
           # anyone can check out. For push and workflow_dispatch, ref_name is
           # the branch.
           PREVIU_BUILD_BRANCH: ${{ github.head_ref || github.ref_name }}
+          PREVIU_BUILD_ENV: >-
+            ${{ github.event_name == 'pull_request' && 'preview'
+                || (startsWith(github.ref_name, 'release/') && 'uat' || 'qa') }}
         run: |
           vercel build ${{ github.event_name == 'pull_request' && '' || '--prod' }} \
             --token="${{ secrets.VERCEL_TOKEN }}"

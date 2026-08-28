@@ -24,8 +24,9 @@ Vercel deploys run in CI — see `.github/workflows/deploy-vercel.yml`.
 | Trigger              | Result                                                |
 |----------------------|-------------------------------------------------------|
 | PR against `main`    | Preview deploy; the URL is posted as a comment on the PR |
-| Push/merge to `main` | Production deploy                                     |
-| Actions → Run workflow | **Production** deploy of the selected branch          |
+| Push/merge to `main` | QA deploy (`previu-nav-app`)                          |
+| Push to `release/**` | UAT deploy (`previu-nav-uat`)                         |
+| Actions → Run workflow | Deploy the selected branch to whichever of QA/UAT it maps to |
 
 The build runs on the GitHub runner (`vercel build` + `vercel deploy
 --prebuilt`), so `scripts/check-design-system.js` and the CRA build gate the
@@ -39,11 +40,30 @@ Vercel's own Git integration is switched off (`git.deploymentEnabled: false` in
 
 Three repository secrets (Settings → Secrets and variables → Actions):
 
-| Secret              | Where it comes from                                        |
-|---------------------|------------------------------------------------------------|
-| `VERCEL_TOKEN`      | https://vercel.com/account/tokens — scope it to the Previu team |
-| `VERCEL_ORG_ID`     | `.vercel/project.json` after `npx vercel link` (`orgId`)     |
-| `VERCEL_PROJECT_ID` | `.vercel/project.json` after `npx vercel link` (`projectId`) |
+| Secret                  | Where it comes from                                        |
+|-------------------------|------------------------------------------------------------|
+| `VERCEL_TOKEN`          | https://vercel.com/account/tokens — scope it to the Previu team |
+| `VERCEL_ORG_ID`         | `.vercel/project.json` after `npx vercel link` (`orgId`)     |
+| `VERCEL_PROJECT_ID_QA`  | `projectId` of the **previu-nav-app** project                |
+| `VERCEL_PROJECT_ID_UAT` | `projectId` of the **previu-nav-uat** project                |
+
+`VERCEL_PROJECT_ID_QA` falls back to a plain `VERCEL_PROJECT_ID` if it isn't
+set, so an existing QA setup keeps working. `VERCEL_PROJECT_ID_UAT` has no
+fallback — a `release/**` push fails with a named error until it exists, rather
+than deploying a release candidate over QA.
+
+### Promoting a release candidate to UAT
+
+```bash
+git checkout -b release/2026-08-28 main   # or fast-forward an existing one
+git push -u origin release/2026-08-28     # CI deploys it to previu-nav-uat
+```
+
+`git log release/...` is then the record of what UAT is running. UAT is a
+separate Vercel project with its own environment variables, so set
+`REACT_APP_API_URL` (and the Google client ID) on it too — with the code
+fallbacks in place a missing variable lands on the same Railway backend QA
+uses, which is currently the intended behaviour anyway.
 
 ```bash
 npx vercel link            # writes .vercel/project.json (gitignored)
@@ -61,9 +81,25 @@ Open DevTools on any Previu page and run:
 
 ```js
 window.__PREVIU_BUILD__
-// { sha: "20eaa2b", builtAt: "2026-08-28T09:31:16Z",
+// { env: "qa", sha: "20eaa2b", builtAt: "2026-08-28T09:31:16Z",
 //   branch: "main", source: "ci:33159607136" }
 ```
+
+`env` is which environment the bundle serves:
+
+| Value | Meaning |
+|---|---|
+| `qa` | The `previu-nav-app` deployment — `main`, or a laptop deploy |
+| `uat` | The `previu-nav-uat` deployment — a `release/**` branch |
+| `preview` | A per-PR preview deployment |
+| `local` | `npm start` — the build command never ran |
+
+**This deployment is QA, not a live production system.** Vercel calls the
+deployment behind the main alias "Production" and won't let that name change,
+so `--prod` in the workflow is Vercel's word for "the main alias", not a claim
+about the environment. Note that QA currently shares one backend and one
+database with anything else pointed at `previuagenticplatform-production` —
+testing here writes real rows.
 
 `branch` is the branch the bundle was built from — `main` for a production
 deploy, a feature branch for a preview, `unknown` if the build had no git
