@@ -24,8 +24,8 @@ Vercel deploys run in CI — see `.github/workflows/deploy-vercel.yml`.
 | Trigger              | Result                                                |
 |----------------------|-------------------------------------------------------|
 | PR against `main`    | Preview deploy; the URL is posted as a comment on the PR |
-| Push/merge to `main` | Production deploy                                     |
-| Actions → Run workflow | **Production** deploy of the selected branch          |
+| Push/merge to `main` | QA deploy                                             |
+| Actions → Run workflow | **QA** deploy of the selected branch                 |
 
 The build runs on the GitHub runner (`vercel build` + `vercel deploy
 --prebuilt`), so `scripts/check-design-system.js` and the CRA build gate the
@@ -61,9 +61,24 @@ Open DevTools on any Previu page and run:
 
 ```js
 window.__PREVIU_BUILD__
-// { sha: "20eaa2b", builtAt: "2026-08-28T09:31:16Z",
+// { env: "qa", sha: "20eaa2b", builtAt: "2026-08-28T09:31:16Z",
 //   branch: "main", source: "ci:33159607136" }
 ```
+
+`env` is which environment the bundle serves:
+
+| Value | Meaning |
+|---|---|
+| `qa` | The main `previu-nav-app` deployment |
+| `preview` | A per-PR preview deployment |
+| `local` | `npm start` — the build command never ran |
+
+**This deployment is QA, not a live production system.** Vercel calls the
+deployment behind the main alias "Production" and won't let that name change,
+so `--prod` in the workflow is Vercel's word for "the main alias", not a claim
+about the environment. Note that QA currently shares one backend and one
+database with anything else pointed at `previuagenticplatform-production` —
+testing here writes real rows.
 
 `branch` is the branch the bundle was built from — `main` for a production
 deploy, a feature branch for a preview, `unknown` if the build had no git
