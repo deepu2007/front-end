@@ -71,6 +71,32 @@ jobs:
             --environment=${{ github.event_name == 'push' && 'production' || 'preview' }} \
             --token="${{ secrets.VERCEL_TOKEN }}"
 
+      # `vercel pull` cannot read back a variable marked Sensitive in the Vercel
+      # dashboard — it writes the literal string "[SENSITIVE]" as a placeholder
+      # and carries on. CRA then bakes that placeholder in as a real value.
+      #
+      # 28 Aug 2026: a Sensitive REACT_APP_API_URL shipped to production exactly
+      # this way. axios got baseURL="[SENSITIVE]", so every call POSTed to
+      # <site>/[SENSITIVE]/auth/login and came back 405, and CI was green the
+      # whole time because the build itself succeeded.
+      #
+      # A placeholder is never a usable value, and every REACT_APP_* in this app
+      # has a code-level fallback (src/services/api.js and 19 others), so
+      # dropping the line beats keeping it: the fallback is right, the
+      # placeholder never is. Warns loudly, because the real fix is to store
+      # public REACT_APP_* vars as Config rather than Secret.
+      - name: Drop unreadable Sensitive env placeholders
+        run: |
+          shopt -s nullglob
+          pattern='^[A-Za-z_][A-Za-z0-9_]*=("?)\[SENSITIVE\]\1$'
+          for f in .vercel/.env.*.local; do
+            names=$(grep -E "$pattern" "$f" | cut -d= -f1 | tr '\n' ' ') || true
+            if [ -n "$names" ]; then
+              echo "::warning title=Unreadable Vercel env vars::Dropped from $f: $names — these are marked Sensitive in Vercel, so their values cannot be pulled. Store public REACT_APP_* variables as Config instead; the app's built-in fallbacks are used for this build."
+              grep -vE "$pattern" "$f" > "$f.tmp" && mv "$f.tmp" "$f"
+            fi
+          done
+
       # vercel.json's buildCommand reads VERCEL_GIT_COMMIT_SHA to stamp
       # src/buildInfo.js. Vercel sets it on its own builders; here we set it,
       # otherwise the version badge would read "dev" in production.
@@ -80,6 +106,15 @@ jobs:
         run: |
           vercel build ${{ github.event_name == 'push' && '--prod' || '' }} \
             --token="${{ secrets.VERCEL_TOKEN }}"
+
+      # Belt and braces for the above: whatever the source, a bundle containing
+      # the literal "[SENSITIVE]" is broken, and it must never reach a URL.
+      - name: Verify no placeholders survived into the bundle
+        run: |
+          if grep -rq '\[SENSITIVE\]' .vercel/output/static 2>/dev/null; then
+            echo "::error title=Placeholder in build output::The built bundle contains the literal string [SENSITIVE]. An environment variable marked Sensitive in Vercel was baked in as a value. Refusing to deploy."
+            exit 1
+          fi
 
       - name: Deploy
         id: deploy
