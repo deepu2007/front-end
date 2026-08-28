@@ -3,8 +3,12 @@ name: Deploy to Vercel
 # Replaces the manual `npx vercel --prod` from a laptop.
 #
 #   pull_request      -> Preview deploy, URL posted back on the PR
-#   push to main      -> Production deploy
-#   workflow_dispatch -> Production deploy of the selected branch
+#   push to main      -> QA deploy
+#   workflow_dispatch -> QA deploy of the selected branch
+#
+# "QA" is what this deployment actually is. Vercel calls the deployment behind
+# the main alias "Production" and will not let that name change, so --prod below
+# is Vercel's word for "the main alias", not a claim about the environment.
 #
 # The build runs *here*, not on Vercel (`vercel build` + `vercel deploy
 # --prebuilt`), so the design-system check and the build gate the deploy:
@@ -35,7 +39,7 @@ env:
 
 jobs:
   deploy:
-    name: ${{ github.event_name == 'pull_request' && 'Preview deploy' || 'Production deploy' }}
+    name: ${{ github.event_name == 'pull_request' && 'Preview deploy' || 'QA deploy' }}
     runs-on: ubuntu-latest
 
     # Fork PRs can't see repository secrets, so a deploy from one would fail
@@ -118,6 +122,7 @@ jobs:
           # anyone can check out. For push and workflow_dispatch, ref_name is
           # the branch.
           PREVIU_BUILD_BRANCH: ${{ github.head_ref || github.ref_name }}
+          PREVIU_BUILD_ENV: ${{ github.event_name == 'pull_request' && 'preview' || 'qa' }}
         run: |
           vercel build ${{ github.event_name == 'pull_request' && '' || '--prod' }} \
             --token="${{ secrets.VERCEL_TOKEN }}"
