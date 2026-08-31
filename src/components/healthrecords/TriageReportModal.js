@@ -934,7 +934,7 @@ function RiskTab({ triage, markers }) {
 
 // ── SVG Trajectory Chart — matches template TrajChart exactly ─────────────────
 
-function TrajChart({ markerName, unit, points, xPositions, drawDates, currentDrawDate, yMin, yMax, threshold, band, velocity, slope }) {
+function TrajChart({ markerName, unit, points, xPositions, drawDates, currentDrawDate, interventionDate, yMin, yMax, threshold, band, velocity, slope }) {
   const W = 920, H = 320;
   const M = { top: 56, right: 180, bottom: 60, left: 72 };
   const iw = W - M.left - M.right;
@@ -990,6 +990,28 @@ function TrajChart({ markerName, unit, points, xPositions, drawDates, currentDra
   const decimals = yMax < 20 ? 1 : 0;
   const key = markerName.replace(/\W+/g, '_');
   const nowDate = currentDrawDate instanceof Date ? currentDrawDate : new Date(currentDrawDate || Date.now());
+
+  // The intervention marker used to sit at xv(0) — the chart's origin, which is
+  // the latest DRAW date. So a report generated in August from a July draw told
+  // the patient to act on a date already past, and an old uploaded report
+  // pointed at last year.
+  //
+  // The origin stays the draw (that is when the measurement was true); the
+  // marker now has its own x, from the stored intervention date. They coincide
+  // when a report is uploaded within a month of its draw — the common case —
+  // and separate when it is not.
+  //
+  // null means the patient has no report drawn since they registered, so there
+  // is no measured trajectory to act on. The marker and the intervention window
+  // are then not drawn at all rather than defaulting to a date the chart made
+  // up. See InterventionDateService in the backend for the rule.
+  const ivDate = interventionDate
+    ? (interventionDate instanceof Date ? interventionDate : new Date(interventionDate))
+    : null;
+  const hasIntervention = ivDate != null && !Number.isNaN(ivDate.getTime());
+  const ivX = hasIntervention
+    ? (ivDate.getFullYear() - nowDate.getFullYear()) * 12 + (ivDate.getMonth() - nowDate.getMonth())
+    : 0;
 
   // X axis labels
   const xTicksPast   = [...new Set(xPts)];
@@ -1064,7 +1086,10 @@ function TrajChart({ markerName, unit, points, xPositions, drawDates, currentDra
 
         {/* Zone backgrounds */}
         <rect x={M.left} y={M.top} width={Math.max(0, xv(0) - M.left)} height={ih} fill="#EEEAE0" opacity="0.5" rx="2"/>
-        <rect x={xv(0)} y={M.top} width={Math.max(0, xv(12) - xv(0))} height={ih} fill={`url(#iz-${key})`} rx="2"/>
+        {hasIntervention && (
+          <rect x={xv(ivX)} y={M.top} width={Math.max(0, xv(ivX + 12) - xv(ivX))} height={ih}
+            fill={`url(#iz-${key})`} rx="2"/>
+        )}
         <rect x={xv(12)} y={M.top} width={Math.max(0, M.left + iw - xv(12))} height={ih} fill="#F5F1E8" opacity="0.4" rx="2"/>
 
         {/* Zone header labels */}
@@ -1080,16 +1105,18 @@ function TrajChart({ markerName, unit, points, xPositions, drawDates, currentDra
             </text>
           </g>
         )}
-        <g>
-          <text x={(xv(0) + xv(12)) / 2} y={M.top - 30} textAnchor="middle"
-            style={{ fontSize:10, letterSpacing:'.12em', fill:'#8A6A1F', fontWeight:700, fontFamily:'var(--rpt-fs)' }}>
-            INTERVENTION WINDOW
-          </text>
-          <text x={(xv(0) + xv(12)) / 2} y={M.top - 16} textAnchor="middle"
-            style={{ fontSize:9.5, fill:'#B0892C', fontFamily:'var(--rpt-fs)' }}>
-            Best time to act
-          </text>
-        </g>
+        {hasIntervention && (
+          <g>
+            <text x={(xv(ivX) + xv(ivX + 12)) / 2} y={M.top - 30} textAnchor="middle"
+              style={{ fontSize:10, letterSpacing:'.12em', fill:'#8A6A1F', fontWeight:700, fontFamily:'var(--rpt-fs)' }}>
+              INTERVENTION WINDOW
+            </text>
+            <text x={(xv(ivX) + xv(ivX + 12)) / 2} y={M.top - 16} textAnchor="middle"
+              style={{ fontSize:9.5, fill:'#B0892C', fontFamily:'var(--rpt-fs)' }}>
+              Best time to act
+            </text>
+          </g>
+        )}
         <g>
           <text x={(xv(12) + M.left + iw) / 2} y={M.top - 30} textAnchor="middle"
             style={{ fontSize:10, letterSpacing:'.12em', fill:'#5A6478', fontWeight:700, fontFamily:'var(--rpt-fs)' }}>
@@ -1146,17 +1173,21 @@ function TrajChart({ markerName, unit, points, xPositions, drawDates, currentDra
           </g>
         ))}
 
-        {/* "Intervention starts here" callout */}
-        <line x1={xv(0)} x2={xv(0)} y1={yv(last) + 14} y2={M.top + ih - 36}
-          stroke="#B0892C" strokeWidth="1.5" strokeDasharray="4 3"/>
-        <g transform={`translate(${xv(0)}, ${M.top + ih - 22})`}>
-          <rect x="-74" y="-11" width="148" height="22" rx="11"
-            fill="#FBF7EE" stroke="#B0892C" strokeWidth="1.5"/>
-          <text x="0" y="5" textAnchor="middle"
-            style={{ fontSize:10.5, fill:'#8A6A1F', fontWeight:600, letterSpacing:'.04em', fontFamily:'var(--rpt-fs)' }}>
-            Intervention starts here
-          </text>
-        </g>
+        {/* "Intervention starts here" callout — only when a date exists */}
+        {hasIntervention && (
+          <g>
+            <line x1={xv(ivX)} x2={xv(ivX)} y1={yv(last) + 14} y2={M.top + ih - 36}
+              stroke="#B0892C" strokeWidth="1.5" strokeDasharray="4 3"/>
+            <g transform={`translate(${xv(ivX)}, ${M.top + ih - 22})`}>
+              <rect x="-74" y="-11" width="148" height="22" rx="11"
+                fill="#FBF7EE" stroke="#B0892C" strokeWidth="1.5"/>
+              <text x="0" y="5" textAnchor="middle"
+                style={{ fontSize:10.5, fill:'#8A6A1F', fontWeight:600, letterSpacing:'.04em', fontFamily:'var(--rpt-fs)' }}>
+                Intervention starts here
+              </text>
+            </g>
+          </g>
+        )}
 
         {/* Projection lines — clipped */}
         <g clipPath={`url(#clip-${key})`}>
@@ -1311,7 +1342,7 @@ function TrajChart({ markerName, unit, points, xPositions, drawDates, currentDra
 
 // ── Tab 04 — Trajectory ───────────────────────────────────────────────────────
 
-function TrajectoryTab({ triage, markers, history, healthRecord }) {
+function TrajectoryTab({ triage, markers, history, healthRecord, patient }) {
   const score = triage.consensusRiskScore ?? 0;
   const hasHistory = history && history.length > 0;
 
@@ -1444,6 +1475,10 @@ function TrajectoryTab({ triage, markers, history, healthRecord }) {
       xPositions,          // real month offsets from current draw
       drawDates: allDates, // actual Date objects for X axis labels
       currentDrawDate,
+      // V89 — the stored intervention date, set once by the first report drawn
+      // since the patient registered and overridable by a navigator. Null when
+      // no report qualifies; the chart then draws no marker and no window.
+      interventionDate: patient?.interventionStartDate || null,
       yMin, yMax, threshold,
       band: current.status === 'bad' ? 'bad' : current.status === 'warn' ? 'warn' : 'good',
       velocity,
@@ -2773,7 +2808,7 @@ export default function TriageReportModal({ triageResult, healthRecord, patient,
             {tab === 'overview'    && <OverviewTab    triage={triageResult} markers={markers} missing={allMissing} />}
             {tab === 'markers'     && <MarkersTab     markers={markers} rfMarkers={rfMarkers} triage={triageResult} />}
             {tab === 'risk'        && <RiskErrorBoundary><RiskTab triage={triageResult} markers={markers} /></RiskErrorBoundary>}
-            {tab === 'trajectory'  && <TrajectoryTab  triage={triageResult} markers={markers} history={triageHistory} healthRecord={healthRecord} />}
+            {tab === 'trajectory'  && <TrajectoryTab  triage={triageResult} markers={markers} history={triageHistory} healthRecord={healthRecord} patient={patient} />}
             {tab === 'convergence' && <ConvergenceTab triage={triageResult} markers={markers} />}
             {tab === 'actions'     && <ActionPlanTab  triage={triageResult} missing={allMissing} patientId={patient?.id} recordId={healthRecord?.id} navigatorId={navigatorId} patient={patient} drawDate={healthRecord?.drawDate} readOnly={readOnly} />}
             {tab === 'lifestyle'   && <LifestyleTab   triage={triageResult} patientId={patient?.id} recordId={healthRecord?.id} />}
