@@ -85,6 +85,14 @@ export const patientAPI = {
   update: (id, data) => api.put(`/patients/${id}`, data),
   delete: (id)       => api.delete(`/patients/${id}`),
   stats:  ()         => api.get('/patients/stats/total-active'),
+
+  // The patient's transaction trail — uploads, triage runs, payments, lab
+  // orders, appointments, critical escalations, the intervention date.
+  // Written since V79 and, until now, readable only from a SQL client.
+  // Staff-only on the backend (ADMIN / HEALTH_NAVIGATOR / DOCTOR).
+  auditLog: (id, params) => api.get(`/patients/${id}/audit-log`, {
+    params: { page: params?.page ?? 0, size: params?.size ?? 20 },
+  }),
 };
 
 // ─── Addresses ────────────────────────────────────────────────────────────
