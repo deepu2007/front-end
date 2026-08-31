@@ -24,6 +24,7 @@ import BookAppointmentPage  from './pages/BookAppointmentPage';
 import AddressPage          from './pages/AddressPage';
 import DoctorsPage          from './pages/DoctorsPage';
 import UsersPage            from './pages/UsersPage';
+import ImportPatientsPage   from './pages/ImportPatientsPage';
 import ProfilePage          from './pages/ProfilePage';
 import RegisterPage         from './pages/RegisterPage';
 import LabTriagePage        from './pages/LabTriagePage';
@@ -156,6 +157,7 @@ function AppRoutes() {
       <Route path="/patients/:id/pre-call-briefing" element={<PrivateRoute><PreCallBriefingPage /></PrivateRoute>} />
       <Route path="/patients/:id/edit" element={<PrivateRoute><PatientFormPage /></PrivateRoute>} />
       <Route path="/patients/:id/addresses" element={<PrivateRoute><AddressPage /></PrivateRoute>} />
+      <Route path="/patients/import" element={<PrivateRoute><ImportPatientsPage /></PrivateRoute>} />
       <Route path="/appointments" element={<PrivateRoute><AppointmentsPage /></PrivateRoute>} />
       <Route path="/appointments/new" element={<PrivateRoute><BookAppointmentPage /></PrivateRoute>} />
       <Route path="/lab-triage" element={<PrivateRoute><LabTriagePage /></PrivateRoute>} />
