@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { AppShell } from '../components/Layout';
 import { patientAPI, appointmentAPI, addressAPI, doctorNoteAPI, effectivePanelAPI } from '../services/api';
+import PatientActivityTrail from '../components/PatientActivityTrail';
 // healthRecordAPI is used inside HealthRecordsTab directly — not needed here
 import LabTriageTab from '../components/labtriage/LabTriageTab';
 import HealthRecordsTab from '../components/healthrecords/HealthRecordsTab';
@@ -9,7 +10,7 @@ import EffectivePanelTab from '../components/healthrecords/EffectivePanelTab';
 import SubscriberLinkPanel from '../components/SubscriberLinkPanel';
 import PlanBadge from '../components/PlanBadge';
 
-const TABS = ['Overview', 'Appointments', 'Health Records', 'Current Markers', 'Addresses', 'Notes', 'Lab Triage'];
+const TABS = ['Overview', 'Appointments', 'Health Records', 'Current Markers', 'Addresses', 'Notes', 'Lab Triage', 'Activity'];
 
 const DOC_ICONS = {
   'Lab Results': '🧪',
@@ -439,6 +440,15 @@ export default function PatientDetailPage() {
       {activeTab === 'Lab Triage' && (
         <div className="card fade-in-up">
           <LabTriageTab patient={patient} />
+        </div>
+      )}
+
+      {/* The audit trail had thirteen writers and no reader: everything
+          recorded about a patient was reachable only from a SQL client.
+          Read-only — the backend treats the table as append-only. */}
+      {activeTab === 'Activity' && (
+        <div className="fade-in-up">
+          <PatientActivityTrail patientId={id} />
         </div>
       )}
 
