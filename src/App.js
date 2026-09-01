@@ -312,9 +312,55 @@ function Placeholder({ title }) {
 const GOOGLE_CLIENT_ID = process.env.REACT_APP_GOOGLE_CLIENT_ID
   || '68452655386-pb3qt3ol8oenfg5ivcr6k1qncvf9itm9.apps.googleusercontent.com';
 
+const CLIENT_CONFIG_URL = `${process.env.REACT_APP_API_URL
+  || 'https://previuagenticplatform-production.up.railway.app/api'}/public/client-config`;
+
+/**
+ * The client id, with the backend allowed to OVERRIDE the constant above —
+ * never to replace it.
+ *
+ * The constant alone means pointing an environment at a different OAuth client
+ * requires editing and rebuilding the app: the same duplication that had the
+ * Razorpay key living in two places. GET /api/public/client-config serves it
+ * from Railway, so an environment can differ without a rebuild.
+ *
+ * But it starts from the constant and only ever upgrades, because the failure
+ * modes are not symmetrical. An absent client id is FATAL rather than
+ * degrading — GoogleOAuthProvider throws "Missing required parameter client_id"
+ * on an empty string, and it wraps the whole route tree, so the app renders the
+ * ErrorBoundary card and nothing works, including /nav-login which has no
+ * Google button at all. That happened on 28 Aug 2026. A fetch can fail; a
+ * constant cannot. So a failed or empty response is ignored entirely and the
+ * constant stands.
+ *
+ * Setting the same value React already holds is a no-op — React bails out of
+ * the re-render on an identical string — so in the normal case where backend
+ * and constant agree, the provider is never re-initialised. It re-initialises
+ * only when they genuinely differ, which is exactly when it should.
+ */
+function useGoogleClientId() {
+  const [clientId, setClientId] = React.useState(GOOGLE_CLIENT_ID);
+
+  React.useEffect(() => {
+    let cancelled = false;
+    fetch(CLIENT_CONFIG_URL)
+      .then(res => (res.ok ? res.json() : null))
+      .then(data => {
+        const fromBackend = (data?.googleClientId || '').trim();
+        if (!cancelled && fromBackend) setClientId(fromBackend);
+      })
+      .catch(() => { /* keep the constant — see above */ });
+    return () => { cancelled = true; };
+  }, []);
+
+  return clientId;
+}
+
 export default function App() {
+  const googleClientId = useGoogleClientId();
+
   return (
-    <GoogleOAuthProvider clientId={GOOGLE_CLIENT_ID}>
+    <GoogleOAuthProvider clientId={googleClientId}>
       <BrowserRouter>
         <AuthProvider>
           <ToastProvider>
