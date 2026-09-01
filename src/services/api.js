@@ -90,7 +90,16 @@ export const patientAPI = {
   update: (id, data) => api.put(`/patients/${id}`, data),
   delete: (id)       => api.delete(`/patients/${id}`),
   stats:  ()         => api.get('/patients/stats/total-active'),
-
+  // Aug 2026 — bulk import from an .xlsx spreadsheet, ADMIN/HEALTH_NAVIGATOR
+  // only (backend-enforced). Response: { created, updated, skipped,
+  // errors: [{ row, reason }] }.
+  importXlsx: (file) => {
+    const form = new FormData();
+    form.append('file', file);
+    return api.post('/patients/import', form, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    });
+  },
   // The patient's transaction trail — uploads, triage runs, payments, lab
   // orders, appointments, critical escalations, the intervention date.
   // Written since V79 and, until now, readable only from a SQL client.
