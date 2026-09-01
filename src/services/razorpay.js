@@ -1,12 +1,28 @@
 // Razorpay Standard Checkout (https://checkout.razorpay.com/v1/checkout.js)
 //
-// ── What to put in .env ──────────────────────────────────────────────────
-//   REACT_APP_RAZORPAY_KEY_ID = your **Key ID** from the Razorpay Dashboard:
-//   https://dashboard.razorpay.com/app/keys
-//   It always starts with `rzp_test_` (test) or `rzp_live_` (live).
+// ── Where the Key ID comes from ──────────────────────────────────────────
+//   GET /api/public/payment-config, i.e. the backend's RAZORPAY_KEY_ID — the
+//   same value RazorpayService uses to create the order this checkout pays for.
+//
+//   It used to be a build-time REACT_APP_RAZORPAY_KEY_ID as well, which meant
+//   the one key lived in two places: Railway for order creation, and the
+//   frontend bundle for Checkout. Flipping test to live took two changes and a
+//   frontend rebuild, and the two could disagree — a live order paid for with a
+//   test key. Stripe had already solved this on 30 Jul 2026
+//   (PublicConfigController); Razorpay never got the same treatment.
+//
+//   The Key ID is public by design — Razorpay Checkout is initialised with it
+//   in the browser. The Key SECRET is not here and never should be; it stays in
+//   RazorpayService. It always starts with `rzp_test_` or `rzp_live_`.
 //
 //   This is NOT the "Merchant ID" string shown on the dashboard home — that
 //   value is not passed into Checkout. Only the Key ID goes in the `key` field.
+//
+//   REACT_APP_RAZORPAY_KEY_ID is still honoured if set, as a local-development
+//   escape hatch for working without a backend. It is deliberately NOT set in
+//   any deployed environment: the point of this change is that there is one
+//   source of truth, and an env var quietly overriding the backend would put
+//   the second one back.
 //
 // ── If you see: "No appropriate payment method found" ────────────────────
 //   1. Use Key ID from YOUR account (Test mode toggle matches your env).
@@ -20,89 +36,63 @@
 
 const RAZORPAY_SCRIPT_URL = 'https://checkout.razorpay.com/v1/checkout.js';
 
-/** Docs sample key; may not work for all accounts — prefer REACT_APP_RAZORPAY_KEY_ID. */
-const LEGACY_DOCS_TEST_KEY = 'rzp_test_1DP5mmOlF5G5ag';
+const API_BASE = process.env.REACT_APP_API_URL
+  || 'https://previuagenticplatform-production.up.railway.app/api';
 
-let razorpayPromise = null;
-let warnedMissingEnvKey = false;
+let razorpayKeyPromise = null;
 
-export function loadRazorpay() {
-  if (typeof window === 'undefined') return Promise.resolve(false);
-  if (window.Razorpay) return Promise.resolve(true);
-  if (razorpayPromise) return razorpayPromise;
-
-  razorpayPromise = new Promise((resolve) => {
-    const script = document.createElement('script');
-    script.src = RAZORPAY_SCRIPT_URL;
-    script.async = true;
-    script.onload = () => resolve(true);
-    script.onerror = () => { razorpayPromise = null; resolve(false); };
-    document.body.appendChild(script);
-  });
-  return razorpayPromise;
-}
-
+/**
+ * The Key ID, from the backend, once per page load (cached in the module-level
+ * promise, like stripe.js — every checkout after the first reuses it).
+ *
+ * A local REACT_APP_RAZORPAY_KEY_ID wins if set, so a developer can work
+ * against Checkout without a backend running. Nothing deployed sets it.
+ *
+ * There is deliberately NO hardcoded fallback any more. The old code fell back
+ * to Razorpay's public docs sample key (rzp_test_1DP5mmOlF5G5ag) when the env
+ * var was missing, which is worse than failing: Checkout still renders, then
+ * either reports "No appropriate payment method found" or points at an account
+ * that is not Previu's — a payment problem that looks like a Razorpay problem.
+ * A missing key is a configuration failure and now says so.
+ */
 export function getRazorpayKey() {
   const fromEnv = (process.env.REACT_APP_RAZORPAY_KEY_ID || '').trim();
-  if (fromEnv) return fromEnv;
+  if (fromEnv) return Promise.resolve(fromEnv);
 
-  if (process.env.NODE_ENV === 'development' && !warnedMissingEnvKey) {
-    warnedMissingEnvKey = true;
-    console.warn(
-      '[Razorpay] REACT_APP_RAZORPAY_KEY_ID is not set. Using a fallback test key; '
-      + 'if Checkout shows "No appropriate payment method found", add your Key ID from '
-      + 'https://dashboard.razorpay.com/app/keys and enable payment methods on that account.',
-    );
-  }
-  return LEGACY_DOCS_TEST_KEY;
+  if (razorpayKeyPromise) return razorpayKeyPromise;
+
+  razorpayKeyPromise = fetch(`${API_BASE}/public/payment-config`)
+    .then((res) => {
+      if (!res.ok) throw new Error(`payment-config returned HTTP ${res.status}`);
+      return res.json();
+    })
+    .then((data) => {
+      const key = (data?.razorpayKeyId || '').trim();
+      if (!key) {
+        throw new Error(
+          'The backend returned no Razorpay Key ID. Set RAZORPAY_KEY_ID in Railway.',
+        );
+      }
+      return key;
+    })
+    .catch((err) => {
+      razorpayKeyPromise = null; // don't cache a failure — allow a retry
+      throw err;
+    });
+
+  return razorpayKeyPromise;
 }
 
-/**
- * Checkout session window, in seconds — DEF-035.
- *
- * 10 minutes: long enough for a UPI collect request to reach the patient's bank
- * app, be approved, and settle back (the slowest common path in India), without
- * leaving a payment window open indefinitely against an order whose amount was
- * fixed server-side at creation time.
- *
- * Passing this explicitly is the point. Razorpay Checkout shows a countdown
- * either way; previously it counted down from an unstated default, so the number
- * on screen was not one anybody here had chosen.
- */
-export const CHECKOUT_TIMEOUT_SECONDS = 600;
-
-/**
- * Open Razorpay Checkout and resolve with payment response on success,
- * resolve null on user-dismiss, reject on payment failure.
- *
- * options: {
- *   amount,          // paise (integer, required)
- *   currency,        // default 'INR'
- *   name,            // merchant / brand name
- *   description,
- *   prefill: { name, email, contact },
- *   notes:  { ... },
- *   orderId,         // optional server-created order id (recommended for prod)
- *   themeColor,
- *   timeoutSeconds,  // checkout session window; see CHECKOUT_TIMEOUT_SECONDS
- * }
- *
- * Resolves:
- *   { razorpay_payment_id, ... }  — paid
- *   null                          — the user closed the modal
- * Rejects:
- *   Error('…')                    — payment failed, or the session expired
- *                                   (err.expired === true, see DEF-035)
- */
 export async function openRazorpayCheckout(options = {}) {
   const ok = await loadRazorpay();
   if (!ok) throw new Error('Failed to load Razorpay Checkout script.');
 
-  const key = getRazorpayKey();
+  const key = await getRazorpayKey();
   if (!key.startsWith('rzp_')) {
     throw new Error(
-      'Invalid REACT_APP_RAZORPAY_KEY_ID: must start with rzp_test_ or rzp_live_. '
-      + 'Copy the Key ID from https://dashboard.razorpay.com/app/keys',
+      'Invalid Razorpay Key ID: must start with rzp_test_ or rzp_live_. '
+      + 'Check RAZORPAY_KEY_ID in Railway — it is the value Checkout is '
+      + 'initialised with, and the same one RazorpayService creates orders with.',
     );
   }
 
