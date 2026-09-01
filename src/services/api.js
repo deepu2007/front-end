@@ -60,8 +60,13 @@ export const authAPI = {
   // returned a signed JWT — so anyone could mint themselves an ADMIN token.
   // This wrapper was declared but never called by any component. Staff accounts
   // are created by an admin through navigatorAPI.create().
-  googleLogin: (accessToken) =>
-    api.post('/auth/social/google', { accessToken }),
+  // Sends the ID TOKEN (Sign in with Google's `credential`), not the access
+  // token the implicit flow used to give us. An ID token is signed and carries
+  // an audience claim, so the backend can verify it was minted for Previu —
+  // an access token is opaque and proves nothing on its own. The endpoint
+  // still accepts { accessToken } for older clients; nothing here sends it.
+  googleLogin: (idToken) =>
+    api.post('/auth/social/google', { idToken }),
   requestOTP: (phone) =>
     api.post('/auth/social/otp/request', { phone }),
   verifyOTP: (phone, otp) =>
