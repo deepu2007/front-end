@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useGoogleLogin } from '@react-oauth/google';
+import { GoogleLogin } from '@react-oauth/google';
 import { useAuth } from '../context/AuthContext';
 
 
@@ -20,17 +20,6 @@ function PreviuLogo({ size = 64 }) {
       <path d="M6 4 L6 96 L24 96 L24 58 C24 58 66 60 68 36 C70 14 46 4 24 4 Z" fill="url(#lg2)"/>
       <path d="M24 4 C44 4 64 12 64 36 C64 54 46 58 24 58 Z" fill="url(#lg1)"/>
       <polygon points="30,18 58,36 30,54" fill="white"/>
-    </svg>
-  );
-}
-
-function GoogleIcon() {
-  return (
-    <svg width="18" height="18" viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg">
-      <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/>
-      <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/>
-      <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/>
-      <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/>
     </svg>
   );
 }
@@ -61,14 +50,27 @@ export default function LoginPage() {
     const id = setInterval(() => setResendTimer(t => { if (t <= 1) { clearInterval(id); return 0; } return t - 1; }), 1000);
   }
 
-  const handleGoogleLogin = useGoogleLogin({
-    onSuccess: async (tokenResponse) => {
-      const ok = await googleLogin(tokenResponse.access_token);
-      if (ok) navigate('/dashboard');
-    },
-    onError: () => setError('Google sign-in failed. Please try again.'),
-    hosted_domain: 'previu.health',
-  });
+  // Sign in with Google, which hands back a signed ID token (`credential`)
+  // rather than the opaque access token the old implicit flow gave us.
+  //
+  // That swap is the point. An access token says nothing about which
+  // application asked for it, so the backend could not tell a token minted for
+  // Previu from one minted for any other site a staff member had signed into —
+  // and it accepted both. An ID token carries an audience claim and a
+  // signature, so the server verifies both before trusting a word of it.
+  //
+  // hosted_domain only *hints* to Google which account to offer. It is a
+  // convenience, never the check: the @previu.health rule is enforced
+  // server-side, where a caller cannot edit it out.
+  const handleGoogleSuccess = async (credentialResponse) => {
+    const idToken = credentialResponse?.credential;
+    if (!idToken) {
+      setError('Google sign-in failed. Please try again.');
+      return;
+    }
+    const ok = await googleLogin(idToken);
+    if (ok) navigate('/dashboard');
+  };
 
   const handleEmailLogin = async (e) => {
     e.preventDefault();
@@ -276,16 +278,23 @@ export default function LoginPage() {
         <div className="login-divider"><span>or</span></div>
 
         {/* ── Previu SSO ────────────────────────────────────── */}
-        <button
-          className="login-sso-btn"
-          type="button"
-          disabled={loading}
-          onClick={() => handleGoogleLogin()}
-          style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10 }}
-        >
-          <GoogleIcon />
-          Sign in with Previu SSO
-        </button>
+        {/*
+          Google's own button, not our .login-sso-btn. The ID token flow renders
+          through Google Identity Services, which draws the button inside an
+          iframe we cannot style — and Google's branding terms require their
+          button here anyway. The wrapper centres it so it sits in the same
+          place the old full-width button did.
+        */}
+        <div className="login-sso-google" style={{ display: 'flex', justifyContent: 'center' }}>
+          <GoogleLogin
+            onSuccess={handleGoogleSuccess}
+            onError={() => setError('Google sign-in failed. Please try again.')}
+            hosted_domain="previu.health"
+            text="signin_with"
+            shape="rectangular"
+            width="320"
+          />
+        </div>
         <div style={{ fontSize: 11, color: 'var(--text-muted)', textAlign: 'center', marginTop: 5 }}>
           For @previu.health Google accounts only
         </div>
