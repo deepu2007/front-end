@@ -312,7 +312,7 @@ function Placeholder({ title }) {
 // build environment, `|| ''` did what it was written to do, and the entire app
 // rendered the ErrorBoundary card.
 const GOOGLE_CLIENT_ID = process.env.REACT_APP_GOOGLE_CLIENT_ID
-  || '68452655386-pb3qt3ol8oenfg5ivcr6k1qncvf9itm9.apps.googleusercontent.com';
+  || '944005454528-hva47ggqjmmoem0tg4j257clepjdlrtl.apps.googleusercontent.com';
 
 const CLIENT_CONFIG_URL = `${process.env.REACT_APP_API_URL
   || 'https://previuagenticplatform-production.up.railway.app/api'}/public/client-config`;
