@@ -14,6 +14,7 @@ const NAV = [
   { to: '/records',         icon: '📋', label: 'Health Records',  section: null,         hideForDoctor: true },
   { to: '/doctors',         icon: '🏥', label: 'Doctors',         section: 'Management', hideForDoctor: true },
   { to: '/users',           icon: '👤', label: 'Users',           section: null,         adminOnly: true },
+  { to: '/patients/import', icon: '📥', label: 'Import Patients', section: 'Management', navigatorOrAdminOnly: true },
 
   // ── Doctor only ──────────────────────────────────────────────────────────
   { to: '/doctor/patients',      icon: '👥', label: 'My Patients',    section: 'Clinical', doctorOnly: true },
@@ -144,8 +145,9 @@ export function Topbar({ breadcrumbs = [], onMenuToggle, isDoctor = false }) {
 
 export function Sidebar({ isOpen, onClose }) {
   const { user, logout } = useAuth();
-  const isAdmin  = user?.role === 'ADMIN';
-  const isDoctor = user?.role === 'DOCTOR';
+  const isAdmin     = user?.role === 'ADMIN';
+  const isNavigator = user?.role === 'HEALTH_NAVIGATOR';
+  const isDoctor    = user?.role === 'DOCTOR';
   let lastSection = null;
 
   return (
@@ -155,6 +157,7 @@ export function Sidebar({ isOpen, onClose }) {
           if (item.adminOnly    && !isAdmin)  return false;
           if (item.doctorOnly   && !isDoctor) return false;
           if (item.hideForDoctor && isDoctor) return false;
+          if (item.navigatorOrAdminOnly && !isAdmin && !isNavigator) return false;
           return true;
         })
         .map((item) => {
