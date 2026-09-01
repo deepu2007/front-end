@@ -56,11 +56,11 @@ export function AuthProvider({ children }) {
     }
   };
 
-  const googleLogin = async (accessToken) => {
+  const googleLogin = async (idToken) => {
     setLoading(true);
     setError('');
     try {
-      const res = await authAPI.googleLogin(accessToken);
+      const res = await authAPI.googleLogin(idToken);
       const { token, email, firstName, lastName, role, mustChangePassword } = res.data;
       storeSession(token, email, firstName, lastName, role, mustChangePassword);
       return true;
