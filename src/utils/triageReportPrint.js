@@ -103,7 +103,7 @@ const M3_UNSCORED = {
   SEVERITY_UNRESOLVED:   'could not be classified',
 };
 
-export const buildPrintHtml = (reportId, patient, triage, markers, missing, healthRecord, history = [], rfMarkers = [], m3 = { scored: [], unscored: [], systems: {} }) => {
+export const buildPrintHtml = (reportId, patient, triage, markers, missing, healthRecord, history = [], m3 = { scored: [], unscored: [], systems: {} }) => {
   const level = rl(triage.consensusRiskLevel);
   const score = triage.consensusRiskScore ?? 0;
   const initials = `${patient?.firstName?.[0]||''}${patient?.lastName?.[0]||''}`.toUpperCase();
@@ -287,9 +287,9 @@ body{font-family:"Inter Tight",sans-serif;background:#F4EEE3;color:#1A2841;font-
       </div>
     </div>
     <div class="stats">
-      <div><div class="sl">Model1</div><div class="sv">${triage.claudeRiskScore??'—'}</div></div>
-      <div><div class="sl">Rnd Forest</div><div class="sv">${triage.rfRiskScore??'—'}</div></div>
-      <div><div class="sl">Model3 · shadow</div><div class="sv">${triage.deterministicEvaluatedAt ? (triage.deterministicRiskScore ?? '—') : '—'}</div></div>
+      <div><div class="sl">Claude</div><div class="sv">${triage.claudeRiskScore??'—'}</div></div>
+      <!-- Random Forest tile removed (Sep 2026, RF disabled). -->
+      <div><div class="sl">Deterministic Model · shadow</div><div class="sv">${triage.deterministicEvaluatedAt ? (triage.deterministicRiskScore ?? '—') : '—'}</div></div>
       <div><div class="sl">Markers</div><div class="sv">${markers.length}</div></div>
     </div>
   </div>
@@ -304,14 +304,14 @@ ${tabHead('01','Overview')}
 ${triage.consensusRiskScore != null ? `
 <div class="note keep" style="margin-bottom:12px">
   <strong>Consensus Risk Score ${score}/100 · ${level.toUpperCase()}</strong> —
-  Model1 ${triage.claudeRiskScore ?? '—'} · Random Forest ${triage.rfRiskScore ?? '—'}${triage.deterministicRiskScore != null ? ` · Model3 (shadow) ${triage.deterministicRiskScore}` : ''} · ${markers.length} markers analysed.
+  Claude ${triage.claudeRiskScore ?? '—'}${triage.deterministicRiskScore != null ? ` · Deterministic Model (shadow) ${triage.deterministicRiskScore}` : ''} · ${markers.length} markers analysed.
 </div>` : ''}
 
 ${triage.claudeKeyFindings ? `
 <div class="ai-box">
   <div class="ai-glyph">🧠</div>
   <div>
-    <div class="ai-lbl">Model1 · Clinical Intelligence</div>
+    <div class="ai-lbl">Claude · Clinical Intelligence</div>
     <div class="ai-title">Key Findings</div>
     <div class="ai-body">${triage.claudeKeyFindings}</div>
   </div>
@@ -335,27 +335,12 @@ ${tabHead('02','All Markers')}
   <tbody>${markerRows}</tbody>
 </table>` : ''}
 
-${rfMarkers.length > 0 ? `
-<div class="section-title" style="margin-top:16px">Model2 · Feature Flags — ML Feature Analysis</div>
-<div class="note keep" style="margin-bottom:8px">
-  ${triage.rfTreesUsed ?? '—'}/${triage.rfTotalTrees ?? '—'} trees · ${triage.rfConfidence ?? '—'}% confidence · RF Score ${triage.rfRiskScore ?? '—'}
-  ${triage.rfRiskLevel ? ` · ${String(triage.rfRiskLevel).toUpperCase()}` : ''}
-</div>
-${rfMarkers.map(m => {
-  const contrib = Math.min((m.contribution ?? 0) * 500, 100);
-  const st = (m.status || '').toString().toUpperCase() || '—';
-  return `<div class="rf-row">
-    <span style="font-weight:500">${esc(m.name || m.feature || '—')}</span>
-    <span style="font-family:'Cormorant Garamond',serif;font-size:14px">${typeof m.value === 'number' ? m.value.toFixed(2) : esc(m.value ?? '—')}</span>
-    <span class="rf-bar"><i style="width:${contrib}%"></i></span>
-    <span style="font-family:'JetBrains Mono',monospace;font-size:10px;color:#8A8F9D">${((m.contribution ?? 0) * 100).toFixed(0)}% · ${esc(st)}</span>
-  </div>`;
-}).join('')}` : ''}
+${/* Random Forest Feature Flags panel removed (Sep 2026, RF disabled). */ ''}
 
 ${(m3.scored.length > 0 || m3.unscored.length > 0) ? `
-<div class="section-title" style="margin-top:16px">Model3 · Scored Markers — Deterministic Engine</div>
+<div class="section-title" style="margin-top:16px">Deterministic Model · Scored Markers</div>
 <div class="note keep" style="margin-bottom:8px">
-  ${m3.scored.length} scored · ${Object.keys(m3.systems).length} system${Object.keys(m3.systems).length === 1 ? '' : 's'} converged · Model3 Score ${triage.deterministicRiskScore ?? '—'}${triage.deterministicRiskLevel ? ` · ${String(triage.deterministicRiskLevel).toUpperCase()}` : ''}
+  ${m3.scored.length} scored · ${Object.keys(m3.systems).length} system${Object.keys(m3.systems).length === 1 ? '' : 's'} converged · Deterministic Model Score ${triage.deterministicRiskScore ?? '—'}${triage.deterministicRiskLevel ? ` · ${String(triage.deterministicRiskLevel).toUpperCase()}` : ''}
   — shadow: recorded for review, does not affect the consensus score or any escalation.
 </div>
 ${Object.keys(m3.systems).length > 0 ? `
@@ -374,13 +359,13 @@ ${m3.unscored.length > 0 ? `
 ${m3.unscored.map(m =>
   `<tr><td>${esc(m.name || m.code || '—')}</td><td>${esc(m.code || '—')}</td><td>${esc(M3_UNSCORED[m.reason] || m.reason || '—')}</td></tr>`).join('')}
 </tbody></table>` : ''}` : `
-<div class="section-title" style="margin-top:16px">Model3 · Scored Markers — Deterministic Engine</div>
+<div class="section-title" style="margin-top:16px">Deterministic Model · Scored Markers</div>
 <div class="note keep" style="margin-bottom:8px">
   ${triage.deterministicEvaluatedAt
-    ? 'This report has a Model 3 verdict but no marker list — its markers were not '
+    ? 'This report has a Deterministic Model verdict but no marker list — its markers were not '
       + 'recorded at the time it was scored. The panel appears on reports scored '
-      + 'since, and on this one once an administrator runs the Model 3 evidence backfill.'
-    : 'Model 3 did not run for this report, so there is no verdict to check and no '
+      + 'since, and on this one once an administrator runs the Deterministic Model evidence backfill.'
+    : 'The Deterministic Model did not run for this report, so there is no verdict to check and no '
       + 'markers to list.'}
 </div>`}
 
@@ -771,10 +756,8 @@ export function downloadTriageReportPdf(patient, triageResult, triageHistory = [
     return { success: false, reason: 'popup_blocked' };
   }
 
-  const rfMarkers = parseList(triageResult.rfFeatureFlags || triageResult.rfFeatureFlagsJson);
-
   const html = buildPrintHtml(reportId, patient, triageResult, markers, allMissing,
-                              healthRecord, triageHistory, rfMarkers);
+                              healthRecord, triageHistory);
   win.document.open();
   win.document.write(html);
   win.document.close();

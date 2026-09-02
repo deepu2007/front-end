@@ -170,8 +170,7 @@ function ReportHeader({ report, patient, onDownload }) {
 
       <div style={{ display:'flex', gap:18, paddingLeft:18, borderLeft:'1px solid var(--rpt-line)', alignItems:'center' }}>
         {[
-          { l:'Model1',  v: report.claudeRiskScore },
-          { l:'Model2', v: report.rfRiskScore     },
+          { l:'Claude',  v: report.claudeRiskScore },
         ].map((s, i) => (
           <div key={i}>
             <div className="rpt-ss-l">{s.l}</div>
@@ -1041,7 +1040,6 @@ export default function DoctorTriageView({
 
   const claudeResult = parseJson(report.claudeRawResponse);
   const markers      = buildMarkers(claudeResult);
-  const rfMarkers    = parseList(triageResult.rfFeatureFlags);
   const missingC     = parseList(triageResult.claudeMissingMarkers);
   const missingRf    = parseList(triageResult.rfMissingKeys);
   const seen         = new Set();
@@ -1178,7 +1176,7 @@ export default function DoctorTriageView({
         )}
 
         {tab === 'markers' && (
-          <MarkersTab markers={markers} rfMarkers={rfMarkers} triage={triageResult} />
+          <MarkersTab markers={markers} triage={triageResult} />
         )}
 
         {tab === 'risk' && (
