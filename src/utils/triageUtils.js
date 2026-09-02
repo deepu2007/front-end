@@ -161,3 +161,310 @@ export function groupByPriority(items) {
     P3: items.filter(i => i.priority === 'P3'),
   };
 }
+
+// ─────────────────────────────────────────────────────────────────────────────
+// buildConvergence
+// ─────────────────────────────────────────────────────────────────────────────
+
+/**
+ * Derives the Convergence tab's model from a marker list: which body systems
+ * the markers belong to, which multi-system patterns that implies, which root
+ * drivers are active, and which outcome risks those drivers feed.
+ *
+ * Extracted here because it was computed inline inside ConvergenceTab, which
+ * meant the PDF export had no way to reach it — so the export shipped a
+ * simplified five-row system list instead, and the exported report said
+ * something different from the screen it was exported from. That is the whole
+ * class of defect this function exists to prevent: one derivation, two
+ * renderers.
+ *
+ * Pure — no React, no DOM. Same input gives the same model in the tab and in
+ * the print HTML.
+ *
+ * @param {Array<{name:string,value:*,status:string}>} markers
+ * @returns {{systems:Array, patterns:Array, drivers:Array, outcomes:Array,
+ *            outOfRange:Array, borderline:Array}}
+ */
+export function buildConvergence(markers = []) {
+  const SYS = [
+    { label: 'Sleep & Recovery',   sub: 'Sleep duration, HRV, Deep sleep, REM',      color: '#2A3E63', icon: '🌙',
+      keys: [] },                                     // wearable — no lab markers
+    { label: 'Inflammation',       sub: 'hs-CRP, IL-6, TNF-α, Fibrinogen',           color: '#B0432C', icon: '🔥',
+      keys: ['crp', 'hs-crp', 'il-6', 'ferritin', 'fibrinogen', 'esr', 'wbc'] },
+    { label: 'Glucose Metabolism', sub: 'Fasting glucose, HbA1c, Insulin, HOMA-IR',  color: '#3A7A4C', icon: '💧',
+      keys: ['glucose', 'hba1c', 'insulin', 'homa', 'leptin', 'fasting'] },
+    { label: 'Cardiovascular',     sub: 'ApoB, hs-CRP, Lp(a), BP, Triglycerides',    color: '#8C2A2F', icon: '❤️',
+      keys: ['ldl', 'hdl', 'triglyceride', 'chol', 'apob', 'troponin', 'bnp', 'homocys'] },
+    { label: 'Other Systems',      sub: 'Liver enzymes, Vitamin D, Cortisol, Uric acid', color: '#7A7466', icon: '🛡️',
+      keys: [] },                                     // catch-all, filled below
+  ];
+
+  // First match wins: a marker belongs to one system, so hs-CRP counts once
+  // under Inflammation rather than again under Cardiovascular.
+  const assigned = new Set();
+  const systems = SYS.map(sys => {
+    let matched = [];
+    if (sys.keys.length > 0) {
+      matched = markers.filter(m => {
+        if (assigned.has(m.name)) return false;
+        const hit = sys.keys.some(k => (m.name || '').toLowerCase().includes(k));
+        if (hit) assigned.add(m.name);
+        return hit;
+      });
+    }
+    return { ...sys, markers: matched };
+  });
+  systems[systems.length - 1].markers = markers.filter(m => !assigned.has(m.name));
+
+  const abnormalIn = (label) =>
+    !!systems.find(s => s.label === label)?.markers.some(m => m.status !== 'good');
+
+  const patterns = [
+    { label: 'Insulin Resistance Cluster',    v: 'HOMA-IR · Insulin · TG/HDL', level: 'danger',
+      fromSys: ['Glucose Metabolism', 'Cardiovascular'] },
+    { label: 'Chronic Systemic Inflammation', v: 'hs-CRP · IL-6 · GlycA',      level: 'danger',
+      fromSys: ['Inflammation', 'Cardiovascular'] },
+    { label: 'Atherogenic Dyslipidemia',      v: 'ApoB · TG ↑ · HDL ↓',        level: 'warn',
+      fromSys: ['Cardiovascular'] },
+    { label: 'Hormonal Dysregulation',        v: 'T3 · T4 · Cortisol',          level: 'warn',
+      fromSys: ['Other Systems'] },
+  ].filter(p => p.fromSys.some(abnormalIn));
+
+  if (patterns.length === 0) {
+    patterns.push({ label: 'No convergent patterns detected', v: '', level: 'info', fromSys: [] });
+  }
+
+  const joinMatching = (re, fallback) =>
+    markers.filter(m => re.test(m.name || '')).map(m => `${m.name} ${m.value ?? ''}`.trim()).join(' · ') || fallback;
+
+  const drivers = [
+    { label: 'CHRONIC\nINFLAMMATION', color: '#B0432C', icon: '🌡️',
+      v: joinMatching(/crp|il-6/i, 'hs-CRP, IL-6'),
+      active: abnormalIn('Inflammation'),
+      detail: 'Persistent low-grade inflammation — ASCVD multiplier and cellular damage driver.',
+      feeds: ['Cardiovascular Disease', 'Neurodegenerative Risks', 'Cancer Risk'],
+      patterns: ['Chronic Systemic Inflammation', 'Insulin Resistance Cluster'] },
+    { label: 'INSULIN\nRESISTANCE', color: '#3A7A4C', icon: '⚙️',
+      v: joinMatching(/hba1c|insulin|homa/i, 'HbA1c, HOMA-IR'),
+      active: abnormalIn('Glucose Metabolism'),
+      detail: 'Hepatic insulin resistance driving glycemic dysregulation and cardiovascular trajectory.',
+      feeds: ['Cardiovascular Disease', 'Type 2 Diabetes', 'Liver & Kidney Dysfunction'],
+      patterns: ['Insulin Resistance Cluster', 'Atherogenic Dyslipidemia'] },
+    { label: 'STRESS &\nRECOVERY DEFICIT', color: '#4A3A8A', icon: '🔋',
+      v: 'HRV · Cortisol · Sleep',
+      active: false,                                  // wearable-driven; no lab signal yet
+      detail: 'HPA axis dysregulation affecting autonomic and metabolic recovery.',
+      feeds: ['Neurodegenerative Risks', 'Cardiovascular Disease'],
+      patterns: ['Hormonal Dysregulation'] },
+    { label: 'METABOLIC\nOVERLOAD', color: '#B08050', icon: '⚖️',
+      v: joinMatching(/triglyceride|ldl|chol/i, 'Triglycerides, LDL'),
+      active: abnormalIn('Cardiovascular'),
+      detail: 'Excess lipid and metabolic burden driving multi-pathway cardiovascular and hepatic risk.',
+      feeds: ['Cardiovascular Disease', 'Type 2 Diabetes'],
+      patterns: ['Atherogenic Dyslipidemia', 'Insulin Resistance Cluster'] },
+  ];
+
+  // The \n in these labels is LOAD-BEARING: ConvergenceTab renders them with
+  // label.split('\n') to lay each out over two lines in the flow diagram.
+  // Flattening them silently collapses that layout, so a renderer that wants a
+  // single line replaces the newline itself (the print HTML does).
+  const OUTCOMES = [
+    { label: 'CARDIOVASCULAR\nDISEASE',     icon: '♡' },
+    { label: 'TYPE 2\nDIABETES',            icon: '💧' },
+    { label: 'NEURODEGENERATIVE\nRISKS',    icon: '❋' },
+    { label: 'CANCER\nRISK',                icon: '○' },
+    { label: 'LIVER & KIDNEY\nDYSFUNCTION', icon: '⬡' },
+  ];
+
+  // An outcome is live when some ACTIVE driver feeds it. Matching on the first
+  // word keeps the driver's `feeds` labels ("Cardiovascular Disease") aligned
+  // with the outcome labels without demanding they be spelled identically.
+  const outcomes = OUTCOMES.map(o => ({
+    ...o,
+    active: drivers.some(d => d.active
+      && d.feeds.some(f => o.label.toLowerCase().replace('\n', ' ')
+            .includes(f.toLowerCase().split(' ')[0]))),
+  }));
+
+  return {
+    systems,
+    patterns,
+    drivers,
+    outcomes,
+    outOfRange: markers.filter(m => m.status === 'bad'),
+    borderline: markers.filter(m => m.status === 'warn'),
+  };
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Trajectory projections
+// ─────────────────────────────────────────────────────────────────────────────
+
+const HIGHER_IS_BETTER = ['hdl', 'vo2', 'egfr', 'vitamin d', 'testosterone', 'albumin'];
+
+/**
+ * The two 24-month projections a trajectory chart draws: where a marker lands
+ * if nothing changes, and where it lands with timely intervention.
+ *
+ * Lifted out of TrajChart so the PDF can state the same numbers the chart
+ * plots. It previously lived inside the chart component, which meant the export
+ * had no access to it — and quoting a number in a PDF that disagrees with the
+ * chart it came from is worse than omitting it. One implementation, both
+ * renderers.
+ *
+ * The slope cap (±2.5% of the current value per month) is not cosmetic: with
+ * two draws days apart, the raw slope extrapolates to physiologically absurd
+ * 24-month values, and the chart's y-scale then collapses the real data into a
+ * flat line. Keep it.
+ *
+ * @param {object}  a
+ * @param {string}  a.markerName
+ * @param {number}  a.last       most recent value
+ * @param {number}  a.slope      per-month change from the last two draws
+ * @param {?number} a.threshold  diagnostic threshold, when one was parsed
+ * @param {number}  a.yMin       chart floor — clamps the intervention target
+ * @param {number}  a.yMax       chart ceiling — same
+ */
+export function buildTrajectoryProjection({ markerName, last, slope, threshold, yMin, yMax }) {
+  const higherIsBetter = HIGHER_IS_BETTER.some(k => (markerName || '').toLowerCase().includes(k));
+
+  const slopePerMonth = slope ?? 0;
+  const cappedSlope = Math.max(
+    -Math.abs(last) * 0.025,
+    Math.min(Math.abs(last) * 0.025, slopePerMonth),
+  );
+
+  const sq24 = +(last + cappedSlope * 24).toFixed(2);
+  const sqPts = [
+    { x: 0,  y: last },
+    { x: 12, y: +(last + cappedSlope * 12).toFixed(2) },
+    { x: 24, y: sq24 },
+  ];
+
+  // With intervention the marker is steered toward the threshold — just inside
+  // it, not exactly onto it, because landing precisely on a diagnostic cut-off
+  // is not a clinical goal. Without a threshold, aim 40% of the way toward the
+  // better end of the chart.
+  const targetY = threshold != null
+    ? (higherIsBetter ? Math.min(yMax, threshold * 1.1) : Math.max(yMin, threshold * 0.88))
+    : (higherIsBetter ? Math.min(yMax, last + (yMax - last) * 0.4)
+                      : Math.max(yMin, last - (last - yMin) * 0.4));
+  const int24 = +(Math.max(yMin, Math.min(yMax, targetY))).toFixed(2);
+  const intPts = [
+    { x: 0,  y: last },
+    { x: 12, y: +(last + (int24 - last) * 0.55).toFixed(2) },
+    { x: 24, y: int24 },
+  ];
+
+  const decimals = yMax < 20 ? 1 : 0;
+
+  return {
+    higherIsBetter,
+    cappedSlope,
+    sq24,
+    int24,
+    sqPts,
+    intPts,
+    decimals,
+    // Whether each projection is the bad direction, so a renderer colours it
+    // without re-deriving the polarity rule.
+    sqIsBad:  higherIsBetter ? sq24 < last  : sq24 > last,
+    intIsGood: higherIsBetter ? int24 > last : int24 < last,
+  };
+}
+
+/**
+ * The chart model for one marker: its historical points, the y-scale that fits
+ * both history and projections, the parsed diagnostic threshold, and the
+ * per-month slope.
+ *
+ * Extracted from TrajectoryTab for the same reason as the projection above —
+ * the PDF needs the identical inputs to report identical numbers.
+ *
+ * @param {string} markerName
+ * @param {Array}  markers            current markers (buildMarkers shape)
+ * @param {Array}  history            triage history, NEWEST FIRST
+ * @param {Date}   currentDrawDate
+ * @param {function} parseHistoryMarkers  (historyEntry) => markers[], injected so
+ *        this module needs no knowledge of how a triage row stores its markers
+ * @returns {?object} null when the marker has no usable numeric value
+ */
+export function buildMarkerChartData(markerName, markers, history, currentDrawDate, parseHistoryMarkers) {
+  const current = markers.find(m => m.name?.toLowerCase().includes(markerName.toLowerCase()));
+  if (!current || current.value === undefined || current.value === null) return null;
+
+  const currVal = parseFloat(current.value);
+  if (isNaN(currVal)) return null;
+
+  const monthDiff = (d1, d2) =>
+    (d1.getFullYear() - d2.getFullYear()) * 12 + (d1.getMonth() - d2.getMonth());
+
+  const historicalPts = (history || []).map(h => {
+    const hMarkers = parseHistoryMarkers ? parseHistoryMarkers(h) : [];
+    const found = hMarkers.find(m =>
+      m.name?.toLowerCase().includes(markerName.toLowerCase())
+      || markerName.toLowerCase().includes(m.name?.toLowerCase().split(' ')[0] || ''));
+    if (!found) return null;
+    const val = parseFloat(found.value);
+    if (isNaN(val)) return null;
+    return { val, drawDate: h.drawDate ? new Date(h.drawDate) : new Date(h.createdAt) };
+  }).filter(Boolean).reverse();                     // history is newest-first
+
+  const allPoints = [...historicalPts.map(p => p.val), currVal];
+  const allDates  = [...historicalPts.map(p => p.drawDate), currentDrawDate];
+  const xPositions = allDates.map(d => monthDiff(d, currentDrawDate));
+
+  // Slope from the last two draws, using real dates rather than index spacing.
+  let slope = 0;
+  if (allDates.length > 1) {
+    const d1 = allDates[allDates.length - 2];
+    const d2 = allDates[allDates.length - 1];
+    const mo = monthDiff(d2, d1);
+    slope = mo > 0 ? (allPoints[allPoints.length - 1] - allPoints[allPoints.length - 2]) / mo : 0;
+  } else {
+    slope = currVal * 0.01;                          // ~1%/month with a single draw
+  }
+
+  const threshold = (() => {
+    if (!current.range) return null;
+    const m = current.range.match(/[\d.]+/);
+    return m ? parseFloat(m[0]) : null;
+  })();
+
+  // The y-scale has to fit history AND both projections AND the threshold,
+  // otherwise the projection lines leave the plot area.
+  const cappedEst = Math.max(-Math.abs(currVal) * 0.025,
+                             Math.min(Math.abs(currVal) * 0.025, slope));
+  const projMax = currVal + cappedEst * 24;
+  const projMin = currVal - Math.abs(cappedEst) * 24;
+
+  const allVals = [...allPoints, projMax, projMin, threshold].filter(v => v != null && !isNaN(v));
+  const trueMin = Math.min(...allVals);
+  const trueMax = Math.max(...allVals);
+  const trueRange = trueMax - trueMin || trueMax * 0.2 || 1;
+  const pad = Math.max(trueRange * 0.20, currVal * 0.05, 0.3);
+  const yMin = +(Math.max(0, trueMin - pad)).toFixed(1);
+  const yMax = +(trueMax + pad).toFixed(1);
+
+  const velocity = Math.abs(slope) < 0.001
+    ? 'Stable'
+    : `${slope > 0 ? '+' : ''}${(slope * 6).toFixed(2)} ${current.unit || ''} / 6mo`;
+
+  return {
+    markerName: current.name,
+    unit: current.unit || '',
+    status: current.status,
+    points: allPoints,
+    xPositions,
+    drawDates: allDates,
+    currentDrawDate,
+    last: currVal,
+    yMin,
+    yMax,
+    threshold,
+    band: current.status === 'bad' ? 'bad' : current.status === 'warn' ? 'warn' : 'good',
+    velocity,
+    slope,
+    draws: allPoints.length,
+  };
+}

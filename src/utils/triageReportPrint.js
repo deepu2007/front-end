@@ -25,6 +25,33 @@
 // the patient explicitly to check their popup blocker rather than failing
 // silently.
 
+import {
+  buildActionPlan,
+  deserializeActionPlan,
+  deserializeCheckedState,
+  buildConvergence,
+  buildMarkerChartData,
+  buildTrajectoryProjection,
+} from './triageUtils';
+
+// Section headings mirror the modal's tab strip, numbers included, so a reader
+// holding the PDF and a reader looking at the screen are talking about the same
+// thing. The export used to carry a different, shorter set of headings than the
+// tabs it was exported from, which is how whole tabs went missing unnoticed.
+const TAB_SECTIONS = [
+  ['01', 'Overview'], ['02', 'All Markers'], ['03', 'Disease Risk'],
+  ['04', 'Trajectory'], ['05', 'Convergence'], ['06', 'Action Plan'],
+  ['07', 'Lifestyle'],
+];
+const tabHead = (n, label, extra = '') => `
+<div class="tab-head" style="${extra}">
+  <span class="tab-num">${n}</span>
+  <span class="tab-name">${label}</span>
+</div>`;
+
+const esc = (v) => String(v ?? '')
+  .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
 const rl = (level) => {
   if (!level) return 'unknown';
   const s = level.toString().toLowerCase();
@@ -69,7 +96,7 @@ const buildMarkers = (claudeResult) => {
   }));
 };
 
-const buildPrintHtml = (reportId, patient, triage, markers, missing, healthRecord, history = []) => {
+export const buildPrintHtml = (reportId, patient, triage, markers, missing, healthRecord, history = [], rfMarkers = []) => {
   const level = rl(triage.consensusRiskLevel);
   const score = triage.consensusRiskScore ?? 0;
   const initials = `${patient?.firstName?.[0]||''}${patient?.lastName?.[0]||''}`.toUpperCase();
@@ -108,8 +135,73 @@ const buildPrintHtml = (reportId, patient, triage, markers, missing, healthRecor
 <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600;700&family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500;1,600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet"/>
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
-body{font-family:"Inter Tight",sans-serif;background:#F4EEE3;color:#1A2841;font-size:13px;padding:28px 36px 60px;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-@page{margin:1.5cm 2cm}
+/*
+  @page margin MUST stay 0.
+  Chrome draws its own header and footer — the document URL, the print
+  timestamp and "N/M" page numbers — inside the page margin box. Because this
+  report is printed from a window.open('') document, that URL is the literal
+  string "about:blank", so every page carried "about:blank 3/4" and
+  "02/09/2026, 12:04" above the content. With a zero page margin there is no
+  margin box to draw them into and Chrome omits them.
+  The page's own breathing room therefore comes from body padding below, not
+  from @page. Do not "tidy" this by moving the margin back here.
+  NOTE: the print dialog's "Headers and footers" checkbox is ultimately the
+  viewer's, so this is the strongest lever CSS has, not an absolute guarantee.
+  A server-rendered PDF is the only way to remove the possibility entirely.
+*/
+@page{margin:0;size:A4}
+body{font-family:"Inter Tight",sans-serif;background:#F4EEE3;color:#1A2841;font-size:13px;padding:1.5cm 2cm 1.2cm;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+/* Keep a section and its heading together rather than orphaning a title at a
+   page foot — with seven sections in tab order this happens constantly. */
+.section-title{break-after:avoid;page-break-after:avoid}
+.tab-head{display:flex;align-items:baseline;gap:9px;margin:26px 0 12px;padding-top:14px;border-top:2px solid #E2D7BF;break-after:avoid;page-break-after:avoid}
+.tab-head:first-of-type{border-top:0;padding-top:0}
+.tab-num{font-family:"JetBrains Mono",monospace;font-size:10px;font-weight:500;color:#B0892C;letter-spacing:.08em}
+.tab-name{font-family:"Cormorant Garamond",serif;font-size:22px;font-weight:600;color:#1A2841}
+.kicker{font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:.16em;color:#8A6A1F;margin-bottom:8px}
+.headline{font-family:"Cormorant Garamond",serif;font-size:24px;font-weight:500;color:#1A2841;line-height:1.12}
+.headline em{display:block;color:#8A6A1F;font-style:italic}
+.rule{width:48px;height:2px;background:#B0892C;margin:10px 0 12px}
+.lede{font-size:12.5px;color:#5A6478;line-height:1.6;max-width:560px}
+.cap-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px 18px;margin:14px 0 4px}
+.cap{display:flex;gap:9px;align-items:flex-start;break-inside:avoid}
+.cap-i{width:26px;height:26px;border-radius:50%;border:1px solid #B0892C;display:flex;align-items:center;justify-content:center;font-size:12px;flex-shrink:0}
+.cap-t{font-family:"Cormorant Garamond",serif;font-weight:500;font-size:14px;color:#1A2841;line-height:1.15}
+.cap-s{font-size:10.5px;color:#8A8F9D;margin-top:1px}
+.chain{display:grid;grid-template-columns:repeat(4,1fr);gap:9px;margin-top:12px}
+.chain-col-h{font-size:8.5px;font-weight:700;text-transform:uppercase;letter-spacing:.12em;color:#1A2841;margin-bottom:2px}
+.chain-col-s{font-size:9px;color:#8A8F9D;margin-bottom:7px;font-style:italic}
+.chip{background:#FBF7EE;border:1px solid #E2D7BF;border-left:3px solid #B0892C;border-radius:7px;padding:7px 9px;margin-bottom:6px;break-inside:avoid}
+.chip.off{opacity:.45;border-left-color:#C9C2B2}
+.chip.bad{border-left-color:#B0432C}
+.chip.warn{border-left-color:#B0892C}
+.chip-t{font-size:10.5px;font-weight:600;color:#1A2841;line-height:1.25}
+.chip-v{font-size:9.5px;color:#8A8F9D;margin-top:2px;line-height:1.35}
+.chip-d{font-size:9.5px;color:#5A6478;margin-top:4px;line-height:1.4}
+.phase-row{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin:12px 0}
+.phase{background:#FBF7EE;border:1px solid #E2D7BF;border-radius:8px;padding:10px 12px;break-inside:avoid}
+.phase-t{font-size:9.5px;font-weight:700;letter-spacing:.11em;text-transform:uppercase;margin-bottom:3px}
+.phase-s{font-size:10.5px;color:#8A8F9D}
+.legend{display:flex;gap:16px;flex-wrap:wrap;font-size:10.5px;color:#5A6478;margin-top:9px}
+.legend span{display:flex;align-items:center;gap:5px}
+.ap-group{margin-bottom:14px;break-inside:avoid}
+.ap-gh{display:flex;align-items:baseline;gap:8px;margin-bottom:7px}
+.ap-gl{font-family:"Cormorant Garamond",serif;font-size:16px;font-weight:600;color:#1A2841}
+.ap-gd{font-size:10px;color:#8A8F9D}
+.ls-badges{display:flex;gap:7px;margin-bottom:10px}
+.ls-badge{font-size:9px;font-weight:600;text-transform:uppercase;letter-spacing:.1em;padding:3px 9px;border-radius:99px;background:#DAE7D8;color:#2F6B3E}
+.ls-badge.alt{background:#F4EBCF;color:#8A6A1F}
+.ls-card{background:#FBF7EE;border:1px solid #E2D7BF;border-radius:11px;padding:15px 18px}
+.ls-card p{font-size:12.5px;color:#3A4459;line-height:1.65;margin-bottom:9px}
+.ls-card p:last-child{margin-bottom:0}
+.ls-disc{font-size:10px;color:#8A8F9D;margin-top:9px;font-style:italic;line-height:1.5}
+.rf-row{display:grid;grid-template-columns:1fr auto 90px auto;gap:10px;align-items:center;padding:7px 0;border-bottom:1px solid #EDE4CF;font-size:11.5px;break-inside:avoid}
+.rf-bar{height:4px;background:#EDE4CF;border-radius:2px;overflow:hidden}
+.rf-bar>i{display:block;height:100%;background:#B0892C;border-radius:2px}
+.stat-line{font-size:11.5px;color:#5A6478;line-height:1.8}
+.note{background:#FBF7EE;border:1px solid #E2D7BF;border-radius:8px;padding:10px 13px;font-size:11.5px;color:#5A6478;line-height:1.55}
+.tab-sec{break-inside:auto}
+.keep{break-inside:avoid;page-break-inside:avoid}
 .topbar{display:flex;align-items:center;justify-content:space-between;padding-bottom:16px;border-bottom:1px solid #E2D7BF;margin-bottom:20px}
 .brand{display:flex;align-items:center;gap:12px}
 .brand-mark{width:32px;height:32px;border:1.5px solid #B0892C;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#8A6A1F;font-family:"Cormorant Garamond",serif;font-style:italic;font-weight:600;font-size:19px}
@@ -153,7 +245,7 @@ body{font-family:"Inter Tight",sans-serif;background:#F4EEE3;color:#1A2841;font-
 .abody{font-size:11.5px;color:#5A6478;line-height:1.55}
 .aw{text-align:right;font-size:10px;color:#8A8F9D;text-transform:uppercase;letter-spacing:.1em}
 .aw strong{display:block;font-family:"Cormorant Garamond",serif;font-style:italic;font-size:14px;color:#1A2841;text-transform:none;font-weight:500;margin-top:2px}
-.footer{margin-top:36px;padding-top:14px;border-top:1px solid #E2D7BF;display:flex;justify-content:space-between;font-size:10px;color:#8A8F9D}
+.footer{gap:18px;margin-top:36px;padding-top:14px;border-top:1px solid #E2D7BF;display:flex;justify-content:space-between;font-size:10px;color:#8A8F9D}
 </style>
 </head>
 <body>
@@ -200,6 +292,13 @@ ${triage.hasAcuteAlert ? `<div style="background:linear-gradient(135deg,#8C2A2F,
   <div><div style="font-family:'Cormorant Garamond',serif;font-size:16px;font-weight:500;margin-bottom:3px">Acute Alert — Immediate Clinical Review Required</div><div style="font-size:12px;color:rgba(244,238,227,.85)">${triage.acuteAlertDetail||''}</div></div>
 </div>` : ''}
 
+${tabHead('01','Overview')}
+${triage.consensusRiskScore != null ? `
+<div class="note keep" style="margin-bottom:12px">
+  <strong>Consensus Risk Score ${score}/100 · ${level.toUpperCase()}</strong> —
+  Model1 ${triage.claudeRiskScore ?? '—'} · Random Forest ${triage.rfRiskScore ?? '—'}${triage.deterministicRiskScore != null ? ` · Model3 (shadow) ${triage.deterministicRiskScore}` : ''} · ${markers.length} markers analysed.
+</div>` : ''}
+
 ${triage.claudeKeyFindings ? `
 <div class="ai-box">
   <div class="ai-glyph">🧠</div>
@@ -222,11 +321,28 @@ ${markers.slice(0,8).map(m => `
     </div>
   </div>`).join('')}
 </div>
-<div class="section-title">All Markers</div>
+${tabHead('02','All Markers')}
 <table class="mk-table">
   <thead><tr><th>Marker</th><th>Value</th><th>Reference</th><th>Status</th></tr></thead>
   <tbody>${markerRows}</tbody>
 </table>` : ''}
+
+${rfMarkers.length > 0 ? `
+<div class="section-title" style="margin-top:16px">Model2 · Feature Flags — ML Feature Analysis</div>
+<div class="note keep" style="margin-bottom:8px">
+  ${triage.rfTreesUsed ?? '—'}/${triage.rfTotalTrees ?? '—'} trees · ${triage.rfConfidence ?? '—'}% confidence · RF Score ${triage.rfRiskScore ?? '—'}
+  ${triage.rfRiskLevel ? ` · ${String(triage.rfRiskLevel).toUpperCase()}` : ''}
+</div>
+${rfMarkers.map(m => {
+  const contrib = Math.min((m.contribution ?? 0) * 500, 100);
+  const st = (m.status || '').toString().toUpperCase() || '—';
+  return `<div class="rf-row">
+    <span style="font-weight:500">${esc(m.name || m.feature || '—')}</span>
+    <span style="font-family:'Cormorant Garamond',serif;font-size:14px">${typeof m.value === 'number' ? m.value.toFixed(2) : esc(m.value ?? '—')}</span>
+    <span class="rf-bar"><i style="width:${contrib}%"></i></span>
+    <span style="font-family:'JetBrains Mono',monospace;font-size:10px;color:#8A8F9D">${((m.contribution ?? 0) * 100).toFixed(0)}% · ${esc(st)}</span>
+  </div>`;
+}).join('')}` : ''}
 
 ${triage.claudeRecommendation ? `
 <div class="section-title">Clinical Recommendation</div>
@@ -234,7 +350,7 @@ ${triage.claudeRecommendation ? `
 
 ${missingHtml}
 
-<div class="section-title" style="margin-top:28px;border-top:2px solid #E2D7BF;padding-top:18px">Disease Risk Analysis</div>
+${tabHead('03','Disease Risk')}
 <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:4px">
 ${(()=>{
   const risks=[];
@@ -272,7 +388,41 @@ ${(()=>{
 })()}
 </div>
 
-<div class="section-title" style="margin-top:24px">Trajectory &amp; Convergence</div>
+${(()=>{
+  // The three phases the trajectory chart labels across its x-axis. On screen
+  // they sit above the plot as zone headers; in print the plot is not redrawn,
+  // so they are stated as their own row — otherwise the report loses the entire
+  // "when is the window to act" framing, which is the point of the chart.
+  const ivDate = triage.interventionStartDate || patient?.interventionStartDate || null;
+  return `
+<div class="section-title" style="margin-top:18px">Intervention Window</div>
+<div class="phase-row">
+  <div class="phase"><div class="phase-t" style="color:#5A6478">Early Change</div><div class="phase-s">Subtle shifts begin</div></div>
+  <div class="phase" style="border-color:#E2C98F;background:#FBF6E6"><div class="phase-t" style="color:#8A6A1F">Intervention Window</div><div class="phase-s">Best time to act</div></div>
+  <div class="phase"><div class="phase-t" style="color:#5A6478">Future Trajectory</div><div class="phase-s">Two possible paths</div></div>
+</div>
+<div class="note keep">
+  ${ivDate
+    ? `<strong>Intervention starts here: ${fmtLong(ivDate)}.</strong> The 12 months from that date are the intervention window — the period in which a change of direction is still straightforward.`
+    : `<strong>No intervention date is set.</strong> That means no report has been drawn since this patient registered, so there is no measured trajectory to anchor a window to. A navigator can set the date by hand.`}
+</div>`;
+})()}
+
+${tabHead('04','Trajectory')}
+<div class="keep">
+  <div class="kicker">Tier 01 | Trajectory Intelligence</div>
+  <div class="headline">A single result is a snapshot.<em>A trajectory shows where you're heading.</em></div>
+  <div class="rule"></div>
+  <div class="lede">${history.length > 0
+    ? `We compared ${history.length + 1} draws to detect directional change. Each marker below shows real historical values and two possible 24-month trajectories — with and without intervention.`
+    : 'Upload prior blood test reports to unlock full longitudinal trajectory analysis. Figures below show current values with projected trajectories.'}</div>
+  <div class="cap-grid">
+    <div class="cap"><div class="cap-i">📈</div><div><div class="cap-t">Detects early changes</div><div class="cap-s">before they become serious</div></div></div>
+    <div class="cap"><div class="cap-i">🎯</div><div><div class="cap-t">Shows your direction</div><div class="cap-s">not just your current number</div></div></div>
+    <div class="cap"><div class="cap-i">⏱</div><div><div class="cap-t">Finds your window to act</div><div class="cap-s">when change is still possible</div></div></div>
+    <div class="cap"><div class="cap-i">🛡</div><div><div class="cap-t">Tracks impact of action</div><div class="cap-s">and confirms improvement</div></div></div>
+  </div>
+</div>
 ${history.length > 0 ? `
 <div style="background:#FBF7EE;border:1px solid #E2D7BF;border-radius:10px;padding:14px 16px;margin-bottom:12px">
   <div style="font-size:10px;text-transform:uppercase;letter-spacing:.14em;color:#8A8F9D;margin-bottom:10px;font-weight:700">Longitudinal Marker Comparison · ${history.length + 1} draws</div>
@@ -319,39 +469,217 @@ ${history.length > 0 ? `
   </div>
 </div>
 ${(()=>{
-  const systems=[
-    {l:'Cardiovascular',keys:['ldl','hdl','triglyceride','cholesterol','crp','apob']},
-    {l:'Metabolic',keys:['glucose','hba1c','insulin','homa']},
-    {l:'Renal',keys:['egfr','creatinine','urea','uacr']},
-    {l:'Hepatic',keys:['alt','ast','ggt','bilirubin']},
-    {l:'Inflammatory',keys:['crp','ferritin','fibrinogen']},
-  ];
-  return systems.map(s=>{
-    const sm=markers.filter(m=>s.keys.some(k=>m.name?.toLowerCase().includes(k)));
-    if(!sm.length)return'';
-    const ab=sm.filter(m=>m.status!=='good');
-    return`<div style="background:#FBF7EE;border:1px solid #E2D7BF;border-left:3px solid ${ab.length?'#B0892C':'#3A7A4C'};border-radius:8px;padding:10px 14px;margin-bottom:7px;display:flex;align-items:center;justify-content:space-between">
-      <div style="font-family:'Cormorant Garamond',serif;font-size:15px;color:#1A2841;font-weight:500">${s.l}</div>
-      <div style="display:flex;gap:8px;align-items:center">
-        <span style="font-size:10px;color:#8A8F9D">${sm.length} marker${sm.length!==1?'s':''}</span>
-        ${ab.length?ab.map(m=>`<span style="font-size:9.5px;font-weight:600;padding:2px 7px;border-radius:99px;background:#EFE3C0;color:#8A6A1F">${m.name} ${m.value}</span>`).join(''):`<span style="font-size:9.5px;font-weight:600;padding:2px 7px;border-radius:99px;background:#DAE7D8;color:#3A7A4C">All optimal</span>`}
-      </div>
-    </div>`;
+  // Per-marker 24-month projections, from the SAME helpers the on-screen chart
+  // uses (buildMarkerChartData + buildTrajectoryProjection in triageUtils).
+  // That shared derivation is the point: the export previously had no access to
+  // the chart's math, so it could only omit these numbers or invent its own —
+  // and a PDF quoting different projections than the chart it came from is a
+  // worse defect than a PDF quoting none.
+  const currentDrawDate = healthRecord?.drawDate
+    ? new Date(healthRecord.drawDate)
+    : new Date(triage.createdAt || Date.now());
+  const parseHistoryMarkers = (h) => buildMarkers(parseJson(h.claudeRawResponse));
+
+  const order = { bad:0, warn:1, good:2, info:3 };
+  const prioritised = [...markers]
+    .sort((a,b) => (order[a.status] ?? 1) - (order[b.status] ?? 1))
+    .slice(0,4);
+
+  const rows = prioritised.map(m => {
+    const cd = buildMarkerChartData(m.name, markers, history, currentDrawDate, parseHistoryMarkers);
+    if (!cd) return '';
+    const pr = buildTrajectoryProjection({
+      markerName: cd.markerName, last: cd.last, slope: cd.slope,
+      threshold: cd.threshold, yMin: cd.yMin, yMax: cd.yMax,
+    });
+    const d = pr.decimals;
+    return `<tr style="border-bottom:1px solid #EDE4CF">
+      <td style="padding:8px">${esc(cd.markerName)}</td>
+      <td style="padding:8px;font-family:'Cormorant Garamond',serif;font-size:15px">${cd.last.toFixed(d)} <span style="font-size:9.5px;color:#8A8F9D">${esc(cd.unit)}</span></td>
+      <td style="padding:8px;color:${Math.abs(cd.slope)<0.001?'#8A8F9D':(pr.sqIsBad?'#B0432C':'#3A7A4C')}">${esc(cd.velocity)}</td>
+      <td style="padding:8px;font-weight:600;color:${pr.sqIsBad?'#B0432C':'#3A7A4C'}">${pr.sq24.toFixed(d)}</td>
+      <td style="padding:8px;font-weight:600;color:${pr.intIsGood?'#3A7A4C':'#B0432C'}">${pr.int24.toFixed(d)}</td>
+      <td style="padding:8px;font-family:'JetBrains Mono',monospace;font-size:10px;color:#8A8F9D">${cd.threshold ?? '—'}</td>
+    </tr>`;
   }).join('');
+
+  if (!rows) return '<div class="note">No numeric marker values could be parsed for trajectory projection.</div>';
+
+  return `
+<table class="mk-table keep">
+  <thead><tr>
+    <th>Marker</th><th>Current</th><th>Velocity</th>
+    <th>Without action · 24mo</th><th>With intervention · 24mo</th><th>Threshold</th>
+  </tr></thead>
+  <tbody>${rows}</tbody>
+</table>
+<div class="legend">
+  <span><svg width="22" height="8"><line x1="0" y1="4" x2="22" y2="4" stroke="#1A2841" stroke-width="2"/></svg> Historical data</span>
+  <span><svg width="22" height="8"><line x1="0" y1="4" x2="22" y2="4" stroke="#1A2841" stroke-width="2" stroke-dasharray="5 3"/></svg> Without intervention</span>
+  <span><svg width="22" height="8"><line x1="0" y1="4" x2="22" y2="4" stroke="#3A7A4C" stroke-width="2" stroke-dasharray="5 3"/></svg> With timely intervention</span>
+  <span><svg width="22" height="8"><line x1="0" y1="4" x2="22" y2="4" stroke="#B0432C" stroke-width="2" stroke-dasharray="5 3"/></svg> Diagnostic threshold</span>
+</div>`;
 })()}
 
-<div class="section-title" style="margin-top:24px">Action Plan</div>
-${[
-  triage.hasAcuteAlert ? { p:'P1', cat:'Urgent', title:'Immediate clinical review', body: triage.acuteAlertDetail||'', win:'Today' } : null,
-  triage.claudeRecommendation ? { p: triage.hasAcuteAlert ? 'P2' : 'P1', cat:'Recommendation', title:'Follow clinical recommendation', body: triage.claudeRecommendation, win:'This week' } : null,
-  missing.length > 0 ? { p:'P2', cat:'Diagnostics', title:'Order missing markers', body: missing.join(', '), win:'Next visit' } : null,
-  { p:'P3', cat:'Monitoring', title:'Schedule 90-day re-panel', body:'Re-test to track marker trends and trajectory.', win:'90 days' },
-].filter(Boolean).map(a => `
-  <div class="action">
-    <span class="pb ${a.p.toLowerCase()}">${a.p}</span>
-    <div><div class="acat">${a.cat}</div><div class="atitle">${a.title}</div><div class="abody">${a.body}</div></div>
-    <div class="aw">Window<strong>${a.win}</strong></div>
-  </div>`).join('')}
+${(()=>{
+  // ── 05 Convergence ────────────────────────────────────────────────────────
+  // The whole tab was absent from the export. What stood here instead was a
+  // five-row system summary that exists nowhere in the UI — so the PDF was not
+  // an abbreviated version of the screen, it was a different document.
+  const cv = buildConvergence(markers);
+  const chipCls = (lvl) => lvl === 'danger' ? 'bad' : lvl === 'warn' ? 'warn' : '';
+
+  const sysChips = cv.systems
+    .filter(sy => sy.markers.length > 0 || sy.label === 'Sleep & Recovery')
+    .map(sy => {
+      const ab = sy.markers.filter(m => m.status !== 'good');
+      return `<div class="chip ${ab.length ? 'warn' : ''} ${sy.markers.length ? '' : 'off'}">
+        <div class="chip-t">${sy.icon} ${esc(sy.label)}</div>
+        <div class="chip-v">${esc(sy.sub)}</div>
+        <div class="chip-d">${sy.markers.length
+          ? (ab.length
+              ? ab.map(m => `${esc(m.name)} ${esc(m.value ?? '')}`).join(' · ')
+              : `All ${sy.markers.length} optimal`)
+          : 'No lab markers in this panel'}</div>
+      </div>`;
+    }).join('');
+
+  return `
+${tabHead('05','Convergence')}
+<div class="keep">
+  <div class="kicker">Tier 02 | Convergence Intelligence</div>
+  <div class="headline">Biomarkers don't move alone.<em>We read the pattern beneath.</em></div>
+  <div class="rule"></div>
+  <div class="lede">
+    Your biomarkers do not change in isolation. Sleep, inflammation, glucose and
+    cardiovascular risk move together long before symptoms appear. Previu
+    identifies the <strong>root drivers</strong> underneath the pattern.
+  </div>
+  <div class="stat-line" style="margin-top:8px">
+    ${cv.outOfRange.length > 0 ? `<div><strong style="color:#B0432C">${cv.outOfRange.length} critical</strong>: ${cv.outOfRange.map(m=>esc(m.name)).join(', ')}</div>` : ''}
+    ${cv.borderline.length > 0 ? `<div><strong style="color:#B0892C">${cv.borderline.length} borderline</strong>: ${cv.borderline.map(m=>esc(m.name)).join(', ')}</div>` : ''}
+    ${cv.outOfRange.length === 0 && cv.borderline.length === 0 ? '<div>All markers within range.</div>' : ''}
+  </div>
+</div>
+<div class="chain">
+  <div>
+    <div class="chain-col-h">Biomarkers</div><div class="chain-col-s">Multiple systems</div>
+    ${sysChips}
+  </div>
+  <div>
+    <div class="chain-col-h">Patterns</div><div class="chain-col-s">Hidden connections</div>
+    ${cv.patterns.map(pt => `<div class="chip ${chipCls(pt.level)}">
+      <div class="chip-t">${esc(pt.label)}</div>
+      ${pt.v ? `<div class="chip-v">${esc(pt.v)}</div>` : ''}
+    </div>`).join('')}
+  </div>
+  <div>
+    <div class="chain-col-h">Root Drivers</div><div class="chain-col-s">What's really causing</div>
+    ${cv.drivers.map(dr => `<div class="chip ${dr.active ? 'bad' : 'off'}">
+      <div class="chip-t">${dr.icon} ${esc(dr.label).replace(/\n/g,' ')}${dr.active ? '' : ' · not indicated'}</div>
+      <div class="chip-v">${esc(dr.v)}</div>
+      ${dr.active ? `<div class="chip-d">${esc(dr.detail)}</div>
+      <div class="chip-v" style="margin-top:3px">Feeds downstream into: ${dr.feeds.map(esc).join(', ')}</div>` : ''}
+    </div>`).join('')}
+  </div>
+  <div>
+    <div class="chain-col-h">Outcome Risks</div><div class="chain-col-s">Where it can lead</div>
+    ${cv.outcomes.map(o => `<div class="chip ${o.active ? 'bad' : 'off'}">
+      <div class="chip-t">${o.icon} ${esc(o.label).replace(/\n/g,' ')}</div>
+      <div class="chip-v">${o.active ? 'Indicated by an active root driver' : 'Not currently indicated'}</div>
+    </div>`).join('')}
+  </div>
+</div>`;
+})()}
+
+${tabHead('06','Action Plan')}
+${(()=>{
+  // The REAL action plan — the navigator's saved one where it exists, and
+  // buildActionPlan's otherwise. This is exactly what Tab 06 renders.
+  //
+  // What stood here before was four actions synthesised inline: "Immediate
+  // clinical review", "Follow clinical recommendation", "Order missing
+  // markers", "Schedule 90-day re-panel". They were plausible, which is what
+  // made them dangerous — a navigator could edit the plan on screen, export
+  // it, and hand the patient a document listing different actions with no sign
+  // that anything had been substituted. triageUtils.js's own header already
+  // claimed buildPrintHtml used it for this section; now that is true.
+  const actions = triage.actionPlanJson
+    ? deserializeActionPlan(triage.actionPlanJson)
+    : buildActionPlan(triage, missing);
+  const checked = deserializeCheckedState(triage.actionPlanCheckedJson);
+
+  const groups = [
+    { p:'P1', label:'Immediate',  desc:'Act within 48 hours' },
+    { p:'P2', label:'Short-term', desc:'Within 2 weeks' },
+    { p:'P3', label:'Ongoing',    desc:'Schedule and monitor' },
+  ];
+
+  if (!actions.length) return '<div class="note">No action items on this report.</div>';
+
+  const doneCount = actions.filter(a => checked[a.id]?.checked).length;
+
+  return `
+<div class="note keep" style="margin-bottom:10px">
+  ${actions.length} action${actions.length !== 1 ? 's' : ''} · ${doneCount} marked complete
+</div>
+${groups.map(g => {
+  const items = actions.filter(a => a.priority === g.p);
+  if (!items.length) return '';
+  return `<div class="ap-group">
+    <div class="ap-gh"><span class="pb ${g.p.toLowerCase()}">${g.p}</span>
+      <span class="ap-gl">${g.label}</span><span class="ap-gd">${g.desc}</span></div>
+    ${items.map(a => {
+      const isDone = !!checked[a.id]?.checked;
+      return `<div class="action">
+        <span class="pb ${g.p.toLowerCase()}">${isDone ? '✓' : g.p}</span>
+        <div>
+          <div class="acat">${esc(a.category || '')}</div>
+          <div class="atitle" style="${isDone ? 'text-decoration:line-through;color:#8A8F9D' : ''}">${esc(a.title || '')}</div>
+          <div class="abody">${esc(a.body || '')}</div>
+          ${a.tags?.length ? `<div class="chip-v" style="margin-top:3px">${a.tags.map(esc).join(' · ')}</div>` : ''}
+        </div>
+        <div class="aw">Window<strong>${esc(a.window || '—')}</strong></div>
+      </div>`;
+    }).join('')}
+  </div>`;
+}).join('')}`;
+})()}
+
+${(()=>{
+  // ── 07 Lifestyle ──────────────────────────────────────────────────────────
+  // Tab 07 was missing from the export entirely. It is the Layer 3 output the
+  // backend generates asynchronously ~90s after a triage save, so an export
+  // taken immediately can legitimately have nothing to show — but that is a
+  // reason to SAY so in the PDF, not to omit the section and leave a reader
+  // unable to tell the difference between "no lifestyle plan" and "the export
+  // does not include lifestyle plans".
+  const rec = (triage.lifestyleRecommendation || '').trim();
+  if (!rec) {
+    return `
+${tabHead('07','Lifestyle')}
+<div class="note">
+  No lifestyle recommendation had been generated when this report was exported.
+  The plan is produced by the AI lifestyle engine roughly 90 seconds after a
+  triage is saved — re-export the report to include it.
+</div>`;
+  }
+  const paras = rec.split(/\n\n+/).map(x => x.trim()).filter(Boolean);
+  return `
+${tabHead('07','Lifestyle')}
+<div class="ls-badges">
+  <span class="ls-badge">Layer 3 · AI Lifestyle Engine</span>
+  <span class="ls-badge alt">v5.7 Protocol</span>
+</div>
+<div class="ls-card">
+  ${paras.map(x => `<p>${esc(x)}</p>`).join('')}
+</div>
+<div class="ls-disc">
+  AI-generated lifestyle guidance based on this report's biomarkers. It is not a
+  prescription and does not replace advice from a licensed clinician.
+  ${triage.lifestyleGeneratedAt ? `Generated ${fmtLong(triage.lifestyleGeneratedAt)}.` : ''}
+</div>`;
+})()}
 
 <div class="footer">
   <span>🔒 Your data is private, secure, and yours for life.</span>
@@ -403,7 +731,10 @@ export function downloadTriageReportPdf(patient, triageResult, triageHistory = [
     return { success: false, reason: 'popup_blocked' };
   }
 
-  const html = buildPrintHtml(reportId, patient, triageResult, markers, allMissing, healthRecord, triageHistory);
+  const rfMarkers = parseList(triageResult.rfFeatureFlags || triageResult.rfFeatureFlagsJson);
+
+  const html = buildPrintHtml(reportId, patient, triageResult, markers, allMissing,
+                              healthRecord, triageHistory, rfMarkers);
   win.document.open();
   win.document.write(html);
   win.document.close();

@@ -8,7 +8,10 @@ import React, { useState, useEffect, useCallback, useRef, Component } from 'reac
 import { createPortal } from 'react-dom';
 import { healthRecordAPI } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
+import { buildPrintHtml } from '../../utils/triageReportPrint';
 import {
+  buildConvergence,
+  buildTrajectoryProjection,
   buildActionPlan,
   deserializeActionPlan,
   deserializeCheckedState,
@@ -996,30 +999,13 @@ function TrajChart({ markerName, unit, points, xPositions, drawDates, currentDra
 
   const last = points[n - 1];
 
-  // higherIsBetter declared first — avoids temporal dead zone in production build
-  const HIGHER_IS_BETTER = ['hdl','vo2','egfr','vitamin d','testosterone','albumin'];
-  const higherIsBetter = HIGHER_IS_BETTER.some(k => markerName.toLowerCase().includes(k));
-
-  const slopePerMonth = slope ?? 0;
-  const cappedSlope = Math.max(-Math.abs(last) * 0.025, Math.min(Math.abs(last) * 0.025, slopePerMonth));
-
-  // Projections — 3 labeled points each at x=0, +12, +24
-  const sq24 = +(last + cappedSlope * 24).toFixed(2);
-  const sqPts = [
-    { x: 0,  y: last },
-    { x: 12, y: +(last + cappedSlope * 12).toFixed(2) },
-    { x: 24, y: sq24 },
-  ];
-
-  const targetY = threshold != null
-    ? (higherIsBetter ? Math.min(yMax, threshold * 1.1) : Math.max(yMin, threshold * 0.88))
-    : (higherIsBetter ? Math.min(yMax, last + (yMax - last) * 0.4) : Math.max(yMin, last - (last - yMin) * 0.4));
-  const int24 = +(Math.max(yMin, Math.min(yMax, targetY))).toFixed(2);
-  const intPts = [
-    { x: 0,  y: last },
-    { x: 12, y: +(last + (int24 - last) * 0.55).toFixed(2) },
-    { x: 24, y: int24 },
-  ];
+  // Projections come from triageUtils so the PDF export can quote the same
+  // numbers this chart plots. They used to be computed here, which left the
+  // export with no way to reach them — it could only omit the projections or
+  // invent its own, and a report disagreeing with the chart it came from is
+  // worse than one that stays silent.
+  const { higherIsBetter, cappedSlope, sq24, int24, sqPts, intPts } =
+    buildTrajectoryProjection({ markerName, last, slope, threshold, yMin, yMax });
 
   const buildLinePath = pts =>
     pts.map((p, i) => `${i ? 'L' : 'M'}${xv(p.x).toFixed(1)} ${yv(p.y).toFixed(1)}`).join(' ');
@@ -1595,104 +1581,20 @@ function TrajectoryTab({ triage, markers, history, healthRecord, patient }) {
 
 function ConvergenceTab({ triage, markers }) {
 
-  // ── System color streams ──────────────────────────────────────────────────
-  const SYS = [
-    { label:'Sleep & Recovery',   sub:'Sleep duration, HRV,\nDeep sleep, REM',          color:'#2A3E63', icon:'🌙',
-      keys:[] },  // wearable — no lab markers typically
-    { label:'Inflammation',       sub:'hs-CRP, IL-6, TNF-α,\nFibrinogen',                color:'#B0432C', icon:'🔥',
-      keys:['crp','hs-crp','il-6','ferritin','fibrinogen','esr','wbc'] },
-    { label:'Glucose Metabolism', sub:'Fasting glucose, HbA1c,\nInsulin, HOMA-IR',       color:'#3A7A4C', icon:'💧',
-      keys:['glucose','hba1c','insulin','homa','leptin','fasting'] },
-    { label:'Cardiovascular',     sub:'ApoB, hs-CRP, Lp(a),\nBP, Triglycerides',        color:'#8C2A2F', icon:'❤️',
-      keys:['ldl','hdl','triglyceride','chol','apob','troponin','bnp','homocys'] },
-    { label:'Other Systems',      sub:'Liver enzymes, Vitamin D,\nCortisol, Uric acid',  color:'#7A7466', icon:'🛡️',
-      keys:[] },  // catch-all
-  ];
+  // The systems / patterns / root drivers / outcome model now comes from
+  // triageUtils.buildConvergence, so the PDF export renders the same chain.
+  // It was derived inline here, which the export could not reach — so the
+  // export shipped a five-row system summary that appears nowhere in this UI,
+  // and the exported report was a different document rather than a shorter one.
+  const { systems: sysGroups, patterns: PATTERNS, drivers: ALL_DRIVERS,
+          outcomes: OUTCOMES_MODEL, outOfRange, borderline } = buildConvergence(markers);
 
-  // Assign markers to systems, compute which systems have abnormal markers
-  const assigned = new Set();
-  const sysGroups = SYS.map(sys => {
-    let matched = [];
-    if (sys.keys.length > 0) {
-      matched = markers.filter(m => {
-        if (assigned.has(m.name)) return false;
-        const hit = sys.keys.some(k => (m.name||'').toLowerCase().includes(k));
-        if (hit) assigned.add(m.name);
-        return hit;
-      });
-    }
-    return { ...sys, markers: matched };
-  });
-  // Catch-all for unassigned
-  const unmatched = markers.filter(m => !assigned.has(m.name));
-  sysGroups[sysGroups.length-1].markers = unmatched;
-
-  // Only show systems that have markers OR are always visible
   const activeSysList = sysGroups.filter(s => s.markers.length > 0 || s.label === 'Sleep & Recovery');
-
-  // ── Patterns (derived from active systems) ────────────────────────────────
-  const PATTERNS = [
-    { label:'Insulin Resistance Cluster',    v:'HOMA-IR · Insulin · TG/HDL', level:'danger',
-      fromSys:['Glucose Metabolism','Cardiovascular'] },
-    { label:'Chronic Systemic Inflammation', v:'hs-CRP · IL-6 · GlycA',      level:'danger',
-      fromSys:['Inflammation','Cardiovascular'] },
-    { label:'Atherogenic Dyslipidemia',      v:'ApoB · TG ↑ · HDL ↓',        level:'warn',
-      fromSys:['Cardiovascular'] },
-    { label:'Hormonal Dysregulation',        v:'T3 · T4 · Cortisol',          level:'warn',
-      fromSys:['Other Systems'] },
-  ].filter(p => p.fromSys.some(s => sysGroups.find(sg=>sg.label===s)?.markers.some(m=>m.status!=='good')));
-
-  if (PATTERNS.length === 0) {
-    PATTERNS.push({ label:'No convergent patterns detected', v:'', level:'info', fromSys:[] });
-  }
-
-  // ── Root drivers ──────────────────────────────────────────────────────────
-  const hasInflam = sysGroups.find(s=>s.label==='Inflammation')?.markers.some(m=>m.status!=='good');
-  const hasGluc   = sysGroups.find(s=>s.label==='Glucose Metabolism')?.markers.some(m=>m.status!=='good');
-  const hasLipid  = sysGroups.find(s=>s.label==='Cardiovascular')?.markers.some(m=>m.status!=='good');
-  const hasOther  = sysGroups.find(s=>s.label==='Other Systems')?.markers.some(m=>m.status!=='good');
-
-  const ALL_DRIVERS = [
-    { label:'CHRONIC\nINFLAMMATION',       color:'#B0432C', icon:'🌡️',
-      v: markers.filter(m=>/crp|il-6/i.test(m.name)).map(m=>`${m.name} ${m.value??''}`).join(' · ') || 'hs-CRP, IL-6',
-      active: !!hasInflam,
-      detail:'Persistent low-grade inflammation — ASCVD multiplier and cellular damage driver.',
-      feeds:['Cardiovascular Disease','Neurodegenerative Risks','Cancer Risk'],
-      patterns:['Chronic Systemic Inflammation','Insulin Resistance Cluster'] },
-    { label:'INSULIN\nRESISTANCE',         color:'#3A7A4C', icon:'⚙️',
-      v: markers.filter(m=>/hba1c|insulin|homa/i.test(m.name)).map(m=>`${m.name} ${m.value??''}`).join(' · ') || 'HbA1c, HOMA-IR',
-      active: !!hasGluc,
-      detail:'Hepatic insulin resistance driving glycemic dysregulation and cardiovascular trajectory.',
-      feeds:['Cardiovascular Disease','Type 2 Diabetes','Liver & Kidney Dysfunction'],
-      patterns:['Insulin Resistance Cluster','Atherogenic Dyslipidemia'] },
-    { label:'STRESS &\nRECOVERY DEFICIT',  color:'#4A3A8A', icon:'🔋',
-      v: 'HRV · Cortisol · Sleep',
-      active: false,
-      detail:'HPA axis dysregulation affecting autonomic and metabolic recovery.',
-      feeds:['Neurodegenerative Risks','Cardiovascular Disease'],
-      patterns:['Hormonal Dysregulation'] },
-    { label:'METABOLIC\nOVERLOAD',         color:'#B08050', icon:'⚖️',
-      v: markers.filter(m=>/triglyceride|ldl|chol/i.test(m.name)).map(m=>`${m.name} ${m.value??''}`).join(' · ') || 'Triglycerides, LDL',
-      active: !!hasLipid,
-      detail:'Excess lipid and metabolic burden driving multi-pathway cardiovascular and hepatic risk.',
-      feeds:['Cardiovascular Disease','Type 2 Diabetes'],
-      patterns:['Atherogenic Dyslipidemia','Insulin Resistance Cluster'] },
-  ];
-
   const activeDrivers = ALL_DRIVERS.filter(d => d.active);
-
-  const ALL_OUTCOMES = [
-    { label:'CARDIOVASCULAR\nDISEASE',      icon:'♡' },
-    { label:'TYPE 2\nDIABETES',             icon:'💧' },
-    { label:'NEURODEGENERATIVE\nRISKS',     icon:'❋' },
-    { label:'CANCER\nRISK',                 icon:'○' },
-    { label:'LIVER & KIDNEY\nDYSFUNCTION', icon:'⬡' },
-  ];
-  const outcomeActive = (o) => activeDrivers.some(d => d.feeds.some(f => {
-    const fl = f.toLowerCase();
-    const ol = o.label.toLowerCase().replace('\n',' ');
-    return ol.includes(fl.split(' ')[0]) || fl.includes(ol.split('\n')[0].toLowerCase().split(' ')[0]);
-  }));
+  const ALL_OUTCOMES  = OUTCOMES_MODEL;
+  const DISEASES      = OUTCOMES_MODEL;
+  // buildConvergence has already resolved which outcomes an active driver feeds.
+  const outcomeActive = (o) => !!o.active;
 
   // ── SVG flow layout — matching template exactly ───────────────────────────
   // Biomarkers: system groups with icons
@@ -1770,8 +1672,7 @@ function ConvergenceTab({ triage, markers }) {
   const colTitles = ['BIOMARKERS','PATTERNS','ROOT DRIVERS','OUTCOME RISKS'];
   const colSubs   = ['Multiple systems','Hidden connections',"What's really causing",'Where it can lead'];
 
-  const outOfRange = markers.filter(m => m.status === 'bad');
-  const borderline = markers.filter(m => m.status === 'warn');
+  // outOfRange / borderline now come from buildConvergence above.
 
   return (
     <div>
@@ -2286,297 +2187,13 @@ function ActionPlanTab({ triage, missing, patientId, recordId, navigatorId, pati
 // window.print() on the main page prints the whole app (nav sidebar etc).
 // Instead we open a blank window, inject the report HTML + styles, and print that.
 
-const buildPrintHtml = (reportId, patient, triage, markers, missing, healthRecord, history = []) => {
-  const level = rl(triage.consensusRiskLevel);
-  const score = triage.consensusRiskScore ?? 0;
-  const initials = `${patient?.firstName?.[0]||''}${patient?.lastName?.[0]||''}`.toUpperCase();
-  const fullName = `${patient?.firstName||''} ${patient?.lastName||''}`.trim() || 'Patient';
-
-  const statusLabel = (s) => s === 'bad' ? 'OUT OF RANGE' : s === 'warn' ? 'BORDERLINE' : 'OPTIMAL';
-  const statusColor = (s) => s === 'bad' ? '#B0432C' : s === 'warn' ? '#B0892C' : '#3A7A4C';
-  const statusBg    = (s) => s === 'bad' ? '#ECCFC5' : s === 'warn' ? '#EFE3C0' : '#DAE7D8';
-
-  const markerRows = markers.map(m => `
-    <tr>
-      <td style="padding:9px 8px;border-bottom:1px solid #EDE4CF;font-weight:500">${m.name}</td>
-      <td style="padding:9px 8px;border-bottom:1px solid #EDE4CF;font-family:'Cormorant Garamond',serif;font-size:16px">${m.value??'—'} <span style="font-size:10px;color:#8A8F9D">${m.unit}</span></td>
-      <td style="padding:9px 8px;border-bottom:1px solid #EDE4CF;font-family:monospace;font-size:11px;color:#8A8F9D">ref ${m.range}</td>
-      <td style="padding:9px 8px;border-bottom:1px solid #EDE4CF">
-        <span style="font-size:10px;font-weight:600;padding:2px 8px;border-radius:99px;background:${statusBg(m.status)};color:${statusColor(m.status)};text-transform:uppercase;letter-spacing:.04em">${statusLabel(m.status)}</span>
-      </td>
-    </tr>`).join('');
-
-  const missingHtml = missing.length > 0 ? `
-    <div style="background:#F4EBCF;border:1px solid #EFE3C0;border-radius:8px;padding:10px 14px;margin:16px 0;font-size:12px;color:#7a5a10">
-      ⚠ <strong>Missing markers:</strong> ${missing.join(', ')}
-    </div>` : '';
-
-  const ringSize = 80, rs = 7;
-  const r2 = (ringSize - rs) / 2;
-  const C2 = 2 * Math.PI * r2;
-  const rOffset = C2 * (1 - score / 100);
-  const rColor2 = score >= 70 ? '#B0432C' : score >= 40 ? '#B0892C' : '#3A7A4C';
-
-  return `<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="utf-8"/>
-<title>Previu Smart Report — ${fullName}</title>
-<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600;700&family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500;1,600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet"/>
-<style>
-*{box-sizing:border-box;margin:0;padding:0}
-body{font-family:"Inter Tight",sans-serif;background:#F4EEE3;color:#1A2841;font-size:13px;padding:28px 36px 60px;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-@page{margin:1.5cm 2cm}
-.topbar{display:flex;align-items:center;justify-content:space-between;padding-bottom:16px;border-bottom:1px solid #E2D7BF;margin-bottom:20px}
-.brand{display:flex;align-items:center;gap:12px}
-.brand-mark{width:32px;height:32px;border:1.5px solid #B0892C;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#8A6A1F;font-family:"Cormorant Garamond",serif;font-style:italic;font-weight:600;font-size:19px}
-.brand-name{font-family:"Cormorant Garamond",serif;font-size:20px;font-weight:600;color:#1A2841}
-.brand-sub{font-size:9px;color:#8A8F9D;text-transform:uppercase;letter-spacing:.14em;margin-top:2px}
-.ph{background:#FBF7EE;border:1px solid #E2D7BF;border-radius:14px;padding:18px 22px;display:grid;grid-template-columns:1fr auto;gap:20px;align-items:center;margin-bottom:18px}
-.ph-l{display:flex;align-items:center;gap:16px}
-.avatar{width:52px;height:52px;border-radius:50%;background:#1A2841;display:flex;align-items:center;justify-content:center;color:#B0892C;font-family:"Cormorant Garamond",serif;font-style:italic;font-weight:600;font-size:22px;border:1.5px solid #B0892C}
-.pname{font-family:"Cormorant Garamond",serif;font-size:20px;font-weight:500;color:#1A2841;margin-bottom:5px}
-.pmeta{font-size:11px;color:#5A6478}
-.ph-r{display:flex;gap:24px;align-items:center}
-.ring-area{display:flex;align-items:center;gap:12px}
-.score-v{font-family:"Cormorant Garamond",serif;font-weight:500;font-size:36px;letter-spacing:-.02em;line-height:1;color:#1A2841}
-.score-v sup{font-size:12px;color:#8A8F9D;font-family:"Inter Tight",sans-serif}
-.score-lbl{font-size:9px;text-transform:uppercase;letter-spacing:.14em;color:#8A8F9D;margin-top:4px}
-.score-band{font-size:11px;font-weight:600;margin-top:4px}
-.stats{display:flex;gap:16px;padding-left:18px;border-left:1px solid #E2D7BF}
-.sl{font-size:9px;text-transform:uppercase;letter-spacing:.12em;color:#8A8F9D;margin-bottom:3px}
-.sv{font-family:"Cormorant Garamond",serif;font-weight:500;font-size:18px;color:#1A2841}
-.section-title{font-size:10.5px;text-transform:uppercase;letter-spacing:.16em;color:#1A2841;font-weight:600;margin:22px 0 10px}
-.ai-box{background:#1A2841;color:#F4EEE3;border-radius:14px;padding:18px 22px;margin:16px 0;display:grid;grid-template-columns:auto 1fr;gap:16px}
-.ai-glyph{width:34px;height:34px;border-radius:50%;border:1px solid #B0892C;display:flex;align-items:center;justify-content:center;color:#B0892C;font-size:14px}
-.ai-lbl{font-size:9px;text-transform:uppercase;letter-spacing:.18em;color:#B0892C;margin-bottom:6px;font-weight:600}
-.ai-title{font-family:"Cormorant Garamond",serif;font-style:italic;font-weight:500;font-size:19px;color:#FBF7EE;margin-bottom:6px}
-.ai-body{font-size:12.5px;color:rgba(244,238,227,.78);line-height:1.6}
-.bm-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:9px;margin-bottom:16px}
-.bm{background:#FBF7EE;border:1px solid #E2D7BF;border-radius:10px;padding:12px 12px 10px}
-.bm-name{font-size:9.5px;font-weight:600;color:#5A6478;text-transform:uppercase;letter-spacing:.12em;margin-bottom:8px}
-.bm-val{font-family:"Cormorant Garamond",serif;font-size:28px;font-weight:500;color:#1A2841;letter-spacing:-.025em;line-height:1}
-.bm-unit{font-size:10px;color:#8A8F9D}
-.bm-foot{display:flex;align-items:center;justify-content:space-between;margin-top:8px;font-size:10px;color:#8A8F9D}
-.bm-range{font-family:monospace;font-size:9.5px}
-.mk-table{width:100%;border-collapse:collapse}
-.mk-table th{text-align:left;padding:6px 8px;font-size:9.5px;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:#8A8F9D;border-bottom:2px solid #E2D7BF}
-.rec{background:#FBF7EE;border:1px solid #E2D7BF;border-radius:10px;padding:13px 16px;font-size:13px;color:#2D3A52;line-height:1.65}
-.action{background:#FBF7EE;border:1px solid #E2D7BF;border-radius:10px;padding:13px 15px;margin-bottom:8px;display:grid;grid-template-columns:auto 1fr auto;gap:12px}
-.pb{width:42px;padding:4px 0;border-radius:99px;text-align:center;font-weight:600;font-size:9.5px;letter-spacing:.12em;text-transform:uppercase}
-.pb.p1{background:#B0432C;color:#FBF7EE} .pb.p2{background:#B0892C;color:#FBF7EE} .pb.p3{background:#324769;color:#FBF7EE}
-.acat{font-size:9.5px;text-transform:uppercase;letter-spacing:.12em;color:#8A6A1F;font-weight:600;margin-bottom:3px}
-.atitle{font-family:"Cormorant Garamond",serif;font-size:15px;font-weight:500;color:#1A2841;margin-bottom:4px}
-.abody{font-size:11.5px;color:#5A6478;line-height:1.55}
-.aw{text-align:right;font-size:10px;color:#8A8F9D;text-transform:uppercase;letter-spacing:.1em}
-.aw strong{display:block;font-family:"Cormorant Garamond",serif;font-style:italic;font-size:14px;color:#1A2841;text-transform:none;font-weight:500;margin-top:2px}
-.footer{margin-top:36px;padding-top:14px;border-top:1px solid #E2D7BF;display:flex;justify-content:space-between;font-size:10px;color:#8A8F9D}
-</style>
-</head>
-<body>
-<div class="topbar">
-  <div class="brand">
-    <div class="brand-mark">P</div>
-    <div><div class="brand-name">Previu</div><div class="brand-sub">Health AI Intelligence Report</div></div>
-  </div>
-  <div style="font-size:11px;color:#5A6478">Report <strong>${reportId}</strong> &nbsp;·&nbsp; Draw date <strong>${fmtDate(healthRecord?.drawDate)}</strong> &nbsp;·&nbsp; Generated <strong>${fmtDate(triage.createdAt)}</strong></div>
-</div>
-
-<div class="ph">
-  <div class="ph-l">
-    <div class="avatar">${initials}</div>
-    <div>
-      <div class="pname">${fullName}</div>
-      <div class="pmeta">${[patient?.age ? `${patient.age}y` : '', patient?.gender || '', patient?.bloodType ? `Blood ${patient.bloodType}` : '', healthRecord?.labName || '', healthRecord?.fileName || ''].filter(Boolean).join(' · ')}</div>
-    </div>
-  </div>
-  <div class="ph-r">
-    <div class="ring-area">
-      <svg width="${ringSize}" height="${ringSize}">
-        <circle cx="${ringSize/2}" cy="${ringSize/2}" r="${r2}" fill="none" stroke="#E2D7BF" stroke-width="${rs}"/>
-        <circle cx="${ringSize/2}" cy="${ringSize/2}" r="${r2}" fill="none" stroke="${rColor2}" stroke-width="${rs}"
-          stroke-dasharray="${C2}" stroke-dashoffset="${rOffset}" stroke-linecap="round"
-          transform="rotate(-90 ${ringSize/2} ${ringSize/2})"/>
-      </svg>
-      <div>
-        <div class="score-v">${score}<sup>/100</sup></div>
-        <div class="score-lbl">Risk Score</div>
-        <div class="score-band" style="color:${rColor2}">${String(triage.consensusRiskLevel||'—').toUpperCase()}</div>
-      </div>
-    </div>
-    <div class="stats">
-      <div><div class="sl">Model1</div><div class="sv">${triage.claudeRiskScore??'—'}</div></div>
-      <div><div class="sl">Rnd Forest</div><div class="sv">${triage.rfRiskScore??'—'}</div></div>
-      <div><div class="sl">Model3 · shadow</div><div class="sv">${model3(triage).v ?? '—'}</div></div>
-      <div><div class="sl">Markers</div><div class="sv">${markers.length}</div></div>
-    </div>
-  </div>
-</div>
-
-${triage.hasAcuteAlert ? `<div style="background:linear-gradient(135deg,#8C2A2F,#B0432C);color:#FBF7EE;border-radius:12px;padding:14px 18px;margin-bottom:16px;display:grid;grid-template-columns:auto 1fr;gap:12px;align-items:center">
-  <div style="font-size:20px">🚨</div>
-  <div><div style="font-family:'Cormorant Garamond',serif;font-size:16px;font-weight:500;margin-bottom:3px">Acute Alert — Immediate Clinical Review Required</div><div style="font-size:12px;color:rgba(244,238,227,.85)">${triage.acuteAlertDetail||''}</div></div>
-</div>` : ''}
-
-${triage.claudeKeyFindings ? `
-<div class="ai-box">
-  <div class="ai-glyph">🧠</div>
-  <div>
-    <div class="ai-lbl">Model1 · Clinical Intelligence</div>
-    <div class="ai-title">Key Findings</div>
-    <div class="ai-body">${triage.claudeKeyFindings}</div>
-  </div>
-</div>` : ''}
-
-${markers.length > 0 ? `
-<div class="section-title">Key Biomarkers</div>
-<div class="bm-grid">
-${markers.slice(0,8).map(m => `
-  <div class="bm">
-    <div class="bm-name">${m.name}</div>
-    <div class="bm-val">${m.value??'—'} <span class="bm-unit">${m.unit}</span></div>
-    <div class="bm-foot"><span class="bm-range">ref ${m.range}</span>
-      <span style="font-size:9px;font-weight:600;padding:1px 6px;border-radius:99px;background:${statusBg(m.status)};color:${statusColor(m.status)}">${statusLabel(m.status)}</span>
-    </div>
-  </div>`).join('')}
-</div>
-<div class="section-title">All Markers</div>
-<table class="mk-table">
-  <thead><tr><th>Marker</th><th>Value</th><th>Reference</th><th>Status</th></tr></thead>
-  <tbody>${markerRows}</tbody>
-</table>` : ''}
-
-${triage.claudeRecommendation ? `
-<div class="section-title">Clinical Recommendation</div>
-<div class="rec">${triage.claudeRecommendation}</div>` : ''}
-
-${missingHtml}
-
-<div class="section-title" style="margin-top:28px;border-top:2px solid #E2D7BF;padding-top:18px">Disease Risk Analysis</div>
-<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:4px">
-${(()=>{
-  const risks=[];
-  const hasM=(n)=>markers.some(m=>m.name?.toLowerCase().includes(n));
-  const cvd=markers.filter(m=>['ldl','hdl','triglyceride','cholesterol','crp','apob','homocysteine'].some(k=>m.name?.toLowerCase().includes(k)));
-  if(cvd.length>0){
-    const pct=Math.min(Math.round(score*0.35),95);
-    const clr=pct>=60?'#B0432C':pct>=35?'#B0892C':'#3A7A4C';
-    risks.push(`<div style="background:#FBF7EE;border:1px solid #E2D7BF;border-radius:10px;padding:14px 16px">
-      <div style="font-size:9.5px;text-transform:uppercase;letter-spacing:.1em;color:#8A8F9D;margin-bottom:2px">10-year ASCVD</div>
-      <div style="font-family:'Cormorant Garamond',serif;font-size:17px;font-weight:500;color:#1A2841;margin-bottom:6px">Cardiovascular Disease</div>
-      <div style="display:flex;align-items:flex-end;gap:8px;margin-bottom:6px">
-        <span style="font-family:'Cormorant Garamond',serif;font-size:32px;font-weight:500;color:${clr};line-height:1">${pct}%</span>
-        <span style="font-size:10px;font-weight:600;padding:2px 8px;border-radius:99px;background:${statusBg(pct>=60?'bad':pct>=35?'warn':'good')};color:${clr}">${pct>=60?'ELEVATED':pct>=35?'BORDERLINE':'LOW'}</span>
-      </div>
-      <div style="font-size:11.5px;color:#5A6478;line-height:1.5">Based on lipid panel: ${cvd.map(m=>m.name+' '+m.value).join(', ')}</div>
-    </div>`);
-  }
-  const met=markers.filter(m=>['glucose','hba1c','insulin','homa','triglyceride','hdl'].some(k=>m.name?.toLowerCase().includes(k)));
-  if(met.length>0){
-    const bad=met.filter(m=>m.status!=='good').length;
-    const pct=Math.min(Math.round(bad/Math.max(met.length,1)*80),85);
-    const clr=pct>=50?'#B0432C':pct>=25?'#B0892C':'#3A7A4C';
-    risks.push(`<div style="background:#FBF7EE;border:1px solid #E2D7BF;border-radius:10px;padding:14px 16px">
-      <div style="font-size:9.5px;text-transform:uppercase;letter-spacing:.1em;color:#8A8F9D;margin-bottom:2px">Current presence</div>
-      <div style="font-family:'Cormorant Garamond',serif;font-size:17px;font-weight:500;color:#1A2841;margin-bottom:6px">Metabolic Syndrome</div>
-      <div style="display:flex;align-items:flex-end;gap:8px;margin-bottom:6px">
-        <span style="font-family:'Cormorant Garamond',serif;font-size:32px;font-weight:500;color:${clr};line-height:1">${pct}%</span>
-        <span style="font-size:10px;font-weight:600;padding:2px 8px;border-radius:99px;background:${statusBg(pct>=50?'bad':pct>=25?'warn':'good')};color:${clr}">${pct>=50?'HIGH':pct>=25?'ELEVATED':'LOW'}</span>
-      </div>
-      <div style="font-size:11.5px;color:#5A6478;line-height:1.5">${bad} of ${met.length} metabolic markers outside optimal range</div>
-    </div>`);
-  }
-  return risks.join('')||'<div style="color:#8A8F9D;font-size:13px;padding:12px">Insufficient marker data for disease risk analysis.</div>';
-})()}
-</div>
-
-<div class="section-title" style="margin-top:24px">Trajectory &amp; Convergence</div>
-${history.length > 0 ? `
-<div style="background:#FBF7EE;border:1px solid #E2D7BF;border-radius:10px;padding:14px 16px;margin-bottom:12px">
-  <div style="font-size:10px;text-transform:uppercase;letter-spacing:.14em;color:#8A8F9D;margin-bottom:10px;font-weight:700">Longitudinal Marker Comparison · ${history.length + 1} draws</div>
-  <table style="width:100%;border-collapse:collapse;font-size:12px">
-    <thead>
-      <tr style="border-bottom:2px solid #E2D7BF">
-        <th style="text-align:left;padding:5px 8px;font-size:9.5px;color:#8A8F9D;text-transform:uppercase;letter-spacing:.08em">Marker</th>
-        <th style="text-align:left;padding:5px 8px;font-size:9.5px;color:#8A8F9D;text-transform:uppercase;letter-spacing:.08em">Current</th>
-        ${history.map((_,i)=>`<th style="text-align:left;padding:5px 8px;font-size:9.5px;color:#8A8F9D;text-transform:uppercase;letter-spacing:.08em">Draw -${i+1}</th>`).join('')}
-        <th style="text-align:left;padding:5px 8px;font-size:9.5px;color:#8A8F9D;text-transform:uppercase;letter-spacing:.08em">Trend</th>
-      </tr>
-    </thead>
-    <tbody>
-    ${markers.slice(0,8).map(m=>{
-      const priorVals=history.map(h=>{
-        try{
-          const pr=JSON.parse((h.claudeRawResponse||'{}').replace(/```json|```/g,'').trim());
-          const pm=(pr.markers||[]).find(x=>x.name?.toLowerCase().includes(m.name?.toLowerCase().split(' ')[0]));
-          return pm?pm.value:null;
-        }catch{return null;}
-      });
-      const prev=priorVals.find(v=>v!=null);
-      const curr=parseFloat(m.value);
-      const pre=parseFloat(prev);
-      const delta=!isNaN(curr)&&!isNaN(pre)?(curr-pre).toFixed(2):null;
-      const arrow=delta===null?'—':parseFloat(delta)>0?'↑':parseFloat(delta)<0?'↓':'→';
-      const ac=delta===null?'#8A8F9D':parseFloat(delta)>0?(m.status==='bad'?'#B0432C':'#3A7A4C'):'#3A7A4C';
-      return `<tr style="border-bottom:1px solid #EDE4CF">
-        <td style="padding:8px 8px;font-weight:500;color:#1A2841">${m.name}</td>
-        <td style="padding:8px 8px;font-family:'Cormorant Garamond',serif;font-size:15px;color:#1A2841">${m.value??'—'} <span style="font-size:10px;color:#8A8F9D">${m.unit}</span></td>
-        ${priorVals.map(v=>`<td style="padding:8px 8px;color:#8A8F9D;font-size:12px">${v??'—'}</td>`).join('')}
-        <td style="padding:8px 8px;font-weight:700;font-size:15px;color:${ac}">${arrow} ${delta??`<span style="font-size:10px;color:#8A8F9D">No prior</span>`}</td>
-      </tr>`;
-    }).join('')}
-    </tbody>
-  </table>
-</div>` : '<div style="background:#FBF7EE;border:1px solid #E2D7BF;border-radius:8px;padding:11px 14px;margin-bottom:12px;font-size:12px;color:#8A8F9D">Upload 2+ blood test reports to enable longitudinal trajectory tracking.</div>'}
-<div style="background:#1A2841;color:#F4EEE3;border-radius:12px;padding:16px 20px;margin-bottom:12px;display:grid;grid-template-columns:auto 1fr;gap:14px">
-  <div style="width:32px;height:32px;border-radius:50%;border:1px solid #B0892C;display:flex;align-items:center;justify-content:center;color:#B0892C;font-size:13px">📈</div>
-  <div>
-    <div style="font-size:9px;text-transform:uppercase;letter-spacing:.18em;color:#B0892C;margin-bottom:5px;font-weight:600">AI Direction Assessment</div>
-    <div style="font-family:'Cormorant Garamond',serif;font-style:italic;font-size:18px;color:${score>=70?'#ECCFC5':score>=40?'#EFE3C0':'#DAE7D8'};margin-bottom:5px">${score>=70?'Deteriorating':score>=40?'Watch — Intervention Needed':'Stable'}</div>
-    <div style="font-size:12px;color:rgba(244,238,227,.78);line-height:1.55">${triage.claudeKeyFindings||''} ${triage.claudeRecommendation?'Recommendation: '+triage.claudeRecommendation:''}</div>
-  </div>
-</div>
-${(()=>{
-  const systems=[
-    {l:'Cardiovascular',keys:['ldl','hdl','triglyceride','cholesterol','crp','apob']},
-    {l:'Metabolic',keys:['glucose','hba1c','insulin','homa']},
-    {l:'Renal',keys:['egfr','creatinine','urea','uacr']},
-    {l:'Hepatic',keys:['alt','ast','ggt','bilirubin']},
-    {l:'Inflammatory',keys:['crp','ferritin','fibrinogen']},
-  ];
-  return systems.map(s=>{
-    const sm=markers.filter(m=>s.keys.some(k=>m.name?.toLowerCase().includes(k)));
-    if(!sm.length)return'';
-    const ab=sm.filter(m=>m.status!=='good');
-    return`<div style="background:#FBF7EE;border:1px solid #E2D7BF;border-left:3px solid ${ab.length?'#B0892C':'#3A7A4C'};border-radius:8px;padding:10px 14px;margin-bottom:7px;display:flex;align-items:center;justify-content:space-between">
-      <div style="font-family:'Cormorant Garamond',serif;font-size:15px;color:#1A2841;font-weight:500">${s.l}</div>
-      <div style="display:flex;gap:8px;align-items:center">
-        <span style="font-size:10px;color:#8A8F9D">${sm.length} marker${sm.length!==1?'s':''}</span>
-        ${ab.length?ab.map(m=>`<span style="font-size:9.5px;font-weight:600;padding:2px 7px;border-radius:99px;background:#EFE3C0;color:#8A6A1F">${m.name} ${m.value}</span>`).join(''):`<span style="font-size:9.5px;font-weight:600;padding:2px 7px;border-radius:99px;background:#DAE7D8;color:#3A7A4C">All optimal</span>`}
-      </div>
-    </div>`;
-  }).join('');
-})()}
-
-<div class="section-title" style="margin-top:24px">Action Plan</div>
-${[
-  triage.hasAcuteAlert ? { p:'P1', cat:'Urgent', title:'Immediate clinical review', body: triage.acuteAlertDetail||'', win:'Today' } : null,
-  triage.claudeRecommendation ? { p: triage.hasAcuteAlert ? 'P2' : 'P1', cat:'Recommendation', title:'Follow clinical recommendation', body: triage.claudeRecommendation, win:'This week' } : null,
-  missing.length > 0 ? { p:'P2', cat:'Diagnostics', title:'Order missing markers', body: missing.join(', '), win:'Next visit' } : null,
-  { p:'P3', cat:'Monitoring', title:'Schedule 90-day re-panel', body:'Re-test to track marker trends and trajectory.', win:'90 days' },
-].filter(Boolean).map(a => `
-  <div class="action">
-    <span class="pb ${a.p.toLowerCase()}">${a.p}</span>
-    <div><div class="acat">${a.cat}</div><div class="atitle">${a.title}</div><div class="abody">${a.body}</div></div>
-    <div class="aw">Window<strong>${a.win}</strong></div>
-  </div>`).join('')}
-
-<div class="footer">
-  <span>🔒 Your data is private, secure, and yours for life.</span>
-  <span>© 2026 Previu Health · AI-assisted report · For clinical use under guidance of a licensed provider</span>
-</div>
-</body></html>`;
-};
+// buildPrintHtml lives in src/utils/triageReportPrint.js and is imported above.
+//
+// It used to be duplicated here — the util's own header said the two copies
+// were "copied verbatim ... keep both copies in sync, or take on the (real, but
+// riskier) refactor". They did not stay in sync, and the cost showed up as an
+// exported PDF missing whole tabs. One copy now, so a section added to the
+// report reaches both the Download PDF button and the patient-chat download.
 
 // ── Main Modal ────────────────────────────────────────────────────────────────
 
@@ -2719,7 +2336,8 @@ export default function TriageReportModal({ triageResult, healthRecord, patient,
     // Open a dedicated print window — never print the main app page
     const win = window.open('', '_blank', 'width=1000,height=700');
     if (!win) { alert('Pop-up blocked. Please allow pop-ups for this site and try again.'); return; }
-    const html = buildPrintHtml(reportId, patient, triageResult, markers, allMissing, healthRecord, triageHistory);
+    const html = buildPrintHtml(reportId, patient, triageResult, markers, allMissing,
+                                healthRecord, triageHistory, rfMarkers);
     win.document.open();
     win.document.write(html);
     win.document.close();
