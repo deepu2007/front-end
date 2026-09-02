@@ -632,7 +632,13 @@ function OverviewTab({ triage, markers, missing, hideAcuteAlert = false }) {
         </div>
         <div style={{ display:'flex', gap:22 }}>
           {[
-            { l:'Model1', v:triage.claudeRiskScore, rl:triage.claudeRiskLevel },
+            // markers.length is Model1's own input count — buildMarkers()
+            // reads it straight off claudeRawResponse.markers, the same
+            // array "All Markers" renders. Model3 has shown "N markers · N
+            // systems" here since it shipped; Model1 sat next to it with no
+            // count at all, which read as if only Model3 tracked what it used.
+            { l:'Model1', v:triage.claudeRiskScore, rl:triage.claudeRiskLevel,
+              sub: markers.length > 0 ? `${markers.length} marker${markers.length === 1 ? '' : 's'}` : null },
             { l:'Model2', v:triage.rfRiskScore, rl:triage.rfRiskLevel },
             // Model 3 runs in shadow: it is recorded but drives nothing. The
             // sub-line says so on every render, because a third number beside
