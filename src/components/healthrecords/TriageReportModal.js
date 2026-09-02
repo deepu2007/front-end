@@ -57,6 +57,39 @@ const rl = (level) => {
   return 'unknown';
 };
 
+/**
+ * Model 3 — the deterministic engine, running in SHADOW.
+ *
+ * It is recorded on every triage and drives nothing: consensusRiskScore and
+ * javaRiskScore remain the fields of record, and every escalation keys off
+ * them. This helper exists so all three places that render Model 3 (the
+ * consensus strip, the header summary, and the PDF export) agree on how a
+ * shadow verdict reads.
+ *
+ * THE NULL CASE IS THE IMPORTANT ONE. deterministicEvaluatedAt is null when
+ * the evaluation never ran — the triage predates the feature, or the
+ * evaluator failed open. That must render as "not evaluated" and NEVER as a
+ * score, because a missing verdict and a low verdict mean opposite things to
+ * a navigator. Returning v:null lets each call site fall back to its own
+ * em-dash rather than inventing a zero.
+ */
+const model3 = (t) => {
+  if (!t || !t.deterministicEvaluatedAt) {
+    return { v: null, rl: null, sub: 'not evaluated', title: 'Deterministic engine did not run for this triage' };
+  }
+  // Read alongside the score: a low score from 3 markers means something
+  // different from a low score from 39.
+  const bits = [];
+  if (t.deterministicMarkersScored != null) bits.push(`${t.deterministicMarkersScored} markers`);
+  if (t.deterministicConvergence  != null) bits.push(`${t.deterministicConvergence} system${t.deterministicConvergence === 1 ? '' : 's'}`);
+  return {
+    v:     t.deterministicRiskScore,
+    rl:    t.deterministicRiskLevel,
+    sub:   bits.join(' · ') || 'shadow only',
+    title: [t.deterministicRationale, 'Shadow — does not affect consensus or escalation'].filter(Boolean).join(' — '),
+  };
+};
+
 const riskColor  = (l) => ({ high:'var(--rpt-bad)', moderate:'var(--rpt-warn)', low:'var(--rpt-good)', unknown:'var(--rpt-ink-4)' })[rl(l)] || 'var(--rpt-ink-4)';
 const riskTint   = (l) => ({ high:'var(--rpt-bad-tint)', moderate:'var(--rpt-warn-tint)', low:'var(--rpt-good-tint)', unknown:'var(--rpt-bg-2)' })[rl(l)] || 'var(--rpt-bg-2)';
 const statusCls  = (s) => s === 'bad' || s === 'critical' ? 'bad' : s === 'warn' || s === 'elevated' ? 'warn' : s === 'good' || s === 'normal' ? 'good' : 'info';
@@ -562,14 +595,23 @@ function OverviewTab({ triage, markers, missing, hideAcuteAlert = false }) {
           {[
             { l:'Model1', v:triage.claudeRiskScore, rl:triage.claudeRiskLevel },
             { l:'Model2', v:triage.rfRiskScore, rl:triage.rfRiskLevel },
+            // Model 3 runs in shadow: it is recorded but drives nothing. The
+            // sub-line says so on every render, because a third number beside
+            // two that DO drive the consensus is otherwise indistinguishable
+            // from one that does.
+            { l:'Model3', ...model3(triage), shadow:true },
             { l:'Confidence', v:`${triage.rfConfidence ?? '—'}%`, sub:`${triage.rfTreesUsed}/${triage.rfTotalTrees} trees` },
           ].map((s,i) => (
             <React.Fragment key={i}>
               {i > 0 && <div style={{ width:1, background:'var(--rpt-line)' }} />}
-              <div>
-                <div className="rpt-ss-l">{s.l}</div>
+              <div style={s.shadow ? { opacity:.82 } : undefined}>
+                <div className="rpt-ss-l">
+                  {s.l}
+                  {s.shadow && <span style={{ marginLeft:5, fontSize:8.5, letterSpacing:'.1em', padding:'1px 4px', borderRadius:2, border:'1px solid var(--rpt-line)', color:'var(--rpt-ink-4)' }}>SHADOW</span>}
+                </div>
                 <div className={`rpt-ss-v ${s.rl ? rl(s.rl) : ''}`}>{s.v ?? '—'}</div>
-                {s.rl ? <Badge level={rl(s.rl)} label={String(s.rl||'').toUpperCase()} /> : <div style={{ fontSize:10.5, color:'var(--rpt-ink-4)' }}>{s.sub}</div>}
+                {s.rl && <Badge level={rl(s.rl)} label={String(s.rl||'').toUpperCase()} />}
+                {s.sub && <div style={{ fontSize:10.5, color:'var(--rpt-ink-4)' }}>{s.sub}</div>}
               </div>
             </React.Fragment>
           ))}
@@ -2365,6 +2407,7 @@ body{font-family:"Inter Tight",sans-serif;background:#F4EEE3;color:#1A2841;font-
     <div class="stats">
       <div><div class="sl">Model1</div><div class="sv">${triage.claudeRiskScore??'—'}</div></div>
       <div><div class="sl">Rnd Forest</div><div class="sv">${triage.rfRiskScore??'—'}</div></div>
+      <div><div class="sl">Model3 · shadow</div><div class="sv">${model3(triage).v ?? '—'}</div></div>
       <div><div class="sl">Markers</div><div class="sv">${markers.length}</div></div>
     </div>
   </div>
@@ -2788,6 +2831,10 @@ export default function TriageReportModal({ triageResult, healthRecord, patient,
               <div className="rpt-sum-stats">
                 <div><div className="rpt-ss-l">Model1</div><div className={`rpt-ss-v ${rl(triageResult.claudeRiskLevel)}`}>{triageResult.claudeRiskScore??'—'}</div></div>
                 <div><div className="rpt-ss-l">Rnd Forest</div><div className={`rpt-ss-v ${rl(triageResult.rfRiskLevel)}`}>{triageResult.rfRiskScore??'—'}</div></div>
+                <div title={model3(triageResult).title}>
+                  <div className="rpt-ss-l">Model3 <span style={{ fontSize:8.5, letterSpacing:'.1em', color:'var(--rpt-ink-4)' }}>SHADOW</span></div>
+                  <div className={`rpt-ss-v ${rl(triageResult.deterministicRiskLevel)}`}>{model3(triageResult).v ?? '—'}</div>
+                </div>
                 <div><div className="rpt-ss-l">Markers</div><div className={`rpt-ss-v ${markers.filter(m=>m.status==='bad').length > 0 ? 'bad' : markers.filter(m=>m.status==='warn').length > 0 ? 'warn' : 'good'}`}>{markers.length}</div></div>
               </div>
             </div>
