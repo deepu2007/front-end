@@ -772,7 +772,7 @@ export default function PatientHealthTimeline() {
             {/* Section 2 — Risk score timeline */}
             <Section
               title="Risk score per draw"
-              subtitle="Consensus score from Model1 + Model2 ensemble"
+              subtitle="Consensus score from Claude"
             >
               <RiskTimeline
                 reports={reports}
