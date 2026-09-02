@@ -96,7 +96,14 @@ const buildMarkers = (claudeResult) => {
   }));
 };
 
-export const buildPrintHtml = (reportId, patient, triage, markers, missing, healthRecord, history = [], rfMarkers = []) => {
+/** Why a marker could not be scored, in words a clinician reads rather than an enum. */
+const M3_UNSCORED = {
+  UNMAPPED_CODE:         'no canonical code',
+  EXCLUDED_FROM_SCORING: 'excluded by rule',
+  SEVERITY_UNRESOLVED:   'could not be classified',
+};
+
+export const buildPrintHtml = (reportId, patient, triage, markers, missing, healthRecord, history = [], rfMarkers = [], m3 = { scored: [], unscored: [], systems: {} }) => {
   const level = rl(triage.consensusRiskLevel);
   const score = triage.consensusRiskScore ?? 0;
   const initials = `${patient?.firstName?.[0]||''}${patient?.lastName?.[0]||''}`.toUpperCase();
@@ -282,6 +289,7 @@ body{font-family:"Inter Tight",sans-serif;background:#F4EEE3;color:#1A2841;font-
     <div class="stats">
       <div><div class="sl">Model1</div><div class="sv">${triage.claudeRiskScore??'—'}</div></div>
       <div><div class="sl">Rnd Forest</div><div class="sv">${triage.rfRiskScore??'—'}</div></div>
+      <div><div class="sl">Model3 · shadow</div><div class="sv">${triage.deterministicEvaluatedAt ? (triage.deterministicRiskScore ?? '—') : '—'}</div></div>
       <div><div class="sl">Markers</div><div class="sv">${markers.length}</div></div>
     </div>
   </div>
@@ -343,6 +351,29 @@ ${rfMarkers.map(m => {
     <span style="font-family:'JetBrains Mono',monospace;font-size:10px;color:#8A8F9D">${((m.contribution ?? 0) * 100).toFixed(0)}% · ${esc(st)}</span>
   </div>`;
 }).join('')}` : ''}
+
+${(m3.scored.length > 0 || m3.unscored.length > 0) ? `
+<div class="section-title" style="margin-top:16px">Model3 · Scored Markers — Deterministic Engine</div>
+<div class="note keep" style="margin-bottom:8px">
+  ${m3.scored.length} scored · ${Object.keys(m3.systems).length} system${Object.keys(m3.systems).length === 1 ? '' : 's'} converged · Model3 Score ${triage.deterministicRiskScore ?? '—'}${triage.deterministicRiskLevel ? ` · ${String(triage.deterministicRiskLevel).toUpperCase()}` : ''}
+  — shadow: recorded for review, does not affect the consensus score or any escalation.
+</div>
+${Object.keys(m3.systems).length > 0 ? `
+<table class="mk"><thead><tr><th>Organ System</th><th>Worst Severity</th></tr></thead><tbody>
+${Object.entries(m3.systems).map(([sys, sev]) =>
+  `<tr><td>${esc(sys.charAt(0) + sys.slice(1).toLowerCase())}</td><td>${esc(sev)}</td></tr>`).join('')}
+</tbody></table>` : ''}
+${m3.scored.length > 0 ? `
+<table class="mk" style="margin-top:8px"><thead><tr><th>Marker</th><th>Code</th><th>System</th><th>Severity</th></tr></thead><tbody>
+${m3.scored.map(m =>
+  `<tr><td>${esc(m.name || m.code || '—')}</td><td>${esc(m.code || '—')}</td><td>${esc(m.system ? m.system.charAt(0) + m.system.slice(1).toLowerCase() : '—')}</td><td>${esc(m.severity || '—')}</td></tr>`).join('')}
+</tbody></table>` : ''}
+${m3.unscored.length > 0 ? `
+<div class="note keep" style="margin-top:8px">Shown but not scored — listed because "not recognised" and "excluded by rule" are different findings.</div>
+<table class="mk" style="margin-top:6px"><thead><tr><th>Marker</th><th>Code</th><th>Why not counted</th></tr></thead><tbody>
+${m3.unscored.map(m =>
+  `<tr><td>${esc(m.name || m.code || '—')}</td><td>${esc(m.code || '—')}</td><td>${esc(M3_UNSCORED[m.reason] || m.reason || '—')}</td></tr>`).join('')}
+</tbody></table>` : ''}` : ''}
 
 ${triage.claudeRecommendation ? `
 <div class="section-title">Clinical Recommendation</div>
