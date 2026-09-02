@@ -783,8 +783,37 @@ function MarkersTab({ markers, rfMarkers, m3, triage }) {
         </div>
       )}
 
-      {/* Model 3 — deterministic engine. Shadow: shown for review, drives nothing. */}
-      {(m3.scored.length > 0 || m3.unscored.length > 0) && (
+      {/* Model 3 — deterministic engine. Shadow: shown for review, drives nothing.
+          When there is no evidence document, say so rather than rendering
+          nothing: a silently absent panel is indistinguishable from a broken
+          feature, and every triage evaluated before V95 is in that state. */}
+      {(m3.scored.length === 0 && m3.unscored.length === 0) ? (
+        <div>
+          <div className="rpt-sh">
+            <div className="rpt-st">Model3 <span className="a">· Scored Markers</span></div>
+            <div className="rpt-ss">
+              {triage.deterministicEvaluatedAt ? 'evaluated before evidence capture' : 'not evaluated'}
+            </div>
+          </div>
+          <div className="rpt-panel" style={{ opacity:.85 }}>
+            <div className="rpt-mrow">
+              <div className="rpt-mn" style={{ color:'var(--rpt-ink-4)' }}>
+                {triage.deterministicEvaluatedAt
+                  ? 'This report has a Model 3 verdict but no marker list.'
+                  : 'Model 3 did not run for this report.'}
+              </div>
+              <div className="rpt-ref" style={{ gridColumn:'2 / -1' }}>
+                {triage.deterministicEvaluatedAt
+                  ? 'Its markers were not recorded at the time it was scored. The panel '
+                    + 'appears on reports scored since, and on this one once an '
+                    + 'administrator runs the Model 3 evidence backfill.'
+                  : 'Nothing was recorded for this triage, so there is no verdict to '
+                    + 'check and no markers to list.'}
+              </div>
+            </div>
+          </div>
+        </div>
+      ) : (
         <div>
           <div className="rpt-sh">
             <div className="rpt-st">Model3 <span className="a">· Scored Markers</span></div>

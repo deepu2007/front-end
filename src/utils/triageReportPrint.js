@@ -373,7 +373,16 @@ ${m3.unscored.length > 0 ? `
 <table class="mk" style="margin-top:6px"><thead><tr><th>Marker</th><th>Code</th><th>Why not counted</th></tr></thead><tbody>
 ${m3.unscored.map(m =>
   `<tr><td>${esc(m.name || m.code || '—')}</td><td>${esc(m.code || '—')}</td><td>${esc(M3_UNSCORED[m.reason] || m.reason || '—')}</td></tr>`).join('')}
-</tbody></table>` : ''}` : ''}
+</tbody></table>` : ''}` : `
+<div class="section-title" style="margin-top:16px">Model3 · Scored Markers — Deterministic Engine</div>
+<div class="note keep" style="margin-bottom:8px">
+  ${triage.deterministicEvaluatedAt
+    ? 'This report has a Model 3 verdict but no marker list — its markers were not '
+      + 'recorded at the time it was scored. The panel appears on reports scored '
+      + 'since, and on this one once an administrator runs the Model 3 evidence backfill.'
+    : 'Model 3 did not run for this report, so there is no verdict to check and no '
+      + 'markers to list.'}
+</div>`}
 
 ${triage.claudeRecommendation ? `
 <div class="section-title">Clinical Recommendation</div>
