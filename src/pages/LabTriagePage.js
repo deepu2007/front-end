@@ -40,7 +40,7 @@ export default function LabTriagePage() {
           Cardiac Lab Triage
         </h1>
         <p style={{ fontSize: 14, color: 'var(--text-muted)', margin: 0 }}>
-          Upload a PDF, paste report text, or enter individual marker values — Model1 flags variations and assesses cardiac risk.
+          Upload a PDF, paste report text, or enter individual marker values — Claude flags variations and assesses cardiac risk.
         </p>
       </div>
 
@@ -88,13 +88,12 @@ export default function LabTriagePage() {
             <div style={{ fontSize: 13, color: 'var(--text-muted)', lineHeight: 1.7 }}>
               <p style={{ marginBottom: 10 }}>
                 <strong style={{ color: 'var(--brand-dark)' }}>How it works:</strong> Lab data is sent
-                to Model1 which detects out-of-range markers, scores overall cardiac risk, and
+                to Claude which detects out-of-range markers, scores overall cardiac risk, and
                 generates a plain-English recommendation.
               </p>
               <p style={{ marginBottom: 10 }}>
-                <strong style={{ color: 'var(--brand-dark)' }}>Accuracy:</strong> Model1
-                achieves ~82% accuracy on structured cardiac data (AUC ≈ 0.85). Model2
-                typically reaches 87–89% on the same data.
+                <strong style={{ color: 'var(--brand-dark)' }}>Accuracy:</strong> Claude
+                achieves ~82% accuracy on structured cardiac data (AUC ≈ 0.85).
               </p>
               <p>
                 <strong style={{ color: 'var(--brand-dark)' }}>Coming soon:</strong> Triage results

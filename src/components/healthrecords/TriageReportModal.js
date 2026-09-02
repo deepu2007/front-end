@@ -632,20 +632,23 @@ function OverviewTab({ triage, markers, missing, hideAcuteAlert = false }) {
         </div>
         <div style={{ display:'flex', gap:22 }}>
           {[
-            // markers.length is Model1's own input count — buildMarkers()
+            // markers.length is Claude's own input count — buildMarkers()
             // reads it straight off claudeRawResponse.markers, the same
-            // array "All Markers" renders. Model3 has shown "N markers · N
-            // systems" here since it shipped; Model1 sat next to it with no
-            // count at all, which read as if only Model3 tracked what it used.
-            { l:'Model1', v:triage.claudeRiskScore, rl:triage.claudeRiskLevel,
+            // array "All Markers" renders.
+            { l:'Claude', v:triage.claudeRiskScore, rl:triage.claudeRiskLevel,
               sub: markers.length > 0 ? `${markers.length} marker${markers.length === 1 ? '' : 's'}` : null },
-            { l:'Model2', v:triage.rfRiskScore, rl:triage.rfRiskLevel },
-            // Model 3 runs in shadow: it is recorded but drives nothing. The
-            // sub-line says so on every render, because a third number beside
-            // two that DO drive the consensus is otherwise indistinguishable
-            // from one that does.
-            { l:'Model3', ...model3(triage), shadow:true },
-            { l:'Confidence', v:`${triage.rfConfidence ?? '—'}%`, sub:`${triage.rfTreesUsed}/${triage.rfTotalTrees} trees` },
+            // Random Forest removed (Sep 2026, not performing well) — see
+            // RfScoringController and useAutoTriage.js on the backend/pipeline
+            // side. The Confidence tile that used to sit here was RF's own
+            // tree-count telemetry (rfConfidence/rfTreesUsed/rfTotalTrees),
+            // meaningless without RF running, so it's removed with it rather
+            // than left showing a permanent "— %".
+            //
+            // Deterministic Model (was "Model3") still runs in shadow: it is
+            // recorded but drives nothing. The sub-line says so on every
+            // render, because a second number beside the one that DOES drive
+            // the consensus is otherwise indistinguishable from one that does.
+            { l:'Deterministic Model', ...model3(triage), shadow:true },
           ].map((s,i) => (
             <React.Fragment key={i}>
               {i > 0 && <div style={{ width:1, background:'var(--rpt-line)' }} />}
@@ -668,7 +671,7 @@ function OverviewTab({ triage, markers, missing, hideAcuteAlert = false }) {
         <div className="rpt-ai">
           <div className="rpt-ai-glyph">🧠</div>
           <div>
-            <div className="rpt-ai-lbl">Model1 · Clinical Intelligence</div>
+            <div className="rpt-ai-lbl">Claude · Clinical Intelligence</div>
             <div className="rpt-ai-title">Key Findings</div>
             <div className="rpt-ai-body">{triage.claudeKeyFindings}</div>
           </div>
@@ -713,7 +716,7 @@ function OverviewTab({ triage, markers, missing, hideAcuteAlert = false }) {
 
 // ── Tab 02 — All Markers ──────────────────────────────────────────────────────
 
-function MarkersTab({ markers, rfMarkers, m3, triage }) {
+function MarkersTab({ markers, m3, triage }) {
   // Group Claude markers by status for panel display
   const outOfRange = markers.filter(m => m.status === 'bad');
   const borderline = markers.filter(m => m.status === 'warn');
@@ -745,14 +748,14 @@ function MarkersTab({ markers, rfMarkers, m3, triage }) {
     <div>
       <div className="rpt-sh" style={{ marginTop:0 }}>
         <div className="rpt-st">All Markers <span className="a">· {markers.length} detected</span></div>
-        <div className="rpt-ss">Model1 extraction · {fmtDate(triage.createdAt)}</div>
+        <div className="rpt-ss">Claude extraction · {fmtDate(triage.createdAt)}</div>
       </div>
 
       {markers.length === 0 && (
         <div className="rpt-placeholder">
           <div className="rpt-placeholder-icon">🔬</div>
           <div className="rpt-placeholder-title">No marker details available</div>
-          <div className="rpt-placeholder-body">Marker data could not be parsed from this report. The Model1 raw response may not include structured marker data.</div>
+          <div className="rpt-placeholder-body">Marker data could not be parsed from this report. Claude's raw response may not include structured marker data.</div>
         </div>
       )}
 
@@ -760,43 +763,19 @@ function MarkersTab({ markers, rfMarkers, m3, triage }) {
       <Panel title="Borderline" items={borderline} color="var(--rpt-gold-deep)" />
       <Panel title="Optimal" items={optimal} color="var(--rpt-good)" />
 
-      {/* RF model section */}
-      {rfMarkers.length > 0 && (
-        <div>
-          <div className="rpt-sh">
-            <div className="rpt-st">Model2 <span className="a">· Feature Flags</span></div>
-            <div className="rpt-ss">{triage.rfTreesUsed}/{triage.rfTotalTrees} trees · {triage.rfConfidence}% confidence</div>
-          </div>
-          <div className="rpt-panel">
-            <div className="rpt-panel-head">
-              <div className="rpt-panel-title">ML Feature Analysis</div>
-              <Badge level={rl(triage.rfRiskLevel)} label={`RF Score ${triage.rfRiskScore}`} />
-            </div>
-            {rfMarkers.map((m,i) => (
-              <div key={i} className="rpt-mrow">
-                <div className="rpt-mn">{m.name || m.feature || '—'}</div>
-                <div className="rpt-mv">{typeof m.value === 'number' ? m.value.toFixed(2) : (m.value ?? '—')}</div>
-                <div style={{ display:'flex', alignItems:'center', gap:6 }}>
-                  <div style={{ width:60, height:4, background:'var(--rpt-bg-2)', borderRadius:2, overflow:'hidden' }}>
-                    <div style={{ width:`${Math.min((m.contribution??0)*500,100)}%`, height:'100%', background:'var(--rpt-gold)', borderRadius:2 }} />
-                  </div>
-                  <span style={{ fontSize:10.5, color:'var(--rpt-ink-4)', fontFamily:'var(--rpt-fm)' }}>{((m.contribution??0)*100).toFixed(0)}%</span>
-                </div>
-                <Badge level={m.status === 'critical' ? 'high' : m.status === 'elevated' ? 'moderate' : 'low'} label={m.status?.toUpperCase() || '—'} />
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
+      {/* Random Forest / "Model2 · Feature Flags" panel removed (Sep 2026,
+          RF disabled — not performing well). See git history for the
+          removed block if RF is ever revisited. */}
 
-      {/* Model 3 — deterministic engine. Shadow: shown for review, drives nothing.
+      {/* Deterministic Model — the engine formerly labelled "Model 3".
+          Shadow: shown for review, drives nothing.
           When there is no evidence document, say so rather than rendering
           nothing: a silently absent panel is indistinguishable from a broken
           feature, and every triage evaluated before V95 is in that state. */}
       {(m3.scored.length === 0 && m3.unscored.length === 0) ? (
         <div>
           <div className="rpt-sh">
-            <div className="rpt-st">Model3 <span className="a">· Scored Markers</span></div>
+            <div className="rpt-st">Deterministic Model <span className="a">· Scored Markers</span></div>
             <div className="rpt-ss">
               {triage.deterministicEvaluatedAt ? 'evaluated before evidence capture' : 'not evaluated'}
             </div>
@@ -805,14 +784,14 @@ function MarkersTab({ markers, rfMarkers, m3, triage }) {
             <div className="rpt-mrow">
               <div className="rpt-mn" style={{ color:'var(--rpt-ink-4)' }}>
                 {triage.deterministicEvaluatedAt
-                  ? 'This report has a Model 3 verdict but no marker list.'
-                  : 'Model 3 did not run for this report.'}
+                  ? 'This report has a Deterministic Model verdict but no marker list.'
+                  : 'The Deterministic Model did not run for this report.'}
               </div>
               <div className="rpt-ref" style={{ gridColumn:'2 / -1' }}>
                 {triage.deterministicEvaluatedAt
                   ? 'Its markers were not recorded at the time it was scored. The panel '
                     + 'appears on reports scored since, and on this one once an '
-                    + 'administrator runs the Model 3 evidence backfill.'
+                    + 'administrator runs the Deterministic Model evidence backfill.'
                   : 'Nothing was recorded for this triage, so there is no verdict to '
                     + 'check and no markers to list.'}
               </div>
@@ -822,7 +801,7 @@ function MarkersTab({ markers, rfMarkers, m3, triage }) {
       ) : (
         <div>
           <div className="rpt-sh">
-            <div className="rpt-st">Model3 <span className="a">· Scored Markers</span></div>
+            <div className="rpt-st">Deterministic Model <span className="a">· Scored Markers</span></div>
             <div className="rpt-ss">
               {m3.scored.length} scored · {Object.keys(m3.systems).length} system{Object.keys(m3.systems).length === 1 ? '' : 's'} · shadow, not in consensus
             </div>
@@ -832,7 +811,7 @@ function MarkersTab({ markers, rfMarkers, m3, triage }) {
             <div className="rpt-panel" style={{ marginBottom:10 }}>
               <div className="rpt-panel-head">
                 <div className="rpt-panel-title">Organ Systems</div>
-                <Badge level={rl(triage.deterministicRiskLevel)} label={`Model3 ${triage.deterministicRiskScore ?? '—'}`} />
+                <Badge level={rl(triage.deterministicRiskLevel)} label={`Deterministic Model ${triage.deterministicRiskScore ?? '—'}`} />
               </div>
               {Object.entries(m3.systems).map(([sys, sev]) => (
                 <div key={sys} className="rpt-mrow">
@@ -2474,7 +2453,7 @@ export default function TriageReportModal({ triageResult, healthRecord, patient,
     const win = window.open('', '_blank', 'width=1000,height=700');
     if (!win) { alert('Pop-up blocked. Please allow pop-ups for this site and try again.'); return; }
     const html = buildPrintHtml(reportId, patient, triageResult, markers, allMissing,
-                                healthRecord, triageHistory, rfMarkers, m3Evidence);
+                                healthRecord, triageHistory, m3Evidence);
     win.document.open();
     win.document.write(html);
     win.document.close();
@@ -2486,7 +2465,6 @@ export default function TriageReportModal({ triageResult, healthRecord, patient,
 
   const claudeResult = parseJson(triageResult.claudeRawResponse);
   const markers      = buildMarkers(claudeResult);
-  const rfMarkers    = parseList(triageResult.rfFeatureFlags || triageResult.rfFeatureFlagsJson);
   // Model 3's evidence (V95). Shape differs from rfFeatureFlags: an object
   // with scored/unscored/systems rather than a flat array, because a marker
   // that could NOT count is as informative to a reviewer as one that did.
@@ -2588,10 +2566,10 @@ export default function TriageReportModal({ triageResult, healthRecord, patient,
                 </div>
               </div>
               <div className="rpt-sum-stats">
-                <div><div className="rpt-ss-l">Model1</div><div className={`rpt-ss-v ${rl(triageResult.claudeRiskLevel)}`}>{triageResult.claudeRiskScore??'—'}</div></div>
-                <div><div className="rpt-ss-l">Rnd Forest</div><div className={`rpt-ss-v ${rl(triageResult.rfRiskLevel)}`}>{triageResult.rfRiskScore??'—'}</div></div>
+                <div><div className="rpt-ss-l">Claude</div><div className={`rpt-ss-v ${rl(triageResult.claudeRiskLevel)}`}>{triageResult.claudeRiskScore??'—'}</div></div>
+                {/* Random Forest tile removed (Sep 2026, RF disabled). */}
                 <div title={model3(triageResult).title}>
-                  <div className="rpt-ss-l">Model3 <span style={{ fontSize:8.5, letterSpacing:'.1em', color:'var(--rpt-ink-4)' }}>SHADOW</span></div>
+                  <div className="rpt-ss-l">Deterministic Model <span style={{ fontSize:8.5, letterSpacing:'.1em', color:'var(--rpt-ink-4)' }}>SHADOW</span></div>
                   <div className={`rpt-ss-v ${rl(triageResult.deterministicRiskLevel)}`}>{model3(triageResult).v ?? '—'}</div>
                 </div>
                 <div><div className="rpt-ss-l">Markers</div><div className={`rpt-ss-v ${markers.filter(m=>m.status==='bad').length > 0 ? 'bad' : markers.filter(m=>m.status==='warn').length > 0 ? 'warn' : 'good'}`}>{markers.length}</div></div>
@@ -2612,7 +2590,7 @@ export default function TriageReportModal({ triageResult, healthRecord, patient,
           {/* Tab panels */}
           <div className="rpt-tab-panel">
             {tab === 'overview'    && <OverviewTab    triage={triageResult} markers={markers} missing={allMissing} />}
-            {tab === 'markers'     && <MarkersTab     markers={markers} rfMarkers={rfMarkers} m3={m3Evidence} triage={triageResult} />}
+            {tab === 'markers'     && <MarkersTab     markers={markers} m3={m3Evidence} triage={triageResult} />}
             {tab === 'risk'        && <RiskErrorBoundary><RiskTab triage={triageResult} markers={markers} /></RiskErrorBoundary>}
             {tab === 'trajectory'  && <TrajectoryTab  triage={triageResult} markers={markers} history={triageHistory} healthRecord={healthRecord} patient={patient} />}
             {tab === 'convergence' && <ConvergenceTab triage={triageResult} markers={markers} />}

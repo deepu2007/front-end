@@ -7,7 +7,11 @@
 //   1. Extract PDF text client-side (pdf.js)
 //   2. PATCH extracted text to backend → status: EXTRACTING → EXTRACTED
 //   3. POST to /api/triage/cardiac (Claude AI)
-//   4. Run Random Forest (server-side via POST /api/rf-score)
+//   4. Random Forest — DISABLED (Sep 2026, not performing well). Step 4 used
+//      to POST to /api/rf-score here; that call is skipped below, not just
+//      pointed at a disabled backend, so triage doesn't pay for a round trip
+//      whose answer is always null. The backend endpoint is also disabled
+//      (RfScoringController) for any other caller still hitting it.
 //   5. POST triage result to /api/health-records/{id}/triage → status: TRIAGED
 //   6. Return updated record with triage summary
 //
@@ -70,8 +74,8 @@ export const TRIAGE_STAGES = {
   IDLE:        { label: '',                          step: 0 },
   EXTRACTING:  { label: 'Extracting PDF text…',      step: 1 },
   SAVING_TEXT: { label: 'Saving extracted text…',    step: 2 },
-  CLAUDE:      { label: 'Running Model1…',        step: 3 },
-  RF:          { label: 'Running Model2…',    step: 4 },
+  CLAUDE:      { label: 'Running Claude…',        step: 3 },
+  RF:          { label: 'Finalizing…',    step: 4 },
   SAVING:      { label: 'Saving triage results…',    step: 5 },
   DONE:        { label: 'Triage complete',           step: 6 },
   FAILED:      { label: 'Triage failed',             step: -1 },
@@ -181,20 +185,28 @@ export function useAutoTriage() {
     const claudeResponse = await api.post('/triage/cardiac', { labText, patientId });
 
     if (!claudeResponse.data.success) {
-      throw new Error(claudeResponse.data.error || 'Model1 triage failed');
+      throw new Error(claudeResponse.data.error || 'Claude triage failed');
     }
 
     const claudeResult = JSON.parse(
       claudeResponse.data.result.replace(/```json|```/g, '').trim()
     );
 
-    // ── Step 4: Random Forest (server-side) ─────────────────────────────────
-    // RF model moved to POST /api/rf-score for IP protection (Sprint 10).
-    // Fallback to null result if backend call fails — triage still saves with Claude result.
+    // ── Step 4: Random Forest — DISABLED (Sep 2026, not performing well) ────
+    // Used to POST /api/rf-score here; that endpoint now always answers with
+    // a null verdict anyway (RfScoringController, backend), so the call is
+    // skipped rather than made and ignored — rfResult is built locally in
+    // the exact "did not run" shape the endpoint used to return, and
+    // everything downstream (missingRf, consensusScore, triagePayload's rf*
+    // fields) already handles that shape correctly, unchanged.
+    //
+    // Revert: restore the extractRfFeatures(...) call and the api.post to
+    // '/rf-score', once the backend side (RfScoringController) is re-enabled
+    // too — re-enabling only one side leaves the other silently discarding
+    // or fabricating a verdict.
     safeSetStage('RF');
-    const rfFeatures = extractRfFeatures(claudeResult.markers);
-    const rfResponse = await api.post('/rf-score', rfFeatures);
-    const rfResult   = rfResponse.data;
+    const rfResult = { riskLevel: null, riskScore: null, confidence: null,
+      treesUsed: 0, totalTrees: 0, missingKeys: [], featureFlags: [] };
 
     // ── Step 5: Save triage result ────────────────────────────────────────────
     safeSetStage('SAVING');

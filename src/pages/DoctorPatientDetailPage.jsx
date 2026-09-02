@@ -158,8 +158,6 @@ function DiseaseRiskView({ report }) {
   }
 
   const claudeLevel = parsed.risk_level?.toLowerCase();
-  const rfLevel     = report.consensusRiskLevel?.toLowerCase();
-  const agree       = claudeLevel === rfLevel;
 
   return (
     <div>
@@ -167,26 +165,7 @@ function DiseaseRiskView({ report }) {
         Disease Risk Analysis · {fmtDate(report.createdAt)}
       </div>
 
-      {/* Agreement banner */}
-      <div style={{
-        padding: '10px 16px', borderRadius: 8, marginBottom: 20,
-        display: 'flex', alignItems: 'center', gap: 10,
-        background: agree ? 'var(--green-bg)' : 'var(--amber-bg)',
-        border: `1px solid ${agree ? 'var(--green)' : 'var(--amber)'}`,
-        fontSize: 13,
-      }}>
-        <span style={{ fontSize: 18 }}>{agree ? '✅' : '⚠️'}</span>
-        <div>
-          <strong style={{ color: agree ? 'var(--green)' : 'var(--amber-text)' }}>
-            {agree ? 'Models agree' : 'Models differ'}
-          </strong>
-          <span style={{ color: 'var(--text-muted)', marginLeft: 6 }}>
-            {agree
-              ? `Both Model1 and Model2 predict ${claudeLevel?.toUpperCase()} risk.`
-              : `Model1 predicts ${claudeLevel?.toUpperCase()} risk; consensus is ${rfLevel?.toUpperCase()}. Consider running additional markers.`}
-          </span>
-        </div>
-      </div>
+      {/* Agreement banner removed (Sep 2026, RF disabled) — there is only one model now. */}
 
       {/* Model cards */}
       <div style={{ display: 'flex', gap: 16, marginBottom: 20, flexWrap: 'wrap' }}>
@@ -201,7 +180,7 @@ function DiseaseRiskView({ report }) {
               Large Language Model · Anthropic
             </div>
             <div style={{ fontFamily: 'var(--font-display)', fontSize: 17, color: 'var(--brand-dark)' }}>
-              Model1
+              Claude
             </div>
             <div style={{ marginTop: 6 }}>
               <DiseaseRiskBadge level={claudeLevel} />
@@ -245,37 +224,12 @@ function DiseaseRiskView({ report }) {
           )}
         </div>
 
-        {/* Random Forest summary card */}
+        {/* Random Forest summary card removed (Sep 2026, RF disabled). */}
         <div style={{
           flex: '1 1 300px', border: '1px solid var(--border)', borderRadius: 12,
           padding: '16px 18px', background: 'var(--bg-surface)',
           borderTop: '3px solid var(--brand-accent)',
         }}>
-          <div style={{ marginBottom: 14 }}>
-            <div style={{ fontSize: 10, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '1px', color: 'var(--text-muted)', marginBottom: 2 }}>
-              Ensemble ML · Cleveland Dataset
-            </div>
-            <div style={{ fontFamily: 'var(--font-display)', fontSize: 17, color: 'var(--brand-dark)' }}>
-              Model2
-            </div>
-            <div style={{ marginTop: 6 }}>
-              <DiseaseRiskBadge level={rfLevel} />
-            </div>
-          </div>
-
-          <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 16 }}>
-            <div>
-              <div style={{ fontFamily: 'var(--font-display)', fontSize: 32, color: 'var(--brand-dark)', lineHeight: 1 }}>
-                {report.rfRiskScore ?? '—'}
-              </div>
-              <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>Risk Score / 100</div>
-            </div>
-            <div style={{ flex: 1 }}>
-              <DiseaseScoreBar score={report.rfRiskScore} level={rfLevel} />
-              <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 2 }}>Accuracy ~87% · AUC 0.91</div>
-            </div>
-          </div>
-
           <div style={{
             padding: '10px 14px', background: 'var(--amber-bg)',
             borderLeft: '3px solid var(--brand-accent)',
@@ -290,15 +244,11 @@ function DiseaseRiskView({ report }) {
                 : 'Consensus score not available.'}
             </div>
           </div>
-
-          <div style={{ marginTop: 12, fontSize: 12, color: 'var(--text-muted)', fontStyle: 'italic' }}>
-            Full RF feature breakdown available when running a new triage from the navigator portal.
-          </div>
         </div>
       </div>
 
       <div className="lt-disclaimer">
-        <strong>⚠ Disclaimer:</strong> Both models are for informational purposes only.
+        <strong>⚠ Disclaimer:</strong> This model is for informational purposes only.
         Not a substitute for clinical diagnosis. Always refer findings to a qualified physician.
       </div>
     </div>
