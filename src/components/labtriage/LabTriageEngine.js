@@ -1,5 +1,5 @@
 // src/components/labtriage/LabTriageEngine.js
-// Dual-model triage: Claude AI (LLM) + Random Forest (in-browser)
+// Triage: Claude AI (LLM). Random Forest removed (Sep 2026, not performing well).
 // Sprint 8: CanonicalThreshold Registry wired in.
 //   - Marker severity now comes from POST /api/threshold/classify (India registry)
 //   - Falls back to RFModel hardcoded thresholds if registry call fails
@@ -8,20 +8,8 @@
 
 import React, { useState, useRef } from 'react';
 import api from '../../services/api';
-// RFModel.js fully removed — RF scoring is server-side via POST /api/rf-score
-// FEATURE_IMPORTANCE kept inline for the missing-keys display in the UI
-const FEATURE_IMPORTANCE = [
-  { feature: 'LDL Cholesterol',  importance: 0.18, key: 'ldl'          },
-  { feature: 'HDL Cholesterol',  importance: 0.14, key: 'hdl'          },
-  { feature: 'Triglycerides',    importance: 0.12, key: 'triglycerides' },
-  { feature: 'hs-CRP',           importance: 0.13, key: 'hsCrp'        },
-  { feature: 'HbA1c',            importance: 0.10, key: 'hba1c'        },
-  { feature: 'eGFR',             importance: 0.09, key: 'egfr'         },
-  { feature: 'Troponin I',       importance: 0.11, key: 'troponin'     },
-  { feature: 'CK-MB',            importance: 0.06, key: 'ckmb'         },
-  { feature: 'BNP',              importance: 0.10, key: 'bnp'          },
-  { feature: 'Homocysteine',     importance: 0.07, key: 'homocysteine' },
-];
+// RFModel.js and its Random Forest UI (AgreementBanner, FeatureImportanceBar,
+// FEATURE_IMPORTANCE) fully removed (Sep 2026, RF disabled — not performing well).
 // ── Session persistence ───────────────────────────────────────────────────────
 // Persists extracted text and marker values in sessionStorage keyed by patientId.
 // Survives page refresh within the same browser tab.
@@ -392,51 +380,8 @@ function MarkersTable({ markers, showContribution, registryMap }) {
   );
 }
 
-function AgreementBanner({ claudeLevel, rfLevel }) {
-  const agree = claudeLevel === rfLevel;
-  return (
-    <div style={{
-      padding: '10px 16px', borderRadius: 8, marginBottom: 20,
-      display: 'flex', alignItems: 'center', gap: 10,
-      background: agree ? 'var(--green-bg)' : 'var(--amber-bg)',
-      border: `1px solid ${agree ? '#a8dfc0' : '#f0d090'}`,
-      fontSize: 13, fontFamily: 'var(--font-body)',
-    }}>
-      <span style={{ fontSize: 18 }}>{agree ? '✅' : '⚠️'}</span>
-      <div>
-        <strong style={{ color: agree ? 'var(--green)' : 'var(--amber)' }}>
-          {agree ? 'Models agree' : 'Models differ'}
-        </strong>
-        <span style={{ color: 'var(--text-secondary)', marginLeft: 6 }}>
-          {agree
-            ? `Both Model1 and Model2 predict ${claudeLevel.toUpperCase()} risk.`
-            : `Model1 predicts ${claudeLevel?.toUpperCase()} risk; Model2 predicts ${rfLevel?.toUpperCase()} risk. Consider running additional markers for clarity.`}
-        </span>
-      </div>
-    </div>
-  );
-}
-
-function FeatureImportanceBar() {
-  return (
-    <div style={{ marginTop: 4 }}>
-      <div style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '1px', color: 'var(--text-muted)', marginBottom: 8, fontFamily: 'var(--font-body)' }}>
-        RF Feature Importance
-      </div>
-      {FEATURE_IMPORTANCE.sort((a, b) => b.importance - a.importance).map(f => (
-        <div key={f.key} style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 5 }}>
-          <div style={{ width: 110, fontSize: 11, color: 'var(--text-secondary)', flexShrink: 0 }}>{f.feature}</div>
-          <div style={{ flex: 1, height: 5, background: 'var(--bg-canvas)', borderRadius: 3, overflow: 'hidden' }}>
-            <div style={{ width: `${f.importance * 100 / 0.18 * 100}%`, height: '100%', background: 'var(--brand-dark)', borderRadius: 3 }} />
-          </div>
-          <div style={{ width: 30, fontSize: 11, color: 'var(--text-muted)', fontFamily: 'var(--font-mono)', textAlign: 'right' }}>
-            {Math.round(f.importance * 100)}%
-          </div>
-        </div>
-      ))}
-    </div>
-  );
-}
+// AgreementBanner and FeatureImportanceBar removed (Sep 2026, RF disabled) —
+// both were Random Forest-only UI with no remaining caller.
 
 // ── Main component ────────────────────────────────────────────────────────────
 /**
@@ -604,12 +549,10 @@ export default function LabTriageEngine({ patient }) {
         }
       }
 
-      // ── 3. RF model — server-side (Sprint 10) ────────────────────────────
-      if (mode === 'markers') {
-        const rfFeatures = extractRfFeatures(null, markerValues);
-        const rfResp = await api.post('/rf-score', rfFeatures);
-        setRfResult(rfResp.data);
-      }
+      // ── 3. RF model — DISABLED (Sep 2026, not performing well) ───────────
+      // Used to POST /api/rf-score here; skipped now, same as useAutoTriage.js
+      // — the endpoint always answers null anyway. hasResults below no longer
+      // depends on rfResult, so leaving it unset (null) is correct as-is.
 
       // ── 4. Await Claude ───────────────────────────────────────────────────
       const response = await claudePromise;
@@ -617,11 +560,9 @@ export default function LabTriageEngine({ patient }) {
       const parsed = JSON.parse(response.data.result.replace(/```json|```/g, '').trim());
       setClaudeResult(parsed);
 
-      // ── 5. If text/upload mode, run RF + registry now using Claude markers ─
+      // ── 5. If text/upload mode, run registry now using Claude markers ─────
+      // RF step here is DISABLED too — see step 3's comment.
       if (mode !== 'markers') {
-        const rfResp2 = await api.post('/rf-score', extractRfFeatures(parsed.markers, null));
-        setRfResult(rfResp2.data);
-
         // Registry call for text/upload mode using Claude's parsed markers
         if (parsed.markers?.length > 0) {
           const payload = buildClassifyPayloadFromClaude(parsed.markers, patientGender, patientAge);
@@ -670,7 +611,8 @@ export default function LabTriageEngine({ patient }) {
     setError(null);
   };
 
-  const hasResults = claudeResult && rfResult;
+  // RF disabled — results no longer wait on rfResult, which is never set now.
+  const hasResults = !!claudeResult;
   const registryMap = buildRegistryResultMap(registryResponse);
 
   // ── render ──────────────────────────────────────────────────────────────────
@@ -813,7 +755,7 @@ export default function LabTriageEngine({ patient }) {
         {loading && (
           <div className="lt-loading">
             <div className="lt-loading-dots"><div className="lt-dot" /><div className="lt-dot" /><div className="lt-dot" /></div>
-            <div className="lt-loading-text">Running India Registry + Model1 + Model2…</div>
+            <div className="lt-loading-text">Running India Registry + Claude…</div>
           </div>
         )}
 
@@ -821,7 +763,7 @@ export default function LabTriageEngine({ patient }) {
           <div className="lt-result-empty">
             <div className="lt-result-empty-icon">🫀</div>
             <div className="lt-result-empty-text">
-              Enter lab data and click <strong>Run Analysis</strong> to get India-calibrated severity levels + Model1 + Model2
+              Enter lab data and click <strong>Run Analysis</strong> to get India-calibrated severity levels + Claude
             </div>
           </div>
         )}
@@ -838,15 +780,17 @@ export default function LabTriageEngine({ patient }) {
               registryError={registryError}
             />
 
-            {/* Agreement banner */}
-            <AgreementBanner claudeLevel={claudeResult.risk_level} rfLevel={rfResult.riskLevel} />
+            {/* Agreement banner removed (Sep 2026, RF disabled). It compared
+                Claude against a second verdict; there is only one verdict
+                now, so there is nothing left to show agreement or
+                disagreement between. */}
 
-            {/* Side-by-side model cards */}
+            {/* Side-by-side model cards — RF card removed (Sep 2026) */}
             <div style={{ display: 'flex', gap: 16, marginBottom: 20, flexWrap: 'wrap' }}>
 
               {/* ── Claude AI card ── */}
               <ModelCard
-                title="Model1"
+                title="Claude"
                 subtitle="Large Language Model · Anthropic"
                 accent="var(--brand-dark)"
                 badge={<RiskBadge level={claudeResult.risk_level} />}
@@ -894,64 +838,8 @@ export default function LabTriageEngine({ patient }) {
                 )}
               </ModelCard>
 
-              {/* ── Random Forest card ── */}
-              <ModelCard
-                title="Model2"
-                subtitle={`Ensemble ML · ${rfResult.treesUsed}/${rfResult.totalTrees} Trees Used · Cleveland Dataset`}
-                accent="var(--brand-accent)"
-                badge={<RiskBadge level={rfResult.riskLevel} />}
-              >
-                <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 12 }}>
-                  <div>
-                    <div style={{ fontFamily: 'var(--font-display)', fontSize: 32, color: 'var(--brand-dark)', lineHeight: 1 }}>
-                      {rfResult.riskScore ?? '—'}
-                    </div>
-                    <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>Risk Score / 100</div>
-                  </div>
-                  <div style={{ flex: 1 }}>
-                    <ScoreBar score={rfResult.riskScore} level={rfResult.riskLevel} />
-                    <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 2 }}>
-                      Accuracy ~87% · AUC 0.91 · Confidence {rfResult.confidence}%
-                    </div>
-                  </div>
-                </div>
-
-                {rfResult.missingKeys?.length > 0 && (
-                  <div style={{ display: 'flex', gap: 8, padding: '9px 13px', background: 'var(--amber-bg)', border: '1px solid #f0d890', borderRadius: 8, marginBottom: 12, fontSize: 12.5, color: 'var(--amber)', alignItems: 'flex-start' }}>
-                    <span style={{ flexShrink: 0 }}>⚠</span>
-                    <div>
-                      <strong>Not tested — excluded from RF score:</strong>
-                      <span style={{ marginLeft: 5 }}>{rfResult.missingKeys.map(k => FEATURE_IMPORTANCE.find(fi => fi.key === k)?.feature ?? k).join(', ')}</span>
-                      <div style={{ marginTop: 3, color: 'var(--amber)' }}>
-                        Only {rfResult.treesUsed} of {rfResult.totalTrees} trees could run.
-                      </div>
-                    </div>
-                  </div>
-                )}
-
-                <MarkersTable
-                  markers={rfResult.featureFlags}
-                  showContribution={true}
-                  registryMap={registryMap}
-                />
-
-                <div style={{ marginTop: 4 }}>
-                  <div style={{ padding: '10px 14px', background: 'var(--bg-subtle)', borderLeft: '3px solid var(--brand-accent)', borderRadius: '0 8px 8px 0', marginBottom: 12 }}>
-                    <div style={{ fontSize: 10, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '1px', color: 'var(--brand-accent)', marginBottom: 3 }}>
-                      Model Interpretation
-                    </div>
-                    <div style={{ fontSize: 13, color: 'var(--brand-dark)', lineHeight: 1.55 }}>
-                      {rfResult.riskLevel === 'high'
-                        ? 'Multiple markers significantly exceed safe thresholds. The available trees strongly predict elevated cardiac risk.'
-                        : rfResult.riskLevel === 'moderate'
-                        ? `Some markers fall outside optimal ranges. Based on ${rfResult.treesUsed} applicable trees, the RF model detects moderate cardiovascular risk.`
-                        : `Based on ${rfResult.treesUsed} applicable trees, no strong acute cardiac risk signal detected.${rfResult.missingKeys?.length > 0 ? ' Adding missing markers could change this assessment.' : ''}`}
-                    </div>
-                  </div>
-
-                  <FeatureImportanceBar />
-                </div>
-              </ModelCard>
+              {/* Random Forest card removed (Sep 2026, RF disabled), along
+                  with its supporting FeatureImportanceBar/FEATURE_IMPORTANCE. */}
             </div>
 
             {/* Disclaimer */}
