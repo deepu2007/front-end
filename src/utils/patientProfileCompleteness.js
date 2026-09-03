@@ -52,6 +52,40 @@ export function firstIncompleteAnchor(status) {
 export const TOTAL_SYMPTOM_QUESTIONS = 20;
 
 /**
+ * Questions SymptomLogSection only shows to female patients: Q19 (periods and
+ * menopause) and Q20 (new lumps in breast, neck, armpit or groin).
+ *
+ * Exported so the gate and the questionnaire cannot disagree about how many
+ * questions exist for a given patient. They did, and the consequence was a
+ * lockout: the gate required all twenty, the questionnaire showed a male
+ * patient eighteen, so he answered every question he was given, sat at
+ * "18 of 20", and had no way to reach the other two — they were not on his
+ * screen and never would be. A wall with no door.
+ *
+ * SymptomLogSection drives its own filter from this list, so adding a
+ * sex-specific question in future updates both ends at once.
+ */
+export const WOMEN_ONLY_QUESTION_CODES = ['Q19', 'Q20'];
+
+/**
+ * How many questions THIS patient is actually asked.
+ *
+ * Not a constant, for the reason above. A patient can only be required to
+ * complete what they are shown.
+ *
+ * Unknown or missing gender counts as not-female, which matches
+ * SymptomLogSection's own `patient?.gender === 'FEMALE'` test — deliberately
+ * the same direction, because the alternative is requiring answers to
+ * questions the UI has decided not to ask.
+ */
+export function requiredSymptomCount(profile) {
+  const isWoman = profile?.gender === 'FEMALE';
+  return isWoman
+    ? TOTAL_SYMPTOM_QUESTIONS
+    : TOTAL_SYMPTOM_QUESTIONS - WOMEN_ONLY_QUESTION_CODES.length;
+}
+
+/**
  * Reverse-parses the two chip rows out of the stored medicalHistory string,
  * which looks like:
  *   "Conditions: Type 2 Diabetes, Hypertension. Family history: Stroke."
@@ -90,15 +124,19 @@ export function isHealthProfileComplete(profile) {
 }
 
 /**
- * Every symptom question answered.
+ * Every symptom question THIS PATIENT is asked has been answered.
  *
- * All twenty, matching the count the post-login route already treated as
- * "done". A partial questionnaire leaves the triage engine reading labs without
- * the symptom context those thresholds were calibrated against, which is the
- * situation this gate exists to prevent.
+ * The required total comes from requiredSymptomCount, not from
+ * TOTAL_SYMPTOM_QUESTIONS. Comparing against the flat twenty is what locked
+ * male patients out permanently: eighteen shown, eighteen answered, twenty
+ * demanded.
+ *
+ * A partial questionnaire leaves the triage engine reading labs without the
+ * symptom context those thresholds were calibrated against, which is what the
+ * gate exists to prevent — but only for questions the patient was given.
  */
-export function isSymptomLogComplete(answeredCount) {
-  return Number(answeredCount) >= TOTAL_SYMPTOM_QUESTIONS;
+export function isSymptomLogComplete(answeredCount, profile) {
+  return Number(answeredCount) >= requiredSymptomCount(profile);
 }
 
 /**
@@ -116,13 +154,15 @@ export function isSymptomLogComplete(answeredCount) {
 export function profileGateStatus(profile, answeredCount) {
   const ready = !!profile && answeredCount !== null && answeredCount !== undefined;
   const healthProfileComplete = isHealthProfileComplete(profile);
-  const symptomLogComplete    = isSymptomLogComplete(answeredCount);
+  const symptomLogComplete    = isSymptomLogComplete(answeredCount, profile);
   return {
     ready,
     healthProfileComplete,
     symptomLogComplete,
     complete: healthProfileComplete && symptomLogComplete,
     answeredCount: Number(answeredCount) || 0,
-    totalQuestions: TOTAL_SYMPTOM_QUESTIONS,
+    // The count THIS patient is asked, so the gate's "x of y" matches the
+    // questionnaire in front of them rather than a total they cannot reach.
+    totalQuestions: requiredSymptomCount(profile),
   };
 }

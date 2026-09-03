@@ -416,7 +416,7 @@ function ProfileCompletionGate() {
   // and it stops entirely once the count is complete.
   useEffect(() => {
     if (!patientId) { setAnsweredCount(null); return; }
-    if (isSymptomLogComplete(answeredCount)) return;   // nothing left to learn
+    if (isSymptomLogComplete(answeredCount, profile)) return;   // nothing left to learn
     let cancelled = false;
     fetch(`${GATE_API_BASE}/patients/${patientId}/symptoms`, {
       headers: {
@@ -434,9 +434,12 @@ function ProfileCompletionGate() {
       // out of their own records over a network blip, and the cost of letting
       // an incomplete profile through for one session is a softer failure than
       // that by a wide margin.
+      // Fail open at the flat total, which clears any patient's bar including a
+      // female patient's twenty — a smaller number would fail open for men and
+      // still hold women behind a network error.
       .catch(() => { if (!cancelled) setAnsweredCount(TOTAL_SYMPTOM_QUESTIONS); });
     return () => { cancelled = true; };
-  }, [patientId, location.pathname, answeredCount]);
+  }, [patientId, location.pathname, answeredCount, profile]);
 
   const status = profileGateStatus(profile, answeredCount);
   const onExemptPath = GATE_EXEMPT_PATHS.some(
