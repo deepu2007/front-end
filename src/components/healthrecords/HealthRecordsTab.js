@@ -376,6 +376,53 @@ function UploadModal({ patientId, patient, onClose, onUploaded }) {
   return createPortal(modalContent, document.body);
 }
 
+// ── Re-run Triage confirm dialog ─────────────────────────────────────────────
+// V105: re-run used to fire immediately on click with no model choice —
+// always whatever runAutoTriage's own default was. This pauses for one
+// confirm step so a re-run can deliberately pick Claude / Deterministic /
+// Both, same as a fresh upload can.
+function RerunTriageModal({ record, modelSelection, onModelSelectionChange, onCancel, onConfirm }) {
+  return createPortal(
+    <div
+      onClick={(e) => { if (e.target === e.currentTarget) onCancel(); }}
+      style={{
+        position: 'fixed', top: 0, left: 0, right: 0, bottom: 0,
+        background: 'rgba(13,30,53,0.55)', zIndex: 9999,
+        display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16,
+      }}
+    >
+      <div style={{
+        background: '#fff', borderRadius: 14, width: '100%', maxWidth: 420,
+        padding: '22px', boxShadow: '0 20px 60px rgba(13,30,53,0.25)',
+      }}>
+        <div style={{ fontSize: 15, fontWeight: 700, color: '#1a1a2e', marginBottom: 6 }}>
+          Re-run triage
+        </div>
+        <div style={{ fontSize: 13, color: '#7a6e62', marginBottom: 16, lineHeight: 1.5 }}>
+          {record?.fileName || 'This report'} will be re-scored with the model(s) below.
+        </div>
+        <div style={{ marginBottom: 20 }}>
+          <label className="lt-field-label">Risk model</label>
+          <RiskModelSelect value={modelSelection} onChange={onModelSelectionChange} />
+        </div>
+        <div style={{ display: 'flex', gap: 10 }}>
+          <button type="button" onClick={onCancel} style={{
+            flex: 1, padding: '12px', background: '#f5f0ea', border: 'none',
+            borderRadius: 8, cursor: 'pointer', fontSize: 13, fontWeight: 600, color: '#5a5248',
+          }}>Cancel</button>
+          <button type="button" onClick={onConfirm} style={{
+            flex: 2, padding: '12px', background: 'var(--brand-dark)', border: 'none',
+            borderRadius: 8, cursor: 'pointer', fontSize: 13, fontWeight: 700, color: '#fff',
+          }}>
+            🔄 Run
+          </button>
+        </div>
+      </div>
+    </div>,
+    document.body
+  );
+}
+
 // ── Record Row ────────────────────────────────────────────────────────────────
 
 function RecordRow({ record, onDownload, onDelete, onShowReport, onRerunTriage, isRerunning, onReupload, onUpdateMeta }) {
@@ -596,6 +643,10 @@ export default function HealthRecordsTab({ patient, autoOpenRecordId = null }) {
   const [triagingRecordId, setTriagingRecordId] = useState(null);
   // Re-run triage: tracks which existing record is being re-triaged
   const [rerunningRecordId, setRerunningRecordId] = useState(null);
+  // V105: the record awaiting model-selection confirmation before a re-run
+  // actually fires — null when no confirm dialog is open.
+  const [rerunTarget, setRerunTarget] = useState(null);
+  const [rerunModelSelection, setRerunModelSelection] = useState(DEFAULT_MODEL_SELECTION);
   const {
     stage: autoTriageStage, triageError: autoTriageError, isTriaging,
     identityMismatch, runAutoTriage, confirmIdentityMismatch, cancelIdentityMismatch,
@@ -810,7 +861,7 @@ export default function HealthRecordsTab({ patient, autoOpenRecordId = null }) {
    * Uses the same runAutoTriage pipeline as the initial upload.
    * Available only for BLOOD_TEST records that have extractedText stored.
    */
-  const handleRerunTriage = useCallback(async (record) => {
+  const handleRerunTriage = useCallback(async (record, modelSelection) => {
     if (rerunningRecordId) return; // prevent double-fire
 
     setRerunningRecordId(record.id);
@@ -848,7 +899,7 @@ export default function HealthRecordsTab({ patient, autoOpenRecordId = null }) {
       // check (which only runs on a fresh extracted-text save) never fires
       // here — status is always DONE/FAILED/SKIPPED, never
       // AWAITING_IDENTITY_CONFIRMATION.
-      const { triageResult } = await runAutoTriage(record, null, patient, patientId, extractedText);
+      const { triageResult } = await runAutoTriage(record, null, patient, patientId, extractedText, {}, modelSelection);
 
       if (triageResult) {
         setRecords(prev => prev.map(r =>
@@ -880,6 +931,18 @@ export default function HealthRecordsTab({ patient, autoOpenRecordId = null }) {
       }, 3000);
     }
   }, [rerunningRecordId, patient, patientId, runAutoTriage, resetTriage]);
+
+  /** Opens the model-selection confirm dialog rather than re-running immediately. */
+  const promptRerunTriage = useCallback((record) => {
+    setRerunModelSelection(DEFAULT_MODEL_SELECTION);
+    setRerunTarget(record);
+  }, []);
+
+  const confirmRerunTriage = useCallback(() => {
+    const record = rerunTarget;
+    setRerunTarget(null);
+    if (record) handleRerunTriage(record, rerunModelSelection);
+  }, [rerunTarget, rerunModelSelection, handleRerunTriage]);
 
   const filteredRecords = filterType === 'ALL'
     ? records
@@ -925,6 +988,16 @@ export default function HealthRecordsTab({ patient, autoOpenRecordId = null }) {
           patient={patient}
           onClose={() => setShowUpload(false)}
           onUploaded={handleUploaded}
+        />
+      )}
+
+      {rerunTarget && (
+        <RerunTriageModal
+          record={rerunTarget}
+          modelSelection={rerunModelSelection}
+          onModelSelectionChange={setRerunModelSelection}
+          onCancel={() => setRerunTarget(null)}
+          onConfirm={confirmRerunTriage}
         />
       )}
 
@@ -1033,7 +1106,7 @@ export default function HealthRecordsTab({ patient, autoOpenRecordId = null }) {
                   onDownload={handleDownload}
                   onDelete={handleDelete}
                   onShowReport={handleShowReport}
-                  onRerunTriage={handleRerunTriage}
+                  onRerunTriage={promptRerunTriage}
                   isRerunning={rerunningRecordId === record.id}
                   onReupload={handleReupload}
                   onUpdateMeta={handleUpdateMeta}

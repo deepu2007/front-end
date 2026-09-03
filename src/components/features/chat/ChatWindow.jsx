@@ -141,7 +141,7 @@ function QuickActions({ onSelect, disabled }) {
 
 // ─── Main ChatWindow ─────────────────────────────────────────────────────────
 export default function ChatWindow({
-  displayMessages, isLoading, onSend, onUpload, onConfirmUploadType, onClear, patient, onClose, compact,
+  displayMessages, isLoading, onSend, onUpload, onConfirmUploadType, onConfirmModelSelection, onClear, patient, onClose, compact,
   welcomeSummary, initialPrompt, summaryReady = true,
 }) {
   // summaryReady=false means triage context is still loading — disable input
@@ -376,6 +376,7 @@ export default function ChatWindow({
                   timestamp={formatTime(ts)}
                   compact={compact}
                   onConfirmUploadType={onConfirmUploadType}
+                  onConfirmModelSelection={onConfirmModelSelection}
                   showAvatar={!nextIsAssistant}
                 />
               </React.Fragment>
