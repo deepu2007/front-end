@@ -17,7 +17,7 @@
 // 🔗 Existing: PatientLayout, usePatient(), useToast(), CSS design tokens
 // 🚫 Deviations: None
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { PatientAppShell } from '../components/PatientLayout';
 import { usePatient } from '../context/PatientContext';
@@ -226,6 +226,35 @@ function FirstActionStep({ onComplete }) {
 export default function PatientOnboardingPage() {
   const [step, setStep] = useState(1);
   const navigate        = useNavigate();
+  const { patient }     = usePatient();
+  const patientId       = patient?.id;
+
+  // Stamp "onboarding has been shown" server-side, on render.
+  //
+  // Here rather than in the login flow, and on mount rather than on completion,
+  // for two different reasons. On mount, because reaching this screen is the
+  // event being recorded — a patient who skips has still seen it, and re-showing
+  // it every login was the defect. In this component, because a login that
+  // redirects here but never renders (a crash, a closed tab) should not consume
+  // the patient's one showing.
+  //
+  // The old localStorage flag is still written below for backward compatibility
+  // with anything reading it, but nothing routes on it any more: onboarding
+  // state is a property of the patient, not of the browser.
+  useEffect(() => {
+    if (!patientId) return;
+    fetch(`${API_BASE}/patients/${patientId}/onboarding-seen`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${localStorage.getItem('previu_token')}`,
+      },
+    }).catch(() => {
+      // Silent. Failing to stamp means the patient may see onboarding once
+      // more, which is a far smaller problem than blocking the screen they are
+      // standing on.
+    });
+  }, [patientId]);
 
   function handleComplete() {
     localStorage.setItem(ONBOARDING_STORAGE_KEY, 'true');

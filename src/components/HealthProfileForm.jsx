@@ -23,6 +23,8 @@
 
 import { useState } from 'react';
 
+import { NONE_OF_THESE } from '../utils/patientProfileCompleteness';
+
 const API_BASE = process.env.REACT_APP_API_URL
   || 'https://previuagenticplatform-production.up.railway.app/api';
 
@@ -117,12 +119,41 @@ export default function HealthProfileForm({
   const [error,         setError]         = useState('');
   const [success,       setSuccess]       = useState('');
 
+  // "None of these" is mutually exclusive with every real condition: picking it
+  // clears the rest, and picking a real one clears it. Allowing both at once
+  // would store a self-contradicting answer ("no conditions, and also
+  // hypertension") that the gate would nonetheless count as complete.
   function toggle(item, list, setList) {
-    setList(prev => prev.includes(item) ? prev.filter(x => x !== item) : [...prev, item]);
+    setList(prev => {
+      if (item === NONE_OF_THESE) {
+        return prev.includes(NONE_OF_THESE) ? [] : [NONE_OF_THESE];
+      }
+      const withoutNone = prev.filter(x => x !== NONE_OF_THESE);
+      return withoutNone.includes(item)
+        ? withoutNone.filter(x => x !== item)
+        : [...withoutNone, item];
+    });
   }
+
+  // Both rows must be answered before this can be saved. An untouched row is
+  // now distinguishable from "nothing to declare" precisely because the latter
+  // has its own chip — see utils/patientProfileCompleteness.js.
+  const conditionsAnswered = conditions.length > 0;
+  const familyAnswered     = familyHistory.length > 0;
+  const canSave            = conditionsAnswered && familyAnswered;
 
   async function handleSave(e) {
     if (e?.preventDefault) e.preventDefault();
+
+    if (!canSave) {
+      setError(!conditionsAnswered && !familyAnswered
+        ? 'Please answer both the conditions and family history questions — pick "None of these" if neither applies.'
+        : !conditionsAnswered
+          ? 'Please answer the conditions question — pick "None of these" if none apply.'
+          : 'Please answer the family history question — pick "None of these" if none apply.');
+      return;
+    }
+
     setLoading(true);
     setError('');
     setSuccess('');
@@ -212,9 +243,9 @@ export default function HealthProfileForm({
 
       {/* ── Personal conditions ── */}
       <section>
-        <div style={sectionLabel}>Do you have any of these conditions?</div>
+        <div style={sectionLabel}>Do you have any of these conditions? <span style={{ color: 'var(--red)' }}>*</span></div>
         <div style={chipGrid}>
-          {CONDITIONS.map(c => (
+          {[...CONDITIONS, NONE_OF_THESE].map(c => (
             <button
               key={c} type="button"
               onClick={() => toggle(c, conditions, setConditions)}
@@ -228,9 +259,9 @@ export default function HealthProfileForm({
 
       {/* ── Family history ── */}
       <section>
-        <div style={sectionLabel}>Family history (first-degree relatives)</div>
+        <div style={sectionLabel}>Family history (first-degree relatives) <span style={{ color: 'var(--red)' }}>*</span></div>
         <div style={chipGrid}>
-          {FAMILY_CONDITIONS.map(c => (
+          {[...FAMILY_CONDITIONS, NONE_OF_THESE].map(c => (
             <button
               key={c} type="button"
               onClick={() => toggle(c, familyHistory, setFamilyHistory)}
@@ -288,13 +319,15 @@ export default function HealthProfileForm({
           <button
             type="button"
             onClick={handleSave}
-            disabled={loading}
+            disabled={loading || !canSave}
+            title={canSave ? undefined : 'Answer both questions above to save'}
             style={{
               flex: onBack ? 2 : 1, border: 'none', borderRadius: 10,
               padding: '13px 18px', fontSize: 15, fontWeight: 600,
-              color: 'var(--text-inverse)', background: loading ? 'var(--text-muted)' : 'var(--brand-dark)',
-              cursor: loading ? 'not-allowed' : 'pointer',
-              fontFamily: 'var(--font-body)', opacity: loading ? 0.7 : 1,
+              color: 'var(--text-inverse)',
+              background: (loading || !canSave) ? 'var(--text-muted)' : 'var(--brand-dark)',
+              cursor: (loading || !canSave) ? 'not-allowed' : 'pointer',
+              fontFamily: 'var(--font-body)', opacity: (loading || !canSave) ? 0.7 : 1,
             }}
           >
             {loading ? 'Saving…' : saveLabel}
