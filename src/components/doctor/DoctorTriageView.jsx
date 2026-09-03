@@ -20,7 +20,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import {
   OverviewTab, MarkersTab, RiskTab, TrajectoryTab,
-  ConvergenceTab, ActionPlanTab, LifestyleTab,
+  ConvergenceTab, ActionPlanTab, CarePlanTab, LifestyleTab,
   injectCss, buildMarkers, buildPrintHtml, parseJson, parseList,
   rl, fmtDate,
 } from '../healthrecords/TriageReportModal';
@@ -980,8 +980,9 @@ export default function DoctorTriageView({
     { id: 'trajectory',  n: '04', label: 'Trajectory' },
     { id: 'convergence', n: '05', label: 'Convergence' },
     { id: 'actions',     n: '06', label: 'Action Plan' },
-    { id: 'lifestyle',   n: '07', label: 'Lifestyle' },
-    { id: 'current',     n: '08', label: 'Current Markers' },
+    { id: 'careplan',    n: '07', label: 'Care Plan' },
+    { id: 'lifestyle',   n: '08', label: 'Lifestyle' },
+    { id: 'current',     n: '09', label: 'Current Markers' },
   ];
 
   // handleDownload now recomputes everything it needs from the raw report/
@@ -1206,6 +1207,10 @@ export default function DoctorTriageView({
             onToggleItem={onToggleItem}
             onAddItem={onAddItem}
           />
+        )}
+
+        {tab === 'careplan' && (
+          <CarePlanTab triage={triageResult} />
         )}
 
         {tab === 'lifestyle' && (
