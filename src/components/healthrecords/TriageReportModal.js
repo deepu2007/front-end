@@ -2349,6 +2349,140 @@ function ActionPlanTab({ triage, missing, patientId, recordId, navigatorId, pati
 
 // ── Main Modal ────────────────────────────────────────────────────────────────
 
+// ── Tab — Care Plan (Layers 11-13) ───────────────────────────────────────────
+// Sep 2026: this is the second Claude call's output (claudeRawResponse.
+// layers_11_18) — intervention_plan (Layer 11), clinical_briefing (Layer 12),
+// safety_flags (Layer 13). Generated on every triage since the L11-18 split
+// (2 Jul 2026) but never read by anything until now — see the two prompt
+// files (triage-system-prompt-l11-18-intervention-briefing-v1.0.txt,
+// ...-safety-monitoring-v1.0.txt) for the exact schema each field comes from.
+//
+// doctor_urgency/south_asian_risk_context (clinical_briefing) and
+// red_flags_present/red_flag_details (safety_flags) are Java-injected after
+// Claude's call returns — see TriageService.computeDoctorUrgency()/
+// computeRedFlags(). The red-flag check here is informational only: the
+// acute-alert banner patients/navigators actually see (OverviewTab's
+// rpt-acute) comes from a separate mechanism, AcuteAlertDetector.
+const DOCTOR_URGENCY_LEVEL = { IMMEDIATE: 'high', THIS_WEEK: 'moderate', NONE: 'low' };
+const PRIORITY_LEVEL       = { P1: 'high', P2: 'moderate', P3: 'low' };
+
+function CarePlanTab({ triage }) {
+  const claudeResult = parseJson(triage.claudeRawResponse);
+  const l11 = claudeResult?.layers_11_18 || null;
+
+  if (!l11 || (!l11.intervention_plan && !l11.clinical_briefing && !l11.safety_flags)) {
+    return (
+      <div className="rpt-panel" style={{ opacity: .85 }}>
+        <div className="rpt-mrow">
+          <div className="rpt-mn" style={{ color: 'var(--rpt-ink-4)' }}>No care plan generated for this report.</div>
+          <div className="rpt-ref" style={{ gridColumn: '2 / -1' }}>
+            This triage predates the Layer 11-18 enrichment call, or that call failed and the report kept its Layer 9/10 verdict unchanged.
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  const intervention = l11.intervention_plan || {};
+  const briefing      = l11.clinical_briefing || {};
+  const safety         = l11.safety_flags || {};
+  const actions            = Array.isArray(intervention.navigator_actions) ? intervention.navigator_actions : [];
+  const contraindications  = Array.isArray(safety.contraindications_noted) ? safety.contraindications_noted : [];
+  const redFlagDetails     = Array.isArray(safety.red_flag_details) ? safety.red_flag_details : [];
+
+  return (
+    <div>
+      {/* Clinical Briefing — Layer 12 */}
+      {(briefing.headline || briefing.key_concern) && (
+        <div className="rpt-ai" style={{ marginBottom: 18 }}>
+          <div className="rpt-ai-glyph">🩺</div>
+          <div>
+            <div className="rpt-ai-lbl">Clinical Briefing <span style={{ opacity: .6 }}>· Layer 12</span></div>
+            {briefing.headline && <div className="rpt-ai-title">{briefing.headline}</div>}
+            {briefing.key_concern && <div className="rpt-ai-body">{briefing.key_concern}</div>}
+            {briefing.doctor_urgency && briefing.doctor_urgency !== 'NONE' && (
+              <div style={{ marginTop: 8 }}>
+                <Badge level={DOCTOR_URGENCY_LEVEL[briefing.doctor_urgency] || 'unknown'}
+                       label={`Doctor review: ${String(briefing.doctor_urgency).replace('_', ' ')}`} />
+              </div>
+            )}
+            {briefing.south_asian_risk_context && (
+              <div style={{ marginTop: 8, fontSize: 12.5, color: 'var(--rpt-ink-3)' }}>{briefing.south_asian_risk_context}</div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Safety Screening — Layer 13 */}
+      <div className="rpt-sh">
+        <div className="rpt-st">Safety Screening <span className="a">· Layer 13</span></div>
+        <div className="rpt-ss">
+          {safety.red_flags_present ? 'Red flags present' : 'No red flags'}
+          {safety.medication_review_needed != null && ` · Medication review ${safety.medication_review_needed ? 'needed' : 'not needed'}`}
+        </div>
+      </div>
+      <div className="rpt-panel" style={{ marginBottom: 18 }}>
+        {safety.red_flags_present && redFlagDetails.length > 0 && (
+          <div className="rpt-missing" style={{ marginBottom: contraindications.length ? 10 : 0 }}>
+            <span>🚩</span>
+            <div>
+              <strong>Red flags (Layer 13's own check — informational; any acute-alert banner above comes from a separate mechanism):</strong>
+              <div style={{ marginTop: 4 }}>{redFlagDetails.join('; ')}</div>
+            </div>
+          </div>
+        )}
+        {contraindications.length > 0 ? (
+          contraindications.map((c, i) => (
+            <div key={i} className="rpt-mrow">
+              <div className="rpt-mn">{c}</div>
+              <div className="rpt-ref" style={{ gridColumn: '2 / -1' }}>Contraindication</div>
+            </div>
+          ))
+        ) : (
+          <div className="rpt-mrow">
+            <div className="rpt-mn" style={{ color: 'var(--rpt-ink-4)' }}>No contraindications noted.</div>
+          </div>
+        )}
+      </div>
+
+      {/* Intervention Plan — Layer 11 */}
+      <div className="rpt-sh">
+        <div className="rpt-st">Navigator Actions <span className="a">· Layer 11</span></div>
+        <div className="rpt-ss">
+          {actions.length} action{actions.length === 1 ? '' : 's'}
+          {intervention.follow_up_recommended_days != null &&
+            ` · Follow up in ${intervention.follow_up_recommended_days} day${intervention.follow_up_recommended_days === 1 ? '' : 's'}`}
+        </div>
+      </div>
+      <div className="rpt-panel" style={{ marginBottom: 18, opacity: actions.length ? 1 : .85 }}>
+        {actions.length > 0 ? (
+          actions.map((a, i) => (
+            <div key={i} className="rpt-mrow">
+              <div className="rpt-mn">{a.action || '—'}</div>
+              <div className="rpt-mv" style={{ fontSize: 11 }}>{a.timeframe || '—'}</div>
+              <div className="rpt-ref" style={{ gridColumn: '3 / -1' }}>{a.rationale || '—'}</div>
+              <Badge level={PRIORITY_LEVEL[a.priority] || 'unknown'} label={a.priority || '—'} />
+            </div>
+          ))
+        ) : (
+          <div className="rpt-mrow">
+            <div className="rpt-mn" style={{ color: 'var(--rpt-ink-4)' }}>No navigator actions recommended.</div>
+          </div>
+        )}
+      </div>
+
+      {intervention.patient_message_summary && (
+        <div>
+          <div className="rpt-sh"><div className="rpt-st">Patient Message</div></div>
+          <div className="rpt-card" style={{ fontSize: 13.5, lineHeight: 1.65, color: 'var(--rpt-ink-2)' }}>
+            {intervention.patient_message_summary}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 // ── Tab 07 — Lifestyle Recommendation ────────────────────────────────────────
 // Displays the Layer 3 lifestyle recommendation generated async by
 // LifestyleRecommendationService.java after each triage save.
@@ -2535,7 +2669,8 @@ export default function TriageReportModal({ triageResult, healthRecord, patient,
     { id:'trajectory',  n:'04', label:'Trajectory' },
     { id:'convergence', n:'05', label:'Convergence' },
     { id:'actions',     n:'06', label:'Action Plan' },
-    { id:'lifestyle',   n:'07', label:'Lifestyle' },
+    { id:'careplan',    n:'07', label:'Care Plan' },
+    { id:'lifestyle',   n:'08', label:'Lifestyle' },
   ];
 
   const modal = (
@@ -2635,6 +2770,7 @@ export default function TriageReportModal({ triageResult, healthRecord, patient,
             {tab === 'trajectory'  && <TrajectoryTab  triage={triageResult} markers={markers} history={triageHistory} healthRecord={healthRecord} patient={patient} />}
             {tab === 'convergence' && <ConvergenceTab triage={triageResult} markers={markers} />}
             {tab === 'actions'     && <ActionPlanTab  triage={triageResult} missing={allMissing} patientId={patient?.id} recordId={healthRecord?.id} navigatorId={navigatorId} patient={patient} drawDate={healthRecord?.drawDate} readOnly={readOnly} />}
+            {tab === 'careplan'    && <CarePlanTab    triage={triageResult} />}
             {tab === 'lifestyle'   && <LifestyleTab   triage={triageResult} patientId={patient?.id} recordId={healthRecord?.id} />}
           </div>
 
@@ -2662,6 +2798,7 @@ export {
   TrajectoryTab,
   ConvergenceTab,
   ActionPlanTab,
+  CarePlanTab,
   LifestyleTab,
   Badge,
   ScoreBar,
