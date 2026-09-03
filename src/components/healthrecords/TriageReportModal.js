@@ -2365,12 +2365,13 @@ function ActionPlanTab({ triage, missing, patientId, recordId, navigatorId, pati
 // rpt-acute) comes from a separate mechanism, AcuteAlertDetector.
 const DOCTOR_URGENCY_LEVEL = { IMMEDIATE: 'high', THIS_WEEK: 'moderate', NONE: 'low' };
 const PRIORITY_LEVEL       = { P1: 'high', P2: 'moderate', P3: 'low' };
+const CHANNEL_LABEL        = { NAVIGATOR_WHATSAPP: 'Navigator WhatsApp', IN_APP: 'In-app message', NONE: 'None' };
 
 function CarePlanTab({ triage }) {
   const claudeResult = parseJson(triage.claudeRawResponse);
   const l11 = claudeResult?.layers_11_18 || null;
 
-  if (!l11 || (!l11.intervention_plan && !l11.clinical_briefing && !l11.safety_flags && !l11.monitoring_protocol && !l11.memory_integration)) {
+  if (!l11 || (!l11.intervention_plan && !l11.clinical_briefing && !l11.safety_flags && !l11.monitoring_protocol && !l11.memory_integration && !l11.communication_protocol)) {
     return (
       <div className="rpt-panel" style={{ opacity: .85 }}>
         <div className="rpt-mrow">
@@ -2395,6 +2396,7 @@ function CarePlanTab({ triage }) {
   const wearableParams     = Array.isArray(monitoring.wearable_parameters) ? monitoring.wearable_parameters : [];
   const symptomTriggers    = Array.isArray(monitoring.symptom_log_triggers) ? monitoring.symptom_log_triggers : [];
   const hasMonitoring      = repeatBiomarkers.length > 0 || wearableParams.length > 0 || symptomTriggers.length > 0;
+  const commProtocol      = l11.communication_protocol || {};
 
   return (
     <div>
@@ -2528,6 +2530,25 @@ function CarePlanTab({ triage }) {
           <div className="rpt-card" style={{ fontSize: 13.5, lineHeight: 1.65, color: 'var(--rpt-ink-2)' }}>
             {intervention.patient_message_summary}
           </div>
+        </div>
+      )}
+
+      {/* Communication Protocol — Layer 15, step 1: routing decision only,
+          not yet wired to an actual send. See TriageService.computeCommunicationProtocol(). */}
+      {commProtocol.channel && (
+        <div style={{
+          marginTop: 18, padding: '12px 14px', border: '1px dashed var(--rpt-line)',
+          borderRadius: 8, fontSize: 11.5, color: 'var(--rpt-ink-4)',
+        }}>
+          <div style={{ fontWeight: 700, marginBottom: 6, letterSpacing: '.06em', textTransform: 'uppercase', fontSize: 10 }}>
+            Communication Protocol <span style={{ opacity: .6, textTransform: 'none', letterSpacing: 0, fontWeight: 400 }}>· Layer 15</span>
+          </div>
+          <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap' }}>
+            <span>Channel: <strong style={{ color: 'var(--rpt-ink-2)' }}>{CHANNEL_LABEL[commProtocol.channel] || commProtocol.channel}</strong></span>
+            <span>Timing: <strong style={{ color: 'var(--rpt-ink-2)' }}>{commProtocol.send_immediately ? 'Immediate' : 'Queued'}</strong></span>
+            {commProtocol.physician_notify && <span style={{ color: 'var(--rpt-warn)' }}>⚑ Physician notification recommended</span>}
+          </div>
+          <div style={{ marginTop: 6, fontStyle: 'italic' }}>Routing decision only — not yet wired to an automatic send.</div>
         </div>
       )}
     </div>
