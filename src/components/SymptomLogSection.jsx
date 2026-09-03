@@ -24,6 +24,7 @@
 //   patient   {id, gender, ...}  — from usePatient()
 
 import { useState, useEffect, useCallback } from 'react';
+import { WOMEN_ONLY_QUESTION_CODES } from '../utils/patientProfileCompleteness';
 
 const API_BASE = process.env.REACT_APP_API_URL
   || 'https://previuagenticplatform-production.up.railway.app/api';
@@ -214,8 +215,14 @@ export default function SymptomLogSection({ patient }) {
 
   useEffect(() => { loadCurrentState(); }, [loadCurrentState]);
 
+  // The womenOnly codes come from the shared list, so the profile gate cannot
+  // demand answers to questions this component has decided not to ask. It did:
+  // the gate required all twenty while a male patient was shown eighteen, so he
+  // answered everything he could see and stayed frozen at "18 of 20" with the
+  // other two nowhere on his screen.
   const isWoman = patient?.gender === 'FEMALE';
-  const visibleQuestions = QUESTIONS.filter(q => !q.womenOnly || isWoman);
+  const visibleQuestions = QUESTIONS.filter(
+    q => isWoman || !WOMEN_ONLY_QUESTION_CODES.includes(q.code));
   const categories = [...new Set(visibleQuestions.map(q => q.category))];
 
   async function submitAnswer(question, option) {
