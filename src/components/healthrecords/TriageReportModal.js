@@ -2370,7 +2370,7 @@ function CarePlanTab({ triage }) {
   const claudeResult = parseJson(triage.claudeRawResponse);
   const l11 = claudeResult?.layers_11_18 || null;
 
-  if (!l11 || (!l11.intervention_plan && !l11.clinical_briefing && !l11.safety_flags)) {
+  if (!l11 || (!l11.intervention_plan && !l11.clinical_briefing && !l11.safety_flags && !l11.monitoring_protocol)) {
     return (
       <div className="rpt-panel" style={{ opacity: .85 }}>
         <div className="rpt-mrow">
@@ -2386,9 +2386,14 @@ function CarePlanTab({ triage }) {
   const intervention = l11.intervention_plan || {};
   const briefing      = l11.clinical_briefing || {};
   const safety         = l11.safety_flags || {};
+  const monitoring      = l11.monitoring_protocol || {};
   const actions            = Array.isArray(intervention.navigator_actions) ? intervention.navigator_actions : [];
   const contraindications  = Array.isArray(safety.contraindications_noted) ? safety.contraindications_noted : [];
   const redFlagDetails     = Array.isArray(safety.red_flag_details) ? safety.red_flag_details : [];
+  const repeatBiomarkers   = Array.isArray(monitoring.repeat_biomarkers) ? monitoring.repeat_biomarkers : [];
+  const wearableParams     = Array.isArray(monitoring.wearable_parameters) ? monitoring.wearable_parameters : [];
+  const symptomTriggers    = Array.isArray(monitoring.symptom_log_triggers) ? monitoring.symptom_log_triggers : [];
+  const hasMonitoring      = repeatBiomarkers.length > 0 || wearableParams.length > 0 || symptomTriggers.length > 0;
 
   return (
     <div>
@@ -2467,6 +2472,41 @@ function CarePlanTab({ triage }) {
         ) : (
           <div className="rpt-mrow">
             <div className="rpt-mn" style={{ color: 'var(--rpt-ink-4)' }}>No navigator actions recommended.</div>
+          </div>
+        )}
+      </div>
+
+      {/* Monitoring Protocol — Layer 16 */}
+      <div className="rpt-sh">
+        <div className="rpt-st">Monitoring Protocol <span className="a">· Layer 16</span></div>
+        <div className="rpt-ss">
+          {monitoring.repeat_frequency_days != null
+            ? `Repeat in ${monitoring.repeat_frequency_days} day${monitoring.repeat_frequency_days === 1 ? '' : 's'}`
+            : null}
+        </div>
+      </div>
+      <div className="rpt-panel" style={{ marginBottom: 18, opacity: hasMonitoring ? 1 : .85 }}>
+        {repeatBiomarkers.length > 0 && (
+          <div className="rpt-mrow">
+            <div className="rpt-mn">Repeat biomarkers</div>
+            <div className="rpt-ref" style={{ gridColumn: '2 / -1' }}>{repeatBiomarkers.join(', ')}</div>
+          </div>
+        )}
+        {wearableParams.length > 0 && (
+          <div className="rpt-mrow">
+            <div className="rpt-mn">Wearable parameters</div>
+            <div className="rpt-ref" style={{ gridColumn: '2 / -1' }}>{wearableParams.join(', ')}</div>
+          </div>
+        )}
+        {symptomTriggers.length > 0 && (
+          <div className="rpt-mrow">
+            <div className="rpt-mn">Watch for</div>
+            <div className="rpt-ref" style={{ gridColumn: '2 / -1' }}>{symptomTriggers.join(', ')}</div>
+          </div>
+        )}
+        {!hasMonitoring && (
+          <div className="rpt-mrow">
+            <div className="rpt-mn" style={{ color: 'var(--rpt-ink-4)' }}>No monitoring protocol specified.</div>
           </div>
         )}
       </div>

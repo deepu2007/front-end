@@ -691,7 +691,7 @@ ${(()=>{
   const claudeResult = parseJson(triage.claudeRawResponse);
   const l11 = claudeResult?.layers_11_18 || null;
 
-  if (!l11 || (!l11.intervention_plan && !l11.clinical_briefing && !l11.safety_flags)) {
+  if (!l11 || (!l11.intervention_plan && !l11.clinical_briefing && !l11.safety_flags && !l11.monitoring_protocol)) {
     return `
 ${tabHead('07','Care Plan')}
 <div class="note">No care plan generated for this report — this triage predates the Layer 11-18 enrichment call, or that call failed.</div>`;
@@ -700,9 +700,14 @@ ${tabHead('07','Care Plan')}
   const intervention = l11.intervention_plan || {};
   const briefing      = l11.clinical_briefing || {};
   const safety         = l11.safety_flags || {};
+  const monitoring      = l11.monitoring_protocol || {};
   const actions            = Array.isArray(intervention.navigator_actions) ? intervention.navigator_actions : [];
   const contraindications  = Array.isArray(safety.contraindications_noted) ? safety.contraindications_noted : [];
   const redFlagDetails     = Array.isArray(safety.red_flag_details) ? safety.red_flag_details : [];
+  const repeatBiomarkers   = Array.isArray(monitoring.repeat_biomarkers) ? monitoring.repeat_biomarkers : [];
+  const wearableParams     = Array.isArray(monitoring.wearable_parameters) ? monitoring.wearable_parameters : [];
+  const symptomTriggers    = Array.isArray(monitoring.symptom_log_triggers) ? monitoring.symptom_log_triggers : [];
+  const hasMonitoring      = repeatBiomarkers.length > 0 || wearableParams.length > 0 || symptomTriggers.length > 0;
   const urgencyPb = { IMMEDIATE: 'p1', THIS_WEEK: 'p2' }[briefing.doctor_urgency] || null;
 
   return `
@@ -735,6 +740,15 @@ ${actions.length > 0 ? actions.map(a => `
   </div>
   <div class="aw">Window<strong>${esc(a.timeframe||'—')}</strong></div>
 </div>`).join('') : '<div class="note">No navigator actions recommended.</div>'}
+
+
+<div class="kicker" style="margin-top:14px">Monitoring Protocol | Layer 16${monitoring.repeat_frequency_days != null ? ` — repeat in ${esc(monitoring.repeat_frequency_days)} day(s)` : ''}</div>
+${hasMonitoring ? `
+<div class="note keep">
+  ${repeatBiomarkers.length > 0 ? `<p><strong>Repeat biomarkers:</strong> ${esc(repeatBiomarkers.join(', '))}</p>` : ''}
+  ${wearableParams.length > 0 ? `<p><strong>Wearable parameters:</strong> ${esc(wearableParams.join(', '))}</p>` : ''}
+  ${symptomTriggers.length > 0 ? `<p><strong>Watch for:</strong> ${esc(symptomTriggers.join(', '))}</p>` : ''}
+</div>` : '<div class="note">No monitoring protocol specified.</div>'}
 
 ${intervention.patient_message_summary ? `
 <div class="kicker" style="margin-top:14px">Patient Message</div>
