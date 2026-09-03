@@ -31,6 +31,7 @@ import EmptyState from '../components/EmptyState';
 import RiskBadge from '../components/RiskBadge';
 import { useAutoTriage, TRIAGE_STAGES } from '../components/healthrecords/useAutoTriage';
 import IdentityMismatchModal from '../components/healthrecords/IdentityMismatchModal';
+import RiskModelSelect, { DEFAULT_MODEL_SELECTION } from '../components/RiskModelSelect';
 
 const TAB_OVERVIEW     = 'Overview';
 const TAB_REPORTS      = 'Health Reports';
@@ -212,6 +213,7 @@ export default function SubscriberBeneficiaryDetailPage() {
   const [notes, setNotes] = useState(null);
   const [error, setError] = useState('');
   const [uploading, setUploading] = useState(false);
+  const [modelSelection, setModelSelection] = useState(DEFAULT_MODEL_SELECTION);
   const [uploadError, setUploadError] = useState('');
 
   const [activeTab, setActiveTab] = useState(TAB_OVERVIEW);
@@ -285,7 +287,7 @@ export default function SubscriberBeneficiaryDetailPage() {
 
       if (isBloodTest) {
         const { status, triageResult, error: outcomeError } = await autoTriage.runAutoTriage(
-          uploadRes.data, file, null, patientId, null, subscriberApiOverrides
+          uploadRes.data, file, null, patientId, null, subscriberApiOverrides, modelSelection
         );
         if (triageResult) {
           toast.success('Triage complete.');
@@ -377,24 +379,28 @@ export default function SubscriberBeneficiaryDetailPage() {
   ];
 
   const uploadControls = (
-    <div style={{ display: 'flex', gap: 10, marginBottom: 16, flexWrap: 'wrap' }}>
-      <label className="btn btn-ghost" style={{
-        border: '1.5px dashed var(--brand-accent)',
-        color: uploading ? 'var(--text-muted)' : 'var(--brand-accent)',
-        cursor: uploading ? 'not-allowed' : 'pointer',
-      }}>
-        {uploading ? 'Uploading…' : '🩸 Upload blood test (PDF) & run triage'}
-        <input type="file" onChange={(e) => handleFileSelected(e, true)} disabled={uploading}
-          style={{ display: 'none' }} accept="application/pdf" />
-      </label>
-      <label className="btn btn-ghost" style={{
-        color: uploading ? 'var(--text-muted)' : 'var(--text-primary)',
-        cursor: uploading ? 'not-allowed' : 'pointer',
-      }}>
-        {uploading ? 'Uploading…' : '📄 Upload other document'}
-        <input type="file" onChange={(e) => handleFileSelected(e, false)} disabled={uploading}
-          style={{ display: 'none' }} accept="image/*,application/pdf" />
-      </label>
+    <div style={{ marginBottom: 16 }}>
+      <div style={{ display: 'flex', gap: 10, marginBottom: 10, flexWrap: 'wrap' }}>
+        <label className="btn btn-ghost" style={{
+          border: '1.5px dashed var(--brand-accent)',
+          color: uploading ? 'var(--text-muted)' : 'var(--brand-accent)',
+          cursor: uploading ? 'not-allowed' : 'pointer',
+        }}>
+          {uploading ? 'Uploading…' : '🩸 Upload blood test (PDF) & run triage'}
+          <input type="file" onChange={(e) => handleFileSelected(e, true)} disabled={uploading}
+            style={{ display: 'none' }} accept="application/pdf" />
+        </label>
+        <label className="btn btn-ghost" style={{
+          color: uploading ? 'var(--text-muted)' : 'var(--text-primary)',
+          cursor: uploading ? 'not-allowed' : 'pointer',
+        }}>
+          {uploading ? 'Uploading…' : '📄 Upload other document'}
+          <input type="file" onChange={(e) => handleFileSelected(e, false)} disabled={uploading}
+            style={{ display: 'none' }} accept="image/*,application/pdf" />
+        </label>
+      </div>
+      {/* Risk model — V105: applies to the next blood test triage run above */}
+      <RiskModelSelect value={modelSelection} onChange={setModelSelection} disabled={uploading} />
     </div>
   );
 

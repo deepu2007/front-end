@@ -27,7 +27,6 @@ import UsersPage            from './pages/UsersPage';
 import ImportPatientsPage   from './pages/ImportPatientsPage';
 import ProfilePage          from './pages/ProfilePage';
 import RegisterPage         from './pages/RegisterPage';
-import LabTriagePage        from './pages/LabTriagePage';
 import LabTestListPage      from './pages/LabTestListPage';
 import LabTestFormPage      from './pages/LabTestFormPage';
 import LabTestOrderDetailPage from './pages/LabTestOrderDetailPage';
@@ -160,7 +159,11 @@ function AppRoutes() {
       <Route path="/patients/import" element={<PrivateRoute><ImportPatientsPage /></PrivateRoute>} />
       <Route path="/appointments" element={<PrivateRoute><AppointmentsPage /></PrivateRoute>} />
       <Route path="/appointments/new" element={<PrivateRoute><BookAppointmentPage /></PrivateRoute>} />
-      <Route path="/lab-triage" element={<PrivateRoute><LabTriagePage /></PrivateRoute>} />
+      {/* /lab-triage route hidden (Sep 2026) — LabTriagePage/LabTriageEngine
+          never persist a TriageResult and can't run Model 3, so there's no
+          honest way to offer a Claude/Deterministic/Both selector there.
+          Code untouched at src/pages/LabTriagePage.js; re-add the import
+          above and this route to restore it. */}
       <Route path="/lab-tests" element={<PrivateRoute><LabTestListPage /></PrivateRoute>} />
       <Route path="/lab-tests/new" element={<PrivateRoute><LabTestFormPage /></PrivateRoute>} />
       <Route path="/lab-tests/orders/:orderId" element={<PrivateRoute><LabTestOrderDetailPage /></PrivateRoute>} />

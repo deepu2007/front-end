@@ -25,6 +25,7 @@ import { usePatient } from '../context/PatientContext';
 import { healthRecordAPI } from '../services/api';
 import { useAutoTriage, TRIAGE_STAGES } from '../components/healthrecords/useAutoTriage';
 import IdentityMismatchModal from '../components/healthrecords/IdentityMismatchModal';
+import RiskModelSelect, { DEFAULT_MODEL_SELECTION } from '../components/RiskModelSelect';
 import { RECORD_TYPES } from '../constants/recordTypes';
 
 const MAX_FILE_MB = 20;
@@ -64,6 +65,7 @@ export default function PatientUploadPage() {
   const [dragOver,   setDragOver]   = useState(false);
   const [uploading,  setUploading]  = useState(false);
   const [error,      setError]      = useState('');
+  const [modelSelection, setModelSelection] = useState(DEFAULT_MODEL_SELECTION);
 
   // useAutoTriage declared before useEffect that references its state values
   const {
@@ -124,7 +126,7 @@ export default function PatientUploadPage() {
 
     // Auto-triage only runs on blood test PDFs
     if (isBloodTestPdf) {
-      const outcome = await runAutoTriage(newRecord, file, patient, patient.id);
+      const outcome = await runAutoTriage(newRecord, file, patient, patient.id, null, {}, modelSelection);
       handleTriagePipelineOutcome(outcome);
     } else {
       // Non-blood-test or non-PDF — just go to timeline
@@ -499,6 +501,21 @@ export default function PatientUploadPage() {
                 onBlur={e  => (e.target.style.borderColor = 'var(--border)')}
               />
             </div>
+          </div>
+
+          {/* Risk model — V105: which model(s) drive this report's consensus score */}
+          <div style={{ marginBottom: 20 }}>
+            <label style={{
+              display: 'block', fontSize: 13, fontWeight: 600,
+              color: 'var(--text-secondary)', marginBottom: 10,
+            }}>
+              Risk model
+            </label>
+            <RiskModelSelect
+              value={modelSelection}
+              onChange={setModelSelection}
+              disabled={uploading || isTriaging}
+            />
           </div>
 
           {/* Error */}

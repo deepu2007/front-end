@@ -4,13 +4,18 @@ import { AppShell } from '../components/Layout';
 import { patientAPI, appointmentAPI, addressAPI, doctorNoteAPI, effectivePanelAPI } from '../services/api';
 import PatientActivityTrail from '../components/PatientActivityTrail';
 // healthRecordAPI is used inside HealthRecordsTab directly — not needed here
-import LabTriageTab from '../components/labtriage/LabTriageTab';
 import HealthRecordsTab from '../components/healthrecords/HealthRecordsTab';
 import EffectivePanelTab from '../components/healthrecords/EffectivePanelTab';
 import SubscriberLinkPanel from '../components/SubscriberLinkPanel';
 import PlanBadge from '../components/PlanBadge';
 
-const TABS = ['Overview', 'Appointments', 'Health Records', 'Current Markers', 'Addresses', 'Notes', 'Lab Triage', 'Activity'];
+// "Lab Triage" tab hidden (Sep 2026) — LabTriageTab/LabTriageEngine never
+// persist a TriageResult and can't run Model 3, so there's no honest way to
+// offer a Claude/Deterministic/Both selector here. Code is untouched; only
+// this entry point (and the standalone /lab-triage route in App.js) is
+// removed. Re-add 'Lab Triage' to TABS + the LabTriageTab import + the
+// panel render below to restore it.
+const TABS = ['Overview', 'Appointments', 'Health Records', 'Current Markers', 'Addresses', 'Notes', 'Activity'];
 
 const DOC_ICONS = {
   'Lab Results': '🧪',
@@ -167,7 +172,7 @@ export default function PatientDetailPage() {
         {TABS.map(t => (
           <button key={t} className={`tab-btn ${activeTab === t ? 'active' : ''}`}
             onClick={() => setActiveTab(t)}>
-            {t === 'Lab Triage' ? '🔬 Lab Triage' : t}
+            {t}
           </button>
         ))}
       </div>
@@ -436,12 +441,7 @@ export default function PatientDetailPage() {
         </div>
       )}
 
-      {/* ── LAB TRIAGE ── */}
-      {activeTab === 'Lab Triage' && (
-        <div className="card fade-in-up">
-          <LabTriageTab patient={patient} />
-        </div>
-      )}
+      {/* Lab Triage tab removed (Sep 2026) — see the TABS comment above. */}
 
       {/* The audit trail had thirteen writers and no reader: everything
           recorded about a patient was reachable only from a SQL client.
