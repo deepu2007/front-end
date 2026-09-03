@@ -61,13 +61,28 @@ const rl = (level) => {
 };
 
 /**
- * Model 3 — the deterministic engine, running in SHADOW.
+ * V105: which model actually decides consensus for THIS triage.
+ * 'CLAUDE' | 'DETERMINISTIC' | null (row predates V105 — always Claude/RF
+ * under the old hardcoded rule, so callers should treat null like 'CLAUDE').
  *
- * It is recorded on every triage and drives nothing: consensusRiskScore and
- * javaRiskScore remain the fields of record, and every escalation keys off
- * them. This helper exists so all three places that render Model 3 (the
- * consensus strip, the header summary, and the PDF export) agree on how a
- * shadow verdict reads.
+ * Mirrors the backend's RiskModelConfig.resolve(): activeModels=BOTH defers
+ * to escalationModel; a single active model IS the escalation model.
+ */
+const resolvedRiskModel = (t) => {
+  if (!t?.activeModels) return null;
+  return t.activeModels === 'BOTH' ? t.escalationModel : t.activeModels;
+};
+
+/**
+ * Model 3 — the deterministic engine.
+ *
+ * UPDATE (Sep 2026, V105): no longer unconditionally shadow. It is recorded
+ * on every triage, but now drives consensusRiskScore/consensusRiskLevel
+ * whenever THIS triage's resolved model (see resolvedRiskModel above) is
+ * DETERMINISTIC — a per-triage choice, not a platform-wide one. This helper
+ * exists so all three places that render Model 3 (the consensus strip, the
+ * header summary, and the PDF export) agree on how a verdict reads either
+ * way.
  *
  * THE NULL CASE IS THE IMPORTANT ONE. deterministicEvaluatedAt is null when
  * the evaluation never ran — the triage predates the feature, or the
@@ -80,16 +95,20 @@ const model3 = (t) => {
   if (!t || !t.deterministicEvaluatedAt) {
     return { v: null, rl: null, sub: 'not evaluated', title: 'Deterministic engine did not run for this triage' };
   }
+  const isLive = resolvedRiskModel(t) === 'DETERMINISTIC';
   // Read alongside the score: a low score from 3 markers means something
   // different from a low score from 39.
   const bits = [];
   if (t.deterministicMarkersScored != null) bits.push(`${t.deterministicMarkersScored} markers`);
   if (t.deterministicConvergence  != null) bits.push(`${t.deterministicConvergence} system${t.deterministicConvergence === 1 ? '' : 's'}`);
+  const statusBit = isLive ? "drives this triage's consensus" : 'shadow only';
   return {
     v:     t.deterministicRiskScore,
     rl:    t.deterministicRiskLevel,
-    sub:   bits.join(' · ') || 'shadow only',
-    title: [t.deterministicRationale, 'Shadow — does not affect consensus or escalation'].filter(Boolean).join(' — '),
+    sub:   bits.length ? `${bits.join(' · ')} · ${statusBit}` : statusBit,
+    title: [t.deterministicRationale,
+      isLive ? "Selected as this triage's escalation model" : 'Shadow — does not affect consensus or escalation']
+      .filter(Boolean).join(' — '),
   };
 };
 
@@ -628,6 +647,15 @@ function OverviewTab({ triage, markers, missing, hideAcuteAlert = false }) {
           <ScoreBar score={score} level={level} />
           <div style={{ fontSize:10.5, color:'var(--rpt-ink-4)', marginTop:3, fontFamily:'var(--rpt-fs)' }}>
             Conservative consensus · {triage.triggeredBy === 'AUTO_UPLOAD' ? 'Auto-triggered on upload' : 'Manually triggered'}
+            {/* V105: which model this specific triage chose — a per-triage
+                setting, not a platform-wide one, so it's worth stating on
+                every report rather than assuming the reader knows the
+                default. Omitted for pre-V105 rows (activeModels null). */}
+            {triage.activeModels && ` · ${
+              triage.activeModels === 'BOTH'
+                ? `Both models · escalates via ${triage.escalationModel === 'DETERMINISTIC' ? 'Deterministic Model' : 'Claude'}`
+                : triage.activeModels === 'DETERMINISTIC' ? 'Deterministic Model only' : 'Claude only'
+            }`}
           </div>
         </div>
         <div style={{ display:'flex', gap:22 }}>
@@ -644,11 +672,13 @@ function OverviewTab({ triage, markers, missing, hideAcuteAlert = false }) {
             // meaningless without RF running, so it's removed with it rather
             // than left showing a permanent "— %".
             //
-            // Deterministic Model (was "Model3") still runs in shadow: it is
-            // recorded but drives nothing. The sub-line says so on every
-            // render, because a second number beside the one that DOES drive
-            // the consensus is otherwise indistinguishable from one that does.
-            { l:'Deterministic Model', ...model3(triage), shadow:true },
+            // Deterministic Model (was "Model3"): shadow ONLY when this
+            // triage's resolved model isn't DETERMINISTIC (V105 per-triage
+            // selection) — see model3()/resolvedRiskModel() above. The
+            // sub-line always says which applies, because a second number
+            // beside the one that DOES drive the consensus is otherwise
+            // indistinguishable from one that does.
+            { l:'Deterministic Model', ...model3(triage), shadow: resolvedRiskModel(triage) !== 'DETERMINISTIC' },
           ].map((s,i) => (
             <React.Fragment key={i}>
               {i > 0 && <div style={{ width:1, background:'var(--rpt-line)' }} />}
@@ -768,7 +798,9 @@ function MarkersTab({ markers, m3, triage }) {
           removed block if RF is ever revisited. */}
 
       {/* Deterministic Model — the engine formerly labelled "Model 3".
-          Shadow: shown for review, drives nothing.
+          V105: shown for review always; whether it also drives THIS
+          triage's consensus depends on the per-triage model selection —
+          see resolvedRiskModel()/model3() above.
           When there is no evidence document, say so rather than rendering
           nothing: a silently absent panel is indistinguishable from a broken
           feature, and every triage evaluated before V95 is in that state. */}
@@ -803,7 +835,9 @@ function MarkersTab({ markers, m3, triage }) {
           <div className="rpt-sh">
             <div className="rpt-st">Deterministic Model <span className="a">· Scored Markers</span></div>
             <div className="rpt-ss">
-              {m3.scored.length} scored · {Object.keys(m3.systems).length} system{Object.keys(m3.systems).length === 1 ? '' : 's'} · shadow, not in consensus
+              {m3.scored.length} scored · {Object.keys(m3.systems).length} system{Object.keys(m3.systems).length === 1 ? '' : 's'} · {
+                resolvedRiskModel(triage) === 'DETERMINISTIC' ? "drives this triage's consensus" : 'shadow, not in consensus'
+              }
             </div>
           </div>
 
@@ -2569,7 +2603,11 @@ export default function TriageReportModal({ triageResult, healthRecord, patient,
                 <div><div className="rpt-ss-l">Claude</div><div className={`rpt-ss-v ${rl(triageResult.claudeRiskLevel)}`}>{triageResult.claudeRiskScore??'—'}</div></div>
                 {/* Random Forest tile removed (Sep 2026, RF disabled). */}
                 <div title={model3(triageResult).title}>
-                  <div className="rpt-ss-l">Deterministic Model <span style={{ fontSize:8.5, letterSpacing:'.1em', color:'var(--rpt-ink-4)' }}>SHADOW</span></div>
+                  <div className="rpt-ss-l">Deterministic Model
+                    {resolvedRiskModel(triageResult) !== 'DETERMINISTIC' && (
+                      <span style={{ fontSize:8.5, letterSpacing:'.1em', color:'var(--rpt-ink-4)' }}> SHADOW</span>
+                    )}
+                  </div>
                   <div className={`rpt-ss-v ${rl(triageResult.deterministicRiskLevel)}`}>{model3(triageResult).v ?? '—'}</div>
                 </div>
                 <div><div className="rpt-ss-l">Markers</div><div className={`rpt-ss-v ${markers.filter(m=>m.status==='bad').length > 0 ? 'bad' : markers.filter(m=>m.status==='warn').length > 0 ? 'warn' : 'good'}`}>{markers.length}</div></div>
