@@ -169,6 +169,10 @@ export function useAutoTriage() {
    *                                    instead, since PatientAccessGuard has no concept
    *                                    of a subscriber and healthRecordAPI's endpoints
    *                                    are gated by it.
+   * @param {object} [modelSelection] — Sep 2026, V105. { activeModels, escalationModel }
+   *                                    from RiskModelSelect — which model(s) drive THIS
+   *                                    triage's consensus. Omit (or pass null) to use the
+   *                                    platform default instead of an explicit choice.
    * @returns {object|null}           — triage result, or null if skipped/failed
    */
   /**
@@ -178,7 +182,7 @@ export function useAutoTriage() {
    * identity mismatch. Extracted so confirmIdentityMismatch() below can
    * resume here without duplicating this logic.
    */
-  const runClaudeRfAndSave = useCallback(async (record, patient, patientId, extractedText, saveTriageFn) => {
+  const runClaudeRfAndSave = useCallback(async (record, patient, patientId, extractedText, saveTriageFn, modelSelection) => {
     // ── Step 3: Claude AI ──────────────────────────────────────────────────────
     safeSetStage('CLAUDE');
     const labText = buildLabText(patient, extractedText);
@@ -236,6 +240,12 @@ export function useAutoTriage() {
     const triagePayload = {
       triggeredBy: 'AUTO_UPLOAD',
 
+      // Which model(s) drive this triage's consensus (V105) — chosen by the
+      // uploader via RiskModelSelect, defaulting to the platform default
+      // (BOTH/CLAUDE) when the caller doesn't pass one (e.g. a re-run).
+      activeModels:    modelSelection?.activeModels    ?? null,
+      escalationModel: modelSelection?.escalationModel ?? null,
+
       // Claude AI output
       claudeRiskLevel:      claudeResult.risk_level,
       claudeRiskScore:      claudeResult.risk_score,
@@ -262,7 +272,7 @@ export function useAutoTriage() {
     return triageResponse.data;
   }, [safeSetStage]);
 
-  const runAutoTriage = useCallback(async (record, file, patient, patientId, preExtractedText = null, apiOverrides = {}) => {
+  const runAutoTriage = useCallback(async (record, file, patient, patientId, preExtractedText = null, apiOverrides = {}, modelSelection = null) => {
     const saveExtractedTextFn = apiOverrides.saveExtractedText || healthRecordAPI.saveExtractedText;
     const saveTriageFn        = apiOverrides.saveTriage        || healthRecordAPI.saveTriage;
 
@@ -294,14 +304,14 @@ export function useAutoTriage() {
           extractedText = await extractPdfText(file);
         } catch (err) {
           // pdf.js failed — scanned PDF or corrupted.
-          const msg = 'PDF text extraction failed — document may be scanned. Please use the Lab Triage tab to run manually.';
+          const msg = 'PDF text extraction failed — document may be scanned. Please contact support.';
           safeSetStage('FAILED');
           safeSetError(msg);
           return { status: 'FAILED', triageResult: null, error: msg };
         }
 
         if (!extractedText || extractedText.length < 50) {
-          const msg = 'PDF appears to be scanned (no readable text). Please run triage manually from the Lab Triage tab.';
+          const msg = 'PDF appears to be scanned (no readable text). Please contact support.';
           safeSetStage('FAILED');
           safeSetError(msg);
           return { status: 'FAILED', triageResult: null, error: msg };
@@ -318,7 +328,7 @@ export function useAutoTriage() {
           // stash what's needed to retry+resume once the caller has shown a
           // confirmation prompt and gotten a yes/no.
           if (err.response?.status === 409 && err.response?.data?.error === 'IDENTITY_MISMATCH') {
-            pendingRef.current = { record, patient, patientId, extractedText, saveExtractedTextFn, saveTriageFn };
+            pendingRef.current = { record, patient, patientId, extractedText, saveExtractedTextFn, saveTriageFn, modelSelection };
             setIdentityMismatch(err.response.data);
             safeSetStage('AWAITING_IDENTITY_CONFIRMATION');
             return { status: 'AWAITING_IDENTITY_CONFIRMATION', triageResult: null };
@@ -330,7 +340,7 @@ export function useAutoTriage() {
         safeSetStage('CLAUDE');
       }
 
-      const triageResult = await runClaudeRfAndSave(record, patient, patientId, extractedText, saveTriageFn);
+      const triageResult = await runClaudeRfAndSave(record, patient, patientId, extractedText, saveTriageFn, modelSelection);
       return { status: 'DONE', triageResult };
 
     } catch (err) {
@@ -352,14 +362,14 @@ export function useAutoTriage() {
   const confirmIdentityMismatch = useCallback(async (comment) => {
     const pending = pendingRef.current;
     if (!pending) return { status: 'FAILED', triageResult: null, error: 'Nothing to confirm.' };
-    const { record, patient, patientId, extractedText, saveExtractedTextFn, saveTriageFn } = pending;
+    const { record, patient, patientId, extractedText, saveExtractedTextFn, saveTriageFn, modelSelection } = pending;
 
     try {
       safeSetStage('SAVING_TEXT');
       await saveExtractedTextFn(patientId, record.id, extractedText, true, comment);
       setIdentityMismatch(null);
       pendingRef.current = null;
-      const triageResult = await runClaudeRfAndSave(record, patient, patientId, extractedText, saveTriageFn);
+      const triageResult = await runClaudeRfAndSave(record, patient, patientId, extractedText, saveTriageFn, modelSelection);
       return { status: 'DONE', triageResult };
     } catch (err) {
       console.error('Auto-triage failed after identity confirmation:', err);
