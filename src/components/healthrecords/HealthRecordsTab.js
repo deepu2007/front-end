@@ -740,6 +740,14 @@ export default function HealthRecordsTab({ patient, autoOpenRecordId = null }) {
     }, 3000);
   }, [resetTriage]);
 
+  // Bug fix: isTriaging deliberately excludes AWAITING_IDENTITY_CONFIRMATION
+  // (it's "paused for the user", not "actively working"), so a check against
+  // isTriaging alone let a second upload/re-run start the instant the
+  // identity-mismatch modal appeared — before the user answered it — because
+  // handleUploaded's/handleRerunTriage's unconditional resetTriage() call
+  // wiped the first pending confirmation out from under the still-open modal.
+  const pipelineBusy = isTriaging || autoTriageStage === 'AWAITING_IDENTITY_CONFIRMATION';
+
   const handleUploaded = async (newRecord, file, modelSelection) => {
     // Add record to list immediately so user sees it right away
     setRecords(prev => [newRecord, ...prev]);
@@ -833,10 +841,11 @@ export default function HealthRecordsTab({ patient, autoOpenRecordId = null }) {
    * Currently opens the upload modal — navigator re-selects the file and submits.
    */
   const handleReupload = useCallback((_record) => {
+    if (pipelineBusy) return; // don't clobber a pending identity confirmation
     // Open the upload modal — navigator re-uploads the same file
     // Future: pre-populate recordType and drawDate from _record
     setShowUpload(true);
-  }, []);
+  }, [pipelineBusy]);
 
   /**
    * Update draw date and/or lab name on an existing health record.
@@ -934,9 +943,10 @@ export default function HealthRecordsTab({ patient, autoOpenRecordId = null }) {
 
   /** Opens the model-selection confirm dialog rather than re-running immediately. */
   const promptRerunTriage = useCallback((record) => {
+    if (pipelineBusy) return; // don't clobber a pending identity confirmation
     setRerunModelSelection(DEFAULT_MODEL_SELECTION);
     setRerunTarget(record);
-  }, []);
+  }, [pipelineBusy]);
 
   const confirmRerunTriage = useCallback(() => {
     const record = rerunTarget;
@@ -1019,9 +1029,10 @@ export default function HealthRecordsTab({ patient, autoOpenRecordId = null }) {
             Health Records
           </div>
         </div>
-        <button type="button" onClick={() => setShowUpload(true)} style={{
+        <button type="button" onClick={() => !pipelineBusy && setShowUpload(true)} disabled={pipelineBusy} style={{
           padding: '9px 18px', background: 'var(--brand-dark)', color: '#fff',
-          border: 'none', borderRadius: 8, cursor: 'pointer',
+          border: 'none', borderRadius: 8, cursor: pipelineBusy ? 'not-allowed' : 'pointer',
+          opacity: pipelineBusy ? 0.5 : 1,
           fontSize: 13, fontWeight: 700, fontFamily: "'DM Sans', sans-serif",
           display: 'flex', alignItems: 'center', gap: 6,
         }}>
@@ -1073,10 +1084,11 @@ export default function HealthRecordsTab({ patient, autoOpenRecordId = null }) {
             No health records yet.<br />
             <strong>Upload the first document</strong> — blood tests, X-rays, prescriptions, or any clinical file.
           </div>
-          <button type="button" onClick={() => setShowUpload(true)} style={{
+          <button type="button" onClick={() => !pipelineBusy && setShowUpload(true)} disabled={pipelineBusy} style={{
             marginTop: 14, padding: '9px 20px',
             background: 'var(--brand-dark)', color: '#fff',
-            border: 'none', borderRadius: 8, cursor: 'pointer',
+            border: 'none', borderRadius: 8, cursor: pipelineBusy ? 'not-allowed' : 'pointer',
+            opacity: pipelineBusy ? 0.5 : 1,
             fontSize: 13, fontWeight: 700,
           }}>
             + Upload First Document

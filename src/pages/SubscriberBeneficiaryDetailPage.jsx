@@ -275,6 +275,14 @@ export default function SubscriberBeneficiaryDetailPage() {
     const file = e.target.files?.[0];
     e.target.value = ''; // allow re-selecting the same file later
     if (!file || !subscriber?.subscriberId) return;
+    // Bug fix: `uploading` used to be the only gate on the file inputs, but it
+    // flips back to false as soon as runAutoTriage() *returns* — which happens
+    // immediately once it hits an identity mismatch and pauses for the modal,
+    // long before the user answers it. That let a second upload start while
+    // the first's confirmation was still pending, wiping its pending state
+    // (autoTriage.reset() below) out from under the still-open modal. Block
+    // here too, not just via the disabled inputs, in case this fires anyway.
+    if (uploading || autoTriage.isTriaging || autoTriage.identityMismatch) return;
 
     setUploading(true); setUploadError(''); autoTriage.reset();
     try {
@@ -378,29 +386,37 @@ export default function SubscriberBeneficiaryDetailPage() {
     { id: TAB_NOTES,        label: `📝 Notes${sortedNotes.length ? ` (${sortedNotes.length})` : ''}` },
   ];
 
+  // A second upload must stay blocked for as long as the first one has any
+  // unresolved state — including the identity-mismatch modal, which is NOT
+  // covered by autoTriage.isTriaging (that flag deliberately excludes
+  // AWAITING_IDENTITY_CONFIRMATION, since it's "paused", not "actively
+  // working"). Without also checking identityMismatch here, the inputs
+  // re-enabled the instant the modal appeared, before the user answered it.
+  const uploadBusy = uploading || autoTriage.isTriaging || Boolean(autoTriage.identityMismatch);
+
   const uploadControls = (
     <div style={{ marginBottom: 16 }}>
       <div style={{ display: 'flex', gap: 10, marginBottom: 10, flexWrap: 'wrap' }}>
         <label className="btn btn-ghost" style={{
           border: '1.5px dashed var(--brand-accent)',
-          color: uploading ? 'var(--text-muted)' : 'var(--brand-accent)',
-          cursor: uploading ? 'not-allowed' : 'pointer',
+          color: uploadBusy ? 'var(--text-muted)' : 'var(--brand-accent)',
+          cursor: uploadBusy ? 'not-allowed' : 'pointer',
         }}>
-          {uploading ? 'Uploading…' : '🩸 Upload blood test (PDF) & run triage'}
-          <input type="file" onChange={(e) => handleFileSelected(e, true)} disabled={uploading}
+          {uploadBusy ? 'Uploading…' : '🩸 Upload blood test (PDF) & run triage'}
+          <input type="file" onChange={(e) => handleFileSelected(e, true)} disabled={uploadBusy}
             style={{ display: 'none' }} accept="application/pdf" />
         </label>
         <label className="btn btn-ghost" style={{
-          color: uploading ? 'var(--text-muted)' : 'var(--text-primary)',
-          cursor: uploading ? 'not-allowed' : 'pointer',
+          color: uploadBusy ? 'var(--text-muted)' : 'var(--text-primary)',
+          cursor: uploadBusy ? 'not-allowed' : 'pointer',
         }}>
-          {uploading ? 'Uploading…' : '📄 Upload other document'}
-          <input type="file" onChange={(e) => handleFileSelected(e, false)} disabled={uploading}
+          {uploadBusy ? 'Uploading…' : '📄 Upload other document'}
+          <input type="file" onChange={(e) => handleFileSelected(e, false)} disabled={uploadBusy}
             style={{ display: 'none' }} accept="image/*,application/pdf" />
         </label>
       </div>
       {/* Risk model — V105: applies to the next blood test triage run above */}
-      <RiskModelSelect value={modelSelection} onChange={setModelSelection} disabled={uploading} />
+      <RiskModelSelect value={modelSelection} onChange={setModelSelection} disabled={uploadBusy} />
     </div>
   );
 
