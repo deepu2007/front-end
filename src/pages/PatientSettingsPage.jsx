@@ -738,7 +738,11 @@ export default function PatientSettingsPage() {
             patient={patient}
             initialData={healthData}
             saveLabel="✓ Save health profile"
-            onSave={() => {}}
+            // Re-read the patient so the portal's profile gate sees the new
+            // medicalHistory immediately. Without this the patient fills the
+            // form, saves, and the gate is still up until they reload — which
+            // reads as the form not having worked.
+            onSave={() => refreshProfile()}
             compact
           />
         )}

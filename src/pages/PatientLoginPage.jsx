@@ -71,46 +71,52 @@ function ErrorMsg({ msg }) {
 // questions), and GET /api/patients/{id}/symptoms already reports how many are
 // answered. That is the server-side source of truth, so ask it.
 
-const TOTAL_ONBOARDING_QUESTIONS = 20; // Q1..Q20 — Previu_Symptom_Questionnaire_v1.0
-
 /**
- * Resolves the post-login route from SERVER state.
+ * Resolves the post-login route.
  *
- * @returns {Promise<string>} one of:
- *   /patient/onboarding                  — never started
- *   /patient/chat?onboarding=incomplete  — started but not finished (nudge)
- *   /patient/chat                        — done
+ * ONBOARDING IS SHOWN EXACTLY ONCE — on the first login of a patient who has
+ * never seen it. The condition is patients.onboarding_seen_at being null, which
+ * the onboarding screen itself stamps when it renders.
  *
- * Falls back to the localStorage flags if the lookup fails. That is the old,
- * broken behaviour — but as a fallback on a failed request it is strictly better
- * than blocking login, and it no longer decides the answer when the server can.
+ * It used to be inferred from the symptom answer count:
+ *
+ *     if (answered === 0) return '/patient/onboarding';
+ *
+ * Answer count is a proxy for "has been onboarded", and a bad one: a patient
+ * who reached the screen and skipped it looks identical to one who has never
+ * seen it, so they were sent back to a first-run screen on every single login.
+ * Before that the check read a localStorage flag, which this file's own history
+ * records as wrong for a different reason — onboarding state belongs to the
+ * patient, not the browser.
+ *
+ * The answers that a skipper never gave are now collected by the portal's
+ * profile gate (PatientLayout.ProfileCompletionGate), which names what is
+ * missing and links to it, instead of by a redirect the patient has already
+ * declined once.
+ *
+ * @returns {Promise<string>} '/patient/onboarding' on a true first login,
+ *          '/patient/chat' every time after.
  */
 async function resolvePostLoginRoute(patientId) {
   if (!patientId) return '/patient/onboarding';
 
   try {
-    const res = await fetch(`${API_BASE}/patients/${patientId}/symptoms`, {
+    const res = await fetch(`${API_BASE}/patients/${patientId}`, {
       headers: {
         'Content-Type': 'application/json',
         Authorization: `Bearer ${localStorage.getItem('previu_token')}`,
       },
     });
-    if (!res.ok) throw new Error(`symptoms → ${res.status}`);
+    if (!res.ok) throw new Error(`patient → ${res.status}`);
 
     const data = await res.json();
-    const answered = Array.isArray(data?.currentAnswers) ? data.currentAnswers.length : 0;
-
-    if (answered === 0) return '/patient/onboarding';
-    if (answered < TOTAL_ONBOARDING_QUESTIONS) {
-      // Skipped/partial: land on chat so the patient can get on with what they
-      // came for, and carry a query flag the chat page turns into a nudge banner
-      // rather than another forced detour through onboarding.
-      return '/patient/chat?onboarding=incomplete';
-    }
-    return '/patient/chat';
+    return data?.onboardingSeenAt ? '/patient/chat' : '/patient/onboarding';
   } catch {
-    const onboardingDone = localStorage.getItem('previu_onboarding_complete');
-    return onboardingDone ? '/patient/chat' : '/patient/onboarding';
+    // Fail towards the portal, not towards onboarding. A returning patient
+    // seeing a first-run screen because one request failed is the exact defect
+    // this replaced; an onboarded patient reaching chat is harmless, and the
+    // profile gate still holds them if their intake is genuinely incomplete.
+    return '/patient/chat';
   }
 }
 

@@ -15,8 +15,13 @@
 // No routes were removed, so no redirects were needed — every dropped nav
 // item is still one click away from its new home.
 
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useEffect } from 'react';
 import { NavLink, useNavigate, useLocation } from 'react-router-dom';
+import {
+  profileGateStatus,
+  isSymptomLogComplete,
+  TOTAL_SYMPTOM_QUESTIONS,
+} from '../utils/patientProfileCompleteness';
 import { usePatient } from '../context/PatientContext';
 import NotificationBell from './NotificationBell';
 import AccountMenu from './AccountMenu';
@@ -370,6 +375,109 @@ function MissingGenderBanner() {
   );
 }
 
+
+// ── Profile completion gate ──────────────────────────────────────────────────
+//
+// A patient's labs are interpreted against their symptoms and history: the
+// triage thresholds are calibrated with that context, and without it the engine
+// is reading numbers in a vacuum. So the portal is held closed until the two
+// mandatory intake sections are answered, with the one route that can answer
+// them left open.
+//
+// It replaces a redirect loop. Onboarding used to be re-shown on every login to
+// anyone who had skipped it, which neither collected the answers nor let the
+// patient get on with anything. A gate that names what is missing and links
+// straight to it does both.
+//
+// EXEMPT ROUTES — the gate must never cover the page that satisfies it:
+//   /patient/settings   the Health Profile and Symptom Log live here
+//   /patient/onboarding the first-run intake, which asks the same questions
+// Everything else in the portal is behind it.
+const GATE_EXEMPT_PATHS = ['/patient/settings', '/patient/onboarding'];
+
+const GATE_API_BASE = process.env.REACT_APP_API_URL
+  || 'https://previuagenticplatform-production.up.railway.app/api';
+
+function ProfileCompletionGate() {
+  const { patient, profile } = usePatient();
+  const location = useLocation();
+  const [answeredCount, setAnsweredCount] = useState(null);
+
+  const patientId = patient?.id;
+
+  // Re-checked on every navigation, not once on mount.
+  //
+  // The shell stays mounted while the patient is on Settings answering the
+  // questionnaire, so a count fetched once would still be the pre-answer count
+  // when they navigate away — putting the wall straight back up over a profile
+  // they had just completed. Cheap to repeat: one small GET per route change,
+  // and it stops entirely once the count is complete.
+  useEffect(() => {
+    if (!patientId) { setAnsweredCount(null); return; }
+    if (isSymptomLogComplete(answeredCount)) return;   // nothing left to learn
+    let cancelled = false;
+    fetch(`${GATE_API_BASE}/patients/${patientId}/symptoms`, {
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${localStorage.getItem('previu_token')}`,
+      },
+    })
+      .then(res => (res.ok ? res.json() : null))
+      .then(data => {
+        if (cancelled) return;
+        const n = Array.isArray(data?.currentAnswers) ? data.currentAnswers.length : null;
+        setAnsweredCount(n);
+      })
+      // Fail OPEN. A gate that closes because a request failed locks a patient
+      // out of their own records over a network blip, and the cost of letting
+      // an incomplete profile through for one session is a softer failure than
+      // that by a wide margin.
+      .catch(() => { if (!cancelled) setAnsweredCount(TOTAL_SYMPTOM_QUESTIONS); });
+    return () => { cancelled = true; };
+  }, [patientId, location.pathname, answeredCount]);
+
+  const status = profileGateStatus(profile, answeredCount);
+  const onExemptPath = GATE_EXEMPT_PATHS.some(
+    p => location?.pathname === p || location?.pathname?.startsWith(`${p}/`));
+
+  // Nothing until both inputs have landed — see profileGateStatus. Flashing a
+  // wall at a patient who has in fact finished is worse than a late wall.
+  if (!status.ready || status.complete || onExemptPath) return null;
+
+  const missing = [];
+  if (!status.healthProfileComplete) missing.push('Health Profile');
+  if (!status.symptomLogComplete) {
+    missing.push(`Symptom Log (${status.answeredCount} of ${status.totalQuestions} answered)`);
+  }
+
+  return (
+    <div className="patient-gate" role="dialog" aria-modal="true"
+         aria-labelledby="patient-gate-title">
+      <div className="patient-gate-card">
+        <div className="patient-gate-icon" aria-hidden="true">🩺</div>
+        <h2 id="patient-gate-title" className="patient-gate-title">
+          One step before we can read your results
+        </h2>
+        <p className="patient-gate-body">
+          Your lab results are interpreted against your health history and
+          symptoms — without them we would be reading numbers with no context.
+          Please complete the following:
+        </p>
+        <ul className="patient-gate-list">
+          {missing.map(m => <li key={m}>{m}</li>)}
+        </ul>
+        <NavLink to="/patient/settings" className="btn btn-primary patient-gate-cta">
+          Complete my health profile →
+        </NavLink>
+        <p className="patient-gate-note">
+          It takes a few minutes, and you only need to do it once. Everything
+          else unlocks as soon as you are done.
+        </p>
+      </div>
+    </div>
+  );
+}
+
 export function PatientAppShell({ children, breadcrumbs }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const toggleMenu = useCallback(() => setMenuOpen(prev => !prev), []);
@@ -386,6 +494,7 @@ export function PatientAppShell({ children, breadcrumbs }) {
         <MissingGenderBanner />
         {children}
       </main>
+      <ProfileCompletionGate />
     </div>
   );
 }
