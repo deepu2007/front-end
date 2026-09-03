@@ -6,6 +6,7 @@ import { healthRecordAPI } from '../../services/api';
 import { useAutoTriage, TRIAGE_STAGES } from './useAutoTriage';
 import TriageReportModal from './TriageReportModal';
 import IdentityMismatchModal from './IdentityMismatchModal';
+import RiskModelSelect, { DEFAULT_MODEL_SELECTION } from '../RiskModelSelect';
 import { RECORD_TYPES, getTypeConfig } from '../../constants/recordTypes';
 import '../labtriage/labtriage.css';
 
@@ -155,6 +156,7 @@ function UploadModal({ patientId, patient, onClose, onUploaded }) {
   const [dragOver, setDragOver] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState('');
+  const [modelSelection, setModelSelection] = useState(DEFAULT_MODEL_SELECTION);
   const fileInputRef = useRef();
 
   // Lock body scroll when modal open — iOS Safari needs both overflow AND position
@@ -200,7 +202,7 @@ function UploadModal({ patientId, patient, onClose, onUploaded }) {
         labName: labName || undefined,
         notes: notes || undefined,
       });
-      onUploaded(res.data, file);  // pass file so auto-triage can extract text
+      onUploaded(res.data, file, modelSelection);  // pass file so auto-triage can extract text
       onClose();
     } catch (e) {
       setError(e.response?.data?.message || 'Upload failed — please try again');
@@ -336,6 +338,12 @@ function UploadModal({ patientId, patient, onClose, onUploaded }) {
             <textarea className="lt-textarea" style={{ minHeight: 60, width: '100%', boxSizing: 'border-box' }}
               placeholder="Any context the navigator should know..."
               value={notes} onChange={e => setNotes(e.target.value)} />
+          </div>
+
+          {/* Risk model — V105: which model(s) drive this report's consensus */}
+          <div style={{ marginBottom: 16 }}>
+            <label className="lt-field-label">Risk model</label>
+            <RiskModelSelect value={modelSelection} onChange={setModelSelection} disabled={uploading} />
           </div>
 
           {/* Error */}
@@ -681,7 +689,7 @@ export default function HealthRecordsTab({ patient, autoOpenRecordId = null }) {
     }, 3000);
   }, [resetTriage]);
 
-  const handleUploaded = async (newRecord, file) => {
+  const handleUploaded = async (newRecord, file, modelSelection) => {
     // Add record to list immediately so user sees it right away
     setRecords(prev => [newRecord, ...prev]);
 
@@ -691,7 +699,7 @@ export default function HealthRecordsTab({ patient, autoOpenRecordId = null }) {
     setTriagingRecordId(newRecord.id);
     resetTriage();
 
-    const { status, triageResult } = await runAutoTriage(newRecord, file, patient, patientId);
+    const { status, triageResult } = await runAutoTriage(newRecord, file, patient, patientId, null, {}, modelSelection);
 
     // DEF-023 follow-up: paused for confirmation — the modal (rendered
     // below, off `identityMismatch`) takes over. Don't start the auto-clear
