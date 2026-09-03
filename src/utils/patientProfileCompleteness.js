@@ -23,6 +23,31 @@
 
 export const NONE_OF_THESE = 'None of these';
 
+/**
+ * DOM ids for the two Settings sections the gate sends patients to.
+ *
+ * Here rather than inlined at either end because a link and its destination
+ * have to agree on the string: the gate builds the URL, PatientSettingsPage
+ * puts the id on the section, and a typo in one of them produces a link that
+ * silently does nothing — it navigates, finds no element, and leaves the
+ * patient at the top of the page exactly as before.
+ */
+export const HEALTH_PROFILE_ANCHOR = 'health-profile';
+export const SYMPTOM_LOG_ANCHOR    = 'symptom-log';
+
+/**
+ * Which Settings section a patient should be dropped at, given what is missing.
+ *
+ * The health profile comes first when both are outstanding: it is four taps,
+ * where the symptom log is twenty questions, so it is the one that makes the
+ * page feel finishable rather than endless.
+ */
+export function firstIncompleteAnchor(status) {
+  if (!status?.healthProfileComplete) return HEALTH_PROFILE_ANCHOR;
+  if (!status?.symptomLogComplete)    return SYMPTOM_LOG_ANCHOR;
+  return null;
+}
+
 /** Q1..Q20 — Previu_Symptom_Questionnaire_v1.0 (Constitution §VIII). */
 export const TOTAL_SYMPTOM_QUESTIONS = 20;
 

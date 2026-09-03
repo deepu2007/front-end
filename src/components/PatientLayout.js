@@ -20,6 +20,8 @@ import { NavLink, useNavigate, useLocation } from 'react-router-dom';
 import {
   profileGateStatus,
   isSymptomLogComplete,
+  firstIncompleteAnchor,
+  HEALTH_PROFILE_ANCHOR,
   TOTAL_SYMPTOM_QUESTIONS,
 } from '../utils/patientProfileCompleteness';
 import { usePatient } from '../context/PatientContext';
@@ -466,8 +468,20 @@ function ProfileCompletionGate() {
         <ul className="patient-gate-list">
           {missing.map(m => <li key={m}>{m}</li>)}
         </ul>
-        <NavLink to="/patient/settings" className="btn btn-primary patient-gate-cta">
-          Complete my health profile →
+        {/*
+          Deep-linked to the section that is actually missing, not just to
+          /patient/settings. The page opens on Edit Profile and Password, with
+          Health Profile several screens below — a new patient told to complete
+          their health profile and dropped at the top of a long settings page
+          cannot tell that they have arrived.
+        */}
+        <NavLink
+          to={`/patient/settings#${firstIncompleteAnchor(status) || HEALTH_PROFILE_ANCHOR}`}
+          className="btn btn-primary patient-gate-cta"
+        >
+          {status.healthProfileComplete
+            ? 'Complete my symptom log →'
+            : 'Complete my health profile →'}
         </NavLink>
         <p className="patient-gate-note">
           It takes a few minutes, and you only need to do it once. Everything
