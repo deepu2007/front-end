@@ -28,8 +28,21 @@ const C = {
 // labels so the wording matches the dedicated /patient/upload page exactly.
 const UPLOAD_STAGE_LABELS = {
   UPLOADING: 'Uploading your report…',
+  // Sep 2026, V105: sits between upload finishing and the auto-triage
+  // pipeline starting — see model_selection_picker below.
+  AWAITING_MODEL_SELECTION: 'Choose which model should score this report…',
   ...Object.fromEntries(Object.entries(TRIAGE_STAGES).map(([k, v]) => [k, v.label])),
 };
+
+// Sep 2026, V105 — same chip vocabulary as RiskModelSelect.js, restated here
+// as chat chips rather than a <select> (a dropdown reads oddly as a chat
+// message). Kept local rather than imported since the interaction shape
+// (two sequential chip taps for BOTH) is chat-specific.
+const MODEL_CHOICES = [
+  { value: 'CLAUDE',        label: 'Claude' },
+  { value: 'DETERMINISTIC', label: 'Deterministic Model' },
+  { value: 'BOTH',          label: 'Both' },
+];
 
 // The assistant's avatar, wherever it appears in the transcript — one mark,
 // shared with the chat header and the welcome bubble (AssistantMark.jsx).
@@ -37,7 +50,99 @@ function AssistantAvatar({ size = 32 }) {
   return <AssistantMark size={size} />;
 }
 
-export default function MessageBubble({ message, timestamp, compact, onConfirmUploadType, showAvatar = true }) {
+// Sep 2026, V105. Local state (which chip row is showing) lives here rather
+// than in the message object — unlike document_type_picker's single tap,
+// choosing BOTH needs a second tap (which model escalates) before there is
+// an answer to report, and that in-progress state isn't worth persisting
+// across a message-list re-render the way the FINAL answer is.
+function ModelSelectionPicker({ message, onConfirmModelSelection }) {
+  const { pickerId, answered, chosenActiveModels, chosenEscalationModel } = message;
+  const [pendingBoth, setPendingBoth] = React.useState(false);
+
+  const summaryLabel = (activeModels, escalationModel) => {
+    if (activeModels !== 'BOTH') {
+      return MODEL_CHOICES.find(c => c.value === activeModels)?.label || activeModels;
+    }
+    const escalationLabel = MODEL_CHOICES.find(c => c.value === escalationModel)?.label || escalationModel;
+    return `Both (escalates via ${escalationLabel})`;
+  };
+
+  return (
+    <div style={{
+      display: 'flex', flexDirection: 'row', alignItems: 'flex-end', minWidth: 0,
+      gap: 8, marginBottom: 14,
+    }}>
+      <AssistantAvatar size={32} />
+      <div style={{
+        maxWidth: 300, minWidth: 0, padding: '12px 16px', borderRadius: '4px 16px 16px 16px',
+        background: C.goldLight, border: `1.5px solid ${C.goldBorder}`,
+      }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
+          <span style={{ fontSize: 14 }}>🧬</span>
+          <span style={{ fontSize: 12.5, fontWeight: 600, color: C.textPrimary }}>Risk model</span>
+        </div>
+
+        {answered ? (
+          <div style={{ fontSize: 12, color: C.textMuted }}>
+            Saved as {summaryLabel(chosenActiveModels, chosenEscalationModel)}
+          </div>
+        ) : pendingBoth ? (
+          <>
+            <div style={{ fontSize: 12, color: C.textMuted, marginBottom: 8 }}>
+              Both is chosen — which one should decide escalation?
+            </div>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+              {MODEL_CHOICES.filter(c => c.value !== 'BOTH').map(c => (
+                <button
+                  key={c.value}
+                  type="button"
+                  onClick={() => onConfirmModelSelection?.(pickerId, { activeModels: 'BOTH', escalationModel: c.value })}
+                  style={{
+                    padding: '6px 12px', borderRadius: 20,
+                    border: `1px solid ${C.goldBorder}`, background: C.white,
+                    color: C.textPrimary, fontSize: 12, fontWeight: 500,
+                    cursor: 'pointer', fontFamily: 'inherit',
+                  }}
+                >
+                  {c.label}
+                </button>
+              ))}
+            </div>
+          </>
+        ) : (
+          <>
+            <div style={{ fontSize: 12, color: C.textMuted, marginBottom: 8 }}>
+              Which model should score this report?
+            </div>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+              {MODEL_CHOICES.map(c => (
+                <button
+                  key={c.value}
+                  type="button"
+                  onClick={() => c.value === 'BOTH'
+                    ? setPendingBoth(true)
+                    : onConfirmModelSelection?.(pickerId, { activeModels: c.value, escalationModel: null })}
+                  style={{
+                    padding: '6px 12px', borderRadius: 20,
+                    border: `1px solid ${C.goldBorder}`,
+                    background: c.value === 'BOTH' ? C.goldBorder : C.white,
+                    color: C.textPrimary, fontSize: 12,
+                    fontWeight: c.value === 'BOTH' ? 700 : 500,
+                    cursor: 'pointer', fontFamily: 'inherit',
+                  }}
+                >
+                  {c.label}
+                </button>
+              ))}
+            </div>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
+export default function MessageBubble({ message, timestamp, compact, onConfirmUploadType, onConfirmModelSelection, showAvatar = true }) {
   const { role, text, streaming, toolStatuses = [], error } = message;
 
   // 17 Jul 2026: document-type picker (Sprint 15 follow-up). Shown right
@@ -113,6 +218,14 @@ export default function MessageBubble({ message, timestamp, compact, onConfirmUp
         </div>
       </div>
     );
+  }
+
+  // Sep 2026, V105: which model(s) should score this report — asked after
+  // the document-type picker above confirms a BLOOD_TEST PDF, before
+  // auto-triage actually runs. Chips call back into useChat.js's
+  // confirmModelSelection(), which is what fires runAutoTriage.
+  if (role === 'model_selection_picker') {
+    return <ModelSelectionPicker message={message} onConfirmModelSelection={onConfirmModelSelection} />;
   }
 
   // 17 Jul 2026: chat-based upload progress (Sprint 15). Lives entirely as a
