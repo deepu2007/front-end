@@ -6,12 +6,17 @@
 // POST /api/patient-auth/change-password, and
 // GET/POST/PUT /api/patients/{id}/addresses
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
+import { useLocation } from 'react-router-dom';
 import { PatientAppShell } from '../components/PatientLayout';
 import { usePatient } from '../context/PatientContext';
 import api from '../services/api';
 import HealthProfileForm from '../components/HealthProfileForm';
 import SymptomLogSection from '../components/SymptomLogSection';
+import {
+  HEALTH_PROFILE_ANCHOR,
+  SYMPTOM_LOG_ANCHOR,
+} from '../utils/patientProfileCompleteness';
 
 const BLANK_ADDRESS = {
   addressType: 'HOME',
@@ -41,9 +46,9 @@ const labelStyle = {
   display: 'block', marginBottom: 6,
 };
 
-function Section({ title, children }) {
+function Section({ title, children, id }) {
   return (
-    <div style={{
+    <div id={id} style={{
       background: 'var(--bg-surface)',
       border: '1px solid var(--border)',
       borderRadius: 'var(--radius-lg)',
@@ -67,6 +72,7 @@ function Section({ title, children }) {
 
 export default function PatientSettingsPage() {
   const { patient, refreshPatient, profile, refreshProfile } = usePatient();
+  const location = useLocation();
 
   // Profile form
   const [profileForm, setProfileForm] = useState({
@@ -334,6 +340,35 @@ export default function PatientSettingsPage() {
       setPwMsg({ type: 'error', text: err.message || 'Failed to change password.' });
     } finally { setPwSaving(false); }
   }
+
+  // Scroll to the section the caller asked for.
+  //
+  // The portal's profile gate links here, and this page opens on Edit Profile
+  // and Password — the Health Profile is several screens down. A new patient
+  // told "complete your health profile", dropped at the top of a long settings
+  // page, has no way to know that is what they are looking at.
+  //
+  // Keyed on a hash rather than page state so the destination survives a
+  // reload and can be linked to from anywhere. Waiting for `addresses` to
+  // resolve matters: the sections above Health Profile change height when the
+  // address list loads, so scrolling before that lands in the wrong place.
+  useEffect(() => {
+    const target = (location.hash || '').replace('#', '');
+    if (!target) return;
+    // Safe to gate on: loadAddresses sets [] on failure as well as on success,
+    // so this always resolves out of null and the scroll is never stranded by a
+    // failed address fetch.
+    if (addresses === null) return;      // layout above is still settling
+
+    const el = document.getElementById(target);
+    if (!el) return;
+
+    // rAF so the scroll runs after this render has been painted.
+    const raf = requestAnimationFrame(() => {
+      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+    return () => cancelAnimationFrame(raf);
+  }, [location.hash, addresses]);
 
   return (
     <PatientAppShell breadcrumbs={[{ label: 'Settings' }]}>
@@ -723,7 +758,7 @@ export default function PatientSettingsPage() {
         )}
       </Section>
 
-      <Section title="🩺 Health Profile">
+      <Section id={HEALTH_PROFILE_ANCHOR} title="🩺 Health Profile">
         <div style={{ fontSize: 13, color: 'var(--text-secondary)',
           fontFamily: 'var(--font-body)', marginBottom: 20, lineHeight: 1.6 }}>
           Your conditions, family history, medications and allergies are used to personalise
@@ -748,7 +783,7 @@ export default function PatientSettingsPage() {
         )}
       </Section>
 
-      <Section title="📋 Symptom Log">
+      <Section id={SYMPTOM_LOG_ANCHOR} title="📋 Symptom Log">
         <SymptomLogSection patient={patient} />
       </Section>
 
