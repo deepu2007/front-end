@@ -8,13 +8,44 @@ committing and pushing, create the PR yourself.
 
 Specifically:
 - New work on a feature branch → push, then open a PR against `main`.
-- The branch's previous PR was already merged → a merged PR cannot carry new
-  commits. Restart the branch from the latest `main` (same branch name) and
-  open a **new** PR for the follow-up work.
 - Only skip the PR if the user explicitly says not to open one.
 
 There is no PR template in this repo, so write the body directly: what changed,
 why, and anything reviewers should check.
+
+### CHECK THE PR IS STILL OPEN BEFORE EVERY PUSH
+
+**Before pushing to any branch that already has a PR, check whether that PR is
+merged. Never push to the branch of a merged PR.** A merged PR is finished: it
+cannot carry new commits, so the push lands on a branch nobody will merge again
+and the work silently never reaches `main`. Nothing fails — the push succeeds,
+CI may even run — so it is only noticed when someone reports the change missing
+from the deployed app.
+
+    gh pr view <n> --json state,mergedAt      # or the equivalent API call
+    git merge-base --is-ancestor <sha> origin/main && echo "already on main"
+
+If the PR is merged, the follow-up is a **fresh change**: branch again from the
+latest `main`, cherry-pick or re-apply the work, and open a **new** PR. Do not
+reuse the merged branch, and do not force-push it.
+
+This has cost real work more than once, in both repos:
+
+- Frontend #96 was merged, then a follow-up commit was pushed to its branch and
+  a PR (#98) opened against that branch rather than `main`. #98 then merged
+  *into the already-merged branch*, so neither commit reached `main` — while
+  the PR body itself claimed the change was live.
+- Backend #102 had the same shape: based on another PR's branch, it merged into
+  that stale base instead of `main`, and had to be reopened as #103.
+
+### ALWAYS BASE A PR ON `main`
+
+**Open every PR against `main`, never against another branch.** A PR based on a
+branch merges into that branch, and GitHub's automatic retargeting to `main`
+cannot be relied on — both incidents above turned on exactly that.
+
+If work genuinely depends on an unmerged PR, say so in the body and let the
+dependency be a merge-order note. Do not encode it as the base branch.
 
 ## Styling
 
