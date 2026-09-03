@@ -691,7 +691,7 @@ ${(()=>{
   const claudeResult = parseJson(triage.claudeRawResponse);
   const l11 = claudeResult?.layers_11_18 || null;
 
-  if (!l11 || (!l11.intervention_plan && !l11.clinical_briefing && !l11.safety_flags && !l11.monitoring_protocol && !l11.memory_integration)) {
+  if (!l11 || (!l11.intervention_plan && !l11.clinical_briefing && !l11.safety_flags && !l11.monitoring_protocol && !l11.memory_integration && !l11.communication_protocol)) {
     return `
 ${tabHead('07','Care Plan')}
 <div class="note">No care plan generated for this report — this triage predates the Layer 11-18 enrichment call, or that call failed.</div>`;
@@ -709,6 +709,8 @@ ${tabHead('07','Care Plan')}
   const wearableParams     = Array.isArray(monitoring.wearable_parameters) ? monitoring.wearable_parameters : [];
   const symptomTriggers    = Array.isArray(monitoring.symptom_log_triggers) ? monitoring.symptom_log_triggers : [];
   const hasMonitoring      = repeatBiomarkers.length > 0 || wearableParams.length > 0 || symptomTriggers.length > 0;
+  const commProtocol      = l11.communication_protocol || {};
+  const channelLabel = { NAVIGATOR_WHATSAPP: 'Navigator WhatsApp', IN_APP: 'In-app message', NONE: 'None' }[commProtocol.channel] || commProtocol.channel;
   const urgencyPb = { IMMEDIATE: 'p1', THIS_WEEK: 'p2' }[briefing.doctor_urgency] || null;
 
   return `
@@ -756,7 +758,13 @@ ${hasMonitoring ? `
 
 ${intervention.patient_message_summary ? `
 <div class="kicker" style="margin-top:14px">Patient Message</div>
-<div class="ls-card"><p>${esc(intervention.patient_message_summary)}</p></div>` : ''}`;
+<div class="ls-card"><p>${esc(intervention.patient_message_summary)}</p></div>` : ''}
+
+${commProtocol.channel ? `
+<div class="note" style="margin-top:14px;border-style:dashed">
+  <strong>Communication Protocol | Layer 15</strong> — Channel: ${esc(channelLabel)} · Timing: ${commProtocol.send_immediately ? 'Immediate' : 'Queued'}${commProtocol.physician_notify ? ' · Physician notification recommended' : ''}
+  <br><em>Routing decision only — not yet wired to an automatic send.</em>
+</div>` : ''}`;
 })()}
 
 ${(()=>{
