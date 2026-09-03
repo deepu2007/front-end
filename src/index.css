@@ -2901,3 +2901,38 @@ tbody tr:hover td { background: var(--bg-hover); }
   line-height: 1.5;
   margin: 12px 0 0;
 }
+
+/* ─── Deep-linked settings sections ──────────────────────────────────────────
+   The profile gate links to #health-profile / #symptom-log. .topbar is
+   position:fixed, so a plain scrollIntoView leaves the section heading tucked
+   underneath it — the patient arrives at the right place and cannot see the
+   title that tells them so. scroll-margin-top reserves the topbar's own height
+   plus a little breathing room.
+
+   The flash is deliberate and brief. Landing mid-page with no acknowledgement
+   reads as a mis-scroll; one pulse says "this is the thing you were sent to".
+   Anyone who prefers no motion gets none — see the reduced-motion block.
+   ────────────────────────────────────────────────────────────────────────── */
+#health-profile,
+#symptom-log {
+  scroll-margin-top: calc(var(--topbar-h) + 16px);
+}
+
+#health-profile:target,
+#symptom-log:target {
+  animation: section-arrive 1.8s ease-out 1;
+}
+
+@keyframes section-arrive {
+  0%   { box-shadow: 0 0 0 3px var(--brand-accent), var(--shadow-sm); }
+  70%  { box-shadow: 0 0 0 3px var(--brand-accent), var(--shadow-sm); }
+  100% { box-shadow: 0 0 0 0 transparent, var(--shadow-sm); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #health-profile:target,
+  #symptom-log:target {
+    animation: none;
+    box-shadow: 0 0 0 2px var(--brand-accent), var(--shadow-sm);
+  }
+}
