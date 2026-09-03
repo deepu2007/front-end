@@ -868,7 +868,9 @@ function MarkersTab({ markers, m3, triage }) {
                 <div key={i} className="rpt-mrow">
                   <div className="rpt-mn">{m.name || m.code || '—'}</div>
                   <div className="rpt-mv" style={{ fontFamily:'var(--rpt-fm)', fontSize:11 }}>{m.code || '—'}</div>
-                  <div className="rpt-ref">{m.system ? m.system.charAt(0) + m.system.slice(1).toLowerCase() : '—'}</div>
+                  <div className="rpt-ref">
+                    {m.range || (m.system ? m.system.charAt(0) + m.system.slice(1).toLowerCase() : '—')}
+                  </div>
                   <Badge level={sevLevel(m.severity)} label={m.severity || '—'} />
                 </div>
               ))}

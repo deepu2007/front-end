@@ -361,9 +361,9 @@ ${Object.entries(m3.systems).map(([sys, sev]) =>
   `<tr><td>${esc(sys.charAt(0) + sys.slice(1).toLowerCase())}</td><td>${esc(sev)}</td></tr>`).join('')}
 </tbody></table>` : ''}
 ${m3.scored.length > 0 ? `
-<table class="mk" style="margin-top:8px"><thead><tr><th>Marker</th><th>Code</th><th>System</th><th>Severity</th></tr></thead><tbody>
+<table class="mk" style="margin-top:8px"><thead><tr><th>Marker</th><th>Code</th><th>Reference Range</th><th>Severity</th></tr></thead><tbody>
 ${m3.scored.map(m =>
-  `<tr><td>${esc(m.name || m.code || '—')}</td><td>${esc(m.code || '—')}</td><td>${esc(m.system ? m.system.charAt(0) + m.system.slice(1).toLowerCase() : '—')}</td><td>${esc(m.severity || '—')}</td></tr>`).join('')}
+  `<tr><td>${esc(m.name || m.code || '—')}</td><td>${esc(m.code || '—')}</td><td>${esc(m.range || (m.system ? m.system.charAt(0) + m.system.slice(1).toLowerCase() : '—'))}</td><td>${esc(m.severity || '—')}</td></tr>`).join('')}
 </tbody></table>` : ''}
 ${m3.unscored.length > 0 ? `
 <div class="note keep" style="margin-top:8px">Shown but not scored — listed because "not recognised" and "excluded by rule" are different findings.</div>
