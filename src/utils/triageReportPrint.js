@@ -41,7 +41,7 @@ import {
 const TAB_SECTIONS = [
   ['01', 'Overview'], ['02', 'All Markers'], ['03', 'Disease Risk'],
   ['04', 'Trajectory'], ['05', 'Convergence'], ['06', 'Action Plan'],
-  ['07', 'Lifestyle'],
+  ['07', 'Care Plan'], ['08', 'Lifestyle'],
 ];
 const tabHead = (n, label, extra = '') => `
 <div class="tab-head" style="${extra}">
@@ -684,6 +684,64 @@ ${groups.map(g => {
 })()}
 
 ${(()=>{
+  // ── 07 Care Plan (Layers 11-13) ──────────────────────────────────────────
+  // Sep 2026: mirrors CarePlanTab in TriageReportModal.js — see that file's
+  // comment for what each field is and where the Java-injected sub-fields
+  // (doctor_urgency, red_flags_present) come from.
+  const claudeResult = parseJson(triage.claudeRawResponse);
+  const l11 = claudeResult?.layers_11_18 || null;
+
+  if (!l11 || (!l11.intervention_plan && !l11.clinical_briefing && !l11.safety_flags)) {
+    return `
+${tabHead('07','Care Plan')}
+<div class="note">No care plan generated for this report — this triage predates the Layer 11-18 enrichment call, or that call failed.</div>`;
+  }
+
+  const intervention = l11.intervention_plan || {};
+  const briefing      = l11.clinical_briefing || {};
+  const safety         = l11.safety_flags || {};
+  const actions            = Array.isArray(intervention.navigator_actions) ? intervention.navigator_actions : [];
+  const contraindications  = Array.isArray(safety.contraindications_noted) ? safety.contraindications_noted : [];
+  const redFlagDetails     = Array.isArray(safety.red_flag_details) ? safety.red_flag_details : [];
+  const urgencyPb = { IMMEDIATE: 'p1', THIS_WEEK: 'p2' }[briefing.doctor_urgency] || null;
+
+  return `
+${tabHead('07','Care Plan')}
+${(briefing.headline || briefing.key_concern) ? `
+<div class="ls-card" style="margin-bottom:14px">
+  <div class="kicker">Clinical Briefing | Layer 12</div>
+  ${briefing.headline ? `<p style="font-weight:600">${esc(briefing.headline)}</p>` : ''}
+  ${briefing.key_concern ? `<p>${esc(briefing.key_concern)}</p>` : ''}
+  ${urgencyPb ? `<span class="pb ${urgencyPb}">${esc(String(briefing.doctor_urgency).replace('_',' '))}</span>` : ''}
+  ${briefing.south_asian_risk_context ? `<p style="margin-top:6px;color:#6B7280;font-size:11px">${esc(briefing.south_asian_risk_context)}</p>` : ''}
+</div>` : ''}
+
+<div class="kicker">Safety Screening | Layer 13</div>
+${safety.red_flags_present && redFlagDetails.length > 0 ? `
+<div class="note keep" style="margin-bottom:8px;border-color:#B0432C;color:#B0432C">
+  <strong>Red flags (Layer 13's own check — informational; any acute-alert banner is separate):</strong> ${esc(redFlagDetails.join('; '))}
+</div>` : ''}
+${contraindications.length > 0
+  ? `<div class="chip-v" style="margin-bottom:14px">${contraindications.map(esc).join(' · ')}</div>`
+  : `<div class="note" style="margin-bottom:14px">No contraindications noted.</div>`}
+
+<div class="kicker">Navigator Actions | Layer 11${intervention.follow_up_recommended_days != null ? ` — follow up in ${esc(intervention.follow_up_recommended_days)} day(s)` : ''}</div>
+${actions.length > 0 ? actions.map(a => `
+<div class="action">
+  <span class="pb ${String(a.priority||'').toLowerCase()}">${esc(a.priority||'—')}</span>
+  <div>
+    <div class="atitle">${esc(a.action||'')}</div>
+    <div class="abody">${esc(a.rationale||'')}</div>
+  </div>
+  <div class="aw">Window<strong>${esc(a.timeframe||'—')}</strong></div>
+</div>`).join('') : '<div class="note">No navigator actions recommended.</div>'}
+
+${intervention.patient_message_summary ? `
+<div class="kicker" style="margin-top:14px">Patient Message</div>
+<div class="ls-card"><p>${esc(intervention.patient_message_summary)}</p></div>` : ''}`;
+})()}
+
+${(()=>{
   // ── 07 Lifestyle ──────────────────────────────────────────────────────────
   // Tab 07 was missing from the export entirely. It is the Layer 3 output the
   // backend generates asynchronously ~90s after a triage save, so an export
@@ -694,7 +752,7 @@ ${(()=>{
   const rec = (triage.lifestyleRecommendation || '').trim();
   if (!rec) {
     return `
-${tabHead('07','Lifestyle')}
+${tabHead('08','Lifestyle')}
 <div class="note">
   No lifestyle recommendation had been generated when this report was exported.
   The plan is produced by the AI lifestyle engine roughly 90 seconds after a
@@ -703,7 +761,7 @@ ${tabHead('07','Lifestyle')}
   }
   const paras = rec.split(/\n\n+/).map(x => x.trim()).filter(Boolean);
   return `
-${tabHead('07','Lifestyle')}
+${tabHead('08','Lifestyle')}
 <div class="ls-badges">
   <span class="ls-badge">Layer 3 · AI Lifestyle Engine</span>
   <span class="ls-badge alt">v5.7 Protocol</span>
