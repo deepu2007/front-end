@@ -691,7 +691,7 @@ ${(()=>{
   const claudeResult = parseJson(triage.claudeRawResponse);
   const l11 = claudeResult?.layers_11_18 || null;
 
-  if (!l11 || (!l11.intervention_plan && !l11.clinical_briefing && !l11.safety_flags && !l11.monitoring_protocol)) {
+  if (!l11 || (!l11.intervention_plan && !l11.clinical_briefing && !l11.safety_flags && !l11.monitoring_protocol && !l11.memory_integration)) {
     return `
 ${tabHead('07','Care Plan')}
 <div class="note">No care plan generated for this report — this triage predates the Layer 11-18 enrichment call, or that call failed.</div>`;
@@ -701,6 +701,7 @@ ${tabHead('07','Care Plan')}
   const briefing      = l11.clinical_briefing || {};
   const safety         = l11.safety_flags || {};
   const monitoring      = l11.monitoring_protocol || {};
+  const memory           = l11.memory_integration || {};
   const actions            = Array.isArray(intervention.navigator_actions) ? intervention.navigator_actions : [];
   const contraindications  = Array.isArray(safety.contraindications_noted) ? safety.contraindications_noted : [];
   const redFlagDetails     = Array.isArray(safety.red_flag_details) ? safety.red_flag_details : [];
@@ -712,6 +713,9 @@ ${tabHead('07','Care Plan')}
 
   return `
 ${tabHead('07','Care Plan')}
+${memory.continuity_note ? `
+<div class="kicker">Continuity | Layer 14</div>
+<div class="ls-card" style="margin-bottom:14px"><p>${esc(memory.continuity_note)}</p></div>` : ''}
 ${(briefing.headline || briefing.key_concern) ? `
 <div class="ls-card" style="margin-bottom:14px">
   <div class="kicker">Clinical Briefing | Layer 12</div>
