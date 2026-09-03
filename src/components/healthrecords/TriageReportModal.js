@@ -2370,7 +2370,7 @@ function CarePlanTab({ triage }) {
   const claudeResult = parseJson(triage.claudeRawResponse);
   const l11 = claudeResult?.layers_11_18 || null;
 
-  if (!l11 || (!l11.intervention_plan && !l11.clinical_briefing && !l11.safety_flags && !l11.monitoring_protocol)) {
+  if (!l11 || (!l11.intervention_plan && !l11.clinical_briefing && !l11.safety_flags && !l11.monitoring_protocol && !l11.memory_integration)) {
     return (
       <div className="rpt-panel" style={{ opacity: .85 }}>
         <div className="rpt-mrow">
@@ -2387,6 +2387,7 @@ function CarePlanTab({ triage }) {
   const briefing      = l11.clinical_briefing || {};
   const safety         = l11.safety_flags || {};
   const monitoring      = l11.monitoring_protocol || {};
+  const memory           = l11.memory_integration || {};
   const actions            = Array.isArray(intervention.navigator_actions) ? intervention.navigator_actions : [];
   const contraindications  = Array.isArray(safety.contraindications_noted) ? safety.contraindications_noted : [];
   const redFlagDetails     = Array.isArray(safety.red_flag_details) ? safety.red_flag_details : [];
@@ -2397,6 +2398,16 @@ function CarePlanTab({ triage }) {
 
   return (
     <div>
+      {/* Memory Integration — Layer 14 */}
+      {memory.continuity_note && (
+        <div style={{ marginBottom: 18 }}>
+          <div className="rpt-sh"><div className="rpt-st">Continuity <span className="a">· Layer 14</span></div></div>
+          <div className="rpt-card" style={{ fontSize: 13, lineHeight: 1.6, color: 'var(--rpt-ink-2)' }}>
+            {memory.continuity_note}
+          </div>
+        </div>
+      )}
+
       {/* Clinical Briefing — Layer 12 */}
       {(briefing.headline || briefing.key_concern) && (
         <div className="rpt-ai" style={{ marginBottom: 18 }}>
