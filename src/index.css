@@ -2915,7 +2915,16 @@ tbody tr:hover td { background: var(--bg-hover); }
    ────────────────────────────────────────────────────────────────────────── */
 #health-profile,
 #symptom-log {
-  scroll-margin-top: calc(var(--topbar-h) + 16px);
+  /*
+    Breathing room only — NOT the topbar's height.
+    The scrollport here is .main-content (.app-shell is height:100vh
+    overflow:hidden, .main-content is overflow-y:auto), and it already begins
+    below the fixed .topbar via its own margin-top. scroll-margin-top is
+    measured from the SCROLLPORT's edge, not the viewport's, so reserving the
+    topbar height again would drop the section ~58px lower than intended and
+    leave a band of empty page above it.
+  */
+  scroll-margin-top: 12px;
 }
 
 #health-profile:target,
