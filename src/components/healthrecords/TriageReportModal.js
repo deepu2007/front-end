@@ -2400,15 +2400,31 @@ function CarePlanTab({ triage }) {
 
   return (
     <div>
-      {/* Memory Integration — Layer 14 */}
-      {memory.continuity_note && (
-        <div style={{ marginBottom: 18 }}>
-          <div className="rpt-sh"><div className="rpt-st">Continuity <span className="a">· Layer 14</span></div></div>
-          <div className="rpt-card" style={{ fontSize: 13, lineHeight: 1.6, color: 'var(--rpt-ink-2)' }}>
-            {memory.continuity_note}
-          </div>
+      {/* Intervention Plan — Layer 11 */}
+      <div className="rpt-sh">
+        <div className="rpt-st">Navigator Actions <span className="a">· Layer 11</span></div>
+        <div className="rpt-ss">
+          {actions.length} action{actions.length === 1 ? '' : 's'}
+          {intervention.follow_up_recommended_days != null &&
+            ` · Follow up in ${intervention.follow_up_recommended_days} day${intervention.follow_up_recommended_days === 1 ? '' : 's'}`}
         </div>
-      )}
+      </div>
+      <div className="rpt-panel" style={{ marginBottom: 18, opacity: actions.length ? 1 : .85 }}>
+        {actions.length > 0 ? (
+          actions.map((a, i) => (
+            <div key={i} className="rpt-mrow">
+              <div className="rpt-mn">{a.action || '—'}</div>
+              <div className="rpt-mv" style={{ fontSize: 11 }}>{a.timeframe || '—'}</div>
+              <div className="rpt-ref" style={{ gridColumn: '3 / -1' }}>{a.rationale || '—'}</div>
+              <Badge level={PRIORITY_LEVEL[a.priority] || 'unknown'} label={a.priority || '—'} />
+            </div>
+          ))
+        ) : (
+          <div className="rpt-mrow">
+            <div className="rpt-mn" style={{ color: 'var(--rpt-ink-4)' }}>No navigator actions recommended.</div>
+          </div>
+        )}
+      </div>
 
       {/* Clinical Briefing — Layer 12 */}
       {(briefing.headline || briefing.key_concern) && (
@@ -2463,31 +2479,31 @@ function CarePlanTab({ triage }) {
         )}
       </div>
 
-      {/* Intervention Plan — Layer 11 */}
-      <div className="rpt-sh">
-        <div className="rpt-st">Navigator Actions <span className="a">· Layer 11</span></div>
-        <div className="rpt-ss">
-          {actions.length} action{actions.length === 1 ? '' : 's'}
-          {intervention.follow_up_recommended_days != null &&
-            ` · Follow up in ${intervention.follow_up_recommended_days} day${intervention.follow_up_recommended_days === 1 ? '' : 's'}`}
-        </div>
-      </div>
-      <div className="rpt-panel" style={{ marginBottom: 18, opacity: actions.length ? 1 : .85 }}>
-        {actions.length > 0 ? (
-          actions.map((a, i) => (
-            <div key={i} className="rpt-mrow">
-              <div className="rpt-mn">{a.action || '—'}</div>
-              <div className="rpt-mv" style={{ fontSize: 11 }}>{a.timeframe || '—'}</div>
-              <div className="rpt-ref" style={{ gridColumn: '3 / -1' }}>{a.rationale || '—'}</div>
-              <Badge level={PRIORITY_LEVEL[a.priority] || 'unknown'} label={a.priority || '—'} />
-            </div>
-          ))
-        ) : (
-          <div className="rpt-mrow">
-            <div className="rpt-mn" style={{ color: 'var(--rpt-ink-4)' }}>No navigator actions recommended.</div>
+      {/* Memory Integration — Layer 14 */}
+      {memory.continuity_note && (
+        <div style={{ marginBottom: 18 }}>
+          <div className="rpt-sh"><div className="rpt-st">Continuity <span className="a">· Layer 14</span></div></div>
+          <div className="rpt-card" style={{ fontSize: 13, lineHeight: 1.6, color: 'var(--rpt-ink-2)' }}>
+            {memory.continuity_note}
           </div>
-        )}
-      </div>
+        </div>
+      )}
+
+      {/* Communication Protocol — Layer 15, step 1: routing decision only,
+          not yet wired to an actual send. See TriageService.computeCommunicationProtocol(). */}
+      {commProtocol.channel && (
+        <div style={{ marginBottom: 18 }}>
+          <div className="rpt-sh"><div className="rpt-st">Communication Protocol <span className="a">· Layer 15</span></div></div>
+          <div className="rpt-card" style={{ fontSize: 11.5, color: 'var(--rpt-ink-4)' }}>
+            <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap' }}>
+              <span>Channel: <strong style={{ color: 'var(--rpt-ink-2)' }}>{CHANNEL_LABEL[commProtocol.channel] || commProtocol.channel}</strong></span>
+              <span>Timing: <strong style={{ color: 'var(--rpt-ink-2)' }}>{commProtocol.send_immediately ? 'Immediate' : 'Queued'}</strong></span>
+              {commProtocol.physician_notify && <span style={{ color: 'var(--rpt-warn)' }}>⚑ Physician notification recommended</span>}
+            </div>
+            <div style={{ marginTop: 6, fontStyle: 'italic' }}>Routing decision only — not yet wired to an automatic send.</div>
+          </div>
+        </div>
+      )}
 
       {/* Monitoring Protocol — Layer 16 */}
       <div className="rpt-sh">
@@ -2530,25 +2546,6 @@ function CarePlanTab({ triage }) {
           <div className="rpt-card" style={{ fontSize: 13.5, lineHeight: 1.65, color: 'var(--rpt-ink-2)' }}>
             {intervention.patient_message_summary}
           </div>
-        </div>
-      )}
-
-      {/* Communication Protocol — Layer 15, step 1: routing decision only,
-          not yet wired to an actual send. See TriageService.computeCommunicationProtocol(). */}
-      {commProtocol.channel && (
-        <div style={{
-          marginTop: 18, padding: '12px 14px', border: '1px dashed var(--rpt-line)',
-          borderRadius: 8, fontSize: 11.5, color: 'var(--rpt-ink-4)',
-        }}>
-          <div style={{ fontWeight: 700, marginBottom: 6, letterSpacing: '.06em', textTransform: 'uppercase', fontSize: 10 }}>
-            Communication Protocol <span style={{ opacity: .6, textTransform: 'none', letterSpacing: 0, fontWeight: 400 }}>· Layer 15</span>
-          </div>
-          <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap' }}>
-            <span>Channel: <strong style={{ color: 'var(--rpt-ink-2)' }}>{CHANNEL_LABEL[commProtocol.channel] || commProtocol.channel}</strong></span>
-            <span>Timing: <strong style={{ color: 'var(--rpt-ink-2)' }}>{commProtocol.send_immediately ? 'Immediate' : 'Queued'}</strong></span>
-            {commProtocol.physician_notify && <span style={{ color: 'var(--rpt-warn)' }}>⚑ Physician notification recommended</span>}
-          </div>
-          <div style={{ marginTop: 6, fontStyle: 'italic' }}>Routing decision only — not yet wired to an automatic send.</div>
         </div>
       )}
     </div>
