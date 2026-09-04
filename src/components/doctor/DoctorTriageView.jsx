@@ -1,9 +1,9 @@
 // src/components/doctor/DoctorTriageView.jsx
 //
 // Inline triage report viewer for the doctor portal.
-// 9 sub-tabs: Overview · All Markers · Disease Risk · Trajectory ·
-//             Convergence · Your Checklist · Clinical Detail · Lifestyle ·
-//             Current Markers
+// 10 sub-tabs: Overview · Claude Model-Scored Markers · Deterministic Model
+//              Scored Markers · Disease Risk · Trajectory · Convergence ·
+//              Your Checklist · Clinical Detail · Lifestyle · Current Markers
 //
 // Gap 2 addition: LOW confidence banner — shown when confidenceLevel === 'LOW'
 // (first draw). The Constitution §I.1: "First draw only = LOW confidence.
@@ -20,10 +20,10 @@
 
 import React, { useState, useEffect, useCallback } from 'react';
 import {
-  OverviewTab, MarkersTab, RiskTab, TrajectoryTab,
+  OverviewTab, MarkersTab, DeterministicMarkersTab, RiskTab, TrajectoryTab,
   ConvergenceTab, ActionPlanTab, CarePlanTab, LifestyleTab,
   injectCss, buildMarkers, buildPrintHtml, parseJson, parseList,
-  rl, fmtDate,
+  parseModel3Evidence, rl, fmtDate,
 } from '../healthrecords/TriageReportModal';
 import EmptyState from '../EmptyState';
 import ErrorBoundary from '../ErrorBoundary';
@@ -66,6 +66,15 @@ const adaptReport = (report) => ({
   // Null when no CriticalEscalation row exists for this triage result.
   escalationStatus:        report.escalationStatus     ?? null,
   escalationNotifiedAt:    report.escalationNotifiedAt ?? null,
+  // Deterministic Model (V95/V105 fields) — same TriageResultDTO.Response
+  // shape the navigator portal reads; just never copied through here, so
+  // the doctor portal's Deterministic Model tab was silently missing this.
+  deterministicRiskScore:     report.deterministicRiskScore     ?? null,
+  deterministicRiskLevel:     report.deterministicRiskLevel     ?? null,
+  deterministicEvaluatedAt:   report.deterministicEvaluatedAt   ?? null,
+  deterministicFeatureFlags:  report.deterministicFeatureFlags  ?? null,
+  activeModels:                report.activeModels               ?? null,
+  escalationModel:             report.escalationModel            ?? null,
 });
 
 const API_BASE = process.env.REACT_APP_API_URL
@@ -975,15 +984,16 @@ export default function DoctorTriageView({
   const [tab, setTab] = useState('overview');
 
   const TABS = [
-    { id: 'overview',    n: '01', label: 'Overview' },
-    { id: 'markers',     n: '02', label: 'All Markers' },
-    { id: 'risk',        n: '03', label: 'Disease Risk' },
-    { id: 'trajectory',  n: '04', label: 'Trajectory' },
-    { id: 'convergence', n: '05', label: 'Convergence' },
-    { id: 'actions',     n: '06', label: 'Your Checklist' },
-    { id: 'careplan',    n: '07', label: 'Clinical Detail' },
-    { id: 'lifestyle',   n: '08', label: 'Lifestyle' },
-    { id: 'current',     n: '09', label: 'Current Markers' },
+    { id: 'overview',      n: '01', label: 'Overview' },
+    { id: 'markers',       n: '02', label: 'Claude Model-Scored Markers' },
+    { id: 'deterministic', n: '03', label: 'Deterministic Model Scored Markers' },
+    { id: 'risk',          n: '04', label: 'Disease Risk' },
+    { id: 'trajectory',    n: '05', label: 'Trajectory' },
+    { id: 'convergence',   n: '06', label: 'Convergence' },
+    { id: 'actions',       n: '07', label: 'Your Checklist' },
+    { id: 'careplan',      n: '08', label: 'Clinical Detail' },
+    { id: 'lifestyle',     n: '09', label: 'Lifestyle' },
+    { id: 'current',       n: '10', label: 'Current Markers' },
   ];
 
   // handleDownload now recomputes everything it needs from the raw report/
@@ -1000,6 +1010,7 @@ export default function DoctorTriageView({
     const triageResult   = adaptReport(report);
     const claudeResult   = parseJson(report.claudeRawResponse);
     const markers        = buildMarkers(claudeResult);
+    const m3Evidence      = parseModel3Evidence(triageResult.deterministicFeatureFlags);
     const missingC        = parseList(triageResult.claudeMissingMarkers);
     const missingRf       = parseList(triageResult.rfMissingKeys);
     const seen            = new Set();
@@ -1018,7 +1029,7 @@ export default function DoctorTriageView({
       .map(r => ({ ...adaptReport(r), drawDate: r.drawDate || r.createdAt }));
 
     const reportId = `PRV-${String(patientAdapted?.id || '').replace(/-/g, '').slice(0, 8).toUpperCase()}-${new Date(report.createdAt || Date.now()).toISOString().slice(0, 10).replace(/-/g, '')}`;
-    const html = buildPrintHtml(reportId, patientAdapted, triageResult, markers, allMissing, healthRecord, triageHistory);
+    const html = buildPrintHtml(reportId, patientAdapted, triageResult, markers, allMissing, healthRecord, triageHistory, m3Evidence);
     win.document.open();
     win.document.write(html);
     win.document.close();
@@ -1042,6 +1053,7 @@ export default function DoctorTriageView({
 
   const claudeResult = parseJson(report.claudeRawResponse);
   const markers      = buildMarkers(claudeResult);
+  const m3Evidence   = parseModel3Evidence(triageResult.deterministicFeatureFlags);
   const missingC     = parseList(triageResult.claudeMissingMarkers);
   const missingRf    = parseList(triageResult.rfMissingKeys);
   const seen         = new Set();
@@ -1179,6 +1191,10 @@ export default function DoctorTriageView({
 
         {tab === 'markers' && (
           <MarkersTab markers={markers} triage={triageResult} />
+        )}
+
+        {tab === 'deterministic' && (
+          <DeterministicMarkersTab m3={m3Evidence} triage={triageResult} />
         )}
 
         {tab === 'risk' && (

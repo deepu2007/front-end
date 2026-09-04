@@ -39,9 +39,10 @@ import {
 // thing. The export used to carry a different, shorter set of headings than the
 // tabs it was exported from, which is how whole tabs went missing unnoticed.
 const TAB_SECTIONS = [
-  ['01', 'Overview'], ['02', 'All Markers'], ['03', 'Disease Risk'],
-  ['04', 'Trajectory'], ['05', 'Convergence'], ['06', 'Your Checklist'],
-  ['07', 'Clinical Detail'], ['08', 'Lifestyle'],
+  ['01', 'Overview'], ['02', 'Claude Model-Scored Markers'],
+  ['03', 'Deterministic Model Scored Markers'], ['04', 'Disease Risk'],
+  ['05', 'Trajectory'], ['06', 'Convergence'], ['07', 'Your Checklist'],
+  ['08', 'Clinical Detail'], ['09', 'Lifestyle'],
 ];
 const tabHead = (n, label, extra = '') => `
 <div class="tab-head" style="${extra}">
@@ -208,8 +209,9 @@ body{font-family:"Inter Tight",sans-serif;background:#F4EEE3;color:#1A2841;font-
 /* Keep a section and its heading together rather than orphaning a title at a
    page foot — with seven sections in tab order this happens constantly. */
 .section-title{break-after:avoid;page-break-after:avoid}
-/* Sections long enough to run multiple pages on their own (All Markers,
-   Trajectory, Convergence, Your Checklist, Clinical Detail) force a fresh page via
+/* Sections long enough to run multiple pages on their own (Claude Model-
+   Scored Markers, Deterministic Model Scored Markers, Trajectory,
+   Convergence, Your Checklist, Clinical Detail) force a fresh page via
    the extra argument to tabHead() below, so a page never mixes the tail
    of one of those with the start of the next. Short sections (Overview,
    Disease Risk, Lifestyle) deliberately do NOT force a break — they're a
@@ -279,7 +281,12 @@ body{font-family:"Inter Tight",sans-serif;background:#F4EEE3;color:#1A2841;font-
 .pname{font-family:"Cormorant Garamond",serif;font-size:20px;font-weight:500;color:#1A2841;margin-bottom:5px}
 .pmeta{font-size:11px;color:#5A6478}
 .ph-r{display:flex;gap:24px;align-items:center}
-.ring-area{display:flex;align-items:center;gap:12px}
+/* The ring's stroke is drawn right to the edge of its own SVG box (radius +
+   half stroke-width == half the box size, on purpose, so the ring fills its
+   80x80 box) — so the gap here is the ONLY breathing room between the ring
+   and the score number next to it. 12px read as the ring nearly touching/
+   cutting into the "68". */
+.ring-area{display:flex;align-items:center;gap:22px}
 .score-v{font-family:"Cormorant Garamond",serif;font-weight:500;font-size:36px;letter-spacing:-.02em;line-height:1;color:#1A2841}
 .score-v sup{font-size:12px;color:#8A8F9D;font-family:"Inter Tight",sans-serif}
 .score-lbl{font-size:9px;text-transform:uppercase;letter-spacing:.14em;color:#8A8F9D;margin-top:4px}
@@ -369,7 +376,7 @@ body{font-family:"Inter Tight",sans-serif;background:#F4EEE3;color:#1A2841;font-
     <div class="stats">
       <div><div class="sl">Claude</div><div class="sv">${triage.claudeRiskScore??'—'}</div></div>
       <!-- Random Forest tile removed (Sep 2026, RF disabled). -->
-      <div><div class="sl">Deterministic Model${deterministicIsLive ? '' : ' · shadow'}</div><div class="sv">${triage.deterministicEvaluatedAt ? (triage.deterministicRiskScore ?? '—') : '—'}</div></div>
+      <div><div class="sl">Deterministic Model</div><div class="sv">${triage.deterministicEvaluatedAt ? (triage.deterministicRiskScore ?? '—') : '—'}</div></div>
       <div><div class="sl">Markers</div><div class="sv">${markers.length}</div></div>
     </div>
   </div>
@@ -414,7 +421,7 @@ ${markers.slice(0,8).map(m => `
     </div>
   </div>`).join('')}
 </div>
-${tabHead('02','All Markers', PAGE_BREAK)}
+${tabHead('02','Claude Model-Scored Markers', PAGE_BREAK)}
 <table class="mk-table">
   <thead><tr><th>Marker</th><th>Value</th><th>Reference</th><th>Status</th></tr></thead>
   <tbody>${markerRows}</tbody>
@@ -422,8 +429,14 @@ ${tabHead('02','All Markers', PAGE_BREAK)}
 
 ${/* Random Forest Feature Flags panel removed (Sep 2026, RF disabled). */ ''}
 
+${triage.claudeRecommendation ? `
+<div class="section-title">Clinical Recommendation</div>
+<div class="rec">${triage.claudeRecommendation}</div>` : ''}
+
+${missingHtml}
+
+${tabHead('03','Deterministic Model Scored Markers', PAGE_BREAK)}
 ${(m3.scored.length > 0 || m3.unscored.length > 0) ? `
-<div class="section-title" style="margin-top:16px">Deterministic Model · Scored Markers</div>
 <div class="note keep" style="margin-bottom:8px">
   ${m3.scored.length} scored · ${Object.keys(m3.systems).length} system${Object.keys(m3.systems).length === 1 ? '' : 's'} converged · Deterministic Model Score ${triage.deterministicRiskScore ?? '—'}${triage.deterministicRiskLevel ? ` · ${String(triage.deterministicRiskLevel).toUpperCase()}` : ''}
   — ${deterministicIsLive ? "drives this triage's consensus score and escalation" : 'shadow: recorded for review, does not affect the consensus score or any escalation'}.
@@ -444,7 +457,6 @@ ${m3.unscored.length > 0 ? `
 ${m3.unscored.map(m =>
   `<tr>${mkCell(esc(m.name || m.code || '—'))}${mkCell(`<span style="font-family:monospace;font-size:11px;color:#8A8F9D">${esc(m.code || '—')}</span>`)}${mkCell(esc(M3_UNSCORED[m.reason] || m.reason || '—'))}</tr>`).join('')}
 </tbody></table>` : ''}` : `
-<div class="section-title" style="margin-top:16px">Deterministic Model · Scored Markers</div>
 <div class="note keep" style="margin-bottom:8px">
   ${triage.deterministicEvaluatedAt
     ? 'This report has a Deterministic Model verdict but no marker list — its markers were not '
@@ -454,13 +466,7 @@ ${m3.unscored.map(m =>
       + 'markers to list.'}
 </div>`}
 
-${triage.claudeRecommendation ? `
-<div class="section-title">Clinical Recommendation</div>
-<div class="rec">${triage.claudeRecommendation}</div>` : ''}
-
-${missingHtml}
-
-${tabHead('03','Disease Risk')}
+${tabHead('04','Disease Risk')}
 <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:4px">
 ${(()=>{
   const risks=[];
@@ -504,21 +510,27 @@ ${(()=>{
   // so they are stated as their own row — otherwise the report loses the entire
   // "when is the window to act" framing, which is the point of the chart.
   const ivDate = triage.interventionStartDate || patient?.interventionStartDate || null;
+  // keep wraps the title + phase row + note as one unit — without it, the
+  // phase row could fit at the bottom of the Disease Risk page while only
+  // the note (which had its own, separate .keep) got pushed to a fresh
+  // page by itself, splitting one short block across two pages.
   return `
+<div class="keep">
 <div class="section-title" style="margin-top:18px">Intervention Window</div>
 <div class="phase-row">
   <div class="phase"><div class="phase-t" style="color:#5A6478">Early Change</div><div class="phase-s">Subtle shifts begin</div></div>
   <div class="phase" style="border-color:#E2C98F;background:#FBF6E6"><div class="phase-t" style="color:#8A6A1F">Intervention Window</div><div class="phase-s">Best time to act</div></div>
   <div class="phase"><div class="phase-t" style="color:#5A6478">Future Trajectory</div><div class="phase-s">Two possible paths</div></div>
 </div>
-<div class="note keep">
+<div class="note">
   ${ivDate
     ? `<strong>Intervention starts here: ${fmtLong(ivDate)}.</strong> The 12 months from that date are the intervention window — the period in which a change of direction is still straightforward.`
     : `<strong>No intervention date is set.</strong> That means no report has been drawn since this patient registered, so there is no measured trajectory to anchor a window to. A navigator can set the date by hand.`}
+</div>
 </div>`;
 })()}
 
-${tabHead('04','Trajectory', PAGE_BREAK)}
+${tabHead('05','Trajectory', PAGE_BREAK)}
 <div class="keep">
   <div class="kicker">Tier 01 | Trajectory Intelligence</div>
   <div class="headline">A single result is a snapshot.<em>A trajectory shows where you're heading.</em></div>
@@ -632,7 +644,7 @@ ${(()=>{
 })()}
 
 ${(()=>{
-  // ── 05 Convergence ────────────────────────────────────────────────────────
+  // ── 06 Convergence ────────────────────────────────────────────────────────
   // The whole tab was absent from the export. What stood here instead was a
   // five-row system summary that exists nowhere in the UI — so the PDF was not
   // an abbreviated version of the screen, it was a different document.
@@ -655,7 +667,7 @@ ${(()=>{
     }).join('');
 
   return `
-${tabHead('05','Convergence', PAGE_BREAK)}
+${tabHead('06','Convergence', PAGE_BREAK)}
 <div class="keep">
   <div class="kicker">Tier 02 | Convergence Intelligence</div>
   <div class="headline">Biomarkers don't move alone.<em>We read the pattern beneath.</em></div>
@@ -706,7 +718,7 @@ ${tabHead('05','Convergence', PAGE_BREAK)}
 </div>`;
 })()}
 
-${tabHead('06','Your Checklist', PAGE_BREAK)}
+${tabHead('07','Your Checklist', PAGE_BREAK)}
 ${(()=>{
   // The REAL action plan — the navigator's saved one where it exists, and
   // buildActionPlan's otherwise. This is exactly what Tab 06 renders.
@@ -761,7 +773,7 @@ ${groups.map(g => {
 })()}
 
 ${(()=>{
-  // ── 07 Clinical Detail (Layers 11-16; formerly "Care Plan" — renamed to
+  // ── 08 Clinical Detail (Layers 11-16; formerly "Care Plan" — renamed to
   //    stop colliding with the separate patient-facing "Care Plan" page at
   //    /patient/care-plan, PatientCarePlanPage.jsx, a different feature) ──
   // Sep 2026: mirrors CarePlanTab in TriageReportModal.js — see that file's
@@ -772,7 +784,7 @@ ${(()=>{
 
   if (!l11 || (!l11.intervention_plan && !l11.clinical_briefing && !l11.safety_flags && !l11.monitoring_protocol && !l11.memory_integration && !l11.communication_protocol)) {
     return `
-${tabHead('07','Clinical Detail', PAGE_BREAK)}
+${tabHead('08','Clinical Detail', PAGE_BREAK)}
 <div class="note">No clinical detail generated for this report — this triage predates the Layer 11-18 enrichment call, or that call failed.</div>`;
   }
 
@@ -793,7 +805,7 @@ ${tabHead('07','Clinical Detail', PAGE_BREAK)}
   const urgencyPb = { IMMEDIATE: 'p1', THIS_WEEK: 'p2' }[briefing.doctor_urgency] || null;
 
   return `
-${tabHead('07','Clinical Detail', PAGE_BREAK)}
+${tabHead('08','Clinical Detail', PAGE_BREAK)}
 <div class="kicker">Navigator Actions | Layer 11${intervention.follow_up_recommended_days != null ? ` — follow up in ${esc(intervention.follow_up_recommended_days)} day(s)` : ''}</div>
 ${actions.length > 0 ? actions.map(a => `
 <div class="action">
@@ -848,7 +860,7 @@ ${intervention.patient_message_summary ? `
 })()}
 
 ${(()=>{
-  // ── 07 Lifestyle ──────────────────────────────────────────────────────────
+  // ── 09 Lifestyle ──────────────────────────────────────────────────────────
   // Tab 07 was missing from the export entirely. It is the Layer 3 output the
   // backend generates asynchronously ~90s after a triage save, so an export
   // taken immediately can legitimately have nothing to show — but that is a
@@ -858,7 +870,7 @@ ${(()=>{
   const rec = (triage.lifestyleRecommendation || '').trim();
   if (!rec) {
     return `
-${tabHead('08','Lifestyle')}
+${tabHead('09','Lifestyle')}
 <div class="note">
   No lifestyle recommendation had been generated when this report was exported.
   The plan is produced by the AI lifestyle engine roughly 90 seconds after a
@@ -867,7 +879,7 @@ ${tabHead('08','Lifestyle')}
   }
   const paras = rec.split(/\n\n+/).map(x => x.trim()).filter(Boolean);
   return `
-${tabHead('08','Lifestyle')}
+${tabHead('09','Lifestyle')}
 <div class="ls-badges">
   <span class="ls-badge">Layer 3 · AI Lifestyle Engine</span>
   <span class="ls-badge alt">v5.7 Protocol</span>
