@@ -19,7 +19,7 @@ const STATUS_CONFIG = {
   EXTRACTED:            { label: 'Ready',         color: '#1a6b3a', bg: '#e8f7ef' },
   TRIAGED:              { label: 'Triaged',       color: '#1a3a8a', bg: '#eef2ff' },
   NEEDS_MANUAL_REVIEW:  { label: 'Needs Review',  color: '#b22020', bg: '#fef0f0' },
-  FAILED:               { label: 'Failed',        color: '#b22020', bg: '#fef0f0' },
+  FAILED:               { label: 'Triage Failed', color: '#b22020', bg: '#fef0f0' },
   AWAITING_IDENTITY_CONFIRMATION: { label: 'Needs Confirmation', color: '#b22020', bg: '#fef0f0' },
 };
 
@@ -425,7 +425,7 @@ function RerunTriageModal({ record, modelSelection, onModelSelectionChange, onCa
 
 // ── Record Row ────────────────────────────────────────────────────────────────
 
-function RecordRow({ record, onDownload, onDelete, onShowReport, onRerunTriage, isRerunning, onReupload, onUpdateMeta }) {
+function RecordRow({ record, onDownload, onDelete, onShowReport, onRerunTriage, isRerunning, onReupload, onUpdateMeta, onRetryTriage, isRetrying }) {
   const [downloading, setDownloading] = useState(false);
   const [editing,     setEditing]     = useState(false);
   const [editDate,    setEditDate]    = useState(record.drawDate || '');
@@ -498,6 +498,11 @@ function RecordRow({ record, onDownload, onDelete, onShowReport, onRerunTriage, 
             {record.notes}
           </div>
         )}
+        {record.processingStatus === 'FAILED' && record.triageFailureReason && (
+          <div style={{ fontSize: 11.5, color: '#b22020', marginTop: 3 }}>
+            Triage failed{record.triageAttemptCount ? ` after ${record.triageAttemptCount} attempt(s)` : ''}: {record.triageFailureReason}
+          </div>
+        )}
       </div>
 
       {/* Actions — FIX: never wrap, always on same line */}
@@ -523,10 +528,10 @@ function RecordRow({ record, onDownload, onDelete, onShowReport, onRerunTriage, 
           const isTr  = record.processingStatus === 'TRIAGED';
           const isExt = ['EXTRACTED', 'NEEDS_MANUAL_REVIEW'].includes(record.processingStatus);
           const hasTxt = record.hasExtractedText;
-          const btnStyle = (color, bg) => ({
-            padding: '6px 10px', borderRadius: 7, cursor: isRerunning ? 'not-allowed' : 'pointer',
-            border: `1px solid ${color}`, background: isRerunning ? bg : '#fff',
-            fontSize: 12, fontWeight: 600, color, opacity: isRerunning ? 0.7 : 1, whiteSpace: 'nowrap',
+          const btnStyle = (color, bg, busy = isRerunning) => ({
+            padding: '6px 10px', borderRadius: 7, cursor: busy ? 'not-allowed' : 'pointer',
+            border: `1px solid ${color}`, background: busy ? bg : '#fff',
+            fontSize: 12, fontWeight: 600, color, opacity: busy ? 0.7 : 1, whiteSpace: 'nowrap',
           });
 
           if ((isTr || isExt) && hasTxt) return (
@@ -542,6 +547,18 @@ function RecordRow({ record, onDownload, onDelete, onShowReport, onRerunTriage, 
               title="Extraction incomplete — re-upload the PDF"
               style={btnStyle('var(--amber)', 'var(--amber-bg)')}>
               ↑ Re-upload
+            </button>
+          );
+
+          // FAILED: the server-side auto-retry safety net (TriageAutoRetryScheduler)
+          // already burned its 3 attempts — this is the only way forward without
+          // re-uploading, and unlike the buttons above it never touches that
+          // scheduler's own attempt count, so it stays available indefinitely.
+          if (record.processingStatus === 'FAILED') return (
+            <button type="button" onClick={() => onRetryTriage(record)} disabled={isRetrying}
+              title="Retry server-side triage"
+              style={btnStyle('#b22020', '#fef0f0', isRetrying)}>
+              {isRetrying ? '⏳ Retrying…' : '🔁 Retry'}
             </button>
           );
 
@@ -643,6 +660,11 @@ export default function HealthRecordsTab({ patient, autoOpenRecordId = null }) {
   const [triagingRecordId, setTriagingRecordId] = useState(null);
   // Re-run triage: tracks which existing record is being re-triaged
   const [rerunningRecordId, setRerunningRecordId] = useState(null);
+  // V108: retrying server-side triage on a record stuck at FAILED — a
+  // different action from Re-run above (that reruns the CLIENT pipeline on
+  // stored extractedText; this calls the new backend retry-triage endpoint,
+  // which also (re-)extracts text server-side if none is stored).
+  const [retryingRecordId, setRetryingRecordId] = useState(null);
   // V105: the record awaiting model-selection confirmation before a re-run
   // actually fires — null when no confirm dialog is open.
   const [rerunTarget, setRerunTarget] = useState(null);
@@ -954,6 +976,27 @@ export default function HealthRecordsTab({ patient, autoOpenRecordId = null }) {
     if (record) handleRerunTriage(record, rerunModelSelection);
   }, [rerunTarget, rerunModelSelection, handleRerunTriage]);
 
+  /**
+   * Retries server-side triage (TriageAutoRetryScheduler's manual escape
+   * hatch) for a record stuck at FAILED. Unlike Re-run above, this doesn't
+   * need extractedText client-side — the backend (re-)extracts it if
+   * missing and runs Claude itself — so it's available regardless of
+   * hasExtractedText.
+   */
+  const handleRetryTriage = useCallback(async (record) => {
+    if (retryingRecordId) return; // prevent double-fire
+    setRetryingRecordId(record.id);
+    setError('');
+    try {
+      const res = await healthRecordAPI.retryTriage(patientId, record.id);
+      setRecords(prev => prev.map(r => (r.id === record.id ? res.data : r)));
+    } catch (err) {
+      setError(`Retry triage failed: ${err.message || 'Please try again.'}`);
+    } finally {
+      setRetryingRecordId(null);
+    }
+  }, [retryingRecordId, patientId]);
+
   const filteredRecords = filterType === 'ALL'
     ? records
     : records.filter(r => r.recordType === filterType);
@@ -1122,6 +1165,8 @@ export default function HealthRecordsTab({ patient, autoOpenRecordId = null }) {
                   isRerunning={rerunningRecordId === record.id}
                   onReupload={handleReupload}
                   onUpdateMeta={handleUpdateMeta}
+                  onRetryTriage={handleRetryTriage}
+                  isRetrying={retryingRecordId === record.id}
                 />
                 {triagingRecordId === record.id && (
                   <div style={{ padding: '0 14px 10px' }}>
@@ -1148,6 +1193,11 @@ export default function HealthRecordsTab({ patient, autoOpenRecordId = null }) {
           {records.filter(r => r.processingStatus === 'NEEDS_MANUAL_REVIEW').length > 0 && (
             <> · <span style={{ color: '#b22020', fontWeight: 600 }}>
               {records.filter(r => r.processingStatus === 'NEEDS_MANUAL_REVIEW').length} need review
+            </span></>
+          )}
+          {records.filter(r => r.processingStatus === 'FAILED').length > 0 && (
+            <> · <span style={{ color: '#b22020', fontWeight: 600 }}>
+              {records.filter(r => r.processingStatus === 'FAILED').length} triage failed
             </span></>
           )}
         </div>
