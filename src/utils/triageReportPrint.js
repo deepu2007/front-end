@@ -48,6 +48,10 @@ const tabHead = (n, label, extra = '') => `
   <span class="tab-num">${n}</span>
   <span class="tab-name">${label}</span>
 </div>`;
+// Passed as `extra` to tabHead() for the sections long enough to force
+// their own fresh page — see the .tab-head CSS comment for why this isn't
+// just a CSS rule on .tab-head itself.
+const PAGE_BREAK = 'break-before:page;page-break-before:always';
 
 const esc = (v) => String(v ?? '')
   .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -176,25 +180,41 @@ export const buildPrintHtml = (reportId, patient, triage, markers, missing, heal
   A server-rendered PDF is the only way to remove the possibility entirely.
 */
 @page{margin:0;size:A4}
-body{font-family:"Inter Tight",sans-serif;background:#F4EEE3;color:#1A2841;font-size:13px;padding:2.1cm 2cm 1.7cm;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-/* Repeating running header/footer — position:fixed elements print on every
-   physical page in Chrome even though @page has no margin box (see note
-   above). This is what gives pages 2+ the same top/bottom breathing room
-   page 1 gets from the .topbar/.ph flow content, instead of content
-   starting flush against the page edge wherever a break happens to fall. */
-.print-hdr{position:fixed;top:0;left:0;right:0;height:1.3cm;padding:0 2cm;display:flex;align-items:center;justify-content:space-between;background:#F4EEE3;border-bottom:1px solid #E2D7BF;font-size:9px;color:#8A8F9D;letter-spacing:.03em}
-.print-hdr b{color:#1A2841;font-weight:600}
-.print-ftr{position:fixed;bottom:0;left:0;right:0;height:1.1cm;padding:0 2cm;display:flex;align-items:center;justify-content:space-between;background:#F4EEE3;border-top:1px solid #E2D7BF;font-size:8.5px;color:#8A8F9D}
+body{font-family:"Inter Tight",sans-serif;background:#F4EEE3;color:#1A2841;font-size:13px;padding:0 2cm;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+/* Repeating running header/footer, done the old (but still the only fully
+   reliable) way: a <table> whose <thead>/<tfoot> rows repeat on every
+   physical page a <table> spans, in every browser's print engine —
+   including Chrome's. This is NOT the same as position:fixed: a fixed
+   element is painted on top of every page but reserves no layout space, so
+   on any page other than the very first it just overlapped/clipped the
+   first line of that page's content. A repeated table row is a real row —
+   the browser pushes page N's body content down to start below it (and
+   stops page N's content above the footer row) automatically, on every
+   page, which is the actual guarantee we need. Do not go back to
+   position:fixed for this — it looks identical on page 1 and is broken on
+   every page after that. */
+.print-table{width:100%;border-collapse:collapse}
+.print-table>thead>tr>td,.print-table>tfoot>tr>td{padding:0}
+.rep-hdr{display:flex;align-items:center;justify-content:space-between;padding:14px 0;margin-bottom:18px;border-bottom:1px solid #E2D7BF;font-size:9px;color:#8A8F9D;letter-spacing:.03em}
+.rep-hdr b{color:#1A2841;font-weight:600}
+.rep-ftr{display:flex;align-items:center;justify-content:space-between;padding:12px 0;margin-top:18px;border-top:1px solid #E2D7BF;font-size:8.5px;color:#8A8F9D}
 /* Keep a section and its heading together rather than orphaning a title at a
    page foot — with seven sections in tab order this happens constantly. */
 .section-title{break-after:avoid;page-break-after:avoid}
-/* Each numbered report section (01 Overview .. 08 Lifestyle) starts on its
-   own printed page — mixing a short tail of one section with the start of
-   the next read as visual clutter/misalignment in review. The very first
-   section stays put: it already opens right under the patient header, and
-   forcing a break there would print a near-empty first page. */
-.tab-head{display:flex;align-items:baseline;gap:9px;margin:26px 0 12px;padding-top:14px;border-top:2px solid #E2D7BF;break-after:avoid;page-break-after:avoid;break-before:page;page-break-before:always}
-.tab-head:first-of-type{border-top:0;padding-top:0;break-before:avoid;page-break-before:avoid}
+/* Sections long enough to run multiple pages on their own (All Markers,
+   Trajectory, Convergence, Action Plan, Care Plan) force a fresh page via
+   the extra argument to tabHead() below, so a page never mixes the tail
+   of one of those with the start of the next. Short sections (Overview,
+   Disease Risk, Lifestyle) deliberately do NOT force a break — they're a
+   page or less, and forcing one just prints a mostly-blank page.
+   NOTE: .tab-head:first-of-type looks like it would exempt whichever
+   section renders first, but doesn't — :first-of-type matches the first
+   div of ANY class at this nesting level (the topbar/.ph markup earlier
+   in body are also divs), so it never actually matches a .tab-head. Do
+   not rely on it; a section that must never force a break (Overview) gets
+   no forcing style passed in the first place. */
+.tab-head{display:flex;align-items:baseline;gap:9px;margin:26px 0 12px;padding-top:14px;border-top:2px solid #E2D7BF;break-after:avoid;page-break-after:avoid}
+.tab-head:first-of-type{border-top:0;padding-top:0}
 .tab-num{font-family:"JetBrains Mono",monospace;font-size:10px;font-weight:500;color:#B0892C;letter-spacing:.08em}
 .tab-name{font-family:"Cormorant Garamond",serif;font-size:22px;font-weight:600;color:#1A2841}
 .kicker{font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:.16em;color:#8A6A1F;margin-bottom:8px}
@@ -287,14 +307,19 @@ body{font-family:"Inter Tight",sans-serif;background:#F4EEE3;color:#1A2841;font-
 </style>
 </head>
 <body>
-<div class="print-hdr">
-  <span><b>Previu</b> · Health AI Intelligence Report</span>
-  <span><b>${esc(fullName)}</b> &nbsp;·&nbsp; Report ${esc(reportId)}</span>
-</div>
-<div class="print-ftr">
-  <span>🔒 Your data is private, secure, and yours for life.</span>
-  <span>© 2026 Previu Health · AI-assisted report · For clinical use under guidance of a licensed provider</span>
-</div>
+<table class="print-table"><thead><tr><td>
+  <div class="rep-hdr">
+    <span><b>Previu</b> · Health AI Intelligence Report</span>
+    <span><b>${esc(fullName)}</b> &nbsp;·&nbsp; Report ${esc(reportId)}</span>
+  </div>
+</td></tr></thead>
+<tfoot><tr><td>
+  <div class="rep-ftr">
+    <span>🔒 Your data is private, secure, and yours for life.</span>
+    <span>© 2026 Previu Health · AI-assisted report · For clinical use under guidance of a licensed provider</span>
+  </div>
+</td></tr></tfoot>
+<tbody><tr><td>
 <div class="topbar">
   <div class="brand">
     <div class="brand-mark">P</div>
@@ -373,7 +398,7 @@ ${markers.slice(0,8).map(m => `
     </div>
   </div>`).join('')}
 </div>
-${tabHead('02','All Markers')}
+${tabHead('02','All Markers', PAGE_BREAK)}
 <table class="mk-table">
   <thead><tr><th>Marker</th><th>Value</th><th>Reference</th><th>Status</th></tr></thead>
   <tbody>${markerRows}</tbody>
@@ -477,7 +502,7 @@ ${(()=>{
 </div>`;
 })()}
 
-${tabHead('04','Trajectory')}
+${tabHead('04','Trajectory', PAGE_BREAK)}
 <div class="keep">
   <div class="kicker">Tier 01 | Trajectory Intelligence</div>
   <div class="headline">A single result is a snapshot.<em>A trajectory shows where you're heading.</em></div>
@@ -614,7 +639,7 @@ ${(()=>{
     }).join('');
 
   return `
-${tabHead('05','Convergence')}
+${tabHead('05','Convergence', PAGE_BREAK)}
 <div class="keep">
   <div class="kicker">Tier 02 | Convergence Intelligence</div>
   <div class="headline">Biomarkers don't move alone.<em>We read the pattern beneath.</em></div>
@@ -661,7 +686,7 @@ ${tabHead('05','Convergence')}
 </div>`;
 })()}
 
-${tabHead('06','Action Plan')}
+${tabHead('06','Action Plan', PAGE_BREAK)}
 ${(()=>{
   // The REAL action plan — the navigator's saved one where it exists, and
   // buildActionPlan's otherwise. This is exactly what Tab 06 renders.
@@ -725,7 +750,7 @@ ${(()=>{
 
   if (!l11 || (!l11.intervention_plan && !l11.clinical_briefing && !l11.safety_flags && !l11.monitoring_protocol && !l11.memory_integration && !l11.communication_protocol)) {
     return `
-${tabHead('07','Care Plan')}
+${tabHead('07','Care Plan', PAGE_BREAK)}
 <div class="note">No care plan generated for this report — this triage predates the Layer 11-18 enrichment call, or that call failed.</div>`;
   }
 
@@ -746,7 +771,7 @@ ${tabHead('07','Care Plan')}
   const urgencyPb = { IMMEDIATE: 'p1', THIS_WEEK: 'p2' }[briefing.doctor_urgency] || null;
 
   return `
-${tabHead('07','Care Plan')}
+${tabHead('07','Care Plan', PAGE_BREAK)}
 <div class="kicker">Navigator Actions | Layer 11${intervention.follow_up_recommended_days != null ? ` — follow up in ${esc(intervention.follow_up_recommended_days)} day(s)` : ''}</div>
 ${actions.length > 0 ? actions.map(a => `
 <div class="action">
@@ -835,6 +860,8 @@ ${tabHead('08','Lifestyle')}
 </div>`;
 })()}
 
+</td></tr></tbody>
+</table>
 </body></html>`;
 };
 
