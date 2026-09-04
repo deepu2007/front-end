@@ -40,8 +40,8 @@ import {
 // tabs it was exported from, which is how whole tabs went missing unnoticed.
 const TAB_SECTIONS = [
   ['01', 'Overview'], ['02', 'All Markers'], ['03', 'Disease Risk'],
-  ['04', 'Trajectory'], ['05', 'Convergence'], ['06', 'Action Plan'],
-  ['07', 'Care Plan'], ['08', 'Lifestyle'],
+  ['04', 'Trajectory'], ['05', 'Convergence'], ['06', 'Your Checklist'],
+  ['07', 'Clinical Detail'], ['08', 'Lifestyle'],
 ];
 const tabHead = (n, label, extra = '') => `
 <div class="tab-head" style="${extra}">
@@ -209,7 +209,7 @@ body{font-family:"Inter Tight",sans-serif;background:#F4EEE3;color:#1A2841;font-
    page foot — with seven sections in tab order this happens constantly. */
 .section-title{break-after:avoid;page-break-after:avoid}
 /* Sections long enough to run multiple pages on their own (All Markers,
-   Trajectory, Convergence, Action Plan, Care Plan) force a fresh page via
+   Trajectory, Convergence, Your Checklist, Clinical Detail) force a fresh page via
    the extra argument to tabHead() below, so a page never mixes the tail
    of one of those with the start of the next. Short sections (Overview,
    Disease Risk, Lifestyle) deliberately do NOT force a break — they're a
@@ -697,7 +697,7 @@ ${tabHead('05','Convergence', PAGE_BREAK)}
 </div>`;
 })()}
 
-${tabHead('06','Action Plan', PAGE_BREAK)}
+${tabHead('06','Your Checklist', PAGE_BREAK)}
 ${(()=>{
   // The REAL action plan — the navigator's saved one where it exists, and
   // buildActionPlan's otherwise. This is exactly what Tab 06 renders.
@@ -752,7 +752,9 @@ ${groups.map(g => {
 })()}
 
 ${(()=>{
-  // ── 07 Care Plan (Layers 11-13) ──────────────────────────────────────────
+  // ── 07 Clinical Detail (Layers 11-16; formerly "Care Plan" — renamed to
+  //    stop colliding with the separate patient-facing "Care Plan" page at
+  //    /patient/care-plan, PatientCarePlanPage.jsx, a different feature) ──
   // Sep 2026: mirrors CarePlanTab in TriageReportModal.js — see that file's
   // comment for what each field is and where the Java-injected sub-fields
   // (doctor_urgency, red_flags_present) come from.
@@ -761,8 +763,8 @@ ${(()=>{
 
   if (!l11 || (!l11.intervention_plan && !l11.clinical_briefing && !l11.safety_flags && !l11.monitoring_protocol && !l11.memory_integration && !l11.communication_protocol)) {
     return `
-${tabHead('07','Care Plan', PAGE_BREAK)}
-<div class="note">No care plan generated for this report — this triage predates the Layer 11-18 enrichment call, or that call failed.</div>`;
+${tabHead('07','Clinical Detail', PAGE_BREAK)}
+<div class="note">No clinical detail generated for this report — this triage predates the Layer 11-18 enrichment call, or that call failed.</div>`;
   }
 
   const intervention = l11.intervention_plan || {};
@@ -782,7 +784,7 @@ ${tabHead('07','Care Plan', PAGE_BREAK)}
   const urgencyPb = { IMMEDIATE: 'p1', THIS_WEEK: 'p2' }[briefing.doctor_urgency] || null;
 
   return `
-${tabHead('07','Care Plan', PAGE_BREAK)}
+${tabHead('07','Clinical Detail', PAGE_BREAK)}
 <div class="kicker">Navigator Actions | Layer 11${intervention.follow_up_recommended_days != null ? ` — follow up in ${esc(intervention.follow_up_recommended_days)} day(s)` : ''}</div>
 ${actions.length > 0 ? actions.map(a => `
 <div class="action">

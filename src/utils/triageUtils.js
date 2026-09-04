@@ -3,7 +3,7 @@
 // Shared action plan utilities — pure functions, no React imports.
 // Used by:
 //   useAutoTriage.js      → build + serialise action plan before POST (Step 5)
-//   TriageReportModal.js  → render Action Plan tab (Tab 06)
+//   TriageReportModal.js  → render Your Checklist tab (Tab 06, formerly "Action Plan")
 //   buildPrintHtml()      → PDF export action plan section
 //
 // CLINICAL: Priority classification follows Previu Clinical Architecture v5.7
