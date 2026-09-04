@@ -425,7 +425,7 @@ function RerunTriageModal({ record, modelSelection, onModelSelectionChange, onCa
 
 // ── Record Row ────────────────────────────────────────────────────────────────
 
-function RecordRow({ record, onDownload, onDelete, onShowReport, onRerunTriage, isRerunning, onReupload, onUpdateMeta, onRetryTriage, isRetrying }) {
+function RecordRow({ record, onDownload, onDelete, onShowReport, onRerunTriage, isRerunning, onReupload, onUpdateMeta, onRetryTriage, isRetrying, onResolveMismatch, isResolvingMismatch }) {
   const [downloading, setDownloading] = useState(false);
   const [editing,     setEditing]     = useState(false);
   const [editDate,    setEditDate]    = useState(record.drawDate || '');
@@ -562,6 +562,21 @@ function RecordRow({ record, onDownload, onDelete, onShowReport, onRerunTriage, 
             </button>
           );
 
+          // AWAITING_IDENTITY_CONFIRMATION: previously only resolvable by the
+          // browser session that was actively uploading/re-running it (a live
+          // React state, autoTriageStage/identityMismatch) — nothing brought
+          // this modal back for a record that arrived at this status any
+          // other way, including via TriageAutoRetryScheduler. This button
+          // re-runs the same server-side identity check the live flow uses
+          // and reopens the confirmation modal from its result.
+          if (record.processingStatus === 'AWAITING_IDENTITY_CONFIRMATION') return (
+            <button type="button" onClick={() => onResolveMismatch(record)} disabled={isResolvingMismatch}
+              title="Review and confirm this report's identity"
+              style={btnStyle('#b22020', '#fef0f0', isResolvingMismatch)}>
+              {isResolvingMismatch ? '⏳ Checking…' : '🪪 Resolve'}
+            </button>
+          );
+
           return null;
         })()}
         <button type="button" onClick={handleDownload} disabled={downloading} style={{
@@ -665,6 +680,17 @@ export default function HealthRecordsTab({ patient, autoOpenRecordId = null }) {
   // stored extractedText; this calls the new backend retry-triage endpoint,
   // which also (re-)extracts text server-side if none is stored).
   const [retryingRecordId, setRetryingRecordId] = useState(null);
+  // Resolving an identity mismatch on an EXISTING record already sitting at
+  // AWAITING_IDENTITY_CONFIRMATION — distinct from the identityMismatch/
+  // confirmIdentityMismatch state below, which belongs to useAutoTriage's
+  // live upload/rerun pipeline and only exists while that pipeline is
+  // actively running in this tab. A record can reach AWAITING_IDENTITY_
+  // CONFIRMATION with no pipeline running at all — e.g. via
+  // TriageAutoRetryScheduler (V109) picking it up long after the browser
+  // that uploaded it is gone — so resolving it needs its own self-contained
+  // flow, not a resume of a pipeline that was never started in this session.
+  const [resolvingMismatchRecordId, setResolvingMismatchRecordId] = useState(null);
+  const [mismatchToResolve, setMismatchToResolve] = useState(null); // { record, extractedText, data }
   // V105: the record awaiting model-selection confirmation before a re-run
   // actually fires — null when no confirm dialog is open.
   const [rerunTarget, setRerunTarget] = useState(null);
@@ -997,6 +1023,56 @@ export default function HealthRecordsTab({ patient, autoOpenRecordId = null }) {
     }
   }, [retryingRecordId, patientId]);
 
+  /**
+   * Opens the identity-mismatch resolution flow for a record already stuck
+   * at AWAITING_IDENTITY_CONFIRMATION with no live upload/rerun in progress.
+   * Re-submits the record's own stored extractedText through the same
+   * saveExtractedText endpoint the live pipeline uses — this re-runs the
+   * backend's identity check fresh and is expected to 409 again (nothing
+   * about the record or the patient's profile has changed), which is
+   * exactly what hands back the extracted-vs-profile details to show.
+   */
+  const handleOpenResolveMismatch = useCallback(async (record) => {
+    if (resolvingMismatchRecordId) return;
+    setResolvingMismatchRecordId(record.id);
+    setError('');
+    let extractedText = null;
+    try {
+      const fullRecord = await healthRecordAPI.get(patientId, record.id);
+      extractedText = fullRecord.data.extractedText;
+      if (!extractedText) {
+        setError('No extracted text found for this record — please re-upload the PDF.');
+        return;
+      }
+      const res = await healthRecordAPI.saveExtractedText(patientId, record.id, extractedText);
+      // No 409 this time — e.g. the patient's profile was corrected since.
+      // Nothing left to resolve; just reflect the record's new status.
+      setRecords(prev => prev.map(r => (r.id === record.id ? res.data : r)));
+    } catch (err) {
+      if (err.response?.status === 409 && err.response.data?.error === 'IDENTITY_MISMATCH') {
+        setMismatchToResolve({ record, extractedText, data: err.response.data });
+      } else {
+        setError('Could not check this record — please try again.');
+      }
+    } finally {
+      setResolvingMismatchRecordId(null);
+    }
+  }, [resolvingMismatchRecordId, patientId]);
+
+  const handleConfirmResolveMismatch = useCallback(async (comment) => {
+    const target = mismatchToResolve;
+    if (!target) return;
+    const res = await healthRecordAPI.saveExtractedText(
+      patientId, target.record.id, target.extractedText, true, comment
+    );
+    setRecords(prev => prev.map(r => (r.id === target.record.id ? res.data : r)));
+    setMismatchToResolve(null);
+  }, [mismatchToResolve, patientId]);
+
+  const handleCancelResolveMismatch = useCallback(() => {
+    setMismatchToResolve(null);
+  }, []);
+
   const filteredRecords = filterType === 'ALL'
     ? records
     : records.filter(r => r.recordType === filterType);
@@ -1059,6 +1135,25 @@ export default function HealthRecordsTab({ patient, autoOpenRecordId = null }) {
           mismatch={identityMismatch}
           onConfirm={handleConfirmUploadIdentity}
           onCancel={handleCancelUploadIdentity}
+        />
+      )}
+
+      {/* Resolving a mismatch on an existing record — no live pipeline running,
+          see handleOpenResolveMismatch's comment for why this is separate
+          from the modal instance above. */}
+      {mismatchToResolve && (
+        <IdentityMismatchModal
+          mismatch={{
+            extractedName: mismatchToResolve.data.extractedName,
+            extractedAge: mismatchToResolve.data.extractedAge,
+            profileName: mismatchToResolve.data.profileName,
+            profileAge: mismatchToResolve.data.profileAge,
+          }}
+          title="Confirm this report's identity"
+          description="This report's own details still don't match the patient's profile. Confirm to proceed with triage anyway, or close this and re-upload/delete the document instead."
+          cancelLabel="Not now"
+          onConfirm={handleConfirmResolveMismatch}
+          onCancel={handleCancelResolveMismatch}
         />
       )}
 
@@ -1167,6 +1262,8 @@ export default function HealthRecordsTab({ patient, autoOpenRecordId = null }) {
                   onUpdateMeta={handleUpdateMeta}
                   onRetryTriage={handleRetryTriage}
                   isRetrying={retryingRecordId === record.id}
+                  onResolveMismatch={handleOpenResolveMismatch}
+                  isResolvingMismatch={resolvingMismatchRecordId === record.id}
                 />
                 {triagingRecordId === record.id && (
                   <div style={{ padding: '0 14px 10px' }}>
