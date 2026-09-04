@@ -1,8 +1,9 @@
 // src/components/doctor/DoctorTriageView.jsx
 //
 // Inline triage report viewer for the doctor portal.
-// 8 sub-tabs: Overview · All Markers · Disease Risk · Trajectory ·
-//             Convergence · Action Plan · Lifestyle · Current Markers
+// 9 sub-tabs: Overview · All Markers · Disease Risk · Trajectory ·
+//             Convergence · Your Checklist · Clinical Detail · Lifestyle ·
+//             Current Markers
 //
 // Gap 2 addition: LOW confidence banner — shown when confidenceLevel === 'LOW'
 // (first draw). The Constitution §I.1: "First draw only = LOW confidence.
@@ -979,8 +980,8 @@ export default function DoctorTriageView({
     { id: 'risk',        n: '03', label: 'Disease Risk' },
     { id: 'trajectory',  n: '04', label: 'Trajectory' },
     { id: 'convergence', n: '05', label: 'Convergence' },
-    { id: 'actions',     n: '06', label: 'Action Plan' },
-    { id: 'careplan',    n: '07', label: 'Care Plan' },
+    { id: 'actions',     n: '06', label: 'Your Checklist' },
+    { id: 'careplan',    n: '07', label: 'Clinical Detail' },
     { id: 'lifestyle',   n: '08', label: 'Lifestyle' },
     { id: 'current',     n: '09', label: 'Current Markers' },
   ];

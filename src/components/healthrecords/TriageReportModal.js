@@ -2159,7 +2159,10 @@ function ConvergenceTab({ triage, markers }) {
 }
 
 
-// ── Tab 06 — Action Plan ──────────────────────────────────────────────────────
+// ── Tab 06 — Your Checklist (internal id: 'actions'; formerly "Action Plan" —
+//    renamed so it reads distinctly from the Clinical Detail tab below and
+//    from the separate patient-facing /patient/care-plan page, see
+//    PatientCarePlanPage.jsx) ──
 // Persistent: checkbox state is saved to backend on every toggle (debounced 800ms).
 // Backward compat: if triageResult.actionPlanJson is null (pre-V6 record),
 // falls back to building the plan live from triage fields — same as the old behaviour.
@@ -2244,7 +2247,7 @@ function ActionPlanTab({ triage, missing, patientId, recordId, navigatorId, pati
   return (
     <div>
       <div className="rpt-sh" style={{ marginTop:0, marginBottom:14 }}>
-        <div className="rpt-st">Action Plan <span className="a">· {actions.length} steps</span></div>
+        <div className="rpt-st">Your Checklist <span className="a">· {actions.length} steps</span></div>
         <div style={{ display:'flex', alignItems:'center', gap:10 }}>
           <div className="rpt-ss">{checkedCount} of {actions.length} completed</div>
           {!readOnly && (
@@ -2329,7 +2332,7 @@ function ActionPlanTab({ triage, missing, patientId, recordId, navigatorId, pati
         </div>
       ))}
       <div style={{ background:'var(--rpt-surface-2)', border:'1px solid var(--rpt-line)', borderRadius:11, padding:'12px 16px', marginTop:8, fontSize:12.5, color:'var(--rpt-ink-3)', lineHeight:1.55 }}>
-        <strong style={{ color:'var(--rpt-navy)' }}>Note:</strong> AI-generated action plan. Always review with a qualified clinician before acting on recommendations.
+        <strong style={{ color:'var(--rpt-navy)' }}>Note:</strong> AI-generated checklist. Always review with a qualified clinician before acting on recommendations.
       </div>
     </div>
   );
@@ -2349,7 +2352,10 @@ function ActionPlanTab({ triage, missing, patientId, recordId, navigatorId, pati
 
 // ── Main Modal ────────────────────────────────────────────────────────────────
 
-// ── Tab — Care Plan (Layers 11-13) ───────────────────────────────────────────
+// ── Tab 07 — Clinical Detail (internal id: 'careplan'; formerly "Care Plan" —
+//    renamed to stop colliding with the separate patient-facing "Care Plan"
+//    page at /patient/care-plan, PatientCarePlanPage.jsx, which is a
+//    different feature: navigator-assigned action items, not Layers 11-16) ──
 // Sep 2026: this is the second Claude call's output (claudeRawResponse.
 // layers_11_18) — intervention_plan (Layer 11), clinical_briefing (Layer 12),
 // safety_flags (Layer 13). Generated on every triage since the L11-18 split
@@ -2375,7 +2381,7 @@ function CarePlanTab({ triage }) {
     return (
       <div className="rpt-panel" style={{ opacity: .85 }}>
         <div className="rpt-mrow">
-          <div className="rpt-mn" style={{ color: 'var(--rpt-ink-4)' }}>No care plan generated for this report.</div>
+          <div className="rpt-mn" style={{ color: 'var(--rpt-ink-4)' }}>No clinical detail generated for this report.</div>
           <div className="rpt-ref" style={{ gridColumn: '2 / -1' }}>
             This triage predates the Layer 11-18 enrichment call, or that call failed and the report kept its Layer 9/10 verdict unchanged.
           </div>
@@ -2737,8 +2743,8 @@ export default function TriageReportModal({ triageResult, healthRecord, patient,
     { id:'risk',        n:'03', label:'Disease Risk' },
     { id:'trajectory',  n:'04', label:'Trajectory' },
     { id:'convergence', n:'05', label:'Convergence' },
-    { id:'actions',     n:'06', label:'Action Plan' },
-    { id:'careplan',    n:'07', label:'Care Plan' },
+    { id:'actions',     n:'06', label:'Your Checklist' },
+    { id:'careplan',    n:'07', label:'Clinical Detail' },
     { id:'lifestyle',   n:'08', label:'Lifestyle' },
   ];
 
