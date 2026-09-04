@@ -193,8 +193,15 @@ body{font-family:"Inter Tight",sans-serif;background:#F4EEE3;color:#1A2841;font-
    page, which is the actual guarantee we need. Do not go back to
    position:fixed for this — it looks identical on page 1 and is broken on
    every page after that. */
-.print-table{width:100%;border-collapse:collapse}
-.print-table>thead>tr>td,.print-table>tfoot>tr>td{padding:0}
+/* table-layout:fixed matters here, not just as tidiness: the default auto
+   layout sizes the table from its content's preferred width rather than
+   strictly honoring width:100%, which was quietly shrinking the tbody
+   cell everything else lives in — the topbar's date line was wrapping
+   mid-word ("...2026 20260904\n2026") and, worse, flex children like the
+   round avatar were having their width shrunk against a fixed height,
+   turning circles into ovals. Fixed layout removes that guesswork. */
+.print-table{width:100%;table-layout:fixed;border-collapse:collapse}
+.print-table>thead>tr>td,.print-table>tfoot>tr>td,.print-table>tbody>tr>td{padding:0}
 .rep-hdr{display:flex;align-items:center;justify-content:space-between;padding:14px 0;margin-bottom:18px;border-bottom:1px solid #E2D7BF;font-size:9px;color:#8A8F9D;letter-spacing:.03em}
 .rep-hdr b{color:#1A2841;font-weight:600}
 .rep-ftr{display:flex;align-items:center;justify-content:space-between;padding:12px 0;margin-top:18px;border-top:1px solid #E2D7BF;font-size:8.5px;color:#8A8F9D}
@@ -263,12 +270,12 @@ body{font-family:"Inter Tight",sans-serif;background:#F4EEE3;color:#1A2841;font-
 .keep{break-inside:avoid;page-break-inside:avoid}
 .topbar{display:flex;align-items:center;justify-content:space-between;padding-bottom:16px;border-bottom:1px solid #E2D7BF;margin-bottom:20px}
 .brand{display:flex;align-items:center;gap:12px}
-.brand-mark{width:32px;height:32px;border:1.5px solid #B0892C;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#8A6A1F;font-family:"Cormorant Garamond",serif;font-style:italic;font-weight:600;font-size:19px}
+.brand-mark{width:32px;height:32px;border:1.5px solid #B0892C;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#8A6A1F;font-family:"Cormorant Garamond",serif;font-style:italic;font-weight:600;font-size:19px;flex-shrink:0}
 .brand-name{font-family:"Cormorant Garamond",serif;font-size:20px;font-weight:600;color:#1A2841}
 .brand-sub{font-size:9px;color:#8A8F9D;text-transform:uppercase;letter-spacing:.14em;margin-top:2px}
 .ph{background:#FBF7EE;border:1px solid #E2D7BF;border-radius:14px;padding:18px 22px;display:grid;grid-template-columns:1fr auto;gap:20px;align-items:center;margin-bottom:18px}
 .ph-l{display:flex;align-items:center;gap:16px}
-.avatar{width:52px;height:52px;border-radius:50%;background:#1A2841;display:flex;align-items:center;justify-content:center;color:#B0892C;font-family:"Cormorant Garamond",serif;font-style:italic;font-weight:600;font-size:22px;border:1.5px solid #B0892C}
+.avatar{width:52px;height:52px;border-radius:50%;background:#1A2841;display:flex;align-items:center;justify-content:center;color:#B0892C;font-family:"Cormorant Garamond",serif;font-style:italic;font-weight:600;font-size:22px;border:1.5px solid #B0892C;flex-shrink:0}
 .pname{font-family:"Cormorant Garamond",serif;font-size:20px;font-weight:500;color:#1A2841;margin-bottom:5px}
 .pmeta{font-size:11px;color:#5A6478}
 .ph-r{display:flex;gap:24px;align-items:center}
@@ -282,7 +289,7 @@ body{font-family:"Inter Tight",sans-serif;background:#F4EEE3;color:#1A2841;font-
 .sv{font-family:"Cormorant Garamond",serif;font-weight:500;font-size:18px;color:#1A2841}
 .section-title{font-size:10.5px;text-transform:uppercase;letter-spacing:.16em;color:#1A2841;font-weight:600;margin:22px 0 10px}
 .ai-box{background:#1A2841;color:#F4EEE3;border-radius:14px;padding:18px 22px;margin:16px 0;display:grid;grid-template-columns:auto 1fr;gap:16px}
-.ai-glyph{width:34px;height:34px;border-radius:50%;border:1px solid #B0892C;display:flex;align-items:center;justify-content:center;color:#B0892C;font-size:14px}
+.ai-glyph{width:34px;height:34px;border-radius:50%;border:1px solid #B0892C;display:flex;align-items:center;justify-content:center;color:#B0892C;font-size:14px;flex-shrink:0}
 .ai-lbl{font-size:9px;text-transform:uppercase;letter-spacing:.18em;color:#B0892C;margin-bottom:6px;font-weight:600}
 .ai-title{font-family:"Cormorant Garamond",serif;font-style:italic;font-weight:500;font-size:19px;color:#FBF7EE;margin-bottom:6px}
 .ai-body{font-size:12.5px;color:rgba(244,238,227,.78);line-height:1.6}
@@ -299,6 +306,10 @@ body{font-family:"Inter Tight",sans-serif;background:#F4EEE3;color:#1A2841;font-
 .action{background:#FBF7EE;border:1px solid #E2D7BF;border-radius:10px;padding:13px 15px;margin-bottom:8px;display:grid;grid-template-columns:auto 1fr auto;gap:12px;break-inside:avoid;page-break-inside:avoid}
 .pb{width:42px;padding:4px 0;border-radius:99px;text-align:center;font-weight:600;font-size:9.5px;letter-spacing:.12em;text-transform:uppercase}
 .pb.p1{background:#B0432C;color:#FBF7EE} .pb.p2{background:#B0892C;color:#FBF7EE} .pb.p3{background:#324769;color:#FBF7EE}
+/* The fixed 42px width above fits "P1"/"P2"/"✓" — the doctor_urgency label
+   ("IMMEDIATE", "THIS WEEK") is longer text reusing the same p1/p2 color
+   classes, and was overflowing past the pill's own rounded background. */
+.pb-wide{width:auto;display:inline-block;padding:4px 12px;white-space:nowrap}
 .acat{font-size:9.5px;text-transform:uppercase;letter-spacing:.12em;color:#8A6A1F;font-weight:600;margin-bottom:3px}
 .atitle{font-family:"Cormorant Garamond",serif;font-size:15px;font-weight:500;color:#1A2841;margin-bottom:4px}
 .abody{font-size:11.5px;color:#5A6478;line-height:1.55}
@@ -788,7 +799,7 @@ ${(briefing.headline || briefing.key_concern) ? `
   <div class="kicker">Clinical Briefing | Layer 12</div>
   ${briefing.headline ? `<p style="font-weight:600">${esc(briefing.headline)}</p>` : ''}
   ${briefing.key_concern ? `<p>${esc(briefing.key_concern)}</p>` : ''}
-  ${urgencyPb ? `<span class="pb ${urgencyPb}">${esc(String(briefing.doctor_urgency).replace('_',' '))}</span>` : ''}
+  ${urgencyPb ? `<span class="pb pb-wide ${urgencyPb}">${esc(String(briefing.doctor_urgency).replace('_',' '))}</span>` : ''}
   ${briefing.south_asian_risk_context ? `<p style="margin-top:6px;color:#6B7280;font-size:11px">${esc(briefing.south_asian_risk_context)}</p>` : ''}
 </div>` : ''}
 
