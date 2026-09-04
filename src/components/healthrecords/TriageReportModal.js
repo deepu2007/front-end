@@ -662,7 +662,7 @@ function OverviewTab({ triage, markers, missing, hideAcuteAlert = false }) {
           {[
             // markers.length is Claude's own input count — buildMarkers()
             // reads it straight off claudeRawResponse.markers, the same
-            // array "All Markers" renders.
+            // array "Claude Model-Scored Markers" renders.
             { l:'Claude', v:triage.claudeRiskScore, rl:triage.claudeRiskLevel,
               sub: markers.length > 0 ? `${markers.length} marker${markers.length === 1 ? '' : 's'}` : null },
             // Random Forest removed (Sep 2026, not performing well) — see
@@ -744,9 +744,10 @@ function OverviewTab({ triage, markers, missing, hideAcuteAlert = false }) {
   );
 }
 
-// ── Tab 02 — All Markers ──────────────────────────────────────────────────────
+// ── Tab 02 — Claude Model-Scored Markers (formerly "All Markers" — split from
+//    the Deterministic Model content below into its own tab, see Tab 03) ──────
 
-function MarkersTab({ markers, m3, triage }) {
+function MarkersTab({ markers, triage }) {
   // Group Claude markers by status for panel display
   const outOfRange = markers.filter(m => m.status === 'bad');
   const borderline = markers.filter(m => m.status === 'warn');
@@ -777,7 +778,7 @@ function MarkersTab({ markers, m3, triage }) {
   return (
     <div>
       <div className="rpt-sh" style={{ marginTop:0 }}>
-        <div className="rpt-st">All Markers <span className="a">· {markers.length} detected</span></div>
+        <div className="rpt-st">Claude Model-Scored Markers <span className="a">· {markers.length} detected</span></div>
         <div className="rpt-ss">Claude extraction · {fmtDate(triage.createdAt)}</div>
       </div>
 
@@ -796,106 +797,116 @@ function MarkersTab({ markers, m3, triage }) {
       {/* Random Forest / "Model2 · Feature Flags" panel removed (Sep 2026,
           RF disabled — not performing well). See git history for the
           removed block if RF is ever revisited. */}
+    </div>
+  );
+}
 
-      {/* Deterministic Model — the engine formerly labelled "Model 3".
-          V105: shown for review always; whether it also drives THIS
-          triage's consensus depends on the per-triage model selection —
-          see resolvedRiskModel()/model3() above.
-          When there is no evidence document, say so rather than rendering
-          nothing: a silently absent panel is indistinguishable from a broken
-          feature, and every triage evaluated before V95 is in that state. */}
-      {(m3.scored.length === 0 && m3.unscored.length === 0) ? (
-        <div>
-          <div className="rpt-sh">
-            <div className="rpt-st">Deterministic Model <span className="a">· Scored Markers</span></div>
-            <div className="rpt-ss">
-              {triage.deterministicEvaluatedAt ? 'evaluated before evidence capture' : 'not evaluated'}
-            </div>
+// ── Tab 03 — Deterministic Model Scored Markers (formerly folded into "All
+//    Markers"/Tab 02 as a bolted-on subsection — split out into its own tab
+//    so a reader isn't left guessing whether it's a subset of, or the same
+//    list as, the Claude-scored markers above it) ─────────────────────────
+
+function DeterministicMarkersTab({ m3, triage }) {
+  // The engine formerly labelled "Model 3". V105: shown for review always;
+  // whether it also drives THIS triage's consensus depends on the
+  // per-triage model selection — see resolvedRiskModel()/model3() above.
+  // When there is no evidence document, say so rather than rendering
+  // nothing: a silently absent panel is indistinguishable from a broken
+  // feature, and every triage evaluated before V95 is in that state.
+  if (m3.scored.length === 0 && m3.unscored.length === 0) {
+    return (
+      <div>
+        <div className="rpt-sh" style={{ marginTop:0 }}>
+          <div className="rpt-st">Deterministic Model <span className="a">· Scored Markers</span></div>
+          <div className="rpt-ss">
+            {triage.deterministicEvaluatedAt ? 'evaluated before evidence capture' : 'not evaluated'}
           </div>
-          <div className="rpt-panel" style={{ opacity:.85 }}>
-            <div className="rpt-mrow">
-              <div className="rpt-mn" style={{ color:'var(--rpt-ink-4)' }}>
-                {triage.deterministicEvaluatedAt
-                  ? 'This report has a Deterministic Model verdict but no marker list.'
-                  : 'The Deterministic Model did not run for this report.'}
-              </div>
-              <div className="rpt-ref" style={{ gridColumn:'2 / -1' }}>
-                {triage.deterministicEvaluatedAt
-                  ? 'Its markers were not recorded at the time it was scored. The panel '
-                    + 'appears on reports scored since, and on this one once an '
-                    + 'administrator runs the Deterministic Model evidence backfill.'
-                  : 'Nothing was recorded for this triage, so there is no verdict to '
-                    + 'check and no markers to list.'}
-              </div>
+        </div>
+        <div className="rpt-panel" style={{ opacity:.85 }}>
+          <div className="rpt-mrow">
+            <div className="rpt-mn" style={{ color:'var(--rpt-ink-4)' }}>
+              {triage.deterministicEvaluatedAt
+                ? 'This report has a Deterministic Model verdict but no marker list.'
+                : 'The Deterministic Model did not run for this report.'}
+            </div>
+            <div className="rpt-ref" style={{ gridColumn:'2 / -1' }}>
+              {triage.deterministicEvaluatedAt
+                ? 'Its markers were not recorded at the time it was scored. The panel '
+                  + 'appears on reports scored since, and on this one once an '
+                  + 'administrator runs the Deterministic Model evidence backfill.'
+                : 'Nothing was recorded for this triage, so there is no verdict to '
+                  + 'check and no markers to list.'}
             </div>
           </div>
         </div>
-      ) : (
-        <div>
-          <div className="rpt-sh">
-            <div className="rpt-st">Deterministic Model <span className="a">· Scored Markers</span></div>
-            <div className="rpt-ss">
-              {m3.scored.length} scored · {Object.keys(m3.systems).length} system{Object.keys(m3.systems).length === 1 ? '' : 's'} · {
-                resolvedRiskModel(triage) === 'DETERMINISTIC' ? "drives this triage's consensus" : 'shadow, not in consensus'
-              }
-            </div>
+      </div>
+    );
+  }
+
+  return (
+    <div>
+      <div className="rpt-sh" style={{ marginTop:0 }}>
+        <div className="rpt-st">Deterministic Model <span className="a">· Scored Markers</span></div>
+        <div className="rpt-ss">
+          {m3.scored.length} scored · {Object.keys(m3.systems).length} system{Object.keys(m3.systems).length === 1 ? '' : 's'} · {
+            resolvedRiskModel(triage) === 'DETERMINISTIC' ? "drives this triage's consensus" : 'shadow, not in consensus'
+          }
+        </div>
+      </div>
+
+      {Object.keys(m3.systems).length > 0 && (
+        <div className="rpt-panel" style={{ marginBottom:10 }}>
+          <div className="rpt-panel-head">
+            <div className="rpt-panel-title">Organ Systems</div>
+            <Badge level={rl(triage.deterministicRiskLevel)} label={`Deterministic Model ${triage.deterministicRiskScore ?? '—'}`} />
           </div>
-
-          {Object.keys(m3.systems).length > 0 && (
-            <div className="rpt-panel" style={{ marginBottom:10 }}>
-              <div className="rpt-panel-head">
-                <div className="rpt-panel-title">Organ Systems</div>
-                <Badge level={rl(triage.deterministicRiskLevel)} label={`Deterministic Model ${triage.deterministicRiskScore ?? '—'}`} />
-              </div>
-              {Object.entries(m3.systems).map(([sys, sev]) => (
-                <div key={sys} className="rpt-mrow">
-                  <div className="rpt-mn">{sys.charAt(0) + sys.slice(1).toLowerCase()}</div>
-                  <div className="rpt-mv" />
-                  <div className="rpt-ref">worst marker in this system</div>
-                  <Badge level={sevLevel(sev)} label={sev} />
-                </div>
-              ))}
+          {Object.entries(m3.systems).map(([sys, sev]) => (
+            <div key={sys} className="rpt-mrow">
+              <div className="rpt-mn">{sys.charAt(0) + sys.slice(1).toLowerCase()}</div>
+              <div className="rpt-mv" />
+              <div className="rpt-ref">worst marker in this system</div>
+              <Badge level={sevLevel(sev)} label={sev} />
             </div>
-          )}
+          ))}
+        </div>
+      )}
 
-          {m3.scored.length > 0 && (
-            <div className="rpt-panel">
-              <div className="rpt-panel-head">
-                <div className="rpt-panel-title">Markers Behind the Score</div>
-                <div className="rpt-panel-summary"><b>{m3.scored.length}</b> markers</div>
+      {m3.scored.length > 0 && (
+        <div className="rpt-panel">
+          <div className="rpt-panel-head">
+            <div className="rpt-panel-title">Markers Behind the Score</div>
+            <div className="rpt-panel-summary"><b>{m3.scored.length}</b> markers</div>
+          </div>
+          {m3.scored.map((m,i) => (
+            <div key={i} className="rpt-mrow">
+              <div className="rpt-mn">{m.name || m.code || '—'}</div>
+              <div className="rpt-mv" style={{ fontFamily:'var(--rpt-fm)', fontSize:11 }}>{m.code || '—'}</div>
+              <div className="rpt-ref">
+                {m.range || (m.system ? m.system.charAt(0) + m.system.slice(1).toLowerCase() : '—')}
               </div>
-              {m3.scored.map((m,i) => (
-                <div key={i} className="rpt-mrow">
-                  <div className="rpt-mn">{m.name || m.code || '—'}</div>
-                  <div className="rpt-mv" style={{ fontFamily:'var(--rpt-fm)', fontSize:11 }}>{m.code || '—'}</div>
-                  <div className="rpt-ref">
-                    {m.range || (m.system ? m.system.charAt(0) + m.system.slice(1).toLowerCase() : '—')}
-                  </div>
-                  <Badge level={sevLevel(m.severity)} label={m.severity || '—'} />
-                </div>
-              ))}
+              <Badge level={sevLevel(m.severity)} label={m.severity || '—'} />
             </div>
-          )}
+          ))}
+        </div>
+      )}
 
-          {/* Shown, not scored. "We don't recognise this" and "policy forbids
-              this from scoring" are different statements to a clinician, and
-              the outgoing model made them indistinguishable. */}
-          {m3.unscored.length > 0 && (
-            <div className="rpt-panel" style={{ marginTop:10, opacity:.85 }}>
-              <div className="rpt-panel-head">
-                <div className="rpt-panel-title" style={{ color:'var(--rpt-ink-4)' }}>Shown but Not Scored</div>
-                <div className="rpt-panel-summary"><b>{m3.unscored.length}</b> markers</div>
-              </div>
-              {m3.unscored.map((m,i) => (
-                <div key={i} className="rpt-mrow">
-                  <div className="rpt-mn">{m.name || m.code || '—'}</div>
-                  <div className="rpt-mv" style={{ fontFamily:'var(--rpt-fm)', fontSize:11 }}>{m.code || '—'}</div>
-                  <div className="rpt-ref">{UNSCORED_REASON[m.reason] || m.reason || '—'}</div>
-                  <div style={{ fontSize:10.5, color:'var(--rpt-ink-4)' }}>not counted</div>
-                </div>
-              ))}
+      {/* Shown, not scored. "We don't recognise this" and "policy forbids
+          this from scoring" are different statements to a clinician, and
+          the outgoing model made them indistinguishable. */}
+      {m3.unscored.length > 0 && (
+        <div className="rpt-panel" style={{ marginTop:10, opacity:.85 }}>
+          <div className="rpt-panel-head">
+            <div className="rpt-panel-title" style={{ color:'var(--rpt-ink-4)' }}>Shown but Not Scored</div>
+            <div className="rpt-panel-summary"><b>{m3.unscored.length}</b> markers</div>
+          </div>
+          {m3.unscored.map((m,i) => (
+            <div key={i} className="rpt-mrow">
+              <div className="rpt-mn">{m.name || m.code || '—'}</div>
+              <div className="rpt-mv" style={{ fontFamily:'var(--rpt-fm)', fontSize:11 }}>{m.code || '—'}</div>
+              <div className="rpt-ref">{UNSCORED_REASON[m.reason] || m.reason || '—'}</div>
+              <div style={{ fontSize:10.5, color:'var(--rpt-ink-4)' }}>not counted</div>
             </div>
-          )}
+          ))}
         </div>
       )}
     </div>
@@ -2738,14 +2749,15 @@ export default function TriageReportModal({ triageResult, healthRecord, patient,
   const reportId = `PRV-${String(patient?.id||'').slice(0,8).toUpperCase()}-${new Date(triageResult.createdAt||Date.now()).toISOString().slice(0,10).replace(/-/g,'')}`;
 
   const TABS = [
-    { id:'overview',    n:'01', label:'Overview' },
-    { id:'markers',     n:'02', label:'All Markers' },
-    { id:'risk',        n:'03', label:'Disease Risk' },
-    { id:'trajectory',  n:'04', label:'Trajectory' },
-    { id:'convergence', n:'05', label:'Convergence' },
-    { id:'actions',     n:'06', label:'Your Checklist' },
-    { id:'careplan',    n:'07', label:'Clinical Detail' },
-    { id:'lifestyle',   n:'08', label:'Lifestyle' },
+    { id:'overview',      n:'01', label:'Overview' },
+    { id:'markers',       n:'02', label:'Claude Model-Scored Markers' },
+    { id:'deterministic', n:'03', label:'Deterministic Model Scored Markers' },
+    { id:'risk',          n:'04', label:'Disease Risk' },
+    { id:'trajectory',    n:'05', label:'Trajectory' },
+    { id:'convergence',   n:'06', label:'Convergence' },
+    { id:'actions',       n:'07', label:'Your Checklist' },
+    { id:'careplan',      n:'08', label:'Clinical Detail' },
+    { id:'lifestyle',     n:'09', label:'Lifestyle' },
   ];
 
   const modal = (
@@ -2840,8 +2852,9 @@ export default function TriageReportModal({ triageResult, healthRecord, patient,
           {/* Tab panels */}
           <div className="rpt-tab-panel">
             {tab === 'overview'    && <OverviewTab    triage={triageResult} markers={markers} missing={allMissing} />}
-            {tab === 'markers'     && <MarkersTab     markers={markers} m3={m3Evidence} triage={triageResult} />}
-            {tab === 'risk'        && <RiskErrorBoundary><RiskTab triage={triageResult} markers={markers} /></RiskErrorBoundary>}
+            {tab === 'markers'       && <MarkersTab             markers={markers} triage={triageResult} />}
+            {tab === 'deterministic' && <DeterministicMarkersTab m3={m3Evidence} triage={triageResult} />}
+            {tab === 'risk'          && <RiskErrorBoundary><RiskTab triage={triageResult} markers={markers} /></RiskErrorBoundary>}
             {tab === 'trajectory'  && <TrajectoryTab  triage={triageResult} markers={markers} history={triageHistory} healthRecord={healthRecord} patient={patient} />}
             {tab === 'convergence' && <ConvergenceTab triage={triageResult} markers={markers} />}
             {tab === 'actions'     && <ActionPlanTab  triage={triageResult} missing={allMissing} patientId={patient?.id} recordId={healthRecord?.id} navigatorId={navigatorId} patient={patient} drawDate={healthRecord?.drawDate} readOnly={readOnly} />}
@@ -2869,6 +2882,7 @@ export default function TriageReportModal({ triageResult, healthRecord, patient,
 export {
   OverviewTab,
   MarkersTab,
+  DeterministicMarkersTab,
   RiskTab,
   TrajectoryTab,
   ConvergenceTab,
@@ -2883,6 +2897,7 @@ export {
   buildPrintHtml,
   parseJson,
   parseList,
+  parseModel3Evidence,
   rl,
   riskColor,
   fmtDate,
