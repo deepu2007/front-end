@@ -22,6 +22,12 @@ export default function LabTestOrderDetailPage() {
   const [showCancelModal, setShowCancelModal] = useState(false);
   const [cancelReasonInput, setCancelReasonInput] = useState('');
 
+  // Pull report — manually triggers the Thyrocare report download instead of
+  // waiting for a partner webhook to mark the order report-ready.
+  const [pullingReport, setPullingReport] = useState(false);
+  const [pullReportError, setPullReportError] = useState('');
+  const [pullReportSuccess, setPullReportSuccess] = useState('');
+
   // 28 Jul 2026: new — Request Refund (Group C: manual navigator refund form)
   const [showRefundForm, setShowRefundForm] = useState(false);
   const [refundAmount, setRefundAmount] = useState('');
@@ -83,6 +89,24 @@ export default function LabTestOrderDetailPage() {
       );
     } finally {
       setCancelling(false);
+    }
+  };
+
+  const handlePullReport = async () => {
+    setPullingReport(true);
+    setPullReportError('');
+    setPullReportSuccess('');
+    try {
+      const res = await labTestOrderAPI.pullReport(orderId);
+      setPullReportSuccess(
+        `Report pulled and saved to the patient's health records (record ${res.data?.id || ''}).`
+      );
+    } catch (err) {
+      setPullReportError(
+        formatApiError(err.response?.data) || err.message || 'Failed to pull the report.'
+      );
+    } finally {
+      setPullingReport(false);
     }
   };
 
@@ -316,11 +340,35 @@ export default function LabTestOrderDetailPage() {
               >
                 {showRefundForm ? 'Hide refund form' : '👛 Request refund'}
               </button>
+              {/* Pull report — for cases where the partner webhook hasn't (yet)
+                  marked the order report-ready but the report already exists
+                  at Thyrocare. Backend call is not idempotent — each click
+                  writes a new health record if it succeeds — so this is left
+                  as a plain button rather than something auto-retried. */}
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                disabled={pullingReport}
+                onClick={handlePullReport}
+              >
+                {pullingReport ? 'Pulling report…' : '⬇ Pull report'}
+              </button>
             </div>
 
             {cancelError && (
               <div className="alert alert-error fade-in-up" style={{ marginBottom: 16 }}>
                 ⚠️ {cancelError}
+              </div>
+            )}
+
+            {pullReportError && (
+              <div className="alert alert-error fade-in-up" style={{ marginBottom: 16 }}>
+                ⚠️ {pullReportError}
+              </div>
+            )}
+            {pullReportSuccess && (
+              <div className="alert alert-success fade-in-up" style={{ marginBottom: 16 }}>
+                ✅ {pullReportSuccess}
               </div>
             )}
 
