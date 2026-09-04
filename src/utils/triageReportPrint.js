@@ -293,7 +293,12 @@ body{font-family:"Inter Tight",sans-serif;background:#F4EEE3;color:#1A2841;font-
 .ai-lbl{font-size:9px;text-transform:uppercase;letter-spacing:.18em;color:#B0892C;margin-bottom:6px;font-weight:600}
 .ai-title{font-family:"Cormorant Garamond",serif;font-style:italic;font-weight:500;font-size:19px;color:#FBF7EE;margin-bottom:6px}
 .ai-body{font-size:12.5px;color:rgba(244,238,227,.78);line-height:1.6}
-.bm-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:9px;margin-bottom:16px}
+/* break-inside:avoid on the grid itself, not just each .bm card — otherwise
+   the 8-card grid (2 rows of 4) can split between rows, e.g. 4 cards on
+   page 1 and the other 4 on page 2. Keeping the whole grid intact means a
+   page break before it just moves the entire block to the next page,
+   rather than cutting it in half. */
+.bm-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:9px;margin-bottom:16px;break-inside:avoid;page-break-inside:avoid}
 .bm{background:#FBF7EE;border:1px solid #E2D7BF;border-radius:10px;padding:12px 12px 10px}
 .bm-name{font-size:9.5px;font-weight:600;color:#5A6478;text-transform:uppercase;letter-spacing:.12em;margin-bottom:8px}
 .bm-val{font-family:"Cormorant Garamond",serif;font-size:28px;font-weight:500;color:#1A2841;letter-spacing:-.025em;line-height:1}
@@ -661,9 +666,13 @@ ${tabHead('05','Convergence', PAGE_BREAK)}
     identifies the <strong>root drivers</strong> underneath the pattern.
   </div>
   <div class="stat-line" style="margin-top:8px">
-    ${cv.outOfRange.length > 0 ? `<div><strong style="color:#B0432C">${cv.outOfRange.length} critical</strong>: ${cv.outOfRange.map(m=>esc(m.name)).join(', ')}</div>` : ''}
-    ${cv.borderline.length > 0 ? `<div><strong style="color:#B0892C">${cv.borderline.length} borderline</strong>: ${cv.borderline.map(m=>esc(m.name)).join(', ')}</div>` : ''}
-    ${cv.outOfRange.length === 0 && cv.borderline.length === 0 ? '<div>All markers within range.</div>' : ''}
+    <!-- Counts only, not the marker names — every flagged marker is already
+         named in its own chip in the Biomarkers column below, and spelling
+         them out again here (up to 20+ names on a high-marker-count report)
+         was what pushed this section onto a second page. -->
+    ${cv.outOfRange.length > 0 || cv.borderline.length > 0
+      ? `<div>${cv.outOfRange.length > 0 ? `<strong style="color:#B0432C">${cv.outOfRange.length} critical</strong>` : ''}${cv.outOfRange.length > 0 && cv.borderline.length > 0 ? ' · ' : ''}${cv.borderline.length > 0 ? `<strong style="color:#B0892C">${cv.borderline.length} borderline</strong>` : ''} — named in the Biomarkers column below.</div>`
+      : '<div>All markers within range.</div>'}
   </div>
 </div>
 <div class="chain">
