@@ -120,6 +120,18 @@ export const buildPrintHtml = (reportId, patient, triage, markers, missing, heal
   const statusColor = (s) => s === 'bad' ? '#B0432C' : s === 'warn' ? '#B0892C' : '#3A7A4C';
   const statusBg    = (s) => s === 'bad' ? '#ECCFC5' : s === 'warn' ? '#EFE3C0' : '#DAE7D8';
 
+  // Registry SeverityLevel (Deterministic Model) -> the same three badge tones
+  // as `status` above, so its table can share statusColor/statusBg. Mirrors
+  // sevLevel() in TriageReportModal.js — keep both in sync.
+  const sevTone = (sev) => {
+    const v = String(sev || '').toUpperCase();
+    if (v === 'CRITICAL' || v === 'CRISIS' || v === 'RED' || v === 'POSITIVE') return 'bad';
+    if (v === 'AMBER' || v === 'FLAG' || v === 'WATCHFUL') return 'warn';
+    return 'good';
+  };
+  const sevPill = (sev) => `<span style="font-size:10px;font-weight:600;padding:2px 8px;border-radius:99px;background:${statusBg(sevTone(sev))};color:${statusColor(sevTone(sev))};text-transform:uppercase;letter-spacing:.04em">${esc(sev || '—')}</span>`;
+  const mkCell = (content) => `<td style="padding:9px 8px;border-bottom:1px solid #EDE4CF">${content}</td>`;
+
   const markerRows = markers.map(m => `
     <tr>
       <td style="padding:9px 8px;border-bottom:1px solid #EDE4CF;font-weight:500">${m.name}</td>
@@ -164,12 +176,25 @@ export const buildPrintHtml = (reportId, patient, triage, markers, missing, heal
   A server-rendered PDF is the only way to remove the possibility entirely.
 */
 @page{margin:0;size:A4}
-body{font-family:"Inter Tight",sans-serif;background:#F4EEE3;color:#1A2841;font-size:13px;padding:1.5cm 2cm 1.2cm;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+body{font-family:"Inter Tight",sans-serif;background:#F4EEE3;color:#1A2841;font-size:13px;padding:2.1cm 2cm 1.7cm;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+/* Repeating running header/footer — position:fixed elements print on every
+   physical page in Chrome even though @page has no margin box (see note
+   above). This is what gives pages 2+ the same top/bottom breathing room
+   page 1 gets from the .topbar/.ph flow content, instead of content
+   starting flush against the page edge wherever a break happens to fall. */
+.print-hdr{position:fixed;top:0;left:0;right:0;height:1.3cm;padding:0 2cm;display:flex;align-items:center;justify-content:space-between;background:#F4EEE3;border-bottom:1px solid #E2D7BF;font-size:9px;color:#8A8F9D;letter-spacing:.03em}
+.print-hdr b{color:#1A2841;font-weight:600}
+.print-ftr{position:fixed;bottom:0;left:0;right:0;height:1.1cm;padding:0 2cm;display:flex;align-items:center;justify-content:space-between;background:#F4EEE3;border-top:1px solid #E2D7BF;font-size:8.5px;color:#8A8F9D}
 /* Keep a section and its heading together rather than orphaning a title at a
    page foot — with seven sections in tab order this happens constantly. */
 .section-title{break-after:avoid;page-break-after:avoid}
-.tab-head{display:flex;align-items:baseline;gap:9px;margin:26px 0 12px;padding-top:14px;border-top:2px solid #E2D7BF;break-after:avoid;page-break-after:avoid}
-.tab-head:first-of-type{border-top:0;padding-top:0}
+/* Each numbered report section (01 Overview .. 08 Lifestyle) starts on its
+   own printed page — mixing a short tail of one section with the start of
+   the next read as visual clutter/misalignment in review. The very first
+   section stays put: it already opens right under the patient header, and
+   forcing a break there would print a near-empty first page. */
+.tab-head{display:flex;align-items:baseline;gap:9px;margin:26px 0 12px;padding-top:14px;border-top:2px solid #E2D7BF;break-after:avoid;page-break-after:avoid;break-before:page;page-break-before:always}
+.tab-head:first-of-type{border-top:0;padding-top:0;break-before:avoid;page-break-before:avoid}
 .tab-num{font-family:"JetBrains Mono",monospace;font-size:10px;font-weight:500;color:#B0892C;letter-spacing:.08em}
 .tab-name{font-family:"Cormorant Garamond",serif;font-size:22px;font-weight:600;color:#1A2841}
 .kicker{font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:.16em;color:#8A6A1F;margin-bottom:8px}
@@ -205,7 +230,7 @@ body{font-family:"Inter Tight",sans-serif;background:#F4EEE3;color:#1A2841;font-
 .ls-badges{display:flex;gap:7px;margin-bottom:10px}
 .ls-badge{font-size:9px;font-weight:600;text-transform:uppercase;letter-spacing:.1em;padding:3px 9px;border-radius:99px;background:#DAE7D8;color:#2F6B3E}
 .ls-badge.alt{background:#F4EBCF;color:#8A6A1F}
-.ls-card{background:#FBF7EE;border:1px solid #E2D7BF;border-radius:11px;padding:15px 18px}
+.ls-card{background:#FBF7EE;border:1px solid #E2D7BF;border-radius:11px;padding:15px 18px;break-inside:avoid;page-break-inside:avoid}
 .ls-card p{font-size:12.5px;color:#3A4459;line-height:1.65;margin-bottom:9px}
 .ls-card p:last-child{margin-bottom:0}
 .ls-disc{font-size:10px;color:#8A8F9D;margin-top:9px;font-style:italic;line-height:1.5}
@@ -251,7 +276,7 @@ body{font-family:"Inter Tight",sans-serif;background:#F4EEE3;color:#1A2841;font-
 .mk-table{width:100%;border-collapse:collapse}
 .mk-table th{text-align:left;padding:6px 8px;font-size:9.5px;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:#8A8F9D;border-bottom:2px solid #E2D7BF}
 .rec{background:#FBF7EE;border:1px solid #E2D7BF;border-radius:10px;padding:13px 16px;font-size:13px;color:#2D3A52;line-height:1.65}
-.action{background:#FBF7EE;border:1px solid #E2D7BF;border-radius:10px;padding:13px 15px;margin-bottom:8px;display:grid;grid-template-columns:auto 1fr auto;gap:12px}
+.action{background:#FBF7EE;border:1px solid #E2D7BF;border-radius:10px;padding:13px 15px;margin-bottom:8px;display:grid;grid-template-columns:auto 1fr auto;gap:12px;break-inside:avoid;page-break-inside:avoid}
 .pb{width:42px;padding:4px 0;border-radius:99px;text-align:center;font-weight:600;font-size:9.5px;letter-spacing:.12em;text-transform:uppercase}
 .pb.p1{background:#B0432C;color:#FBF7EE} .pb.p2{background:#B0892C;color:#FBF7EE} .pb.p3{background:#324769;color:#FBF7EE}
 .acat{font-size:9.5px;text-transform:uppercase;letter-spacing:.12em;color:#8A6A1F;font-weight:600;margin-bottom:3px}
@@ -259,10 +284,17 @@ body{font-family:"Inter Tight",sans-serif;background:#F4EEE3;color:#1A2841;font-
 .abody{font-size:11.5px;color:#5A6478;line-height:1.55}
 .aw{text-align:right;font-size:10px;color:#8A8F9D;text-transform:uppercase;letter-spacing:.1em}
 .aw strong{display:block;font-family:"Cormorant Garamond",serif;font-style:italic;font-size:14px;color:#1A2841;text-transform:none;font-weight:500;margin-top:2px}
-.footer{gap:18px;margin-top:36px;padding-top:14px;border-top:1px solid #E2D7BF;display:flex;justify-content:space-between;font-size:10px;color:#8A8F9D}
 </style>
 </head>
 <body>
+<div class="print-hdr">
+  <span><b>Previu</b> · Health AI Intelligence Report</span>
+  <span><b>${esc(fullName)}</b> &nbsp;·&nbsp; Report ${esc(reportId)}</span>
+</div>
+<div class="print-ftr">
+  <span>🔒 Your data is private, secure, and yours for life.</span>
+  <span>© 2026 Previu Health · AI-assisted report · For clinical use under guidance of a licensed provider</span>
+</div>
 <div class="topbar">
   <div class="brand">
     <div class="brand-mark">P</div>
@@ -356,20 +388,20 @@ ${(m3.scored.length > 0 || m3.unscored.length > 0) ? `
   — ${deterministicIsLive ? "drives this triage's consensus score and escalation" : 'shadow: recorded for review, does not affect the consensus score or any escalation'}.
 </div>
 ${Object.keys(m3.systems).length > 0 ? `
-<table class="mk"><thead><tr><th>Organ System</th><th>Worst Severity</th></tr></thead><tbody>
+<table class="mk-table"><thead><tr><th>Organ System</th><th>Worst Severity</th></tr></thead><tbody>
 ${Object.entries(m3.systems).map(([sys, sev]) =>
-  `<tr><td>${esc(sys.charAt(0) + sys.slice(1).toLowerCase())}</td><td>${esc(sev)}</td></tr>`).join('')}
+  `<tr>${mkCell(esc(sys.charAt(0) + sys.slice(1).toLowerCase()))}${mkCell(sevPill(sev))}</tr>`).join('')}
 </tbody></table>` : ''}
 ${m3.scored.length > 0 ? `
-<table class="mk" style="margin-top:8px"><thead><tr><th>Marker</th><th>Code</th><th>Reference Range</th><th>Severity</th></tr></thead><tbody>
+<table class="mk-table" style="margin-top:8px"><thead><tr><th>Marker</th><th>Code</th><th>Reference Range</th><th>Severity</th></tr></thead><tbody>
 ${m3.scored.map(m =>
-  `<tr><td>${esc(m.name || m.code || '—')}</td><td>${esc(m.code || '—')}</td><td>${esc(m.range || (m.system ? m.system.charAt(0) + m.system.slice(1).toLowerCase() : '—'))}</td><td>${esc(m.severity || '—')}</td></tr>`).join('')}
+  `<tr>${mkCell(esc(m.name || m.code || '—'))}${mkCell(`<span style="font-family:monospace;font-size:11px;color:#8A8F9D">${esc(m.code || '—')}</span>`)}${mkCell(`<span style="font-family:monospace;font-size:11px;color:#8A8F9D">${esc(m.range || (m.system ? m.system.charAt(0) + m.system.slice(1).toLowerCase() : '—'))}</span>`)}${mkCell(sevPill(m.severity))}</tr>`).join('')}
 </tbody></table>` : ''}
 ${m3.unscored.length > 0 ? `
 <div class="note keep" style="margin-top:8px">Shown but not scored — listed because "not recognised" and "excluded by rule" are different findings.</div>
-<table class="mk" style="margin-top:6px"><thead><tr><th>Marker</th><th>Code</th><th>Why not counted</th></tr></thead><tbody>
+<table class="mk-table" style="margin-top:6px"><thead><tr><th>Marker</th><th>Code</th><th>Why not counted</th></tr></thead><tbody>
 ${m3.unscored.map(m =>
-  `<tr><td>${esc(m.name || m.code || '—')}</td><td>${esc(m.code || '—')}</td><td>${esc(M3_UNSCORED[m.reason] || m.reason || '—')}</td></tr>`).join('')}
+  `<tr>${mkCell(esc(m.name || m.code || '—'))}${mkCell(`<span style="font-family:monospace;font-size:11px;color:#8A8F9D">${esc(m.code || '—')}</span>`)}${mkCell(esc(M3_UNSCORED[m.reason] || m.reason || '—'))}</tr>`).join('')}
 </tbody></table>` : ''}` : `
 <div class="section-title" style="margin-top:16px">Deterministic Model · Scored Markers</div>
 <div class="note keep" style="margin-bottom:8px">
@@ -715,27 +747,6 @@ ${tabHead('07','Care Plan')}
 
   return `
 ${tabHead('07','Care Plan')}
-${memory.continuity_note ? `
-<div class="kicker">Continuity | Layer 14</div>
-<div class="ls-card" style="margin-bottom:14px"><p>${esc(memory.continuity_note)}</p></div>` : ''}
-${(briefing.headline || briefing.key_concern) ? `
-<div class="ls-card" style="margin-bottom:14px">
-  <div class="kicker">Clinical Briefing | Layer 12</div>
-  ${briefing.headline ? `<p style="font-weight:600">${esc(briefing.headline)}</p>` : ''}
-  ${briefing.key_concern ? `<p>${esc(briefing.key_concern)}</p>` : ''}
-  ${urgencyPb ? `<span class="pb ${urgencyPb}">${esc(String(briefing.doctor_urgency).replace('_',' '))}</span>` : ''}
-  ${briefing.south_asian_risk_context ? `<p style="margin-top:6px;color:#6B7280;font-size:11px">${esc(briefing.south_asian_risk_context)}</p>` : ''}
-</div>` : ''}
-
-<div class="kicker">Safety Screening | Layer 13</div>
-${safety.red_flags_present && redFlagDetails.length > 0 ? `
-<div class="note keep" style="margin-bottom:8px;border-color:#B0432C;color:#B0432C">
-  <strong>Red flags (Layer 13's own check — informational; any acute-alert banner is separate):</strong> ${esc(redFlagDetails.join('; '))}
-</div>` : ''}
-${contraindications.length > 0
-  ? `<div class="chip-v" style="margin-bottom:14px">${contraindications.map(esc).join(' · ')}</div>`
-  : `<div class="note" style="margin-bottom:14px">No contraindications noted.</div>`}
-
 <div class="kicker">Navigator Actions | Layer 11${intervention.follow_up_recommended_days != null ? ` — follow up in ${esc(intervention.follow_up_recommended_days)} day(s)` : ''}</div>
 ${actions.length > 0 ? actions.map(a => `
 <div class="action">
@@ -747,24 +758,46 @@ ${actions.length > 0 ? actions.map(a => `
   <div class="aw">Window<strong>${esc(a.timeframe||'—')}</strong></div>
 </div>`).join('') : '<div class="note">No navigator actions recommended.</div>'}
 
+${(briefing.headline || briefing.key_concern) ? `
+<div class="ls-card" style="margin:14px 0">
+  <div class="kicker">Clinical Briefing | Layer 12</div>
+  ${briefing.headline ? `<p style="font-weight:600">${esc(briefing.headline)}</p>` : ''}
+  ${briefing.key_concern ? `<p>${esc(briefing.key_concern)}</p>` : ''}
+  ${urgencyPb ? `<span class="pb ${urgencyPb}">${esc(String(briefing.doctor_urgency).replace('_',' '))}</span>` : ''}
+  ${briefing.south_asian_risk_context ? `<p style="margin-top:6px;color:#6B7280;font-size:11px">${esc(briefing.south_asian_risk_context)}</p>` : ''}
+</div>` : ''}
 
-<div class="kicker" style="margin-top:14px">Monitoring Protocol | Layer 16${monitoring.repeat_frequency_days != null ? ` — repeat in ${esc(monitoring.repeat_frequency_days)} day(s)` : ''}</div>
+<div class="kicker" style="margin-top:14px">Safety Screening | Layer 13</div>
+${safety.red_flags_present && redFlagDetails.length > 0 ? `
+<div class="note keep" style="margin-bottom:8px;border-color:#B0432C;color:#B0432C">
+  <strong>Red flags (Layer 13's own check — informational; any acute-alert banner is separate):</strong> ${esc(redFlagDetails.join('; '))}
+</div>` : ''}
+${contraindications.length > 0
+  ? `<div class="chip-v" style="margin-bottom:14px">${contraindications.map(esc).join(' · ')}</div>`
+  : `<div class="note" style="margin-bottom:14px">No contraindications noted.</div>`}
+
+${memory.continuity_note ? `
+<div class="kicker">Continuity | Layer 14</div>
+<div class="ls-card" style="margin-bottom:14px"><p>${esc(memory.continuity_note)}</p></div>` : ''}
+
+${commProtocol.channel ? `
+<div class="kicker">Communication Protocol | Layer 15</div>
+<div class="note" style="margin-bottom:14px;border-style:dashed">
+  Channel: ${esc(channelLabel)} · Timing: ${commProtocol.send_immediately ? 'Immediate' : 'Queued'}${commProtocol.physician_notify ? ' · Physician notification recommended' : ''}
+  <br><em>Routing decision only — not yet wired to an automatic send.</em>
+</div>` : ''}
+
+<div class="kicker">Monitoring Protocol | Layer 16${monitoring.repeat_frequency_days != null ? ` — repeat in ${esc(monitoring.repeat_frequency_days)} day(s)` : ''}</div>
 ${hasMonitoring ? `
-<div class="note keep">
+<div class="note keep" style="margin-bottom:14px">
   ${repeatBiomarkers.length > 0 ? `<p><strong>Repeat biomarkers:</strong> ${esc(repeatBiomarkers.join(', '))}</p>` : ''}
   ${wearableParams.length > 0 ? `<p><strong>Wearable parameters:</strong> ${esc(wearableParams.join(', '))}</p>` : ''}
   ${symptomTriggers.length > 0 ? `<p><strong>Watch for:</strong> ${esc(symptomTriggers.join(', '))}</p>` : ''}
-</div>` : '<div class="note">No monitoring protocol specified.</div>'}
+</div>` : '<div class="note" style="margin-bottom:14px">No monitoring protocol specified.</div>'}
 
 ${intervention.patient_message_summary ? `
-<div class="kicker" style="margin-top:14px">Patient Message</div>
-<div class="ls-card"><p>${esc(intervention.patient_message_summary)}</p></div>` : ''}
-
-${commProtocol.channel ? `
-<div class="note" style="margin-top:14px;border-style:dashed">
-  <strong>Communication Protocol | Layer 15</strong> — Channel: ${esc(channelLabel)} · Timing: ${commProtocol.send_immediately ? 'Immediate' : 'Queued'}${commProtocol.physician_notify ? ' · Physician notification recommended' : ''}
-  <br><em>Routing decision only — not yet wired to an automatic send.</em>
-</div>` : ''}`;
+<div class="kicker">Patient Message</div>
+<div class="ls-card"><p>${esc(intervention.patient_message_summary)}</p></div>` : ''}`;
 })()}
 
 ${(()=>{
@@ -802,10 +835,6 @@ ${tabHead('08','Lifestyle')}
 </div>`;
 })()}
 
-<div class="footer">
-  <span>🔒 Your data is private, secure, and yours for life.</span>
-  <span>© 2026 Previu Health · AI-assisted report · For clinical use under guidance of a licensed provider</span>
-</div>
 </body></html>`;
 };
 
