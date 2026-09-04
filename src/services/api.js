@@ -370,6 +370,14 @@ export const labTestOrderAPI = {
   create: (data) => api.post('/lab-test-orders', data),
   update: (id, data) => api.put(`/lab-test-orders/${id}`, data),
   refundRequest: (data) => api.post('/lab-test-orders/refund-request', data),
+  // Manually pulls the Thyrocare report right now instead of waiting for a
+  // partner webhook to mark the order report-ready — see
+  // LabTestOrderController.pullReport (NAVIGATOR/ADMIN only). orderId accepts
+  // the same lookup key as labTestAPI.getOrder/cancelOrder above (the
+  // Thyrocare partner order id). Fails with a clear error if Thyrocare
+  // doesn't actually have a report yet — this doesn't wait or retry.
+  pullReport: (orderId) =>
+    api.post(`/lab-test-orders/${encodeURIComponent(orderId)}/pull-report`),
   // Aug 2026 — returns { downloadUrl, expiresAt, fileName }. Only orders
   // with a recorded payment have an invoice; caller should handle a 400
   // gracefully (e.g. an order still awaiting payment confirmation).
