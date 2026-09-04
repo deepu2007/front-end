@@ -252,6 +252,12 @@ export default function PatientRecordsPage() {
                         {typeConfig.label} · {formatDate(record.drawDate || record.uploadedAt)}
                         {record.fileSizeBytes ? ` · ${formatSize(record.fileSizeBytes)}` : ''}
                       </div>
+                      {/* V108: read-only — retrying is a staff action (HealthRecordsTab.js) */}
+                      {record.processingStatus === 'FAILED' && (
+                        <span className="badge badge-inactive" style={{ marginTop: 4, display: 'inline-block' }}>
+                          Triage failed for this report
+                        </span>
+                      )}
                     </div>
                     <div style={{ display: 'flex', gap: 8, flexShrink: 0 }}>
                       {record.latestTriage && (
