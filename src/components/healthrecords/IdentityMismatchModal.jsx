@@ -10,7 +10,12 @@
 
 import React, { useState } from 'react';
 
-export default function IdentityMismatchModal({ mismatch, onConfirm, onCancel }) {
+export default function IdentityMismatchModal({
+  mismatch, onConfirm, onCancel,
+  title = 'Does this report belong to you?',
+  description = "The report you're uploading shows different details than your profile. Please confirm before we continue.",
+  cancelLabel = 'No, cancel upload',
+}) {
   const [comment, setComment] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
@@ -47,13 +52,12 @@ export default function IdentityMismatchModal({ mismatch, onConfirm, onCancel })
         <div style={{ display: 'flex', gap: 10, alignItems: 'flex-start', marginBottom: 14 }}>
           <div style={{ fontSize: 24, lineHeight: 1 }}>⚠️</div>
           <div style={{ fontFamily: 'var(--font-display, serif)', fontSize: 17, color: 'var(--text-primary, #1a1a2e)' }}>
-            Does this report belong to you?
+            {title}
           </div>
         </div>
 
         <p style={{ fontSize: 13.5, color: 'var(--text-secondary, #4a4a5e)', lineHeight: 1.6, margin: '0 0 16px' }}>
-          The report you're uploading shows different details than your profile. Please confirm
-          before we continue.
+          {description}
         </p>
 
         <div style={{
@@ -105,7 +109,7 @@ export default function IdentityMismatchModal({ mismatch, onConfirm, onCancel })
               cursor: submitting ? 'not-allowed' : 'pointer', fontFamily: 'inherit',
             }}
           >
-            No, cancel upload
+            {cancelLabel}
           </button>
           <button
             type="button"
