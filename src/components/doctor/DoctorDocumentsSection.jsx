@@ -214,6 +214,12 @@ export default function DoctorDocumentsSection({ patientId }) {
                   {record.fileSizeBytes ? ` · ${formatSize(record.fileSizeBytes)}` : ''}
                   {record.uploadedByName ? ` · Uploaded by ${record.uploadedByName}` : ''}
                 </div>
+                {/* V108 — read-only here; retrying is a navigator/admin action (HealthRecordsTab.js) */}
+                {record.processingStatus === 'FAILED' && (
+                  <div style={{ marginTop: 3, fontSize: 11, fontWeight: 600, color: 'var(--red)' }}>
+                    Triage failed{record.triageFailureReason ? `: ${record.triageFailureReason}` : ''}
+                  </div>
+                )}
               </div>
               <div style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
                 {/* DEF-026: View is new. Offered for every record — the browser

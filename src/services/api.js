@@ -450,6 +450,12 @@ export const healthRecordAPI = {
       `/patients/${patientId}/health-records/${recordId}/triage/action-plan-checks`,
       { actionPlanCheckedJson }
     ),
+  // V108 — the only way out of processingStatus=FAILED. Backend-side
+  // (HealthRecordAutoTriageService.retryTriage): one attempt, and it never
+  // touches the scheduler's own attempt-count cap, so it stays usable
+  // indefinitely. NAVIGATOR/ADMIN only.
+  retryTriage:          (patientId, recordId) =>
+    api.post(`/patients/${patientId}/health-records/${recordId}/retry-triage`),
 };
 
 export const walletAPI = {
