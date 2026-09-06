@@ -5,6 +5,17 @@ import { labTestAPI, labTestOrderAPI } from '../services/api';
 import { formatApiError, formatMoney, formatDateTime, statusBadgeClass } from '../utils/labTestUtils';
 import './LabTestOrderDetailPage.css';
 
+// "SAMPLE_COLLECTED" -> "Sample Collected". Only used for order.previuStatus
+// (our own OrderStatus enum) — Thyrocare's own tracking steps already carry
+// their own statusText/label from the partner API, formatted upstream.
+function formatStatusLabel(status) {
+  return String(status || '')
+    .toLowerCase()
+    .split('_')
+    .map(w => w.charAt(0).toUpperCase() + w.slice(1))
+    .join(' ');
+}
+
 export default function LabTestOrderDetailPage() {
   const { orderId } = useParams();
   const navigate = useNavigate();
@@ -451,7 +462,22 @@ export default function LabTestOrderDetailPage() {
 
                   return (
                   <div className="lab-order-card">
-                    <div className="lab-order-card-title">Order tracking</div>
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
+                      <div className="lab-order-card-title">Order tracking</div>
+                      {/* previuStatus (V<next>) is OUR OWN internal status — independent of
+                          the steps below, which are Thyrocare's own tracking, proxied
+                          verbatim. The two can legitimately disagree: we mark COMPLETED
+                          once we've successfully imported a report, even if Thyrocare's
+                          own tracking hasn't reached LAB/FULL REPORTED yet. */}
+                      {order.previuStatus && (
+                        <span
+                          className={`badge ${statusBadgeClass(order.previuStatus)}`}
+                          title="Previu's own order status — independent of Thyrocare's tracking steps below. Set once we've successfully imported the report, even if Thyrocare's own tracking hasn't caught up yet."
+                        >
+                          Previu: {formatStatusLabel(order.previuStatus)}
+                        </span>
+                      )}
+                    </div>
                     <ul className="lab-order-tracking">
                       {tracking.map((step, i) => {
                         const attrs = step.attributes || {};
