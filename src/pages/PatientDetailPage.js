@@ -164,6 +164,10 @@ export default function PatientDetailPage() {
             onClick={() => navigate(`/appointments/new?patientId=${id}`)}>
             + Book Appointment
           </button>
+          <button className="btn btn-accent"
+            onClick={() => navigate(`/lab-tests/new?patientId=${id}`)}>
+            + Book Lab Test
+          </button>
         </div>
       </div>
 
