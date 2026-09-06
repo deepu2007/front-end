@@ -101,13 +101,13 @@ const model3 = (t) => {
   const bits = [];
   if (t.deterministicMarkersScored != null) bits.push(`${t.deterministicMarkersScored} markers`);
   if (t.deterministicConvergence  != null) bits.push(`${t.deterministicConvergence} system${t.deterministicConvergence === 1 ? '' : 's'}`);
-  const statusBit = isLive ? "drives this triage's consensus" : 'shadow only';
+  const statusBit = isLive ? "drives this triage's consensus" : 'not used in consensus';
   return {
     v:     t.deterministicRiskScore,
     rl:    t.deterministicRiskLevel,
     sub:   bits.length ? `${bits.join(' · ')} · ${statusBit}` : statusBit,
     title: [t.deterministicRationale,
-      isLive ? "Selected as this triage's escalation model" : 'Shadow — does not affect consensus or escalation']
+      isLive ? "Selected as this triage's escalation model" : 'Recorded for review only — does not affect consensus or escalation']
       .filter(Boolean).join(' — '),
   };
 };
@@ -685,7 +685,7 @@ function OverviewTab({ triage, markers, missing, hideAcuteAlert = false }) {
               <div style={s.shadow ? { opacity:.82 } : undefined}>
                 <div className="rpt-ss-l">
                   {s.l}
-                  {s.shadow && <span style={{ marginLeft:5, fontSize:8.5, letterSpacing:'.1em', padding:'1px 4px', borderRadius:2, border:'1px solid var(--rpt-line)', color:'var(--rpt-ink-4)' }}>SHADOW</span>}
+                  {s.shadow && <span style={{ marginLeft:5, fontSize:8.5, letterSpacing:'.1em', padding:'1px 4px', borderRadius:2, border:'1px solid var(--rpt-line)', color:'var(--rpt-ink-4)' }}>REVIEW ONLY</span>}
                 </div>
                 <div className={`rpt-ss-v ${s.rl ? rl(s.rl) : ''}`}>{s.v ?? '—'}</div>
                 {s.rl && <Badge level={rl(s.rl)} label={String(s.rl||'').toUpperCase()} />}
@@ -849,7 +849,7 @@ function DeterministicMarkersTab({ m3, triage }) {
         <div className="rpt-st">Deterministic Model <span className="a">· Scored Markers</span></div>
         <div className="rpt-ss">
           {m3.scored.length} scored · {Object.keys(m3.systems).length} system{Object.keys(m3.systems).length === 1 ? '' : 's'} · {
-            resolvedRiskModel(triage) === 'DETERMINISTIC' ? "drives this triage's consensus" : 'shadow, not in consensus'
+            resolvedRiskModel(triage) === 'DETERMINISTIC' ? "drives this triage's consensus" : 'recorded for review, not in consensus'
           }
         </div>
       </div>
@@ -2829,7 +2829,7 @@ export default function TriageReportModal({ triageResult, healthRecord, patient,
                 <div title={model3(triageResult).title}>
                   <div className="rpt-ss-l">Deterministic Model
                     {resolvedRiskModel(triageResult) !== 'DETERMINISTIC' && (
-                      <span style={{ fontSize:8.5, letterSpacing:'.1em', color:'var(--rpt-ink-4)' }}> SHADOW</span>
+                      <span style={{ fontSize:8.5, letterSpacing:'.1em', color:'var(--rpt-ink-4)' }}> REVIEW ONLY</span>
                     )}
                   </div>
                   <div className={`rpt-ss-v ${rl(triageResult.deterministicRiskLevel)}`}>{model3(triageResult).v ?? '—'}</div>

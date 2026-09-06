@@ -391,7 +391,7 @@ ${tabHead('01','Overview')}
 ${triage.consensusRiskScore != null ? `
 <div class="note keep" style="margin-bottom:12px">
   <strong>Consensus Risk Score ${score}/100 · ${level.toUpperCase()}</strong> —
-  Claude ${triage.claudeRiskScore ?? '—'}${triage.deterministicRiskScore != null ? ` · Deterministic Model${deterministicIsLive ? '' : ' (shadow)'} ${triage.deterministicRiskScore}` : ''} · ${markers.length} markers analysed.
+  Claude ${triage.claudeRiskScore ?? '—'}${triage.deterministicRiskScore != null ? ` · Deterministic Model${deterministicIsLive ? '' : ' (review only)'} ${triage.deterministicRiskScore}` : ''} · ${markers.length} markers analysed.
   ${triage.activeModels ? `<br/><span style="font-size:11px;color:#8A8F9D">Model selection: ${
     triage.activeModels === 'BOTH'
       ? `Both · escalates via ${triage.escalationModel === 'DETERMINISTIC' ? 'Deterministic Model' : 'Claude'}`
@@ -439,7 +439,7 @@ ${tabHead('03','Deterministic Model Scored Markers', PAGE_BREAK)}
 ${(m3.scored.length > 0 || m3.unscored.length > 0) ? `
 <div class="note keep" style="margin-bottom:8px">
   ${m3.scored.length} scored · ${Object.keys(m3.systems).length} system${Object.keys(m3.systems).length === 1 ? '' : 's'} converged · Deterministic Model Score ${triage.deterministicRiskScore ?? '—'}${triage.deterministicRiskLevel ? ` · ${String(triage.deterministicRiskLevel).toUpperCase()}` : ''}
-  — ${deterministicIsLive ? "drives this triage's consensus score and escalation" : 'shadow: recorded for review, does not affect the consensus score or any escalation'}.
+  — ${deterministicIsLive ? "drives this triage's consensus score and escalation" : 'recorded for review only, does not affect the consensus score or any escalation'}.
 </div>
 ${Object.keys(m3.systems).length > 0 ? `
 <table class="mk-table"><thead><tr><th>Organ System</th><th>Worst Severity</th></tr></thead><tbody>
