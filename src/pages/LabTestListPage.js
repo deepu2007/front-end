@@ -249,7 +249,14 @@ export default function LabTestListPage() {
                 <td>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 6, alignItems: 'flex-start' }}>
                     {(t.partnerOrderId || t.partner?.orderId) && (() => {
-                      const minsLeft = minsUntilViewable(t.createdAt);
+                      // partnerOrderSyncedAt is when Thyrocare actually learned about
+                      // this order — for a synced order (see handleSyncToPartner)
+                      // that's well after t.createdAt (the LOCAL order's original,
+                      // possibly much older, creation time). Gating the lock on
+                      // createdAt alone let a navigator click "View order" right
+                      // after a successful sync, before Thyrocare finished indexing
+                      // the order, and hit its own "accepted but still syncing" error.
+                      const minsLeft = minsUntilViewable(t.partnerOrderSyncedAt || t.createdAt);
                       const locked   = minsLeft > 0;
                       return (
                         <button
