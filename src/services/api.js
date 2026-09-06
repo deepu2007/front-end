@@ -378,6 +378,14 @@ export const labTestOrderAPI = {
   // doesn't actually have a report yet — this doesn't wait or retry.
   pullReport: (orderId) =>
     api.post(`/lab-test-orders/${encodeURIComponent(orderId)}/pull-report`),
+  // Manually retries Thyrocare order creation for a local order that was saved
+  // without a partner order — see LabTestOrderService.syncToPartner's Javadoc
+  // for how that happens (wallet debited, Thyrocare createOrder 400'd, local
+  // order saved anyway so the payment isn't lost). NAVIGATOR/ADMIN only.
+  // orderId accepts the same lookup keys as pullReport above (partner order
+  // id, test code, or UUID).
+  syncToPartner: (orderId) =>
+    api.post(`/lab-test-orders/${encodeURIComponent(orderId)}/sync-to-partner`),
   // Aug 2026 — returns { downloadUrl, expiresAt, fileName }. Only orders
   // with a recorded payment have an invoice; caller should handle a 400
   // gracefully (e.g. an order still awaiting payment confirmation).
