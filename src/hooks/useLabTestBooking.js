@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { patientAPI, labTestAPI, addressAPI, labTestOrderAPI, walletAPI } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import {
@@ -22,6 +22,8 @@ import {
 export function useLabTestBooking() {
   const navigate = useNavigate();
   const { user } = useAuth();
+  const [searchParams] = useSearchParams();
+  const patientIdFromUrl = searchParams.get('patientId');
 
   // ── Patient search ─────────────────────────────────────────────────────────
   const [patientQuery,    setPatientQuery]    = useState('');
@@ -30,6 +32,18 @@ export function useLabTestBooking() {
   const [searchLoading,   setSearchLoading]   = useState(false);
   const [showDropdown,    setShowDropdown]    = useState(false);
   const searchRef = useRef(null);
+
+  // Pre-select the patient when arriving from their own detail page (e.g.
+  // "+ Book Lab Test" on PatientDetailPage.js) — same pattern as
+  // BookAppointmentPage.js's patientId handling, so a navigator who came
+  // from a specific patient doesn't have to search for them again.
+  useEffect(() => {
+    if (patientIdFromUrl) {
+      patientAPI.get(patientIdFromUrl)
+        .then(r => setSelectedPatient(r.data))
+        .catch(() => {});
+    }
+  }, [patientIdFromUrl]);
 
   // 27 Jul 2026: new — centralized here (rather than fetched separately by
   // OrderSummary/ReviewPayStep) so there's one source of truth shared by the
