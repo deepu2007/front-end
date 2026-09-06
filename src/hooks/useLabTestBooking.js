@@ -5,6 +5,7 @@ import { useAuth } from '../context/AuthContext';
 import {
   ageFromDob,
   defaultCatalogGenderFromPatient,
+  toThyrocareContactNumber,
   formatLabTestApiErrorBody,
   formatSlotsSearchError,
   EMPTY_NEW_ADDR,
@@ -373,7 +374,7 @@ export function useLabTestBooking() {
         pincode:      Number(address.pincode) || 0,
       },
       email:         selectedPatient.email || '',
-      contactNumber: '+91-' + (selectedPatient.phone.replace(/^\+91/, '') || ''),
+      contactNumber: toThyrocareContactNumber(selectedPatient.phone),
       appointment: {
         date:      appointmentDate,
         startTime: start,
@@ -409,7 +410,7 @@ export function useLabTestBooking() {
         gender:        defaultCatalogGenderFromPatient(selectedPatient.gender),
         age:           age,
         ageType:       'YEAR',
-        contactNumber: '+91-' + (selectedPatient.phone.replace(/^\+91/, '') || ''),
+        contactNumber: toThyrocareContactNumber(selectedPatient.phone),
         email:         selectedPatient.email || '',
         attributes: {
           ulcUniqueCode:     '',
@@ -488,6 +489,17 @@ export function useLabTestBooking() {
 
     const payload = buildOrderPayload();
     if (!payload) { setError('Please complete patient, plan, and slot.'); return; }
+
+    // Thyrocare's create-order API requires exactly a 10-digit number
+    // (formatted '+91-XXXXXXXXXX' by toThyrocareContactNumber). Checked here,
+    // before charging the wallet, rather than letting a missing/invalid
+    // phone reach Thyrocare as a cryptic 400 after the patient's already
+    // been debited — see toThyrocareContactNumber's own comment for the
+    // formatting bug this was found alongside.
+    if (String(selectedPatient?.phone || '').replace(/\D/g, '').length < 10) {
+      setError("This patient's phone number is missing or invalid — please update their profile before booking a lab test.");
+      return;
+    }
 
     // 27 Jul 2026: new — client-side pre-check, defense-in-depth alongside
     // the submit button's disabled state (which should normally prevent

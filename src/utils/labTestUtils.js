@@ -161,6 +161,27 @@ export const ageFromDob = (dob) => {
   return Math.floor((Date.now() - d.getTime()) / (1000 * 60 * 60 * 24 * 365.25));
 };
 
+/**
+ * Formats a patient's stored phone number as Thyrocare's create-order API
+ * requires it: '+91-XXXXXXXXXX' (country code, dash, exactly 10 digits).
+ *
+ * Previously just `'+91-' + phone.replace(/^\+91/, '')` — that only strips a
+ * bare leading "+91" with no separator, so any other stored shape (a leading
+ * "+91-" already present, "91XXXXXXXXXX" with no plus, spaces, or a stray
+ * "0" prefix) either passed through untouched or got double-prefixed (e.g.
+ * "+91-" + "-9876543210" = "+91--9876543210"), and Thyrocare's exact-format
+ * regex rejected it with a 400 the create-order call had no recovery from.
+ *
+ * Fix: strip every non-digit character first, then take the last 10 digits
+ * — that's the actual subscriber number regardless of what country-code
+ * prefix (91, 0091, +91, +91-, spaces, ...) the stored value carried.
+ */
+export const toThyrocareContactNumber = (phone) => {
+  const digits = String(phone || '').replace(/\D/g, '');
+  const last10 = digits.length > 10 ? digits.slice(-10) : digits;
+  return `+91-${last10}`;
+};
+
 export const defaultCatalogGenderFromPatient = (g) => {
   const u = String(g || '').toUpperCase();
   if (u === 'FEMALE' || u === 'F') return 'FEMALE';
