@@ -562,6 +562,23 @@ function RecordRow({ record, onDownload, onDelete, onShowReport, onRerunTriage, 
             </button>
           );
 
+          // EXTRACTING: the ONLY way this ever advances on its own is either
+          // pdf.js finishing in a live browser tab (never happens for a
+          // backend-created record — webhook import, pull-report) or
+          // TriageAutoRetryScheduler picking it up, which only starts once
+          // the record is 5+ minutes old and re-checks every 5 minutes after
+          // that — so a record can sit here for a real stretch with no
+          // feedback and, until now, no way to force it. Same endpoint as
+          // the FAILED button below; retryTriage() (re-)extracts text and
+          // runs triage regardless of which status it's called from.
+          if (record.processingStatus === 'EXTRACTING') return (
+            <button type="button" onClick={() => onRetryTriage(record)} disabled={isRetrying}
+              title="Run triage now instead of waiting for the automatic retry"
+              style={btnStyle('var(--amber)', 'var(--amber-bg)', isRetrying)}>
+              {isRetrying ? '⏳ Running…' : '▶ Run Triage'}
+            </button>
+          );
+
           // AWAITING_IDENTITY_CONFIRMATION: previously only resolvable by the
           // browser session that was actively uploading/re-running it (a live
           // React state, autoTriageStage/identityMismatch) — nothing brought
