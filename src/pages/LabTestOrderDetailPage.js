@@ -150,7 +150,7 @@ export default function LabTestOrderDetailPage() {
         planId: planItem?.id,
         // DEF-005: prefer the server-resolved Previu branded name over the
         // partner's own product name. See LabTestOrderDTO.planDisplayName.
-        planName: d.planDisplayName || planItem?.name,
+        planName: order?.planDisplayName || planItem?.name,
         noOfTests: tests.length || undefined,
         patientName: patient?.name,
         patientPhone: patient?.contactNumber || order?.contactNumber,

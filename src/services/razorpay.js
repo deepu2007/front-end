@@ -36,6 +36,42 @@
 
 const RAZORPAY_SCRIPT_URL = 'https://checkout.razorpay.com/v1/checkout.js';
 
+/**
+ * Injects Razorpay's Checkout script and resolves once window.Razorpay exists.
+ *
+ * Deleted by mistake when this file was changed to fetch the Key ID from the
+ * backend, while openRazorpayCheckout's `await loadRazorpay()` call below was
+ * left in place. The result was a ReferenceError on every wallet top-up:
+ * "loadRazorpay is not defined". No payment could start, and the failure
+ * surfaced as a Razorpay error, which reads like a gateway problem rather than
+ * a missing function.
+ *
+ * Restored verbatim. The cached promise matters — openRazorpayCheckout can be
+ * called repeatedly (top-up, lab order, appointment), and without it each call
+ * appends another copy of the script tag.
+ *
+ * A failed load resolves FALSE rather than rejecting, and clears the cache so a
+ * later attempt can retry: a patient on a flaky connection should get "could
+ * not load" and a working retry, not a permanently poisoned promise.
+ */
+let razorpayScriptPromise = null;
+
+export function loadRazorpay() {
+  if (typeof window === 'undefined') return Promise.resolve(false);
+  if (window.Razorpay) return Promise.resolve(true);
+  if (razorpayScriptPromise) return razorpayScriptPromise;
+
+  razorpayScriptPromise = new Promise((resolve) => {
+    const script = document.createElement('script');
+    script.src = RAZORPAY_SCRIPT_URL;
+    script.async = true;
+    script.onload  = () => resolve(true);
+    script.onerror = () => { razorpayScriptPromise = null; resolve(false); };
+    document.body.appendChild(script);
+  });
+  return razorpayScriptPromise;
+}
+
 const API_BASE = process.env.REACT_APP_API_URL
   || 'https://previuagenticplatform-production.up.railway.app/api';
 
@@ -82,6 +118,24 @@ export function getRazorpayKey() {
 
   return razorpayKeyPromise;
 }
+
+/**
+ * Checkout session window, in seconds — DEF-035.
+ *
+ * 10 minutes: long enough for a UPI collect request to reach the patient's bank
+ * app, be approved, and settle back (the slowest common path in India), without
+ * leaving a payment window open indefinitely against an order whose amount was
+ * fixed server-side at creation time.
+ *
+ * Passing this explicitly is the point. Razorpay Checkout shows a countdown
+ * either way; previously it counted down from an unstated default, so the number
+ * on screen was not one anybody here had chosen.
+ *
+ * Deleted alongside loadRazorpay() when this file moved to a backend-served Key
+ * ID, while the reference below survived — the second of two ReferenceErrors
+ * that made every top-up fail.
+ */
+export const CHECKOUT_TIMEOUT_SECONDS = 600;
 
 export async function openRazorpayCheckout(options = {}) {
   const ok = await loadRazorpay();
