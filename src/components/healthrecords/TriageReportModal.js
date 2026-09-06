@@ -95,20 +95,22 @@ const model3 = (t) => {
   if (!t || !t.deterministicEvaluatedAt) {
     return { v: null, rl: null, sub: 'not evaluated', title: 'Deterministic engine did not run for this triage' };
   }
-  const isLive = resolvedRiskModel(t) === 'DETERMINISTIC';
   // Read alongside the score: a low score from 3 markers means something
   // different from a low score from 39.
+  // Whether this triage's resolved model is DETERMINISTIC vs Claude is
+  // deliberately NOT surfaced here — governance sign-off (Dr Ajay Kumar +
+  // Rakesh Menon) on the Deterministic Model is still pending, and they've
+  // asked that the report not editorialise its consensus status until
+  // that sign-off lands. It still affects the *actual* consensus
+  // computation server-side; this UI just doesn't call attention to it.
   const bits = [];
   if (t.deterministicMarkersScored != null) bits.push(`${t.deterministicMarkersScored} markers`);
   if (t.deterministicConvergence  != null) bits.push(`${t.deterministicConvergence} system${t.deterministicConvergence === 1 ? '' : 's'}`);
-  const statusBit = isLive ? "drives this triage's consensus" : 'not used in consensus';
   return {
     v:     t.deterministicRiskScore,
     rl:    t.deterministicRiskLevel,
-    sub:   bits.length ? `${bits.join(' · ')} · ${statusBit}` : statusBit,
-    title: [t.deterministicRationale,
-      isLive ? "Selected as this triage's escalation model" : 'Recorded for review only — does not affect consensus or escalation']
-      .filter(Boolean).join(' — '),
+    sub:   bits.length ? bits.join(' · ') : null,
+    title: t.deterministicRationale || '',
   };
 };
 
@@ -672,21 +674,16 @@ function OverviewTab({ triage, markers, missing, hideAcuteAlert = false }) {
             // meaningless without RF running, so it's removed with it rather
             // than left showing a permanent "— %".
             //
-            // Deterministic Model (was "Model3"): shadow ONLY when this
-            // triage's resolved model isn't DETERMINISTIC (V105 per-triage
-            // selection) — see model3()/resolvedRiskModel() above. The
-            // sub-line always says which applies, because a second number
-            // beside the one that DOES drive the consensus is otherwise
-            // indistinguishable from one that does.
-            { l:'Deterministic Model', ...model3(triage), shadow: resolvedRiskModel(triage) !== 'DETERMINISTIC' },
+            // Deterministic Model (was "Model3"): whether it's this triage's
+            // live/consensus-driving model or running in the background is
+            // deliberately not called out in this UI — see the comment on
+            // model3() above (pending Dr Ajay Kumar + Rakesh Menon sign-off).
+            { l:'Deterministic Model', ...model3(triage) },
           ].map((s,i) => (
             <React.Fragment key={i}>
               {i > 0 && <div style={{ width:1, background:'var(--rpt-line)' }} />}
-              <div style={s.shadow ? { opacity:.82 } : undefined}>
-                <div className="rpt-ss-l">
-                  {s.l}
-                  {s.shadow && <span style={{ marginLeft:5, fontSize:8.5, letterSpacing:'.1em', padding:'1px 4px', borderRadius:2, border:'1px solid var(--rpt-line)', color:'var(--rpt-ink-4)' }}>REVIEW ONLY</span>}
-                </div>
+              <div>
+                <div className="rpt-ss-l">{s.l}</div>
                 <div className={`rpt-ss-v ${s.rl ? rl(s.rl) : ''}`}>{s.v ?? '—'}</div>
                 {s.rl && <Badge level={rl(s.rl)} label={String(s.rl||'').toUpperCase()} />}
                 {s.sub && <div style={{ fontSize:10.5, color:'var(--rpt-ink-4)' }}>{s.sub}</div>}
@@ -848,9 +845,7 @@ function DeterministicMarkersTab({ m3, triage }) {
       <div className="rpt-sh" style={{ marginTop:0 }}>
         <div className="rpt-st">Deterministic Model <span className="a">· Scored Markers</span></div>
         <div className="rpt-ss">
-          {m3.scored.length} scored · {Object.keys(m3.systems).length} system{Object.keys(m3.systems).length === 1 ? '' : 's'} · {
-            resolvedRiskModel(triage) === 'DETERMINISTIC' ? "drives this triage's consensus" : 'recorded for review, not in consensus'
-          }
+          {m3.scored.length} scored · {Object.keys(m3.systems).length} system{Object.keys(m3.systems).length === 1 ? '' : 's'}
         </div>
       </div>
 
@@ -2827,11 +2822,7 @@ export default function TriageReportModal({ triageResult, healthRecord, patient,
                 <div><div className="rpt-ss-l">Claude</div><div className={`rpt-ss-v ${rl(triageResult.claudeRiskLevel)}`}>{triageResult.claudeRiskScore??'—'}</div></div>
                 {/* Random Forest tile removed (Sep 2026, RF disabled). */}
                 <div title={model3(triageResult).title}>
-                  <div className="rpt-ss-l">Deterministic Model
-                    {resolvedRiskModel(triageResult) !== 'DETERMINISTIC' && (
-                      <span style={{ fontSize:8.5, letterSpacing:'.1em', color:'var(--rpt-ink-4)' }}> REVIEW ONLY</span>
-                    )}
-                  </div>
+                  <div className="rpt-ss-l">Deterministic Model</div>
                   <div className={`rpt-ss-v ${rl(triageResult.deterministicRiskLevel)}`}>{model3(triageResult).v ?? '—'}</div>
                 </div>
                 <div><div className="rpt-ss-l">Markers</div><div className={`rpt-ss-v ${markers.filter(m=>m.status==='bad').length > 0 ? 'bad' : markers.filter(m=>m.status==='warn').length > 0 ? 'warn' : 'good'}`}>{markers.length}</div></div>
