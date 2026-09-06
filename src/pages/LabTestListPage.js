@@ -16,6 +16,8 @@ export default function LabTestListPage() {
   const [search,      setSearch]      = useState('');
   const [statusFilter, setStatus]     = useState('ALL');
   const [, setTick] = useState(0); // drives countdown re-renders
+  const [syncingId,   setSyncingId]   = useState(null);
+  const [syncError,   setSyncError]   = useState('');
 
   // Re-render every 30s so countdown labels stay accurate while the page is open
   useEffect(() => {
@@ -76,6 +78,28 @@ export default function LabTestListPage() {
 
   const filtered = tests;
 
+  // Retries Thyrocare order creation for a local order that has no partner
+  // order — see useLabTestBooking.js's handleProceedToPayment: the local
+  // order is saved even when the Thyrocare createOrder call fails, so the
+  // navigator's wallet charge isn't lost, leaving partnerOrderId empty.
+  const handleSyncToPartner = async (order) => {
+    const orderKey = order.testCode || order.id;
+    setSyncingId(orderKey);
+    setSyncError('');
+    try {
+      await labTestOrderAPI.syncToPartner(orderKey);
+      await fetchTests();
+    } catch (err) {
+      setSyncError(
+        err.response?.data?.message
+          || err.message
+          || 'Could not sync this order to Thyrocare.',
+      );
+    } finally {
+      setSyncingId(null);
+    }
+  };
+
   return (
     <AppShell breadcrumbs={BREADCRUMBS}>
       <div className="page-header fade-in-up">
@@ -116,6 +140,12 @@ export default function LabTestListPage() {
       {listError && (
         <div className="alert alert-error fade-in-up delay-1" style={{ marginBottom: 16 }}>
           ⚠️ {listError}
+        </div>
+      )}
+
+      {syncError && (
+        <div className="alert alert-error fade-in-up delay-1" style={{ marginBottom: 16 }}>
+          ⚠️ {syncError}
         </div>
       )}
 
@@ -234,6 +264,17 @@ export default function LabTestListPage() {
                         </button>
                       );
                     })()}
+                    {!(t.partnerOrderId || t.partner?.orderId) && (
+                      <button
+                        type="button"
+                        className="btn btn-secondary btn-sm"
+                        onClick={() => handleSyncToPartner(t)}
+                        disabled={syncingId === (t.testCode || t.id)}
+                        title="No Thyrocare order was created for this booking yet — retry pushing it to Thyrocare"
+                      >
+                        {syncingId === (t.testCode || t.id) ? 'Syncing…' : '🔄 Sync to Thyrocare'}
+                      </button>
+                    )}
                     {t.patientId && (
                       <button
                         type="button"
