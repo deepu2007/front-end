@@ -74,7 +74,7 @@ export const TRIAGE_STAGES = {
   IDLE:        { label: '',                          step: 0 },
   EXTRACTING:  { label: 'Extracting PDF text…',      step: 1 },
   SAVING_TEXT: { label: 'Saving extracted text…',    step: 2 },
-  CLAUDE:      { label: 'Running Claude…',        step: 3 },
+  CLAUDE:      { label: 'Running AI models…',        step: 3 },
   RF:          { label: 'Finalizing…',    step: 4 },
   SAVING:      { label: 'Saving triage results…',    step: 5 },
   DONE:        { label: 'Triage complete',           step: 6 },
