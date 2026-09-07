@@ -29,6 +29,7 @@ import HumanChatWindow from '../components/chat/HumanChatWindow';
 import NewConversationPicker from '../components/chat/NewConversationPicker';
 import PatientSearchPicker from '../components/chat/PatientSearchPicker';
 import avatarTint from '../utils/avatarTint';
+import Icon from '../components/Icon';
 
 function initials(name) {
   if (!name) return '?';
@@ -146,7 +147,7 @@ export default function PatientMessagesInboxPage() {
               className="icon-btn-round"
               style={{ fontSize: 14, flexShrink: 0 }}
             >
-              +
+              <Icon name="plus" size={14} />
             </button>
           </div>
 

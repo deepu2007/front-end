@@ -28,6 +28,7 @@ import { usePatient } from '../context/PatientContext';
 import NotificationBell from './NotificationBell';
 import AccountMenu from './AccountMenu';
 import avatarTint from '../utils/avatarTint';
+import Icon from './Icon';
 
 // Tone for the sidebar/topbar plan chip. Guardian Dubai is a program rather
 // than a tier the patient bought, so it gets its own colour instead of reading
@@ -106,18 +107,18 @@ function NavigatorChip({ careNavigator }) {
 }
 
 const PATIENT_NAV = [
-  { to: '/patient/chat',         icon: '💬', label: 'Previu Assistant',  section: null     },
-  { to: '/patient/timeline',     icon: '📈', label: 'My Health Story',   section: 'Health' },
-  { to: '/patient/records',      icon: '🗂️', label: 'My Documents',      section: 'Health' },
+  { to: '/patient/chat',         icon: 'chat', label: 'Previu Assistant',  section: null     },
+  { to: '/patient/timeline',     icon: 'trend', label: 'My Health Story',   section: 'Health' },
+  { to: '/patient/records',      icon: 'folder', label: 'My Documents',      section: 'Health' },
   // Lab Tests merges "My Lab Tests" and "Order Lab Test" — patients don't distinguish these
-  { to: '/patient/lab-tests',    icon: '🧪', label: 'Lab Tests',         section: 'Health' },
-  { to: '/patient/care-team',    icon: '🩺', label: 'Care Team',         section: 'Health' },
-  { to: '/patient/appointments', icon: '📅', label: 'My Appointments',   section: 'Health' },
-  { to: '/patient/care-plan',    icon: '📋', label: 'My Care Plan',      section: 'Health' },
+  { to: '/patient/lab-tests',    icon: 'vial', label: 'Lab Tests',         section: 'Health' },
+  { to: '/patient/care-team',    icon: 'stethoscope', label: 'Care Team',         section: 'Health' },
+  { to: '/patient/appointments', icon: 'calendar', label: 'My Appointments',   section: 'Health' },
+  { to: '/patient/care-plan',    icon: 'clipboard', label: 'My Care Plan',      section: 'Health' },
   // Also covers /patient/subscription — that page is now the "Subscription"
   // tab inside Wallet & Billing rather than its own nav item.
-  { to: '/patient/wallet', alsoActiveOn: ['/patient/subscription'], icon: '👛', label: 'Wallet & Billing', section: 'Account'},
-  { to: '/patient/settings',     icon: '⚙️', label: 'Settings',          section: 'Account'},
+  { to: '/patient/wallet', alsoActiveOn: ['/patient/subscription'], icon: 'wallet', label: 'Wallet & Billing', section: 'Account'},
+  { to: '/patient/settings',     icon: 'settings', label: 'Settings',          section: 'Account'},
 ];
 
 function PreviuLogo({ size = 32 }) {
@@ -312,7 +313,7 @@ export function PatientSidebar({ isOpen, onClose }) {
               className={`nav-item${isActive ? ' active' : ''}`}
               onClick={onClose}
             >
-              <span className="nav-icon">{item.icon}</span>
+              <span className="nav-icon"><Icon name={item.icon} /></span>
               {item.label}
             </NavLink>
           </React.Fragment>
@@ -459,7 +460,7 @@ function ProfileCompletionGate() {
     <div className="patient-gate" role="dialog" aria-modal="true"
          aria-labelledby="patient-gate-title">
       <div className="patient-gate-card">
-        <div className="patient-gate-icon" aria-hidden="true">🩺</div>
+        <div className="patient-gate-icon" aria-hidden="true"><Icon name="stethoscope" size={30} /></div>
         <h2 id="patient-gate-title" className="patient-gate-title">
           One step before we can read your results
         </h2>

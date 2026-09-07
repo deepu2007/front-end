@@ -22,6 +22,7 @@ import { useNavigate } from 'react-router-dom';
 import { PatientAppShell } from '../components/PatientLayout';
 import { usePatient } from '../context/PatientContext';
 import HealthProfileForm from '../components/HealthProfileForm';
+import Icon from '../components/Icon';
 
 const API_BASE = process.env.REACT_APP_API_URL
   || 'https://previuagenticplatform-production.up.railway.app/api';
@@ -43,7 +44,9 @@ function WelcomeStep({ onNext }) {
         borderRadius: 16, padding: '28px 24px',
         textAlign: 'center',
       }}>
-        <div style={{ fontSize: 40, marginBottom: 12 }}>🩺</div>
+        <div className="empty-icon empty-icon--badge" aria-hidden="true">
+          <Icon name="stethoscope" size={24} />
+        </div>
         <h1 style={{
           fontFamily: 'var(--font-display)', fontSize: 24,
           color: 'var(--text-inverse)', margin: '0 0 10px', lineHeight: 1.3,

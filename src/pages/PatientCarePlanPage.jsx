@@ -20,6 +20,7 @@ import { PatientAppShell } from '../components/PatientLayout';
 import PageHead from '../components/PageHead';
 import EmptyState from '../components/EmptyState';
 import { usePatient } from '../context/PatientContext';
+import Icon from '../components/Icon';
 
 const API_BASE = process.env.REACT_APP_API_URL
   || 'https://previuagenticplatform-production.up.railway.app/api';
@@ -72,12 +73,17 @@ function DueDate({ date }) {
   const overdue = due < today;
   const soon    = !overdue && (due - today) / 86400000 <= 7;
 
+  // The glyph inherits the span's colour, so overdue is red, due-soon amber and
+  // everything else muted — an emoji stayed its own colour and fought the state
+  // it was supposed to be signalling.
   return (
     <span style={{
+      display: 'inline-flex', alignItems: 'center', gap: 4,
       fontSize: 12, fontFamily: 'var(--font-body)',
-      color: overdue ? 'var(--red)' : soon ? 'var(--amber)' : 'var(--text-muted)',
+      color: overdue ? 'var(--red)' : soon ? 'var(--amber-text)' : 'var(--text-muted)',
     }}>
-      {overdue ? '⏰ Overdue · ' : soon ? '⏳ Due soon · ' : '📅 '}
+      <Icon name={overdue ? 'alert' : soon ? 'clock' : 'calendar'} size={13} />
+      {overdue ? 'Overdue · ' : soon ? 'Due soon · ' : ''}
       {due.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: '2-digit' })}
     </span>
   );
@@ -342,7 +348,9 @@ export default function PatientCarePlanPage() {
             border: '1px solid var(--border)',
             display: 'flex', alignItems: 'center', gap: 14,
           }}>
-            <div style={{ fontSize: 22, flexShrink: 0 }}>💬</div>
+            <div style={{ flexShrink: 0, color: 'var(--brand-accent)', display: 'flex' }}>
+          <Icon name="chat" size={22} />
+        </div>
             <div style={{ flex: 1 }}>
               <div style={{
                 fontWeight: 600, fontSize: 13, color: 'var(--text-primary)',

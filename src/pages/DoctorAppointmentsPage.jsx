@@ -107,7 +107,7 @@ export default function DoctorAppointmentsPage() {
         </div>
       ) : displayed.length === 0 ? (
         <EmptyState
-          icon="📅"
+          icon="calendar"
           title={filter === 'upcoming' ? 'No upcoming appointments'
             : filter === 'past' ? 'No past appointments'
             : filter === 'cancelled' ? 'No cancelled appointments'

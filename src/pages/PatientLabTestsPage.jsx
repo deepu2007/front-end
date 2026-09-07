@@ -10,6 +10,7 @@ import PageHead from '../components/PageHead';
 import EmptyState from '../components/EmptyState';
 import { usePatient } from '../context/PatientContext';
 import api from '../services/api';
+import Icon from '../components/Icon';
 
 const STATUS_COLORS = {
   ORDERED:          { bg: 'var(--amber-bg)', color: 'var(--amber)' },
@@ -144,8 +145,12 @@ function OrderCard({ order, onClick }) {
 
           {/* Appointment date/time — primary date shown to patient */}
           {apptLine ? (
-            <div style={{ fontSize: 13, color: 'var(--text-secondary)', marginBottom: 2 }}>
-              📅 Collection: <strong style={{ color: 'var(--text-primary)' }}>{apptLine}</strong>
+            <div style={{
+              display: 'flex', alignItems: 'center', gap: 5,
+              fontSize: 13, color: 'var(--text-secondary)', marginBottom: 2,
+            }}>
+              <Icon name="calendar" size={14} />
+              Collection: <strong style={{ color: 'var(--text-primary)' }}>{apptLine}</strong>
             </div>
           ) : orderedOn ? (
             <div style={{ fontSize: 13, color: 'var(--text-muted)' }}>
