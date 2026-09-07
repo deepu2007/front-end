@@ -109,9 +109,19 @@ export default function PatientDetailPage() {
         <div className="patient-avatar-lg">{initials}</div>
         <div style={{ flex: 1 }}>
           <div className="patient-name-lg">{fullName}</div>
+          {/*
+            No patient identifier here.
+            The line used to open with `patient.patientCode || PRV-<id>`, and
+            patientCode does not exist on the patient DTO — it is a field on
+            LabTestOrderPatientDetail, not on Patient — so the fallback always
+            won and the hero showed the raw database UUID:
+            "PRV-118d6624-348f-4423-9235-0e6e7d7dc629". That is an internal key,
+            not something a navigator reads out or recognises, and it took the
+            most prominent line of the record to say nothing.
+            The URL still carries the id for anyone who needs it.
+          */}
           <div className="patient-meta-lg">
-            {patient.patientCode || `PRV-${String(patient.id).padStart(5,'0')}`}
-            &nbsp;·&nbsp;{patient.gender || 'Gender not on file'}
+            {patient.gender || 'Gender not on file'}
             &nbsp;·&nbsp;Born {patient.dateOfBirth ? new Date(patient.dateOfBirth).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : '—'}
             {patient.bloodType && <>&nbsp;·&nbsp;Blood: {patient.bloodType}</>}
           </div>
