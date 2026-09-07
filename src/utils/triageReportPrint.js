@@ -448,13 +448,13 @@ ${Object.entries(m3.systems).map(([sys, sev]) =>
 ${m3.scored.length > 0 ? `
 <table class="mk-table" style="margin-top:8px"><thead><tr><th>Marker</th><th>Code</th><th>Reference Range</th><th>Severity</th></tr></thead><tbody>
 ${m3.scored.map(m =>
-  `<tr>${mkCell(esc(m.name || m.code || '—'))}${mkCell(`<span style="font-family:monospace;font-size:11px;color:#8A8F9D">${esc(m.code || '—')}</span>`)}${mkCell(`<span style="font-family:monospace;font-size:11px;color:#8A8F9D">${esc(m.range || (m.system ? m.system.charAt(0) + m.system.slice(1).toLowerCase() : '—'))}</span>`)}${mkCell(sevPill(m.severity))}</tr>`).join('')}
+  `<tr>${mkCell(esc((m.name || m.code || '—').toUpperCase()))}${mkCell(`<span style="font-family:monospace;font-size:11px;color:#8A8F9D">${esc(m.code || '—')}</span>`)}${mkCell(`<span style="font-family:monospace;font-size:11px;color:#8A8F9D">${esc(m.range || (m.system ? m.system.charAt(0) + m.system.slice(1).toLowerCase() : '—'))}</span>`)}${mkCell(sevPill(m.severity))}</tr>`).join('')}
 </tbody></table>` : ''}
 ${m3.unscored.length > 0 ? `
 <div class="note keep" style="margin-top:8px">Shown but not scored — listed because "not recognised" and "excluded by rule" are different findings.</div>
 <table class="mk-table" style="margin-top:6px"><thead><tr><th>Marker</th><th>Code</th><th>Why not counted</th></tr></thead><tbody>
 ${m3.unscored.map(m =>
-  `<tr>${mkCell(esc(m.name || m.code || '—'))}${mkCell(`<span style="font-family:monospace;font-size:11px;color:#8A8F9D">${esc(m.code || '—')}</span>`)}${mkCell(esc(M3_UNSCORED[m.reason] || m.reason || '—'))}</tr>`).join('')}
+  `<tr>${mkCell(esc((m.name || m.code || '—').toUpperCase()))}${mkCell(`<span style="font-family:monospace;font-size:11px;color:#8A8F9D">${esc(m.code || '—')}</span>`)}${mkCell(esc(M3_UNSCORED[m.reason] || m.reason || '—'))}</tr>`).join('')}
 </tbody></table>` : ''}` : `
 <div class="note keep" style="margin-bottom:8px">
   ${triage.deterministicEvaluatedAt
