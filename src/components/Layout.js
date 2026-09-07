@@ -11,7 +11,13 @@ const NAV = [
   { to: '/patients',        icon: '👥', label: 'Patients',        section: 'Clinical',   hideForDoctor: true },
   { to: '/appointments',    icon: '📅', label: 'Appointments',    section: null,         hideForDoctor: true },
   { to: '/lab-tests',       icon: '🧪', label: 'Lab Tests',       section: null,         hideForDoctor: true },
-  { to: '/records',         icon: '📋', label: 'Health Records',  section: null,         hideForDoctor: true },
+  // No top-level "Health Records" item.
+  //
+  // It pointed at /records, which is a Placeholder — a stub page with a title
+  // and nothing else. Health records are per-patient and are reached through
+  // the Health Records tab on a patient's record, which is where a navigator
+  // is already working when they need them. A sidebar entry that opens an
+  // empty page reads as a broken feature rather than a missing one.
   { to: '/doctors',         icon: '🏥', label: 'Doctors',         section: 'Management', hideForDoctor: true },
   { to: '/users',           icon: '👤', label: 'Users',           section: null,         adminOnly: true },
   { to: '/patients/import', icon: '📥', label: 'Import Patients', section: 'Management', navigatorOrAdminOnly: true },
