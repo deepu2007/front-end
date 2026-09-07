@@ -38,6 +38,7 @@ import { useToast } from '../context/ToastContext';
 import { healthRecordAPI } from '../services/api';
 import { RECORD_TYPES, getTypeConfig } from '../constants/recordTypes';
 import EmptyState from '../components/EmptyState';
+import PageHead from '../components/PageHead';
 
 function formatDate(dateStr) {
   if (!dateStr) return '—';
@@ -53,7 +54,7 @@ function formatSize(bytes) {
 function chipStyle(active) {
   return {
     padding: '6px 14px', borderRadius: 20,
-    border: `1px solid ${active ? 'var(--brand-dark)' : 'var(--border, #ddd8cf)'}`,
+    border: `1px solid ${active ? 'var(--brand-dark)' : 'var(--border)'}`,
     background: active ? 'var(--brand-dark)' : 'var(--bg-surface)',
     color: active ? 'var(--text-inverse)' : 'var(--text-secondary)',
     fontSize: 12, fontWeight: 600, cursor: 'pointer', fontFamily: 'var(--font-body)',
@@ -64,7 +65,7 @@ function actionBtnStyle(primary) {
   return {
     padding: '7px 12px', borderRadius: 8, fontSize: 12, fontWeight: 600, cursor: 'pointer',
     fontFamily: 'var(--font-body)', whiteSpace: 'nowrap',
-    border: `1px solid ${primary ? 'var(--brand-dark)' : 'var(--border, #ddd8cf)'}`,
+    border: `1px solid ${primary ? 'var(--brand-dark)' : 'var(--border)'}`,
     background: primary ? 'var(--brand-dark)' : 'var(--bg-subtle)',
     color: primary ? 'var(--text-inverse)' : 'var(--text-primary)',
   };
@@ -134,7 +135,7 @@ export default function PatientRecordsPage() {
   if (loading) {
     return (
       <PatientAppShell breadcrumbs={[{ label: 'My Documents' }]}>
-        <div style={{ maxWidth: 680, margin: '0 auto', padding: '24px 16px' }}>
+        <div className="page-shell">
           {[1, 2, 3].map(i => (
             <div key={i} style={{
               height: 72, borderRadius: 12, background: 'var(--bg-subtle)',
@@ -150,7 +151,7 @@ export default function PatientRecordsPage() {
   if (error) {
     return (
       <PatientAppShell breadcrumbs={[{ label: 'My Documents' }]}>
-        <div style={{ maxWidth: 680, margin: '0 auto', padding: '24px 16px' }}>
+        <div className="page-shell">
           <div role="alert" style={{
             padding: 20, borderRadius: 12, background: 'var(--red-bg)',
             color: 'var(--red)', fontSize: 13, fontFamily: 'var(--font-body)',
@@ -164,42 +165,33 @@ export default function PatientRecordsPage() {
 
   return (
     <PatientAppShell breadcrumbs={[{ label: 'My Documents' }]}>
-      <div style={{ maxWidth: 680, margin: '0 auto', padding: '24px 16px 60px' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12, flexWrap: 'wrap' }}>
-          <div>
-            <h1 style={{
-              fontFamily: 'var(--font-display)', fontSize: 22,
-              color: 'var(--text-primary)', margin: '0 0 6px',
-            }}>
-              My Documents
-            </h1>
-            <p style={{
-              fontSize: 13, color: 'var(--text-secondary)',
-              margin: '0 0 20px', fontFamily: 'var(--font-body)',
-            }}>
-              Everything you've uploaded — blood tests, prescriptions, bills, and scans.
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={() => navigate('/patient/upload')}
-            style={{
-              padding: '10px 20px', borderRadius: 'var(--radius-md)',
-              background: 'var(--brand-accent)', border: 'none',
-              color: '#fff', fontWeight: 600, fontSize: 14,
-              cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap',
-            }}
-          >
-            + Upload
-          </button>
-        </div>
+      <div className="page-shell">
+        <PageHead
+          eyebrow="Your health journey"
+          title="My Documents"
+          subtitle="Everything you've uploaded — blood tests, prescriptions, bills, and scans."
+          actions={(
+            <button
+              type="button"
+              className="btn btn-accent"
+              style={{ whiteSpace: 'nowrap' }}
+              onClick={() => navigate('/patient/upload')}
+            >
+              + Upload
+            </button>
+          )}
+        />
 
         {records.length === 0 ? (
           <EmptyState
-            icon="🗂️"
+            framed
+            icon="folder"
             title="No documents yet"
-            message="Upload a lab report, prescription, or bill from Upload Report or directly in chat."
+            message="Upload a lab report, prescription, bill or scan. Previu reads it,
+                     extracts your markers and files it here automatically."
             action={{ label: 'Upload a document', onClick: () => navigate('/patient/upload') }}
+            secondaryAction={{ label: 'Send it in chat instead', onClick: () => navigate('/patient/chat') }}
+            hint="PDF, JPG or PNG — one file or several at once."
           />
         ) : (
           <>
@@ -233,7 +225,7 @@ export default function PatientRecordsPage() {
                     key={record.id}
                     style={{
                       background: 'var(--bg-surface)', borderRadius: 12, padding: '14px 16px',
-                      border: '1px solid var(--border, #ddd8cf)',
+                      border: '1px solid var(--border)',
                       display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap',
                     }}
                   >

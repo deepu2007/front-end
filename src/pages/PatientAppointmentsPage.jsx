@@ -5,6 +5,8 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { PatientAppShell } from '../components/PatientLayout';
+import PageHead from '../components/PageHead';
+import EmptyState from '../components/EmptyState';
 import { usePatient } from '../context/PatientContext';
 import { appointmentAPI } from '../services/api';
 import { useToast } from '../context/ToastContext';
@@ -233,28 +235,20 @@ export default function PatientAppointmentsPage() {
         </div>
       )}
 
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 24 }}>
-        <div>
-          <h1 style={{ fontFamily: 'var(--font-display)', fontSize: 24, fontWeight: 700,
-            color: 'var(--text-primary)', marginBottom: 4 }}>
-            My Appointments
-          </h1>
-          <p style={{ fontSize: 14, color: 'var(--text-secondary)' }}>
-            View and manage your upcoming visits
-          </p>
-        </div>
-        <button
-          onClick={() => navigate('/patient/appointments/book')}
-          style={{
-            padding: '10px 20px', borderRadius: 'var(--radius-md)',
-            background: 'var(--brand-accent)', border: 'none',
-            color: '#fff', fontWeight: 600, fontSize: 14,
-            cursor: 'pointer', fontFamily: 'inherit',
-          }}
-        >
-          + Book Appointment
-        </button>
-      </div>
+      {/* .page-shell so the heading lines up with My Documents and My Care
+          Plan — this page ran full bleed. The cancel modal above is
+          position:fixed and deliberately stays outside the column. */}
+      <div className="page-shell">
+      <PageHead
+        eyebrow="Your health journey"
+        title="My Appointments"
+        subtitle="View and manage your upcoming visits."
+        actions={(
+          <button className="btn btn-accent" onClick={() => navigate('/patient/appointments/book')}>
+            + Book Appointment
+          </button>
+        )}
+      />
 
       {loading && (
         <div style={{ textAlign: 'center', padding: 60, color: 'var(--text-muted)' }}>
@@ -263,10 +257,7 @@ export default function PatientAppointmentsPage() {
       )}
 
       {error && (
-        <div style={{ padding: 16, background: '#fee2e2', borderRadius: 8,
-          color: '#c0392b', fontSize: 14, marginBottom: 20 }}>
-          {error}
-        </div>
+        <div className="alert alert-error" role="alert">{error}</div>
       )}
 
       {!loading && !error && (
@@ -278,16 +269,16 @@ export default function PatientAppointmentsPage() {
               Upcoming ({upcoming.length})
             </h2>
             {upcoming.length === 0 ? (
-              <div style={{ textAlign: 'center', padding: '40px 0',
-                color: 'var(--text-muted)', fontSize: 14 }}>
-                No upcoming appointments.{' '}
-                <span
-                  onClick={() => navigate('/patient/appointments/book')}
-                  style={{ color: 'var(--brand-accent)', cursor: 'pointer', fontWeight: 600 }}
-                >
-                  Book one now →
-                </span>
-              </div>
+              /* Was one line of grey text with a span acting as a link — no
+                 icon, no heading, no keyboard affordance. */
+              <EmptyState
+                framed
+                icon="calendar"
+                title="Nothing scheduled"
+                message="Book a consultation and your doctor will review your reports
+                         with you. Confirmed visits show up here with the joining details."
+                action={{ label: 'Book an appointment', onClick: () => navigate('/patient/appointments/book') }}
+              />
             ) : (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
                 {upcoming.map(a => (
@@ -331,6 +322,7 @@ export default function PatientAppointmentsPage() {
           )}
         </>
       )}
+      </div>
     </PatientAppShell>
   );
 }

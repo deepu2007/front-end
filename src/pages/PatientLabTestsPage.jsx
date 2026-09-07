@@ -6,6 +6,8 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { PatientAppShell } from '../components/PatientLayout';
+import PageHead from '../components/PageHead';
+import EmptyState from '../components/EmptyState';
 import { usePatient } from '../context/PatientContext';
 import api from '../services/api';
 
@@ -214,70 +216,48 @@ export default function PatientLabTestsPage() {
 
   return (
     <PatientAppShell breadcrumbs={[{ label: 'My Lab Tests' }]}>
-      {/* Header */}
-      <div style={{
-        display: 'flex', justifyContent: 'space-between',
-        alignItems: 'center', marginBottom: 24,
-      }}>
-        <div>
-          <h1 style={{
-            fontFamily: 'var(--font-display)', fontSize: 24, fontWeight: 700,
-            color: 'var(--text-primary)', marginBottom: 4,
-          }}>
-            My Lab Tests
-          </h1>
-          <p style={{ fontSize: 14, color: 'var(--text-secondary)', fontFamily: 'var(--font-body)' }}>
-            Track your home collection orders
-          </p>
-        </div>
-        <button
-          onClick={() => navigate('/patient/lab-tests/order')}
-          style={{
-            padding: '10px 20px', borderRadius: 'var(--radius-md)',
-            background: 'var(--brand-accent)', border: 'none',
-            color: 'var(--text-inverse)', fontWeight: 600, fontSize: 14,
-            cursor: 'pointer', fontFamily: 'var(--font-body)',
-          }}
-        >
-          + Order Lab Test
-        </button>
-      </div>
+      {/* .page-shell, not full bleed: this page used to run the whole content
+          width while My Documents and My Care Plan centred a 680px column, so
+          the heading visibly jumped left and right as the patient moved
+          through the sidebar. */}
+      <div className="page-shell">
+        <PageHead
+          eyebrow="Your health journey"
+          title="My Lab Tests"
+          subtitle="Track your home collection orders, from booking to results."
+          actions={(
+            <button className="btn btn-accent" onClick={() => navigate('/patient/lab-tests/order')}>
+              + Order Lab Test
+            </button>
+          )}
+        />
 
       {/* Loading */}
       {loading && (
-        <div style={{ textAlign: 'center', padding: 60, color: 'var(--text-muted)', fontFamily: 'var(--font-body)' }}>
+        <div style={{ textAlign: 'center', padding: 60, color: 'var(--text-muted)' }}>
           Loading orders…
         </div>
       )}
 
       {/* Error */}
       {error && (
-        <div style={{
-          padding: 16, background: 'var(--red-bg)', borderRadius: 8,
-          color: 'var(--red)', fontSize: 14, marginBottom: 20,
-          fontFamily: 'var(--font-body)',
-        }}>
-          {error}
-        </div>
+        <div className="alert alert-error" role="alert">{error}</div>
       )}
 
-      {/* Empty state */}
+      {/* Empty state. Was one line of grey text with a span pretending to be a
+          link — the only empty screen in the portal with no icon, no heading
+          and no real button. */}
       {!loading && !error && orders.length === 0 && (
-        <div style={{
-          textAlign: 'center', padding: '60px 0',
-          color: 'var(--text-muted)', fontSize: 14, fontFamily: 'var(--font-body)',
-        }}>
-          No lab test orders yet.{' '}
-          <span
-            role="button"
-            tabIndex={0}
-            onClick={() => navigate('/patient/lab-tests/order')}
-            onKeyDown={e => e.key === 'Enter' && navigate('/patient/lab-tests/order')}
-            style={{ color: 'var(--brand-accent)', cursor: 'pointer', fontWeight: 600 }}
-          >
-            Order one now →
-          </span>
-        </div>
+        <EmptyState
+          framed
+          icon="vial"
+          title="No lab tests booked yet"
+          message="Order a panel and a phlebotomist comes to you. Results land here
+                   automatically and feed straight into your health story."
+          action={{ label: 'Order a lab test', onClick: () => navigate('/patient/lab-tests/order') }}
+          secondaryAction={{ label: 'Upload an existing report', onClick: () => navigate('/patient/upload') }}
+          hint="Home collection across India, usually within 48 hours."
+        />
       )}
 
       {/* Orders list */}
@@ -292,6 +272,7 @@ export default function PatientLabTestsPage() {
           ))}
         </div>
       )}
+      </div>
     </PatientAppShell>
   );
 }
