@@ -1,3 +1,4 @@
+import Icon from '../../Icon';
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
@@ -161,7 +162,7 @@ export default function AddressSlotStep({
             <div style={{ marginBottom: 22 }}>
               {patientAddresses.length === 0 && (
                 <div className="empty-state" style={{ padding: '16px 14px', marginBottom: 14, textAlign: 'left' }}>
-                  <div className="empty-icon" style={{ fontSize: 28 }}>📍</div>
+                  <div className="empty-icon empty-icon--badge" aria-hidden="true"><Icon name="pin" size={20} /></div>
                   <div className="empty-title" style={{ fontSize: 14 }}>No addresses on file</div>
                   <div className="empty-desc" style={{ fontSize: 13 }}>
                     Enter the collection address below. You can save it to the patient profile with the button at the bottom.

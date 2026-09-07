@@ -6,6 +6,7 @@ import { doctorPatientAPI } from '../services/doctorApi';
 import { AppShell } from '../components/Layout';
 import EmptyState from '../components/EmptyState';
 import avatarTint from '../utils/avatarTint';
+import Icon from '../components/Icon';
 
 // Clinical risk vocabulary from the shared design system (index.css) — the
 // same classes the navigator portal uses, so a triage level reads identically
@@ -188,7 +189,7 @@ export default function DoctorPatientsPage() {
       {/* ── Toolbar — canonical .toolbar/.search-input/.form-select ── */}
       <div className="toolbar fade-in-up delay-2">
         <div className="search-input-wrap">
-          <span className="search-icon">🔍</span>
+          <span className="search-icon"><Icon name="search" size={15} /></span>
           <input
             className="search-input"
             type="text"

@@ -15,6 +15,7 @@ import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { preCallBriefingAPI } from '../services/api';
 import { AppShell } from '../components/Layout';
+import Icon from '../components/Icon';
 
 // ── Risk level config ─────────────────────────────────────────────────────────
 const RISK_CONFIG = {
@@ -123,7 +124,7 @@ export default function PreCallBriefingPage() {
       {/* ── Acute alert banner ── */}
       {briefing.hasAcuteAlert && (
         <div className="pcb-acute-banner">
-          <span className="pcb-acute-icon">🚨</span>
+          <span className="pcb-acute-icon"><Icon name="alert" size={22} /></span>
           <div>
             <div className="pcb-acute-title">Acute Alert — Immediate Review Required</div>
             <div className="pcb-acute-body">{briefing.acuteAlertDetail}</div>
@@ -134,7 +135,7 @@ export default function PreCallBriefingPage() {
       {/* ── No triage state ── */}
       {!briefing.triageAvailable && (
         <div className="pcb-card pcb-no-triage">
-          <div className="pcb-no-triage-icon">🩸</div>
+          <div className="pcb-no-triage-icon"><Icon name="drop" size={30} /></div>
           <div className="pcb-no-triage-title">No triage results yet</div>
           <div className="pcb-no-triage-body">Upload a blood test PDF in Health Records to generate the patient's first triage report.</div>
         </div>

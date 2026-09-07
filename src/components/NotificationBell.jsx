@@ -19,6 +19,7 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useNotifications } from '../hooks/useNotifications';
+import Icon from './Icon';
 
 function relativeTime(iso) {
   if (!iso) return '';
@@ -94,7 +95,7 @@ export default function NotificationBell({ role, patientId, plan }) {
           : 'Notifications — none'}
         title="Notifications"
       >
-        🔔
+        <Icon name="bell" size={17} />
         {unreadCount > 0 && (
           <span className={`notif-badge${hasCritical ? ' notif-badge--critical' : ''}`}>
             {badgeLabel}
@@ -122,7 +123,7 @@ export default function NotificationBell({ role, patientId, plan }) {
 
             {!loading && !error && items.length === 0 && (
               <div className="notif-empty">
-                <div className="notif-empty-icon">✓</div>
+                <div className="notif-empty-icon"><Icon name="check" size={20} /></div>
                 You&rsquo;re all caught up
               </div>
             )}
