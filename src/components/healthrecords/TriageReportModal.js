@@ -2809,13 +2809,13 @@ export default function TriageReportModal({ triageResult, healthRecord, patient,
     const win = window.open('', '_blank', 'width=1000,height=700');
     if (!win) { alert('Pop-up blocked. Please allow pop-ups for this site and try again.'); return; }
     const html = buildPrintHtml(reportId, patient, triageResult, markers, allMissing,
-                                healthRecord, triageHistory, m3Evidence);
+                                healthRecord, triageHistory, m3Evidence, readOnly);
     win.document.open();
     win.document.write(html);
     win.document.close();
     // Wait for fonts to load then print
     win.onload = () => { setTimeout(() => { win.focus(); win.print(); }, 800); };
-  }, [triageResult, patient, healthRecord]); // eslint-disable-line
+  }, [triageResult, patient, healthRecord, readOnly]); // eslint-disable-line
 
   if (!triageResult) return null;
 
@@ -2848,6 +2848,12 @@ export default function TriageReportModal({ triageResult, healthRecord, patient,
   const fullName = `${patient?.firstName||''} ${patient?.lastName||''}`.trim() || 'Patient';
   const reportId = `PRV-${String(patient?.id||'').slice(0,8).toUpperCase()}-${new Date(triageResult.createdAt||Date.now()).toISOString().slice(0,10).replace(/-/g,'')}`;
 
+  // Clinical Detail (Layer 11 "Navigator Actions" — internal escalation
+  // directives written for a navigator/physician to act on, e.g. "Flag for
+  // same-day physician review") is Nav/Doctor/Admin only. readOnly is set
+  // exclusively by PatientTriageResultPage, so filtering it out here also
+  // keeps it out of numbering — the patient's tab bar just goes straight
+  // from "07 Your Checklist" to "08 Lifestyle" rather than skipping a number.
   const TABS = [
     { id:'overview',      n:'01', label:'Overview' },
     { id:'markers',       n:'02', label:'Claude Model-Scored Markers' },
@@ -2856,8 +2862,8 @@ export default function TriageReportModal({ triageResult, healthRecord, patient,
     { id:'trajectory',    n:'05', label:'Trajectory' },
     { id:'convergence',   n:'06', label:'Convergence' },
     { id:'actions',       n:'07', label:'Your Checklist' },
-    { id:'careplan',      n:'08', label:'Clinical Detail' },
-    { id:'lifestyle',     n:'09', label:'Lifestyle' },
+    ...(readOnly ? [] : [{ id:'careplan', n:'08', label:'Clinical Detail' }]),
+    { id:'lifestyle',     n: readOnly ? '08' : '09', label:'Lifestyle' },
   ];
 
   const modal = (
@@ -2954,7 +2960,7 @@ export default function TriageReportModal({ triageResult, healthRecord, patient,
             {tab === 'trajectory'  && <TrajectoryTab  triage={triageResult} markers={markers} history={triageHistory} healthRecord={healthRecord} patient={patient} />}
             {tab === 'convergence' && <ConvergenceTab triage={triageResult} markers={markers} />}
             {tab === 'actions'     && <ActionPlanTab  triage={triageResult} missing={allMissing} patientId={patient?.id} recordId={healthRecord?.id} navigatorId={navigatorId} patient={patient} drawDate={healthRecord?.drawDate} readOnly={readOnly} />}
-            {tab === 'careplan'    && <CarePlanTab    triage={triageResult} />}
+            {tab === 'careplan' && !readOnly && <CarePlanTab triage={triageResult} />}
             {tab === 'lifestyle'   && <LifestyleTab   triage={triageResult} patientId={patient?.id} recordId={healthRecord?.id} />}
           </div>
 
