@@ -225,40 +225,32 @@ export default function PatientCareTeamPage() {
       `}</style>
       <div className={`chat-pane chatinbox-wrap${activeId ? ' has-active' : ''}`}>
         {/* Thread list */}
-        <div className="chatinbox-list" style={{
+        {/* .panel, not an inline border: this surface had no box-shadow, unlike
+            every .card in the app, so a white panel sat on cream 1.18:1 away
+            from it with a 1.20:1 line around it and nothing else. */}
+        <div className="chatinbox-list panel" style={{
           width: 280, flexShrink: 0, overflowY: 'auto',
-          border: '1px solid var(--border)', borderRadius: 'var(--radius-md)',
-          background: 'var(--bg-surface)',
         }}>
-          <div style={{
-            padding: '14px 16px', borderBottom: '1px solid var(--border)',
-            display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-          }}>
+          <div className="panel-head">
             <span style={{ fontFamily: 'var(--font-display)', fontSize: 16, color: 'var(--text-primary)' }}>
               Care Team
             </span>
             <div style={{ display: 'flex', gap: 6 }}>
               <button
                 type="button"
+                className="icon-btn-round"
                 onClick={() => setPickerType('PATIENT_DOCTOR')}
                 title="Message a doctor"
                 aria-label="Message a doctor"
-                style={{
-                  width: 26, height: 26, borderRadius: '50%', border: '1px solid var(--border)',
-                  background: 'var(--bg-surface)', cursor: 'pointer', fontSize: 12,
-                }}
               >
                 🩺
               </button>
               <button
                 type="button"
+                className="icon-btn-round"
                 onClick={() => setPickerType('PATIENT_NAVIGATOR')}
                 title="Message a navigator"
                 aria-label="Message a navigator"
-                style={{
-                  width: 26, height: 26, borderRadius: '50%', border: '1px solid var(--border)',
-                  background: 'var(--bg-surface)', cursor: 'pointer', fontSize: 12,
-                }}
               >
                 💬
               </button>
@@ -288,13 +280,10 @@ export default function PatientCareTeamPage() {
               key={m.id}
               type="button"
               onClick={() => openMemberThread(m)}
-              style={{
-                width: '100%', display: 'flex', alignItems: 'center', gap: 10,
-                padding: '12px 16px', border: 'none', borderBottom: '1px solid var(--bg-canvas)',
-                background: m.conversationId && m.conversationId === activeId
-                  ? 'var(--bg-subtle)' : 'transparent',
-                cursor: 'pointer', textAlign: 'left', fontFamily: 'inherit',
-              }}
+              /* .panel-row carries the gold focus ring. These are <button>s and
+                 had none — they are not .card-row, where the shared ring lives,
+                 so a keyboard user could not see which member they were on. */
+              className={`panel-row${m.conversationId && m.conversationId === activeId ? ' active' : ''}`}
             >
               <div className={`avatar avatar--sm ${avatarTint(m.name)}`} aria-hidden="true">
                 {initials(m.name)}
@@ -343,10 +332,8 @@ export default function PatientCareTeamPage() {
               onBack={() => setActiveId(null)}
             />
           ) : (
-            <div style={{
+            <div className="panel" style={{
               height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center',
-              border: '1px solid var(--border)', borderRadius: 'var(--radius-md)',
-              background: 'var(--bg-surface)',
             }}>
               {/* Unframed: the wrapper above is already the surface. Was one
                   line of muted 13px text — the last bare "nothing here" string
