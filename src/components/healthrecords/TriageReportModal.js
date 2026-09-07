@@ -866,24 +866,48 @@ function DeterministicMarkersTab({ m3, triage }) {
         </div>
       )}
 
-      {m3.scored.length > 0 && (
-        <div className="rpt-panel">
-          <div className="rpt-panel-head">
-            <div className="rpt-panel-title">Markers Behind the Score</div>
-            <div className="rpt-panel-summary"><b>{m3.scored.length}</b> markers</div>
-          </div>
-          {m3.scored.map((m,i) => (
-            <div key={i} className="rpt-mrow">
-              <div className="rpt-mn">{(m.name || m.code || '—').toUpperCase()}</div>
-              <div className="rpt-mv" style={{ fontFamily:'var(--rpt-fm)', fontSize:11 }}>{m.code || '—'}</div>
-              <div className="rpt-ref">
-                {m.range || (m.system ? m.system.charAt(0) + m.system.slice(1).toLowerCase() : '—')}
-              </div>
-              <Badge level={sevLevel(m.severity)} label={m.severity || '—'} />
+      {m3.scored.length > 0 && (() => {
+        // Grouped the same way as the Claude tab (Out of Range / Borderline /
+        // Optimal) rather than one flat "Markers Behind the Score" list, so
+        // the two tabs read the same way at a glance. sevLevel() already maps
+        // the Deterministic Model's severity vocabulary onto the same
+        // high/moderate/low tiers Claude's own bad/warn/good status uses.
+        const outOfRange = m3.scored.filter(m => sevLevel(m.severity) === 'high');
+        const borderline = m3.scored.filter(m => sevLevel(m.severity) === 'moderate');
+        const optimal    = m3.scored.filter(m => sevLevel(m.severity) === 'low');
+
+        const M3Row = ({ m }) => (
+          <div className="rpt-mrow">
+            <div className="rpt-mn">{(m.name || m.code || '—').toUpperCase()}</div>
+            <div className="rpt-mv" style={{ fontFamily:'var(--rpt-fm)', fontSize:11 }}>{m.code || '—'}</div>
+            <div className="rpt-ref">
+              {m.range || (m.system ? m.system.charAt(0) + m.system.slice(1).toLowerCase() : '—')}
             </div>
-          ))}
-        </div>
-      )}
+            <Badge level={sevLevel(m.severity)} label={m.severity || '—'} />
+          </div>
+        );
+
+        const M3Panel = ({ title, items, color }) => {
+          if (!items.length) return null;
+          return (
+            <div className="rpt-panel" style={{ marginBottom:10 }}>
+              <div className="rpt-panel-head">
+                <div className="rpt-panel-title" style={{ color }}>{title}</div>
+                <div className="rpt-panel-summary"><b>{items.length}</b> markers</div>
+              </div>
+              {items.map((m,i) => <M3Row key={i} m={m} />)}
+            </div>
+          );
+        };
+
+        return (
+          <>
+            <M3Panel title="Out of Range" items={outOfRange} color="var(--rpt-bad)" />
+            <M3Panel title="Borderline" items={borderline} color="var(--rpt-gold-deep)" />
+            <M3Panel title="Optimal" items={optimal} color="var(--rpt-good)" />
+          </>
+        );
+      })()}
 
       {/* Shown, not scored. "We don't recognise this" and "policy forbids
           this from scoring" are different statements to a clinician, and
