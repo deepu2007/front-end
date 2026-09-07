@@ -8,7 +8,7 @@ import TriageReportModal from './TriageReportModal';
 import IdentityMismatchModal from './IdentityMismatchModal';
 import RiskModelSelect, { DEFAULT_MODEL_SELECTION } from '../RiskModelSelect';
 import { RECORD_TYPES, getTypeConfig } from '../../constants/recordTypes';
-import '../labtriage/labtriage.css';
+import EmptyState from '../EmptyState';
 
 // ── Constants ─────────────────────────────────────────────────────────────────
 
@@ -267,21 +267,21 @@ function UploadModal({ patientId, patient, onClose, onUploaded }) {
 
           {/* Drop zone */}
           <div
-            className={`lt-upload-zone${dragOver ? ' dragover' : ''}`}
+            className={`dropzone${dragOver ? ' dragover' : ''}`}
             style={{ marginBottom: 16 }}
             onDragOver={e => { e.preventDefault(); setDragOver(true); }}
             onDragLeave={() => setDragOver(false)}
             onDrop={e => { e.preventDefault(); setDragOver(false); handleFile(e.dataTransfer.files[0]); }}
             onClick={() => fileInputRef.current?.click()}
           >
-            <div className="lt-upload-icon">📎</div>
+            <div className="dropzone__icon">📎</div>
             {file ? (
               <div>
                 <div style={{ fontWeight: 600, color: 'var(--brand-dark)', fontSize: 13 }}>{file.name}</div>
-                <div style={{ fontSize: 12, color: '#7a6e62', marginTop: 2 }}>{formatFileSize(file.size)}</div>
+                <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 2 }}>{formatFileSize(file.size)}</div>
               </div>
             ) : (
-              <div className="lt-upload-text">
+              <div className="dropzone__text">
                 <strong>Click to select</strong> or drag & drop<br />
                 <span style={{ fontSize: 12 }}>PDF, JPG, PNG — up to {MAX_FILE_SIZE_MB}MB</span>
               </div>
@@ -294,7 +294,7 @@ function UploadModal({ patientId, patient, onClose, onUploaded }) {
 
           {/* Record type grid — FIX: 3 cols on desktop, 3 cols on mobile (compact) */}
           <div style={{ marginBottom: 16 }}>
-            <label className="lt-field-label" style={{ display: 'block', marginBottom: 8 }}>Document Type</label>
+            <label className="form-label" style={{ display: 'block', marginBottom: 8 }}>Document Type</label>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 6 }}>
               {RECORD_TYPES.map(t => (
                 <button type="button" key={t.value} onClick={() => setRecordType(t.value)} style={{
@@ -318,15 +318,15 @@ function UploadModal({ patientId, patient, onClose, onUploaded }) {
           {/* Date + Lab — FIX: stack on very small screens */}
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 12, marginBottom: 14 }}>
             <div>
-              <label className="lt-field-label">Test / Visit Date *</label>
-              <input type="date" className="lt-field-input" value={drawDate}
+              <label className="form-label">Test / Visit Date *</label>
+              <input type="date" className="form-input" value={drawDate}
                 onChange={e => setDrawDate(e.target.value)}
                 max={new Date().toISOString().split('T')[0]}
                 style={{ width: '100%' }} />
             </div>
             <div>
-              <label className="lt-field-label">Lab / Hospital</label>
-              <input type="text" className="lt-field-input" placeholder="e.g. Metropolis Labs"
+              <label className="form-label">Lab / Hospital</label>
+              <input type="text" className="form-input" placeholder="e.g. Metropolis Labs"
                 value={labName} onChange={e => setLabName(e.target.value)}
                 style={{ width: '100%' }} />
             </div>
@@ -334,15 +334,15 @@ function UploadModal({ patientId, patient, onClose, onUploaded }) {
 
           {/* Notes */}
           <div style={{ marginBottom: 16 }}>
-            <label className="lt-field-label">Notes (optional)</label>
-            <textarea className="lt-textarea" style={{ minHeight: 60, width: '100%', boxSizing: 'border-box' }}
+            <label className="form-label">Notes (optional)</label>
+            <textarea className="form-textarea" style={{ minHeight: 60, width: '100%', boxSizing: 'border-box' }}
               placeholder="Any context the navigator should know..."
               value={notes} onChange={e => setNotes(e.target.value)} />
           </div>
 
           {/* Risk model — V105: which model(s) drive this report's consensus */}
           <div style={{ marginBottom: 16 }}>
-            <label className="lt-field-label">Risk model</label>
+            <label className="form-label">Risk model</label>
             <RiskModelSelect value={modelSelection} onChange={setModelSelection} disabled={uploading} />
           </div>
 
@@ -402,7 +402,7 @@ function RerunTriageModal({ record, modelSelection, onModelSelectionChange, onCa
           {record?.fileName || 'This report'} will be re-scored with the model(s) below.
         </div>
         <div style={{ marginBottom: 20 }}>
-          <label className="lt-field-label">Risk model</label>
+          <label className="form-label">Risk model</label>
           <RiskModelSelect value={modelSelection} onChange={onModelSelectionChange} />
         </div>
         <div style={{ display: 'flex', gap: 10 }}>
@@ -633,7 +633,7 @@ function RecordRow({ record, onDownload, onDelete, onShowReport, onRerunTriage, 
             </label>
             <input
               type="date"
-              className="lt-field-input"
+              className="form-input"
               value={editDate}
               max={new Date().toISOString().split('T')[0]}
               onChange={e => setEditDate(e.target.value)}
@@ -647,7 +647,7 @@ function RecordRow({ record, onDownload, onDelete, onShowReport, onRerunTriage, 
             </label>
             <input
               type="text"
-              className="lt-field-input"
+              className="form-input"
               value={editLab}
               placeholder="e.g. Metropolis Labs"
               onChange={e => setEditLab(e.target.value)}
@@ -1109,9 +1109,9 @@ export default function HealthRecordsTab({ patient, autoOpenRecordId = null }) {
 
   if (loading) {
     return (
-      <div className="lt-loading" style={{ padding: 40 }}>
-        <div className="lt-loading-dots"><div className="lt-dot"/><div className="lt-dot"/><div className="lt-dot"/></div>
-        <div className="lt-loading-text">Loading health records…</div>
+      <div className="loading-state" style={{ padding: 40 }}>
+        <div className="dot-loader"><span /><span /><span /></div>
+        <div style={{ fontSize: 13 }}>Loading health records…</div>
       </div>
     );
   }
@@ -1233,22 +1233,18 @@ export default function HealthRecordsTab({ patient, autoOpenRecordId = null }) {
 
       {/* Empty state */}
       {records.length === 0 && (
-        <div className="lt-result-empty" style={{ padding: 48 }}>
-          <div className="lt-result-empty-icon">📋</div>
-          <div className="lt-result-empty-text">
-            No health records yet.<br />
-            <strong>Upload the first document</strong> — blood tests, X-rays, prescriptions, or any clinical file.
-          </div>
-          <button type="button" onClick={() => !pipelineBusy && setShowUpload(true)} disabled={pipelineBusy} style={{
-            marginTop: 14, padding: '9px 20px',
-            background: 'var(--brand-dark)', color: '#fff',
-            border: 'none', borderRadius: 8, cursor: pipelineBusy ? 'not-allowed' : 'pointer',
-            opacity: pipelineBusy ? 0.5 : 1,
-            fontSize: 13, fontWeight: 700,
-          }}>
-            + Upload First Document
-          </button>
-        </div>
+        /* The shared component, rather than .lt-result-empty's own emoji +
+           two divs + a hand-rolled navy button. Same three parts, one
+           implementation, and it matches every other empty state in the app. */
+        <EmptyState
+          icon="folder"
+          title="No health records yet"
+          message="Upload the first document — blood tests, X-rays, prescriptions, or any clinical file."
+          action={pipelineBusy ? undefined : {
+            label: '+ Upload First Document',
+            onClick: () => setShowUpload(true),
+          }}
+        />
       )}
 
       {/* Timeline */}

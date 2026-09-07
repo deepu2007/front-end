@@ -124,14 +124,10 @@ export default function PatientMessagesInboxPage() {
       `}</style>
       <div className={`chat-pane chatinbox-wrap${activeId ? ' has-active' : ''}`}>
         {/* Thread list */}
-        <div className="chatinbox-list" style={{
+        <div className="chatinbox-list panel" style={{
           width: 280, flexShrink: 0, overflowY: 'auto',
-          border: '1px solid var(--border)', borderRadius: 'var(--radius-md)', background: 'var(--bg-surface)',
         }}>
-          <div style={{
-            padding: '14px 16px', borderBottom: '1px solid var(--border)',
-            display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between',
-          }}>
+          <div className="panel-head" style={{ alignItems: 'flex-start' }}>
             <div>
               <div style={{ fontFamily: 'var(--font-display)', fontSize: 16, color: 'var(--text-primary)' }}>
                 Patient Messages
@@ -147,10 +143,8 @@ export default function PatientMessagesInboxPage() {
               onClick={() => setPickerOpen(true)}
               title="New message"
               aria-label="New message"
-              style={{
-                width: 26, height: 26, borderRadius: '50%', border: '1px solid var(--border)',
-                background: 'var(--bg-surface)', cursor: 'pointer', fontSize: 14, flexShrink: 0,
-              }}
+              className="icon-btn-round"
+              style={{ fontSize: 14, flexShrink: 0 }}
             >
               +
             </button>
@@ -170,12 +164,7 @@ export default function PatientMessagesInboxPage() {
               key={c.id}
               type="button"
               onClick={() => setActiveId(c.id)}
-              style={{
-                width: '100%', display: 'flex', alignItems: 'center', gap: 10,
-                padding: '12px 16px', border: 'none', borderBottom: '1px solid var(--bg-canvas)',
-                background: c.id === activeId ? 'var(--bg-subtle)' : 'transparent',
-                cursor: 'pointer', textAlign: 'left', fontFamily: 'inherit',
-              }}
+              className={`panel-row${c.id === activeId ? ' active' : ''}`}
             >
               <div className={`avatar avatar--sm ${avatarTint(c.counterpartName)}`} aria-hidden="true">
                 {initials(c.counterpartName)}
@@ -216,10 +205,9 @@ export default function PatientMessagesInboxPage() {
               onBack={() => setActiveId(null)}
             />
           ) : (
-            <div style={{
+            <div className="panel" style={{
               height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center',
-              color: 'var(--text-muted)', fontSize: 13, border: '1px solid var(--border)',
-              borderRadius: 'var(--radius-md)', background: 'var(--bg-surface)',
+              color: 'var(--text-muted)', fontSize: 13,
             }}>
               Select a conversation to view messages.
             </div>
