@@ -17,6 +17,7 @@ import { useHumanChat } from '../hooks/useHumanChat';
 import HumanChatWindow from '../components/chat/HumanChatWindow';
 import NewConversationPicker from '../components/chat/NewConversationPicker';
 import avatarTint from '../utils/avatarTint';
+import EmptyState from '../components/EmptyState';
 
 function initials(name) {
   if (!name) return '?';
@@ -236,10 +237,15 @@ export default function PatientCareTeamPage() {
             <div style={{ padding: 16, fontSize: 13, color: 'var(--red)' }}>{error}</div>
           )}
           {!loading && !error && members.length === 0 && (
-            <div style={{ padding: 16, fontSize: 13, color: 'var(--text-muted)', lineHeight: 1.6 }}>
-              No care team assigned yet. Once you have an appointment, your doctor
-              will appear here.
-            </div>
+            /* compact + unframed: this sits INSIDE the members panel, so the
+               shared surface/border would nest a card in a card. */
+            <EmptyState
+              compact
+              icon="people"
+              title="No care team yet"
+              message="Your navigator appears here once assigned, and your doctor once you
+                       have an appointment."
+            />
           )}
 
           {members.map((m) => (
@@ -304,11 +310,17 @@ export default function PatientCareTeamPage() {
           ) : (
             <div style={{
               height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center',
-              color: 'var(--text-muted)', fontSize: 13,
               border: '1px solid var(--border)', borderRadius: 'var(--radius-md)',
               background: 'var(--bg-surface)',
             }}>
-              Select a conversation to view messages.
+              {/* Unframed: the wrapper above is already the surface. Was one
+                  line of muted 13px text — the last bare "nothing here" string
+                  on a new patient's screens. */}
+              <EmptyState
+                icon="people"
+                title="No conversation open"
+                message="Pick someone from your care team to read the thread and reply."
+              />
             </div>
           )}
         </div>

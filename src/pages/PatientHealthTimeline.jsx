@@ -27,6 +27,7 @@ import { useNavigate, Link } from 'react-router-dom';
 import { PatientAppShell } from '../components/PatientLayout';
 import { usePatient } from '../context/PatientContext';
 import EmptyState from '../components/EmptyState';
+import PageHead from '../components/PageHead';
 
 const API_BASE = process.env.REACT_APP_API_URL
   || 'https://previuagenticplatform-production.up.railway.app/api';
@@ -580,15 +581,18 @@ function MarkerTrends({ reports }) {
  * right weight, and the topbar only uses gold because primary would vanish
  * against the navy bar.
  */
-function EmptyTimeline({ onUpload }) {
+function EmptyTimeline({ onUpload, onOrder }) {
   return (
     <EmptyState
-      icon="🧬"
+      framed
+      icon="trend"
       title="Your health story starts here"
       message={'Upload your first blood test report to begin building your personal health '
-        + 'timeline. Each draw adds a new chapter — your Previu Age, risk trends, and '
-        + 'marker trajectories will appear here.'}
+        + 'timeline. Each draw adds a chapter — your Previu Age, risk trends and marker '
+        + 'trajectories appear here.'}
       action={{ label: 'Upload your first report', onClick: onUpload }}
+      secondaryAction={{ label: 'Order a blood test', onClick: onOrder }}
+      hint="Already had a test elsewhere? Any lab's PDF works."
     />
   );
 }
@@ -659,34 +663,23 @@ export default function PatientHealthTimeline() {
 
   const hasData = ageHistory.length > 0 || reports.length > 0;
 
+  // breadcrumbs: every other patient page passes one, so this was the only
+  // page whose topbar went blank.
   return (
-    <PatientAppShell>
-      <div style={{
-        maxWidth: 720, margin: '0 auto',
-        padding: '24px 16px 56px',
-        fontFamily: 'var(--font-body)',
-      }}>
+    <PatientAppShell breadcrumbs={[{ label: 'My Health Story' }]}>
+      <div className="page-shell">
 
-        {/* Page header */}
-        <div style={{ marginBottom: 28 }}>
-          <div style={{
-            fontSize: 12, fontWeight: 600, textTransform: 'uppercase',
-            letterSpacing: '.1em', color: 'var(--text-muted)', marginBottom: 4,
-          }}>
-            My Health Timeline
-          </div>
-          <div style={{
-            fontSize: 24, fontWeight: 600,
-            color: 'var(--text-primary)', marginBottom: 6,
-          }}>
-            Your health story
-          </div>
-          <div style={{ fontSize: 14, color: 'var(--text-secondary)', lineHeight: 1.5 }}>
-            Every blood draw adds to your longitudinal health record.
-            Your Previu Age, risk trends, and marker trajectories compound
-            in value with each visit.
-          </div>
-        </div>
+        {/* The title was a plain <div>, so this page had no h1 at all — a
+            screen reader announced no heading for the patient's own record.
+            The eyebrow was grey where My Care Plan's is gold, and the title
+            was 24px in the body font where My Care Plan's is the display
+            face at the same size. PageHead settles all three. */}
+        <PageHead
+          eyebrow="My health timeline"
+          title="Your health story"
+          subtitle="Every blood draw adds to your longitudinal health record. Your Previu Age,
+                    risk trends and marker trajectories compound in value with each visit."
+        />
 
         {loading && (
           <div style={{
@@ -698,16 +691,15 @@ export default function PatientHealthTimeline() {
         )}
 
         {!loading && error && (
-          <div style={{
-            padding: '14px 16px', background: 'var(--red-bg)',
-            border: '1px solid var(--red)', borderRadius: 'var(--radius-md)',
-            fontSize: 13, color: 'var(--red)', marginBottom: 20,
-          }}>
-            {error}
-          </div>
+          <div className="alert alert-error" role="alert">{error}</div>
         )}
 
-        {!loading && !hasData && <EmptyTimeline onUpload={() => navigate('/patient/upload')} />}
+        {!loading && !hasData && (
+          <EmptyTimeline
+            onUpload={() => navigate('/patient/upload')}
+            onOrder={() => navigate('/patient/lab-tests/order')}
+          />
+        )}
 
         {!loading && hasData && (
           <>
