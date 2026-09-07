@@ -447,7 +447,7 @@ export default function SubscriberBeneficiaryDetailPage() {
       </span>
 
       {error && (
-        <EmptyState icon="⚠️" title="Something went wrong" message={error}
+        <EmptyState icon="alert" title="Something went wrong" message={error}
           action={{ label: 'Try again', onClick: load }} />
       )}
 
@@ -519,7 +519,7 @@ export default function SubscriberBeneficiaryDetailPage() {
               >
                 {latestReport
                   ? <TriageBody report={latestReport} />
-                  : <EmptyState compact icon="🩸" title="No reports yet"
+                  : <EmptyState compact icon="drop" title="No reports yet"
                       message="Upload a blood test in the Documents tab and we'll triage it for you." />}
               </SummaryCard>
 
@@ -533,7 +533,7 @@ export default function SubscriberBeneficiaryDetailPage() {
               >
                 {upcomingAppts.length > 0
                   ? upcomingAppts.slice(0, 2).map(a => <AppointmentRow key={a.id} appointment={a} />)
-                  : <EmptyState compact icon="📅" title="Nothing scheduled"
+                  : <EmptyState compact icon="calendar" title="Nothing scheduled"
                       message={pastAppts.length > 0
                         ? 'No upcoming visits. Past appointments are in the Appointments tab.'
                         : 'Upcoming doctor visits will appear here.'} />}
@@ -546,7 +546,7 @@ export default function SubscriberBeneficiaryDetailPage() {
               >
                 {sortedNotes.length > 0
                   ? <NoteRow note={sortedNotes[0]} />
-                  : <EmptyState compact icon="📝" title="No notes yet"
+                  : <EmptyState compact icon="note" title="No notes yet"
                       message="Notes from your Navigator or Doctor will appear here." />}
               </SummaryCard>
 
@@ -564,7 +564,7 @@ export default function SubscriberBeneficiaryDetailPage() {
                         </div>
                       </ListRow>
                     ))
-                  : <EmptyState compact icon="📄" title="No documents yet"
+                  : <EmptyState compact icon="document" title="No documents yet"
                       message="Uploaded reports and files will appear here." />}
               </SummaryCard>
             </div>
@@ -574,7 +574,7 @@ export default function SubscriberBeneficiaryDetailPage() {
           {activeTab === TAB_REPORTS && (
             <SectionCard title="🩸 Blood Test Reports & Triage">
               {reports.length === 0 && (
-                <EmptyState icon="🩸" title="No reports yet"
+                <EmptyState icon="drop" title="No reports yet"
                   message="Upload a blood test in the Documents tab and we'll triage it for you."
                   action={{ label: 'Go to Documents', onClick: () => setActiveTab(TAB_DOCUMENTS) }} />
               )}
@@ -605,7 +605,7 @@ export default function SubscriberBeneficiaryDetailPage() {
               {uploadControls}
 
               {docGroups.length === 0 && (
-                <EmptyState icon="📄" title="No documents yet"
+                <EmptyState icon="document" title="No documents yet"
                   message="Uploaded reports and files will appear here." />
               )}
 
@@ -656,7 +656,7 @@ export default function SubscriberBeneficiaryDetailPage() {
             <>
               <SectionCard title="📅 Upcoming">
                 {upcomingAppts.length === 0
-                  ? <EmptyState icon="📅" title="Nothing scheduled"
+                  ? <EmptyState icon="calendar" title="Nothing scheduled"
                       message="Upcoming doctor visits will appear here." />
                   : upcomingAppts.map(a => <AppointmentRow key={a.id} appointment={a} />)}
               </SectionCard>
@@ -687,7 +687,7 @@ export default function SubscriberBeneficiaryDetailPage() {
           {activeTab === TAB_NOTES && (
             <SectionCard title="📝 Care Team Notes">
               {sortedNotes.length === 0
-                ? <EmptyState icon="📝" title="No notes yet"
+                ? <EmptyState icon="note" title="No notes yet"
                     message="Notes from your Navigator or Doctor will appear here." />
                 : sortedNotes.map(n => <NoteRow key={n.id} note={n} />)}
             </SectionCard>

@@ -618,7 +618,7 @@ export default function DoctorPatientDetailPage() {
       <SlideOverDrawer
         open={drawer === 'documents'}
         title="Documents"
-        icon="📄"
+        icon="document"
         onClose={() => setDrawer(null)}
       >
         <ErrorBoundary label="Documents">
@@ -629,7 +629,7 @@ export default function DoctorPatientDetailPage() {
       <SlideOverDrawer
         open={drawer === 'notes'}
         title="Clinical Notes"
-        icon="📝"
+        icon="note"
         onClose={() => setDrawer(null)}
       >
         <DoctorNotesTab notes={notes} onAdd={handleAddNote} />

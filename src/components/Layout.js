@@ -4,13 +4,14 @@ import { useAuth } from '../context/AuthContext';
 import ForcePasswordChange from './ForcePasswordChange';
 import AccountMenu from './AccountMenu';
 import NotificationBell from './NotificationBell';
+import Icon from './Icon';
 
 const NAV = [
   // ── Navigator + Admin only ───────────────────────────────────────────────
-  { to: '/dashboard',       icon: '📊', label: 'Dashboard',      section: null,         hideForDoctor: true },
-  { to: '/patients',        icon: '👥', label: 'Patients',        section: 'Clinical',   hideForDoctor: true },
-  { to: '/appointments',    icon: '📅', label: 'Appointments',    section: null,         hideForDoctor: true },
-  { to: '/lab-tests',       icon: '🧪', label: 'Lab Tests',       section: null,         hideForDoctor: true },
+  { to: '/dashboard',       icon: 'chart', label: 'Dashboard',      section: null,         hideForDoctor: true },
+  { to: '/patients',        icon: 'people', label: 'Patients',        section: 'Clinical',   hideForDoctor: true },
+  { to: '/appointments',    icon: 'calendar', label: 'Appointments',    section: null,         hideForDoctor: true },
+  { to: '/lab-tests',       icon: 'vial', label: 'Lab Tests',       section: null,         hideForDoctor: true },
   // No top-level "Health Records" item.
   //
   // It pointed at /records, which is a Placeholder — a stub page with a title
@@ -18,36 +19,36 @@ const NAV = [
   // the Health Records tab on a patient's record, which is where a navigator
   // is already working when they need them. A sidebar entry that opens an
   // empty page reads as a broken feature rather than a missing one.
-  { to: '/doctors',         icon: '🏥', label: 'Doctors',         section: 'Management', hideForDoctor: true },
-  { to: '/users',           icon: '👤', label: 'Users',           section: null,         adminOnly: true },
-  { to: '/patients/import', icon: '📥', label: 'Import Patients', section: 'Management', navigatorOrAdminOnly: true },
+  { to: '/doctors',         icon: 'hospital', label: 'Doctors',         section: 'Management', hideForDoctor: true },
+  { to: '/users',           icon: 'person', label: 'Users',           section: null,         adminOnly: true },
+  { to: '/patients/import', icon: 'importInto', label: 'Import Patients', section: 'Management', navigatorOrAdminOnly: true },
 
   // ── Doctor only ──────────────────────────────────────────────────────────
-  { to: '/doctor/patients',      icon: '👥', label: 'My Patients',    section: 'Clinical', doctorOnly: true },
-  { to: '/doctor/appointments',  icon: '📅', label: 'Appointments',   section: null,       doctorOnly: true },
-  { to: '/doctor/analytics',     icon: '📊', label: 'Analytics',      section: null,       doctorOnly: true },
+  { to: '/doctor/patients',      icon: 'people', label: 'My Patients',    section: 'Clinical', doctorOnly: true },
+  { to: '/doctor/appointments',  icon: 'calendar', label: 'Appointments',   section: null,       doctorOnly: true },
+  { to: '/doctor/analytics',     icon: 'chart', label: 'Analytics',      section: null,       doctorOnly: true },
 
   // ── Team Chat (Navigator↔Doctor) — one nav item, two routes ─────────────
-  { to: '/team-chat',        icon: '💬', label: 'Team Chat', section: null, hideForDoctor: true },
-  { to: '/doctor/team-chat', icon: '💬', label: 'Team Chat', section: null, doctorOnly: true },
+  { to: '/team-chat',        icon: 'chat', label: 'Team Chat', section: null, hideForDoctor: true },
+  { to: '/doctor/team-chat', icon: 'chat', label: 'Team Chat', section: null, doctorOnly: true },
 
   // ── Patient Messages (Patient↔Navigator / Patient↔Doctor inbox) ─────────
   // 18 Jul 2026: added after a real gap — a patient-initiated conversation
   // was only discoverable by already being on that exact patient's own
   // page. This is the "did a patient message me" surface.
-  { to: '/patient-messages',        icon: '📨', label: 'Patient Messages', section: null, hideForDoctor: true },
-  { to: '/doctor/patient-messages', icon: '📨', label: 'Patient Messages', section: null, doctorOnly: true },
+  { to: '/patient-messages',        icon: 'mail', label: 'Patient Messages', section: null, hideForDoctor: true },
+  { to: '/doctor/patient-messages', icon: 'mail', label: 'Patient Messages', section: null, doctorOnly: true },
 
   // ── Shared ───────────────────────────────────────────────────────────────
-  { to: '/settings', icon: '⚙️', label: 'Settings', section: null },
+  { to: '/settings', icon: 'settings', label: 'Settings', section: null },
 ];
 
 // Bottom tab items for doctor mobile — kept minimal (3 items max per HIG)
 const DOCTOR_BOTTOM_TABS = [
-  { to: '/doctor/patients',     icon: '👥', label: 'Patients'     },
-  { to: '/doctor/appointments', icon: '📅', label: 'Appointments' },
-  { to: '/doctor/analytics',    icon: '📊', label: 'Analytics'    },
-  { to: '/settings',            icon: '⚙️', label: 'Settings'     },
+  { to: '/doctor/patients',     icon: 'people', label: 'Patients'     },
+  { to: '/doctor/appointments', icon: 'calendar', label: 'Appointments' },
+  { to: '/doctor/analytics',    icon: 'chart', label: 'Analytics'    },
+  { to: '/settings',            icon: 'settings', label: 'Settings'     },
 ];
 
 function PreviuLogo({ size = 36 }) {
@@ -180,7 +181,7 @@ export function Sidebar({ isOpen, onClose }) {
                 className={({ isActive }) => `nav-item${isActive ? ' active' : ''}`}
                 onClick={onClose}
               >
-                <span className="nav-icon">{item.icon}</span>
+                <span className="nav-icon"><Icon name={item.icon} /></span>
                 {item.label}
               </NavLink>
             </React.Fragment>
@@ -222,7 +223,7 @@ export function Sidebar({ isOpen, onClose }) {
           style={{ width: '100%', background: 'none', border: 'none', cursor: 'pointer',
             textAlign: 'left', color: 'rgba(255,100,100,0.7)', fontFamily: 'inherit' }}
         >
-          <span className="nav-icon">🚪</span>
+          <span className="nav-icon"><Icon name="logout" /></span>
           Sign out
         </button>
       </div>
@@ -246,7 +247,7 @@ export function DoctorBottomTabBar() {
             `doctor-tab-item${isActive ? ' doctor-tab-item--active' : ''}`
           }
         >
-          <span className="doctor-tab-icon" aria-hidden="true">{tab.icon}</span>
+          <span className="doctor-tab-icon" aria-hidden="true"><Icon name={tab.icon} /></span>
           <span className="doctor-tab-label">{tab.label}</span>
         </NavLink>
       ))}
@@ -259,7 +260,7 @@ export function DoctorBottomTabBar() {
         onClick={logout}
         aria-label="Sign out"
       >
-        <span className="doctor-tab-icon" aria-hidden="true">🚪</span>
+        <span className="doctor-tab-icon" aria-hidden="true"><Icon name="logout" /></span>
         <span className="doctor-tab-label">Sign out</span>
       </button>
     </nav>

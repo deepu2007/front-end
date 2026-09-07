@@ -23,6 +23,7 @@ import { useHumanChat } from '../hooks/useHumanChat';
 import HumanChatWindow from '../components/chat/HumanChatWindow';
 import NewConversationPicker from '../components/chat/NewConversationPicker';
 import avatarTint from '../utils/avatarTint';
+import Icon from '../components/Icon';
 
 function initials(name) {
   if (!name) return '?';
@@ -129,7 +130,7 @@ export default function SubscriberChatPage() {
               aria-label="Message a navigator"
               className="icon-btn-round"
             >
-              💬
+              <Icon name="chat" size={14} />
             </button>
           </div>
 

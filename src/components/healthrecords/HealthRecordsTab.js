@@ -9,6 +9,7 @@ import IdentityMismatchModal from './IdentityMismatchModal';
 import RiskModelSelect, { DEFAULT_MODEL_SELECTION } from '../RiskModelSelect';
 import { RECORD_TYPES, getTypeConfig } from '../../constants/recordTypes';
 import EmptyState from '../EmptyState';
+import Icon from '../Icon';
 
 // ── Constants ─────────────────────────────────────────────────────────────────
 
@@ -274,7 +275,7 @@ function UploadModal({ patientId, patient, onClose, onUploaded }) {
             onDrop={e => { e.preventDefault(); setDragOver(false); handleFile(e.dataTransfer.files[0]); }}
             onClick={() => fileInputRef.current?.click()}
           >
-            <div className="dropzone__icon">📎</div>
+            <div className="dropzone__icon"><Icon name="paperclip" size={26} /></div>
             {file ? (
               <div>
                 <div style={{ fontWeight: 600, color: 'var(--brand-dark)', fontSize: 13 }}>{file.name}</div>

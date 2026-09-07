@@ -18,6 +18,7 @@ import HumanChatWindow from '../components/chat/HumanChatWindow';
 import NewConversationPicker from '../components/chat/NewConversationPicker';
 import avatarTint from '../utils/avatarTint';
 import EmptyState from '../components/EmptyState';
+import Icon from '../components/Icon';
 
 function initials(name) {
   if (!name) return '?';
@@ -243,7 +244,7 @@ export default function PatientCareTeamPage() {
                 title="Message a doctor"
                 aria-label="Message a doctor"
               >
-                🩺
+                <Icon name="stethoscope" size={14} />
               </button>
               <button
                 type="button"
@@ -252,7 +253,7 @@ export default function PatientCareTeamPage() {
                 title="Message a navigator"
                 aria-label="Message a navigator"
               >
-                💬
+                <Icon name="chat" size={14} />
               </button>
             </div>
           </div>

@@ -125,7 +125,7 @@ export default function SubscriberDashboardPage() {
 
       {!loading && error && (
         <EmptyState
-          icon="⚠️"
+          icon="alert"
           title="Something went wrong"
           message={error}
           action={{ label: 'Try again', onClick: loadBeneficiaries }}
@@ -134,7 +134,7 @@ export default function SubscriberDashboardPage() {
 
       {!loading && !error && beneficiaries.length === 0 && (
         <EmptyState
-          icon="👪"
+          icon="people"
           title="No family members enrolled yet"
           message={noActivePlan
             ? "Choose a plan to start adding family members."

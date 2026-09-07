@@ -244,7 +244,7 @@ export default function DoctorPatientsPage() {
         </div>
       ) : filteredPatients.length === 0 ? (
         <EmptyState
-          icon="👥"
+          icon="people"
           title={search || triagePriorityFilter !== 'ALL' || statusFilter !== 'ALL'
             ? 'No patients match your filters'
             : 'No patients yet'}

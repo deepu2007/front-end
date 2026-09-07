@@ -10,11 +10,12 @@ import React, { useState, useCallback, useEffect, useRef } from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
 import { useSubscriber } from '../context/SubscriberContext';
 import AccountMenu from './AccountMenu';
+import Icon from './Icon';
 
 const SUBSCRIBER_NAV = [
-  { to: '/subscriber/dashboard', icon: '👪', label: 'My Family',       section: null },
-  { to: '/subscriber/chat',      icon: '💬', label: 'Chat',            section: null },
-  { to: '/subscriber/plan',      icon: '💳', label: 'Plan & Billing',  section: null },
+  { to: '/subscriber/dashboard', icon: 'people', label: 'My Family',       section: null },
+  { to: '/subscriber/chat',      icon: 'chat', label: 'Chat',            section: null },
+  { to: '/subscriber/plan',      icon: 'card', label: 'Plan & Billing',  section: null },
 ];
 
 function PreviuLogo({ size = 32 }) {
@@ -103,7 +104,7 @@ export function SubscriberSidebar({ isOpen, onClose }) {
           className={({ isActive }) => `nav-item${isActive ? ' active' : ''}`}
           onClick={onClose}
         >
-          <span className="nav-icon">{item.icon}</span>
+          <span className="nav-icon"><Icon name={item.icon} /></span>
           {item.label}
         </NavLink>
       ))}

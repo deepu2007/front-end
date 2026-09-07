@@ -8,6 +8,7 @@ import { PatientAppShell } from '../components/PatientLayout';
 import { usePatient } from '../context/PatientContext';
 import { labTestAPI, walletAPI } from '../services/api';
 import { payAndCreateLabTestOrder, payAndCreateLabTestOrderWithWallet } from '../utils/labTestPayment';
+import Icon from '../components/Icon';
 
 function today() { return new Date().toISOString().slice(0, 10); }
 function maxDate() {
@@ -247,7 +248,10 @@ export default function PatientOrderLabTestPage() {
       { label: 'Order Placed' },
     ]}>
       <div style={{ maxWidth: 480, margin: '60px auto', textAlign: 'center' }}>
-        <div style={{ fontSize: 56, marginBottom: 16 }}>✅</div>
+        <div className="empty-icon empty-icon--badge" aria-hidden="true"
+             style={{ width: 72, height: 72, marginBottom: 16 }}>
+          <Icon name="check" size={30} />
+        </div>
         <h2 style={{ fontFamily: 'var(--font-display)', fontSize: 22,
           color: 'var(--text-primary)', marginBottom: 8 }}>
           Order Placed!
