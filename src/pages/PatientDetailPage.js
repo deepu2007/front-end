@@ -8,6 +8,7 @@ import HealthRecordsTab from '../components/healthrecords/HealthRecordsTab';
 import EffectivePanelTab from '../components/healthrecords/EffectivePanelTab';
 import SubscriberLinkPanel from '../components/SubscriberLinkPanel';
 import PlanBadge from '../components/PlanBadge';
+import Icon from '../components/Icon';
 
 // "Lab Triage" tab hidden (Sep 2026) — LabTriageTab/LabTriageEngine never
 // persist a TriageResult and can't run Model 3, so there's no honest way to
@@ -195,21 +196,21 @@ export default function PatientDetailPage() {
       {activeTab === 'Overview' && (
         <div className="detail-grid">
           <div className="card fade-in-up">
-            <div className="card-title"><span className="card-title-icon">📞</span>Contact Details</div>
+            <div className="card-title"><span className="card-title-icon"><Icon name="phone" size={15} /></span>Contact Details</div>
             <InfoRow label="Mobile"    value={patient.phone} />
             <InfoRow label="Email"     value={patient.email} />
             <InfoRow label="Emergency" value={patient.emergencyContactName} />
             <InfoRow label="Emerg. Ph" value={patient.emergencyContactPhone} />
           </div>
           <div className="card fade-in-up delay-1">
-            <div className="card-title"><span className="card-title-icon">💊</span>Medical Summary</div>
+            <div className="card-title"><span className="card-title-icon"><Icon name="pill" size={15} /></span>Medical Summary</div>
             <InfoRow label="Diagnosis"    value={patient.medicalHistory} />
             <InfoRow label="Allergies"    value={patient.allergies} danger />
             <InfoRow label="Medications"  value={patient.currentMedications} />
             <InfoRow label="Blood Group"  value={patient.bloodType} />
           </div>
           <div className="card fade-in-up delay-2">
-            <div className="card-title"><span className="card-title-icon">🧭</span>Navigator Info</div>
+            <div className="card-title"><span className="card-title-icon"><Icon name="compass" size={15} /></span>Navigator Info</div>
             <InfoRow label="Navigator"    value={patient.navigatorName || patient.navigator?.name} />
             <InfoRow label="Enrolled"     value={patient.enrolledSince ? new Date(patient.enrolledSince).toLocaleDateString('en-IN') : null} />
             <InfoRow label="Program"      value={patient.program} />
@@ -227,7 +228,7 @@ export default function PatientDetailPage() {
           </div>
 
           <div className="card fade-in-up delay-1 detail-grid-span">
-            <div className="card-title"><span className="card-title-icon">📅</span>Upcoming Appointments</div>
+            <div className="card-title"><span className="card-title-icon"><Icon name="calendar" size={15} /></span>Upcoming Appointments</div>
             {upcoming.length === 0
               ? <div style={{ color: 'var(--text-muted)', fontSize: 13 }}>No upcoming appointments</div>
               /* .stack-table, not a bare table: four columns cannot fit a phone,
@@ -250,7 +251,7 @@ export default function PatientDetailPage() {
           </div>
 
           <div className="card fade-in-up delay-2">
-            <div className="card-title"><span className="card-title-icon">📈</span>Quick Stats</div>
+            <div className="card-title"><span className="card-title-icon"><Icon name="trend" size={15} /></span>Quick Stats</div>
             <InfoRow label="Total Appts"    value={appointments.length || '0'} />
             <InfoRow label="Upcoming"       value={upcoming.length || '0'} />
             <InfoRow label="Completed"      value={past.filter(a => a.status?.toUpperCase() === 'COMPLETED').length || '0'} />
@@ -280,7 +281,7 @@ export default function PatientDetailPage() {
               </thead>
               <tbody>
                 {appointments.length === 0
-                  ? <tr><td colSpan={6}><div className="empty-state"><div className="empty-icon">📅</div><div className="empty-title">No appointments yet</div></div></td></tr>
+                  ? <tr><td colSpan={6}><div className="empty-state"><div className="empty-icon empty-icon--badge" aria-hidden="true"><Icon name="calendar" size={20} /></div><div className="empty-title">No appointments yet</div></div></td></tr>
                   : appointments.map(a => (
                     <tr key={a.id}>
                       <td>
@@ -352,7 +353,7 @@ export default function PatientDetailPage() {
             </button>
           </div>
           {addresses.length === 0
-            ? <div className="card"><div className="empty-state"><div className="empty-icon">📍</div><div className="empty-title">No addresses</div><div className="empty-desc">Add an address for this patient</div></div></div>
+            ? <div className="card"><div className="empty-state"><div className="empty-icon empty-icon--badge" aria-hidden="true"><Icon name="pin" size={20} /></div><div className="empty-title">No addresses</div><div className="empty-desc">Add an address for this patient</div></div></div>
             : <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 18 }}>
                 {addresses.map(addr => (
                   <div className={`address-card ${addr.isDefault ? 'primary' : ''}`} key={addr.id}>
@@ -404,7 +405,7 @@ export default function PatientDetailPage() {
             <div className="card-title">🩺 Doctor's Clinical Notes</div>
             {doctorNotes.length === 0
               ? <div className="empty-state" style={{ padding: '24px 0' }}>
-                  <div className="empty-icon">📋</div>
+                  <div className="empty-icon empty-icon--badge" aria-hidden="true"><Icon name="clipboard" size={20} /></div>
                   <div className="empty-title">No clinical notes yet</div>
                   <div className="empty-desc">Notes added by the doctor during review will appear here.</div>
                 </div>

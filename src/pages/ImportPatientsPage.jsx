@@ -10,6 +10,7 @@ import React, { useState, useRef } from 'react';
 import { AppShell } from '../components/Layout';
 import { useAuth } from '../context/AuthContext';
 import { patientAPI } from '../services/api';
+import Icon from '../components/Icon';
 
 const MAX_FILE_MB = 20;
 const XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
@@ -42,7 +43,7 @@ export default function ImportPatientsPage() {
     return (
       <AppShell breadcrumbs={[{ label: 'Import Patients' }]}>
         <div className="empty-state" style={{ paddingTop: 80 }}>
-          <div className="empty-icon">🔒</div>
+          <div className="empty-icon empty-icon--badge" aria-hidden="true"><Icon name="lock" size={20} /></div>
           <div className="empty-title">Access Required</div>
           <div className="empty-desc">You need admin or health navigator privileges to import patients.</div>
         </div>
@@ -125,7 +126,7 @@ export default function ImportPatientsPage() {
         >
           {file ? (
             <>
-              <div style={{ fontSize: 32, marginBottom: 8 }}>📊</div>
+              <div className="empty-icon empty-icon--badge" aria-hidden="true"><Icon name="chart" size={30} /></div>
               <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--green)', marginBottom: 4 }}>
                 {file.name}
               </div>
@@ -140,7 +141,7 @@ export default function ImportPatientsPage() {
             </>
           ) : (
             <>
-              <div style={{ fontSize: 36, marginBottom: 12 }}>📎</div>
+              <div className="empty-icon empty-icon--badge" aria-hidden="true"><Icon name="paperclip" size={30} /></div>
               <div style={{ fontSize: 15, fontWeight: 600, color: 'var(--text-primary)', marginBottom: 6 }}>
                 Click to select a spreadsheet
               </div>

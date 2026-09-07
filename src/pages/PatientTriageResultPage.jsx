@@ -22,6 +22,7 @@ import { usePatient } from '../context/PatientContext';
 import { useToast } from '../context/ToastContext';
 import { healthRecordAPI } from '../services/api';
 import TriageReportModal from '../components/healthrecords/TriageReportModal';
+import Icon from '../components/Icon';
 
 const API_BASE = process.env.REACT_APP_API_URL
   || 'https://previuagenticplatform-production.up.railway.app/api';
@@ -386,7 +387,7 @@ export default function PatientTriageResultPage() {
             background: 'var(--amber-bg)', border: '1.5px solid var(--amber)',
             marginBottom: 16, display: 'flex', gap: 10, alignItems: 'flex-start',
           }}>
-            <span style={{ fontSize: 18 }}>⚠️</span>
+            <Icon name="alert" size={18} />
             <p style={{
               fontSize: 13, color: 'var(--text-secondary)', margin: 0,
               fontFamily: 'var(--font-body)', lineHeight: 1.6,

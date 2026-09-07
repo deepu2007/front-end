@@ -8,6 +8,7 @@ import { useSearchParams, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { AppShell } from '../components/Layout';
 import { triageReportAPI, doctorPatientAPI } from '../services/doctorApi';
+import Icon from '../components/Icon';
 
 const API_BASE = process.env.REACT_APP_API_URL
   || 'https://previuagenticplatform-production.up.railway.app/api';
@@ -288,7 +289,7 @@ function EmptyState() {
       display: 'flex', flexDirection: 'column', alignItems: 'center',
       gap: 12, padding: '60px 16px', textAlign: 'center',
     }}>
-      <div style={{ fontSize: 40 }}>🧬</div>
+      <div className="empty-icon empty-icon--badge" aria-hidden="true"><Icon name="trend" size={30} /></div>
       <div style={{ fontSize: 16, fontWeight: 500, color: 'var(--text-primary)' }}>
         No patient selected
       </div>
@@ -396,7 +397,7 @@ export default function DoctorTriageReportsPage() {
 
         {patientId && !loading && !error && reports.length === 0 && (
           <div className="empty-state">
-            <div style={{ fontSize: 32, marginBottom: 8 }}>🧬</div>
+            <div className="empty-icon empty-icon--badge" aria-hidden="true"><Icon name="trend" size={30} /></div>
             <div>No triage reports found for this patient.</div>
             <p style={{ fontSize: 12, marginTop: 6 }}>
               Run a triage from the navigator portal to generate one.

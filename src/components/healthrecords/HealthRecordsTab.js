@@ -87,7 +87,7 @@ function AcuteAlertBanner({ records }) {
       borderRadius: 10, padding: '12px 16px', marginBottom: 20,
       display: 'flex', alignItems: 'flex-start', gap: 12,
     }}>
-      <span style={{ fontSize: 20, flexShrink: 0 }}>🚨</span>
+      <Icon name="alert" size={20} />
       <div>
         <div style={{ fontWeight: 700, color: '#b22020', fontSize: 13, marginBottom: 4 }}>
           Acute Alert — Immediate Review Required
@@ -1259,7 +1259,7 @@ export default function HealthRecordsTab({ patient, autoOpenRecordId = null }) {
             borderBottom: '2px solid #f0ece4',
             display: 'flex', alignItems: 'center', gap: 8,
           }}>
-            <span>📅</span>
+            <Icon name="calendar" size={13} />
             {date === 'No date' ? 'Date unknown' : formatDate(date)}
           </div>
           <div style={{ background: '#fff', border: '1px solid #ede7dc', borderRadius: 10, overflow: 'hidden' }}>

@@ -1,3 +1,4 @@
+import Icon from '../components/Icon';
 // src/pages/DoctorPatientDetailPage.jsx
 //
 // Sprint 11 changes:
@@ -218,7 +219,7 @@ function DiseaseRiskView({ report }) {
 
           {parsed.missing_markers?.length > 0 && (
             <div className="lt-missing" style={{ marginTop: 10 }}>
-              <span>⚠</span>
+              <Icon name="alert" size={15} />
               <span><strong>Missing:</strong> {parsed.missing_markers.join(', ')}</span>
             </div>
           )}
@@ -507,7 +508,7 @@ export default function DoctorPatientDetailPage() {
   if (error || !patient) return (
     <AppShell breadcrumbs={[{ label: 'My Patients', to: '/doctor/patients' }, { label: 'Patient' }]}>
       <div className="empty-state">
-        <div className="empty-icon">🔍</div>
+        <div className="empty-icon empty-icon--badge" aria-hidden="true"><Icon name="search" size={20} /></div>
         <div className="empty-title">{error || 'Patient not found.'}</div>
         <button className="btn btn-primary" style={{ marginTop: 16 }}
           onClick={() => navigate('/doctor/patients')}>Back to patients</button>

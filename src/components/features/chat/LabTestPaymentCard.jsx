@@ -17,6 +17,7 @@
 import React, { useState, useEffect } from 'react';
 import { payAndCreateLabTestOrder, payAndCreateLabTestOrderWithWallet } from '../../../utils/labTestPayment';
 import { walletAPI } from '../../../services/api';
+import Icon from '../../Icon';
 
 const C = {
   navy:       '#0d1e35',
@@ -107,7 +108,7 @@ export default function LabTestPaymentCard({
         }}
       >
         <div style={{ background: C.navy, padding: '10px 14px', display: 'flex', alignItems: 'center', gap: 8 }}>
-          <span style={{ fontSize: 16 }}>🧪</span>
+          <Icon name="vial" size={16} />
           <span style={{ color: C.white, fontSize: 12, fontWeight: 600, letterSpacing: 0.3 }}>
             LAB TEST ORDER
           </span>

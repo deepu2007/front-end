@@ -358,7 +358,8 @@ body {
 .notif-empty--error { color: var(--red); }
 
 .notif-empty-icon {
-  font-size: 20px;
+  display: flex;
+  justify-content: center;
   color: var(--green);
   margin-bottom: 6px;
 }
@@ -645,7 +646,13 @@ body {
   letter-spacing: 0.5px;
 }
 
-.card-title .card-title-icon { font-size: 15px; }
+/* Holds an <Icon>, not an emoji character, so it centres a box rather than
+   sizing text. Inherits the card title's colour. */
+.card-title .card-title-icon {
+  display: inline-flex;
+  align-items: center;
+  color: var(--brand-accent);
+}
 
 /* ─── Stat Cards ─────────────────────────────────────────────────────────── */
 .stats-row {
@@ -1091,7 +1098,7 @@ tbody tr:hover td { background: var(--bg-hover); }
   top: 50%;
   transform: translateY(-50%);
   color: var(--text-muted);
-  font-size: 14px;
+  display: flex;
   pointer-events: none;
 }
 

@@ -28,6 +28,7 @@ import {
 import EmptyState from '../EmptyState';
 import ErrorBoundary from '../ErrorBoundary';
 import EffectivePanelTab from '../healthrecords/EffectivePanelTab';
+import Icon from '../Icon';
 
 // ── Adapter: TriageReportDto → TriageReportModal prop shapes ──────────────────
 
@@ -231,7 +232,7 @@ function LowConfidenceBanner({ drawCount }) {
         borderRadius: 10, padding: '12px 16px', marginBottom: 16,
       }}
     >
-      <span style={{ fontSize: 18, flexShrink: 0, marginTop: 1 }}>⚠</span>
+      <Icon name="alert" size={18} />
       <div>
         <div style={{
           fontSize: 11, fontWeight: 700, textTransform: 'uppercase',
@@ -280,7 +281,7 @@ function ProhibitionZoneBanner({ details }) {
         borderRadius: 10, padding: '12px 16px', marginBottom: 16,
       }}
     >
-      <span style={{ fontSize: 18, flexShrink: 0, marginTop: 1 }}>🚫</span>
+      <Icon name="ban" size={18} />
       <div>
         <div style={{
           fontSize: 11, fontWeight: 700, textTransform: 'uppercase',
@@ -1099,7 +1100,7 @@ export default function DoctorTriageView({
       {/* ── Acute alert banner — always visible ── */}
       {triageResult.hasAcuteAlert && (
         <div className="rpt-acute" style={{ marginBottom: 16 }} role="alert">
-          <div className="rpt-acute-icon">🚨</div>
+          <div className="rpt-acute-icon"><Icon name="alert" size={20} /></div>
           <div>
             <div className="rpt-acute-title">Acute alert — immediate review required</div>
             <div className="rpt-acute-body">
@@ -1120,7 +1121,7 @@ export default function DoctorTriageView({
             borderRadius: 10, padding: '10px 14px', marginBottom: 16,
             display: 'flex', alignItems: 'center', gap: 10,
           }} role="alert">
-            <span style={{ fontSize: 18 }}>⚡</span>
+            <Icon name="bolt" size={18} />
             <div>
               <div style={{
                 fontSize: 11, fontWeight: 700, textTransform: 'uppercase',

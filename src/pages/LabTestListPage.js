@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { AppShell } from '../components/Layout';
 import { labTestOrderAPI } from '../services/api';
 import { STATUS_COLORS, minsUntilViewable } from '../utils/labTestUtils';
+import Icon from '../components/Icon';
 
 const BREADCRUMBS = [{ label: 'Lab Tests' }];
 
@@ -151,7 +152,7 @@ export default function LabTestListPage() {
 
       <div className="toolbar fade-in-up delay-2">
         <div className="search-input-wrap">
-          <span className="search-icon">🔍</span>
+          <span className="search-icon"><Icon name="search" size={15} /></span>
           <input
             className="search-input"
             placeholder="Search by patient, plan, test code, or Thyrocare order ID…"
@@ -199,7 +200,7 @@ export default function LabTestListPage() {
               <tr>
                 <td colSpan={9}>
                   <div className="empty-state">
-                    <div className="empty-icon">🧪</div>
+                    <div className="empty-icon empty-icon--badge" aria-hidden="true"><Icon name="vial" size={20} /></div>
                     <div className="empty-title">No lab tests found</div>
                     <div className="empty-desc">
                       {search || statusFilter !== 'ALL'
