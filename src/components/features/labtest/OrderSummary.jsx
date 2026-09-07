@@ -1,5 +1,6 @@
 import React from 'react';
 import { formatDisplayDate, formatPrice, slotLabel } from '../../../utils/labTestUtils';
+import Icon from '../../Icon';
 
 export default function OrderSummary({
   selectedPatient,
@@ -34,7 +35,7 @@ export default function OrderSummary({
           </ul>
 
           <div className="lab-summary-row">
-            <div className="lab-summary-icon">👤</div>
+            <div className="lab-summary-icon"><Icon name="person" size={16} /></div>
             <div>
               <div className="lab-summary-label">Patient</div>
               <div className={`lab-summary-value${!selectedPatient ? ' is-muted' : ''}`}>
@@ -51,7 +52,7 @@ export default function OrderSummary({
           </div>
 
           <div className="lab-summary-row">
-            <div className="lab-summary-icon">🧪</div>
+            <div className="lab-summary-icon"><Icon name="vial" size={16} /></div>
             <div>
               <div className="lab-summary-label">Test plan</div>
               <div className={`lab-summary-value${!selectedSku ? ' is-muted' : ''}`}>
@@ -66,7 +67,7 @@ export default function OrderSummary({
           </div>
 
           <div className="lab-summary-row">
-            <div className="lab-summary-icon">📅</div>
+            <div className="lab-summary-icon"><Icon name="calendar" size={16} /></div>
             <div>
               <div className="lab-summary-label">Appointment</div>
               <div className={`lab-summary-value${!selectedSlot ? ' is-muted' : ''}`}>
@@ -81,7 +82,7 @@ export default function OrderSummary({
 
           {address?.pincode && (
             <div className="lab-summary-row">
-              <div className="lab-summary-icon">📍</div>
+              <div className="lab-summary-icon"><Icon name="pin" size={16} /></div>
               <div>
                 <div className="lab-summary-label">Collection address</div>
                 <div className="lab-summary-value">
@@ -105,7 +106,7 @@ export default function OrderSummary({
               marginTop: insufficientWalletBalance ? 8 : 0,
             }}
           >
-            <div className="lab-summary-icon">👛</div>
+            <div className="lab-summary-icon"><Icon name="wallet" size={16} /></div>
             <div>
               <div className="lab-summary-label">Patient wallet balance</div>
               <div

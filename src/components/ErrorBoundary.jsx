@@ -29,6 +29,7 @@
 
 import React from 'react';
 import { BUILD_SHA_SHORT, BUILD_TIME } from '../buildInfo';
+import Icon from './Icon';
 
 export default class ErrorBoundary extends React.Component {
   constructor(props) {
@@ -78,7 +79,7 @@ export default class ErrorBoundary extends React.Component {
         maxWidth: 460,
         width: '100%',
       }}>
-        <div style={{ fontSize: 28 }} aria-hidden="true">⚠️</div>
+        <div className="empty-icon empty-icon--badge" aria-hidden="true"><Icon name="alert" size={28} /></div>
         <div style={{
           fontSize: 15, fontWeight: 600,
           color: 'var(--red)',

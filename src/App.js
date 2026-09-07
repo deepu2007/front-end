@@ -1,3 +1,4 @@
+import Icon from './components/Icon';
 // src/App.js
 // CHANGES:
 //   - /login  → PatientLoginPage  (phone + OTP)
@@ -295,7 +296,7 @@ function Placeholder({ title }) {
   return (
     <AppShell breadcrumbs={[{ label: title }]}>
       <div className="empty-state" style={{ paddingTop: 80 }}>
-        <div className="empty-icon">🚧</div>
+        <div className="empty-icon empty-icon--badge" aria-hidden="true"><Icon name="alert" size={20} /></div>
         <div className="empty-title">{title}</div>
         <div className="empty-desc">This section is coming soon</div>
       </div>

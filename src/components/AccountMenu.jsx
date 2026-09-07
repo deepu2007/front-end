@@ -16,6 +16,7 @@
 
 import React, { useState, useRef, useEffect } from 'react';
 import { NavLink } from 'react-router-dom';
+import Icon from './Icon';
 
 /**
  * @param {string}  initials     1–2 letters for the avatar
@@ -128,7 +129,7 @@ export default function AccountMenu({
               onMouseEnter={e => { e.currentTarget.style.background = 'var(--bg-subtle)'; }}
               onMouseLeave={e => { e.currentTarget.style.background = 'transparent'; }}
             >
-              <span style={{ fontSize: 16 }}>⚙️</span> Settings
+              <Icon name="settings" size={16} /> Settings
             </NavLink>
           )}
 
@@ -147,7 +148,7 @@ export default function AccountMenu({
             onMouseEnter={e => { e.currentTarget.style.background = 'var(--red-bg)'; }}
             onMouseLeave={e => { e.currentTarget.style.background = 'transparent'; }}
           >
-            <span style={{ fontSize: 16 }}>🚪</span> Sign out
+            <Icon name="logout" size={16} /> Sign out
           </button>
         </div>
       )}

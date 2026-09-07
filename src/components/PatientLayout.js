@@ -367,7 +367,7 @@ function MissingGenderBanner() {
 
   return (
     <div className="alert alert-info" style={{ marginBottom: 20 }}>
-      <span>⚠️</span>
+      <Icon name="alert" size={15} />
       <span>
         Your profile is missing your gender — some health assessments depend on it.{' '}
         <NavLink to="/patient/settings" style={{ fontWeight: 700, textDecoration: 'underline' }}>

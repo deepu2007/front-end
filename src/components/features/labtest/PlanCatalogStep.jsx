@@ -1,5 +1,6 @@
 import React from 'react';
 import { formatPrice, groupTests } from '../../../utils/labTestUtils';
+import Icon from '../../Icon';
 
 export default function PlanCatalogStep({
   currentStep,
@@ -41,7 +42,7 @@ export default function PlanCatalogStep({
         </div>
       ) : skuList.length === 0 ? (
         <div className="empty-state" style={{ padding: '40px 0' }}>
-          <div className="empty-icon">🧪</div>
+          <div className="empty-icon empty-icon--badge" aria-hidden="true"><Icon name="vial" size={20} /></div>
           <div className="empty-title">No plans found</div>
           <div className="empty-desc">No packages match for this patient. Try again later or contact support.</div>
         </div>

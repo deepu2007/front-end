@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { AppShell } from '../components/Layout';
 import { appointmentAPI } from '../services/api';
+import Icon from '../components/Icon';
 
 export default function AppointmentsPage() {
   const navigate = useNavigate();
@@ -56,7 +57,7 @@ export default function AppointmentsPage() {
             {loading
               ? <tr><td colSpan={7}><div className="loading-state"><div className="spinner" />Loading…</div></td></tr>
               : filtered.length === 0
-                ? <tr><td colSpan={7}><div className="empty-state"><div className="empty-icon">📅</div><div className="empty-title">No appointments found</div></div></td></tr>
+                ? <tr><td colSpan={7}><div className="empty-state"><div className="empty-icon empty-icon--badge" aria-hidden="true"><Icon name="calendar" size={20} /></div><div className="empty-title">No appointments found</div></div></td></tr>
                 : filtered.map(a => (
                   <tr key={a.id}>
                     <td>

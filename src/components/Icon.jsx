@@ -237,6 +237,82 @@ const ICONS = {
       <path d="M10 3.2c2.6 3 4.5 5.4 4.5 7.6a4.5 4.5 0 0 1-9 0c0-2.2 1.9-4.6 4.5-7.6Z" />
     </>
   ),
+  // ── Navigator / doctor surfaces ────────────────────────────────────────────
+  /** Every search field in the app. */
+  search: (
+    <>
+      <circle cx="8.8" cy="8.8" r="4.8" />
+      <path d="M12.4 12.4 16.5 16.5" />
+    </>
+  ),
+  /** Addresses, collection location. */
+  pin: (
+    <>
+      <path d="M10 17s5.2-5 5.2-8.6a5.2 5.2 0 0 0-10.4 0C4.8 12 10 17 10 17Z" />
+      <circle cx="10" cy="8.4" r="1.9" />
+    </>
+  ),
+  /** Permission denied / restricted screens. */
+  lock: (
+    <>
+      <path d="M5.2 9.2h9.6a1 1 0 0 1 1 1v5.3a1 1 0 0 1-1 1H5.2a1 1 0 0 1-1-1v-5.3a1 1 0 0 1 1-1Z" />
+      <path d="M7 9.2V6.9a3 3 0 0 1 6 0v2.3" />
+    </>
+  ),
+  /** Notifications. */
+  bell: (
+    <>
+      <path d="M5.6 13.6V9.2a4.4 4.4 0 0 1 8.8 0v4.4l1.2 1.8H4.4l1.2-1.8Z" />
+      <path d="M8.4 15.4a1.7 1.7 0 0 0 3.2 0" />
+    </>
+  ),
+  /** Help. */
+  help: (
+    <>
+      <circle cx="10" cy="10" r="6.8" />
+      <path d="M8.2 8a1.9 1.9 0 0 1 3.7.6c0 1.3-1.9 1.5-1.9 2.7" />
+      <circle cx="10" cy="14" r="0.8" />
+    </>
+  ),
+  /** Contraindication — a thing the patient must NOT do. */
+  ban: (
+    <>
+      <circle cx="10" cy="10" r="6.8" />
+      <path d="M5.2 14.8 14.8 5.2" />
+    </>
+  ),
+  /** Acute / urgent, where alert is already in use for something else. */
+  bolt: (
+    <>
+      <path d="M11.2 3 5.4 11.4h3.6L8.4 17l5.9-8.5h-3.6L11.2 3Z" />
+    </>
+  ),
+  /** Cardiac markers. */
+  heart: (
+    <>
+      <path d="M10 16.2S3.6 12.4 3.6 8.1A3.6 3.6 0 0 1 10 6a3.6 3.6 0 0 1 6.4 2.1c0 4.3-6.4 8.1-6.4 8.1Z" />
+    </>
+  ),
+  /** Contact details. */
+  phone: (
+    <>
+      <path d="M6.2 3.8h2.4l1.2 3-1.7 1.2a8.4 8.4 0 0 0 3.9 3.9l1.2-1.7 3 1.2v2.4a1.4 1.4 0 0 1-1.5 1.4C9.4 15 5 10.6 4.8 5.3a1.4 1.4 0 0 1 1.4-1.5Z" />
+    </>
+  ),
+  /** Medications, medical summary. */
+  pill: (
+    <>
+      <path d="M6.9 13.1 13.1 6.9a3.4 3.4 0 1 1 4.8 4.8l-6.2 6.2a3.4 3.4 0 1 1-4.8-4.8Z" transform="translate(-2.5 -2.5)" />
+      <path d="M7.5 7.5 12.5 12.5" />
+    </>
+  ),
+  /** Navigator — the person steering the patient's care. */
+  compass: (
+    <>
+      <circle cx="10" cy="10" r="6.8" />
+      <path d="M12.6 7.4 8.9 8.9 7.4 12.6 11.1 11.1 12.6 7.4Z" />
+    </>
+  ),
   /** Booking / order confirmed. */
   check: (
     <>

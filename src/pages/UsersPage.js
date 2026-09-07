@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { AppShell } from '../components/Layout';
 import { navigatorAPI } from '../services/api';
 import { useAuth } from '../context/AuthContext';
+import Icon from '../components/Icon';
 
 const ROLES = ['HEALTH_NAVIGATOR', 'ADMIN', 'DOCTOR', 'SUPPORT_STAFF'];
 
@@ -147,7 +148,7 @@ export default function UsersPage() {
     return (
       <AppShell breadcrumbs={[{ label: 'Users' }]}>
         <div className="empty-state" style={{ paddingTop: 80 }}>
-          <div className="empty-icon">🔒</div>
+          <div className="empty-icon empty-icon--badge" aria-hidden="true"><Icon name="lock" size={20} /></div>
           <div className="empty-title">Admin Access Required</div>
           <div className="empty-desc">You need admin privileges to manage users.</div>
         </div>
@@ -198,7 +199,7 @@ export default function UsersPage() {
       {/* Toolbar */}
       <div className="toolbar fade-in-up delay-2">
         <div className="search-input-wrap">
-          <span className="search-icon">🔍</span>
+          <span className="search-icon"><Icon name="search" size={15} /></span>
           <input className="search-input" placeholder="Search by name, email, role…"
             value={search} onChange={e => setSearch(e.target.value)} />
         </div>
@@ -216,7 +217,7 @@ export default function UsersPage() {
             {loading
               ? <tr><td colSpan={6}><div className="loading-state"><div className="spinner"/>Loading…</div></td></tr>
               : filtered.length === 0
-                ? <tr><td colSpan={6}><div className="empty-state"><div className="empty-icon">👤</div><div className="empty-title">No users found</div></div></td></tr>
+                ? <tr><td colSpan={6}><div className="empty-state"><div className="empty-icon empty-icon--badge" aria-hidden="true"><Icon name="person" size={20} /></div><div className="empty-title">No users found</div></div></td></tr>
                 : filtered.map(u => (
                   <tr key={u.id} style={{ opacity: u.isActive ? 1 : 0.55 }}>
                     <td>

@@ -29,6 +29,7 @@ import ErrorBoundary from '../components/ErrorBoundary';
 import ChatWindow from '../components/features/chat/ChatWindow';
 import { useChat } from '../hooks/useChat';
 import { buildTriageContext } from '../services/chatService';
+import Icon from '../components/Icon';
 
 const API_BASE =
   process.env.REACT_APP_API_URL ||
@@ -126,7 +127,7 @@ function ChatError({ error, onRetry }) {
       justifyContent: 'center', height: '100%', padding: '40px 24px', gap: 12,
       fontFamily: 'var(--font-body)',
     }}>
-      <div style={{ fontSize: 36 }}>💬</div>
+      <div className="empty-icon empty-icon--badge" aria-hidden="true"><Icon name="chat" size={30} /></div>
       <div style={{ fontFamily: 'var(--font-display)', fontSize: 17, fontWeight: 600, color: 'var(--text-primary)', textAlign: 'center' }}>
         {isSession ? 'Your session has expired' : 'Chat is unavailable right now'}
       </div>
@@ -211,7 +212,7 @@ export default function ChatPage() {
         height: '100dvh', fontFamily: 'var(--font-body)', color: 'var(--text-muted)',
       }}>
         <div style={{ textAlign: 'center' }}>
-          <div style={{ fontSize: 32, marginBottom: 12 }}>🔒</div>
+          <div className="empty-icon empty-icon--badge" aria-hidden="true"><Icon name="lock" size={30} /></div>
           <div>Please open the link sent to you on WhatsApp to start a chat.</div>
         </div>
       </div>
@@ -239,7 +240,7 @@ export default function ChatPage() {
           border: '1px solid var(--amber)', borderRadius: 'var(--radius-md)',
           padding: '10px 14px', fontSize: 13, fontFamily: 'var(--font-body)',
         }}>
-          <span aria-hidden="true">📋</span>
+          <Icon name="clipboard" size={15} />
           <span style={{ flex: 1 }}>
             Your health profile isn&rsquo;t finished. Completing it improves the
             accuracy of your risk score.

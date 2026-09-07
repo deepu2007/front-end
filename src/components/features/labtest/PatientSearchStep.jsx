@@ -1,5 +1,6 @@
 import React from 'react';
 import { ageFromDob } from '../../../utils/labTestUtils';
+import Icon from '../../Icon';
 
 export default function PatientSearchStep({
   currentStep,
@@ -64,7 +65,7 @@ export default function PatientSearchStep({
         <div ref={searchRef} style={{ position: 'relative' }}>
           <label className="form-label">Patient <span className="required">*</span></label>
           <div className="search-input-wrap" style={{ maxWidth: '100%' }}>
-            <span className="search-icon">🔍</span>
+            <span className="search-icon"><Icon name="search" size={15} /></span>
             <input
               className="search-input"
               style={{ maxWidth: '100%', paddingRight: searchLoading ? 36 : 12 }}
