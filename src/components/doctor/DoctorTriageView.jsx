@@ -1038,7 +1038,7 @@ export default function DoctorTriageView({
 
   if (!report) return (
     <EmptyState
-      icon="🧬"
+      icon="trend"
       title="No triage report yet"
       message="A triage report will appear here once a navigator runs one from the patient's health records."
     />

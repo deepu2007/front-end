@@ -567,9 +567,15 @@ body {
 }
 
 .nav-item .nav-icon {
+  /* Flex-centred, not text-align + font-size: the slot holds an SVG now, not an
+     emoji character. Inherits the item's colour, so the gold active state and
+     the muted resting state finally reach the icon too — an emoji ignored
+     currentColor and stayed whatever colour the OS drew it. */
   width: 20px;
-  text-align: center;
-  font-size: 16px;
+  height: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   flex-shrink: 0;
 }
 
@@ -2816,7 +2822,7 @@ tbody tr:hover td { background: var(--bg-hover); }
     color: #f08080;
   }
 
-  .doctor-tab-icon  { font-size: 20px; line-height: 1; }
+  .doctor-tab-icon  { display: flex; align-items: center; justify-content: center; height: 20px; }
   .doctor-tab-label { font-size: 10px; font-weight: 500; line-height: 1; }
 
   /* Remove sidebar left margin for doctors on mobile */
@@ -3155,7 +3161,21 @@ tbody tr:hover td { background: var(--bg-hover); }
   text-align: center;
 }
 
-.patient-gate-icon { font-size: 34px; margin-bottom: 10px; }
+/* Badge form, matching .empty-icon--badge: the gate is the first thing a new
+   patient sees after login, so its icon should be the same object as every
+   other icon in the product. */
+.patient-gate-icon {
+  width: 56px;
+  height: 56px;
+  margin: 0 auto 14px;
+  border-radius: var(--radius-lg);
+  background: var(--brand-light);
+  border: 1px solid var(--border);
+  color: var(--brand-accent);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
 
 .patient-gate-title {
   font-family: var(--font-display);

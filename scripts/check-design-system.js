@@ -54,7 +54,7 @@ const CLEAN_GLOBS = [
   // deliberately NOT here yet: its status colour maps still carry ~10
   // pre-existing hex values that this change did not touch.
   'components/EmptyState.jsx',
-  'components/EmptyStateIcon.jsx',
+  'components/Icon.jsx',
   'components/PageHead.jsx',
   'pages/PatientLabTestsPage.jsx',
   'pages/PatientHealthTimeline.jsx',

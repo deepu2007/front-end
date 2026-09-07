@@ -27,6 +27,7 @@ import { useAutoTriage, TRIAGE_STAGES } from '../components/healthrecords/useAut
 import IdentityMismatchModal from '../components/healthrecords/IdentityMismatchModal';
 import RiskModelSelect, { DEFAULT_MODEL_SELECTION } from '../components/RiskModelSelect';
 import { RECORD_TYPES } from '../constants/recordTypes';
+import Icon from '../components/Icon';
 
 const MAX_FILE_MB = 20;
 
@@ -371,7 +372,9 @@ export default function PatientUploadPage() {
               </>
             ) : (
               <>
-                <div style={{ fontSize: 36, marginBottom: 12 }}>📎</div>
+                <div className="empty-icon empty-icon--badge" aria-hidden="true">
+              <Icon name="paperclip" size={24} />
+            </div>
                 <div style={{
                   fontSize: 15, fontWeight: 600,
                   color: 'var(--text-primary)', marginBottom: 6,

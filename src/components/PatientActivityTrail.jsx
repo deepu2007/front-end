@@ -102,7 +102,7 @@ export default function PatientActivityTrail({ patientId }) {
 
       {!loading && entries.length === 0 && !error && (
         <EmptyState
-          icon="🕓"
+          icon="clock"
           title="Nothing recorded yet"
           message="Activity appears here as reports are uploaded, appointments booked and care decisions made."
         />

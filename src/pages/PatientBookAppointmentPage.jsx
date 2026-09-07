@@ -31,6 +31,7 @@ import { PatientAppShell } from '../components/PatientLayout';
 import { usePatient } from '../context/PatientContext';
 import { doctorAPI, appointmentAPI, walletAPI } from '../services/api';
 import { payAndCreateAppointment, payAndCreateAppointmentWithWallet } from '../utils/appointmentPayment';
+import Icon from '../components/Icon';
 
 const MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
 const DAYS   = ['Su','Mo','Tu','We','Th','Fr','Sa'];
@@ -211,7 +212,9 @@ export default function PatientBookAppointmentPage() {
         { label: 'Booking Confirmed' },
       ]}>
         <div className="empty-state" style={{ paddingTop: 60 }}>
-          <div className="empty-icon">✅</div>
+          <div className="empty-icon empty-icon--badge" aria-hidden="true">
+            <Icon name="check" size={22} />
+          </div>
           <div className="empty-title">Appointment confirmed</div>
           <div className="empty-desc">
             Your appointment on <strong>{formatDate(selectedDate)}</strong> at{' '}
