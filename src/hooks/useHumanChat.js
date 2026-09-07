@@ -39,7 +39,23 @@ export function useHumanChat(conversationId) {
 
   // Load history + subscribe to live updates whenever conversationId changes.
   useEffect(() => {
-    if (!conversationId) return;
+    if (!conversationId) {
+      // No conversation to load — reset to a clean, NON-loading state.
+      //
+      // This used to be a bare `return`, which left `loading` on its initial
+      // `true` forever, because nothing else ever set it false. Any consumer
+      // that renders on chat.loading then showed "Loading conversation…"
+      // indefinitely for a conversation that does not exist. PatientCareTeamPage
+      // hit exactly that; StaffConversationPage passes conversation?.id and is
+      // undefined on first render, so it was exposed too and only escaped
+      // because it gates the whole view on its own loading flag.
+      //
+      // "There is no thread" is a real, settled state, not a pending one.
+      setMessages([]);
+      setError(null);
+      setLoading(false);
+      return;
+    }
     let cancelled = false;
     reconnectAttemptsRef.current = 0;
     hiddenRef.current = document.visibilityState === 'hidden';
