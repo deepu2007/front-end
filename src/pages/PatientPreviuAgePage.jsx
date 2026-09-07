@@ -12,6 +12,7 @@
 import React, { useEffect, useState } from 'react';
 import { PatientAppShell } from '../components/PatientLayout';
 import { usePatient } from '../context/PatientContext';
+import Icon from '../components/Icon';
 
 const API_BASE = process.env.REACT_APP_API_URL
   || 'https://previuagenticplatform-production.up.railway.app/api';
@@ -106,7 +107,9 @@ export default function PatientPreviuAgePage() {
             background: 'var(--bg-subtle)', border: '1px solid var(--border)',
             borderRadius: 'var(--radius-lg)', padding: '28px 24px', textAlign: 'center',
           }}>
-            <div style={{ fontSize: 32, marginBottom: 12 }}>🧬</div>
+            <div className="empty-icon empty-icon--badge" aria-hidden="true">
+            <Icon name="trend" size={22} />
+          </div>
             <div style={{ fontWeight: 600, color: 'var(--text-primary)', marginBottom: 8 }}>
               Score not available yet
             </div>

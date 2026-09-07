@@ -22,11 +22,11 @@
 //      and no icon at all. Three designs of "nothing here yet" in one sidebar.
 //
 // So: `framed` for the surface, `icon` accepting a name from the shared SVG set
-// (EmptyStateIcon) instead of an emoji, `secondaryAction` for the "or do this
+// (Icon) instead of an emoji, `secondaryAction` for the "or do this
 // instead" route, and `hint` for the reassurance line under the CTA.
 //
 // Props:
-//   icon            — a name from EMPTY_ICON_NAMES (rendered as an SVG badge),
+//   icon            — a name from ICON_NAMES (rendered as an SVG badge),
 //                     or any other string, which is rendered as an emoji so
 //                     existing call sites keep exactly the look they have
 //   title           — what's missing
@@ -41,7 +41,7 @@
 //   compact         — tighter padding, for empty states inside small summary
 //                     cards rather than filling a whole page
 import React from 'react';
-import EmptyStateIcon, { EMPTY_ICON_NAMES } from './EmptyStateIcon';
+import Icon, { ICON_NAMES } from './Icon';
 
 export default function EmptyState({
   icon = 'inbox',
@@ -53,7 +53,7 @@ export default function EmptyState({
   framed = false,
   compact = false,
 }) {
-  const isNamedIcon = EMPTY_ICON_NAMES.includes(icon);
+  const isNamedIcon = ICON_NAMES.includes(icon);
   const className = `empty-state${framed && !compact ? ' empty-state--panel' : ''}`;
 
   return (
@@ -64,7 +64,7 @@ export default function EmptyState({
           aria-hidden="true"
           style={compact ? { width: 40, height: 40, marginBottom: 10 } : undefined}
         >
-          <EmptyStateIcon name={icon} size={compact ? 16 : 20} />
+          <Icon name={icon} size={compact ? 16 : 20} />
         </div>
       ) : (
         // Emoji path — every pre-existing call site passes one of these, and

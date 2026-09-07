@@ -30,6 +30,7 @@ import HumanChatWindow from '../components/chat/HumanChatWindow';
 import NewConversationPicker from '../components/chat/NewConversationPicker';
 import SubscriberSearchPicker from '../components/chat/SubscriberSearchPicker';
 import avatarTint from '../utils/avatarTint';
+import Icon from '../components/Icon';
 
 function initials(name) {
   if (!name) return '?';
@@ -134,7 +135,7 @@ export default function TeamInboxPage() {
                 aria-label="Message a doctor or navigator"
                 className="icon-btn-round"
               >
-                🩺
+                <Icon name="stethoscope" size={14} />
               </button>
               <button
                 type="button"
@@ -143,7 +144,7 @@ export default function TeamInboxPage() {
                 aria-label="Message a subscriber"
                 className="icon-btn-round"
               >
-                🇦🇪
+                <Icon name="person" size={14} />
               </button>
             </div>
           </div>
