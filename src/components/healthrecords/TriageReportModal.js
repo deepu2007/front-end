@@ -878,8 +878,11 @@ function DeterministicMarkersTab({ m3, triage }) {
 
         const M3Row = ({ m }) => (
           <div className="rpt-mrow">
-            <div className="rpt-mn">{(m.name || m.code || '—').toUpperCase()}</div>
-            <div className="rpt-mv" style={{ fontFamily:'var(--rpt-fm)', fontSize:11 }}>{m.code || '—'}</div>
+            <div className="rpt-mn">
+              {(m.name || m.code || '—').toUpperCase()}
+              {m.code && <small>{m.code}</small>}
+            </div>
+            <div className="rpt-mv">{m.value ?? '—'}<small>{m.unit}</small></div>
             <div className="rpt-ref">
               {m.range || (m.system ? m.system.charAt(0) + m.system.slice(1).toLowerCase() : '—')}
             </div>
@@ -920,8 +923,11 @@ function DeterministicMarkersTab({ m3, triage }) {
           </div>
           {m3.unscored.map((m,i) => (
             <div key={i} className="rpt-mrow">
-              <div className="rpt-mn">{(m.name || m.code || '—').toUpperCase()}</div>
-              <div className="rpt-mv" style={{ fontFamily:'var(--rpt-fm)', fontSize:11 }}>{m.code || '—'}</div>
+              <div className="rpt-mn">
+                {(m.name || m.code || '—').toUpperCase()}
+                {m.code && <small>{m.code}</small>}
+              </div>
+              <div className="rpt-mv">{m.value ?? '—'}<small>{m.unit}</small></div>
               <div className="rpt-ref">{UNSCORED_REASON[m.reason] || m.reason || '—'}</div>
               <div style={{ fontSize:10.5, color:'var(--rpt-ink-4)' }}>not counted</div>
             </div>
