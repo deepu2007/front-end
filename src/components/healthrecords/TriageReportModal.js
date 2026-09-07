@@ -803,7 +803,7 @@ function MarkersTab({ markers, triage }) {
 //    so a reader isn't left guessing whether it's a subset of, or the same
 //    list as, the Claude-scored markers above it) ─────────────────────────
 
-function DeterministicMarkersTab({ m3, triage }) {
+function DeterministicMarkersTab({ m3, triage, readOnly = false }) {
   // The engine formerly labelled "Model 3". V105: shown for review always;
   // whether it also drives THIS triage's consensus depends on the
   // per-triage model selection — see resolvedRiskModel()/model3() above.
@@ -848,6 +848,26 @@ function DeterministicMarkersTab({ m3, triage }) {
           {m3.scored.length} scored · {Object.keys(m3.systems).length} system{Object.keys(m3.systems).length === 1 ? '' : 's'}
         </div>
       </div>
+
+      {/* Constitution §"Recalibration Framework" score bands — internal
+          reference for interpreting the "Deterministic Model NN" badge
+          below and the per-system severity badges (both derived from the
+          same 0.00–1.00 PREVIU_PRIORITY_SCORE, ×100 here to match what's
+          on screen). Nav/Doctor only: a patient reading their own report
+          should not be shown the internal scoring rubric, and this never
+          reaches the exported PDF since triageReportPrint.js builds that
+          section from its own separate HTML template, not this component. */}
+      {!readOnly && (
+        <div style={{
+          background:'var(--rpt-info-tint)', border:'1px solid var(--rpt-info)',
+          borderRadius:10, padding:'9px 14px', marginBottom:10,
+          fontSize:11, color:'var(--rpt-info)', lineHeight:1.6,
+        }}>
+          <strong>Recalibration Framework score bands</strong> (internal reference,
+          not shown to patients): GREEN 0&ndash;20 &middot; WATCHFUL 21&ndash;35 &middot;
+          AMBER 36&ndash;55 &middot; RED 56&ndash;79 &middot; CRITICAL 80&ndash;100.
+        </div>
+      )}
 
       {Object.keys(m3.systems).length > 0 && (
         <div className="rpt-panel" style={{ marginBottom:10 }}>
@@ -2929,7 +2949,7 @@ export default function TriageReportModal({ triageResult, healthRecord, patient,
           <div className="rpt-tab-panel">
             {tab === 'overview'    && <OverviewTab    triage={triageResult} markers={markers} missing={allMissing} />}
             {tab === 'markers'       && <MarkersTab             markers={markers} triage={triageResult} />}
-            {tab === 'deterministic' && <DeterministicMarkersTab m3={m3Evidence} triage={triageResult} />}
+            {tab === 'deterministic' && <DeterministicMarkersTab m3={m3Evidence} triage={triageResult} readOnly={readOnly} />}
             {tab === 'risk'          && <RiskErrorBoundary><RiskTab triage={triageResult} markers={markers} /></RiskErrorBoundary>}
             {tab === 'trajectory'  && <TrajectoryTab  triage={triageResult} markers={markers} history={triageHistory} healthRecord={healthRecord} patient={patient} />}
             {tab === 'convergence' && <ConvergenceTab triage={triageResult} markers={markers} />}
