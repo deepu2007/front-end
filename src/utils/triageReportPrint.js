@@ -108,9 +108,16 @@ const M3_UNSCORED = {
   SEVERITY_UNRESOLVED:   'could not be classified',
 };
 
-export const buildPrintHtml = (reportId, patient, triage, markers, missing, healthRecord, history = [], m3 = { scored: [], unscored: [], systems: {} }) => {
+export const buildPrintHtml = (reportId, patient, triage, markers, missing, healthRecord, history = [], m3 = { scored: [], unscored: [], systems: {} }, readOnly = false) => {
   const level = rl(triage.consensusRiskLevel);
   const score = triage.consensusRiskScore ?? 0;
+  // Clinical Detail (08, Layer 11 "Navigator Actions") is Nav/Doctor/Admin
+  // only — a patient-downloaded PDF must not carry internal escalation
+  // directives any more than the on-screen tab does (TriageReportModal.js
+  // hides the tab itself the same way, off the same flag). Section 08 is
+  // simply skipped below when readOnly, and Lifestyle renumbers to fill the
+  // gap rather than leaving "07, 09" with no 08 in a patient's PDF.
+  const lifestyleNum = readOnly ? '08' : '09';
   // V105 introduced a per-triage resolved model (which of Claude/
   // Deterministic actually decided consensus for THIS triage), but the
   // report deliberately does not call that distinction out — governance
@@ -771,7 +778,7 @@ ${groups.map(g => {
 }).join('')}`;
 })()}
 
-${(()=>{
+${readOnly ? '' : (()=>{
   // ── 08 Clinical Detail (Layers 11-16; formerly "Care Plan" — renamed to
   //    stop colliding with the separate patient-facing "Care Plan" page at
   //    /patient/care-plan, PatientCarePlanPage.jsx, a different feature) ──
@@ -869,7 +876,7 @@ ${(()=>{
   const rec = (triage.lifestyleRecommendation || '').trim();
   if (!rec) {
     return `
-${tabHead('09','Lifestyle')}
+${tabHead(lifestyleNum,'Lifestyle')}
 <div class="note">
   No lifestyle recommendation had been generated when this report was exported.
   The plan is produced by the AI lifestyle engine roughly 90 seconds after a
@@ -878,7 +885,7 @@ ${tabHead('09','Lifestyle')}
   }
   const paras = rec.split(/\n\n+/).map(x => x.trim()).filter(Boolean);
   return `
-${tabHead('09','Lifestyle')}
+${tabHead(lifestyleNum,'Lifestyle')}
 <div class="ls-badges">
   <span class="ls-badge">Layer 3 · AI Lifestyle Engine</span>
   <span class="ls-badge alt">v5.7 Protocol</span>
@@ -915,6 +922,13 @@ ${tabHead('09','Lifestyle')}
 //                        recent entry from GET /api/patients/{id}/triage-history
 // @param triageHistory   the full array from that same endpoint, for trend context
 // @returns { success: true } or { success: false, reason: 'popup_blocked' | 'no_data' }
+// Reachable only from TriageReportCard (chat's download_triage_report tool
+// card), which is only ever rendered inside useChat.js/ChatPage.jsx — routed
+// exclusively behind PatientRoute (/chat, /patient/chat). There is no
+// staff/doctor equivalent on this pipeline, so this is unconditionally a
+// patient download: readOnly=true is passed to buildPrintHtml() below, not
+// detected, the same way TriageReportModal.js's own "Download PDF" button
+// hides Clinical Detail off its readOnly prop for PatientTriageResultPage.
 export function downloadTriageReportPdf(patient, triageResult, triageHistory = []) {
   if (!triageResult) {
     return { success: false, reason: 'no_data' };
@@ -942,7 +956,7 @@ export function downloadTriageReportPdf(patient, triageResult, triageHistory = [
   }
 
   const html = buildPrintHtml(reportId, patient, triageResult, markers, allMissing,
-                              healthRecord, triageHistory);
+                              healthRecord, triageHistory, undefined, true);
   win.document.open();
   win.document.write(html);
   win.document.close();
