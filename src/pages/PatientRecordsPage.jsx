@@ -73,7 +73,7 @@ function actionBtnStyle(primary) {
 
 export default function PatientRecordsPage() {
   const { patient }  = usePatient();
-  const toast        = useToast();
+  const { toast }    = useToast();
   const navigate      = useNavigate();
 
   const [records, setRecords]           = useState([]);

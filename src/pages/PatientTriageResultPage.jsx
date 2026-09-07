@@ -154,7 +154,7 @@ export default function PatientTriageResultPage() {
   const { triageId }          = useParams();
   const navigate              = useNavigate();
   const { patient }           = usePatient();
-  const toast                 = useToast();
+  const { toast }             = useToast();
   const [result, setResult]   = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError]     = useState(null);
