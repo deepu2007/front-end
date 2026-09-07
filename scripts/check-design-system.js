@@ -49,6 +49,17 @@ const CLEAN_GLOBS = [
   'pages/TeamInboxPage.jsx',
   'pages/StaffConversationPage.jsx',
   'pages/SubscriberChatPage.jsx',
+  // Patient portal — converged when the new-patient empty states were unified
+  // onto .page-shell/.page-head/.empty-state. PatientAppointmentsPage is
+  // deliberately NOT here yet: its status colour maps still carry ~10
+  // pre-existing hex values that this change did not touch.
+  'components/EmptyState.jsx',
+  'components/EmptyStateIcon.jsx',
+  'components/PageHead.jsx',
+  'pages/PatientLabTestsPage.jsx',
+  'pages/PatientHealthTimeline.jsx',
+  'pages/PatientCarePlanPage.jsx',
+  'pages/PatientRecordsPage.jsx',
 ];
 
 // The one stylesheet allowed to define tokens and the shared class library.

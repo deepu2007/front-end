@@ -1628,14 +1628,173 @@ tbody tr:hover td { background: var(--bg-hover); }
 
 @keyframes spin { to { transform: rotate(360deg); } }
 
+/* ─── Empty state ─────────────────────────────────────────────────────────────
+   An empty screen is the FIRST screen every new patient sees, on every page
+   at once, so it is load-bearing product surface rather than a fallback. The
+   previous version read as an error: a bare OS emoji, a title in
+   --text-secondary (which looks disabled next to a real heading), and 13px
+   muted body text floating directly on the cream canvas with no container.
+   Four pages each hand-rolled their own variant on top of that, so a new
+   patient clicking through the sidebar saw four different designs of "nothing
+   here yet".
+
+   What changed, and why each part:
+     - the icon is an SVG in a tinted squircle badge, not an emoji. Emoji
+       render per-OS, carry their own colours, and land at four different
+       visual weights next to each other — the exact reason the four screens
+       looked unrelated.
+     - the title is --font-display at --text-primary, matching .page-head__title.
+       It is a heading, so it should not be the colour of secondary text.
+     - the description is width-capped in ch so the line length stays readable
+       whatever the container width, instead of stretching to the panel edge.
+     - .empty-state--panel gives it a surface, so it reads as a deliberate
+       state and not as a page that failed to load. Opt-in, because the same
+       component renders INSIDE cards (SubscriberBeneficiaryDetailPage's
+       tab panels, PatientActivityTrail) where a second border would nest.
+     - actions and a hint line, because "nothing here yet" is only useful if it
+       says what to do next. */
 .empty-state {
   text-align: center;
   padding: 60px 20px;
   color: var(--text-muted);
 }
-.empty-state .empty-icon { font-size: 40px; margin-bottom: 14px; }
-.empty-state .empty-title { font-size: 16px; font-weight: 700; color: var(--text-secondary); margin-bottom: 6px; }
-.empty-state .empty-desc  { font-size: 13px; }
+.empty-state--panel {
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+  padding: 52px 32px;
+}
+.empty-state .empty-icon {
+  font-size: 40px;
+  margin-bottom: 14px;
+  line-height: 1;
+}
+/* Badge form — used when the icon is an SVG rather than an emoji, so the
+   emoji call sites elsewhere in the app keep their current look untouched. */
+.empty-state .empty-icon--badge {
+  width: 56px;
+  height: 56px;
+  margin: 0 auto 18px;
+  border-radius: var(--radius-lg);
+  background: var(--brand-light);
+  border: 1px solid var(--border);
+  color: var(--brand-accent);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0;
+}
+.empty-state .empty-icon--badge svg { display: block; }
+.empty-state .empty-title {
+  font-family: var(--font-display);
+  font-size: 19px;
+  font-weight: 600;
+  color: var(--text-primary);
+  margin-bottom: 8px;
+  line-height: 1.3;
+}
+.empty-state .empty-desc {
+  font-size: 13.5px;
+  color: var(--text-secondary);
+  line-height: 1.7;
+  max-width: 42ch;
+  margin: 0 auto;
+}
+.empty-state .empty-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 22px;
+}
+/* The "or do this instead" affordance. A second primary button would compete
+   with the first; a plain link is the weight this deserves. */
+.empty-state .empty-link {
+  background: none;
+  border: none;
+  padding: 4px 2px;
+  font-family: var(--font-body);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--brand-accent);
+  cursor: pointer;
+  border-radius: var(--radius-sm);
+}
+.empty-state .empty-link:hover { text-decoration: underline; }
+.empty-state .empty-link:focus-visible { outline: 2px solid var(--brand-accent); outline-offset: 2px; }
+/* Reassurance under the CTA ("takes about a minute"). Small, muted, optional —
+   it is the line that makes an empty state feel considered rather than dead. */
+.empty-state .empty-hint {
+  font-size: 12px;
+  color: var(--text-muted);
+  margin-top: 12px;
+  line-height: 1.6;
+}
+
+/* ─── Page shell + page head ──────────────────────────────────────────────────
+   Every patient-portal page repeated `maxWidth: 680, margin: 0 auto, padding:
+   24px 16px 60px` inline — except the ones that forgot, which is why My Lab
+   Tests and My Appointments ran full-bleed while My Documents and My Care Plan
+   sat in a centred column. Same title in four sizes (22px/24px), the subtitle
+   in two (13px/14px), and the gold eyebrow on two pages out of six.
+
+   .page-shell owns the column; .page-head owns the eyebrow/title/subtitle/
+   actions row. Note .main-content already supplies the outer padding, so this
+   adds only the bottom breathing room. */
+.page-shell {
+  max-width: 680px;
+  margin: 0 auto;
+  padding-bottom: 48px;
+}
+.page-shell--wide { max-width: 960px; }
+
+.page-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-bottom: 24px;
+}
+.page-head__text { min-width: 0; }
+.page-head__eyebrow {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--brand-accent);
+  margin-bottom: 6px;
+}
+.page-head__title {
+  font-family: var(--font-display);
+  font-size: 24px;
+  font-weight: 700;
+  color: var(--text-primary);
+  margin: 0 0 6px;
+  line-height: 1.25;
+}
+.page-head__sub {
+  font-size: 14px;
+  color: var(--text-secondary);
+  line-height: 1.6;
+  margin: 0;
+  max-width: 56ch;
+}
+.page-head__actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+@media (max-width: 640px) {
+  .empty-state { padding: 44px 16px; }
+  .empty-state--panel { padding: 40px 20px; }
+  .page-head__title { font-size: 21px; }
+  .page-head { margin-bottom: 20px; }
+}
 
 /* ─── Alert ──────────────────────────────────────────────────────────────── */
 .alert {

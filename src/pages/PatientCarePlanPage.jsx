@@ -17,6 +17,8 @@
 import { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { PatientAppShell } from '../components/PatientLayout';
+import PageHead from '../components/PageHead';
+import EmptyState from '../components/EmptyState';
 import { usePatient } from '../context/PatientContext';
 
 const API_BASE = process.env.REACT_APP_API_URL
@@ -87,8 +89,8 @@ function ActionItemCard({ item }) {
   return (
     <div style={{
       background: 'var(--bg-surface)',
-      border: `1px solid ${item.completed ? 'var(--border, #ddd8cf)' : cfg.bg}`,
-      borderLeft: `4px solid ${item.completed ? 'var(--border, #ddd8cf)' : cfg.color}`,
+      border: `1px solid ${item.completed ? 'var(--border)' : cfg.bg}`,
+      borderLeft: `4px solid ${item.completed ? 'var(--border)' : cfg.color}`,
       borderRadius: 10, padding: '16px 18px',
       opacity: item.completed ? 0.7 : 1,
       transition: 'opacity 0.2s',
@@ -147,41 +149,25 @@ function ActionItemCard({ item }) {
 
 // ── Empty state ───────────────────────────────────────────────────────────
 
+/**
+ * Was a hand-rolled card: a 📋 emoji, its own type scale, its own border and
+ * radius. It was the BEST-looking of the portal's empty states, which is
+ * exactly the problem — the shared EmptyState had to be brought up to this
+ * standard so the other five screens could match it, rather than this one
+ * staying ahead alone.
+ */
 function EmptyCarePlan() {
   const navigate = useNavigate();
   return (
-    <div style={{
-      textAlign: 'center', padding: '48px 24px',
-      background: 'var(--bg-surface)', borderRadius: 12,
-      border: '1px solid var(--border, #ddd8cf)',
-    }}>
-      <div style={{ fontSize: 40, marginBottom: 16 }}>📋</div>
-      <div style={{
-        fontSize: 18, fontWeight: 600, color: 'var(--text-primary)',
-        fontFamily: 'var(--font-display)', marginBottom: 8,
-      }}>
-        No care plan yet
-      </div>
-      <p style={{
-        fontSize: 13, color: 'var(--text-secondary)', lineHeight: 1.7,
-        fontFamily: 'var(--font-body)', maxWidth: 320, margin: '0 auto 20px',
-      }}>
-        Your care plan will appear here once your navigator or doctor assigns action items
-        after reviewing your health reports.
-      </p>
-      <button
-        type="button"
-        onClick={() => navigate('/patient/chat')}
-        style={{
-          border: 'none', borderRadius: 8, padding: '10px 20px',
-          fontSize: 13, fontWeight: 600, cursor: 'pointer',
-          background: 'var(--brand-dark)', color: 'var(--text-inverse)',
-          fontFamily: 'var(--font-body)',
-        }}
-      >
-        Ask Previu about next steps
-      </button>
-    </div>
+    <EmptyState
+      framed
+      icon="clipboard"
+      title="No care plan yet"
+      message="Your care plan appears here once your navigator or doctor has reviewed
+               your reports and assigned action items."
+      action={{ label: 'Ask Previu about next steps', onClick: () => navigate('/patient/chat') }}
+      hint="Upload a blood test report to get your first review started."
+    />
   );
 }
 
@@ -247,31 +233,12 @@ export default function PatientCarePlanPage() {
 
   return (
     <PatientAppShell breadcrumbs={[{ label: 'My Care Plan' }]}>
-      <div style={{
-        maxWidth: 680, margin: '0 auto', padding: '24px 16px 60px',
-      }}>
-        {/* Header */}
-        <div style={{ marginBottom: 24 }}>
-          <div style={{
-            fontSize: 11, fontWeight: 700, letterSpacing: '0.1em',
-            textTransform: 'uppercase', color: 'var(--brand-accent)',
-            fontFamily: 'var(--font-body)', marginBottom: 6,
-          }}>
-            Your health journey
-          </div>
-          <h1 style={{
-            fontFamily: 'var(--font-display)', fontSize: 24,
-            color: 'var(--text-primary)', margin: '0 0 8px',
-          }}>
-            My Care Plan
-          </h1>
-          <p style={{
-            fontSize: 14, color: 'var(--text-secondary)',
-            fontFamily: 'var(--font-body)', lineHeight: 1.6, margin: 0,
-          }}>
-            Action items assigned by your health navigator and doctor.
-          </p>
-        </div>
+      <div className="page-shell">
+        <PageHead
+          eyebrow="Your health journey"
+          title="My Care Plan"
+          subtitle="Action items assigned by your health navigator and doctor."
+        />
 
         {/* Stats row */}
         {!loading && items.length > 0 && (
@@ -286,7 +253,7 @@ export default function PatientCarePlanPage() {
             ].map(s => (
               <div key={s.label} style={{
                 background: 'var(--bg-surface)', borderRadius: 10, padding: '14px 16px',
-                border: '1px solid var(--border, #ddd8cf)', textAlign: 'center',
+                border: '1px solid var(--border)', textAlign: 'center',
               }}>
                 <div style={{
                   fontSize: 26, fontWeight: 700, color: s.color,
@@ -323,7 +290,7 @@ export default function PatientCarePlanPage() {
                   padding: '6px 14px', borderRadius: 20, cursor: 'pointer',
                   fontSize: 12, fontWeight: filter === tab.key ? 600 : 400,
                   fontFamily: 'var(--font-body)',
-                  border: `1.5px solid ${filter === tab.key ? 'var(--brand-dark)' : 'var(--border, #ddd8cf)'}`,
+                  border: `1.5px solid ${filter === tab.key ? 'var(--brand-dark)' : 'var(--border)'}`,
                   background: filter === tab.key ? 'var(--brand-dark)' : 'var(--bg-surface)',
                   color: filter === tab.key ? 'var(--text-inverse)' : 'var(--text-secondary)',
                   transition: 'all 0.15s',
@@ -372,7 +339,7 @@ export default function PatientCarePlanPage() {
           <div style={{
             marginTop: 28, padding: '16px 18px', borderRadius: 12,
             background: 'var(--bg-subtle)',
-            border: '1px solid var(--border, #ddd8cf)',
+            border: '1px solid var(--border)',
             display: 'flex', alignItems: 'center', gap: 14,
           }}>
             <div style={{ fontSize: 22, flexShrink: 0 }}>💬</div>
