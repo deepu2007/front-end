@@ -23,9 +23,21 @@
   --text-muted:    #8a8f9a;
   --text-inverse:  #ffffff;
 
-  /* Border */
-  --border:        #ddd8cf;   /* warm border */
-  --border-strong: #b8b0a4;
+  /* Border
+     Both values were far too light to do the job this palette gives them.
+     A white --bg-surface panel on the cream --bg-canvas is only 1.18:1, so on
+     every screen the BORDER is the only thing separating a widget from the
+     page — and --border was 1.20:1 against that canvas, --border-strong 1.82:1.
+     Nothing defined the edge of anything, which is exactly how it looked.
+     WCAG 1.4.11 wants 3:1 for a boundary that identifies a component.
+
+       --border        2.22:1 on canvas / 2.62:1 on white — the workhorse.
+                       122 inline `var(--border)` uses across src/ inherit this,
+                       so the bump reaches every widget without touching them.
+       --border-strong 3.20:1 / 3.77:1 — passes 1.4.11 on BOTH grounds. The
+                       outer edge of a panel, card, input or outlined button. */
+  --border:        #a89f90;
+  --border-strong: #8c8275;
 
   /* Status */
   --green:   #2d7a4f;
@@ -610,7 +622,7 @@ body {
   background: var(--bg-surface);
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-sm);
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-strong);
   padding: 22px;
   margin-bottom: 18px;
 }
@@ -641,7 +653,7 @@ body {
   background: var(--bg-surface);
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-sm);
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-strong);
   padding: 18px 20px;
   transition: box-shadow 0.2s;
 }
@@ -983,7 +995,7 @@ body {
   background: var(--bg-surface);
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-sm);
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-strong);
   overflow: hidden;
 }
 
@@ -1161,7 +1173,7 @@ tbody tr:hover td { background: var(--bg-hover); }
 .form-input,
 .form-select,
 .form-textarea {
-  border: 1.5px solid var(--border);
+  border: 1.5px solid var(--border-strong);
   border-radius: var(--radius-sm);
   padding: 9px 12px;
   font-family: var(--font-body);
@@ -1421,7 +1433,7 @@ tbody tr:hover td { background: var(--bg-hover); }
 /* ─── Address Cards ──────────────────────────────────────────────────────── */
 .address-card {
   background: var(--bg-surface);
-  border: 1.5px solid var(--border);
+  border: 1.5px solid var(--border-strong);
   border-radius: var(--radius-md);
   padding: 20px;
   position: relative;
@@ -1660,7 +1672,7 @@ tbody tr:hover td { background: var(--bg-hover); }
 }
 .empty-state--panel {
   background: var(--bg-surface);
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-strong);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-sm);
   padding: 52px 32px;
@@ -2918,6 +2930,135 @@ tbody tr:hover td { background: var(--bg-hover); }
     gap: 0;
   }
 }
+
+/* ─── Dropzone + dot loader ───────────────────────────────────────────────────
+   Promoted out of src/components/labtriage/labtriage.css so the navigator's
+   Health Records tab no longer has to import 563 lines of a private stylesheet
+   to get thirteen classes.
+
+   labtriage.css had three importers and two of them were already dead — the
+   /lab-triage route and the Lab Triage tab were both hidden in Sep 2026 and
+   their code deliberately left in place, restorable. HealthRecordsTab was the
+   only live one, and it used 13 of the file's 48 classes; 8 more were
+   referenced by nothing anywhere in src/. Ten of its thirteen map onto shared
+   classes that already existed (.form-label, .form-input, .form-textarea,
+   .loading-state) or onto the EmptyState component. These three shapes did not
+   exist yet, so they land here rather than staying local.
+
+   The originals were also unconvergeable by construction: hardcoded #ddd5c8 /
+   #faf8f5 / #7a6e62 / #b8a898 / #c8bbad and inline 'DM Mono' / 'DM Sans'
+   names, which is exactly what the design check rejects. Tokens throughout
+   here. */
+.dropzone {
+  border: 2px dashed var(--border-strong);
+  border-radius: var(--radius-md);
+  padding: 32px;
+  text-align: center;
+  cursor: pointer;
+  background: var(--bg-subtle);
+  transition: border-color 0.18s, background 0.18s;
+}
+.dropzone:hover { border-color: var(--brand-accent); background: var(--bg-hover); }
+.dropzone.dragover { border-color: var(--brand-accent); background: var(--brand-light); }
+.dropzone:focus-visible { outline: 2px solid var(--brand-accent); outline-offset: 2px; }
+.dropzone__icon { font-size: 28px; margin-bottom: 8px; line-height: 1; }
+.dropzone__text { font-size: 13px; color: var(--text-secondary); }
+.dropzone__text strong { color: var(--text-primary); }
+
+/* Three bouncing dots — the indeterminate loader for a wait with no progress to
+   report. .spinner is the other option; this one reads as "thinking" rather
+   than "fetching", which is why the triage surfaces used it. */
+.dot-loader { display: flex; gap: 7px; }
+.dot-loader span {
+  width: 9px;
+  height: 9px;
+  background: var(--brand-accent);
+  border-radius: 50%;
+  animation: dot-bounce 0.9s infinite;
+}
+.dot-loader span:nth-child(2) { animation-delay: 0.15s; }
+.dot-loader span:nth-child(3) { animation-delay: 0.3s; }
+@keyframes dot-bounce {
+  0%, 100% { transform: translateY(0);    opacity: 0.4; }
+  50%      { transform: translateY(-9px); opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dot-loader span { animation: none; opacity: 0.7; }
+}
+
+/* ─── Panel ───────────────────────────────────────────────────────────────────
+   The surface shape the two-pane chat screens repeat: PatientCareTeamPage,
+   PatientMessagesInboxPage, TeamInboxPage and SubscriberChatPage each built it
+   inline, four times, as
+
+     border: '1px solid var(--border)', borderRadius: 'var(--radius-md)',
+     background: 'var(--bg-surface)'
+
+   with NO box-shadow — unlike .card/.stat-card/.table-wrap, which have carried
+   --shadow-sm all along. So these were the flattest surfaces in the product:
+   a white rectangle on cream, 1.18:1 apart, with a 1.20:1 line around it and
+   no elevation. That is the screen the "I can hardly see the borders" report
+   came from.
+
+   Border AND shadow, because they do different jobs: the border draws the edge,
+   the shadow lifts the panel off the canvas. Either alone is what the rest of
+   the app was missing. */
+.panel {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-sm);
+}
+/* Panel header — the title + actions strip. --border, not --border-strong: this
+   divides content INSIDE an edge the panel has already established, so it
+   should read lighter than the boundary itself. */
+.panel-head {
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+/* The small round icon buttons in a .panel-head (start a doctor / navigator
+   thread). Were inline 26px circles with a --border edge. */
+.icon-btn-round {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-surface);
+  color: var(--text-secondary);
+  font-size: 12px;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s;
+}
+.icon-btn-round:hover { background: var(--bg-subtle); border-color: var(--text-secondary); }
+.icon-btn-round:focus-visible { outline: 2px solid var(--brand-accent); outline-offset: 2px; }
+/* A selectable row inside a panel (a care-team member, a conversation). These
+   are <button>s and were getting no focus ring at all — they are not .card-row,
+   which is where the shared gold ring lives, so a keyboard user had no idea
+   where they were in the list. */
+.panel-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 16px;
+  border: none;
+  border-bottom: 1px solid var(--border);
+  background: transparent;
+  cursor: pointer;
+  text-align: left;
+  font-family: inherit;
+}
+.panel-row:hover { background: var(--bg-hover); }
+.panel-row.active { background: var(--bg-subtle); }
+.panel-row:focus-visible { outline: 2px solid var(--brand-accent); outline-offset: -2px; }
 
 /* ─── Chat pane sizing ───────────────────────────────────────────────────── */
 /* Height is derived from the actual chrome — topbar plus .main-content's
