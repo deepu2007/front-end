@@ -26,6 +26,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { AppShell } from '../components/Layout';
 import { appointmentAPI } from '../services/api';
 import avatarTint from '../utils/avatarTint';
+import Icon from '../components/Icon';
 
 // Same shared badge vocabulary the list uses, so a status looks identical in
 // both places.
@@ -138,7 +139,7 @@ export default function DoctorAppointmentDetailPage() {
     return (
       <AppShell breadcrumbs={breadcrumbs}>
         <div className="empty-state">
-          <div className="empty-icon">📅</div>
+          <div className="empty-icon empty-icon--badge" aria-hidden="true"><Icon name="calendar" size={20} /></div>
           <div className="empty-title">{error || 'Appointment not found.'}</div>
           <button className="btn btn-primary" style={{ marginTop: 16 }}
             onClick={() => navigate('/doctor/appointments')}>

@@ -30,6 +30,7 @@
 
 import React, { useState } from 'react';
 import { downloadTriageReportPdf } from '../../../utils/triageReportPrint';
+import Icon from '../../Icon';
 
 const C = {
   navy:       '#0d1e35',
@@ -99,7 +100,7 @@ export default function TriageReportCard({ patient, triageResult, triageHistory,
       >
         {/* Header bar — risk-colored, mimics a document's top accent */}
         <div style={{ background: C.navy, padding: '10px 14px', display: 'flex', alignItems: 'center', gap: 8 }}>
-          <span style={{ fontSize: 16 }}>📄</span>
+          <Icon name="document" size={16} />
           <span style={{ color: C.white, fontSize: 12, fontWeight: 600, letterSpacing: 0.3 }}>
             PREVIU HEALTH REPORT
           </span>

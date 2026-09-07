@@ -27,6 +27,7 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import { effectivePanelAPI } from '../../services/api';
 import { markerStatusBadgeClass, markerStatusLabel } from '../../utils/markerStatus';
+import Icon from '../Icon';
 
 function fmtDate(dateStr) {
   if (!dateStr) return '—';
@@ -134,7 +135,7 @@ export default function EffectivePanelTab({ patient }) {
     return (
       <div className="card">
         <div className="empty-state">
-          <div className="empty-icon">⚠</div>
+          <div className="empty-icon empty-icon--badge" aria-hidden="true"><Icon name="alert" size={20} /></div>
           <div className="empty-title">Couldn't load current markers</div>
           <div className="empty-desc">{error}</div>
           <button className="btn btn-secondary btn-sm" style={{ marginTop: 12 }} onClick={load}>Retry</button>
@@ -166,7 +167,7 @@ export default function EffectivePanelTab({ patient }) {
       {!hasAnyData && (
         <div className="card">
           <div className="empty-state">
-            <div className="empty-icon">🧪</div>
+            <div className="empty-icon empty-icon--badge" aria-hidden="true"><Icon name="vial" size={20} /></div>
             <div className="empty-title">No lab data yet</div>
             <div className="empty-desc">This patient hasn't had any blood markers recorded.</div>
           </div>

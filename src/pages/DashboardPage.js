@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { AppShell } from '../components/Layout';
 import { patientAPI, appointmentAPI, statsAPI } from '../services/api';
 import { useAuth } from '../context/AuthContext';
+import Icon from '../components/Icon';
 
 export default function DashboardPage() {
   const navigate = useNavigate();
@@ -128,7 +129,7 @@ export default function DashboardPage() {
                   ? <tr><td colSpan={3}><div className="loading-state"><div className="spinner"/></div></td></tr>
                   : recent.length === 0
                     ? <tr><td colSpan={3}><div className="empty-state" style={{ padding: 30 }}>
-                        <div className="empty-icon">👥</div>
+                        <div className="empty-icon empty-icon--badge" aria-hidden="true"><Icon name="people" size={20} /></div>
                         <div className="empty-title">No patients yet</div>
                       </div></td></tr>
                     : recent.map(p => (
@@ -173,7 +174,7 @@ export default function DashboardPage() {
                   ? <tr><td colSpan={4}><div className="loading-state"><div className="spinner"/></div></td></tr>
                   : upcoming.length === 0
                     ? <tr><td colSpan={4}><div className="empty-state" style={{ padding: 30 }}>
-                        <div className="empty-icon">📅</div>
+                        <div className="empty-icon empty-icon--badge" aria-hidden="true"><Icon name="calendar" size={20} /></div>
                         <div className="empty-title">No upcoming appointments</div>
                       </div></td></tr>
                     : upcoming.map(a => (

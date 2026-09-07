@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { AppShell } from '../components/Layout';
 import { patientAPI, statsAPI } from '../services/api';
 import PlanBadge from '../components/PlanBadge';
+import Icon from '../components/Icon';
 
 const BREADCRUMBS = [{ label: 'Patients' }];
 const PAGE_SIZE = 10;
@@ -115,7 +116,7 @@ export default function PatientListPage() {
       {/* Toolbar */}
       <div className="toolbar fade-in-up delay-2">
         <div className="search-input-wrap">
-          <span className="search-icon">🔍</span>
+          <span className="search-icon"><Icon name="search" size={15} /></span>
           <input
             className="search-input"
             placeholder="Search by name, ID, phone…"
@@ -168,7 +169,7 @@ export default function PatientListPage() {
               <tr>
                 <td colSpan={9}>
                   <div className="empty-state">
-                    <div className="empty-icon">👥</div>
+                    <div className="empty-icon empty-icon--badge" aria-hidden="true"><Icon name="people" size={20} /></div>
                     <div className="empty-title">No patients found</div>
                     <div className="empty-desc">
                       {search ? 'Try adjusting your search' : 'Add your first patient to get started'}

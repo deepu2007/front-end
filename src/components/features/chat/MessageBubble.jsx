@@ -10,6 +10,7 @@ import LabTestPaymentCard from './LabTestPaymentCard';
 import AppointmentPaymentCard from './AppointmentPaymentCard';
 import { TRIAGE_STAGES } from '../../healthrecords/useAutoTriage';
 import { RECORD_TYPES_QUICK } from '../../../constants/recordTypes';
+import Icon from '../../Icon';
 
 const C = {
   navy:          '#0d1e35',
@@ -78,7 +79,7 @@ function ModelSelectionPicker({ message, onConfirmModelSelection }) {
         background: C.goldLight, border: `1.5px solid ${C.goldBorder}`,
       }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
-          <span style={{ fontSize: 14 }}>🧬</span>
+          <Icon name="trend" size={14} />
           <span style={{ fontSize: 12.5, fontWeight: 600, color: C.textPrimary }}>Risk model</span>
         </div>
 
@@ -166,7 +167,7 @@ export default function MessageBubble({ message, timestamp, compact, onConfirmUp
           background: C.goldLight, border: `1.5px solid ${C.goldBorder}`,
         }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
-            <span style={{ fontSize: 14 }}>📎</span>
+            <Icon name="paperclip" size={14} />
             <span style={{ fontSize: 12.5, fontWeight: 600, color: C.textPrimary, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
               {fileName || 'Your file'}
             </span>

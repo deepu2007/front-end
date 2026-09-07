@@ -131,7 +131,7 @@ export function Topbar({ breadcrumbs = [], onMenuToggle, isDoctor = false }) {
             which sources the bell polls and where each item links to; see
             useNotifications. */}
         <NotificationBell role={user?.role === 'DOCTOR' ? 'DOCTOR' : 'NAVIGATOR'} />
-        <button className="topbar-icon-btn" title="Help">❓</button>
+        <button className="topbar-icon-btn" title="Help" aria-label="Help"><Icon name="help" size={17} /></button>
         {/* Avatar with dropdown — replaces naked onClick logout */}
         <AccountMenu
           initials={

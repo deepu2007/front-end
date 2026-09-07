@@ -12,6 +12,7 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import ConsentCapture from '../components/ConsentCapture';
+import Icon from '../components/Icon';
 
 const API_BASE = process.env.REACT_APP_API_URL
   || 'https://previuagenticplatform-production.up.railway.app/api';
@@ -276,7 +277,7 @@ export default function RegisterPage() {
       <div style={pageStyle}>
         <div style={cardStyle}>
           <div style={{ textAlign: 'center', padding: '32px 0' }}>
-            <div style={{ fontSize: 48, marginBottom: 16 }}>✅</div>
+            <div className="empty-icon empty-icon--badge" aria-hidden="true"><Icon name="check" size={30} /></div>
             <h2 style={{ fontFamily: 'var(--font-display)', color: 'var(--text-primary)', marginBottom: 8 }}>
               You're registered
             </h2>

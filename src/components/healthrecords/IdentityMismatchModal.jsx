@@ -9,6 +9,7 @@
 // for this upload.
 
 import React, { useState } from 'react';
+import Icon from '../Icon';
 
 export default function IdentityMismatchModal({
   mismatch, onConfirm, onCancel,
@@ -50,7 +51,7 @@ export default function IdentityMismatchModal({
         }}
       >
         <div style={{ display: 'flex', gap: 10, alignItems: 'flex-start', marginBottom: 14 }}>
-          <div style={{ fontSize: 24, lineHeight: 1 }}>⚠️</div>
+          <div className="empty-icon empty-icon--badge" aria-hidden="true"><Icon name="alert" size={24} /></div>
           <div style={{ fontFamily: 'var(--font-display, serif)', fontSize: 17, color: 'var(--text-primary, #1a1a2e)' }}>
             {title}
           </div>

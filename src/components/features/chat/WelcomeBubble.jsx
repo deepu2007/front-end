@@ -32,6 +32,7 @@
 
 import React from 'react';
 import { SparkleIcon } from './AssistantMark';
+import Icon from '../../Icon';
 
 // ─── Teal tokens (CSS var with fallback until index.css updated) ─────────────
 const T = {
@@ -419,7 +420,7 @@ export default function WelcomeBubble({ patient, summaryData, onNavigate }) {
         fontFamily: 'var(--font-body)', fontSize: 11,
         color: 'var(--text-muted)', marginTop: 8, display: 'flex', alignItems: 'center', gap: 4,
       }}>
-        <span style={{ fontSize: 10 }}>🕐</span> Now
+        <Icon name="clock" size={10} /> Now
       </div>
     </div>
   );

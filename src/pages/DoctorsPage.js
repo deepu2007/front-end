@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { AppShell } from '../components/Layout';
 import { doctorAPI } from '../services/api';
+import Icon from '../components/Icon';
 
 const EMPTY_FORM = {
   firstName: '', lastName: '', email: '', phone: '',
@@ -199,7 +200,7 @@ export default function DoctorsPage() {
       {/* Toolbar */}
       <div className="toolbar fade-in-up delay-2">
         <div className="search-input-wrap">
-          <span className="search-icon">🔍</span>
+          <span className="search-icon"><Icon name="search" size={15} /></span>
           <input className="search-input" placeholder="Search by name, specialty…"
             value={search} onChange={e => setSearch(e.target.value)} />
         </div>
@@ -217,7 +218,7 @@ export default function DoctorsPage() {
         ? <div className="loading-state"><div className="spinner" />Loading doctors…</div>
         : filtered.length === 0
           ? <div className="empty-state fade-in-up">
-              <div className="empty-icon">🏥</div>
+              <div className="empty-icon empty-icon--badge" aria-hidden="true"><Icon name="hospital" size={20} /></div>
               <div className="empty-title">{search ? 'No doctors found' : 'No doctors yet'}</div>
               <div className="empty-desc">
                 {search ? 'Try a different search' : 'Add your first doctor to get started'}

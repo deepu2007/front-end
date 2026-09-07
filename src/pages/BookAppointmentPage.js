@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { AppShell } from '../components/Layout';
 import { appointmentAPI, doctorAPI, patientAPI, walletAPI } from '../services/api';
+import Icon from '../components/Icon';
 
 const MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
 const DAYS   = ['Su','Mo','Tu','We','Th','Fr','Sa'];
@@ -318,7 +319,7 @@ export default function BookAppointmentPage() {
                 /* Patient search input */
                 <div ref={searchRef} style={{ position: 'relative' }}>
                   <div className="search-input-wrap" style={{ maxWidth: '100%' }}>
-                    <span className="search-icon">🔍</span>
+                    <span className="search-icon"><Icon name="search" size={15} /></span>
                     <input
                       className="search-input"
                       style={{ maxWidth: '100%', paddingRight: searchLoading ? 36 : 12 }}
