@@ -32,6 +32,7 @@ import {
   buildConvergence,
   buildMarkerChartData,
   buildTrajectoryProjection,
+  buildYScale,
 } from './triageUtils';
 
 // Section headings mirror the modal's tab strip, numbers included, so a reader
@@ -106,6 +107,83 @@ const M3_UNSCORED = {
   UNMAPPED_CODE:         'no canonical code',
   EXCLUDED_FROM_SCORING: 'excluded by rule',
   SEVERITY_UNRESOLVED:   'could not be classified',
+};
+
+/**
+ * The trajectory SVG line chart, as a markup string — the PDF export used to
+ * show only a numeric projections table here (Current/Velocity/Without
+ * action/With intervention/Threshold), never the chart itself, so a reader
+ * comparing the PDF to the on-screen report saw numbers where the screen
+ * shows a picture. Same historical line + two projected paths + threshold
+ * line as TrajChart in TriageReportModal.js, same y-scale (buildYScale(), so
+ * a tight "without vs with intervention" cluster stays readable here too),
+ * built from the identical cd/pr inputs the table used — just rendered as an
+ * SVG string instead of JSX. Deliberately narrower than the on-screen chart:
+ * no intervention-window shading (needs the patient's interventionStartDate,
+ * which isn't threaded into this export today) and simpler axis labelling —
+ * a faithful trend chart, not a pixel-for-pixel port.
+ */
+const buildTrajectoryChartSvg = (cd, pr) => {
+  const W = 720, H = 260;
+  const M = { top: 20, right: 128, bottom: 26, left: 44 };
+  const iw = W - M.left - M.right;
+  const ih = H - M.top - M.bottom;
+  const d = pr.decimals;
+
+  const xPts = cd.xPositions;
+  const n = cd.points.length;
+  const xMin = Math.min(...xPts, -2);
+  const xMax = 24;
+  const xv = (v) => M.left + ((v - xMin) / (xMax - xMin)) * iw;
+  const yv = buildYScale({
+    yMin: cd.yMin, yMax: cd.yMax, last: cd.last,
+    sq24: pr.sq24, int24: pr.int24, threshold: cd.threshold,
+    top: M.top, height: ih,
+  });
+
+  const pastPath = xPts.map((x, i) => `${i ? 'L' : 'M'}${xv(x).toFixed(1)} ${yv(cd.points[i]).toFixed(1)}`).join(' ');
+  const buildLinePath = (pts) => pts.map((p, i) => `${i ? 'L' : 'M'}${xv(p.x).toFixed(1)} ${yv(p.y).toFixed(1)}`).join(' ');
+  const sqPath = buildLinePath(pr.sqPts);
+  const intPath = buildLinePath(pr.intPts);
+
+  const yTicks = Array.from({ length: 5 }, (_, i) => +(cd.yMin + (cd.yMax - cd.yMin) * i / 4).toFixed(2));
+  const zoneX  = Math.max(0, xv(0) - M.left);
+  const futureZoneX = xv(12);
+  const futureZoneW = Math.max(0, M.left + iw - futureZoneX);
+
+  const nowDate = cd.currentDrawDate instanceof Date ? cd.currentDrawDate : new Date(cd.currentDrawDate || Date.now());
+  const oldestDate = cd.drawDates?.[0] instanceof Date ? cd.drawDates[0] : new Date(cd.drawDates?.[0] || nowDate);
+  const futureYear = new Date(nowDate.getFullYear(), nowDate.getMonth() + 24, 1).getFullYear();
+  const dateLabel = (dt) => dt.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
+  const axisY = M.top + ih + 16;
+
+  const sq24X = xv(24), sq24Y = yv(pr.sq24), int24Y = yv(pr.int24);
+  const overlap = Math.abs(sq24Y - int24Y) < 24;
+  const sqLabelY  = overlap ? Math.min(sq24Y, int24Y) - 5 : sq24Y - 2;
+  const intLabelY = overlap ? Math.max(sq24Y, int24Y) + 18 : int24Y - 2;
+  const labelX = sq24X + 6;
+
+  return `
+<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block;overflow:visible">
+  <rect x="${M.left}" y="${M.top}" width="${zoneX.toFixed(1)}" height="${ih}" fill="#EEEAE0" opacity="0.5" rx="2"/>
+  <rect x="${futureZoneX.toFixed(1)}" y="${M.top}" width="${futureZoneW.toFixed(1)}" height="${ih}" fill="#F5F1E8" opacity="0.4" rx="2"/>
+  ${yTicks.map((v, i) => `
+  <line x1="${M.left}" x2="${(M.left + iw).toFixed(1)}" y1="${yv(v).toFixed(1)}" y2="${yv(v).toFixed(1)}" stroke="#E2D7BF" stroke-width="${i === 0 ? 1.25 : 0.75}" stroke-dasharray="${i === 0 ? '' : '3 4'}"/>
+  <text x="${M.left - 5}" y="${(yv(v) + 2.5).toFixed(1)}" text-anchor="end" style="font-size:7.5px;fill:#8A8F9D;font-family:'JetBrains Mono',monospace">${v.toFixed(d)}</text>`).join('')}
+  ${(cd.threshold != null && cd.threshold >= cd.yMin && cd.threshold <= cd.yMax) ? `
+  <line x1="${M.left}" x2="${(M.left + iw).toFixed(1)}" y1="${yv(cd.threshold).toFixed(1)}" y2="${yv(cd.threshold).toFixed(1)}" stroke="#B0432C" stroke-width="1.25" stroke-dasharray="4 3" opacity="0.6"/>` : ''}
+  <path d="${pastPath}" fill="none" stroke="#1A2841" stroke-width="1.75"/>
+  ${xPts.map((x, i) => `<circle cx="${xv(x).toFixed(1)}" cy="${yv(cd.points[i]).toFixed(1)}" r="${i === n - 1 ? 3 : 2}" fill="${i === n - 1 ? '#FBF7EE' : '#1A2841'}" stroke="#1A2841" stroke-width="1.25"/>`).join('')}
+  <path d="${sqPath}" fill="none" stroke="#1A2841" stroke-width="1.5" stroke-dasharray="4 3"/>
+  <path d="${intPath}" fill="none" stroke="#3A7A4C" stroke-width="1.5" stroke-dasharray="4 3"/>
+  <circle cx="${sq24X.toFixed(1)}" cy="${sq24Y.toFixed(1)}" r="2.25" fill="#1A2841"/>
+  <circle cx="${sq24X.toFixed(1)}" cy="${int24Y.toFixed(1)}" r="2.25" fill="#3A7A4C"/>
+  <text x="${labelX.toFixed(1)}" y="${sqLabelY.toFixed(1)}" style="font-size:8.5px;font-weight:700;fill:#1A2841">${pr.sq24.toFixed(d)} <tspan style="font-size:7px;font-weight:400;fill:#8A8F9D">without</tspan></text>
+  <text x="${labelX.toFixed(1)}" y="${intLabelY.toFixed(1)}" style="font-size:8.5px;font-weight:700;fill:#3A7A4C">${pr.int24.toFixed(d)} <tspan style="font-size:7px;font-weight:400;fill:#8A8F9D">with intervention</tspan></text>
+  <text x="${M.left}" y="${axisY.toFixed(1)}" style="font-size:7.5px;fill:#8A8F9D">${esc(dateLabel(oldestDate))}</text>
+  <text x="${xv(0).toFixed(1)}" y="${axisY.toFixed(1)}" text-anchor="middle" style="font-size:7.5px;fill:#8A8F9D">${esc(dateLabel(nowDate))}</text>
+  <text x="${(M.left + iw).toFixed(1)}" y="${axisY.toFixed(1)}" text-anchor="end" style="font-size:7.5px;fill:#8A8F9D">${futureYear}</text>
+</svg>`;
 };
 
 export const buildPrintHtml = (reportId, patient, triage, markers, missing, healthRecord, history = [], m3 = { scored: [], unscored: [], systems: {} }, readOnly = false) => {
@@ -613,7 +691,12 @@ ${(()=>{
     .sort((a,b) => (order[a.status] ?? 1) - (order[b.status] ?? 1))
     .slice(0,4);
 
-  const rows = prioritised.map(m => {
+  // One chart per prioritised marker — the export used to show only a
+  // numeric projections table here, never the line chart the on-screen
+  // report is named after. Built from the identical cd/pr inputs the table
+  // used, on the identical y-scale (buildYScale), so the PDF's chart and the
+  // one it's exported from never disagree.
+  const charts = prioritised.map(m => {
     const cd = buildMarkerChartData(m.name, markers, history, currentDrawDate, parseHistoryMarkers);
     if (!cd) return '';
     const pr = buildTrajectoryProjection({
@@ -621,26 +704,24 @@ ${(()=>{
       threshold: cd.threshold, yMin: cd.yMin, yMax: cd.yMax,
     });
     const d = pr.decimals;
-    return `<tr style="border-bottom:1px solid #EDE4CF">
-      <td style="padding:8px">${esc(cd.markerName)}</td>
-      <td style="padding:8px;font-family:'Cormorant Garamond',serif;font-size:15px">${cd.last.toFixed(d)} <span style="font-size:9.5px;color:#8A8F9D">${esc(cd.unit)}</span></td>
-      <td style="padding:8px;color:${Math.abs(cd.slope)<0.001?'#8A8F9D':(pr.sqIsBad?'#B0432C':'#3A7A4C')}">${esc(cd.velocity)}</td>
-      <td style="padding:8px;font-weight:600;color:${pr.sqIsBad?'#B0432C':'#3A7A4C'}">${pr.sq24.toFixed(d)}</td>
-      <td style="padding:8px;font-weight:600;color:${pr.intIsGood?'#3A7A4C':'#B0432C'}">${pr.int24.toFixed(d)}</td>
-      <td style="padding:8px;font-family:'JetBrains Mono',monospace;font-size:10px;color:#8A8F9D">${cd.threshold ?? '—'}</td>
-    </tr>`;
+    return `
+<div class="keep" style="background:#fff;border:1px solid #E2D7BF;border-radius:10px;padding:12px 14px 8px;margin-bottom:12px">
+  <div style="display:flex;align-items:baseline;justify-content:space-between;margin-bottom:4px">
+    <div style="font-family:'Cormorant Garamond',serif;font-weight:500;font-size:16px;color:#1A2841">${esc(cd.markerName)}</div>
+    <div><span style="font-family:'Cormorant Garamond',serif;font-size:20px;color:#1A2841">${cd.last.toFixed(d)}</span> <span style="font-size:10px;color:#8A8F9D">${esc(cd.unit)}</span></div>
+  </div>
+  ${buildTrajectoryChartSvg(cd, pr)}
+  <div style="font-size:9.5px;color:#8A8F9D;margin-top:2px">
+    Velocity <span style="color:${Math.abs(cd.slope)<0.001?'#8A8F9D':(pr.sqIsBad?'#B0432C':'#3A7A4C')};font-weight:600">${esc(cd.velocity)}</span>
+    ${cd.threshold != null ? ` · Threshold <span style="font-family:'JetBrains Mono',monospace">${cd.threshold}</span>` : ''}
+  </div>
+</div>`;
   }).join('');
 
-  if (!rows) return '<div class="note">No numeric marker values could be parsed for trajectory projection.</div>';
+  if (!charts) return '<div class="note">No numeric marker values could be parsed for trajectory projection.</div>';
 
   return `
-<table class="mk-table keep">
-  <thead><tr>
-    <th>Marker</th><th>Current</th><th>Velocity</th>
-    <th>Without action · 24mo</th><th>With intervention · 24mo</th><th>Threshold</th>
-  </tr></thead>
-  <tbody>${rows}</tbody>
-</table>
+${charts}
 <div class="legend">
   <span><svg width="22" height="8"><line x1="0" y1="4" x2="22" y2="4" stroke="#1A2841" stroke-width="2"/></svg> Historical data</span>
   <span><svg width="22" height="8"><line x1="0" y1="4" x2="22" y2="4" stroke="#1A2841" stroke-width="2" stroke-dasharray="5 3"/></svg> Without intervention</span>
@@ -876,7 +957,7 @@ ${(()=>{
   const rec = (triage.lifestyleRecommendation || '').trim();
   if (!rec) {
     return `
-${tabHead(lifestyleNum,'Lifestyle')}
+${tabHead(lifestyleNum,'Lifestyle', PAGE_BREAK)}
 <div class="note">
   No lifestyle recommendation had been generated when this report was exported.
   The plan is produced by the AI lifestyle engine roughly 90 seconds after a
@@ -885,7 +966,7 @@ ${tabHead(lifestyleNum,'Lifestyle')}
   }
   const paras = rec.split(/\n\n+/).map(x => x.trim()).filter(Boolean);
   return `
-${tabHead(lifestyleNum,'Lifestyle')}
+${tabHead(lifestyleNum,'Lifestyle', PAGE_BREAK)}
 <div class="ls-badges">
   <span class="ls-badge">Layer 3 · AI Lifestyle Engine</span>
   <span class="ls-badge alt">v5.7 Protocol</span>

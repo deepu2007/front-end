@@ -12,6 +12,7 @@ import { buildPrintHtml } from '../../utils/triageReportPrint';
 import {
   buildConvergence,
   buildTrajectoryProjection,
+  buildYScale,
   buildActionPlan,
   deserializeActionPlan,
   deserializeCheckedState,
@@ -1212,63 +1213,11 @@ function TrajChart({ markerName, unit, points, xPositions, drawDates, currentDra
   const { higherIsBetter, cappedSlope, sq24, int24, sqPts, intPts } =
     buildTrajectoryProjection({ markerName, last, slope, threshold, yMin, yMax });
 
-  // A single linear y-axis has to fit BOTH a marker's full historical swing
-  // (which can be huge — e.g. TRIG/HDL Ratio dropping from 47 to 4) AND the
-  // 24-month projection cluster near its current value (e.g. "without
-  // intervention" 2 vs "with intervention" 3) on the same scale. When the
-  // projections are close to each other and to `last`, that cluster gets
-  // squeezed into a handful of pixels near one edge of the chart and the two
-  // projection lines become visually indistinguishable — exactly the failure
-  // this reserves against.
-  //
-  // Fix: a piecewise-linear scale that guarantees the projection cluster at
-  // least MIN_FUTURE_FRAC of the plot's pixel height, "borrowing" the rest
-  // proportionally from the historical range above/below it. It is
-  // continuous by construction (the pieces meet exactly at the cluster's own
-  // min/max — no jump, no visual break) and a no-op whenever the cluster
-  // already has enough natural room, so a normal, well-scaled chart is
-  // pixel-identical to the old plain-linear mapping.
-  const MIN_FUTURE_FRAC = 0.3;
-  const clampToRange = v => Math.max(yMin, Math.min(yMax, v));
-  const futureVals = [last, sq24, int24, ...(threshold != null ? [threshold] : [])]
-    .map(clampToRange);
-  const futMin = Math.min(...futureVals);
-  const futMax = Math.max(...futureVals);
-  const totalRange = yMax - yMin;
-  const naturalFutureFrac = totalRange > 0 ? (futMax - futMin) / totalRange : 1;
-
-  const yv = (naturalFutureFrac >= MIN_FUTURE_FRAC || futMax <= futMin || totalRange <= 0)
-    ? (v => Math.max(M.top, Math.min(M.top + ih,
-        M.top + ih - ((v - yMin) / (yMax - yMin)) * ih
-      )))
-    : (() => {
-        const belowSpan = futMin - yMin;
-        const aboveSpan = yMax - futMax;
-        const outsideSpan = belowSpan + aboveSpan;
-        const outsideFrac = 1 - MIN_FUTURE_FRAC;
-        const belowFrac = outsideSpan > 0 ? outsideFrac * (belowSpan / outsideSpan) : 0;
-        // Breakpoints in value space, ascending, each carrying the fraction
-        // of plot height (measured from the bottom) it maps to.
-        const stops = [
-          { v: yMin,   f: 0 },
-          { v: futMin, f: belowFrac },
-          { v: futMax, f: belowFrac + MIN_FUTURE_FRAC },
-          { v: yMax,   f: 1 },
-        ];
-        return (val) => {
-          const v = clampToRange(val);
-          for (let i = 0; i < stops.length - 1; i++) {
-            const a = stops[i], b = stops[i + 1];
-            if (v <= b.v || i === stops.length - 2) {
-              const span = b.v - a.v;
-              const t = span > 0 ? (v - a.v) / span : 0;
-              const frac = a.f + t * (b.f - a.f);
-              return M.top + ih - frac * ih;
-            }
-          }
-          return M.top;
-        };
-      })();
+  // Shared with the PDF export's trajectory SVG (triageReportPrint.js) so
+  // both plot every marker on the identical y-scale — see buildYScale()'s
+  // own doc comment in triageUtils.js for why this needs to be piecewise
+  // rather than plain linear.
+  const yv = buildYScale({ yMin, yMax, last, sq24, int24, threshold, top: M.top, height: ih });
 
   const buildLinePath = pts =>
     pts.map((p, i) => `${i ? 'L' : 'M'}${xv(p.x).toFixed(1)} ${yv(p.y).toFixed(1)}`).join(' ');
