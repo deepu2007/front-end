@@ -130,8 +130,29 @@ export default function PatientCareTeamPage() {
     autoSelectedRef.current = true;
   }, [members, activeId]);
 
-  const active = members.find(m => m.conversationId === activeId) || null;
+  // `activeId ?` is load-bearing, not defensive noise. A care-team member with
+  // no thread yet has conversationId === null (DEF-019 — the member exists as a
+  // clinical fact whether or not anyone has messaged), and activeId is null when
+  // nothing is selected. So a bare find() matched null === null and returned a
+  // member the patient had never opened: the right-hand pane rendered a chat
+  // window for them, headed with their name, stuck on "Loading conversation…"
+  // (useHumanChat(null) never clears its initial loading state) with a live-
+  // looking message box that silently dropped everything typed into it —
+  // sendMessage returns early without a conversationId, so not one request left
+  // the browser. A brand-new patient could not chat at all, and got no error
+  // saying so.
+  //
+  // Only this page is exposed: the three sibling inboxes match on c.id, a
+  // conversation's own id, which is never null.
+  const active = activeId ? (members.find(m => m.conversationId === activeId) || null) : null;
   const chat = useHumanChat(activeId);
+
+  /** Records a freshly created thread against the member it belongs to. */
+  function attachConversation(memberId, conversationId) {
+    setMembers(prev => prev.map(m => (
+      m.id === memberId ? { ...m, conversationId } : m
+    )));
+  }
 
   /**
    * Opens a member's thread, creating it on first use.
@@ -150,6 +171,16 @@ export default function PatientCareTeamPage() {
       const conversation = await chatMessagingAPI.createOrGet(
         member.conversationType, member.id,
       );
+      // Attach the new thread to this member locally BEFORE re-fetching.
+      // `active` resolves by matching activeId against a member's
+      // conversationId, so until loadCareTeam() returns a member carrying it
+      // there is nothing for the new id to match — and the pane the patient
+      // just opened falls back to the empty state. Whether that is visible at
+      // all depends on how quickly the care-team fetch answers, which is
+      // exactly the kind of thing that works on a fast connection and flickers
+      // on a slow one. The re-fetch below is still authoritative; this only
+      // removes the gap.
+      attachConversation(member.id, conversation.id);
       setActiveId(conversation.id);
       loadCareTeam();
     } catch (e) {
@@ -161,8 +192,12 @@ export default function PatientCareTeamPage() {
     try {
       const conversation = await chatMessagingAPI.createOrGet(pickerType, counterpart.id);
       setPickerType(null);
-      loadCareTeam();
+      // Same gap as above. A no-op when the counterpart is not on the care team
+      // — the picker offers any navigator, not only the assigned one — in which
+      // case loadCareTeam() is the only thing that can place them.
+      attachConversation(counterpart.id, conversation.id);
       setActiveId(conversation.id);
+      loadCareTeam();
     } catch (e) {
       toast.error(e.message || 'Could not start that conversation.');
     }
