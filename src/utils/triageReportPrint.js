@@ -115,17 +115,23 @@ const M3_UNSCORED = {
  * action/With intervention/Threshold), never the chart itself, so a reader
  * comparing the PDF to the on-screen report saw numbers where the screen
  * shows a picture. Same historical line + two projected paths + threshold
- * line as TrajChart in TriageReportModal.js, same y-scale (buildYScale(), so
- * a tight "without vs with intervention" cluster stays readable here too),
- * built from the identical cd/pr inputs the table used — just rendered as an
- * SVG string instead of JSX. Deliberately narrower than the on-screen chart:
- * no intervention-window shading (needs the patient's interventionStartDate,
- * which isn't threaded into this export today) and simpler axis labelling —
- * a faithful trend chart, not a pixel-for-pixel port.
+ * line + zone labelling + intervention-window callout as TrajChart in
+ * TriageReportModal.js, same y-scale (buildYScale(), so a tight "without vs
+ * with intervention" cluster stays readable here too), built from the
+ * identical cd/pr inputs the table used — just rendered as an SVG string
+ * instead of JSX. A faithful port of TrajChart's visual content, not a
+ * pixel-for-pixel one (font sizes, spacing and a few label-collision rules
+ * are simplified for a narrower, fixed-width print column).
+ *
+ * @param interventionDate  patient.interventionStartDate, or null/undefined.
+ *        Same rule as TrajChart: null means no report has been drawn since
+ *        the patient registered, so there is no measured trajectory to
+ *        anchor an intervention window to — the window is then omitted
+ *        entirely rather than drawn against a made-up date.
  */
-const buildTrajectoryChartSvg = (cd, pr) => {
-  const W = 720, H = 260;
-  const M = { top: 20, right: 128, bottom: 26, left: 44 };
+const buildTrajectoryChartSvg = (cd, pr, interventionDate) => {
+  const W = 780, H = 300;
+  const M = { top: 60, right: 168, bottom: 34, left: 54 };
   const iw = W - M.left - M.right;
   const ih = H - M.top - M.bottom;
   const d = pr.decimals;
@@ -146,10 +152,7 @@ const buildTrajectoryChartSvg = (cd, pr) => {
   const sqPath = buildLinePath(pr.sqPts);
   const intPath = buildLinePath(pr.intPts);
 
-  const yTicks = Array.from({ length: 5 }, (_, i) => +(cd.yMin + (cd.yMax - cd.yMin) * i / 4).toFixed(2));
-  const zoneX  = Math.max(0, xv(0) - M.left);
-  const futureZoneX = xv(12);
-  const futureZoneW = Math.max(0, M.left + iw - futureZoneX);
+  const yTicks = Array.from({ length: 6 }, (_, i) => +(cd.yMin + (cd.yMax - cd.yMin) * i / 5).toFixed(2));
 
   const nowDate = cd.currentDrawDate instanceof Date ? cd.currentDrawDate : new Date(cd.currentDrawDate || Date.now());
   const oldestDate = cd.drawDates?.[0] instanceof Date ? cd.drawDates[0] : new Date(cd.drawDates?.[0] || nowDate);
@@ -157,32 +160,82 @@ const buildTrajectoryChartSvg = (cd, pr) => {
   const dateLabel = (dt) => dt.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
   const axisY = M.top + ih + 16;
 
+  const ivDate = interventionDate
+    ? (interventionDate instanceof Date ? interventionDate : new Date(interventionDate))
+    : null;
+  const hasIntervention = ivDate != null && !Number.isNaN(ivDate.getTime());
+  const ivX = hasIntervention
+    ? (ivDate.getFullYear() - nowDate.getFullYear()) * 12 + (ivDate.getMonth() - nowDate.getMonth())
+    : 0;
+  const ivXPixel = xv(ivX);
+
+  const zoneEarlyX = Math.max(0, xv(0) - M.left);
+  const zoneFutureX = xv(12);
+  const zoneFutureW = Math.max(0, M.left + iw - zoneFutureX);
+  const zoneIvX = hasIntervention ? xv(ivX) : 0;
+  const zoneIvW = hasIntervention ? Math.max(0, xv(ivX + 12) - xv(ivX)) : 0;
+  const showEarlyLabel = xv(0) > M.left + 45;
+
   const sq24X = xv(24), sq24Y = yv(pr.sq24), int24Y = yv(pr.int24);
-  const overlap = Math.abs(sq24Y - int24Y) < 24;
-  const sqLabelY  = overlap ? Math.min(sq24Y, int24Y) - 5 : sq24Y - 2;
-  const intLabelY = overlap ? Math.max(sq24Y, int24Y) + 18 : int24Y - 2;
-  const labelX = sq24X + 6;
+  const overlap = Math.abs(sq24Y - int24Y) < 40;
+  const sqLabelY  = overlap ? Math.min(sq24Y, int24Y) - 7 : sq24Y - 5;
+  const intLabelY = overlap ? Math.max(sq24Y, int24Y) + 30 : int24Y - 5;
+  const labelX = sq24X + 8;
+
+  const sqSubText = pr.sqIsBad ? 'Risk increases over time' : 'Maintains current trajectory';
+  const intSubText = 'Risk reduces and stays controlled';
 
   return `
 <svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block;overflow:visible">
-  <rect x="${M.left}" y="${M.top}" width="${zoneX.toFixed(1)}" height="${ih}" fill="#EEEAE0" opacity="0.5" rx="2"/>
-  <rect x="${futureZoneX.toFixed(1)}" y="${M.top}" width="${futureZoneW.toFixed(1)}" height="${ih}" fill="#F5F1E8" opacity="0.4" rx="2"/>
+  <rect x="${M.left}" y="${M.top}" width="${zoneEarlyX.toFixed(1)}" height="${ih}" fill="#EEEAE0" opacity="0.5" rx="2"/>
+  ${hasIntervention ? `<rect x="${zoneIvX.toFixed(1)}" y="${M.top}" width="${zoneIvW.toFixed(1)}" height="${ih}" fill="#EFE3C0" opacity="0.35" rx="2"/>` : ''}
+  <rect x="${zoneFutureX.toFixed(1)}" y="${M.top}" width="${zoneFutureW.toFixed(1)}" height="${ih}" fill="#F5F1E8" opacity="0.4" rx="2"/>
+
+  ${showEarlyLabel ? `
+  <text x="${((M.left + xv(0)) / 2).toFixed(1)}" y="${M.top - 30}" text-anchor="middle" style="font-size:8px;letter-spacing:.1em;fill:#5A6478;font-weight:700">EARLY CHANGE</text>
+  <text x="${((M.left + xv(0)) / 2).toFixed(1)}" y="${M.top - 18}" text-anchor="middle" style="font-size:7.5px;fill:#8A8F9D">Subtle shifts begin</text>` : ''}
+  ${hasIntervention ? `
+  <text x="${((zoneIvX + zoneIvX + zoneIvW) / 2).toFixed(1)}" y="${M.top - 30}" text-anchor="middle" style="font-size:8px;letter-spacing:.1em;fill:#8A6A1F;font-weight:700">INTERVENTION WINDOW</text>
+  <text x="${((zoneIvX + zoneIvX + zoneIvW) / 2).toFixed(1)}" y="${M.top - 18}" text-anchor="middle" style="font-size:7.5px;fill:#B0892C">Best time to act</text>` : ''}
+  <text x="${((zoneFutureX + M.left + iw) / 2).toFixed(1)}" y="${M.top - 30}" text-anchor="middle" style="font-size:8px;letter-spacing:.1em;fill:#5A6478;font-weight:700">FUTURE TRAJECTORY</text>
+  <text x="${((zoneFutureX + M.left + iw) / 2).toFixed(1)}" y="${M.top - 18}" text-anchor="middle" style="font-size:7.5px;fill:#8A8F9D">Two possible paths</text>
+
+  <text transform="translate(${M.left - 38}, ${(M.top + ih / 2).toFixed(1)}) rotate(-90)" text-anchor="middle" style="font-size:7.5px;fill:#5A6478;font-weight:600">${esc(cd.markerName)}${cd.unit ? esc(` (${cd.unit})`) : ''}</text>
+
   ${yTicks.map((v, i) => `
   <line x1="${M.left}" x2="${(M.left + iw).toFixed(1)}" y1="${yv(v).toFixed(1)}" y2="${yv(v).toFixed(1)}" stroke="#E2D7BF" stroke-width="${i === 0 ? 1.25 : 0.75}" stroke-dasharray="${i === 0 ? '' : '3 4'}"/>
-  <text x="${M.left - 5}" y="${(yv(v) + 2.5).toFixed(1)}" text-anchor="end" style="font-size:7.5px;fill:#8A8F9D;font-family:'JetBrains Mono',monospace">${v.toFixed(d)}</text>`).join('')}
+  <text x="${M.left - 6}" y="${(yv(v) + 2.5).toFixed(1)}" text-anchor="end" style="font-size:7.5px;fill:#8A8F9D;font-family:'JetBrains Mono',monospace">${v.toFixed(d)}</text>`).join('')}
   ${(cd.threshold != null && cd.threshold >= cd.yMin && cd.threshold <= cd.yMax) ? `
-  <line x1="${M.left}" x2="${(M.left + iw).toFixed(1)}" y1="${yv(cd.threshold).toFixed(1)}" y2="${yv(cd.threshold).toFixed(1)}" stroke="#B0432C" stroke-width="1.25" stroke-dasharray="4 3" opacity="0.6"/>` : ''}
-  <path d="${pastPath}" fill="none" stroke="#1A2841" stroke-width="1.75"/>
-  ${xPts.map((x, i) => `<circle cx="${xv(x).toFixed(1)}" cy="${yv(cd.points[i]).toFixed(1)}" r="${i === n - 1 ? 3 : 2}" fill="${i === n - 1 ? '#FBF7EE' : '#1A2841'}" stroke="#1A2841" stroke-width="1.25"/>`).join('')}
-  <path d="${sqPath}" fill="none" stroke="#1A2841" stroke-width="1.5" stroke-dasharray="4 3"/>
-  <path d="${intPath}" fill="none" stroke="#3A7A4C" stroke-width="1.5" stroke-dasharray="4 3"/>
-  <circle cx="${sq24X.toFixed(1)}" cy="${sq24Y.toFixed(1)}" r="2.25" fill="#1A2841"/>
-  <circle cx="${sq24X.toFixed(1)}" cy="${int24Y.toFixed(1)}" r="2.25" fill="#3A7A4C"/>
-  <text x="${labelX.toFixed(1)}" y="${sqLabelY.toFixed(1)}" style="font-size:8.5px;font-weight:700;fill:#1A2841">${pr.sq24.toFixed(d)} <tspan style="font-size:7px;font-weight:400;fill:#8A8F9D">without</tspan></text>
-  <text x="${labelX.toFixed(1)}" y="${intLabelY.toFixed(1)}" style="font-size:8.5px;font-weight:700;fill:#3A7A4C">${pr.int24.toFixed(d)} <tspan style="font-size:7px;font-weight:400;fill:#8A8F9D">with intervention</tspan></text>
+  <line x1="${M.left}" x2="${(M.left + iw).toFixed(1)}" y1="${yv(cd.threshold).toFixed(1)}" y2="${yv(cd.threshold).toFixed(1)}" stroke="#B0432C" stroke-width="1.25" stroke-dasharray="4 3" opacity="0.6"/>
+  <text x="${M.left - 6}" y="${(yv(cd.threshold) + 2.5).toFixed(1)}" text-anchor="end" style="font-size:7.5px;fill:#B0432C;font-weight:700">${cd.threshold}</text>` : ''}
+
+  <line x1="${M.left}" x2="${(M.left + iw).toFixed(1)}" y1="${(M.top + ih).toFixed(1)}" y2="${(M.top + ih).toFixed(1)}" stroke="#C9BC9C" stroke-width="1.25"/>
   <text x="${M.left}" y="${axisY.toFixed(1)}" style="font-size:7.5px;fill:#8A8F9D">${esc(dateLabel(oldestDate))}</text>
-  <text x="${xv(0).toFixed(1)}" y="${axisY.toFixed(1)}" text-anchor="middle" style="font-size:7.5px;fill:#8A8F9D">${esc(dateLabel(nowDate))}</text>
+  <text x="${xv(0).toFixed(1)}" y="${axisY.toFixed(1)}" text-anchor="middle" style="font-size:8px;font-weight:700;fill:#1A2841">${esc(dateLabel(nowDate))}</text>
   <text x="${(M.left + iw).toFixed(1)}" y="${axisY.toFixed(1)}" text-anchor="end" style="font-size:7.5px;fill:#8A8F9D">${futureYear}</text>
+
+  ${hasIntervention ? `
+  <line x1="${ivXPixel.toFixed(1)}" x2="${ivXPixel.toFixed(1)}" y1="${(yv(cd.last) + 10).toFixed(1)}" y2="${(M.top + ih - 22).toFixed(1)}" stroke="#B0892C" stroke-width="1.25" stroke-dasharray="3 2"/>
+  <rect x="${(ivXPixel - 46).toFixed(1)}" y="${(M.top + ih - 15).toFixed(1)}" width="92" height="15" rx="7.5" fill="#FBF7EE" stroke="#B0892C" stroke-width="1"/>
+  <text x="${ivXPixel.toFixed(1)}" y="${(M.top + ih - 4.5).toFixed(1)}" text-anchor="middle" style="font-size:6.5px;fill:#8A6A1F;font-weight:700;letter-spacing:.02em">Intervention starts here</text>` : ''}
+
+  <path d="${sqPath}" fill="none" stroke="#1A2841" stroke-width="1.75" stroke-dasharray="5 3.5" opacity="0.85"/>
+  <path d="${intPath}" fill="none" stroke="#3A7A4C" stroke-width="1.75" stroke-dasharray="5 3.5"/>
+  <path d="${pastPath}" fill="none" stroke="#1A2841" stroke-width="2"/>
+
+  ${pr.sqPts.slice(1).map((p) => `
+  <circle cx="${xv(p.x).toFixed(1)}" cy="${yv(p.y).toFixed(1)}" r="3" fill="#1A2841" stroke="#FBF7EE" stroke-width="1"/>
+  <text x="${xv(p.x).toFixed(1)}" y="${(yv(p.y) - 6).toFixed(1)}" text-anchor="middle" style="font-size:7.5px;fill:#1A2841;font-weight:700">${p.y.toFixed(d)}</text>`).join('')}
+  ${pr.intPts.slice(1).map((p) => `
+  <circle cx="${xv(p.x).toFixed(1)}" cy="${yv(p.y).toFixed(1)}" r="3" fill="#3A7A4C" stroke="#FBF7EE" stroke-width="1"/>
+  <text x="${xv(p.x).toFixed(1)}" y="${(yv(p.y) - 6).toFixed(1)}" text-anchor="middle" style="font-size:7.5px;fill:#3A7A4C;font-weight:700">${p.y.toFixed(d)}</text>`).join('')}
+  ${xPts.map((x, i) => `
+  <circle cx="${xv(x).toFixed(1)}" cy="${yv(cd.points[i]).toFixed(1)}" r="${i === n - 1 ? 4.5 : 3.5}" fill="${i === n - 1 ? '#FBF7EE' : '#1A2841'}" stroke="#1A2841" stroke-width="${i === n - 1 ? 1.75 : 0}"/>`).join('')}
+
+  <text x="${labelX.toFixed(1)}" y="${sqLabelY.toFixed(1)}" style="font-size:9.5px;font-weight:700;fill:#1A2841">Without intervention</text>
+  <text x="${labelX.toFixed(1)}" y="${(sqLabelY + 12).toFixed(1)}" style="font-size:7px;fill:#8A8F9D">${esc(sqSubText)}</text>
+  <text x="${labelX.toFixed(1)}" y="${intLabelY.toFixed(1)}" style="font-size:9.5px;font-weight:700;fill:#3A7A4C">With timely intervention</text>
+  <text x="${labelX.toFixed(1)}" y="${(intLabelY + 12).toFixed(1)}" style="font-size:7px;fill:#8A8F9D">${esc(intSubText)}</text>
 </svg>`;
 };
 
@@ -704,16 +757,29 @@ ${(()=>{
       threshold: cd.threshold, yMin: cd.yMin, yMax: cd.yMax,
     });
     const d = pr.decimals;
+    const velocityColor = Math.abs(cd.slope) < 0.001 ? '#8A8F9D' : (pr.sqIsBad ? '#B0432C' : '#3A7A4C');
+    const sqColor  = pr.sqIsBad ? '#B0432C' : '#3A7A4C';
+    const intColor = pr.intIsGood ? '#3A7A4C' : '#B0432C';
     return `
-<div class="keep" style="background:#fff;border:1px solid #E2D7BF;border-radius:10px;padding:12px 14px 8px;margin-bottom:12px">
+<div class="keep" style="background:#fff;border:1px solid #E2D7BF;border-radius:10px;padding:12px 14px 10px;margin-bottom:12px">
   <div style="display:flex;align-items:baseline;justify-content:space-between;margin-bottom:4px">
     <div style="font-family:'Cormorant Garamond',serif;font-weight:500;font-size:16px;color:#1A2841">${esc(cd.markerName)}</div>
     <div><span style="font-family:'Cormorant Garamond',serif;font-size:20px;color:#1A2841">${cd.last.toFixed(d)}</span> <span style="font-size:10px;color:#8A8F9D">${esc(cd.unit)}</span></div>
   </div>
-  ${buildTrajectoryChartSvg(cd, pr)}
-  <div style="font-size:9.5px;color:#8A8F9D;margin-top:2px">
-    Velocity <span style="color:${Math.abs(cd.slope)<0.001?'#8A8F9D':(pr.sqIsBad?'#B0432C':'#3A7A4C')};font-weight:600">${esc(cd.velocity)}</span>
-    ${cd.threshold != null ? ` · Threshold <span style="font-family:'JetBrains Mono',monospace">${cd.threshold}</span>` : ''}
+  ${buildTrajectoryChartSvg(cd, pr, patient?.interventionStartDate)}
+  <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:8px;padding:8px 10px;background:#F5F1E8;border-radius:8px">
+    <div>
+      <div style="font-size:7.5px;text-transform:uppercase;letter-spacing:.08em;color:#8A8F9D;margin-bottom:2px">Trajectory velocity</div>
+      <div style="font-family:'Cormorant Garamond',serif;font-size:13px;font-weight:600;color:${velocityColor}">${esc(cd.velocity)}</div>
+    </div>
+    <div>
+      <div style="font-size:7.5px;text-transform:uppercase;letter-spacing:.08em;color:#8A8F9D;margin-bottom:2px">Without action · 24mo</div>
+      <div style="font-family:'Cormorant Garamond',serif;font-size:13px;font-weight:600;color:${sqColor}">${pr.sq24.toFixed(d)} ${esc(cd.unit)}</div>
+    </div>
+    <div>
+      <div style="font-size:7.5px;text-transform:uppercase;letter-spacing:.08em;color:#8A8F9D;margin-bottom:2px">With intervention · 24mo</div>
+      <div style="font-family:'Cormorant Garamond',serif;font-size:13px;font-weight:600;color:${intColor}">${pr.int24.toFixed(d)} ${esc(cd.unit)}</div>
+    </div>
   </div>
 </div>`;
   }).join('');
