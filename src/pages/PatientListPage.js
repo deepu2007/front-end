@@ -24,6 +24,7 @@ export default function PatientListPage() {
   const [page, setPage]           = useState(1);
   const [totalPages, setTotal]    = useState(1);
   const [totalCount, setCount]    = useState(0);
+  const [exporting, setExporting] = useState(false);
 
   const fetchPatients = useCallback(async () => {
     setLoading(true);
@@ -68,6 +69,25 @@ export default function PatientListPage() {
     setPage(1);
   };
 
+  const handleExport = async () => {
+    setExporting(true);
+    try {
+      const res = await patientAPI.export({ search, status: statusFilter });
+      const url = window.URL.createObjectURL(new Blob([res.data]));
+      const link = document.createElement('a');
+      link.href = url;
+      link.setAttribute('download', `patients-export-${new Date().toISOString().slice(0, 10)}.csv`);
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.URL.revokeObjectURL(url);
+    } catch {
+      // silent — matches fetchPatients' existing error handling on this page
+    } finally {
+      setExporting(false);
+    }
+  };
+
   return (
     <AppShell breadcrumbs={BREADCRUMBS}>
       <div className="page-header fade-in-up">
@@ -76,7 +96,9 @@ export default function PatientListPage() {
           <div className="page-subtitle">Manage and monitor all registered patients</div>
         </div>
         <div className="page-actions">
-          <button className="btn btn-ghost">⬇ Export</button>
+          <button className="btn btn-ghost" onClick={handleExport} disabled={exporting}>
+            {exporting ? 'Exporting…' : '⬇ Export'}
+          </button>
           <button className="btn btn-secondary" onClick={() => navigate('/patients/import')}>
             <Icon name="importInto" size={15} /> Import Patients
           </button>
