@@ -7,6 +7,7 @@ import PatientActivityTrail from '../components/PatientActivityTrail';
 import HealthRecordsTab from '../components/healthrecords/HealthRecordsTab';
 import EffectivePanelTab from '../components/healthrecords/EffectivePanelTab';
 import SubscriberLinkPanel from '../components/SubscriberLinkPanel';
+import NavigatorReassignPanel from '../components/NavigatorReassignPanel';
 import PlanBadge from '../components/PlanBadge';
 import Icon from '../components/Icon';
 
@@ -215,6 +216,15 @@ export default function PatientDetailPage() {
             <InfoRow label="Enrolled"     value={patient.enrolledSince ? new Date(patient.enrolledSince).toLocaleDateString('en-IN') : null} />
             <InfoRow label="Program"      value={patient.program} />
             <InfoRow label="Risk Level"   value={patient.riskLevel} />
+            {/* Any navigator can move this patient to any other navigator —
+                not just their own patients, not admin-only. See
+                NavigatorReassignPanel.jsx / the backend's
+                NavigatorAssignmentService javadoc for why. */}
+            <NavigatorReassignPanel
+              patientId={patient.id}
+              currentNavigatorName={patient.navigatorName || patient.navigator?.name}
+              onReassigned={(name) => setPatient(p => ({ ...p, navigatorName: name }))}
+            />
           </div>
 
           {/* 30 Jul 2026 — new. Feature #1: Navigator can link/detach a

@@ -411,6 +411,22 @@ export const navigatorAPI = {
   update:         (id, data) => api.put(`/navigators/${id}`, data),
   toggleActive:   (id)       => api.patch(`/navigators/${id}/toggle-active`),
   changePassword: (id, data) => api.patch(`/navigators/${id}/change-password`, data),
+  // Sep 2026 — new. id + name only (not the admin-only list() above, which
+  // carries email/phone) — reachable by any HEALTH_NAVIGATOR so the
+  // reassignment picker below has something to populate. Backs
+  // NavigatorReassignPanel.jsx.
+  assignable:     ()         => api.get('/navigators/assignable'),
+};
+
+// ─── Navigator/Admin — reassign a patient's navigator ──────────────────────
+// Sep 2026 — new. Any navigator may reassign any patient to any other
+// navigator (not scoped to "their own" patients, not admin-only — see
+// NavigatorAssignmentService's javadoc in the backend). Body:
+// { navigatorId: "<uuid>" }. Every change is written to the patient's
+// activity trail as NAVIGATOR_REASSIGNED.
+export const patientNavigatorAPI = {
+  reassign: (patientId, navigatorId) =>
+    api.put(`/patients/${patientId}/navigator`, { navigatorId }),
 };
 
 // ─── Health Records (extended) ─────────────────────────────────────────────
