@@ -1749,6 +1749,47 @@ tbody tr:hover td { background: var(--bg-hover); }
 }
 .empty-state .empty-link:hover { text-decoration: underline; }
 .empty-state .empty-link:focus-visible { outline: 2px solid var(--brand-accent); outline-offset: 2px; }
+/* ─── Card action link ────────────────────────────────────────────────────────
+   "View all", "View full breakdown" — the secondary navigation link that sits
+   in a card's top-right corner, pointing at a fuller view of what the card
+   summarises. Was plain brand-accent gold text ending in an ASCII "→":
+
+     - --brand-accent on white is 3.28:1. WCAG AA needs 4.5:1 for text this
+       size (12px, under the 18.66px/14pt-bold large-text threshold) — this
+       failed it, which is a real accessibility bug, not a style opinion.
+     - "→" is a character, not a glyph: it sits on its own baseline a few px
+       off from the text, can't be nudged on hover, and every occurrence in
+       the app typed it by hand rather than sharing one definition.
+     - No hit-target padding and no hover state, so it read as static text
+       until the cursor happened to be over exactly the right handful of
+       pixels.
+
+   .card-link uses --amber-text (7.12:1 — the same swap already made for
+   badge text on --amber-bg) with a chevronRight icon instead, an 8px hover
+   background as its affordance, and the shared gold focus ring. */
+.card-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 5px 8px;
+  margin: -5px -8px;
+  border-radius: var(--radius-sm);
+  font-family: var(--font-body);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--amber-text);
+  text-decoration: none;
+  background: none;
+  border: none;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: background 0.15s;
+}
+.card-link:hover { background: var(--brand-light); }
+.card-link:focus-visible { outline: 2px solid var(--brand-accent); outline-offset: 2px; }
+.card-link svg { flex-shrink: 0; }
+
 /* Reassurance under the CTA ("takes about a minute"). Small, muted, optional —
    it is the line that makes an empty state feel considered rather than dead. */
 .empty-state .empty-hint {

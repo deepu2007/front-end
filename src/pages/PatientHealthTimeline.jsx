@@ -23,11 +23,12 @@
 //   - "View full report →" CTA on each risk row
 
 import React, { useEffect, useState, useCallback } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { PatientAppShell } from '../components/PatientLayout';
 import { usePatient } from '../context/PatientContext';
 import EmptyState from '../components/EmptyState';
 import PageHead from '../components/PageHead';
+import CardLink from '../components/CardLink';
 
 const API_BASE = process.env.REACT_APP_API_URL
   || 'https://previuagenticplatform-production.up.railway.app/api';
@@ -458,19 +459,12 @@ function RiskTimeline({ reports, onViewReport }) {
 
               {/* Sprint 13: View full report CTA */}
               <div style={{ marginTop: 10 }}>
-                <button
-                  type="button"
+                <CardLink
                   onClick={() => onViewReport(r.id)}
-                  style={{
-                    background: 'none', border: 'none', padding: 0,
-                    fontSize: 12, fontWeight: 600,
-                    color: 'var(--brand-accent)',
-                    cursor: 'pointer', fontFamily: 'var(--font-body)',
-                  }}
-                  aria-label={`View full report for draw on ${drawDate}`}
+                  ariaLabel={`View full report for draw on ${drawDate}`}
                 >
-                  View full report →
-                </button>
+                  View full report
+                </CardLink>
               </div>
             </div>
           );
@@ -711,17 +705,7 @@ export default function PatientHealthTimeline() {
             <Section
               title="Your current markers"
               subtitle="Every draw on file, not just your latest report"
-              action={
-                <Link
-                  to="/patient/markers"
-                  style={{
-                    fontSize: 12, fontWeight: 600, color: 'var(--brand-accent)',
-                    whiteSpace: 'nowrap', flexShrink: 0,
-                  }}
-                >
-                  View all →
-                </Link>
-              }
+              action={<CardLink to="/patient/markers">View all</CardLink>}
             >
               <div style={{ fontSize: 13, color: 'var(--text-secondary)', lineHeight: 1.6 }}>
                 A single report doesn't retest everything — this pulls together your most
@@ -734,17 +718,7 @@ export default function PatientHealthTimeline() {
             <Section
               title="Biological age over time"
               subtitle="Powered by Previu Age Engine · Ref: The Constitution §VI"
-              action={
-                <Link
-                  to="/patient/previu-age"
-                  style={{
-                    fontSize: 12, fontWeight: 600, color: 'var(--brand-accent)',
-                    whiteSpace: 'nowrap', flexShrink: 0,
-                  }}
-                >
-                  View full breakdown →
-                </Link>
-              }
+              action={<CardLink to="/patient/previu-age">View full breakdown</CardLink>}
             >
               <PreviuAgeTrajectory
                 history={ageHistory}
