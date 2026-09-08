@@ -90,6 +90,16 @@ export const patientAPI = {
   update: (id, data) => api.put(`/patients/${id}`, data),
   delete: (id)       => api.delete(`/patients/${id}`),
   stats:  ()         => api.get('/patients/stats/total-active'),
+  // 8 Sep 2026 — CSV export, ADMIN/HEALTH_NAVIGATOR only on the backend.
+  // Exports every patient matching the current search/status filter (not
+  // just the current page) — mirrors list()'s params, minus pagination.
+  export: (params) => api.get('/patients/export', {
+    params: {
+      ...(params?.search && { searchTerm: params.search }),
+      ...(params?.status && params.status !== 'ALL' && { status: params.status }),
+    },
+    responseType: 'blob',
+  }),
   // Aug 2026 — bulk import from an .xlsx spreadsheet, ADMIN/HEALTH_NAVIGATOR
   // only (backend-enforced). Response: { created, updated, skipped,
   // errors: [{ row, reason }] }.
