@@ -105,6 +105,31 @@ function SubscriberRoute({ children }) {
   return subscriber ? children : <Navigate to="/subscriber-login" replace />;
 }
 
+// Root ("/") redirect. An anonymous visitor goes to /login — the patient
+// login, the consumer-facing default for the bare domain. Previously this
+// route only checked the navigator/doctor session and sent everyone else to
+// /dashboard, which PrivateRoute then bounced to /nav-login (STAFF login) —
+// so hitting the bare domain logged out landed on staff login, not patient
+// login.
+//
+// An already-logged-in patient or subscriber hitting "/" still lands on
+// their own portal rather than a login screen they've already passed — same
+// "fail towards the portal" reasoning resolvePostLoginRoute (PatientLoginPage)
+// uses for its own fallback.
+function RootRedirect() {
+  const { user } = useAuth();
+  if (user) {
+    return <Navigate to={user.role === 'DOCTOR' ? '/doctor/patients' : '/dashboard'} replace />;
+  }
+  try {
+    if (localStorage.getItem('previu_patient')) return <Navigate to="/patient/chat" replace />;
+  } catch { /* localStorage unavailable — fall through to /login */ }
+  try {
+    if (localStorage.getItem('previu_subscriber')) return <Navigate to="/subscriber/dashboard" replace />;
+  } catch { /* localStorage unavailable — fall through to /login */ }
+  return <Navigate to="/login" replace />;
+}
+
 function AppRoutes() {
   const { user } = useAuth();
 
@@ -125,12 +150,8 @@ function AppRoutes() {
         }
       />
 
-      {/* ── Root redirect — doctors land on My Patients, everyone else on Dashboard ── */}
-      <Route path="/" element={
-        user?.role === 'DOCTOR'
-          ? <Navigate to="/doctor/patients" replace />
-          : <Navigate to="/dashboard" replace />
-      } />
+      {/* ── Root redirect — see RootRedirect above ── */}
+      <Route path="/" element={<RootRedirect />} />
 
       {/* ── Navigator / Doctor protected routes ── */}
       {/* ErrorBoundary added Aug 2026: a render error on these two landing
