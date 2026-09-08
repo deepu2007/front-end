@@ -21,7 +21,13 @@
 // something to silently resolve in this UI layer.
 //
 // Props:
-//   patient   {id, gender, ...}  — from usePatient()
+//   patient   {id, gender, ...}  — pass usePatient()'s `profile` (the live
+//             GET /patients/{id} record), not its `patient` (the thin
+//             {id, firstName, lastName, phone, email} object cached from the
+//             login response). The latter has no gender field, which used to
+//             make isWoman below always false and silently hide the two
+//             women-only questions from every patient regardless of actual
+//             gender — see PatientSettingsPage.jsx's call site for the story.
 
 import { useState, useEffect, useCallback } from 'react';
 import { WOMEN_ONLY_QUESTION_CODES } from '../utils/patientProfileCompleteness';
