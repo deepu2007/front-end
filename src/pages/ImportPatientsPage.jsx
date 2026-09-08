@@ -41,7 +41,7 @@ export default function ImportPatientsPage() {
 
   if (!isAllowed) {
     return (
-      <AppShell breadcrumbs={[{ label: 'Import Patients' }]}>
+      <AppShell breadcrumbs={[{ label: 'Patients', to: '/patients' }, { label: 'Import Patients' }]}>
         <div className="empty-state" style={{ paddingTop: 80 }}>
           <div className="empty-icon empty-icon--badge" aria-hidden="true"><Icon name="lock" size={20} /></div>
           <div className="empty-title">Access Required</div>
@@ -89,7 +89,7 @@ export default function ImportPatientsPage() {
   const hasErrors = errors.length > 0;
 
   return (
-    <AppShell breadcrumbs={[{ label: 'Import Patients' }]}>
+    <AppShell breadcrumbs={[{ label: 'Patients', to: '/patients' }, { label: 'Import Patients' }]}>
       <div className="page-header fade-in-up">
         <div>
           <div className="page-title">Import Patients</div>
