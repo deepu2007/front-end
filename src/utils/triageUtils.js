@@ -452,6 +452,44 @@ export function buildYScale({ yMin, yMax, last, sq24, int24, threshold, top, hei
 }
 
 /**
+ * Whether two marker names plausibly name the same biomarker — used to
+ * match a current marker against its own entry in a prior draw, across
+ * whatever small wording differences Claude's extraction introduces
+ * between two separate calls.
+ *
+ * 8 Sep 2026: the old heuristic on both sides of this comparison ("does
+ * either name contain the OTHER's first word?") treated any shared leading
+ * word as a match. "TOTAL TRIIODOTHYRONINE (T3)", "TOTAL THYROXINE (T4)"
+ * and "TOTAL IRON BINDING CAPACITY (TIBC)" all start with "total", so T3
+ * and T4 could silently borrow TIBC's historical values — a real
+ * production case: both showed TIBC's exact prior-draw numbers, and the
+ * PDF's "Longitudinal Marker Comparison" table reported a coincidental
+ * 0.00 trend for T3 because its real current value happened to equal
+ * TIBC's borrowed one. A name match now has to be on the FULL name, or on
+ * the marker's own parenthetical code ("(T3)", "(TIBC)") when both names
+ * carry one — the code is what actually disambiguates a family of
+ * similarly-worded markers; a single shared word never should.
+ */
+export function matchesMarkerName(a, b) {
+  if (!a || !b) return false;
+  const norm = (s) => s.toLowerCase().trim().replace(/\s+/g, ' ');
+  const na = norm(a), nb = norm(b);
+  if (na === nb) return true;
+
+  const codeOf = (s) => {
+    const m = s.match(/\(([^)]+)\)\s*$/);
+    return m ? m[1].trim() : null;
+  };
+  const ca = codeOf(na), cb = codeOf(nb);
+  if (ca || cb) return ca === cb; // either name carries a code — that's the whole comparison
+
+  // Neither name carries a parenthetical code: fall back to a full-name
+  // substring check (handles formatting drift like "IRON" vs "IRON -
+  // SERUM") — never truncated to a single word, which is what caused this.
+  return na.includes(nb) || nb.includes(na);
+}
+
+/**
  * The chart model for one marker: its historical points, the y-scale that fits
  * both history and projections, the parsed diagnostic threshold, and the
  * per-month slope.
@@ -468,7 +506,7 @@ export function buildYScale({ yMin, yMax, last, sq24, int24, threshold, top, hei
  * @returns {?object} null when the marker has no usable numeric value
  */
 export function buildMarkerChartData(markerName, markers, history, currentDrawDate, parseHistoryMarkers) {
-  const current = markers.find(m => m.name?.toLowerCase().includes(markerName.toLowerCase()));
+  const current = markers.find(m => matchesMarkerName(m.name, markerName));
   if (!current || current.value === undefined || current.value === null) return null;
 
   const currVal = parseFloat(current.value);
@@ -479,9 +517,7 @@ export function buildMarkerChartData(markerName, markers, history, currentDrawDa
 
   const historicalPts = (history || []).map(h => {
     const hMarkers = parseHistoryMarkers ? parseHistoryMarkers(h) : [];
-    const found = hMarkers.find(m =>
-      m.name?.toLowerCase().includes(markerName.toLowerCase())
-      || markerName.toLowerCase().includes(m.name?.toLowerCase().split(' ')[0] || ''));
+    const found = hMarkers.find(m => matchesMarkerName(m.name, markerName));
     if (!found) return null;
     const val = parseFloat(found.value);
     if (isNaN(val)) return null;
