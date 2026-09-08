@@ -579,9 +579,15 @@ export default function PatientDetailPage() {
 
 function InfoRow({ label, value, danger }) {
   return (
-    <div style={{ display: 'flex', justifyContent: 'space-between', padding: '7px 0', borderBottom: '1px solid var(--bg-subtle)', fontSize: 13 }}>
-      <span style={{ color: 'var(--text-muted)', fontWeight: 600, fontSize: 11, textTransform: 'uppercase', letterSpacing: '0.5px' }}>{label}</span>
-      <span style={{ color: danger && value ? 'var(--red)' : 'var(--text-primary)', fontWeight: 600, textAlign: 'right', maxWidth: '60%' }}>
+    <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, padding: '7px 0', borderBottom: '1px solid var(--bg-subtle)', fontSize: 13 }}>
+      <span style={{ color: 'var(--text-muted)', fontWeight: 600, fontSize: 11, textTransform: 'uppercase', letterSpacing: '0.5px', flexShrink: 0 }}>{label}</span>
+      {/* minWidth: 0 is load-bearing: a flex item's default min-width is `auto`,
+          which means it refuses to shrink below its own content's width no
+          matter what maxWidth says. An unbroken token like an email address
+          has nowhere to wrap, so without this it pushed straight past the
+          card's edge instead of respecting the 60% cap. overflowWrap covers
+          the same case for the rare value even a full row can't fit. */}
+      <span style={{ color: danger && value ? 'var(--red)' : 'var(--text-primary)', fontWeight: 600, textAlign: 'right', maxWidth: '60%', minWidth: 0, overflowWrap: 'anywhere' }}>
         {value || <span style={{ color: 'var(--text-muted)', fontWeight: 400 }}>—</span>}
       </span>
     </div>
