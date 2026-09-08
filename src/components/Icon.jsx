@@ -313,6 +313,15 @@ const ICONS = {
       <path d="M12.6 7.4 8.9 8.9 7.4 12.6 11.1 11.1 12.6 7.4Z" />
     </>
   ),
+  /** Card-action links — "View all", "View full breakdown". Replaces the
+      ASCII "→" these used to end in: a real glyph aligns on its own baseline
+      instead of sitting a few px off from the text, and it can shift on
+      hover/focus the way a character can't. */
+  chevronRight: (
+    <>
+      <path d="M7.5 4.5 13 10l-5.5 5.5" />
+    </>
+  ),
   /** Booking / order confirmed. */
   check: (
     <>
