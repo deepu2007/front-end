@@ -346,12 +346,19 @@ export default function ProfilePage() {
 function InfoRow({ label, value, highlight }) {
   return (
     <div style={{
-      display: 'flex', justifyContent: 'space-between',
+      display: 'flex', justifyContent: 'space-between', gap: 12,
       padding: '8px 0', borderBottom: '1px solid var(--bg-subtle)', fontSize: 13,
     }}>
       <span style={{ color: 'var(--text-muted)', fontWeight: 600, fontSize: 11,
-        textTransform: 'uppercase', letterSpacing: '0.5px' }}>{label}</span>
-      <span style={{ fontWeight: 600, color: highlight ? 'var(--green)' : 'var(--text-primary)' }}>
+        textTransform: 'uppercase', letterSpacing: '0.5px', flexShrink: 0 }}>{label}</span>
+      {/* Same overflow fix as PatientDetailPage.js's InfoRow (a separate,
+          duplicated component): minWidth: 0 lets the value shrink past its
+          own content width, maxWidth caps it at roughly half the row, and
+          overflowWrap breaks a token — an email address, mainly — that has
+          no natural wrap point. Without all three a long email pushed clean
+          past the card's edge instead of wrapping onto a second line. */}
+      <span style={{ fontWeight: 600, color: highlight ? 'var(--green)' : 'var(--text-primary)',
+        textAlign: 'right', maxWidth: '60%', minWidth: 0, overflowWrap: 'anywhere' }}>
         {value || '—'}
       </span>
     </div>
