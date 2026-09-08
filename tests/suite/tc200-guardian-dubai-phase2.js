@@ -107,15 +107,17 @@ export async function run() {
   });
 
   await test('TC-205', 'Unauthenticated beneficiary-detail reads are rejected', async () => {
-    // Same as TC-192 — no custom AuthenticationEntryPoint is configured, so
-    // Spring Security's default Http403ForbiddenEntryPoint returns 403 for an
-    // anonymous+denied request, not 401. Longstanding framework behavior.
+    // Same as TC-192 — SecurityConfig's custom AuthenticationEntryPoint
+    // (New Finding #7) deliberately returns 401 for an anonymous/missing
+    // token, distinct from the 403 an authenticated-but-unauthorized caller
+    // gets from accessDeniedHandler. This comment previously claimed the
+    // opposite (stale — predates that entry point); fixed to match reality.
     const { subscriberId } = await registerActiveSubscriber();
     const fakePatientId = '00000000-0000-0000-0000-000000000000';
     const { status } = await api(
       'GET', `/subscribers/${subscriberId}/beneficiaries/${fakePatientId}/notes`, null, null
     );
-    assert(status === 403, `Expected HTTP 403 with no token, got ${status}`);
+    assert(status === 401, `Expected HTTP 401 with no token, got ${status}`);
   });
 
   await test('TC-206', "Cross-subscriber IDOR — B's JWT cannot read A's beneficiary notes", async () => {

@@ -96,12 +96,15 @@ export async function run() {
   });
 
   await test('TC-192', 'Unauthenticated beneficiaries request is rejected', async () => {
-    // No custom AuthenticationEntryPoint is configured in SecurityConfig, so an
-    // anonymous+denied request falls through to Spring Security's default
-    // Http403ForbiddenEntryPoint — 403, not 401. That's longstanding framework
-    // behavior here, not a bug; this test's 401 expectation was stale.
+    // SecurityConfig registers a custom AuthenticationEntryPoint (New Finding
+    // #7) that deliberately returns 401, not 403, for an anonymous/missing
+    // token — 401 means "who are you" (re-authenticate), 403 means
+    // "authenticated but not allowed" (accessDeniedHandler, don't retry).
+    // This comment previously claimed the opposite (stale — written before
+    // that entry point existed); the assertion below matches the real,
+    // intentional behavior.
     const { status } = await api('GET', `/subscribers/${subscriberAId}/beneficiaries`, null, null);
-    assert(status === 403, `Expected HTTP 403 with no token, got ${status}`);
+    assert(status === 401, `Expected HTTP 401 with no token, got ${status}`);
   });
 
   await test('TC-193', 'A newly registered subscriber has zero beneficiaries', async () => {
