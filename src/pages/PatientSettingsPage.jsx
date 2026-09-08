@@ -784,7 +784,19 @@ export default function PatientSettingsPage() {
       </Section>
 
       <Section id={SYMPTOM_LOG_ANCHOR} title="📋 Symptom Log">
-        <SymptomLogSection patient={patient} />
+        {/* profile, not patient: previu_patient (the login-response object
+            cached in localStorage) is {id, firstName, lastName, phone,
+            email} — it never carries gender. SymptomLogSection's
+            isWoman = patient?.gender === 'FEMALE' check was therefore always
+            false, so it only ever rendered the 18 non-women-only questions —
+            for every patient, regardless of actual gender. A female patient
+            who answered all 18 visible ones had nothing left on screen, but
+            the profile gate (which already reads profile.gender, same as
+            the Health Profile form above) correctly required 20 and never
+            cleared — the exact "wall with no door" this file's own gate
+            logic was written to prevent, just reintroduced via the wrong
+            object at this one call site. */}
+        <SymptomLogSection patient={profile} />
       </Section>
 
     </PatientAppShell>
