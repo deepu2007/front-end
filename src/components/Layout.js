@@ -21,7 +21,6 @@ const NAV = [
   // empty page reads as a broken feature rather than a missing one.
   { to: '/doctors',         icon: 'hospital', label: 'Doctors',         section: 'Management', hideForDoctor: true },
   { to: '/users',           icon: 'person', label: 'Users',           section: null,         adminOnly: true },
-  { to: '/patients/import', icon: 'importInto', label: 'Import Patients', section: 'Management', navigatorOrAdminOnly: true },
 
   // ── Doctor only ──────────────────────────────────────────────────────────
   { to: '/doctor/patients',      icon: 'people', label: 'My Patients',    section: 'Clinical', doctorOnly: true },

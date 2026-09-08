@@ -77,6 +77,9 @@ export default function PatientListPage() {
         </div>
         <div className="page-actions">
           <button className="btn btn-ghost">⬇ Export</button>
+          <button className="btn btn-secondary" onClick={() => navigate('/patients/import')}>
+            <Icon name="importInto" size={15} /> Import Patients
+          </button>
           <button className="btn btn-primary" onClick={() => navigate('/patients/new')}>
             + Add Patient
           </button>
