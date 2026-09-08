@@ -13,6 +13,7 @@ import {
   buildConvergence,
   buildTrajectoryProjection,
   buildYScale,
+  matchesMarkerName,
   buildActionPlan,
   deserializeActionPlan,
   deserializeCheckedState,
@@ -1603,7 +1604,7 @@ function TrajectoryTab({ triage, markers, history, healthRecord, patient }) {
   // Uses actual draw dates (healthRecord.drawDate / h.drawDate) not triage creation dates.
   // X axis positions are computed from real month differences between draws.
   const buildChartData = (markerName) => {
-    const current = markers.find(m => m.name?.toLowerCase().includes(markerName.toLowerCase()));
+    const current = markers.find(m => matchesMarkerName(m.name, markerName));
     if (!current || current.value === undefined || current.value === null) return null;
 
     const currVal = parseFloat(current.value);
@@ -1622,10 +1623,7 @@ function TrajectoryTab({ triage, markers, history, healthRecord, patient }) {
       // Parse marker values from Claude's raw response stored in triage_results table
       const parsed = parseJson(h.claudeRawResponse);
       const hMarkers = buildMarkers(parsed);
-      const found = hMarkers.find(m =>
-        m.name?.toLowerCase().includes(markerName.toLowerCase()) ||
-        markerName.toLowerCase().includes(m.name?.toLowerCase().split(' ')[0] || '')
-      );
+      const found = hMarkers.find(m => matchesMarkerName(m.name, markerName));
       if (!found) return null;
       const val = parseFloat(found.value);
       if (isNaN(val)) return null;

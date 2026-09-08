@@ -33,6 +33,7 @@ import {
   buildMarkerChartData,
   buildTrajectoryProjection,
   buildYScale,
+  matchesMarkerName,
 } from './triageUtils';
 
 // Section headings mirror the modal's tab strip, numbers included, so a reader
@@ -699,7 +700,7 @@ ${history.length > 0 ? `
       const priorVals=history.map(h=>{
         try{
           const pr=JSON.parse((h.claudeRawResponse||'{}').replace(/```json|```/g,'').trim());
-          const pm=(pr.markers||[]).find(x=>x.name?.toLowerCase().includes(m.name?.toLowerCase().split(' ')[0]));
+          const pm=(pr.markers||[]).find(x=>matchesMarkerName(x.name, m.name));
           return pm?pm.value:null;
         }catch{return null;}
       });
