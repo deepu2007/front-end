@@ -1245,6 +1245,7 @@ export default function HealthRecordsTab({ patient, autoOpenRecordId = null }) {
             label: '+ Upload First Document',
             onClick: () => setShowUpload(true),
           }}
+          framed
         />
       )}
 
