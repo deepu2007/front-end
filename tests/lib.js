@@ -61,7 +61,32 @@ export function skip(id, label, reason) {
 // 150s abort prevents indefinite hang that Railway proxies report as "fetch failed".
 const API_TIMEOUT_MS = 150_000;
 
-export async function api(method, path, body, token) {
+// Claude-overload retry — a request that times out, or comes back 502/503/504
+// (Railway/proxy-level failure) or 529 (Anthropic's own "overloaded" code), is
+// a transient infra condition, not a code regression: the backend's own
+// TriageService already retries Claude calls internally with backoff, but
+// that retry chain can itself run past this client's 150s timeout during a
+// real load spike, and a spike can also surface as a bad gateway rather than
+// a slow response. Retrying HERE, at the test level, is what lets these
+// calls ride out a short spike instead of failing every test that happens to
+// call Claude during one — which is exactly what took out TC-83/93/102-105
+// simultaneously in one run, all passing again an hour later with no code
+// change.
+//
+// Deliberately narrow: does NOT retry on any other status (400/401/402/403/
+// 404/409/422/...) — most tests in this suite assert on a SPECIFIC error
+// code as the correct, deterministic outcome (e.g. TC-201 expects 402,
+// TC-206 expects 403), and retrying those would just waste time re-fetching
+// an answer that was never going to change.
+const RETRYABLE_STATUSES = new Set([502, 503, 504, 529]);
+const MAX_ATTEMPTS        = 3;              // 1 initial + 2 retries
+const RETRY_DELAYS_MS     = [15_000, 30_000]; // between attempts 1→2 and 2→3
+
+function sleep(ms) {
+  return new Promise(resolve => setTimeout(resolve, ms));
+}
+
+async function apiOnce(method, path, body, token) {
   const controller = new AbortController();
   const timer      = setTimeout(() => controller.abort(), API_TIMEOUT_MS);
 
@@ -82,11 +107,42 @@ export async function api(method, path, body, token) {
     return { status: res.status, data };
   } catch (err) {
     if (err.name === 'AbortError') {
-      throw new Error(`Request timed out after ${API_TIMEOUT_MS / 1000}s — Claude may be under load. Retry.`);
+      const timeoutErr = new Error(`Request timed out after ${API_TIMEOUT_MS / 1000}s — Claude may be under load. Retry.`);
+      timeoutErr.retryable = true;
+      throw timeoutErr;
     }
     throw err;
   } finally {
     clearTimeout(timer);
+  }
+}
+
+export async function api(method, path, body, token) {
+  for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
+    let result, err;
+    try {
+      result = await apiOnce(method, path, body, token);
+    } catch (e) {
+      err = e;
+    }
+
+    const retryableStatus = result && RETRYABLE_STATUSES.has(result.status);
+    const retryableError  = err && err.retryable;
+    const isLastAttempt   = attempt === MAX_ATTEMPTS;
+
+    if ((retryableStatus || retryableError) && !isLastAttempt) {
+      const reason = retryableStatus ? `HTTP ${result.status}` : err.message;
+      const delay  = RETRY_DELAYS_MS[attempt - 1];
+      process.stdout.write(
+        `    \x1b[33m⟳ ${reason} — Claude may be under load, retrying in ${delay / 1000}s ` +
+        `(attempt ${attempt + 1}/${MAX_ATTEMPTS})\x1b[0m\n`
+      );
+      await sleep(delay);
+      continue;
+    }
+
+    if (err) throw err;
+    return result;
   }
 }
 
