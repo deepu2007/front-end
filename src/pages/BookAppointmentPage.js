@@ -121,23 +121,23 @@ export default function BookAppointmentPage() {
     return () => document.removeEventListener('mousedown', handler);
   }, []);
 
-  // Load slots when date selected
-  const DEFAULT_SLOTS = ['9:00 AM','9:30 AM','10:00 AM','10:30 AM','11:00 AM','11:30 AM',
-    '2:00 PM','2:30 PM','3:00 PM','3:30 PM'];
-
+  // Load slots when both a doctor and a date are selected. doctorId used to
+  // be optional on the backend — omitting it meant every slot came back
+  // "available" regardless of real bookings, and this effect leaned on that
+  // by firing on date-select alone, papering over the no-doctor-yet case
+  // with a hardcoded DEFAULT_SLOTS fallback. Now that availability is real
+  // per-doctor data (weekly hours + day-off/custom-hours overrides), that
+  // fallback would also mask a genuinely fully-booked or blocked day by
+  // showing fake "available" slots — so this now waits for a real doctor,
+  // same guard PatientBookAppointmentPage.jsx already uses, and a truly
+  // empty response means truly no slots, not "show something anyway".
   useEffect(() => {
-    if (!selDate) return;
+    if (!selDate || !form.doctorId) { setSlots([]); return; }
     const dateStr = `${calYear}-${String(calMonth + 1).padStart(2,'0')}-${String(selDate).padStart(2,'0')}`;
-    appointmentAPI.availableSlots(form.doctorId || null, dateStr)
-      .then(r => {
-        const data = r.data?.slots || [];
-        if (data.length > 0) {
-          setSlots(data.map(s => ({ time: s.formattedTime, available: s.available, startTime: s.startTime })));
-        } else {
-          setSlots(DEFAULT_SLOTS.map(t => ({ time: t, available: true })));
-        }
-      })
-      .catch(() => setSlots(DEFAULT_SLOTS.map(t => ({ time: t, available: true }))));
+    appointmentAPI.availableSlots(form.doctorId, dateStr)
+      .then(r => setSlots((r.data?.slots || []).map(s => (
+        { time: s.formattedTime, available: s.available, startTime: s.startTime }))))
+      .catch(() => setSlots([]));
   }, [form.doctorId, selDate, calYear, calMonth]); // eslint-disable-line
 
   const set = k => e => setForm(f => ({ ...f, [k]: e.target.value }));
@@ -509,7 +509,13 @@ export default function BookAppointmentPage() {
               })}
             </div>
 
-            {selDate && (
+            {selDate && !form.doctorId && (
+              <div style={{ textAlign: 'center', padding: '24px 0', color: 'var(--text-muted)', fontSize: 13 }}>
+                ☝ Select a doctor to see their available slots
+              </div>
+            )}
+
+            {selDate && form.doctorId && (
               <div style={{ marginTop: 18 }}>
                 <div className="form-label" style={{ marginBottom: 10 }}>
                   Available Slots — {selDate} {MONTHS[calMonth].slice(0,3)} (
@@ -518,7 +524,7 @@ export default function BookAppointmentPage() {
                 </div>
                 {slots.length === 0
                   ? <div style={{ color: 'var(--text-muted)', fontSize: 13, padding: '12px 0' }}>
-                      No slots available
+                      No slots available for this date
                     </div>
                   : <div className="slot-grid">
                       {slots.map((slot, i) => {
