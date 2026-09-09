@@ -75,7 +75,9 @@ export default function PatientActivityTrail({ patientId }) {
     setLoading(true);
     try {
       const res = await patientAPI.auditLog(patientId, { page: pageToLoad, size: 20 });
-      const fetched = res.data?.entries || [];
+      // [TEST]-prefixed comments are QA scratch data (lifecycle/toggle-stress
+      // probes), not real patient activity — never worth showing a navigator.
+      const fetched = (res.data?.entries || []).filter(e => !e.comment?.startsWith('[TEST]'));
       // Append rather than replace: "Load more" walks further back in time, so
       // the earlier pages must stay on screen.
       setEntries(prev => (pageToLoad === 0 ? fetched : [...prev, ...fetched]));
