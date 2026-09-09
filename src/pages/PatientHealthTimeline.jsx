@@ -322,7 +322,6 @@ function PreviuAgeTrajectory({ history, latestRiskScore }) {
         fontStyle: 'italic',
       }}>
         Lifestyle dimension estimated from metabolic proxy — wearable + symptom inputs pending.
-        Ref: The Constitution §VI.
       </div>
     </>
   );
@@ -717,7 +716,7 @@ export default function PatientHealthTimeline() {
             {/* Section 1 — Previu Age trajectory */}
             <Section
               title="Biological age over time"
-              subtitle="Powered by Previu Age Engine · Ref: The Constitution §VI"
+              subtitle="Powered by Previu Age Engine"
               action={<CardLink to="/patient/previu-age">View full breakdown</CardLink>}
             >
               <PreviuAgeTrajectory
