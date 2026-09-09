@@ -39,7 +39,6 @@ export default function AppointmentPaymentCard({
 }) {
   const [status, setStatus]   = useState('idle'); // idle | processing | success | failed
   const [message, setMessage] = useState('');
-  const [apptRef, setApptRef] = useState(null);
   const [walletBalanceMinorUnits, setWalletBalanceMinorUnits] = useState(0);
 
   useEffect(() => {
@@ -71,7 +70,6 @@ export default function AppointmentPaymentCard({
 
     if (result.success) {
       setStatus('success');
-      setApptRef(result.appointment?.id || null);
       return;
     }
 
@@ -122,7 +120,7 @@ export default function AppointmentPaymentCard({
               padding: '8px 12px', borderRadius: 8, background: C.goodTint,
               fontSize: 12, fontWeight: 600, color: C.good,
             }}>
-              ✅ Appointment confirmed{apptRef ? ` — Ref ${apptRef}` : ''}
+              ✅ Appointment confirmed
             </div>
           ) : (
             <>
