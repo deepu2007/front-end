@@ -75,9 +75,11 @@ export default function PatientActivityTrail({ patientId }) {
     setLoading(true);
     try {
       const res = await patientAPI.auditLog(patientId, { page: pageToLoad, size: 20 });
-      // [TEST]-prefixed comments are QA scratch data (lifecycle/toggle-stress
-      // probes), not real patient activity — never worth showing a navigator.
-      const fetched = (res.data?.entries || []).filter(e => !e.comment?.startsWith('[TEST]'));
+      // [TEST] comments are QA scratch data (lifecycle/toggle-stress probes)
+      // — the marker isn't always at the start (e.g. "Action item marked
+      // complete: [TEST] Rapid toggle stress"), so check the whole comment,
+      // not just its prefix. Never worth showing a navigator.
+      const fetched = (res.data?.entries || []).filter(e => !e.comment?.includes('[TEST]'));
       // Append rather than replace: "Load more" walks further back in time, so
       // the earlier pages must stay on screen.
       setEntries(prev => (pageToLoad === 0 ? fetched : [...prev, ...fetched]));
