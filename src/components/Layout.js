@@ -26,6 +26,7 @@ const NAV = [
   { to: '/doctor/patients',      icon: 'people', label: 'My Patients',    section: 'Clinical', doctorOnly: true },
   { to: '/doctor/appointments',  icon: 'calendar', label: 'Appointments',   section: null,       doctorOnly: true },
   { to: '/doctor/analytics',     icon: 'chart', label: 'Analytics',      section: null,       doctorOnly: true },
+  { to: '/doctor/availability',  icon: 'calendar', label: 'My Availability', section: null,    doctorOnly: true },
 
   // ── Team Chat (Navigator↔Doctor) — one nav item, two routes ─────────────
   { to: '/team-chat',        icon: 'chat', label: 'Team Chat', section: null, hideForDoctor: true },

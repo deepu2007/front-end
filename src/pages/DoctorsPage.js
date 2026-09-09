@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { AppShell } from '../components/Layout';
 import { doctorAPI } from '../services/api';
 import Icon from '../components/Icon';
@@ -15,6 +16,7 @@ const SPECIALTIES = [
 ];
 
 export default function DoctorsPage() {
+  const navigate = useNavigate();
   const [doctors,    setDoctors]    = useState([]);
   const [loading,    setLoading]    = useState(true);
   const [showForm,   setShowForm]   = useState(false);
@@ -273,6 +275,9 @@ export default function DoctorsPage() {
 
                   <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', borderTop: '1px solid var(--border)', paddingTop: 14 }}>
                     <button className="btn btn-secondary btn-sm" onClick={() => openEdit(doc)}>✏ Edit</button>
+                    <button className="btn btn-secondary btn-sm" onClick={() => navigate(`/doctors/${doc.id}/availability`)}>
+                      📅 Availability
+                    </button>
                     <button
                       className={`btn btn-sm ${doc.isAvailable ? 'btn-ghost' : 'btn-ghost'}`}
                       style={{ color: doc.isAvailable ? 'var(--red)' : 'var(--green)',
