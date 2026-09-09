@@ -269,7 +269,6 @@ export default function PatientPreviuAgePage() {
             }}>
               Based on {score.drawsUsed} blood draw{score.drawsUsed !== 1 ? 's' : ''}.
               Lifestyle score estimated from metabolic proxy — wearable + symptom inputs pending.
-              Ref: The Constitution §VI.
             </div>
           </>
         )}
