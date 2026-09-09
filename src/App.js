@@ -24,6 +24,7 @@ import AppointmentsPage     from './pages/AppointmentsPage';
 import BookAppointmentPage  from './pages/BookAppointmentPage';
 import AddressPage          from './pages/AddressPage';
 import DoctorsPage          from './pages/DoctorsPage';
+import DoctorAvailabilityPage from './pages/DoctorAvailabilityPage';
 import UsersPage            from './pages/UsersPage';
 import ImportPatientsPage   from './pages/ImportPatientsPage';
 import ProfilePage          from './pages/ProfilePage';
@@ -52,6 +53,7 @@ import DoctorAppointmentsPage   from './pages/DoctorAppointmentsPage';
 import DoctorAppointmentDetailPage from './pages/DoctorAppointmentDetailPage';
 import DoctorTriageReportsPage from './pages/DoctorTriageReportsPage';
 import DoctorAnalyticsPage from './pages/DoctorAnalyticsPage';
+import DoctorMyAvailabilityPage from './pages/DoctorMyAvailabilityPage';
 import PatientPreviuAgePage    from './pages/PatientPreviuAgePage';
 import PatientHealthTimeline   from './pages/PatientHealthTimeline';
 import PatientOnboardingPage   from './pages/PatientOnboardingPage';
@@ -191,6 +193,7 @@ function AppRoutes() {
       <Route path="/lab-tests/orders/:orderId" element={<PrivateRoute><LabTestOrderDetailPage /></PrivateRoute>} />
       <Route path="/records"  element={<PrivateRoute><Placeholder title="Health Records" /></PrivateRoute>} />
       <Route path="/doctors"  element={<PrivateRoute><DoctorsPage /></PrivateRoute>} />
+      <Route path="/doctors/:id/availability" element={<PrivateRoute><DoctorAvailabilityPage /></PrivateRoute>} />
       <Route path="/settings" element={<PrivateRoute><ProfilePage /></PrivateRoute>} />
       <Route path="/users"    element={<PrivateRoute><UsersPage /></PrivateRoute>} />
       <Route path="/profile"  element={<PrivateRoute><ProfilePage /></PrivateRoute>} />
@@ -219,6 +222,8 @@ function AppRoutes() {
           nav advertised a page that did not exist. */}
       <Route path="/doctor/analytics"
         element={<PrivateRoute><ErrorBoundary label="Analytics"><DoctorAnalyticsPage /></ErrorBoundary></PrivateRoute>} />
+      <Route path="/doctor/availability"
+        element={<PrivateRoute><DoctorMyAvailabilityPage /></PrivateRoute>} />
 
       {/* ── Patient self-registration (public) ──
           /welcome and /book used to sit here as the WhatsApp entry flow:

@@ -168,6 +168,33 @@ export const doctorAPI = {
   delete: (id)         => api.delete(`/doctors/${id}`),
 };
 
+// ─── Doctor availability ────────────────────────────────────────────────────
+// Two families hitting the same backend logic, split because a doctor's own
+// JWT identity does NOT map to doctors.id — DoctorService.createDoctor
+// auto-provisions a SEPARATE navigators row (role=DOCTOR) for login, so
+// AuthContext's user.id is that navigators.id, not doctors.id. The "me"
+// endpoints resolve the doctor server-side from their authenticated email —
+// the doctor portal never needs to know or send an id at all. The
+// {doctorId}-keyed endpoints are staff-only, using the doctors.id
+// doctorAPI.list()/get() already return.
+export const doctorAvailabilityAPI = {
+  // Self-service — doctor portal only.
+  getMyWeekly:     ()               => api.get('/doctors/me/availability/weekly'),
+  setMyWeekly:     (data)           => api.put('/doctors/me/availability/weekly', data),
+  getMyOverrides:  (params)         => api.get('/doctors/me/availability/overrides', { params }),
+  setMyOverride:   (date, data)     => api.put(`/doctors/me/availability/overrides/${date}`, data),
+  clearMyOverride: (date)           => api.delete(`/doctors/me/availability/overrides/${date}`),
+  getMyAuditLog:   (params)         => api.get('/doctors/me/availability/audit-log', { params }),
+
+  // Staff — navigator portal, editing any doctor by their doctors.id.
+  getWeekly:       (doctorId)             => api.get(`/doctors/${doctorId}/availability/weekly`),
+  setWeekly:       (doctorId, data)       => api.put(`/doctors/${doctorId}/availability/weekly`, data),
+  getOverrides:    (doctorId, params)     => api.get(`/doctors/${doctorId}/availability/overrides`, { params }),
+  setOverride:     (doctorId, date, data) => api.put(`/doctors/${doctorId}/availability/overrides/${date}`, data),
+  clearOverride:   (doctorId, date)       => api.delete(`/doctors/${doctorId}/availability/overrides/${date}`),
+  getAuditLog:     (doctorId, params)     => api.get(`/doctors/${doctorId}/availability/audit-log`, { params }),
+};
+
 // ─── Health Records ────────────────────────────────────────────────────────
 export const recordAPI = {
   listByPatient: (patientId, params) =>
