@@ -263,7 +263,11 @@ export default function BookAppointmentPage() {
           {/* ── Left column ── */}
           <div>
             {/* Step 1 — Patient Search */}
-            <div className="form-section fade-in-up delay-1" style={{ overflow: "visible" }}>
+            {/* fade-in-up applies a transform, which makes this section (and
+                its sibling below) each their own stacking context — so the
+                dropdown's z-index only wins locally unless this section is
+                explicitly raised above "2. Doctor & Type". */}
+            <div className="form-section fade-in-up delay-1" style={{ overflow: "visible", position: "relative", zIndex: 2 }}>
               <div className="form-section-title">1. Select Patient</div>
 
               {selectedPatient ? (
