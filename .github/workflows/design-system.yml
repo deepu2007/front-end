@@ -10,6 +10,12 @@ on:
     branches: [main]
   workflow_dispatch:
 
+# Cancel a run still in progress when the same branch is pushed to again, so
+# rapid pushes to a PR don't burn Actions minutes on runs already superseded.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   design-system:
     name: Check shared design system

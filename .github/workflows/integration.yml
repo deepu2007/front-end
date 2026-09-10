@@ -11,6 +11,14 @@ on:
   # Manual trigger from the Actions tab
   workflow_dispatch:
 
+# Cancel a run still in progress when the same branch is pushed to again, so
+# rapid pushes to a PR don't burn Actions minutes on runs already superseded.
+# The scheduled run's ref is always `refs/heads/main`, so it never collides
+# with an in-progress PR run and is left free to complete undisturbed.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   integration:
     name: Run integration tests
