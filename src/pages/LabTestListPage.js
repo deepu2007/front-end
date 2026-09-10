@@ -175,8 +175,7 @@ export default function LabTestListPage() {
         <table>
           <thead>
             <tr>
-              <th>Test Code</th>
-              <th>Thyrocare ID</th>
+              <th>Order ID</th>
               <th>Patient</th>
               <th>Plan</th>
               <th>Tests</th>
@@ -189,7 +188,7 @@ export default function LabTestListPage() {
           <tbody>
             {loading ? (
               <tr>
-                <td colSpan={9}>
+                <td colSpan={8}>
                   <div className="loading-state">
                     <div className="spinner" />
                     Loading lab tests…
@@ -198,7 +197,7 @@ export default function LabTestListPage() {
               </tr>
             ) : filtered.length === 0 ? (
               <tr>
-                <td colSpan={9}>
+                <td colSpan={8}>
                   <div className="empty-state">
                     <div className="empty-icon empty-icon--badge" aria-hidden="true"><Icon name="vial" size={20} /></div>
                     <div className="empty-title">No lab tests found</div>
@@ -212,7 +211,6 @@ export default function LabTestListPage() {
               </tr>
             ) : filtered.map(t => (
               <tr key={t.id}>
-                <td><span className="mono">{t.testCode}</span></td>
                 <td>
                   <span className="mono" title="Thyrocare partner order ID">
                     {t.partnerOrderId || t.partner?.orderId || '—'}
