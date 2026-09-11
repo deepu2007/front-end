@@ -2,6 +2,7 @@
   "git": {
     "deploymentEnabled": false
   },
+  "regions": ["bom1"],
   "buildCommand": "bash scripts/vercel-build.sh",
   "outputDirectory": "build",
   "framework": "create-react-app",
