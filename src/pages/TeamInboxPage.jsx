@@ -23,6 +23,7 @@
 
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { AppShell } from '../components/Layout';
+import { useAuth } from '../context/AuthContext';
 import { chatMessagingAPI } from '../services/chatMessagingAPI';
 import { useToast } from '../context/ToastContext';
 import { useHumanChat } from '../hooks/useHumanChat';
@@ -48,6 +49,14 @@ function formatWhen(iso) {
 }
 
 export default function TeamInboxPage() {
+  const { user } = useAuth();
+  // Subscriber↔Navigator only — there is no SUBSCRIBER_DOCTOR conversation
+  // type, and GET /api/subscribers/search (SubscriberSearchPicker's backing
+  // endpoint) is staff-only (ADMIN/HEALTH_NAVIGATOR) server-side. Without
+  // this check a doctor could open the picker and search, then hit a raw
+  // 401 "Authentication is required" from the backend instead of never
+  // seeing an action that was never available to them.
+  const isDoctor = user?.role === 'DOCTOR';
   const { toast } = useToast();
   const [conversations, setConversations] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -137,15 +146,17 @@ export default function TeamInboxPage() {
               >
                 <Icon name="stethoscope" size={14} />
               </button>
-              <button
-                type="button"
-                onClick={() => setPickerType('SUBSCRIBER_NAVIGATOR')}
-                title="Message a subscriber"
-                aria-label="Message a subscriber"
-                className="icon-btn-round"
-              >
-                <Icon name="person" size={14} />
-              </button>
+              {!isDoctor && (
+                <button
+                  type="button"
+                  onClick={() => setPickerType('SUBSCRIBER_NAVIGATOR')}
+                  title="Message a subscriber"
+                  aria-label="Message a subscriber"
+                  className="icon-btn-round"
+                >
+                  <Icon name="person" size={14} />
+                </button>
+              )}
             </div>
           </div>
 
