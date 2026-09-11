@@ -27,11 +27,20 @@ api.interceptors.request.use((config) => {
 // Patients → /login
 // The toast fires via a CustomEvent because we can't use React hooks in axios
 // interceptors. ToastContext listens for 'previu:session-expired' on window.
+//
+// sessionExpiredHandled guards against firing this more than once: a burst of
+// requests in flight when the token expires (e.g. every keystroke of a
+// debounced search) each 401/403 independently, and without this guard each
+// one dispatched its own toast + redirect timer — stacking duplicate "session
+// expired" toasts on screen. The redirect already navigates away, so there's
+// no need to ever reset this flag.
+let sessionExpiredHandled = false;
 api.interceptors.response.use(
   (res) => res,
   (err) => {
     const status = err.response?.status;
-    if (status === 401 || status === 403) {
+    if ((status === 401 || status === 403) && !sessionExpiredHandled) {
+      sessionExpiredHandled = true;
       const stored      = localStorage.getItem('previu_user');
       const isSubscriber = !!localStorage.getItem('previu_subscriber') && !stored;
       const isPatient    = !isSubscriber && !!localStorage.getItem('previu_patient') && !stored;
