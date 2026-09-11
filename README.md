@@ -146,3 +146,5 @@ npx netlify deploy --prod --dir=build
 All API calls are in `src/services/api.js`.
 JWT token is stored in `localStorage` as `previu_token`.
 Auto-logout on 401 responses.
+
+<!-- deploy-trigger: no-op change to trigger a QA deploy on merge to main -->
