@@ -341,9 +341,9 @@ function UploadModal({ patientId, patient, onClose, onUploaded }) {
               value={notes} onChange={e => setNotes(e.target.value)} />
           </div>
 
-          {/* Risk model — V105: which model(s) drive this report's consensus */}
+          {/* Escalation model — V105: both models always run; this picks which
+              one's verdict becomes this report's consensus/risk of record. */}
           <div style={{ marginBottom: 16 }}>
-            <label className="form-label">Risk model</label>
             <RiskModelSelect value={modelSelection} onChange={setModelSelection} disabled={uploading} />
           </div>
 
@@ -400,10 +400,10 @@ function RerunTriageModal({ record, modelSelection, onModelSelectionChange, onCa
           Re-run triage
         </div>
         <div style={{ fontSize: 13, color: '#7a6e62', marginBottom: 16, lineHeight: 1.5 }}>
-          {record?.fileName || 'This report'} will be re-scored with the model(s) below.
+          {record?.fileName || 'This report'} will be re-scored — both models always run;
+          pick which one's verdict becomes this report's risk of record.
         </div>
         <div style={{ marginBottom: 20 }}>
-          <label className="form-label">Risk model</label>
           <RiskModelSelect value={modelSelection} onChange={onModelSelectionChange} />
         </div>
         <div style={{ display: 'flex', gap: 10 }}>
