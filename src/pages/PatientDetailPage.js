@@ -57,6 +57,13 @@ export default function PatientDetailPage() {
   const [rescheduleReason, setRescheduleReason] = useState('');
   const [rescheduling,     setRescheduling]     = useState(false);
 
+  // "Navigator Notes" textarea — the Save Notes button used to have no
+  // onClick handler at all, so nothing typed here was ever sent anywhere.
+  // Controlled (not defaultValue) so there is a current value to save.
+  const [navigatorNotes, setNavigatorNotes] = useState('');
+  const [notesSaving,    setNotesSaving]    = useState(false);
+  const [notesSavedJustNow, setNotesSavedJustNow] = useState(false);
+
   useEffect(() => {
     const load = async () => {
       setLoading(true);
@@ -68,6 +75,7 @@ export default function PatientDetailPage() {
           doctorNoteAPI.listByPatient(id).catch(() => ({ data: [] })),
         ]);
         setPatient(p.data);
+        setNavigatorNotes(p.data.notes || '');
         setAppointments(Array.isArray(a.data) ? a.data : a.data?.content || []);
         setAddresses(Array.isArray(addr.data) ? addr.data : addr.data?.content || []);
         setDoctorNotes(Array.isArray(notes.data) ? notes.data : notes.data?.content || []);
@@ -480,10 +488,31 @@ export default function PatientDetailPage() {
               className="form-textarea"
               style={{ width: '100%', minHeight: 200 }}
               placeholder="Add navigator notes, observations, or care plan details…"
-              defaultValue={patient.notes || ''}
+              value={navigatorNotes}
+              onChange={e => { setNavigatorNotes(e.target.value); setNotesSavedJustNow(false); }}
             />
             <div className="form-actions">
-              <button className="btn btn-primary">Save Notes</button>
+              <button
+                className="btn btn-primary"
+                disabled={notesSaving}
+                onClick={async () => {
+                  setNotesSaving(true);
+                  try {
+                    const { data } = await patientAPI.update(id, { notes: navigatorNotes });
+                    setPatient(p => ({ ...p, notes: data.notes }));
+                    setNotesSavedJustNow(true);
+                  } catch (err) {
+                    alert(err?.response?.data?.message || 'Failed to save notes.');
+                  } finally {
+                    setNotesSaving(false);
+                  }
+                }}
+              >
+                {notesSaving ? 'Saving…' : 'Save Notes'}
+              </button>
+              {notesSavedJustNow && !notesSaving && (
+                <span style={{ fontSize: 12.5, color: 'var(--text-muted)' }}>✓ Saved</span>
+              )}
             </div>
           </div>
         </div>
