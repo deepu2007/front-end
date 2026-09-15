@@ -506,14 +506,9 @@ export default function PatientUploadPage() {
             </div>
           </div>
 
-          {/* Risk model — V105: which model(s) drive this report's consensus score */}
+          {/* Escalation model — V105: both models always run; this picks which
+              one's verdict becomes this report's consensus/risk of record. */}
           <div style={{ marginBottom: 20 }}>
-            <label style={{
-              display: 'block', fontSize: 13, fontWeight: 600,
-              color: 'var(--text-secondary)', marginBottom: 10,
-            }}>
-              Risk model
-            </label>
             <RiskModelSelect
               value={modelSelection}
               onChange={setModelSelection}
