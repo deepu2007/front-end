@@ -8,6 +8,8 @@ import React, { useState, useEffect, useCallback, useRef, Component } from 'reac
 import { createPortal } from 'react-dom';
 import { healthRecordAPI } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
+import { resolveNavigatorId } from '../../utils/currentNavigator';
+import PatientConfoundsTab from './PatientConfoundsTab';
 import { buildPrintHtml } from '../../utils/triageReportPrint';
 import {
   buildConvergence,
@@ -2721,12 +2723,26 @@ function LifestyleTab({ triage, patientId, recordId }) {
   );
 }
 
-export default function TriageReportModal({ triageResult, healthRecord, patient, triageHistory = [], onClose, readOnly = false }) {
+export default function TriageReportModal({
+  triageResult, healthRecord, patient, triageHistory = [], onClose, readOnly = false,
+  onReevaluated,
+}) {
   const [tab, setTab] = useState('overview');
   // Read navigatorId here at modal level — always mounted, always inside AuthProvider context.
   // Passed down as prop to ActionPlanTab so it doesn't need its own useAuth() call.
   const { user } = useAuth();
   const navigatorId = user?.id || null;
+
+  // Separate from navigatorId above: this one feeds PatientConfoundsTab's
+  // recordedByStaffId, a real UUID column, and navigator JWTs carry the
+  // account's EMAIL as `sub`, not a UUID (see currentNavigator.js) — the
+  // same gap PatientDetailPage.js already had to work around. Resolved only
+  // in navigator mode; readOnly (patient) mode has no staff id to resolve.
+  const [confoundStaffId, setConfoundStaffId] = useState(null);
+  useEffect(() => {
+    if (readOnly) return;
+    resolveNavigatorId(user).then(setConfoundStaffId).catch(() => setConfoundStaffId(null));
+  }, [user, readOnly]);
 
   useEffect(() => { injectCss(); }, []);
 
@@ -2811,6 +2827,7 @@ export default function TriageReportModal({ triageResult, healthRecord, patient,
     { id:'actions',       n:'07', label:'Your Checklist' },
     ...(readOnly ? [] : [{ id:'careplan', n:'08', label:'Clinical Detail' }]),
     { id:'lifestyle',     n: readOnly ? '08' : '09', label:'Lifestyle' },
+    { id:'confounds',     n: readOnly ? '09' : '10', label:'Confounds' },
   ];
 
   const modal = (
@@ -2909,6 +2926,19 @@ export default function TriageReportModal({ triageResult, healthRecord, patient,
             {tab === 'actions'     && <ActionPlanTab  triage={triageResult} missing={allMissing} patientId={patient?.id} recordId={healthRecord?.id} navigatorId={navigatorId} patient={patient} drawDate={healthRecord?.drawDate} readOnly={readOnly} />}
             {tab === 'careplan' && !readOnly && <CarePlanTab triage={triageResult} />}
             {tab === 'lifestyle'   && <LifestyleTab   triage={triageResult} patientId={patient?.id} recordId={healthRecord?.id} />}
+            {tab === 'confounds' && (
+              readOnly ? (
+                <PatientConfoundsTab patient={patient} source="PATIENT_SELF_SERVICE" />
+              ) : (
+                <PatientConfoundsTab
+                  patient={patient}
+                  currentUserId={confoundStaffId}
+                  source="NAVIGATOR"
+                  report={{ id: triageResult.id, drawDate: healthRecord?.drawDate }}
+                  onReevaluated={onReevaluated}
+                />
+              )
+            )}
           </div>
 
           {/* Footer */}
