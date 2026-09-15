@@ -24,6 +24,16 @@
 // or resolved but still within the Constitution's 45-day post-resolution
 // suppression window. Computed server-side and trusted as-is here — no
 // window-math duplicated in this component.
+//
+// RE-EVALUATE THIS REPORT (optional `report` prop: {id, drawDate}). Only
+// meaningful in a context that has ONE specific triage in view (the doctor's
+// DoctorTriageView passes it; the navigator's patient-level PatientDetailPage
+// does not, since it has no single report selected — no button shows there).
+// Eligibility is a pure date-range check done here in the browser, using data
+// already fetched — a confound applies to a report only when the report's
+// draw date falls within [dateOnset, dateResolved ?? today]. The actual
+// re-score happens server-side (TriageReevaluationController); this
+// component only decides when to SHOW the button.
 
 import React, { useEffect, useState, useCallback } from 'react';
 import { confoundAPI } from '../../services/api';
@@ -63,7 +73,25 @@ function todayStr() {
   return new Date().toISOString().slice(0, 10);
 }
 
-function ConfoundRow({ confound, onResolve, resolving }) {
+// Date-only comparison — strips time-of-day so a report drawn earlier the
+// same day as onset/resolution still counts as within range.
+function dateOnly(d) {
+  if (!d) return null;
+  const parsed = new Date(d);
+  return Number.isNaN(parsed.getTime()) ? null : new Date(parsed.toDateString());
+}
+
+function reportEligibleForConfound(confound, report) {
+  if (!confound.active || !report?.drawDate) return false;
+  const drawDate = dateOnly(report.drawDate);
+  const onset = dateOnly(confound.dateOnset);
+  if (!drawDate || !onset || drawDate < onset) return false;
+  const resolvedOrToday = confound.dateResolved ? dateOnly(confound.dateResolved) : dateOnly(todayStr());
+  return drawDate <= resolvedOrToday;
+}
+
+function ConfoundRow({ confound, report, onResolve, resolving, onReevaluate, reevaluating }) {
+  const eligible = report && reportEligibleForConfound(confound, report);
   return (
     <tr>
       <td data-label="Type"><strong>{confoundTypeLabel(confound.confoundType)}</strong></td>
@@ -79,28 +107,42 @@ function ConfoundRow({ confound, onResolve, resolving }) {
         <span style={{ fontSize: 12.5, color: 'var(--text-muted)' }}>{confound.freeTextNote || '—'}</span>
       </td>
       <td data-label="Action">
-        {!confound.dateResolved && (
-          <button
-            type="button"
-            className="btn btn-secondary btn-sm"
-            disabled={resolving}
-            onClick={() => onResolve(confound.id)}
-          >
-            {resolving ? 'Resolving…' : 'Mark Resolved'}
-          </button>
-        )}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 6, alignItems: 'flex-start' }}>
+          {!confound.dateResolved && (
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              disabled={resolving}
+              onClick={() => onResolve(confound.id)}
+            >
+              {resolving ? 'Resolving…' : 'Mark Resolved'}
+            </button>
+          )}
+          {eligible && (
+            <button
+              type="button"
+              className="btn btn-accent btn-sm"
+              disabled={reevaluating}
+              onClick={() => onReevaluate(confound.id)}
+              title="Re-score the report currently in view using this confound"
+            >
+              {reevaluating ? 'Re-evaluating…' : 'Re-evaluate Report'}
+            </button>
+          )}
+        </div>
       </td>
     </tr>
   );
 }
 
-export default function PatientConfoundsTab({ patient, currentUserId, source = 'DOCTOR' }) {
+export default function PatientConfoundsTab({ patient, currentUserId, source = 'DOCTOR', report, onReevaluated }) {
   const { toast } = useToast();
 
   const [confounds, setConfounds] = useState([]);
   const [loading, setLoading]     = useState(true);
   const [error, setError]         = useState('');
   const [resolvingId, setResolvingId] = useState(null);
+  const [reevaluatingId, setReevaluatingId] = useState(null);
 
   const [showForm, setShowForm]   = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -140,6 +182,25 @@ export default function PatientConfoundsTab({ patient, currentUserId, source = '
       setResolvingId(null);
     }
   }, [patient?.id, toast, load]);
+
+  const handleReevaluate = useCallback(async (confoundId) => {
+    if (!patient?.id || !report?.id) return;
+    setReevaluatingId(confoundId);
+    try {
+      const res = await confoundAPI.reevaluate(patient.id, report.id, confoundId, currentUserId || null);
+      const { previousRiskLevel, newRiskLevel } = res.data || {};
+      toast.success(
+        previousRiskLevel && previousRiskLevel !== newRiskLevel
+          ? `Report re-evaluated — ${previousRiskLevel} → ${newRiskLevel}.`
+          : 'Report re-evaluated.'
+      );
+      onReevaluated?.(report.id, res.data);
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Could not re-evaluate this report.');
+    } finally {
+      setReevaluatingId(null);
+    }
+  }, [patient?.id, report?.id, currentUserId, toast, onReevaluated]);
 
   const handleSubmit = useCallback(async (e) => {
     e.preventDefault();
@@ -287,8 +348,11 @@ export default function PatientConfoundsTab({ patient, currentUserId, source = '
                 <ConfoundRow
                   key={c.id}
                   confound={c}
+                  report={report}
                   onResolve={handleResolve}
                   resolving={resolvingId === c.id}
+                  onReevaluate={handleReevaluate}
+                  reevaluating={reevaluatingId === c.id}
                 />
               ))}
             </tbody>
