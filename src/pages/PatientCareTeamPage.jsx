@@ -80,7 +80,7 @@ export default function PatientCareTeamPage() {
           : [];
         const threadById = new Map(threads.map(t => [t.id, t]));
 
-        setMembers(team.map(m => {
+        const teamMembers = team.map(m => {
           const thread = m.conversationId ? threadById.get(m.conversationId) : null;
           return {
             ...m,
@@ -88,7 +88,35 @@ export default function PatientCareTeamPage() {
             unreadCount:   thread?.unreadCount || 0,
             lastMessageAt: thread?.lastMessageAt || null,
           };
-        }));
+        });
+
+        // "Message a navigator" offers EVERY navigator, not just the one
+        // assigned to this patient (that pair is unrestricted — see
+        // NewConversationPicker's header comment) — so a PATIENT_NAVIGATOR
+        // thread can exist with someone the care team list doesn't cover.
+        // Without this, such a thread has nowhere to attach: `active` only
+        // ever matches by care-team membership, so the pane sat on
+        // "No conversation open" forever even though the conversation was
+        // created successfully server-side. Surface it as its own row.
+        const coveredConversationIds = new Set(
+          teamMembers.map(m => m.conversationId).filter(Boolean)
+        );
+        const extraMembers = threads
+          .filter(t => (
+            (t.conversationType === 'PATIENT_DOCTOR' || t.conversationType === 'PATIENT_NAVIGATOR')
+            && !coveredConversationIds.has(t.id)
+          ))
+          .map(t => ({
+            id: t.counterpartId,
+            name: t.counterpartName,
+            role: t.counterpartRole,
+            specialty: null,
+            conversationId: t.id,
+            unreadCount: t.unreadCount || 0,
+            lastMessageAt: t.lastMessageAt || null,
+          }));
+
+        setMembers([...teamMembers, ...extraMembers]);
         setError(null);
       })
       .finally(() => setLoading(false));
@@ -148,11 +176,33 @@ export default function PatientCareTeamPage() {
   const active = activeId ? (members.find(m => m.conversationId === activeId) || null) : null;
   const chat = useHumanChat(activeId);
 
-  /** Records a freshly created thread against the member it belongs to. */
-  function attachConversation(memberId, conversationId) {
-    setMembers(prev => prev.map(m => (
-      m.id === memberId ? { ...m, conversationId } : m
-    )));
+  /**
+   * Records a freshly created thread against the member it belongs to.
+   *
+   * `counterpart` (optional, `{ id, name, role }`) is only used when
+   * `memberId` isn't already in `members` — e.g. any navigator can be
+   * messaged via "Message a navigator", not just the assigned one, so the
+   * picked counterpart may not be a care-team member at all. Without adding
+   * a row for them here, `active` (which only ever matches by care-team
+   * membership) can't resolve this conversation until the loadCareTeam()
+   * refetch below lands and merges it in — this just removes that gap.
+   */
+  function attachConversation(memberId, conversationId, counterpart) {
+    setMembers(prev => {
+      if (prev.some(m => m.id === memberId)) {
+        return prev.map(m => (m.id === memberId ? { ...m, conversationId } : m));
+      }
+      if (!counterpart) return prev;
+      return [...prev, {
+        id: memberId,
+        name: counterpart.name,
+        role: counterpart.role,
+        specialty: null,
+        conversationId,
+        unreadCount: 0,
+        lastMessageAt: null,
+      }];
+    });
   }
 
   /**
@@ -193,10 +243,13 @@ export default function PatientCareTeamPage() {
     try {
       const conversation = await chatMessagingAPI.createOrGet(pickerType, counterpart.id);
       setPickerType(null);
-      // Same gap as above. A no-op when the counterpart is not on the care team
-      // — the picker offers any navigator, not only the assigned one — in which
-      // case loadCareTeam() is the only thing that can place them.
-      attachConversation(counterpart.id, conversation.id);
+      // Same gap as above, but here it's the common case rather than the
+      // exception: the picker offers any navigator, not only the assigned
+      // one, so `counterpart` is very often not an existing care-team
+      // member. Pass it through so attachConversation can add a row for
+      // them immediately instead of relying solely on loadCareTeam()
+      // below to merge them in once its refetch lands.
+      attachConversation(counterpart.id, conversation.id, counterpart);
       setActiveId(conversation.id);
       loadCareTeam();
     } catch (e) {
