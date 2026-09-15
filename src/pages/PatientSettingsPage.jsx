@@ -13,6 +13,7 @@ import { usePatient } from '../context/PatientContext';
 import api from '../services/api';
 import HealthProfileForm from '../components/HealthProfileForm';
 import SymptomLogSection from '../components/SymptomLogSection';
+import PatientConfoundsTab from '../components/healthrecords/PatientConfoundsTab';
 import {
   HEALTH_PROFILE_ANCHOR,
   SYMPTOM_LOG_ANCHOR,
@@ -797,6 +798,15 @@ export default function PatientSettingsPage() {
             logic was written to prevent, just reintroduced via the wrong
             object at this one call site. */}
         <SymptomLogSection patient={profile} />
+      </Section>
+
+      {/* Deliberately NOT one of patientProfileCompleteness's gated anchors —
+          unlike the Health Profile and Symptom Log above, a confound is
+          situational (something that happened around a specific draw), not
+          a fixed set of questions to complete once. Reporting one is always
+          optional and must never hold up the portal's completeness gate. */}
+      <Section id="confound-log" title="🌡️ Confounds">
+        <PatientConfoundsTab patient={profile} source="PATIENT_SELF_SERVICE" />
       </Section>
 
     </PatientAppShell>
