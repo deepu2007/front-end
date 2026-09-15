@@ -415,7 +415,8 @@ export default function SubscriberBeneficiaryDetailPage() {
             style={{ display: 'none' }} accept="image/*,application/pdf" />
         </label>
       </div>
-      {/* Risk model — V105: applies to the next blood test triage run above */}
+      {/* Escalation model — V105: both models always run; applies to which
+          one's verdict becomes the risk of record for the upload above */}
       <RiskModelSelect value={modelSelection} onChange={setModelSelection} disabled={uploadBusy} />
     </div>
   );
