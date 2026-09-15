@@ -77,13 +77,16 @@ export default function PatientOrderLabTestPage() {
   // already expects (test.id/name/rate/flags/noOfTestsIncluded/type), so no
   // changes needed below this effect.
   //
-  // Only T1/T2 requested — T3/360 requires Dr. Ajay clinical review before
-  // ordering (explicit warning on every panel-pricing response) and
-  // ONCOVERYX has its own separate, still-open Constitution §XII sign-off —
-  // neither should be self-service orderable yet.
+  // 15 Sep 2026: added ONCOVERYX — all three patient-orderable panels
+  // (Constitution §1.3) are now requested here, matching the chat
+  // assistant's system prompt, which has always treated T1/T2/ONCOVERYX as
+  // equally self-service orderable with no gate. T3/360 stays excluded —
+  // it requires Dr. Ajay clinical review before ordering (explicit warning
+  // on every panel-pricing response) and is genuinely clinically triggered,
+  // unlike ONCOVERYX.
   useEffect(() => {
     if (!patient?.id) return;
-    labTestAPI.panelPricing({ patientId: patient.id, panels: ['T1', 'T2'] })
+    labTestAPI.panelPricing({ patientId: patient.id, panels: ['T1', 'T2', 'ONCOVERYX'] })
       .then(res => {
         const panels = Array.isArray(res.data?.panels) ? res.data.panels : [];
         const adapted = panels
