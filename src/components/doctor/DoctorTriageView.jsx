@@ -958,7 +958,7 @@ export default function DoctorTriageView({
   report, patient, allReports = [],
   doctorItems = [], notes = [],
   onToggleItem, onAddItem, onAddNote,
-  currentUserId,
+  currentUserId, onReevaluated,
 }) {
   useEffect(() => { injectCss(); }, []);
 
@@ -1246,7 +1246,13 @@ export default function DoctorTriageView({
 
         {tab === 'confounds' && (
           <ErrorBoundary label="Confounds panel">
-            <PatientConfoundsTab patient={patientAdapted} currentUserId={currentUserId} source="DOCTOR" />
+            <PatientConfoundsTab
+              patient={patientAdapted}
+              currentUserId={currentUserId}
+              source="DOCTOR"
+              report={{ id: healthRecord.id, drawDate: healthRecord.drawDate }}
+              onReevaluated={onReevaluated}
+            />
           </ErrorBoundary>
         )}
       </div>
