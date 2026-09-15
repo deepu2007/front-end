@@ -28,6 +28,7 @@ import {
 import EmptyState from '../EmptyState';
 import ErrorBoundary from '../ErrorBoundary';
 import EffectivePanelTab from '../healthrecords/EffectivePanelTab';
+import PatientConfoundsTab from '../healthrecords/PatientConfoundsTab';
 import Icon from '../Icon';
 
 // ── Adapter: TriageReportDto → TriageReportModal prop shapes ──────────────────
@@ -957,6 +958,7 @@ export default function DoctorTriageView({
   report, patient, allReports = [],
   doctorItems = [], notes = [],
   onToggleItem, onAddItem, onAddNote,
+  currentUserId,
 }) {
   useEffect(() => { injectCss(); }, []);
 
@@ -995,6 +997,7 @@ export default function DoctorTriageView({
     { id: 'careplan',      n: '08', label: 'Clinical Detail' },
     { id: 'lifestyle',     n: '09', label: 'Lifestyle' },
     { id: 'current',       n: '10', label: 'Current Markers' },
+    { id: 'confounds',     n: '11', label: 'Confounds' },
   ];
 
   // handleDownload now recomputes everything it needs from the raw report/
@@ -1238,6 +1241,12 @@ export default function DoctorTriageView({
         {tab === 'current' && (
           <ErrorBoundary label="Current markers panel">
             <EffectivePanelTab patient={patientAdapted} />
+          </ErrorBoundary>
+        )}
+
+        {tab === 'confounds' && (
+          <ErrorBoundary label="Confounds panel">
+            <PatientConfoundsTab patient={patientAdapted} currentUserId={currentUserId} />
           </ErrorBoundary>
         )}
       </div>

@@ -1,0 +1,294 @@
+// src/components/healthrecords/PatientConfoundsTab.jsx
+//
+// A patient's confound history — known things (illness, medication,
+// non-fasting draw, etc.) that suppress escalation on the risk-scoring
+// path. Backed by GET/POST /api/patients/{patientId}/confounds and
+// PATCH .../confounds/{id}/resolve (V124, PatientConfoundController).
+//
+// THREE SOURCES, per the agreed design: PATIENT_SELF_SERVICE (primary,
+// logged at intake — no UI for this yet), NAVIGATOR (logged during a call —
+// no UI for this yet either), and DOCTOR — this component's own "+ Log
+// confound" form, reserved for the rare cases needing actual clinical
+// confirmation. The doctor's main job here is reviewing what a patient or
+// navigator already logged, not originating most entries.
+//
+// Portal-agnostic like EffectivePanelTab (same `patient` prop convention),
+// so it can be reused from the navigator portal later without changes.
+//
+// "Active" mirrors the backend's own ConfoundDetector.isActive: unresolved,
+// or resolved but still within the Constitution's 45-day post-resolution
+// suppression window. Computed server-side and trusted as-is here — no
+// window-math duplicated in this component.
+
+import React, { useEffect, useState, useCallback } from 'react';
+import { confoundAPI } from '../../services/api';
+import { useToast } from '../../context/ToastContext';
+import Icon from '../Icon';
+
+const CONFOUND_TYPE_LABEL = {
+  RECENT_ILLNESS:   'Recent illness',
+  STEROID_USE:      'Steroid use',
+  EXERCISE:         'Strenuous exercise',
+  DEHYDRATION:      'Dehydration',
+  NON_FASTING_DRAW: 'Non-fasting draw',
+  STRESS:           'Acute stress',
+  ALCOHOL_BINGE:    'Alcohol binge',
+  MENSTRUAL_PHASE:  'Menstrual phase',
+  PREGNANCY:        'Pregnancy',
+  POST_SURGERY:     'Post-surgery',
+  RAMADAN:          'Ramadan / extended fasting',
+  OTHER:            'Other',
+};
+
+const SOURCE_LABEL = {
+  PATIENT_SELF_SERVICE: 'Patient',
+  NAVIGATOR:            'Navigator',
+  DOCTOR:               'Doctor',
+};
+
+function confoundTypeLabel(type) { return CONFOUND_TYPE_LABEL[type] || type; }
+function sourceLabel(source) { return SOURCE_LABEL[source] || source; }
+
+function fmtDate(dateStr) {
+  if (!dateStr) return '—';
+  return new Date(dateStr).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
+}
+
+function todayStr() {
+  return new Date().toISOString().slice(0, 10);
+}
+
+function ConfoundRow({ confound, onResolve, resolving }) {
+  return (
+    <tr>
+      <td data-label="Type"><strong>{confoundTypeLabel(confound.confoundType)}</strong></td>
+      <td data-label="Source">{sourceLabel(confound.source)}</td>
+      <td data-label="Onset">{fmtDate(confound.dateOnset)}</td>
+      <td data-label="Resolved">{fmtDate(confound.dateResolved)}</td>
+      <td data-label="Status">
+        <span className={`badge ${confound.active ? 'badge-moderate' : 'badge-unknown'}`}>
+          {confound.active ? 'Active' : 'Inactive'}
+        </span>
+      </td>
+      <td data-label="Note">
+        <span style={{ fontSize: 12.5, color: 'var(--text-muted)' }}>{confound.freeTextNote || '—'}</span>
+      </td>
+      <td data-label="Action">
+        {!confound.dateResolved && (
+          <button
+            type="button"
+            className="btn btn-secondary btn-sm"
+            disabled={resolving}
+            onClick={() => onResolve(confound.id)}
+          >
+            {resolving ? 'Resolving…' : 'Mark Resolved'}
+          </button>
+        )}
+      </td>
+    </tr>
+  );
+}
+
+export default function PatientConfoundsTab({ patient, currentUserId }) {
+  const { toast } = useToast();
+
+  const [confounds, setConfounds] = useState([]);
+  const [loading, setLoading]     = useState(true);
+  const [error, setError]         = useState('');
+  const [resolvingId, setResolvingId] = useState(null);
+
+  const [showForm, setShowForm]   = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [form, setForm] = useState({
+    confoundType: 'RECENT_ILLNESS',
+    dateOnset: todayStr(),
+    dateResolved: '',
+    freeTextNote: '',
+  });
+
+  const load = useCallback(async () => {
+    if (!patient?.id) return;
+    setLoading(true);
+    setError('');
+    try {
+      const res = await confoundAPI.list(patient.id);
+      setConfounds(Array.isArray(res.data) ? res.data : []);
+    } catch (err) {
+      setError(err.response?.data?.message || 'Could not load confound history.');
+    } finally {
+      setLoading(false);
+    }
+  }, [patient?.id]);
+
+  useEffect(() => { load(); }, [load]);
+
+  const handleResolve = useCallback(async (confoundId) => {
+    if (!patient?.id) return;
+    setResolvingId(confoundId);
+    try {
+      await confoundAPI.resolve(patient.id, confoundId, todayStr());
+      toast.success('Confound marked resolved.');
+      await load();
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Could not mark this confound resolved.');
+    } finally {
+      setResolvingId(null);
+    }
+  }, [patient?.id, toast, load]);
+
+  const handleSubmit = useCallback(async (e) => {
+    e.preventDefault();
+    if (!patient?.id) return;
+    setSubmitting(true);
+    try {
+      await confoundAPI.log(patient.id, {
+        confoundType: form.confoundType,
+        source: 'DOCTOR',
+        recordedByStaffId: currentUserId || null,
+        dateOnset: form.dateOnset || todayStr(),
+        dateResolved: form.dateResolved || null,
+        freeTextNote: form.freeTextNote || null,
+      });
+      toast.success('Confound logged.');
+      setForm({ confoundType: 'RECENT_ILLNESS', dateOnset: todayStr(), dateResolved: '', freeTextNote: '' });
+      setShowForm(false);
+      await load();
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Could not log this confound.');
+    } finally {
+      setSubmitting(false);
+    }
+  }, [patient?.id, currentUserId, form, toast, load]);
+
+  if (loading) {
+    return <div className="loading-state"><div className="spinner" />Loading confound history…</div>;
+  }
+
+  if (error) {
+    return (
+      <div className="card">
+        <div className="empty-state">
+          <div className="empty-icon empty-icon--badge" aria-hidden="true"><Icon name="alert" size={20} /></div>
+          <div className="empty-title">Couldn't load confound history</div>
+          <div className="empty-desc">{error}</div>
+          <button className="btn btn-secondary btn-sm" style={{ marginTop: 12 }} onClick={load}>Retry</button>
+        </div>
+      </div>
+    );
+  }
+
+  const activeCount = confounds.filter(c => c.active).length;
+  const inactiveCount = confounds.length - activeCount;
+
+  return (
+    <div>
+      <div className="stats-row" style={{ gridTemplateColumns: 'repeat(2, 1fr)' }}>
+        <div className="stat-card">
+          <div className="stat-label">Active</div>
+          <div className="stat-value" style={{ fontSize: 24, color: 'var(--amber-text)' }}>{activeCount}</div>
+        </div>
+        <div className="stat-card">
+          <div className="stat-label">Resolved / Archived</div>
+          <div className="stat-value" style={{ fontSize: 24, color: 'var(--text-muted)' }}>{inactiveCount}</div>
+        </div>
+      </div>
+
+      <div style={{ display: 'flex', justifyContent: 'flex-end', margin: '12px 0 18px' }}>
+        <button type="button" className="btn btn-accent btn-sm" onClick={() => setShowForm(s => !s)}>
+          {showForm ? 'Cancel' : '+ Log Confound'}
+        </button>
+      </div>
+
+      {showForm && (
+        <div className="card" style={{ marginBottom: 18 }}>
+          <div className="card-title">Log a confound</div>
+          <div style={{ fontSize: 12.5, color: 'var(--text-muted)', marginBottom: 12 }}>
+            Reserved for cases needing clinical confirmation — most confounds are reported by the
+            patient at intake or logged by the navigator during a call.
+          </div>
+          <form onSubmit={handleSubmit}>
+            <div className="form-grid">
+              <div className="form-group">
+                <label className="form-label">Confound type</label>
+                <select
+                  className="form-select"
+                  value={form.confoundType}
+                  onChange={e => setForm(f => ({ ...f, confoundType: e.target.value }))}
+                >
+                  {Object.keys(CONFOUND_TYPE_LABEL).map(type => (
+                    <option key={type} value={type}>{confoundTypeLabel(type)}</option>
+                  ))}
+                </select>
+              </div>
+              <div className="form-group">
+                <label className="form-label">Onset date</label>
+                <input
+                  type="date" className="form-input"
+                  value={form.dateOnset}
+                  onChange={e => setForm(f => ({ ...f, dateOnset: e.target.value }))}
+                />
+              </div>
+              <div className="form-group">
+                <label className="form-label">Resolved date (optional)</label>
+                <input
+                  type="date" className="form-input"
+                  value={form.dateResolved}
+                  onChange={e => setForm(f => ({ ...f, dateResolved: e.target.value }))}
+                />
+              </div>
+              <div className="form-group form-full">
+                <label className="form-label">Note</label>
+                <textarea
+                  className="form-textarea"
+                  value={form.freeTextNote}
+                  onChange={e => setForm(f => ({ ...f, freeTextNote: e.target.value }))}
+                  placeholder="Clinical context for this confound…"
+                />
+              </div>
+            </div>
+            <div className="form-actions">
+              <button type="submit" className="btn btn-primary btn-sm" disabled={submitting}>
+                {submitting ? 'Saving…' : 'Save'}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {confounds.length === 0 ? (
+        <div className="card">
+          <div className="empty-state">
+            <div className="empty-icon empty-icon--badge" aria-hidden="true"><Icon name="clock" size={20} /></div>
+            <div className="empty-title">No confounds reported</div>
+            <div className="empty-desc">
+              Nothing on file yet — patient self-report at intake and navigator logging are the
+              usual sources.
+            </div>
+          </div>
+        </div>
+      ) : (
+        <div className="card">
+          <div className="card-title">Confound log ({confounds.length})</div>
+          <table className="stack-table">
+            <thead>
+              <tr>
+                <th>Type</th><th>Source</th><th>Onset</th><th>Resolved</th>
+                <th>Status</th><th>Note</th><th></th>
+              </tr>
+            </thead>
+            <tbody>
+              {confounds.map(c => (
+                <ConfoundRow
+                  key={c.id}
+                  confound={c}
+                  onResolve={handleResolve}
+                  resolving={resolvingId === c.id}
+                />
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  );
+}
