@@ -229,6 +229,20 @@ export const effectivePanelAPI = {
   get: (patientId) => api.get(`/patients/${patientId}/effective-panel`),
 };
 
+// ─── Confounds (V124) ───────────────────────────────────────────────────────
+// A log of known confounds per patient (illness, medication, non-fasting
+// draw, etc.) that suppress escalation on the risk-scoring path — see
+// PatientConfoundController on the backend. One endpoint shape serves all
+// three sources (patient self-report, navigator, doctor); the `source` field
+// in the payload distinguishes who logged it.
+export const confoundAPI = {
+  list: (patientId) => api.get(`/patients/${patientId}/confounds`),
+  log: (patientId, data) => api.post(`/patients/${patientId}/confounds`, data),
+  resolve: (patientId, confoundId, dateResolved) =>
+    api.patch(`/patients/${patientId}/confounds/${confoundId}/resolve`,
+      dateResolved ? { dateResolved } : {}),
+};
+
 // ─── Payments ─────────────────────────────────────────────────────────────
 export const paymentAPI = {
   sendPaymentLink: (data) => api.post('/payments/send-payment-link', data),

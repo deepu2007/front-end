@@ -608,6 +608,7 @@ export default function DoctorPatientDetailPage() {
             onToggleItem={handleToggleItem}
             onAddItem={handleAddItem}
             onAddNote={handleAddNote}
+            currentUserId={user?.id}
           />
         </ErrorBoundary>
       </div>
