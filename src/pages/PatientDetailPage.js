@@ -6,10 +6,13 @@ import PatientActivityTrail from '../components/PatientActivityTrail';
 // healthRecordAPI is used inside HealthRecordsTab directly — not needed here
 import HealthRecordsTab from '../components/healthrecords/HealthRecordsTab';
 import EffectivePanelTab from '../components/healthrecords/EffectivePanelTab';
+import PatientConfoundsTab from '../components/healthrecords/PatientConfoundsTab';
 import SubscriberLinkPanel from '../components/SubscriberLinkPanel';
 import NavigatorReassignPanel from '../components/NavigatorReassignPanel';
 import PlanBadge from '../components/PlanBadge';
 import Icon from '../components/Icon';
+import { useAuth } from '../context/AuthContext';
+import { resolveNavigatorId } from '../utils/currentNavigator';
 
 // "Lab Triage" tab hidden (Sep 2026) — LabTriageTab/LabTriageEngine never
 // persist a TriageResult and can't run Model 3, so there's no honest way to
@@ -17,7 +20,7 @@ import Icon from '../components/Icon';
 // this entry point (and the standalone /lab-triage route in App.js) is
 // removed. Re-add 'Lab Triage' to TABS + the LabTriageTab import + the
 // panel render below to restore it.
-const TABS = ['Overview', 'Appointments', 'Health Records', 'Current Markers', 'Addresses', 'Notes', 'Activity'];
+const TABS = ['Overview', 'Appointments', 'Health Records', 'Current Markers', 'Confounds', 'Addresses', 'Notes', 'Activity'];
 
 const DOC_ICONS = {
   'Lab Results': '🧪',
@@ -31,8 +34,13 @@ export default function PatientDetailPage() {
   const { id } = useParams();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
+  const { user } = useAuth();
 
   const [patient,      setPatient]      = useState(null);
+  // The JWT's `sub` claim is the navigator's EMAIL, not a UUID (see
+  // currentNavigator.js) — resolved once here rather than sending user.id
+  // straight through as recordedByStaffId on the Confounds tab's log form.
+  const [navigatorId,  setNavigatorId]  = useState(null);
   const [appointments, setAppointments] = useState([]);
   const [addresses,    setAddresses]    = useState([]);
   const [records,      setRecords]      = useState([]);
@@ -83,6 +91,14 @@ export default function PatientDetailPage() {
       .then(res => setRecommendedRetests(res.data?.recommendations?.length || 0))
       .catch(() => {});
   }, [id]);
+
+  // Resolved once on mount, same pattern ProfilePage.js uses — a failure here
+  // just leaves the Confounds tab's log form without an author id (the
+  // backend already treats recordedByStaffId as optional) rather than
+  // blocking the page.
+  useEffect(() => {
+    resolveNavigatorId(user).then(setNavigatorId).catch(() => setNavigatorId(null));
+  }, [user]);
 
   if (loading) return (
     <AppShell breadcrumbs={[{ label: 'Patients', to: '/patients' }, { label: 'Loading…' }]}>
@@ -351,6 +367,13 @@ export default function PatientDetailPage() {
       {activeTab === 'Current Markers' && (
         <div className="fade-in-up">
           <EffectivePanelTab patient={patient} />
+        </div>
+      )}
+
+      {/* ── CONFOUNDS ── */}
+      {activeTab === 'Confounds' && (
+        <div className="fade-in-up">
+          <PatientConfoundsTab patient={patient} currentUserId={navigatorId} source="NAVIGATOR" />
         </div>
       )}
 

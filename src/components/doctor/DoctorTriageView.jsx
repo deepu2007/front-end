@@ -1246,7 +1246,7 @@ export default function DoctorTriageView({
 
         {tab === 'confounds' && (
           <ErrorBoundary label="Confounds panel">
-            <PatientConfoundsTab patient={patientAdapted} currentUserId={currentUserId} />
+            <PatientConfoundsTab patient={patientAdapted} currentUserId={currentUserId} source="DOCTOR" />
           </ErrorBoundary>
         )}
       </div>
