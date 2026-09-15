@@ -228,8 +228,16 @@ async function handleOrderLabTest(input, jwt) {
       // only if no match is found, rather than failing the whole card.
       let panelName = firstItem?.name;
       try {
+        // 15 Sep 2026: added ONCOVERYX — this lookup only exists to resolve
+        // the ordered item's display name by skuId, and previously missed
+        // every ONCOVERYX order (the chat system prompt has always presented
+        // it as a fully orderable panel, so create_order could already be
+        // called for it), silently falling back to the raw Thyrocare SKU
+        // name on the payment card instead of "ONCOVERYX — Cancer Marker
+        // Panel". T3 is deliberately not added — it is never orderable
+        // through this flow in the first place.
         const pricing = await apiPost('/labtest/panel-pricing', {
-          patientId, panels: ['T1', 'T2'],
+          patientId, panels: ['T1', 'T2', 'ONCOVERYX'],
         }, jwt);
         const matched = pricing?.panels?.find(p =>
           (p.skuId || '').trim().toUpperCase() === (firstItem?.id || '').trim().toUpperCase());
