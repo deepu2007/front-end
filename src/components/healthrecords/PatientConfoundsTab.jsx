@@ -6,14 +6,19 @@
 // PATCH .../confounds/{id}/resolve (V124, PatientConfoundController).
 //
 // THREE SOURCES, per the agreed design: PATIENT_SELF_SERVICE (primary,
-// logged at intake — no UI for this yet), NAVIGATOR (logged during a call —
-// no UI for this yet either), and DOCTOR — this component's own "+ Log
-// confound" form, reserved for the rare cases needing actual clinical
-// confirmation. The doctor's main job here is reviewing what a patient or
-// navigator already logged, not originating most entries.
+// logged at intake — no UI for this yet), NAVIGATOR, and DOCTOR — the
+// latter two both reach this component's own "+ Log confound" form via
+// the `source` prop, which the doctor and navigator call sites set
+// explicitly ('DOCTOR' / 'NAVIGATOR') rather than this component guessing
+// which portal it's in. For DOCTOR this is reserved for rare cases
+// needing actual clinical confirmation; for NAVIGATOR it's the normal way
+// to log something a patient mentioned on a call. `source` defaults to
+// 'DOCTOR' only for backward compatibility with the original doctor-only
+// call site — always pass it explicitly at a new call site.
 //
-// Portal-agnostic like EffectivePanelTab (same `patient` prop convention),
-// so it can be reused from the navigator portal later without changes.
+// Portal-agnostic like EffectivePanelTab (same `patient` prop convention)
+// — reused from the navigator portal via the `source`/`currentUserId`
+// props rather than any portal-detection of its own.
 //
 // "Active" mirrors the backend's own ConfoundDetector.isActive: unresolved,
 // or resolved but still within the Constitution's 45-day post-resolution
@@ -89,7 +94,7 @@ function ConfoundRow({ confound, onResolve, resolving }) {
   );
 }
 
-export default function PatientConfoundsTab({ patient, currentUserId }) {
+export default function PatientConfoundsTab({ patient, currentUserId, source = 'DOCTOR' }) {
   const { toast } = useToast();
 
   const [confounds, setConfounds] = useState([]);
@@ -143,7 +148,7 @@ export default function PatientConfoundsTab({ patient, currentUserId }) {
     try {
       await confoundAPI.log(patient.id, {
         confoundType: form.confoundType,
-        source: 'DOCTOR',
+        source,
         recordedByStaffId: currentUserId || null,
         dateOnset: form.dateOnset || todayStr(),
         dateResolved: form.dateResolved || null,
@@ -158,7 +163,7 @@ export default function PatientConfoundsTab({ patient, currentUserId }) {
     } finally {
       setSubmitting(false);
     }
-  }, [patient?.id, currentUserId, form, toast, load]);
+  }, [patient?.id, currentUserId, source, form, toast, load]);
 
   if (loading) {
     return <div className="loading-state"><div className="spinner" />Loading confound history…</div>;
@@ -203,8 +208,9 @@ export default function PatientConfoundsTab({ patient, currentUserId }) {
         <div className="card" style={{ marginBottom: 18 }}>
           <div className="card-title">Log a confound</div>
           <div style={{ fontSize: 12.5, color: 'var(--text-muted)', marginBottom: 12 }}>
-            Reserved for cases needing clinical confirmation — most confounds are reported by the
-            patient at intake or logged by the navigator during a call.
+            {source === 'NAVIGATOR'
+              ? 'Log something the patient mentioned during this call — recent illness, medication, a missed fast before a draw, etc.'
+              : 'Reserved for cases needing clinical confirmation — most confounds are reported by the patient at intake or logged by the navigator during a call.'}
           </div>
           <form onSubmit={handleSubmit}>
             <div className="form-grid">
