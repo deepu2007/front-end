@@ -495,6 +495,16 @@ export default function DoctorPatientDetailPage() {
     }
   }, [patientId, user?.email, toast]);
 
+  // Patches the one report's consensus fields in local state after a
+  // confound-driven re-evaluation (PatientConfoundsTab) — the API call
+  // itself already happened there; this just reflects the new verdict
+  // without a full re-fetch of everything else on the page.
+  const handleTriageReevaluated = useCallback((triageResultId, reevaluation) => {
+    setTriageReports(prev => prev.map(r => (r.id === triageResultId
+      ? { ...r, consensusRiskLevel: reevaluation.newRiskLevel, consensusRiskScore: reevaluation.newRiskScore }
+      : r)));
+  }, []);
+
   if (loading) return (
     <AppShell breadcrumbs={[{ label: 'My Patients', to: '/doctor/patients' }, { label: 'Patient' }]}>
       <div className="skeleton-list">
@@ -609,6 +619,7 @@ export default function DoctorPatientDetailPage() {
             onAddItem={handleAddItem}
             onAddNote={handleAddNote}
             currentUserId={user?.id}
+            onReevaluated={handleTriageReevaluated}
           />
         </ErrorBoundary>
       </div>

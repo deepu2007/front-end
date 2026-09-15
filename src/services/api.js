@@ -241,6 +241,12 @@ export const confoundAPI = {
   resolve: (patientId, confoundId, dateResolved) =>
     api.patch(`/patients/${patientId}/confounds/${confoundId}/resolve`,
       dateResolved ? { dateResolved } : {}),
+  // Re-scores an already-saved triage in place after a confound is
+  // confirmed against it — see TriageReevaluationController on the backend.
+  // Staff-only; can only lower or hold the stored risk, never raise it.
+  reevaluate: (patientId, triageResultId, confoundId, triggeredByStaffId) =>
+    api.post(`/patients/${patientId}/triage-results/${triageResultId}/re-evaluate`,
+      { confoundId, triggeredByStaffId }),
 };
 
 // ─── Payments ─────────────────────────────────────────────────────────────
