@@ -5,16 +5,18 @@
 // path. Backed by GET/POST /api/patients/{patientId}/confounds and
 // PATCH .../confounds/{id}/resolve (V124, PatientConfoundController).
 //
-// THREE SOURCES, per the agreed design: PATIENT_SELF_SERVICE (primary,
-// logged at intake — no UI for this yet), NAVIGATOR, and DOCTOR — the
-// latter two both reach this component's own "+ Log confound" form via
-// the `source` prop, which the doctor and navigator call sites set
-// explicitly ('DOCTOR' / 'NAVIGATOR') rather than this component guessing
-// which portal it's in. For DOCTOR this is reserved for rare cases
-// needing actual clinical confirmation; for NAVIGATOR it's the normal way
-// to log something a patient mentioned on a call. `source` defaults to
-// 'DOCTOR' only for backward compatibility with the original doctor-only
-// call site — always pass it explicitly at a new call site.
+// THREE SOURCES, per the agreed design: PATIENT_SELF_SERVICE, NAVIGATOR,
+// and DOCTOR — all three reach this component's own "+ Log confound" form
+// via the `source` prop, which every call site sets explicitly rather than
+// this component guessing which portal it's in. For DOCTOR this is
+// reserved for rare cases needing actual clinical confirmation; for
+// NAVIGATOR it's the normal way to log something a patient mentioned on a
+// call; for PATIENT_SELF_SERVICE (PatientSettingsPage) it's the primary,
+// lowest-friction path, in the patient's own plain-language framing — see
+// the COPY table below, keyed by source, rather than a single wording
+// stretched to fit all three audiences. `source` defaults to 'DOCTOR' only
+// for backward compatibility with the original doctor-only call site —
+// always pass it explicitly at a new call site.
 //
 // Portal-agnostic like EffectivePanelTab (same `patient` prop convention)
 // — reused from the navigator portal via the `source`/`currentUserId`
@@ -60,6 +62,43 @@ const SOURCE_LABEL = {
   NAVIGATOR:            'Navigator',
   DOCTOR:               'Doctor',
 };
+
+// Source-dependent copy for the log form and empty state — the same
+// component reads very differently depending on who's looking at it: a
+// patient reporting something about themselves, a navigator logging what a
+// patient said on a call, or a doctor confirming a rare clinical case.
+const COPY = {
+  PATIENT_SELF_SERVICE: {
+    logButton: '+ Report Something',
+    formTitle: 'Tell us about something that might affect your results',
+    formIntro: 'Recent illness, a medication, not fasting before a blood draw — anything like this '
+      + 'can make a result look worse than it really is. Let us know and your care team will take it '
+      + 'into account.',
+    notePlaceholder: 'Anything else you want your care team to know…',
+    emptyTitle: 'Nothing reported',
+    emptyDesc: "You haven't reported anything that might affect how your results are read.",
+  },
+  NAVIGATOR: {
+    logButton: '+ Log Confound',
+    formTitle: 'Log a confound',
+    formIntro: 'Log something the patient mentioned during this call — recent illness, medication, '
+      + 'a missed fast before a draw, etc.',
+    notePlaceholder: 'Clinical context for this confound…',
+    emptyTitle: 'No confounds reported',
+    emptyDesc: 'Nothing on file yet — patient self-report at intake and navigator logging are the usual sources.',
+  },
+  DOCTOR: {
+    logButton: '+ Log Confound',
+    formTitle: 'Log a confound',
+    formIntro: 'Reserved for cases needing clinical confirmation — most confounds are reported by the '
+      + 'patient at intake or logged by the navigator during a call.',
+    notePlaceholder: 'Clinical context for this confound…',
+    emptyTitle: 'No confounds reported',
+    emptyDesc: 'Nothing on file yet — patient self-report at intake and navigator logging are the usual sources.',
+  },
+};
+
+function copyFor(source) { return COPY[source] || COPY.DOCTOR; }
 
 function confoundTypeLabel(type) { return CONFOUND_TYPE_LABEL[type] || type; }
 function sourceLabel(source) { return SOURCE_LABEL[source] || source; }
@@ -261,17 +300,15 @@ export default function PatientConfoundsTab({ patient, currentUserId, source = '
 
       <div style={{ display: 'flex', justifyContent: 'flex-end', margin: '12px 0 18px' }}>
         <button type="button" className="btn btn-accent btn-sm" onClick={() => setShowForm(s => !s)}>
-          {showForm ? 'Cancel' : '+ Log Confound'}
+          {showForm ? 'Cancel' : copyFor(source).logButton}
         </button>
       </div>
 
       {showForm && (
         <div className="card" style={{ marginBottom: 18 }}>
-          <div className="card-title">Log a confound</div>
+          <div className="card-title">{copyFor(source).formTitle}</div>
           <div style={{ fontSize: 12.5, color: 'var(--text-muted)', marginBottom: 12 }}>
-            {source === 'NAVIGATOR'
-              ? 'Log something the patient mentioned during this call — recent illness, medication, a missed fast before a draw, etc.'
-              : 'Reserved for cases needing clinical confirmation — most confounds are reported by the patient at intake or logged by the navigator during a call.'}
+            {copyFor(source).formIntro}
           </div>
           <form onSubmit={handleSubmit}>
             <div className="form-grid">
@@ -309,7 +346,7 @@ export default function PatientConfoundsTab({ patient, currentUserId, source = '
                   className="form-textarea"
                   value={form.freeTextNote}
                   onChange={e => setForm(f => ({ ...f, freeTextNote: e.target.value }))}
-                  placeholder="Clinical context for this confound…"
+                  placeholder={copyFor(source).notePlaceholder}
                 />
               </div>
             </div>
@@ -326,11 +363,8 @@ export default function PatientConfoundsTab({ patient, currentUserId, source = '
         <div className="card">
           <div className="empty-state">
             <div className="empty-icon empty-icon--badge" aria-hidden="true"><Icon name="clock" size={20} /></div>
-            <div className="empty-title">No confounds reported</div>
-            <div className="empty-desc">
-              Nothing on file yet — patient self-report at intake and navigator logging are the
-              usual sources.
-            </div>
+            <div className="empty-title">{copyFor(source).emptyTitle}</div>
+            <div className="empty-desc">{copyFor(source).emptyDesc}</div>
           </div>
         </div>
       ) : (
