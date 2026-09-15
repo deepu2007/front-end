@@ -207,11 +207,17 @@ export function useLabTestBooking() {
   // the chat's get_panel_pricing tool already uses — strips Thyrocare naming
   // entirely, returns fixed Previu panel pricing plus the resolved
   // skuId/skuType/skuName needed later for create_order.
-  // Only T1/T2 requested — T3/ONCOVERYX are deliberately excluded from this
-  // self-service flow, matching PanelPricingController's own governance note
-  // ("T3 requires clinical review by Dr. Ajay before ordering — route to
-  // navigator, do not present as directly orderable"); ONCOVERYX has the
-  // same unresolved sign-off gate tracked separately in the sprint plan.
+  // 15 Sep 2026: added ONCOVERYX — self-service ordering now supports all
+  // three patient-orderable panels (Constitution §1.3), matching the chat
+  // assistant's own system prompt (patient-chat-system-prompt-v1.1.txt),
+  // which has always presented T1/T2/ONCOVERYX as equally orderable with no
+  // gate. This page previously excluded ONCOVERYX citing a "still-open
+  // Constitution §XII sign-off", but nothing server-side ever enforced that
+  // (PanelPricingController only special-cases T3 — see its t3Warning field
+  // — never ONCOVERYX; LabTestServiceImpl's order creation has no panel-code
+  // restriction at all), so the two flows had silently diverged: chat could
+  // already book ONCOVERYX end-to-end while this page blocked it. T3 stays
+  // excluded — it is still genuinely clinically triggered, unlike ONCOVERYX.
   const fetchCatalog = useCallback(async (targetPage, append) => {
     if (!selectedPatient) return;
     setCatalogLoading(true);
@@ -219,7 +225,7 @@ export function useLabTestBooking() {
     try {
       const res = await labTestAPI.panelPricing({
         patientId: String(selectedPatient.id || ''),
-        panels: ['T1', 'T2'],
+        panels: ['T1', 'T2', 'ONCOVERYX'],
       });
       const data = res.data || {};
       const panels = Array.isArray(data.panels) ? data.panels : [];
@@ -242,7 +248,7 @@ export function useLabTestBooking() {
           flags: { isFastingRequired: p.fasting, isHomeCollectible: true },
         }));
       setSkuList(incoming);
-      setIsLastPage(true); // only 2 curated panels — no pagination
+      setIsLastPage(true); // only 3 curated panels — no pagination
       setPage(1);
     } catch (err) {
       setCatalogError(
