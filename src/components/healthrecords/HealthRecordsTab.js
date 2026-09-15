@@ -1126,6 +1126,11 @@ export default function HealthRecordsTab({ patient, autoOpenRecordId = null }) {
           patient={patient}
           triageHistory={triageHistory}
           onClose={() => { setReportRecord(null); setReportTriage(null); setTriageHistory([]); }}
+          onReevaluated={(triageResultId, reevaluation) => {
+            setReportTriage(prev => (prev && prev.id === triageResultId
+              ? { ...prev, consensusRiskLevel: reevaluation.newRiskLevel, consensusRiskScore: reevaluation.newRiskScore }
+              : prev));
+          }}
         />
       )}
 
