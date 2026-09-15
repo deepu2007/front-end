@@ -116,7 +116,27 @@ export default function PatientCareTeamPage() {
             lastMessageAt: t.lastMessageAt || null,
           }));
 
-        setMembers([...teamMembers, ...extraMembers]);
+        setMembers(prev => {
+          const knownConversationIds = new Set([
+            ...teamMembers.map(m => m.conversationId).filter(Boolean),
+            ...extraMembers.map(m => m.conversationId),
+          ]);
+          // A conversation just created locally (e.g. via "Message a
+          // navigator") has zero messages, and listConversationsForPatient()
+          // deliberately excludes zero-message threads (DEF-033) — so it is
+          // absent from `threads` above until the first message is sent.
+          // Without this, the very refetch meant to merge it in instead wipes
+          // out the optimistic row attachConversation() just added: the pane
+          // the patient just opened snaps back to "No conversation open" even
+          // though the conversation exists server-side and is already marked
+          // active. Keep any locally-known member the fresh fetch doesn't
+          // cover yet — it naturally rejoins via extraMembers once a message
+          // is sent and the thread starts showing up in the real list.
+          const stillPending = prev.filter(m => (
+            m.conversationId && !knownConversationIds.has(m.conversationId)
+          ));
+          return [...teamMembers, ...extraMembers, ...stillPending];
+        });
         setError(null);
       })
       .finally(() => setLoading(false));
