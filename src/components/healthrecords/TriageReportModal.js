@@ -368,6 +368,19 @@ const REPORT_CSS = `
 /* ── BIOMARKER HERO CARDS (template bm-card) ── */
 .rpt-bm-grid { display:grid; grid-template-columns:repeat(4,1fr); gap:11px; margin-bottom:18px; }
 @media(max-width:900px) { .rpt-bm-grid { grid-template-columns:repeat(2,1fr); } }
+/* doctor portal inline report header — ReportHeader in DoctorTriageView.jsx.
+   Its 3-column grid (score ring | report meta | Claude score + PDF button)
+   doesn't wrap on its own, and the report id is one unbroken string with no
+   spaces — on a phone width that forced the whole grid wider than the
+   viewport, clipping the score ring on the left instead of visibly
+   overflowing. Stack to one column and let the report id wrap instead. */
+@media(max-width:560px) {
+  .rpt-dr-header { grid-template-columns:1fr !important; gap:14px !important; }
+  .rpt-dr-stats-col {
+    border-left:none !important; padding-left:0 !important;
+    border-top:1px solid var(--rpt-line); padding-top:12px;
+  }
+}
 .rpt-bm {
   background:var(--rpt-surface); border:1px solid var(--rpt-line); border-radius:11px;
   padding:14px 14px 12px; position:relative; overflow:hidden; box-shadow:0 1px 2px rgba(26,40,65,.04);
