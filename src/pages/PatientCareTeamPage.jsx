@@ -8,6 +8,7 @@
 // that pair is unrestricted today).
 
 import React, { useState, useEffect, useCallback, useRef } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { PatientAppShell } from '../components/PatientLayout';
 import { usePatient } from '../context/PatientContext';
 import { useToast } from '../context/ToastContext';
@@ -43,6 +44,7 @@ export default function PatientCareTeamPage() {
   const [error, setError] = useState(null);
   const [activeId, setActiveId] = useState(null);
   const [pickerType, setPickerType] = useState(null); // 'PATIENT_DOCTOR' | 'PATIENT_NAVIGATOR' | null (closed)
+  const [searchParams] = useSearchParams();
 
   // DEF-018 / DEF-019 / DEF-032 — the care team is now loaded from
   // GET /api/patients/{id}/care-team, not from the conversation list.
@@ -144,6 +146,24 @@ export default function PatientCareTeamPage() {
 
   useEffect(() => { loadCareTeam(); }, [loadCareTeam]);
 
+  // autoSelectedRef also guards the deep-link effect right below — both are
+  // "pick the initial conversation" logic, and only one may win.
+  const autoSelectedRef = useRef(false);
+
+  // Deep-link from the notification bell (?conversationId=...) — see
+  // useNotifications.js. Runs before the auto-select-most-recent effect
+  // below and marks autoSelectedRef so that effect never overrides it: a
+  // notification names a SPECIFIC thread, and without this the bell's "to"
+  // link could only ever point at this page in general, so clicking any
+  // unread-message notification just opened whatever conversation happened
+  // to be most recently active — not the one the notification was about.
+  useEffect(() => {
+    const cid = searchParams.get('conversationId');
+    if (!cid) return;
+    setActiveId(cid);
+    autoSelectedRef.current = true;
+  }, [searchParams]);
+
   // Auto-select the most recently active conversation once the list loads
   // — otherwise the right-hand panel sits on "Select a conversation to view
   // messages" even when there's an obvious most-recent thread to show.
@@ -161,7 +181,6 @@ export default function PatientCareTeamPage() {
   // same conversation before the list was ever visible. autoSelectedRef
   // makes this fire only once, on initial load — never again afterward,
   // regardless of how many times the patient explicitly backs out.
-  const autoSelectedRef = useRef(false);
   useEffect(() => {
     if (autoSelectedRef.current) return;
     if (activeId) return;
