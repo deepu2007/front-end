@@ -20,6 +20,7 @@
 //               Reuses the EXISTING GET /api/patients/search endpoint.
 
 import React, { useState, useEffect, useCallback, useRef } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { AppShell } from '../components/Layout';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
@@ -57,6 +58,7 @@ export default function PatientMessagesInboxPage() {
   const [error, setError] = useState(null);
   const [activeId, setActiveId] = useState(null);
   const [pickerOpen, setPickerOpen] = useState(false);
+  const [searchParams] = useSearchParams();
 
   const loadConversations = useCallback(() => {
     setLoading(true);
@@ -67,6 +69,22 @@ export default function PatientMessagesInboxPage() {
   }, [relevantType]);
 
   useEffect(() => { loadConversations(); }, [loadConversations]);
+
+  // autoSelectedRef also guards the deep-link effect right below — see
+  // PatientCareTeamPage.jsx, which has the identical pair.
+  const autoSelectedRef = useRef(false);
+
+  // Deep-link from the notification bell (?conversationId=...) — see
+  // useNotifications.js. Without this, every "N new messages" notification
+  // for this role pointed at this page in general, so clicking one just
+  // opened whichever conversation the auto-select effect below had already
+  // picked — not the one the notification named.
+  useEffect(() => {
+    const cid = searchParams.get('conversationId');
+    if (!cid) return;
+    setActiveId(cid);
+    autoSelectedRef.current = true;
+  }, [searchParams]);
 
   // Auto-select the most recently active thread, same reasoning as
   // PatientCareTeamPage.jsx / TeamInboxPage.jsx — otherwise the right panel
@@ -79,7 +97,6 @@ export default function PatientMessagesInboxPage() {
   // explicitly cleared it to return to the list. Invisible on desktop
   // (never sets activeId to null in normal use), but on mobile it meant
   // Back appeared to do nothing.
-  const autoSelectedRef = useRef(false);
   useEffect(() => {
     if (autoSelectedRef.current) return;
     if (activeId || conversations.length === 0) return;
