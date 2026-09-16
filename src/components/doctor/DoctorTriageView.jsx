@@ -113,14 +113,14 @@ function ReportHeader({ report, patient, onDownload }) {
     : `${Math.floor(ageDays / 365)} year${Math.floor(ageDays / 365) > 1 ? 's' : ''} ago`;
 
   return (
-    <div style={{
+    <div className="rpt-dr-header" style={{
       background:'var(--rpt-surface)', border:'1px solid var(--rpt-line)',
       borderRadius:14, padding:'16px 22px',
       display:'grid', gridTemplateColumns:'auto 1fr auto',
       gap:20, alignItems:'center', marginBottom:20,
     }}>
-      <div style={{ display:'flex', alignItems:'center', gap:12 }}>
-        <svg width={ringSize} height={ringSize}>
+      <div className="rpt-dr-ring-col" style={{ display:'flex', alignItems:'center', gap:12 }}>
+        <svg width={ringSize} height={ringSize} style={{ flexShrink: 0 }}>
           <circle cx={ringSize/2} cy={ringSize/2} r={r2} fill="none" stroke="var(--rpt-line)" strokeWidth={rs}/>
           <circle cx={ringSize/2} cy={ringSize/2} r={r2} fill="none" stroke={rColor} strokeWidth={rs}
             strokeDasharray={C2} strokeDashoffset={offset} strokeLinecap="round"
@@ -137,8 +137,8 @@ function ReportHeader({ report, patient, onDownload }) {
         </div>
       </div>
 
-      <div style={{ fontSize:12, color:'var(--rpt-ink-3)', display:'flex', flexDirection:'column', gap:4 }}>
-        <div style={{ fontSize:11 }}>
+      <div className="rpt-dr-meta-col" style={{ fontSize:12, color:'var(--rpt-ink-3)', display:'flex', flexDirection:'column', gap:4, minWidth:0 }}>
+        <div style={{ fontSize:11, overflowWrap:'anywhere' }}>
           Report <strong style={{ color:'var(--brand-dark)' }}>{reportId}</strong>
         </div>
         <div style={{ display:'flex', alignItems:'center', gap:6, flexWrap:'wrap' }}>
@@ -180,7 +180,7 @@ function ReportHeader({ report, patient, onDownload }) {
         )}
       </div>
 
-      <div style={{ display:'flex', gap:18, paddingLeft:18, borderLeft:'1px solid var(--rpt-line)', alignItems:'center' }}>
+      <div className="rpt-dr-stats-col" style={{ display:'flex', gap:18, paddingLeft:18, borderLeft:'1px solid var(--rpt-line)', alignItems:'center', flexWrap:'wrap' }}>
         {[
           { l:'Claude',  v: report.claudeRiskScore },
         ].map((s, i) => (
