@@ -1,5 +1,6 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { formatPrice, groupTests } from '../../../utils/labTestUtils';
+import { labTestAPI } from '../../../services/api';
 import Icon from '../../Icon';
 
 export default function PlanCatalogStep({
@@ -15,6 +16,28 @@ export default function PlanCatalogStep({
   fetchCatalog,
   handleLoadMore,
 }) {
+  // panel-pricing (fetchCatalog, above) only returns a test COUNT per plan —
+  // sku.testsIncluded starts empty for all of them (see useLabTestBooking.js).
+  // The itemised list is fetched here, lazily, only for whichever plan the
+  // navigator actually expands — keyed by sku.id (== skuId, the same key
+  // labTestAPI.getPackageDetails expects) so switching between two already-
+  // expanded plans doesn't refetch.
+  const [detailsBySkuId, setDetailsBySkuId] = useState({});
+  const [loadingSkuId, setLoadingSkuId] = useState(null);
+  const [detailsErrorBySkuId, setDetailsErrorBySkuId] = useState({});
+
+  function loadDetails(sku) {
+    setLoadingSkuId(sku.id);
+    setDetailsErrorBySkuId(prev => ({ ...prev, [sku.id]: null }));
+    labTestAPI.getPackageDetails(sku.id)
+      .then(res => {
+        setDetailsBySkuId(prev => ({ ...prev, [sku.id]: res.data?.testsIncluded || [] }));
+      })
+      .catch(() => {
+        setDetailsErrorBySkuId(prev => ({ ...prev, [sku.id]: true }));
+      })
+      .finally(() => setLoadingSkuId(null));
+  }
   return (
     <div className="form-section fade-in-up delay-2">
       <div className="form-section-title">
@@ -49,9 +72,13 @@ export default function PlanCatalogStep({
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
           {skuList.map(sku => {
-            const isSelected = selectedSku?.id === sku.id;
-            const isExpanded = expandedSku === sku.id;
-            const groups     = groupTests(sku.testsIncluded);
+            const isSelected   = selectedSku?.id === sku.id;
+            const isExpanded   = expandedSku === sku.id;
+            const testCount    = sku.noOfTestsIncluded ?? sku.testsIncluded?.length ?? 0;
+            const fetchedTests = detailsBySkuId[sku.id];
+            const isLoadingDetails = loadingSkuId === sku.id;
+            const detailsFailed    = !!detailsErrorBySkuId[sku.id];
+            const groups = groupTests(fetchedTests || sku.testsIncluded);
             return (
               <div
                 key={sku.id}
@@ -107,15 +134,38 @@ export default function PlanCatalogStep({
                   <button
                     type="button"
                     className="btn btn-ghost btn-sm"
-                    onClick={(e) => { e.stopPropagation(); setExpandedSku(isExpanded ? null : sku.id); }}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      const opening = !isExpanded;
+                      setExpandedSku(opening ? sku.id : null);
+                      // Fetch once per sku, on first expand — not on every
+                      // toggle, and not for plans the navigator never opens.
+                      if (opening && !fetchedTests && !isLoadingDetails) loadDetails(sku);
+                    }}
                   >
-                    {isExpanded ? '▲ Hide tests' : `▼ View ${sku.testsIncluded?.length || 0} tests`}
+                    {isExpanded ? '▲ Hide tests' : `▼ View ${testCount} tests`}
                   </button>
                 </div>
 
                 {isExpanded && (
                   <div style={{ marginTop: 14, paddingTop: 14, borderTop: '1px dashed var(--border)' }}>
-                    {groups.length === 0 ? (
+                    {isLoadingDetails ? (
+                      <div style={{ fontSize: 13, color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: 8 }}>
+                        <div className="spinner" style={{ width: 14, height: 14 }} />
+                        Loading test list…
+                      </div>
+                    ) : detailsFailed ? (
+                      <div style={{ fontSize: 13, color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: 10 }}>
+                        Couldn't load the test list.
+                        <button
+                          type="button"
+                          className="btn btn-ghost btn-sm"
+                          onClick={(e) => { e.stopPropagation(); loadDetails(sku); }}
+                        >
+                          ↺ Retry
+                        </button>
+                      </div>
+                    ) : groups.length === 0 ? (
                       <div style={{ fontSize: 13, color: 'var(--text-muted)' }}>No test details available.</div>
                     ) : (
                       <div style={{
