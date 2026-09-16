@@ -401,12 +401,27 @@ const GATE_EXEMPT_PATHS = ['/patient/settings', '/patient/onboarding'];
 const GATE_API_BASE = process.env.REACT_APP_API_URL
   || 'https://previuagenticplatform-production.up.railway.app/api';
 
+// sessionStorage key for "this patient closed the gate" — scoped per patient
+// id so a shared browser (e.g. a kiosk, or a navigator's demo device) can't
+// leak one patient's dismissal onto the next patient who logs in on it.
+const gateDismissKey = patientId => `previu_gate_dismissed_${patientId}`;
+
 function ProfileCompletionGate() {
   const { patient, profile } = usePatient();
   const location = useLocation();
   const [answeredCount, setAnsweredCount] = useState(null);
+  const [dismissed, setDismissed] = useState(false);
 
   const patientId = patient?.id;
+
+  // Re-read on every patientId change (covers a fresh login replacing an
+  // earlier session's patient in the same tab) rather than once on mount —
+  // sessionStorage is the source of truth, this just mirrors it into state
+  // so closing the gate can trigger a re-render.
+  useEffect(() => {
+    if (!patientId) { setDismissed(false); return; }
+    setDismissed(sessionStorage.getItem(gateDismissKey(patientId)) === '1');
+  }, [patientId]);
 
   // Re-checked on every navigation, not once on mount.
   //
@@ -448,7 +463,7 @@ function ProfileCompletionGate() {
 
   // Nothing until both inputs have landed — see profileGateStatus. Flashing a
   // wall at a patient who has in fact finished is worse than a late wall.
-  if (!status.ready || status.complete || onExemptPath) return null;
+  if (!status.ready || status.complete || onExemptPath || dismissed) return null;
 
   const missing = [];
   if (!status.healthProfileComplete) missing.push('Health Profile');
@@ -456,10 +471,29 @@ function ProfileCompletionGate() {
     missing.push(`Symptom Log (${status.answeredCount} of ${status.totalQuestions} answered)`);
   }
 
+  // Dismissing doesn't mark anything complete — it's still incomplete on
+  // every source of truth (the profile, the symptom count). It only writes
+  // to sessionStorage, so closing the gate is a per-session "not now": it
+  // comes right back the next time this patient logs in, until they
+  // actually finish it.
+  function dismiss() {
+    if (patientId) sessionStorage.setItem(gateDismissKey(patientId), '1');
+    setDismissed(true);
+  }
+
   return (
     <div className="patient-gate" role="dialog" aria-modal="true"
-         aria-labelledby="patient-gate-title">
-      <div className="patient-gate-card">
+         aria-labelledby="patient-gate-title"
+         onKeyDown={e => { if (e.key === 'Escape') dismiss(); }}>
+      <div className="patient-gate-card" style={{ position: 'relative' }}>
+        <button
+          type="button"
+          onClick={dismiss}
+          aria-label="Close — fill this in later"
+          className="patient-gate-close"
+        >
+          ✕
+        </button>
         <div className="patient-gate-icon" aria-hidden="true"><Icon name="stethoscope" size={30} /></div>
         <h2 id="patient-gate-title" className="patient-gate-title">
           One step before we can read your results
@@ -489,7 +523,8 @@ function ProfileCompletionGate() {
         </NavLink>
         <p className="patient-gate-note">
           It takes a few minutes, and you only need to do it once. Everything
-          else unlocks as soon as you are done.
+          else unlocks as soon as you are done — or close this and pick it up
+          later from Settings.
         </p>
       </div>
     </div>
