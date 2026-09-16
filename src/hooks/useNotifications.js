@@ -126,7 +126,14 @@ export function useNotifications({ role, patientId, enabled = true, plan }) {
             ? `From ${c.counterpartName}`
             : 'In one of your conversations',
           at: c.lastMessageAt || c.createdAt,
-          to: messagesRouteFor(role),
+          // Deep-links to the specific thread — see messagesRouteFor. Without
+          // conversationId, every message notification for the same role
+          // pointed at the same generic inbox URL, so clicking one just
+          // navigated to (or, if already there, did nothing on top of)
+          // whichever conversation that inbox's own "auto-select most
+          // recently active" effect had already picked — not the one the
+          // notification was actually about.
+          to: `${messagesRouteFor(role, c.conversationType)}?conversationId=${c.id}`,
         }));
     } else if (conversationsRes.status === 'rejected') {
       anySourceFailed = true;
@@ -245,12 +252,22 @@ export function useNotifications({ role, patientId, enabled = true, plan }) {
 
 // ── Helpers ─────────────────────────────────────────────────────────────────
 
-function messagesRouteFor(role) {
-  switch (role) {
-    case 'PATIENT':   return '/patient/care-team';
-    case 'DOCTOR':    return '/doctor/patient-messages';
-    default:          return '/patient-messages';
-  }
+/**
+ * A patient's conversations (PATIENT_NAVIGATOR/PATIENT_DOCTOR) all live on
+ * one page, but staff (navigator/doctor) split across TWO separate inboxes
+ * by conversation type — patient-initiated threads on
+ * PatientMessagesInboxPage.jsx, and NAVIGATOR_DOCTOR/SUBSCRIBER_NAVIGATOR
+ * "team" threads on TeamInboxPage.jsx (see that file's header comment).
+ * This used to ignore conversationType entirely and always send staff to
+ * the patient-messages inbox — a team-chat notification (e.g. a doctor
+ * messaging a navigator) would land on a page that doesn't even list that
+ * conversation, whose own auto-select would then open something unrelated.
+ */
+function messagesRouteFor(role, conversationType) {
+  if (role === 'PATIENT') return '/patient/care-team';
+  const isTeamThread = conversationType === 'NAVIGATOR_DOCTOR' || conversationType === 'SUBSCRIBER_NAVIGATOR';
+  if (role === 'DOCTOR') return isTeamThread ? '/doctor/team-chat' : '/doctor/patient-messages';
+  return isTeamThread ? '/team-chat' : '/patient-messages';
 }
 
 /**
