@@ -161,7 +161,11 @@ export default function PatientListPage() {
       </div>
 
       {/* Table */}
-      <div className="table-wrap fade-in-up delay-3">
+      {/* patients-table scopes the mobile column-hiding rules in index.css's
+          "Patient list table mobile" block to just this table, instead of
+          leaking into every other page's .table-wrap table (it used to hide
+          the Users table's Actions column on mobile). */}
+      <div className="table-wrap patients-table fade-in-up delay-3">
         <table>
           <thead>
             {/* 9 headers for 9 cells. "Patient ID" was missing, which shifted
