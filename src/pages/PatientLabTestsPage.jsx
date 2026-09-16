@@ -72,11 +72,18 @@ function formatTime(timeStr) {
 // "AAROGYAM 1.1"). panelTier was already backfilled for existing orders via
 // migration V54, so no new data migration is needed here — this is purely
 // a display-time lookup, non-destructive to the underlying stored data.
+//
+// 16 Sep 2026: ONCOVERYX retired (see backend V130 migration) and is kept
+// here ONLY so a patient's past ONCOVERYX order still shows a readable name
+// instead of falling back to a raw SKU string — it is no longer offered for
+// new orders anywhere. TUMOUR_MALE/TUMOUR_FEMALE added as its replacement.
 const PANEL_TIER_DISPLAY_NAMES = {
   T1: 'T1 — Essential Panel',
   T2: 'T2 — Standard Panel',
   T3: 'T3 — Precision Panel',
   ONCOVERYX: 'ONCOVERYX — Cancer Panel',
+  TUMOUR_MALE: 'Tumour Panel (Male)',
+  TUMOUR_FEMALE: 'Tumour Panel (Female)',
 };
 
 function OrderCard({ order, onClick }) {

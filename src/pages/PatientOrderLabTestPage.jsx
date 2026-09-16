@@ -33,7 +33,7 @@ function toThyrocareContactNumber(rawPhone) {
 const STEPS = ['Choose Test', 'Select Slot', 'Confirm Order'];
 
 export default function PatientOrderLabTestPage() {
-  const { patient } = usePatient();
+  const { patient, profile } = usePatient();
   const navigate    = useNavigate();
 
   const [step, setStep]         = useState(0);
@@ -77,16 +77,23 @@ export default function PatientOrderLabTestPage() {
   // already expects (test.id/name/rate/flags/noOfTestsIncluded/type), so no
   // changes needed below this effect.
   //
-  // 15 Sep 2026: added ONCOVERYX — all three patient-orderable panels
-  // (Constitution §1.3) are now requested here, matching the chat
-  // assistant's system prompt, which has always treated T1/T2/ONCOVERYX as
-  // equally self-service orderable with no gate. T3/360 stays excluded —
-  // it requires Dr. Ajay clinical review before ordering (explicit warning
-  // on every panel-pricing response) and is genuinely clinically triggered,
-  // unlike ONCOVERYX.
+  // 16 Sep 2026: ONCOVERYX retired — replaced by two gender-specific Tumour
+  // Panels (TUMOUR_MALE / TUMOUR_FEMALE, see PanelDefinitionService). Which
+  // one gets requested depends on profile.gender (NOT patient.gender — the
+  // latter never carries gender at all, see PatientLayout.js's
+  // MissingGenderBanner comment). Deliberately does NOT default an
+  // unknown/missing gender to either panel — guessing would show the wrong
+  // one — so a patient without gender on file sees T1/T2 only, same as
+  // before gender was on file at all. T3/360 stays excluded — it requires
+  // Dr. Ajay clinical review before ordering (explicit warning on every
+  // panel-pricing response) and is genuinely clinically triggered.
   useEffect(() => {
     if (!patient?.id) return;
-    labTestAPI.panelPricing({ patientId: patient.id, panels: ['T1', 'T2', 'ONCOVERYX'] })
+    const gender = String(profile?.gender || '').toUpperCase();
+    const requestedPanelCodes = ['T1', 'T2'];
+    if (gender === 'MALE')        requestedPanelCodes.push('TUMOUR_MALE');
+    else if (gender === 'FEMALE') requestedPanelCodes.push('TUMOUR_FEMALE');
+    labTestAPI.panelPricing({ patientId: patient.id, panels: requestedPanelCodes })
       .then(res => {
         const panels = Array.isArray(res.data?.panels) ? res.data.panels : [];
         const adapted = panels
@@ -113,7 +120,7 @@ export default function PatientOrderLabTestPage() {
       })
       .catch(() => setError('Could not load test catalog.'))
       .finally(() => setLoading(false));
-  }, [patient?.id]);
+  }, [patient?.id, profile?.gender]);
 
   // Load slots when test + date + pincode set
   async function searchSlots() {
