@@ -3218,6 +3218,27 @@ tbody tr:hover td { background: var(--bg-hover); }
   text-align: center;
 }
 
+/* Dismiss — same bare "✕" button convention as NewConversationPicker's
+   close button, not a modal-library icon. Closing writes a per-patient
+   sessionStorage flag (see gateDismissKey) rather than completing anything,
+   so the gate returns on the next login until the profile actually is
+   complete. */
+.patient-gate-close {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  border: none;
+  background: none;
+  font-size: 16px;
+  line-height: 1;
+  padding: 6px;
+  cursor: pointer;
+  color: var(--text-muted);
+  border-radius: var(--radius-sm);
+}
+
+.patient-gate-close:hover { color: var(--text-primary); background: var(--bg-subtle); }
+
 /* Badge form, matching .empty-icon--badge: the gate is the first thing a new
    patient sees after login, so its icon should be the same object as every
    other icon in the product. */
