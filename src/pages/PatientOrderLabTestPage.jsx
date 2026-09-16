@@ -8,6 +8,7 @@ import { PatientAppShell } from '../components/PatientLayout';
 import { usePatient } from '../context/PatientContext';
 import { labTestAPI, walletAPI } from '../services/api';
 import { payAndCreateLabTestOrder, payAndCreateLabTestOrderWithWallet } from '../utils/labTestPayment';
+import { INDIAN_STATES } from '../utils/labTestUtils';
 import Icon from '../components/Icon';
 
 function today() { return new Date().toISOString().slice(0, 10); }
@@ -50,7 +51,13 @@ export default function PatientOrderLabTestPage() {
   const [pincode, setPincode]           = useState('');
   const [date, setDate]                 = useState(today());
   const [selectedSlot, setSelectedSlot] = useState('');
-  const [address, setAddress]           = useState({ addressLine1: '', city: '', state: '', pincode: '' });
+  // state defaults to the first INDIAN_STATES entry (Karnataka) — same
+  // default every other address form in this codebase uses (EMPTY_NEW_ADDR,
+  // mapPatientRecordToLabAddress). Left as '' here, the <select> below would
+  // visually show that same first option selected while address.state
+  // silently stayed '' until the patient actually touched the dropdown —
+  // the exact "looks selected, isn't" trap a plain text input never had.
+  const [address, setAddress]           = useState({ addressLine1: '', city: '', state: INDIAN_STATES[0], pincode: '' });
   const [walletBalanceMinorUnits, setWalletBalanceMinorUnits] = useState(0);
 
   // 27 Jul 2026: new — powers the "Pay with wallet" option below.
@@ -447,9 +454,18 @@ export default function PatientOrderLabTestPage() {
                     <input placeholder="City" value={address.city}
                       onChange={e => setAddress(a => ({ ...a, city: e.target.value }))}
                       style={{ ...inputStyle, flex: 1 }} />
-                    <input placeholder="State" value={address.state}
+                    {/* Dropdown, not free text — same INDIAN_STATES list and
+                        rationale as AddressSlotStep.jsx (navigator's lab-test
+                        flow) and AddressPage.js: bounded set, so a dropdown
+                        rules out typos/inconsistent casing a state field
+                        otherwise invites ("karnataka" vs "Karnataka"). City
+                        stays free text — there's no equivalent bounded city
+                        list anywhere in this codebase to draw options from. */}
+                    <select value={address.state}
                       onChange={e => setAddress(a => ({ ...a, state: e.target.value }))}
-                      style={{ ...inputStyle, flex: 1 }} />
+                      style={{ ...inputStyle, flex: 1 }}>
+                      {INDIAN_STATES.map(s => <option key={s} value={s}>{s}</option>)}
+                    </select>
                   </div>
                 </div>
 
