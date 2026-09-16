@@ -22,6 +22,7 @@
 // server-side: a navigator sees doctors, a doctor sees navigators.
 
 import React, { useState, useEffect, useCallback, useRef } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { AppShell } from '../components/Layout';
 import { useAuth } from '../context/AuthContext';
 import { chatMessagingAPI } from '../services/chatMessagingAPI';
@@ -65,6 +66,7 @@ export default function TeamInboxPage() {
   // 'NAVIGATOR_DOCTOR' | 'SUBSCRIBER_NAVIGATOR' | null (closed) — which
   // picker is open, mirroring PatientCareTeamPage.jsx's pickerType pattern.
   const [pickerType, setPickerType] = useState(null);
+  const [searchParams] = useSearchParams();
 
   const loadConversations = useCallback(() => {
     setLoading(true);
@@ -78,9 +80,24 @@ export default function TeamInboxPage() {
 
   useEffect(() => { loadConversations(); }, [loadConversations]);
 
+  // autoSelectedRef also guards the deep-link effect right below — see
+  // PatientCareTeamPage.jsx, which has the identical pair.
+  const autoSelectedRef = useRef(false);
+
+  // Deep-link from the notification bell (?conversationId=...) — see
+  // useNotifications.js. Without this, a team-chat notification's "to" link
+  // could only ever point at this page in general, so clicking it just
+  // opened whichever conversation the auto-select effect below had already
+  // picked — not the one the notification named.
+  useEffect(() => {
+    const cid = searchParams.get('conversationId');
+    if (!cid) return;
+    setActiveId(cid);
+    autoSelectedRef.current = true;
+  }, [searchParams]);
+
   // Same fix as PatientCareTeamPage.jsx — only auto-select once on initial
   // load, not every time the mobile "← Back" button sets activeId to null.
-  const autoSelectedRef = useRef(false);
   useEffect(() => {
     if (autoSelectedRef.current) return;
     if (activeId || conversations.length === 0) return;
