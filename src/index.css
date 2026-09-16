@@ -2264,20 +2264,29 @@ tbody tr:hover td { background: var(--bg-hover); }
 
 /* ─── Patient list table mobile ──────────────────────────────────────────── */
 @media (max-width: 768px) {
-  /* Show only name + status + action on mobile */
-  .table-wrap tbody td:nth-child(2),
-  .table-wrap tbody td:nth-child(3),
-  .table-wrap tbody td:nth-child(5),
-  .table-wrap tbody td:nth-child(6) {
+  /* Show only name + status + action on mobile. Scoped to .patients-table —
+     this used the bare .table-wrap selector before, which is the shared
+     class every page's table uses (Users, Appointments, Dashboard, …), so
+     these nth-child rules applied to ALL of them. On the Users table
+     (User/Email/Role/Status/Created/Actions) that hid nth-child(6) — the
+     Actions column with Edit/Reset Password/Disable — leaving no way to
+     open a user's details on mobile at all.
+     Indices also corrected for the table's current 9 columns (Patient,
+     Patient ID, Date of Birth, Contact, Navigator, Last Visit, Plan,
+     Status, Actions) — "Patient ID" was added after this rule was written
+     (see the header-misalignment comment in PatientListPage.js) and shifted
+     every column one to the right without this being updated to match. */
+  .patients-table tbody td:nth-child(2),
+  .patients-table tbody td:nth-child(3),
+  .patients-table tbody td:nth-child(4),
+  .patients-table tbody td:nth-child(5),
+  .patients-table tbody td:nth-child(6),
+  .patients-table tbody td:nth-child(7) {
     display: none;
   }
 
-  .table-wrap tbody td:nth-child(4) {
-    display: flex;
-  }
-
   /* Make action buttons full row */
-  .table-wrap tbody td:last-child {
+  .patients-table tbody td:last-child {
     justify-content: flex-end;
     padding-top: 6px;
   }
