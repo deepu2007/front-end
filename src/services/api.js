@@ -392,6 +392,14 @@ export const labTestAPI = {
   // strips lab-partner naming, returns Previu panel code/name/price plus the
   // resolved skuId/skuType/skuName needed later for create_order.
   panelPricing: (payload) => api.post('/labtest/panel-pricing', payload),
+  // panel-pricing (above) returns only a test COUNT, not the itemised list —
+  // deliberately, to keep the Previu-branded name/price without pulling in
+  // Thyrocare's raw catalog fields. This is the lookup for the itemised
+  // list itself: query is the panel's skuId (panel-pricing's own `skuId`
+  // field), matched case-insensitively against the synced catalog cache.
+  // Same shape toolRouter.js's get_package_details chat tool already uses.
+  getPackageDetails: (query) =>
+    api.get(`/labtest/catalog/package/${encodeURIComponent(query)}`),
   slotsSearch:  (payload)          => api.post('/labtest/slots/search', payload),
   createOrder:  (payload)          => api.post('/labtest/orders', payload),
   getOrder:     (orderId, params)  => api.get(`/labtest/orders/${encodeURIComponent(orderId)}`, { params }),
