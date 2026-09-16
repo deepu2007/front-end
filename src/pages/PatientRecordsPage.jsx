@@ -81,6 +81,7 @@ export default function PatientRecordsPage() {
   const [error, setError]               = useState(null);
   const [filterType, setFilterType]     = useState('ALL');
   const [downloadingId, setDownloadingId] = useState(null);
+  const [deletingId, setDeletingId]     = useState(null);
 
   useEffect(() => {
     if (!patient?.id) return;
@@ -123,6 +124,27 @@ export default function PatientRecordsPage() {
       toast.error('Could not generate a download link. Please try again.');
     } finally {
       setDownloadingId(null);
+    }
+  }, [patient?.id, toast]);
+
+  // Self-service delete — only offered for a record that hasn't been triaged
+  // yet (no record.latestTriage — see below), so a patient can pull back a
+  // wrong upload and re-upload the correct file, without being able to erase
+  // a report staff may already have reviewed. The backend enforces the same
+  // cutoff (HealthRecordService.deleteRecord); this just keeps the button
+  // from ever being offered for a case the API would reject anyway.
+  const handleDelete = useCallback(async (record) => {
+    if (!patient?.id) return;
+    if (!window.confirm(`Remove "${record.fileName}"? This cannot be undone.`)) return;
+    setDeletingId(record.id);
+    try {
+      await healthRecordAPI.delete(patient.id, record.id);
+      setRecords(prev => prev.filter(r => r.id !== record.id));
+      toast.success('Document removed.');
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Could not remove this document. Please try again.');
+    } finally {
+      setDeletingId(null);
     }
   }, [patient?.id, toast]);
 
@@ -269,6 +291,21 @@ export default function PatientRecordsPage() {
                       >
                         {downloadingId === record.id ? '⏳' : '⬇'} Download
                       </button>
+                      {/* Only offered before triage — see handleDelete. Once
+                          latestTriage is set the record has a completed
+                          report and removing it is a staff action, not
+                          self-service. */}
+                      {!record.latestTriage && (
+                        <button
+                          type="button"
+                          onClick={() => handleDelete(record)}
+                          disabled={deletingId === record.id}
+                          title="Remove this document"
+                          style={{ ...actionBtnStyle(false), color: 'var(--red)', borderColor: 'var(--red)' }}
+                        >
+                          {deletingId === record.id ? '⏳' : '🗑'} Remove
+                        </button>
+                      )}
                     </div>
                   </div>
                 );
