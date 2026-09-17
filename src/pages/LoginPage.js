@@ -140,8 +140,9 @@ export default function LoginPage() {
           !otpSent ? (
             <form onSubmit={handleRequestOtp}>
               <div className="form-group" style={{ marginBottom: 16 }}>
-                <label className="form-label">WhatsApp Number</label>
+                <label className="form-label" htmlFor="nav-whatsapp">WhatsApp Number</label>
                 <input
+                  id="nav-whatsapp"
                   className="login-input"
                   type="tel"
                   placeholder="98765 43210"
@@ -177,8 +178,9 @@ export default function LoginPage() {
                 </button>
               </div>
               <div className="form-group" style={{ marginBottom: 16 }}>
-                <label className="form-label">Enter 6-digit OTP</label>
+                <label className="form-label" htmlFor="nav-otp-code">Enter 6-digit OTP</label>
                 <input
+                  id="nav-otp-code"
                   className="login-input"
                   type="text"
                   inputMode="numeric"
@@ -216,8 +218,9 @@ export default function LoginPage() {
         {activeTab === 'email' && (
           <form onSubmit={handleEmailLogin} noValidate>
             <div className="form-group" style={{ marginBottom: 16 }}>
-              <label className="form-label">Email Address</label>
+              <label className="form-label" htmlFor="nav-email">Email Address</label>
               <input
+                id="nav-email"
                 className="login-input"
                 type="email"
                 placeholder="navigator@previu.health"
@@ -228,13 +231,14 @@ export default function LoginPage() {
               />
             </div>
             <div className="form-group" style={{ marginBottom: 20 }}>
-              <label className="form-label" style={{ display: 'flex', justifyContent: 'space-between' }}>
+              <label className="form-label" htmlFor="nav-password" style={{ display: 'flex', justifyContent: 'space-between' }}>
                 Password
                 <span style={{ color: 'var(--brand-blue)', cursor: 'pointer', textTransform: 'none', fontSize: 12 }}>
                   Forgot password?
                 </span>
               </label>
               <input
+                id="nav-password"
                 className="login-input"
                 type="password"
                 placeholder="••••••••"

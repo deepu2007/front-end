@@ -161,13 +161,13 @@ function ChangePasswordScreen({ phone, onDone }) {
       <div style={{ fontSize: 13, color: 'var(--text-secondary)', marginBottom: 24, lineHeight: 1.6 }}>
         Your account was set up by a navigator. Please set a new password to continue.
       </div>
-      <label style={{ fontSize: 13, fontWeight: 500, color: 'var(--text-secondary)', display: 'block', marginBottom: 6 }}>New password</label>
-      <input type="password" value={pw} onChange={e => setPw(e.target.value)}
+      <label htmlFor="patient-new-password" style={{ fontSize: 13, fontWeight: 500, color: 'var(--text-secondary)', display: 'block', marginBottom: 6 }}>New password</label>
+      <input id="patient-new-password" type="password" value={pw} onChange={e => setPw(e.target.value)}
         placeholder="Min. 8 characters" style={inputStyle} required
         onFocus={e => (e.target.style.borderColor = 'var(--green)')}
         onBlur={e => (e.target.style.borderColor = 'var(--border)')} />
-      <label style={{ fontSize: 13, fontWeight: 500, color: 'var(--text-secondary)', display: 'block', marginTop: 14, marginBottom: 6 }}>Confirm password</label>
-      <input type="password" value={confirm} onChange={e => setConfirm(e.target.value)}
+      <label htmlFor="patient-confirm-password" style={{ fontSize: 13, fontWeight: 500, color: 'var(--text-secondary)', display: 'block', marginTop: 14, marginBottom: 6 }}>Confirm password</label>
+      <input id="patient-confirm-password" type="password" value={confirm} onChange={e => setConfirm(e.target.value)}
         placeholder="Repeat password" style={inputStyle} required
         onFocus={e => (e.target.style.borderColor = 'var(--green)')}
         onBlur={e => (e.target.style.borderColor = 'var(--border)')} />
@@ -255,8 +255,8 @@ function OtpTab({ onSuccess }) {
 
   if (step === 'phone') return (
     <form onSubmit={sendOtp} noValidate>
-      <label style={{ fontSize: 13, fontWeight: 500, color: 'var(--text-secondary)', display: 'block', marginBottom: 6 }}>Phone number</label>
-      <input type="tel" value={phone} onChange={e => setPhone(e.target.value)}
+      <label htmlFor="patient-otp-phone" style={{ fontSize: 13, fontWeight: 500, color: 'var(--text-secondary)', display: 'block', marginBottom: 6 }}>Phone number</label>
+      <input id="patient-otp-phone" type="tel" value={phone} onChange={e => setPhone(e.target.value)}
         placeholder="e.g. 9876543210" style={inputStyle} autoFocus required
         onFocus={e => (e.target.style.borderColor = 'var(--green)')}
         onBlur={e => (e.target.style.borderColor = 'var(--border)')} />
@@ -276,8 +276,8 @@ function OtpTab({ onSuccess }) {
       <div style={{ fontSize: 13, color: 'var(--text-secondary)', marginBottom: 16, lineHeight: 1.6 }}>
         Code sent to <strong style={{ color: 'var(--text-primary)' }}>{phone}</strong> on WhatsApp.
       </div>
-      <label style={{ fontSize: 13, fontWeight: 500, color: 'var(--text-secondary)', display: 'block', marginBottom: 6 }}>6-digit code</label>
-      <input type="text" inputMode="numeric" pattern="[0-9]*" maxLength={6}
+      <label htmlFor="patient-otp-code" style={{ fontSize: 13, fontWeight: 500, color: 'var(--text-secondary)', display: 'block', marginBottom: 6 }}>6-digit code</label>
+      <input id="patient-otp-code" type="text" inputMode="numeric" pattern="[0-9]*" maxLength={6}
         value={otp} onChange={e => setOtp(e.target.value.replace(/\D/g, '').slice(0, 6))}
         placeholder="— — — — — —"
         style={{ ...inputStyle, fontSize: 22, letterSpacing: 8, textAlign: 'center' }}
@@ -328,15 +328,15 @@ function PasswordTab({ onSuccess, onUseOtp }) {
 
   return (
     <form onSubmit={handleSubmit} noValidate>
-      <label style={{ fontSize: 13, fontWeight: 500, color: 'var(--text-secondary)', display: 'block', marginBottom: 6 }}>Phone number</label>
-      <input type="tel" value={phone} onChange={e => setPhone(e.target.value)}
+      <label htmlFor="patient-password-phone" style={{ fontSize: 13, fontWeight: 500, color: 'var(--text-secondary)', display: 'block', marginBottom: 6 }}>Phone number</label>
+      <input id="patient-password-phone" type="tel" value={phone} onChange={e => setPhone(e.target.value)}
         placeholder="e.g. 9876543210" style={inputStyle} autoFocus required
         onFocus={e => (e.target.style.borderColor = 'var(--green)')}
         onBlur={e => (e.target.style.borderColor = 'var(--border)')} />
 
-      <label style={{ fontSize: 13, fontWeight: 500, color: 'var(--text-secondary)', display: 'block', marginTop: 14, marginBottom: 6 }}>Password</label>
+      <label htmlFor="patient-password" style={{ fontSize: 13, fontWeight: 500, color: 'var(--text-secondary)', display: 'block', marginTop: 14, marginBottom: 6 }}>Password</label>
       <div style={{ position: 'relative' }}>
-        <input type={showPw ? 'text' : 'password'} value={password}
+        <input id="patient-password" type={showPw ? 'text' : 'password'} value={password}
           onChange={e => setPassword(e.target.value)}
           placeholder="Your password" style={{ ...inputStyle, paddingRight: 44 }} required
           onFocus={e => (e.target.style.borderColor = 'var(--green)')}
