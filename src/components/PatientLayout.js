@@ -15,7 +15,7 @@ import NotificationBell from './NotificationBell';
 import AccountMenu from './AccountMenu';
 import avatarTint from '../utils/avatarTint';
 import Icon from './Icon';
-import previuLogo from '../assets/previu-logo.jpeg';
+import previuLogo from '../assets/previu-logo-white.png';
 
 function planChipTone(plan) {
   if (plan.guardianDubai) return 'badge-purple';
@@ -70,7 +70,6 @@ function NavigatorChip({ careNavigator }) {
 }
 
 const PATIENT_NAV = [
-  { to: '/patient/today',        icon: 'compass', label: 'Today',           section: null     },
   { to: '/patient/chat',         icon: 'chat', label: 'Previu Assistant',  section: null     },
   { to: '/patient/timeline',     icon: 'trend', label: 'My Health Story',   section: 'Health' },
   { to: '/patient/records',      icon: 'folder', label: 'My Documents',      section: 'Health' },
@@ -152,7 +151,7 @@ export function PatientTopbar({ breadcrumbs = [], onMenuToggle }) {
       </button>
 
       <div className="topbar-logo">
-        <img src={previuLogo} alt="Previu" style={{ height: 40, width: 'auto' }} />
+        <img src={previuLogo} alt="Previu" style={{ height: 34, width: 'auto' }} />
       </div>
 
       <nav className="topbar-breadcrumb">
