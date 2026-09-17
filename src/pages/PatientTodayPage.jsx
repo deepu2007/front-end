@@ -102,30 +102,95 @@ function MilestoneCard({ label, milestone }) {
   );
 }
 
-// ─── Health Journey timeline ─────────────────────────────────────────────────
-function JourneyTimeline({ milestones }) {
-  if (!milestones || milestones.length === 0) return null;
+// ─── Health Journey trajectory chart ──────────────────────────────────────────
+// A single-series illustrative timeline, not a literal metric plot — the
+// upward slope through past milestones is stylistic (matches the product's
+// reference design), the same way a plan roadmap draws "progress" without a
+// real y-axis. Solid dots + line for what happened; a dashed line to a
+// hollow dot for the next (not-yet-happened) milestone, same convention as a
+// projected/planned segment on a roadmap chart.
+const NODE_SPACING = 110;
+const CHART_HEIGHT = 140;
+const PAD_X = 34;
+const PAD_TOP = 16;
+const LABEL_ZONE = 62; // date + up-to-two-line label text under the plot
+
+function JourneyChart({ milestones, nextMilestone }) {
+  if (!milestones || milestones.length === 0) {
+    return (
+      <div style={{
+        padding: '20px 4px', fontSize: 13, color: 'var(--text-muted)', textAlign: 'center',
+      }}>
+        Your health journey will show up here once you have a report or an upcoming visit.
+      </div>
+    );
+  }
+
+  const nodes = [
+    ...milestones.map(m => ({ ...m, kind: 'past' })),
+    ...(nextMilestone ? [{ ...nextMilestone, kind: 'future' }] : []),
+  ];
+  const n = nodes.length;
+  const lastPastIndex = milestones.length - 1;
+  const plotH = CHART_HEIGHT - PAD_TOP - LABEL_ZONE;
+  const width = Math.max(560, PAD_X * 2 + (n - 1) * NODE_SPACING);
+  const plotW = width - PAD_X * 2;
+
+  const points = nodes.map((node, i) => {
+    const t = n === 1 ? 1 : i / (n - 1);
+    return {
+      ...node,
+      x: n === 1 ? PAD_X : PAD_X + t * plotW,
+      y: PAD_TOP + plotH * (1 - t), // gentle upward trend, left to right
+    };
+  });
+
+  const solidPoints = points.slice(0, milestones.length);
+  const solidPath = solidPoints.map(p => `${p.x},${p.y}`).join(' ');
+  const dashedPath = nextMilestone
+    ? `${points[lastPastIndex].x},${points[lastPastIndex].y} ${points[n - 1].x},${points[n - 1].y}`
+    : null;
+
   return (
-    <div style={{ position: 'relative', display: 'flex', overflowX: 'auto', padding: '18px 4px 4px' }}>
-      <div style={{ position: 'absolute', top: 23, left: 12, right: 12, height: 2, background: 'var(--border)' }} />
-      {milestones.map((m, i) => (
-        <div key={`${m.date}-${i}`} style={{
-          position: 'relative', flex: '1 1 110px', minWidth: 100,
-          display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center',
-        }}>
-          <div style={{
-            width: 12, height: 12, borderRadius: '50%',
-            background: i === milestones.length - 1 ? 'var(--brand-accent)' : 'var(--bg-surface)',
-            border: '2px solid var(--brand-accent)', zIndex: 1,
-          }} />
-          <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 8 }}>
-            {formatShortDate(m.date)}
-          </div>
-          <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-primary)', marginTop: 2 }}>
-            {m.label}
-          </div>
-        </div>
-      ))}
+    <div style={{ overflowX: 'auto', overflowY: 'hidden', margin: '4px -4px 8px' }}>
+      <svg width={width} height={CHART_HEIGHT} style={{ display: 'block', minWidth: '100%' }} role="img"
+        aria-label="Health journey timeline">
+        {solidPoints.length > 1 && (
+          <polyline points={solidPath} fill="none" stroke="var(--teal, #0d9488)" strokeWidth="2"
+            strokeLinecap="round" strokeLinejoin="round" />
+        )}
+        {dashedPath && (
+          <polyline points={dashedPath} fill="none" stroke="var(--text-muted)" strokeWidth="2"
+            strokeDasharray="5 5" strokeLinecap="round" />
+        )}
+        {points.map((p, i) => {
+          const isLatest = i === lastPastIndex;
+          const isFuture = p.kind === 'future';
+          const r = isLatest ? 7 : isFuture ? 6 : 5;
+          return (
+            <g key={`${p.date}-${i}`}>
+              <circle
+                cx={p.x} cy={p.y} r={r}
+                fill={isFuture ? 'var(--bg-surface, #fff)' : 'var(--teal, #0d9488)'}
+                stroke={isFuture ? 'var(--text-muted)' : 'var(--teal, #0d9488)'}
+                strokeWidth={isFuture ? 2 : isLatest ? 3 : 0}
+                strokeDasharray={isFuture ? '2 2' : undefined}
+              />
+              <foreignObject x={p.x - 55} y={CHART_HEIGHT - LABEL_ZONE + 6} width={110} height={LABEL_ZONE - 6}>
+                {/* eslint-disable-next-line react/no-unknown-property */}
+                <div xmlns="http://www.w3.org/1999/xhtml" style={{
+                  textAlign: 'center', fontFamily: 'var(--font-body)', lineHeight: 1.3,
+                }}>
+                  <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>{formatShortDate(p.date)}</div>
+                  <div style={{ fontSize: 12, fontWeight: isLatest ? 700 : 600, color: 'var(--text-primary)' }}>
+                    {p.label}
+                  </div>
+                </div>
+              </foreignObject>
+            </g>
+          );
+        })}
+      </svg>
     </div>
   );
 }
@@ -208,7 +273,10 @@ export default function PatientTodayPage() {
 
     healthJourneyAPI.get(patient.id)
       .then(res => setJourney(res.data))
-      .catch(() => setJourney({ startedAt: null, milestones: [], latestMilestone: null, nextMilestone: null }));
+      .catch(err => {
+        console.error('PatientTodayPage: health-journey fetch failed', err);
+        setJourney({ startedAt: null, milestones: [], latestMilestone: null, nextMilestone: null });
+      });
 
     healthRecordAPI.list(patient.id)
       .then(res => setRecordsCount(Array.isArray(res.data) ? res.data.length : (res.data?.content?.length ?? 0)))
@@ -273,11 +341,13 @@ export default function PatientTodayPage() {
                 Following your health since {formatShortDate(journey.startedAt)}.
               </div>
             )}
-            <JourneyTimeline milestones={journey.milestones} />
-            <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginTop: 12 }}>
-              <MilestoneCard label="Latest milestone" milestone={journey.latestMilestone} />
-              <MilestoneCard label="Next milestone" milestone={journey.nextMilestone} />
-            </div>
+            <JourneyChart milestones={journey.milestones} nextMilestone={journey.nextMilestone} />
+            {(journey.latestMilestone || journey.nextMilestone) && (
+              <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginTop: 12 }}>
+                <MilestoneCard label="Latest milestone" milestone={journey.latestMilestone} />
+                <MilestoneCard label="Next milestone" milestone={journey.nextMilestone} />
+              </div>
+            )}
           </div>
 
           <AskPreviuBar />
