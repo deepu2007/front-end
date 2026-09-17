@@ -34,6 +34,7 @@ import LabTestFormPage      from './pages/LabTestFormPage';
 import LabTestOrderDetailPage from './pages/LabTestOrderDetailPage';
 import PreCallBriefingPage  from './pages/PreCallBriefingPage';
 import ChatPage             from './pages/ChatPage';
+import PatientTodayPage     from './pages/PatientTodayPage';
 
 // ── Patient portal pages ──
 import PatientAppointmentsPage  from './pages/PatientAppointmentsPage';
@@ -124,7 +125,12 @@ function RootRedirect() {
     return <Navigate to={user.role === 'DOCTOR' ? '/doctor/patients' : '/dashboard'} replace />;
   }
   try {
-    if (localStorage.getItem('previu_patient')) return <Navigate to="/patient/chat" replace />;
+    // Assumes LIGHT (the vast majority — see PatientTodayPage/ChatPage's own
+    // useHeavyAssistantRedirect guard for the HEAVY case): this check is
+    // synchronous, off a thin localStorage cache with no assistantMode field,
+    // so it can't tell the two apart the way resolvePostLoginRoute (which
+    // fetches the full profile) does at login.
+    if (localStorage.getItem('previu_patient')) return <Navigate to="/patient/today" replace />;
   } catch { /* localStorage unavailable — fall through to /login */ }
   try {
     if (localStorage.getItem('previu_subscriber')) return <Navigate to="/subscriber/dashboard" replace />;
@@ -239,6 +245,12 @@ function AppRoutes() {
       <Route path="/chat" element={<PatientRoute><ChatPage /></PatientRoute>} />
 
       {/* ── Patient portal routes ── */}
+      {/* Light assistant mode's default landing screen post-login (see
+          PatientLoginPage.resolvePostLoginRoute) — Previu Assistant
+          (/patient/chat) stays reachable from the sidebar, just without the
+          cards this screen already shows. */}
+      <Route path="/patient/today"
+        element={<PatientRoute><PatientTodayPage /></PatientRoute>} />
       <Route path="/patient/chat"
         element={<PatientRoute><ChatPage /></PatientRoute>} />
       <Route path="/patient/appointments"

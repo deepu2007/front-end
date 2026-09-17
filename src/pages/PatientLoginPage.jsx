@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { usePatient } from '../context/PatientContext';
 import previuLogo from '../assets/previu-logo.jpeg';
+import { HEAVY_CHAT_URL } from '../hooks/useHeavyAssistantRedirect';
 
 const API_BASE = process.env.REACT_APP_API_URL
   || 'https://previuagenticplatform-production.up.railway.app/api';
@@ -35,6 +36,62 @@ function ErrorMsg({ msg }) {
   return <div style={{ fontSize: 13, color: 'var(--red)', marginTop: 8 }}>{msg}</div>;
 }
 
+// ── Post-login navigation ────────────────────────────────────────────────────
+//
+// DEF-046 / TC-P002 — "postLoginRoute not working correctly. All accounts land
+// on the same patient dashboard regardless of onboarding state."
+//
+// The old implementation read the answer out of localStorage:
+//
+//     const onboardingDone = localStorage.getItem('previu_onboarding_complete');
+//
+// Onboarding state is a property of the PATIENT, not of the browser. Reading it
+// from localStorage means:
+//   - a patient logging in on a new device or a cleared browser looks brand new,
+//     however much onboarding they have completed
+//   - a patient on a shared device inherits whoever used it last
+//   - the flags are written by PatientOnboardingPage and HealthProfileForm, so
+//     any patient who completed onboarding through a path that does not write
+//     them is invisible to this check
+// which is why every account landed in the same place.
+//
+// It also collapsed two of the three states TC-P002 specifies: "skipped" and
+// "never started" both routed to /patient/onboarding, when skipped is supposed
+// to reach chat with a nudge.
+//
+// The symptom questionnaire IS the onboarding intake (Constitution §VIII, 20
+// questions), and GET /api/patients/{id}/symptoms already reports how many are
+// answered. That is the server-side source of truth, so ask it.
+
+/**
+ * Resolves the post-login route.
+ *
+ * ONBOARDING IS SHOWN EXACTLY ONCE — on the first login of a patient who has
+ * never seen it. The condition is patients.onboarding_seen_at being null, which
+ * the onboarding screen itself stamps when it renders.
+ *
+ * It used to be inferred from the symptom answer count:
+ *
+ *     if (answered === 0) return '/patient/onboarding';
+ *
+ * Answer count is a proxy for "has been onboarded", and a bad one: a patient
+ * who reached the screen and skipped it looks identical to one who has never
+ * seen it, so they were sent back to a first-run screen on every single login.
+ * Before that the check read a localStorage flag, which this file's own history
+ * records as wrong for a different reason — onboarding state belongs to the
+ * patient, not the browser.
+ *
+ * The answers that a skipper never gave are now collected by the portal's
+ * profile gate (PatientLayout.ProfileCompletionGate), which names what is
+ * missing and links to it, instead of by a redirect the patient has already
+ * declined once.
+ *
+ * @returns {Promise<string>} HEAVY_CHAT_URL for a patient on the HEAVY
+ *          assistant setting, '/patient/onboarding' on a true first login
+ *          otherwise, '/patient/today' every time after. A caller must send
+ *          an `http`-prefixed result to `window.location.href`, not
+ *          `navigate()` — it is a different origin, outside this app's router.
+ */
 async function resolvePostLoginRoute(patientId) {
   if (!patientId) return '/patient/onboarding';
 
@@ -48,9 +105,25 @@ async function resolvePostLoginRoute(patientId) {
     if (!res.ok) throw new Error(`patient → ${res.status}`);
 
     const data = await res.json();
-    return data?.onboardingSeenAt ? '/patient/chat' : '/patient/onboarding';
+    if (data?.assistantMode === 'HEAVY') return HEAVY_CHAT_URL;
+    return data?.onboardingSeenAt ? '/patient/today' : '/patient/onboarding';
   } catch {
-    return '/patient/chat';
+    // Fail towards the portal, not towards onboarding. A returning patient
+    // seeing a first-run screen because one request failed is the exact defect
+    // this replaced; an onboarded patient reaching the portal is harmless, and
+    // the profile gate still holds them if their intake is genuinely incomplete.
+    return '/patient/today';
+  }
+}
+
+// A patient route is a same-origin path this app's router handles; anything
+// else (HEAVY_CHAT_URL today) is a different origin that needs a real
+// navigation, not react-router's navigate().
+function goToPostLoginRoute(navigate, route) {
+  if (/^https?:\/\//.test(route)) {
+    window.location.href = route;
+  } else {
+    navigate(route);
   }
 }
 
@@ -319,7 +392,10 @@ export default function PatientLoginPage() {
       setPendingPhone(data.phone);
       setScreen('change-password');
     } else {
-      navigate(await resolvePostLoginRoute(data.patientId));
+      // Onboarding state comes from the server now — see resolvePostLoginRoute
+      // (DEF-046). Awaited so the patient lands in one place rather than being
+      // redirected out from under themselves.
+      goToPostLoginRoute(navigate, await resolvePostLoginRoute(data.patientId));
     }
   }
 
@@ -348,7 +424,7 @@ export default function PatientLoginPage() {
               try {
                 patientId = JSON.parse(localStorage.getItem('previu_patient') || '{}').id || null;
               } catch { /* malformed — resolvePostLoginRoute handles a null id */ }
-              navigate(await resolvePostLoginRoute(patientId));
+              goToPostLoginRoute(navigate, await resolvePostLoginRoute(patientId));
             }}
           />
         ) : (

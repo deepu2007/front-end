@@ -177,7 +177,13 @@ export function useNotifications({ role, patientId, enabled = true, plan }) {
             : 'Critical escalation awaiting acknowledgement',
           body: e.acuteAlertDetail || `Risk level ${e.riskLevel || 'HIGH'}`,
           at: e.notifiedAt || e.createdAt,
-          to: role === 'DOCTOR' ? '/doctor/patients' : '/dashboard',
+          // Deep-links to the specific patient this escalation is about —
+          // same fix as message notifications above. This always pointed at
+          // the plain patient LIST page regardless of which escalation was
+          // clicked, so a doctor with several open escalations had to find
+          // the right patient themselves after landing on My Patients; the
+          // escalation response already carries patientId, just unused here.
+          to: escalationRouteFor(role, e.patientId),
         });
       });
     } else if (escalationsRes.status === 'rejected') {
@@ -268,6 +274,20 @@ function messagesRouteFor(role, conversationType) {
   const isTeamThread = conversationType === 'NAVIGATOR_DOCTOR' || conversationType === 'SUBSCRIBER_NAVIGATOR';
   if (role === 'DOCTOR') return isTeamThread ? '/doctor/team-chat' : '/doctor/patient-messages';
   return isTeamThread ? '/team-chat' : '/patient-messages';
+}
+
+/**
+ * The patient detail route a critical escalation is actually about. Falls
+ * back to the plain patient-list page only when patientId is somehow absent
+ * (defensive — GET /doctor/critical-escalations always includes it today) —
+ * that fallback was previously the ONLY behavior, so every escalation
+ * notification landed a doctor/navigator on My Patients with no indication
+ * of which of their patients it was for, regardless of which one they'd
+ * clicked.
+ */
+function escalationRouteFor(role, patientId) {
+  if (!patientId) return role === 'DOCTOR' ? '/doctor/patients' : '/dashboard';
+  return role === 'DOCTOR' ? `/doctor/patients/${patientId}` : `/patients/${patientId}`;
 }
 
 /**

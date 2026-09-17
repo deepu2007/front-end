@@ -142,8 +142,12 @@ function QuickActions({ onSelect, disabled }) {
 // ─── Main ChatWindow ─────────────────────────────────────────────────────────
 export default function ChatWindow({
   displayMessages, isLoading, onSend, onUpload, onConfirmUploadType, onConfirmModelSelection, onClear, patient, onClose, compact,
-  welcomeSummary, initialPrompt, summaryReady = true,
+  welcomeSummary, initialPrompt, summaryReady = true, assistantMode = 'LIGHT',
 }) {
+  // LIGHT (default) is the simplified assistant screen — no quick-action
+  // shortcuts or stat cards, since HEAVY covers that ground with the full
+  // external chat experience instead (see PatientSettingsPage).
+  const isLightMode = assistantMode !== 'HEAVY';
   // summaryReady=false means triage context is still loading — disable input
   // so the patient can't accidentally send a message with null clinical context.
   const inputDisabled = isLoading || !summaryReady;
@@ -335,6 +339,7 @@ export default function ChatWindow({
                 patient={patient}
                 summaryData={welcomeSummary}
                 onNavigate={handleNavigate}
+                isLightMode={isLightMode}
               />
             </div>
           )}
@@ -390,7 +395,7 @@ export default function ChatWindow({
       </div>
 
       {/* ── Quick actions — PINNED between scroll area and input bar ── */}
-      {isEmpty && (
+      {isEmpty && !isLightMode && (
         <div style={{
           padding: compact ? '0 14px' : '0 20px',
           background: C.cream, flexShrink: 0,
