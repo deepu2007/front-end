@@ -17,6 +17,11 @@ import { usePatient } from '../context/PatientContext';
 const API_BASE = process.env.REACT_APP_API_URL
   || 'https://previuagenticplatform-production.up.railway.app/api';
 
+// A patient on the HEAVY assistant setting (PatientSettingsPage) skips the
+// in-app assistant screen entirely and goes straight to the full external
+// chat experience instead.
+const HEAVY_CHAT_URL = 'https://qa.previu.health/patient/chat';
+
 // ── Shared styles ────────────────────────────────────────────────────────────
 const inputStyle = {
   width: '100%', boxSizing: 'border-box',
@@ -94,8 +99,11 @@ function ErrorMsg({ msg }) {
  * missing and links to it, instead of by a redirect the patient has already
  * declined once.
  *
- * @returns {Promise<string>} '/patient/onboarding' on a true first login,
- *          '/patient/chat' every time after.
+ * @returns {Promise<string>} HEAVY_CHAT_URL for a patient on the HEAVY
+ *          assistant setting, '/patient/onboarding' on a true first login
+ *          otherwise, '/patient/chat' every time after. A caller must send an
+ *          `http`-prefixed result to `window.location.href`, not `navigate()`
+ *          — it is a different origin, outside this app's router.
  */
 async function resolvePostLoginRoute(patientId) {
   if (!patientId) return '/patient/onboarding';
@@ -110,6 +118,7 @@ async function resolvePostLoginRoute(patientId) {
     if (!res.ok) throw new Error(`patient → ${res.status}`);
 
     const data = await res.json();
+    if (data?.assistantMode === 'HEAVY') return HEAVY_CHAT_URL;
     return data?.onboardingSeenAt ? '/patient/chat' : '/patient/onboarding';
   } catch {
     // Fail towards the portal, not towards onboarding. A returning patient
@@ -117,6 +126,17 @@ async function resolvePostLoginRoute(patientId) {
     // this replaced; an onboarded patient reaching chat is harmless, and the
     // profile gate still holds them if their intake is genuinely incomplete.
     return '/patient/chat';
+  }
+}
+
+// A patient route is a same-origin path this app's router handles; anything
+// else (HEAVY_CHAT_URL today) is a different origin that needs a real
+// navigation, not react-router's navigate().
+function goToPostLoginRoute(navigate, route) {
+  if (/^https?:\/\//.test(route)) {
+    window.location.href = route;
+  } else {
+    navigate(route);
   }
 }
 
@@ -434,7 +454,7 @@ export default function PatientLoginPage() {
       // Onboarding state comes from the server now — see resolvePostLoginRoute
       // (DEF-046). Awaited so the patient lands in one place rather than being
       // redirected out from under themselves.
-      navigate(await resolvePostLoginRoute(data.patientId));
+      goToPostLoginRoute(navigate, await resolvePostLoginRoute(data.patientId));
     }
   }
 
@@ -476,7 +496,7 @@ export default function PatientLoginPage() {
               try {
                 patientId = JSON.parse(localStorage.getItem('previu_patient') || '{}').id || null;
               } catch { /* malformed — resolvePostLoginRoute handles a null id */ }
-              navigate(await resolvePostLoginRoute(patientId));
+              goToPostLoginRoute(navigate, await resolvePostLoginRoute(patientId));
             }}
           />
         ) : (
