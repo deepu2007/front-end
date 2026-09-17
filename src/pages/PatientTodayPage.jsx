@@ -84,9 +84,14 @@ function MilestoneCard({ label, milestone }) {
 // projected/planned segment on a roadmap chart.
 const NODE_SPACING = 110;
 const CHART_HEIGHT = 140;
-const PAD_X = 34;
+// >= half the label foreignObject's width (110, see LABEL_WIDTH below) so the
+// first/last node's date+label box never extends past the svg's own left/right
+// edge — an svg element clips overflow by default, which was truncating
+// "Results reviewed" into "sults reviewed" at the left edge.
+const PAD_X = 60;
 const PAD_TOP = 16;
 const LABEL_ZONE = 62; // date + up-to-two-line label text under the plot
+const LABEL_WIDTH = 110;
 
 function JourneyChart({ milestones, nextMilestone }) {
   if (!milestones || milestones.length === 0) {
@@ -149,7 +154,7 @@ function JourneyChart({ milestones, nextMilestone }) {
                 strokeWidth={isFuture ? 2 : isLatest ? 3 : 0}
                 strokeDasharray={isFuture ? '2 2' : undefined}
               />
-              <foreignObject x={p.x - 55} y={CHART_HEIGHT - LABEL_ZONE + 6} width={110} height={LABEL_ZONE - 6}>
+              <foreignObject x={p.x - LABEL_WIDTH / 2} y={CHART_HEIGHT - LABEL_ZONE + 6} width={LABEL_WIDTH} height={LABEL_ZONE - 6}>
                 {/* eslint-disable-next-line react/no-unknown-property */}
                 <div xmlns="http://www.w3.org/1999/xhtml" style={{
                   textAlign: 'center', fontFamily: 'var(--font-body)', lineHeight: 1.3,
