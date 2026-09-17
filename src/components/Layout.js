@@ -5,7 +5,7 @@ import ForcePasswordChange from './ForcePasswordChange';
 import AccountMenu from './AccountMenu';
 import NotificationBell from './NotificationBell';
 import Icon from './Icon';
-import previuLogo from '../assets/previu-logo.jpeg';
+import previuLogo from '../assets/previu-logo-white.png';
 
 const NAV = [
   // ── Navigator + Admin only ───────────────────────────────────────────────
@@ -70,7 +70,7 @@ export function Topbar({ breadcrumbs = [], onMenuToggle, isDoctor = false }) {
       )}
 
       <div className="topbar-logo">
-        <img src={previuLogo} alt="Previu" style={{ height: 40, width: 'auto' }} />
+        <img src={previuLogo} alt="Previu" style={{ height: 34, width: 'auto' }} />
       </div>
 
       <nav className="topbar-breadcrumb">
