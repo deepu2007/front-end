@@ -4,14 +4,17 @@
 // The light-assistant-mode landing screen (PatientSettingsPage's "Light"
 // option) — a status-first summary shown post-login instead of jumping
 // straight into the Previu Assistant chat. The chat screen (/patient/chat,
-// "Previu Assistant" in the sidebar) stays reachable separately; this page
-// covers the same ground the chat welcome bubble used to (care plan, bio
-// age, quick actions), which is why those are now hidden there — see
-// ChatWindow.jsx/WelcomeBubble.jsx's isLightMode handling.
+// "Previu Assistant" in the sidebar) stays reachable separately, and stays
+// the only place for the care-plan/bio-age stat cards and the book
+// appointment/order lab test/view care plan quick actions — see
+// ChatWindow.jsx/WelcomeBubble.jsx's isLightMode handling. This page
+// intentionally does not duplicate them.
 //
 // Data sources, all read-only, no new writes from this page:
 //   - fetchPatientSummary (services/patientSummary.js) — triage history,
-//     care plan, previu age. Shared with ChatPage's welcome bubble.
+//     care plan, previu age (still used here for the "care plan updated"
+//     checklist item and the records summary bar). Shared with ChatPage's
+//     welcome bubble.
 //   - healthJourneyAPI.get — the timeline + latest/next milestone
 //     (backend: HealthJourneyService, computed from registration date +
 //     triage history + upcoming appointments; nothing new is stored).
@@ -25,12 +28,6 @@ import { useHeavyAssistantRedirect } from '../hooks/useHeavyAssistantRedirect';
 import { fetchPatientSummary } from '../services/patientSummary';
 import { healthJourneyAPI, healthRecordAPI } from '../services/api';
 import Icon from '../components/Icon';
-
-const QUICK_ACTIONS = [
-  { label: '📅 Book appointment', to: '/patient/appointments/book', primary: true },
-  { label: '🧪 Order lab test',   to: '/patient/lab-tests/order',   primary: false },
-  { label: '📋 View care plan',   to: '/patient/care-plan',         primary: false },
-];
 
 function formatShortDate(dateStr) {
   if (!dateStr) return '';
@@ -49,30 +46,6 @@ function ChecklistChip({ label, done }) {
       <Icon name="check" size={11} />
       {label}
     </span>
-  );
-}
-
-// ─── Stat card (Care plan / Bio age) ─────────────────────────────────────────
-function StatCard({ icon, label, value, subValue, onClick }) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-label={`${label}: ${value}`}
-      className="card"
-      style={{
-        display: 'flex', flexDirection: 'column', gap: 4, flex: '1 1 0', minWidth: 160,
-        margin: 0, padding: '14px 16px', cursor: 'pointer', textAlign: 'left',
-      }}
-    >
-      <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, color: 'var(--text-muted)' }}>
-        <Icon name={icon} size={14} /> {label}
-      </div>
-      <span style={{ fontFamily: 'var(--font-mono)', fontSize: 20, fontWeight: 700, color: 'var(--text-primary)' }}>
-        {value}
-      </span>
-      {subValue && <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>{subValue}</span>}
-    </button>
   );
 }
 
@@ -368,45 +341,6 @@ export default function PatientTodayPage() {
             </span>
             <span aria-hidden="true" style={{ color: 'var(--text-muted)' }}>›</span>
           </button>
-
-          {/* ── Quick actions ── */}
-          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-            {QUICK_ACTIONS.map(a => (
-              <button
-                key={a.to}
-                type="button"
-                onClick={() => navigate(a.to)}
-                className={`btn ${a.primary ? 'btn-primary' : 'btn-secondary'}`}
-                style={{ flex: '1 1 160px' }}
-              >
-                {a.label}
-              </button>
-            ))}
-          </div>
-
-          {/* ── Stat cards ── */}
-          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-            <StatCard
-              icon="clipboard"
-              label="Care plan"
-              value={
-                summary.openActionItems > 0 ? `${summary.openActionItems} open`
-                  : summary.totalActionItems > 0 ? 'All done!' : 'Not set up yet'
-              }
-              subValue="Tap to view"
-              onClick={() => navigate('/patient/care-plan')}
-            />
-            {summary.previuAge != null && (
-              <StatCard
-                icon="chart"
-                label="Bio age"
-                value={`${summary.previuAge} yrs`}
-                subValue={summary.previuAgeDelta != null
-                  ? `${Number(summary.previuAgeDelta) > 0 ? '+' : ''}${summary.previuAgeDelta} vs calendar` : null}
-                onClick={() => navigate('/patient/previu-age')}
-              />
-            )}
-          </div>
         </div>
       )}
     </PatientAppShell>
