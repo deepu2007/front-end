@@ -281,7 +281,7 @@ function WelcomeSkeleton() {
 }
 
 // ─── Main WelcomeBubble ──────────────────────────────────────────────────────
-export default function WelcomeBubble({ patient, summaryData, onNavigate }) {
+export default function WelcomeBubble({ patient, summaryData, onNavigate, isLightMode = true }) {
   if (!summaryData) return <WelcomeSkeleton />;
 
   const { lastResult, openActionItems, totalActionItems, previuAge, previuAgeDelta } = summaryData;
@@ -355,54 +355,59 @@ export default function WelcomeBubble({ patient, summaryData, onNavigate }) {
       )}
 
       {/* ── Stat widgets ── */}
-      <div className="wb-stats-row" style={{ marginBottom: 20 }}>
-        <StatWidget
-          icon={<ClipboardIcon />}
-          label="Care plan"
-          value={
-            openActionItems > 0
-              ? `${openActionItems} open`
-              : totalActionItems > 0
-                ? 'All done!'
-                : 'Not set up yet'
-          }
-          subValue={
-            openActionItems > 0
-              ? 'Tap to view'
-              : totalActionItems > 0
-                ? 'Great progress 🎉'
-                : 'Your navigator will add steps soon'
-          }
-          valueColor={
-            openActionItems > 0
-              ? T.teal
-              : totalActionItems > 0
-                ? 'var(--green, #2d7a4f)'
-                : 'var(--text-muted)'
-          }
-          onClick={() => onNavigate('/patient/care-plan')}
-        />
-        {previuAge != null && (
+      {/* Hidden in light mode (PatientSettingsPage's default assistant
+          experience) — the care plan / bio age / lab results shortcuts
+          duplicate what the quick-action buttons below already offer. */}
+      {!isLightMode && (
+        <div className="wb-stats-row" style={{ marginBottom: 20 }}>
           <StatWidget
-            icon={<ChartIcon />}
-            label="Bio age"
-            value={`${previuAge} yrs`}
-            subValue={previuAgeDelta != null ? `${Number(previuAgeDelta) > 0 ? '+' : ''}${previuAgeDelta} vs calendar` : null}
-            valueColor="var(--text-primary)"
-            onClick={() => onNavigate('/patient/previu-age')}
+            icon={<ClipboardIcon />}
+            label="Care plan"
+            value={
+              openActionItems > 0
+                ? `${openActionItems} open`
+                : totalActionItems > 0
+                  ? 'All done!'
+                  : 'Not set up yet'
+            }
+            subValue={
+              openActionItems > 0
+                ? 'Tap to view'
+                : totalActionItems > 0
+                  ? 'Great progress 🎉'
+                  : 'Your navigator will add steps soon'
+            }
+            valueColor={
+              openActionItems > 0
+                ? T.teal
+                : totalActionItems > 0
+                  ? 'var(--green, #2d7a4f)'
+                  : 'var(--text-muted)'
+            }
+            onClick={() => onNavigate('/patient/care-plan')}
           />
-        )}
-        {!lastResult && (
-          <StatWidget
-            icon={<ChartIcon />}
-            label="Lab results"
-            value="No tests yet"
-            subValue="Book a lab test to get started"
-            valueColor="var(--text-muted)"
-            onClick={() => onNavigate('/patient/lab-tests')}
-          />
-        )}
-      </div>
+          {previuAge != null && (
+            <StatWidget
+              icon={<ChartIcon />}
+              label="Bio age"
+              value={`${previuAge} yrs`}
+              subValue={previuAgeDelta != null ? `${Number(previuAgeDelta) > 0 ? '+' : ''}${previuAgeDelta} vs calendar` : null}
+              valueColor="var(--text-primary)"
+              onClick={() => onNavigate('/patient/previu-age')}
+            />
+          )}
+          {!lastResult && (
+            <StatWidget
+              icon={<ChartIcon />}
+              label="Lab results"
+              value="No tests yet"
+              subValue="Book a lab test to get started"
+              valueColor="var(--text-muted)"
+              onClick={() => onNavigate('/patient/lab-tests')}
+            />
+          )}
+        </div>
+      )}
 
       {/* ── Invite text ── */}
       <p style={{

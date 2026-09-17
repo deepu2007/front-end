@@ -29,11 +29,17 @@ import ErrorBoundary from '../components/ErrorBoundary';
 import ChatWindow from '../components/features/chat/ChatWindow';
 import { useChat } from '../hooks/useChat';
 import { buildTriageContext } from '../services/chatService';
+import { usePatient } from '../context/PatientContext';
 import Icon from '../components/Icon';
 
 const API_BASE =
   process.env.REACT_APP_API_URL ||
   'https://previuagenticplatform-production.up.railway.app/api';
+
+// Mirrors PatientLoginPage's HEAVY_CHAT_URL — a patient on the HEAVY
+// assistant setting should never see this in-app screen, however they
+// arrived here (RootRedirect, a stale bookmark, browser back).
+const HEAVY_CHAT_URL = 'https://qa.previu.health/patient/chat';
 
 function getPatient() {
   try { return JSON.parse(localStorage.getItem('previu_patient')); }
@@ -155,6 +161,18 @@ function ChatError({ error, onRetry }) {
 // ─── Main ChatPage ─────────────────────────────────────────────────────────────
 export default function ChatPage() {
   const patient = useMemo(() => getPatient(), []);
+  const { profile } = usePatient();
+  const assistantMode = profile?.assistantMode || 'LIGHT';
+
+  // profile loads asynchronously (usually < 1s), so a HEAVY patient briefly
+  // sees this screen before this fires — same trade-off resolvePostLoginRoute
+  // already accepts at login. Once profile confirms HEAVY, leave for the
+  // external chat experience rather than staying on the in-app one.
+  useEffect(() => {
+    if (profile?.assistantMode === 'HEAVY') {
+      window.location.href = HEAVY_CHAT_URL;
+    }
+  }, [profile?.assistantMode]);
 
   const [welcomeSummary, setWelcomeSummary] = useState(null); // null = loading
   // DEF-046: ?onboarding=incomplete is set by resolvePostLoginRoute for a
@@ -292,6 +310,7 @@ export default function ChatPage() {
               onConfirmModelSelection={confirmModelSelection}
               onClear={clearChat}
               patient={patient}
+              assistantMode={assistantMode}
               welcomeSummary={welcomeSummary}
               summaryReady={welcomeSummary !== null}
               initialPrompt={initialPrompt}
