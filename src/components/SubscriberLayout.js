@@ -6,7 +6,7 @@ import { NavLink, useNavigate } from 'react-router-dom';
 import { useSubscriber } from '../context/SubscriberContext';
 import AccountMenu from './AccountMenu';
 import Icon from './Icon';
-import previuLogo from '../assets/previu-logo.jpeg';
+import previuLogo from '../assets/previu-logo-white.png';
 
 const SUBSCRIBER_NAV = [
   { to: '/subscriber/dashboard', icon: 'people', label: 'My Family',       section: null },
@@ -34,7 +34,7 @@ export function SubscriberTopbar({ breadcrumbs = [], onMenuToggle }) {
       </button>
 
       <div className="topbar-logo">
-        <img src={previuLogo} alt="Previu" style={{ height: 40, width: 'auto' }} />
+        <img src={previuLogo} alt="Previu" style={{ height: 34, width: 'auto' }} />
       </div>
 
       <nav className="topbar-breadcrumb">
