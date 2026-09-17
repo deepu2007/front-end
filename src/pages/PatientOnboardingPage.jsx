@@ -211,7 +211,7 @@ function FirstActionStep({ onComplete }) {
 
       <button
         type="button"
-        onClick={() => { localStorage.setItem(ONBOARDING_STORAGE_KEY, 'true'); onComplete(); navigate('/patient/chat'); }}
+        onClick={() => { localStorage.setItem(ONBOARDING_STORAGE_KEY, 'true'); onComplete(); navigate('/patient/today'); }}
         style={{
           background: 'none', border: 'none', cursor: 'pointer',
           fontSize: 13, color: 'var(--text-muted)', fontFamily: 'var(--font-body)',
@@ -261,7 +261,7 @@ export default function PatientOnboardingPage() {
 
   function handleComplete() {
     localStorage.setItem(ONBOARDING_STORAGE_KEY, 'true');
-    navigate('/patient/chat');
+    navigate('/patient/today');
   }
 
   const steps = [

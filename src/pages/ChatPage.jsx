@@ -29,79 +29,14 @@ import ErrorBoundary from '../components/ErrorBoundary';
 import ChatWindow from '../components/features/chat/ChatWindow';
 import { useChat } from '../hooks/useChat';
 import { buildTriageContext } from '../services/chatService';
+import { fetchPatientSummary } from '../services/patientSummary';
 import { usePatient } from '../context/PatientContext';
+import { useHeavyAssistantRedirect } from '../hooks/useHeavyAssistantRedirect';
 import Icon from '../components/Icon';
-
-const API_BASE =
-  process.env.REACT_APP_API_URL ||
-  'https://previuagenticplatform-production.up.railway.app/api';
-
-// Mirrors PatientLoginPage's HEAVY_CHAT_URL — a patient on the HEAVY
-// assistant setting should never see this in-app screen, however they
-// arrived here (RootRedirect, a stale bookmark, browser back).
-const HEAVY_CHAT_URL = 'https://qa.previu.health/patient/chat';
 
 function getPatient() {
   try { return JSON.parse(localStorage.getItem('previu_patient')); }
   catch { return null; }
-}
-
-// ─── Parallel fetch of 3 summary endpoints ────────────────────────────────────
-async function fetchPatientSummary(patientId, token) {
-  const headers = {
-    Authorization:  `Bearer ${token}`,
-    'Content-Type': 'application/json',
-  };
-
-  const [triageRes, carePlanRes, ageRes] = await Promise.allSettled([
-    fetch(`${API_BASE}/patients/${patientId}/triage-history`, { headers }),
-    fetch(`${API_BASE}/patients/${patientId}/care-plan`,      { headers }),
-    fetch(`${API_BASE}/previu-age/${patientId}`,              { headers }),
-    // NOTE: no double /api/ on previu-age (CONTEXT.md Sprint 10)
-  ]);
-
-  // ── Triage history ──────────────────────────────────────────────────────
-  // Field: result.consensusRiskLevel (camelCase, confirmed PatientTriageResultPage.jsx)
-  // Field: result.drawDate (confirmed PatientTriageResultPage.jsx)
-  let lastResult = null; // the most recent triage result object
-  if (triageRes.status === 'fulfilled' && triageRes.value.ok) {
-    const history = await triageRes.value.json();
-    if (Array.isArray(history) && history.length > 0) {
-      lastResult = history[0]; // already sorted newest-first
-    }
-  }
-
-  // ── Care plan ───────────────────────────────────────────────────────────
-  // Field: item.completed (boolean, confirmed PatientCarePlanPage.jsx)
-  let openActionItems  = 0;
-  let totalActionItems = 0;
-  if (carePlanRes.status === 'fulfilled' && carePlanRes.value.ok) {
-    const items = await carePlanRes.value.json();
-    if (Array.isArray(items)) {
-      totalActionItems = items.length;
-      openActionItems  = items.filter(i => !i.completed).length;
-    }
-  }
-
-  // ── Previu Age ──────────────────────────────────────────────────────────
-  // Field: data.previuAgeYears  (confirmed PatientPreviuAgePage.jsx line 54)
-  // Field: data.ageDeltaYears   (confirmed PatientPreviuAgePage.jsx line 56)
-  // 204 = fewer than 2 draws — leave null
-  let previuAge      = null;
-  let previuAgeDelta = null;
-  if (ageRes.status === 'fulfilled' && ageRes.value.ok && ageRes.value.status !== 204) {
-    try {
-      const data = await ageRes.value.json();
-      previuAge      = data.previuAgeYears != null
-        ? parseFloat(data.previuAgeYears).toFixed(1) : null;
-      previuAgeDelta = data.ageDeltaYears  != null
-        ? parseFloat(data.ageDeltaYears).toFixed(1)  : null;
-    } catch {
-      // 204 No Content resolves as ok but body parse fails — safe to ignore
-    }
-  }
-
-  return { lastResult, openActionItems, totalActionItems, previuAge, previuAgeDelta };
 }
 
 // ─── Skeletons & error states (unchanged from v1) ─────────────────────────────
@@ -163,16 +98,7 @@ export default function ChatPage() {
   const patient = useMemo(() => getPatient(), []);
   const { profile } = usePatient();
   const assistantMode = profile?.assistantMode || 'LIGHT';
-
-  // profile loads asynchronously (usually < 1s), so a HEAVY patient briefly
-  // sees this screen before this fires — same trade-off resolvePostLoginRoute
-  // already accepts at login. Once profile confirms HEAVY, leave for the
-  // external chat experience rather than staying on the in-app one.
-  useEffect(() => {
-    if (profile?.assistantMode === 'HEAVY') {
-      window.location.href = HEAVY_CHAT_URL;
-    }
-  }, [profile?.assistantMode]);
+  useHeavyAssistantRedirect(profile?.assistantMode);
 
   const [welcomeSummary, setWelcomeSummary] = useState(null); // null = loading
   // DEF-046: ?onboarding=incomplete is set by resolvePostLoginRoute for a
