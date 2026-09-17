@@ -2,27 +2,7 @@ import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { GoogleLogin } from '@react-oauth/google';
 import { useAuth } from '../context/AuthContext';
-
-
-function PreviuLogo({ size = 64 }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 80 100" fill="none" xmlns="http://www.w3.org/2000/svg">
-      <defs>
-        <linearGradient id="lg1" x1="0" y1="0" x2="0" y2="1" gradientUnits="objectBoundingBox">
-          <stop offset="0%" stopColor="#5ecf6e"/>
-          <stop offset="100%" stopColor="#1a7a3c"/>
-        </linearGradient>
-        <linearGradient id="lg2" x1="0" y1="0" x2="1" y2="1" gradientUnits="objectBoundingBox">
-          <stop offset="0%" stopColor="#3db85a"/>
-          <stop offset="100%" stopColor="#0f5a28"/>
-        </linearGradient>
-      </defs>
-      <path d="M6 4 L6 96 L24 96 L24 58 C24 58 66 60 68 36 C70 14 46 4 24 4 Z" fill="url(#lg2)"/>
-      <path d="M24 4 C44 4 64 12 64 36 C64 54 46 58 24 58 Z" fill="url(#lg1)"/>
-      <polygon points="30,18 58,36 30,54" fill="white"/>
-    </svg>
-  );
-}
+import previuLogo from '../assets/previu-logo.jpeg';
 
 const TABS = [
   { id: 'email',    label: 'Email & Password' },
@@ -109,12 +89,8 @@ export default function LoginPage() {
 
         {/* ── Branding ─────────────────────────────────────── */}
         <div className="login-logo-area">
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 14, marginBottom: 8 }}>
-            <PreviuLogo size={52} />
-            <div style={{ fontFamily: 'var(--font-body)', fontSize: 28, fontWeight: 800,
-              letterSpacing: 4, color: 'var(--brand-dark)', textTransform: 'uppercase' }}>
-              PREVIU
-            </div>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: -6 }}>
+            <img src={previuLogo} alt="Previu" style={{ height: 140, width: 'auto' }} />
           </div>
           <div className="login-tagline">Patient Management Platform</div>
         </div>
@@ -300,9 +276,9 @@ export default function LoginPage() {
         </div>
 
         <div style={{ marginTop: 20, textAlign: 'center', fontSize: 12, color: 'var(--text-muted)' }}>
-          Are you a customer?{' '}
+          Are you a patient?{' '}
           <a href="/login" style={{ color: 'var(--brand-blue)', fontWeight: 600, textDecoration: 'none' }}>
-            Customer login →
+            Patient login →
           </a>
         </div>
 

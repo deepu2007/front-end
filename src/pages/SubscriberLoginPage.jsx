@@ -1,49 +1,20 @@
 // src/pages/SubscriberLoginPage.jsx
 // Route: /subscriber-login  (and /subscriber-register via the toggle below)
-//
-// No Figma frame exists for this screen. Previously styled as a flat card on
-// a plain background with bespoke inline input/button styles — restyled to
-// use the same .login-page/.login-card/.form-*/.login-input/.login-btn
-// classes as the Navigator portal's LoginPage.js, so the two login screens
-// share one visual language instead of drifting apart.
 
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useSubscriber } from '../context/SubscriberContext';
 import { subscriberAPI } from '../services/api';
 import { useToast } from '../context/ToastContext';
+import previuLogo from '../assets/previu-logo.jpeg';
 
-function PreviuLogo({ size = 52 }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg">
-      <defs>
-        <linearGradient id="slg1" x1="20" y1="10" x2="80" y2="90" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#5dd172"/>
-          <stop offset="100%" stopColor="#1a7a3a"/>
-        </linearGradient>
-        <linearGradient id="slg2" x1="10" y1="10" x2="60" y2="80" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#3db85a"/>
-          <stop offset="100%" stopColor="#156b30"/>
-        </linearGradient>
-      </defs>
-      <path d="M20 10 L20 90 L38 90 L38 62 Q55 68 65 58 Q82 48 82 35 Q82 15 62 10 Z" fill="url(#slg2)"/>
-      <path d="M38 10 Q80 10 80 35 Q80 55 50 60 L38 58 Z" fill="url(#slg1)" opacity="0.9"/>
-      <path d="M44 28 L62 38 L44 48 Z" fill="white"/>
-      <path d="M20 10 L38 10 L38 90 L20 90 Z" fill="#156b30" opacity="0.3"/>
-    </svg>
-  );
-}
-
-// Only AE/IN are wired end-to-end today (CountryBillingPolicy.java) —
-// no Figma frame specifies the full country list, so this is deliberately
-// restricted rather than offering countries the backend would reject.
 const SUPPORTED_COUNTRIES = [
   { code: 'AE', label: 'United Arab Emirates' },
   { code: 'IN', label: 'India' },
 ];
 
 export default function SubscriberLoginPage() {
-  const [mode, setMode] = useState('login'); // 'login' | 'register'
+  const [mode, setMode] = useState('login');
   const navigate = useNavigate();
   const { storeSession } = useSubscriber();
   const { toast } = useToast();
@@ -95,12 +66,8 @@ export default function SubscriberLoginPage() {
     <div className="login-page">
       <div className="login-card fade-in-up">
         <div className="login-logo-area">
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 14, marginBottom: 8 }}>
-            <PreviuLogo size={52} />
-            <div style={{ fontFamily: 'var(--font-body)', fontSize: 28, fontWeight: 800,
-              letterSpacing: 4, color: 'var(--brand-dark)', textTransform: 'uppercase' }}>
-              PREVIU
-            </div>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: -6 }}>
+            <img src={previuLogo} alt="Previu" style={{ height: 140, width: 'auto' }} />
           </div>
           <div className="login-tagline">Guardian Dubai</div>
         </div>
