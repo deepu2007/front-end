@@ -318,7 +318,8 @@ export default function PatientTodayPage() {
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 12 }}>
               <ChecklistChip label="Results reviewed" done={!!summary.lastResult} />
               <ChecklistChip label="Care plan updated" done={summary.totalActionItems > 0} />
-              <ChecklistChip label="Follow-up scheduled" done={!!journey.nextMilestone} />
+              <ChecklistChip label="Follow-up scheduled"
+                done={!!journey.nextMilestone && !journey.nextMilestone.tentative} />
             </div>
           </div>
 
