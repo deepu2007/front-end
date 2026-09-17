@@ -207,25 +207,31 @@ export function useLabTestBooking() {
   // the chat's get_panel_pricing tool already uses — strips Thyrocare naming
   // entirely, returns fixed Previu panel pricing plus the resolved
   // skuId/skuType/skuName needed later for create_order.
-  // 15 Sep 2026: added ONCOVERYX — self-service ordering now supports all
-  // three patient-orderable panels (Constitution §1.3), matching the chat
-  // assistant's own system prompt (patient-chat-system-prompt-v1.1.txt),
-  // which has always presented T1/T2/ONCOVERYX as equally orderable with no
-  // gate. This page previously excluded ONCOVERYX citing a "still-open
-  // Constitution §XII sign-off", but nothing server-side ever enforced that
-  // (PanelPricingController only special-cases T3 — see its t3Warning field
-  // — never ONCOVERYX; LabTestServiceImpl's order creation has no panel-code
-  // restriction at all), so the two flows had silently diverged: chat could
-  // already book ONCOVERYX end-to-end while this page blocked it. T3 stays
-  // excluded — it is still genuinely clinically triggered, unlike ONCOVERYX.
+  // 16 Sep 2026: ONCOVERYX retired, replaced by two gender-specific Tumour
+  // Panels (TUMOUR_MALE / TUMOUR_FEMALE) — see the gender gate inside
+  // fetchCatalog below, which requests only the panel matching
+  // selectedPatient.gender. T3 stays excluded — it is still genuinely
+  // clinically triggered and requires Dr. Ajay's review before ordering.
   const fetchCatalog = useCallback(async (targetPage, append) => {
     if (!selectedPatient) return;
     setCatalogLoading(true);
     setCatalogError('');
     try {
+      // 16 Sep 2026: ONCOVERYX retired — replaced by two gender-specific
+      // Tumour Panels (TUMOUR_MALE / TUMOUR_FEMALE, see
+      // PanelDefinitionService). Deliberately does NOT use
+      // defaultCatalogGenderFromPatient() here — that helper defaults an
+      // unrecognized/blank gender to 'MALE' (fine for the Thyrocare slot
+      // payload it was built for, which needs *some* value), but guessing
+      // here would show the wrong panel to a patient whose gender isn't on
+      // file. Unknown gender gets T1/T2 only.
+      const gender = String(selectedPatient.gender || '').toUpperCase();
+      const requestedPanelCodes = ['T1', 'T2'];
+      if (gender === 'MALE')        requestedPanelCodes.push('TUMOUR_MALE');
+      else if (gender === 'FEMALE') requestedPanelCodes.push('TUMOUR_FEMALE');
       const res = await labTestAPI.panelPricing({
         patientId: String(selectedPatient.id || ''),
-        panels: ['T1', 'T2', 'ONCOVERYX'],
+        panels: requestedPanelCodes,
       });
       const data = res.data || {};
       const panels = Array.isArray(data.panels) ? data.panels : [];
@@ -248,7 +254,7 @@ export function useLabTestBooking() {
           flags: { isFastingRequired: p.fasting, isHomeCollectible: true },
         }));
       setSkuList(incoming);
-      setIsLastPage(true); // only 3 curated panels — no pagination
+      setIsLastPage(true); // only 2-3 curated panels — no pagination
       setPage(1);
     } catch (err) {
       setCatalogError(
