@@ -76,17 +76,43 @@ function MilestoneCard({ label, milestone }) {
 }
 
 // ─── Health Journey trajectory chart ──────────────────────────────────────────
-// A single-series illustrative timeline, not a literal metric plot — the
-// upward slope through past milestones is stylistic (matches the product's
-// reference design), the same way a plan roadmap draws "progress" without a
-// real y-axis. Solid dots + line for what happened; a dashed line to a
-// hollow dot for the next (not-yet-happened) milestone, same convention as a
-// projected/planned segment on a roadmap chart.
+// The vertical position is real, not decorative: it tracks the risk score
+// behind each report (Milestone.score from the backend). A node with no
+// score (Started care, Doctor appointment, the next/tentative follow-up) —
+// or the very first scored node, with nothing yet to compare against — sits
+// at the same level as whatever came before it. Only a change between two
+// consecutive SCORES moves the line: a lower score (improving) steps up, a
+// higher score (worse) steps down.
 const NODE_SPACING = 110;
-const CHART_HEIGHT = 140;
-const PAD_X = 34;
-const PAD_TOP = 16;
+const CHART_HEIGHT = 162;
+// >= half the label foreignObject's width (110, see LABEL_WIDTH below) so the
+// first/last node's date+label box never extends past the svg's own left/right
+// edge — an svg element clips overflow by default, which was truncating
+// "Results reviewed" into "sults reviewed" at the left edge.
+const PAD_X = 60;
+// Headroom above the highest possible dot for its score number — the score
+// renders above the dot, not below, so it never collides with the date/label
+// block under the plot.
+const PAD_TOP = 30;
 const LABEL_ZONE = 62; // date + up-to-two-line label text under the plot
+const LABEL_WIDTH = 110;
+
+// One step per consecutive score-to-score change — deliberately not scaled by
+// how much the score moved, since two reports months apart and two a week
+// apart both just say "better" or "worse", not "by how much".
+function computeLevels(nodes) {
+  let level = 0;
+  let lastScore = null;
+  return nodes.map(node => {
+    const score = node.score;
+    if (score != null && lastScore != null) {
+      if (score < lastScore) level += 1;
+      else if (score > lastScore) level -= 1;
+    }
+    if (score != null) lastScore = score;
+    return level;
+  });
+}
 
 function JourneyChart({ milestones, nextMilestone }) {
   if (!milestones || milestones.length === 0) {
@@ -109,13 +135,17 @@ function JourneyChart({ milestones, nextMilestone }) {
   const width = Math.max(560, PAD_X * 2 + (n - 1) * NODE_SPACING);
   const plotW = width - PAD_X * 2;
 
+  const levels = computeLevels(nodes);
+  const minLevel = Math.min(...levels);
+  const maxLevel = Math.max(...levels);
+  const levelRange = maxLevel - minLevel;
+
   const points = nodes.map((node, i) => {
     const t = n === 1 ? 1 : i / (n - 1);
-    return {
-      ...node,
-      x: n === 1 ? PAD_X : PAD_X + t * plotW,
-      y: PAD_TOP + plotH * (1 - t), // gentle upward trend, left to right
-    };
+    const y = levelRange === 0
+      ? PAD_TOP + plotH / 2 // no score ever changed — flat line, mid-height
+      : PAD_TOP + plotH * (1 - (levels[i] - minLevel) / levelRange);
+    return { ...node, x: n === 1 ? PAD_X : PAD_X + t * plotW, y };
   });
 
   const solidPoints = points.slice(0, milestones.length);
@@ -149,7 +179,13 @@ function JourneyChart({ milestones, nextMilestone }) {
                 strokeWidth={isFuture ? 2 : isLatest ? 3 : 0}
                 strokeDasharray={isFuture ? '2 2' : undefined}
               />
-              <foreignObject x={p.x - 55} y={CHART_HEIGHT - LABEL_ZONE + 6} width={110} height={LABEL_ZONE - 6}>
+              {p.score != null && (
+                <text x={p.x} y={p.y - r - 8} textAnchor="middle" fontSize="11" fontWeight="700"
+                  fontFamily="var(--font-mono)" fill="var(--teal, #0d9488)">
+                  {p.score}
+                </text>
+              )}
+              <foreignObject x={p.x - LABEL_WIDTH / 2} y={CHART_HEIGHT - LABEL_ZONE + 6} width={LABEL_WIDTH} height={LABEL_ZONE - 6}>
                 {/* eslint-disable-next-line react/no-unknown-property */}
                 <div xmlns="http://www.w3.org/1999/xhtml" style={{
                   textAlign: 'center', fontFamily: 'var(--font-body)', lineHeight: 1.3,
