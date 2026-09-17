@@ -1,0 +1,343 @@
+// src/pages/PatientTodayPage.jsx
+// Route: /patient/today
+//
+// The light-assistant-mode landing screen (PatientSettingsPage's "Light"
+// option) — a status-first summary shown post-login instead of jumping
+// straight into the Previu Assistant chat. The chat screen (/patient/chat,
+// "Previu Assistant" in the sidebar) stays reachable separately; this page
+// covers the same ground the chat welcome bubble used to (care plan, bio
+// age, quick actions), which is why those are now hidden there — see
+// ChatWindow.jsx/WelcomeBubble.jsx's isLightMode handling.
+//
+// Data sources, all read-only, no new writes from this page:
+//   - fetchPatientSummary (services/patientSummary.js) — triage history,
+//     care plan, previu age. Shared with ChatPage's welcome bubble.
+//   - healthJourneyAPI.get — the timeline + latest/next milestone
+//     (backend: HealthJourneyService, computed from registration date +
+//     triage history + upcoming appointments; nothing new is stored).
+//   - healthRecordAPI.list — record count for the summary bar.
+
+import React, { useEffect, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { PatientAppShell } from '../components/PatientLayout';
+import { usePatient } from '../context/PatientContext';
+import { useHeavyAssistantRedirect } from '../hooks/useHeavyAssistantRedirect';
+import { fetchPatientSummary } from '../services/patientSummary';
+import { healthJourneyAPI, healthRecordAPI } from '../services/api';
+import Icon from '../components/Icon';
+
+const QUICK_ACTIONS = [
+  { label: '📅 Book appointment', to: '/patient/appointments/book', primary: true },
+  { label: '🧪 Order lab test',   to: '/patient/lab-tests/order',   primary: false },
+  { label: '📋 View care plan',   to: '/patient/care-plan',         primary: false },
+];
+
+function formatShortDate(dateStr) {
+  if (!dateStr) return '';
+  return new Date(dateStr).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+}
+
+// ─── Checklist chip ──────────────────────────────────────────────────────────
+function ChecklistChip({ label, done }) {
+  return (
+    <span className="badge" style={{
+      display: 'inline-flex', alignItems: 'center', gap: 6,
+      background: done ? 'var(--green-bg, #e8f5ec)' : 'var(--bg-subtle)',
+      color: done ? 'var(--green, #166534)' : 'var(--text-muted)',
+      textTransform: 'none', letterSpacing: 'normal', fontWeight: 500,
+    }}>
+      <Icon name="check" size={11} />
+      {label}
+    </span>
+  );
+}
+
+// ─── Stat card (Care plan / Bio age) ─────────────────────────────────────────
+function StatCard({ icon, label, value, subValue, onClick }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label={`${label}: ${value}`}
+      className="card"
+      style={{
+        display: 'flex', flexDirection: 'column', gap: 4, flex: '1 1 0', minWidth: 160,
+        margin: 0, padding: '14px 16px', cursor: 'pointer', textAlign: 'left',
+      }}
+    >
+      <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, color: 'var(--text-muted)' }}>
+        <Icon name={icon} size={14} /> {label}
+      </div>
+      <span style={{ fontFamily: 'var(--font-mono)', fontSize: 20, fontWeight: 700, color: 'var(--text-primary)' }}>
+        {value}
+      </span>
+      {subValue && <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>{subValue}</span>}
+    </button>
+  );
+}
+
+// ─── Latest / Next milestone card ────────────────────────────────────────────
+function MilestoneCard({ label, milestone }) {
+  if (!milestone) return null;
+  return (
+    <div className="card" style={{ display: 'flex', gap: 12, flex: '1 1 240px', margin: 0, padding: '14px 16px' }}>
+      <div aria-hidden="true" style={{
+        width: 36, height: 36, borderRadius: '50%', background: 'var(--bg-subtle)',
+        display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0,
+      }}>
+        <Icon name="document" size={16} />
+      </div>
+      <div style={{ minWidth: 0 }}>
+        <div style={{ fontSize: 11, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+          {label}
+        </div>
+        <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-primary)', marginTop: 2 }}>
+          {milestone.label}
+        </div>
+        <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 2 }}>
+          {formatShortDate(milestone.date)}{milestone.detail ? ` · ${milestone.detail}` : ''}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ─── Health Journey timeline ─────────────────────────────────────────────────
+function JourneyTimeline({ milestones }) {
+  if (!milestones || milestones.length === 0) return null;
+  return (
+    <div style={{ position: 'relative', display: 'flex', overflowX: 'auto', padding: '18px 4px 4px' }}>
+      <div style={{ position: 'absolute', top: 23, left: 12, right: 12, height: 2, background: 'var(--border)' }} />
+      {milestones.map((m, i) => (
+        <div key={`${m.date}-${i}`} style={{
+          position: 'relative', flex: '1 1 110px', minWidth: 100,
+          display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center',
+        }}>
+          <div style={{
+            width: 12, height: 12, borderRadius: '50%',
+            background: i === milestones.length - 1 ? 'var(--brand-accent)' : 'var(--bg-surface)',
+            border: '2px solid var(--brand-accent)', zIndex: 1,
+          }} />
+          <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 8 }}>
+            {formatShortDate(m.date)}
+          </div>
+          <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-primary)', marginTop: 2 }}>
+            {m.label}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+// ─── Ask Previu input — hands off to the chat screen ─────────────────────────
+function AskPreviuBar() {
+  const navigate = useNavigate();
+  const [value, setValue] = useState('');
+
+  function submit() {
+    const trimmed = value.trim();
+    if (trimmed) sessionStorage.setItem('previu_chat_prompt', trimmed);
+    navigate('/patient/chat');
+  }
+
+  return (
+    <div className="card" style={{ display: 'flex', alignItems: 'center', gap: 10, margin: 0, padding: '10px 10px 10px 16px' }}>
+      <Icon name="chat" size={16} />
+      <input
+        value={value}
+        onChange={e => setValue(e.target.value)}
+        onKeyDown={e => { if (e.key === 'Enter') submit(); }}
+        placeholder="Ask about your health story…"
+        style={{
+          flex: 1, border: 'none', outline: 'none', background: 'transparent',
+          fontSize: 14, fontFamily: 'var(--font-body)', color: 'var(--text-primary)',
+        }}
+      />
+      <button
+        type="button"
+        onClick={submit}
+        aria-label="Ask Previu"
+        className="btn btn-accent"
+        style={{ borderRadius: '50%', width: 34, height: 34, padding: 0, flexShrink: 0 }}
+      >
+        <Icon name="chat" size={14} />
+      </button>
+    </div>
+  );
+}
+
+function TodaySkeleton() {
+  return (
+    <div>
+      <style>{`@keyframes today-pulse{0%,100%{opacity:.55}50%{opacity:1}}`}</style>
+      {[28, 180, 220].map((h, i) => (
+        <div key={i} style={{
+          height: h, background: 'var(--bg-hover, #ede8df)', borderRadius: 12,
+          marginBottom: 14, animation: 'today-pulse 1.4s ease-in-out infinite',
+        }} />
+      ))}
+    </div>
+  );
+}
+
+export default function PatientTodayPage() {
+  const navigate = useNavigate();
+  const { patient, profile } = usePatient();
+  useHeavyAssistantRedirect(profile?.assistantMode);
+
+  const [summary, setSummary] = useState(null); // null = loading
+  const [journey, setJourney] = useState(null);
+  const [recordsCount, setRecordsCount] = useState(null);
+
+  const fetchedRef = useRef(false);
+
+  useEffect(() => {
+    if (fetchedRef.current) return;
+    fetchedRef.current = true;
+    if (!patient?.id) return;
+    const token = localStorage.getItem('previu_token');
+    if (!token) return;
+
+    fetchPatientSummary(patient.id, token)
+      .then(setSummary)
+      .catch(() => setSummary({
+        lastResult: null, openActionItems: 0, totalActionItems: 0,
+        previuAge: null, previuAgeDelta: null, triageHistoryCount: 0,
+      }));
+
+    healthJourneyAPI.get(patient.id)
+      .then(res => setJourney(res.data))
+      .catch(() => setJourney({ startedAt: null, milestones: [], latestMilestone: null, nextMilestone: null }));
+
+    healthRecordAPI.list(patient.id)
+      .then(res => setRecordsCount(Array.isArray(res.data) ? res.data.length : (res.data?.content?.length ?? 0)))
+      .catch(() => setRecordsCount(0));
+  }, [patient?.id]);
+
+  if (!patient) return null; // PatientRoute already guards this route
+
+  const loading = summary === null || journey === null;
+  const hour = new Date().getHours();
+  const greeting = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
+  const dateLabel = new Date().toLocaleDateString('en-IN', {
+    weekday: 'short', day: 'numeric', month: 'short', year: 'numeric',
+  }).toUpperCase();
+
+  const needsAttention = !loading && (
+    summary.openActionItems > 0 || summary.lastResult?.consensusRiskLevel === 'HIGH'
+  );
+
+  return (
+    <PatientAppShell>
+      {loading ? <TodaySkeleton /> : (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+          {/* ── Greeting ── */}
+          <div>
+            <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-muted)', letterSpacing: '0.08em' }}>
+              {dateLabel}
+            </div>
+            <div style={{ fontFamily: 'var(--font-display)', fontSize: 24, fontWeight: 700, color: 'var(--text-primary)', margin: '4px 0 10px' }}>
+              {greeting}, {patient?.firstName || 'there'}.
+            </div>
+            <div style={{
+              display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: 13, fontWeight: 600,
+              color: needsAttention ? 'var(--amber-text, #92400e)' : 'var(--green, #166534)',
+            }}>
+              <Icon name={needsAttention ? 'alert' : 'check'} size={14} />
+              {needsAttention ? 'A few things need your attention' : 'Nothing needs your attention today'}
+            </div>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 12 }}>
+              <ChecklistChip label="Results reviewed" done={!!summary.lastResult} />
+              <ChecklistChip label="Care plan updated" done={summary.totalActionItems > 0} />
+              <ChecklistChip label="Follow-up scheduled" done={!!journey.nextMilestone} />
+            </div>
+          </div>
+
+          {/* ── Health Journey ── */}
+          <div className="card" style={{ margin: 0 }}>
+            <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', marginBottom: 4 }}>
+              <div style={{ fontFamily: 'var(--font-display)', fontSize: 16, fontWeight: 700, color: 'var(--text-primary)' }}>
+                Your Health Journey
+              </div>
+              <button
+                type="button"
+                onClick={() => navigate('/patient/timeline')}
+                style={{ border: 'none', background: 'none', color: 'var(--brand-accent)', fontSize: 13, fontWeight: 600, cursor: 'pointer', fontFamily: 'var(--font-body)' }}
+              >
+                View journey →
+              </button>
+            </div>
+            {journey.startedAt && (
+              <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+                Following your health since {formatShortDate(journey.startedAt)}.
+              </div>
+            )}
+            <JourneyTimeline milestones={journey.milestones} />
+            <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginTop: 12 }}>
+              <MilestoneCard label="Latest milestone" milestone={journey.latestMilestone} />
+              <MilestoneCard label="Next milestone" milestone={journey.nextMilestone} />
+            </div>
+          </div>
+
+          <AskPreviuBar />
+
+          {/* ── Records summary ── */}
+          <button
+            type="button"
+            onClick={() => navigate('/patient/records')}
+            className="card"
+            style={{
+              display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+              margin: 0, padding: '14px 16px', cursor: 'pointer', textAlign: 'left', width: '100%',
+            }}
+          >
+            <span style={{ fontSize: 13, color: 'var(--text-secondary)' }}>
+              {recordsCount ?? 0} record{recordsCount === 1 ? '' : 's'} · {summary.triageHistoryCount} physician review{summary.triageHistoryCount === 1 ? '' : 's'} · {summary.totalActionItems > 0 ? '1 active care plan' : 'no active care plan yet'}
+            </span>
+            <span aria-hidden="true" style={{ color: 'var(--text-muted)' }}>›</span>
+          </button>
+
+          {/* ── Quick actions ── */}
+          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+            {QUICK_ACTIONS.map(a => (
+              <button
+                key={a.to}
+                type="button"
+                onClick={() => navigate(a.to)}
+                className={`btn ${a.primary ? 'btn-primary' : 'btn-secondary'}`}
+                style={{ flex: '1 1 160px' }}
+              >
+                {a.label}
+              </button>
+            ))}
+          </div>
+
+          {/* ── Stat cards ── */}
+          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+            <StatCard
+              icon="clipboard"
+              label="Care plan"
+              value={
+                summary.openActionItems > 0 ? `${summary.openActionItems} open`
+                  : summary.totalActionItems > 0 ? 'All done!' : 'Not set up yet'
+              }
+              subValue="Tap to view"
+              onClick={() => navigate('/patient/care-plan')}
+            />
+            {summary.previuAge != null && (
+              <StatCard
+                icon="chart"
+                label="Bio age"
+                value={`${summary.previuAge} yrs`}
+                subValue={summary.previuAgeDelta != null
+                  ? `${Number(summary.previuAgeDelta) > 0 ? '+' : ''}${summary.previuAgeDelta} vs calendar` : null}
+                onClick={() => navigate('/patient/previu-age')}
+              />
+            )}
+          </div>
+        </div>
+      )}
+    </PatientAppShell>
+  );
+}

@@ -13,14 +13,10 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { usePatient } from '../context/PatientContext';
+import { HEAVY_CHAT_URL } from '../hooks/useHeavyAssistantRedirect';
 
 const API_BASE = process.env.REACT_APP_API_URL
   || 'https://previuagenticplatform-production.up.railway.app/api';
-
-// A patient on the HEAVY assistant setting (PatientSettingsPage) skips the
-// in-app assistant screen entirely and goes straight to the full external
-// chat experience instead.
-const HEAVY_CHAT_URL = 'https://qa.previu.health/patient/chat';
 
 // ── Shared styles ────────────────────────────────────────────────────────────
 const inputStyle = {
@@ -101,9 +97,9 @@ function ErrorMsg({ msg }) {
  *
  * @returns {Promise<string>} HEAVY_CHAT_URL for a patient on the HEAVY
  *          assistant setting, '/patient/onboarding' on a true first login
- *          otherwise, '/patient/chat' every time after. A caller must send an
- *          `http`-prefixed result to `window.location.href`, not `navigate()`
- *          — it is a different origin, outside this app's router.
+ *          otherwise, '/patient/today' every time after. A caller must send
+ *          an `http`-prefixed result to `window.location.href`, not
+ *          `navigate()` — it is a different origin, outside this app's router.
  */
 async function resolvePostLoginRoute(patientId) {
   if (!patientId) return '/patient/onboarding';
@@ -119,13 +115,13 @@ async function resolvePostLoginRoute(patientId) {
 
     const data = await res.json();
     if (data?.assistantMode === 'HEAVY') return HEAVY_CHAT_URL;
-    return data?.onboardingSeenAt ? '/patient/chat' : '/patient/onboarding';
+    return data?.onboardingSeenAt ? '/patient/today' : '/patient/onboarding';
   } catch {
     // Fail towards the portal, not towards onboarding. A returning patient
     // seeing a first-run screen because one request failed is the exact defect
-    // this replaced; an onboarded patient reaching chat is harmless, and the
-    // profile gate still holds them if their intake is genuinely incomplete.
-    return '/patient/chat';
+    // this replaced; an onboarded patient reaching the portal is harmless, and
+    // the profile gate still holds them if their intake is genuinely incomplete.
+    return '/patient/today';
   }
 }
 
