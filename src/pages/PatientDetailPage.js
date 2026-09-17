@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { AppShell } from '../components/Layout';
 import { patientAPI, appointmentAPI, addressAPI, doctorNoteAPI, effectivePanelAPI } from '../services/api';
+import { doctorActionItemAPI } from '../services/doctorApi';
 import PatientActivityTrail from '../components/PatientActivityTrail';
 // healthRecordAPI is used inside HealthRecordsTab directly — not needed here
 import HealthRecordsTab from '../components/healthrecords/HealthRecordsTab';
@@ -20,7 +21,17 @@ import { resolveNavigatorId } from '../utils/currentNavigator';
 // this entry point (and the standalone /lab-triage route in App.js) is
 // removed. Re-add 'Lab Triage' to TABS + the LabTriageTab import + the
 // panel render below to restore it.
-const TABS = ['Overview', 'Appointments', 'Health Records', 'Current Markers', 'Confounds', 'Addresses', 'Notes', 'Activity'];
+const TABS = ['Overview', 'Appointments', 'Health Records', 'Current Markers', 'Confounds', 'Addresses', 'Notes', 'Care Plan', 'Activity'];
+
+// Matches PatientCarePlanPage.jsx's (patient-facing) PRIORITY_CONFIG so a
+// navigator sees the same priority colours/labels the patient does.
+const CARE_PLAN_PRIORITY = {
+  URGENT:  { label: 'Urgent',  bg: 'var(--red-bg)',    color: 'var(--red)' },
+  HIGH:    { label: 'High',    bg: 'var(--amber-bg)',  color: 'var(--amber)' },
+  MEDIUM:  { label: 'Medium',  bg: 'var(--blue-bg)',   color: 'var(--blue)' },
+  LOW:     { label: 'Low',     bg: 'var(--bg-subtle)', color: 'var(--text-muted)' },
+  ROUTINE: { label: 'Routine', bg: 'var(--bg-subtle)', color: 'var(--text-muted)' },
+};
 
 const DOC_ICONS = {
   'Lab Results': '🧪',
@@ -45,6 +56,8 @@ export default function PatientDetailPage() {
   const [addresses,    setAddresses]    = useState([]);
   const [records,      setRecords]      = useState([]);
   const [doctorNotes,  setDoctorNotes]  = useState([]);
+  const [actionItems,  setActionItems]  = useState([]);
+  const [completingId, setCompletingId] = useState(null);
   const [activeTab,    setActiveTab]    = useState(searchParams.get('tab') || 'Overview');
   const autoOpenRecordId = searchParams.get('recordId') || null;
   const [loading,      setLoading]      = useState(true);
@@ -68,17 +81,19 @@ export default function PatientDetailPage() {
     const load = async () => {
       setLoading(true);
       try {
-        const [p, a, addr, notes] = await Promise.all([
+        const [p, a, addr, notes, items] = await Promise.all([
           patientAPI.get(id),
           appointmentAPI.listByPatient(id).catch(() => ({ data: [] })),
           addressAPI.listByPatient(id).catch(() => ({ data: [] })),
           doctorNoteAPI.listByPatient(id).catch(() => ({ data: [] })),
+          doctorActionItemAPI.listByPatient(id).catch(() => ({ data: [] })),
         ]);
         setPatient(p.data);
         setNavigatorNotes(p.data.notes || '');
         setAppointments(Array.isArray(a.data) ? a.data : a.data?.content || []);
         setAddresses(Array.isArray(addr.data) ? addr.data : addr.data?.content || []);
         setDoctorNotes(Array.isArray(notes.data) ? notes.data : notes.data?.content || []);
+        setActionItems(Array.isArray(items.data) ? items.data : items.data?.content || []);
         setRecords([]);
       } catch {
         navigate('/patients');
@@ -107,6 +122,22 @@ export default function PatientDetailPage() {
   useEffect(() => {
     resolveNavigatorId(user).then(setNavigatorId).catch(() => setNavigatorId(null));
   }, [user]);
+
+  // Marks a care-plan action item done from the navigator portal. Backend
+  // now attributes the audit row to whichever staff member actually clicked
+  // this (via StaffActorResolver), not the item's original author, so this
+  // shows up correctly as the navigator's own action on the Activity tab.
+  async function completeActionItem(itemId) {
+    setCompletingId(itemId);
+    try {
+      const { data } = await doctorActionItemAPI.update(itemId, { completed: true });
+      setActionItems(prev => prev.map(i => (i.id === itemId ? data : i)));
+    } catch (err) {
+      alert(err?.response?.data?.message || 'Failed to mark item complete.');
+    } finally {
+      setCompletingId(null);
+    }
+  }
 
   if (loading) return (
     <AppShell breadcrumbs={[{ label: 'Patients', to: '/patients' }, { label: 'Loading…' }]}>
@@ -514,6 +545,91 @@ export default function PatientDetailPage() {
                 <span style={{ fontSize: 12.5, color: 'var(--text-muted)' }}>✓ Saved</span>
               )}
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* Same doctor_action_items rows CarePlanAssembler shows the patient on
+          /patient/care-plan, but the raw list (no dedup/suppression cap) and,
+          unlike that read-only patient view, a navigator can mark one done
+          here — PUT /api/doctor/action-items/{id} is authorized for
+          HEALTH_NAVIGATOR too, not just DOCTOR. */}
+      {activeTab === 'Care Plan' && (
+        <div className="fade-in-up">
+          <div className="card">
+            <div className="card-title">🗓️ Care Plan Action Items</div>
+            {actionItems.length === 0
+              ? <div className="empty-state" style={{ padding: '24px 0' }}>
+                  <div className="empty-icon empty-icon--badge" aria-hidden="true"><Icon name="clipboard" size={20} /></div>
+                  <div className="empty-title">No action items yet</div>
+                  <div className="empty-desc">Items added by a doctor, navigator, or triage will appear here.</div>
+                </div>
+              : <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                  {actionItems.map(item => {
+                    const cfg = CARE_PLAN_PRIORITY[item.priority] || CARE_PLAN_PRIORITY.ROUTINE;
+                    return (
+                      <div key={item.id} style={{
+                        display: 'flex', alignItems: 'flex-start', gap: 12,
+                        padding: '12px 14px', borderRadius: 8,
+                        background: 'var(--bg-subtle)',
+                        border: `1px solid ${item.completed ? 'var(--bg-hover)' : cfg.bg}`,
+                        borderLeft: `4px solid ${item.completed ? 'var(--bg-hover)' : cfg.color}`,
+                        opacity: item.completed ? 0.7 : 1,
+                      }}>
+                        <button
+                          type="button"
+                          aria-label={item.completed ? 'Completed' : 'Mark as done'}
+                          disabled={item.completed || completingId === item.id}
+                          onClick={() => completeActionItem(item.id)}
+                          style={{
+                            width: 22, height: 22, borderRadius: '50%', flexShrink: 0, marginTop: 1,
+                            border: `2px solid ${item.completed ? 'var(--green)' : cfg.color}`,
+                            background: item.completed ? 'var(--green-bg)' : 'var(--bg-surface)',
+                            display: 'flex', alignItems: 'center', justifyContent: 'center',
+                            cursor: item.completed ? 'default' : 'pointer', padding: 0,
+                          }}
+                        >
+                          {item.completed && (
+                            <svg width="10" height="8" viewBox="0 0 10 8" fill="none">
+                              <path d="M1 4L3.5 6.5L9 1" stroke="var(--green)" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
+                            </svg>
+                          )}
+                        </button>
+
+                        <div style={{ flex: 1, minWidth: 0 }}>
+                          <div style={{
+                            fontSize: 13.5, lineHeight: 1.6,
+                            color: item.completed ? 'var(--text-muted)' : 'var(--text-primary)',
+                            textDecoration: item.completed ? 'line-through' : 'none',
+                            marginBottom: 6,
+                          }}>
+                            {item.description}
+                          </div>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                            <span style={{
+                              fontSize: 10, fontWeight: 700, padding: '3px 9px',
+                              borderRadius: 20, letterSpacing: '0.05em', textTransform: 'uppercase',
+                              background: cfg.bg, color: cfg.color,
+                            }}>
+                              {cfg.label}
+                            </span>
+                            {item.dueDate && (
+                              <span style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>
+                                Due {new Date(item.dueDate).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}
+                              </span>
+                            )}
+                            {item.completed
+                              ? <span style={{ fontSize: 11.5, color: 'var(--green)' }}>✓ Completed</span>
+                              : completingId === item.id
+                                ? <span style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>Marking done…</span>
+                                : null}
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+            }
           </div>
         </div>
       )}
