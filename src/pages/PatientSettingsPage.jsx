@@ -95,6 +95,16 @@ export default function PatientSettingsPage() {
   const [profileSaving, setProfileSaving] = useState(false);
   const [profileMsg,    setProfileMsg]    = useState({ type: '', text: '' });
 
+  // Previu Assistant experience — HEAVY (default) sends the patient to the
+  // external full chat experience; LIGHT shows the in-app assistant screen.
+  const [assistantMode,   setAssistantMode]   = useState(profile?.assistantMode || 'HEAVY');
+  const [assistantSaving, setAssistantSaving] = useState(false);
+  const [assistantMsg,    setAssistantMsg]    = useState({ type: '', text: '' });
+
+  React.useEffect(() => {
+    if (profile?.assistantMode) setAssistantMode(profile.assistantMode);
+  }, [profile?.assistantMode]);
+
   // Password form
   const [pwForm, setPwForm] = useState({
     newPassword:     '',
@@ -303,6 +313,26 @@ export default function PatientSettingsPage() {
     } finally { setProfileSaving(false); }
   }
 
+  // ── Previu Assistant experience ─────────────────────────────────────────
+  async function handleAssistantModeChange(mode) {
+    if (mode === assistantMode || assistantSaving) return;
+    setAssistantSaving(true); setAssistantMsg({ type: '', text: '' });
+    try {
+      await api.put(`/patients/${patient.id}`, { assistantMode: mode });
+      setAssistantMode(mode);
+      refreshProfile();
+      if (mode === 'HEAVY') {
+        // Heavy has no in-app screen to return to — leave straight away.
+        window.location.href = 'https://qa.previu.health/patient/chat';
+        return;
+      }
+      setAssistantMsg({ type: 'success', text: 'Assistant experience updated.' });
+    } catch (err) {
+      setAssistantMsg({ type: 'error',
+        text: err.response?.data?.message || 'Failed to update. Please try again.' });
+    } finally { setAssistantSaving(false); }
+  }
+
   // ── Change password ─────────────────────────────────────────────────────
   async function handleChangePassword(e) {
     e.preventDefault();
@@ -495,6 +525,67 @@ export default function PatientSettingsPage() {
             {profileSaving ? 'Saving…' : '✓ Save Changes'}
           </button>
         </form>
+      </Section>
+
+      {/* ── Previu Assistant experience ── */}
+      <Section title="🤖 Previu Assistant">
+        {assistantMsg.text && (
+          <div style={{
+            padding: '10px 14px', borderRadius: 8, fontSize: 13, marginBottom: 16,
+            background: assistantMsg.type === 'success' ? '#f0fdf4' : '#fee2e2',
+            color:      assistantMsg.type === 'success' ? '#166534' : '#c0392b',
+            border:     `1px solid ${assistantMsg.type === 'success' ? '#86efac' : '#fca5a5'}`,
+          }}>
+            {assistantMsg.type === 'success' ? '✓ ' : '⚠️ '}{assistantMsg.text}
+          </div>
+        )}
+        <div style={{ fontSize: 13, color: 'var(--text-secondary)', marginBottom: 16, lineHeight: 1.6 }}>
+          Choose how Previu's assistant shows up for you.
+        </div>
+        <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap' }}>
+          {[
+            { value: 'LIGHT', label: 'Light',
+              desc: "A quick summary screen with shortcuts to book appointments, order lab tests, and check your care plan." },
+            { value: 'HEAVY', label: 'Heavy',
+              desc: 'Skip the summary screen and go straight into a full conversation with Previu.' },
+          ].map(opt => {
+            const selected = assistantMode === opt.value;
+            return (
+              <div
+                key={opt.value}
+                className="card"
+                role="button"
+                tabIndex={0}
+                aria-pressed={selected}
+                aria-disabled={assistantSaving}
+                onClick={() => handleAssistantModeChange(opt.value)}
+                onKeyDown={e => {
+                  if (!assistantSaving && (e.key === 'Enter' || e.key === ' ')) {
+                    e.preventDefault();
+                    handleAssistantModeChange(opt.value);
+                  }
+                }}
+                style={{
+                  flex: '1 1 220px', marginBottom: 0,
+                  cursor: assistantSaving ? 'not-allowed' : 'pointer',
+                  border: `2px solid ${selected ? 'var(--brand-accent)' : 'var(--border)'}`,
+                  opacity: assistantSaving && !selected ? 0.6 : 1,
+                  transition: 'border-color 0.15s',
+                }}
+              >
+                <div style={{
+                  fontFamily: 'var(--font-display)', fontSize: 15, fontWeight: 700,
+                  color: 'var(--text-primary)', marginBottom: 6,
+                }}>
+                  {selected ? '✓ ' : ''}{opt.label}
+                </div>
+                <div style={{ fontSize: 12.5, color: 'var(--text-secondary)', lineHeight: 1.5 }}>
+                  {opt.desc}
+                </div>
+              </div>
+            );
+          })}
+        </div>
       </Section>
 
       {/* ── Password ──
