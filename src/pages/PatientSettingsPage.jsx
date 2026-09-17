@@ -95,9 +95,9 @@ export default function PatientSettingsPage() {
   const [profileSaving, setProfileSaving] = useState(false);
   const [profileMsg,    setProfileMsg]    = useState({ type: '', text: '' });
 
-  // Previu Assistant experience — LIGHT (default) shows the in-app assistant
-  // screen; HEAVY sends the patient to the external full chat experience.
-  const [assistantMode,   setAssistantMode]   = useState(profile?.assistantMode || 'LIGHT');
+  // Previu Assistant experience — HEAVY (default) sends the patient to the
+  // external full chat experience; LIGHT shows the in-app assistant screen.
+  const [assistantMode,   setAssistantMode]   = useState(profile?.assistantMode || 'HEAVY');
   const [assistantSaving, setAssistantSaving] = useState(false);
   const [assistantMsg,    setAssistantMsg]    = useState({ type: '', text: '' });
 
