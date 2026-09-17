@@ -5,6 +5,7 @@ import ForcePasswordChange from './ForcePasswordChange';
 import AccountMenu from './AccountMenu';
 import NotificationBell from './NotificationBell';
 import Icon from './Icon';
+import previuLogo from '../assets/previu-logo.jpeg';
 
 const NAV = [
   // ── Navigator + Admin only ───────────────────────────────────────────────
@@ -12,13 +13,6 @@ const NAV = [
   { to: '/patients',        icon: 'people', label: 'Patients',        section: 'Clinical',   hideForDoctor: true },
   { to: '/appointments',    icon: 'calendar', label: 'Appointments',    section: null,         hideForDoctor: true },
   { to: '/lab-tests',       icon: 'vial', label: 'Lab Tests',       section: null,         hideForDoctor: true },
-  // No top-level "Health Records" item.
-  //
-  // It pointed at /records, which is a Placeholder — a stub page with a title
-  // and nothing else. Health records are per-patient and are reached through
-  // the Health Records tab on a patient's record, which is where a navigator
-  // is already working when they need them. A sidebar entry that opens an
-  // empty page reads as a broken feature rather than a missing one.
   { to: '/doctors',         icon: 'hospital', label: 'Doctors',         section: 'Management', hideForDoctor: true },
   { to: '/users',           icon: 'person', label: 'Users',           section: null,         adminOnly: true },
 
@@ -33,9 +27,6 @@ const NAV = [
   { to: '/doctor/team-chat', icon: 'chat', label: 'Team Chat', section: null, doctorOnly: true },
 
   // ── Patient Messages (Patient↔Navigator / Patient↔Doctor inbox) ─────────
-  // 18 Jul 2026: added after a real gap — a patient-initiated conversation
-  // was only discoverable by already being on that exact patient's own
-  // page. This is the "did a patient message me" surface.
   { to: '/patient-messages',        icon: 'mail', label: 'Patient Messages', section: null, hideForDoctor: true },
   { to: '/doctor/patient-messages', icon: 'mail', label: 'Patient Messages', section: null, doctorOnly: true },
 
@@ -51,35 +42,12 @@ const DOCTOR_BOTTOM_TABS = [
   { to: '/settings',            icon: 'settings', label: 'Settings'     },
 ];
 
-function PreviuLogo({ size = 36 }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 40 40" fill="none"
-      xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-      {/* Rounded square background — blue/purple gradient matching Figma */}
-      <rect width="40" height="40" rx="10" fill="url(#logo-bg)"/>
-      <defs>
-        <linearGradient id="logo-bg" x1="0" y1="0" x2="40" y2="40" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="var(--brand-logo-from, #5b6ef5)"/>
-          <stop offset="100%" stopColor="var(--brand-logo-to, #8b5cf6)"/>
-        </linearGradient>
-      </defs>
-      {/* Waveform / pulse line matching Figma icon */}
-      <polyline
-        points="5,20 10,20 13,12 16,28 19,14 22,26 25,18 28,22 31,20 35,20"
-        stroke="white" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"
-        fill="none"
-      />
-    </svg>
-  );
-}
-
 export function Topbar({ breadcrumbs = [], onMenuToggle, isDoctor = false }) {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
 
   return (
     <header className="topbar">
-      {/* Hamburger — hidden for doctor on mobile (they use bottom tabs instead) */}
       {!isDoctor && (
         <button
           className="hamburger-btn"
@@ -90,7 +58,6 @@ export function Topbar({ breadcrumbs = [], onMenuToggle, isDoctor = false }) {
           ☰
         </button>
       )}
-      {/* On desktop, doctors get a hamburger too since sidebar is always visible */}
       {isDoctor && (
         <button
           className="hamburger-btn hamburger-btn--desktop-only"
@@ -103,11 +70,7 @@ export function Topbar({ breadcrumbs = [], onMenuToggle, isDoctor = false }) {
       )}
 
       <div className="topbar-logo">
-        <PreviuLogo size={36} />
-        <div>
-          <div className="wordmark">PREVIU</div>
-          <div className="tagline">Patient Management</div>
-        </div>
+        <img src={previuLogo} alt="Previu" style={{ height: 40, width: 'auto' }} />
       </div>
 
       <nav className="topbar-breadcrumb">
@@ -126,13 +89,8 @@ export function Topbar({ breadcrumbs = [], onMenuToggle, isDoctor = false }) {
       </nav>
 
       <div className="topbar-actions">
-        {/* DEF-027: was `<button className="topbar-icon-btn" title="Notifications">🔔</button>`
-            — no handler, no data, no panel, in all three portals. Role drives
-            which sources the bell polls and where each item links to; see
-            useNotifications. */}
         <NotificationBell role={user?.role === 'DOCTOR' ? 'DOCTOR' : 'NAVIGATOR'} />
         <button className="topbar-icon-btn" title="Help" aria-label="Help"><Icon name="help" size={17} /></button>
-        {/* Avatar with dropdown — replaces naked onClick logout */}
         <AccountMenu
           initials={
             ((user?.firstName?.[0] || '') + (user?.lastName?.[0] || ''))
@@ -188,9 +146,7 @@ export function Sidebar({ isOpen, onClose }) {
           );
         })}
 
-      {/* User card + sign out — Figma design shows avatar card with name/role at bottom */}
       <div style={{ marginTop: 'auto', borderTop: '1px solid rgba(255,255,255,0.07)', paddingTop: 12 }}>
-        {/* Doctor / navigator identity card */}
         <div style={{
           display: 'flex', alignItems: 'center', gap: 10,
           padding: '8px 12px', marginBottom: 4,
@@ -232,8 +188,6 @@ export function Sidebar({ isOpen, onClose }) {
 }
 
 // ── Doctor bottom tab bar — mobile only (<768px) ──────────────────────────────
-// Shown instead of sidebar for DOCTOR role on mobile.
-// Logout lives here as a visible icon, not buried in a hamburger.
 export function DoctorBottomTabBar() {
   const { logout } = useAuth();
 
@@ -252,9 +206,6 @@ export function DoctorBottomTabBar() {
         </NavLink>
       ))}
 
-      {/* Sign out — always visible in bottom tab bar for doctors.
-          Placing it here is consistent with iOS/Android app patterns
-          and ensures it's always one tap away without digging into menus. */}
       <button
         className="doctor-tab-item doctor-tab-item--signout"
         onClick={logout}
@@ -275,17 +226,6 @@ export function AppShell({ children, breadcrumbs }) {
   const toggleMenu = useCallback(() => setMenuOpen(prev => !prev), []);
   const closeMenu  = useCallback(() => setMenuOpen(false), []);
 
-  // V83 — a password chosen by someone else (admin reset, or the generated
-  // one-time password for a new doctor login) must be rotated before the portal
-  // is usable. Gated here rather than in LoginPage so it also holds on reload
-  // and cannot be stepped around by navigating to another route.
-  //
-  // This return MUST stay below every hook above it. It first sat directly
-  // after `isDoctor`, which put it ahead of the two useCallbacks: while the flag
-  // was set only two hooks ran, and the instant it cleared four did. React threw
-  // "Rendered more hooks than during the previous render", the tree unmounted,
-  // and the user got a blank page the moment they submitted a new password —
-  // the same Rules-of-Hooks shape CONTEXT.md records for DoctorTriageView.
   if (user?.mustChangePassword) {
     return <ForcePasswordChange />;
   }
@@ -300,12 +240,7 @@ export function AppShell({ children, breadcrumbs }) {
       <main className={`main-content${isDoctor ? ' main-content--doctor' : ''}`}>
         {children}
       </main>
-      {/* Bottom tab bar — doctors on mobile only */}
       {isDoctor && <DoctorBottomTabBar />}
     </div>
   );
 }
-
-
-
-
