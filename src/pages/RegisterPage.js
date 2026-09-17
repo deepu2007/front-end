@@ -22,10 +22,10 @@ const EMPTY_FORM = {
   status: 'ACTIVE',
 };
 
-function Field({ label, required, children }) {
+function Field({ label, required, htmlFor, children }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
-      <label style={{
+      <label htmlFor={htmlFor} style={{
         fontSize: 12, fontWeight: 600, color: 'var(--text-secondary)',
         textTransform: 'uppercase', letterSpacing: '0.5px',
         fontFamily: 'var(--font-body)',
@@ -46,11 +46,11 @@ const inputBase = {
   width: '100%', boxSizing: 'border-box',
 };
 
-function Input({ value, onChange, type = 'text', placeholder, required, readOnly, autoComplete, max, min }) {
+function Input({ id, value, onChange, type = 'text', placeholder, required, readOnly, autoComplete, max, min }) {
   const [focused, setFocused] = useState(false);
   return (
     <input
-      type={type} value={value} onChange={onChange}
+      id={id} type={type} value={value} onChange={onChange}
       placeholder={placeholder} required={required} readOnly={readOnly}
       autoComplete={autoComplete} max={max} min={min}
       style={{
@@ -65,11 +65,11 @@ function Input({ value, onChange, type = 'text', placeholder, required, readOnly
   );
 }
 
-function Select({ value, onChange, children, required }) {
+function Select({ id, value, onChange, children, required }) {
   const [focused, setFocused] = useState(false);
   return (
     <select
-      value={value} onChange={onChange} required={required}
+      id={id} value={value} onChange={onChange} required={required}
       style={{
         ...inputBase,
         borderColor: focused ? 'var(--brand-accent)' : 'var(--border, #ddd8cf)',
@@ -295,16 +295,17 @@ export default function RegisterPage() {
             </div>
 
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14 }}>
-              <Field label="First name" required>
-                <Input value={form.firstName} onChange={set('firstName')} placeholder="Rahul" required />
+              <Field label="First name" required htmlFor="reg-first-name">
+                <Input id="reg-first-name" value={form.firstName} onChange={set('firstName')} placeholder="Rahul" required />
               </Field>
-              <Field label="Last name" required>
-                <Input value={form.lastName}  onChange={set('lastName')}  placeholder="Sharma" required />
+              <Field label="Last name" required htmlFor="reg-last-name">
+                <Input id="reg-last-name" value={form.lastName}  onChange={set('lastName')}  placeholder="Sharma" required />
               </Field>
             </div>
 
-            <Field label="Country" required>
+            <Field label="Country" required htmlFor="reg-country">
               <Select
+                id="reg-country"
                 value={form.country}
                 required
                 onChange={e => {
@@ -317,8 +318,8 @@ export default function RegisterPage() {
               </Select>
             </Field>
 
-            <Field label="Phone" required>
-              <Input value={form.phone}
+            <Field label="Phone" required htmlFor="reg-phone">
+              <Input id="reg-phone" value={form.phone}
                 onChange={e => { set('phone')(e); setFieldErrors(f => ({ ...f, phone: '' })); }}
                 type="tel"
                 placeholder={form.country === 'AE' ? '501234567' : '9876543210'}
@@ -339,14 +340,14 @@ export default function RegisterPage() {
               )}
             </Field>
 
-            <Field label="Email" required>
-              <Input value={form.email} onChange={set('email')}
+            <Field label="Email" required htmlFor="reg-email">
+              <Input id="reg-email" value={form.email} onChange={set('email')}
                 type="email" placeholder="rahul@example.com" required />
             </Field>
 
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14 }}>
-              <Field label="Date of birth" required>
-                <Input value={form.dateOfBirth}
+              <Field label="Date of birth" required htmlFor="reg-dob">
+                <Input id="reg-dob" value={form.dateOfBirth}
                   onChange={e => { set('dateOfBirth')(e); setFieldErrors(f => ({ ...f, dateOfBirth: '' })); }}
                   type="date" required max={todayISO()} />
                 {fieldErrors.dateOfBirth && (
@@ -355,8 +356,8 @@ export default function RegisterPage() {
                   </span>
                 )}
               </Field>
-              <Field label="Gender" required>
-                <Select value={form.gender} onChange={set('gender')} required>
+              <Field label="Gender" required htmlFor="reg-gender">
+                <Select id="reg-gender" value={form.gender} onChange={set('gender')} required>
                   <option value="">Select</option>
                   <option value="MALE">Male</option>
                   <option value="FEMALE">Female</option>
@@ -365,8 +366,8 @@ export default function RegisterPage() {
               </Field>
             </div>
 
-            <Field label="Blood type">
-              <Select value={form.bloodType} onChange={set('bloodType')}>
+            <Field label="Blood type" htmlFor="reg-blood-type">
+              <Select id="reg-blood-type" value={form.bloodType} onChange={set('bloodType')}>
                 <option value="">Unknown</option>
                 {['A+','A-','B+','B-','AB+','AB-','O+','O-'].map(b => (
                   <option key={b} value={b}>{b}</option>
