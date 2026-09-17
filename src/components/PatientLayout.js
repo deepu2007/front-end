@@ -107,6 +107,7 @@ function NavigatorChip({ careNavigator }) {
 }
 
 const PATIENT_NAV = [
+  { to: '/patient/today',        icon: 'compass', label: 'Today',           section: null     },
   { to: '/patient/chat',         icon: 'chat', label: 'Previu Assistant',  section: null     },
   { to: '/patient/timeline',     icon: 'trend', label: 'My Health Story',   section: 'Health' },
   { to: '/patient/records',      icon: 'folder', label: 'My Documents',      section: 'Health' },

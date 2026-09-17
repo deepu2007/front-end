@@ -161,6 +161,11 @@ export const appointmentAPI = {
     api.get(`/patients/${patientId}/appointments/${appointmentId}/invoice`),
 };
 
+// ─── Health Journey — the patient Today screen's timeline (light assistant mode) ──
+export const healthJourneyAPI = {
+  get: (patientId) => api.get(`/patients/${patientId}/health-journey`),
+};
+
 // ─── Doctor Notes — clinical notes authored by doctors, visible to navigators ──
 export const doctorNoteAPI = {
   listByPatient: (patientId)       => api.get('/doctor/notes', { params: { patientId } }),
