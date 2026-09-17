@@ -1,26 +1,15 @@
 // src/pages/RegisterPage.js
 // Public route: /register?phone={{phone}}
-// Sprint 12: Added DPDP §6 consent step before the registration form.
-//
-// Flow:
-//   Step 1 — ConsentCapture (DPDP §6 layered consent)
-//   Step 2 — Registration form (patient details)
-//
-// On submit, consent decisions are included in the API body as consentGiven:true.
-// The backend PublicPatientController enforces this — a missing flag returns 422.
 
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import ConsentCapture from '../components/ConsentCapture';
 import Icon from '../components/Icon';
+import previuLogo from '../assets/previu-logo.jpeg';
 
 const API_BASE = process.env.REACT_APP_API_URL
   || 'https://previuagenticplatform-production.up.railway.app/api';
 
-// Used as the DOB field's max attribute and as a submit-time backstop —
-// HTML5 date inputs' max attribute can still be bypassed by typing directly
-// in some browsers, so both matter. Added 30 Jul 2026 after a future DOB
-// (year typo) reached the backend and violated patients_age_check.
 function todayISO() {
   return new Date().toISOString().slice(0, 10);
 }
@@ -32,8 +21,6 @@ const EMPTY_FORM = {
   medicalHistory: '', allergies: '', currentMedications: '',
   status: 'ACTIVE',
 };
-
-// ── Shared input primitives ────────────────────────────────────────────────
 
 function Field({ label, required, children }) {
   return (
@@ -97,8 +84,6 @@ function Select({ value, onChange, children, required }) {
   );
 }
 
-// ── Step indicator ────────────────────────────────────────────────────────
-
 function StepIndicator({ step }) {
   const steps = ['Your consent', 'Your details'];
   return (
@@ -143,11 +128,9 @@ function StepIndicator({ step }) {
   );
 }
 
-// ── Main component ─────────────────────────────────────────────────────────
-
 export default function RegisterPage() {
   const navigate = useNavigate();
-  const [step, setStep]         = useState(1);   // 1=consent, 2=form
+  const [step, setStep]         = useState(1);
   const [consentData, setConsentData] = useState(null);
   const [form, setForm]         = useState(EMPTY_FORM);
   const [loading, setLoading]   = useState(false);
@@ -156,7 +139,6 @@ export default function RegisterPage() {
   const [success, setSuccess]   = useState(false);
   const [phonePrefilled, setPhonePrefilled] = useState(false);
 
-  // Pre-fill phone from query param (?phone=...)
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const phone  = params.get('phone');
@@ -178,13 +160,11 @@ export default function RegisterPage() {
   function validatePhone(raw, country) {
     const stripped = raw.replace(/[\s\-().]/g, '');
 
-    // Reject clearly wrong inputs first with specific messages
     if (!stripped) return { error: 'Phone number is required.' };
     if (!/^\d+$/.test(stripped.replace(/^\+/, '')))
       return { error: 'Phone number should contain digits only.' };
 
     if (country === 'AE') {
-      // Strip country code prefix if provided
       let digits = stripped;
       if (digits.startsWith('+971')) digits = digits.slice(4);
       else if (digits.startsWith('971') && digits.length > 9) digits = digits.slice(3);
@@ -194,10 +174,9 @@ export default function RegisterPage() {
       if (!/^5/.test(digits))
         return { error: `UAE mobile numbers must start with 5. "${digits[0]}" is not valid.` };
 
-      return { phone: '971' + digits }; // normalised to 971XXXXXXXXX
+      return { phone: '971' + digits };
     }
 
-    // Strip country code prefix if provided
     let digits = stripped;
     if (digits.startsWith('+91')) digits = digits.slice(3);
     else if (digits.startsWith('91') && digits.length > 10) digits = digits.slice(2);
@@ -207,7 +186,7 @@ export default function RegisterPage() {
     if (!/^[6-9]/.test(digits))
       return { error: `Indian mobile numbers must start with 6, 7, 8, or 9. "${digits[0]}" is not valid.` };
 
-    return { phone: '91' + digits }; // normalised to 91XXXXXXXXXX
+    return { phone: '91' + digits };
   }
 
   async function handleSubmit(e) {
@@ -217,14 +196,11 @@ export default function RegisterPage() {
       return;
     }
 
-    // Backstop for the date input's max attribute — typed input can still
-    // bypass it in some browsers. Same message as the backend's guard.
     if (form.dateOfBirth && form.dateOfBirth > todayISO()) {
       setFieldErrors({ dateOfBirth: 'Date of birth cannot be in the future.' });
       return;
     }
 
-    // Client-side phone validation — catches invalid numbers before hitting the API
     const phoneResult = validatePhone(form.phone, form.country);
     if (phoneResult.error) {
       setFieldErrors({ phone: phoneResult.error });
@@ -242,7 +218,7 @@ export default function RegisterPage() {
         body: JSON.stringify({
           patient: {
             ...form,
-            phone: normalisedPhone, // always send normalised form
+            phone: normalisedPhone,
             selfRegistered: true,
           },
           consentGiven: consentData.consentGiven,
@@ -270,8 +246,6 @@ export default function RegisterPage() {
     }
   }
 
-  // ── Success screen ────────────────────────────────────────────────────────
-
   if (success) {
     return (
       <div style={pageStyle}>
@@ -290,21 +264,14 @@ export default function RegisterPage() {
     );
   }
 
-  // ── Main render ───────────────────────────────────────────────────────────
-
   return (
     <div style={pageStyle}>
       <div style={cardStyle}>
         {/* Logo */}
         <div style={{ textAlign: 'center', marginBottom: 24 }}>
+          <img src={previuLogo} alt="Previu" style={{ height: 140, width: 'auto' }} />
           <div style={{
-            fontSize: 13, fontWeight: 700, letterSpacing: '0.15em',
-            color: 'var(--brand-dark)', fontFamily: 'var(--font-body)',
-          }}>
-            PREVIU HEALTH
-          </div>
-          <div style={{
-            fontSize: 11, color: 'var(--text-muted)', marginTop: 2,
+            fontSize: 11, color: 'var(--text-muted)', marginTop: -6,
             fontFamily: 'var(--font-body)',
           }}>
             Patient Registration
@@ -313,12 +280,10 @@ export default function RegisterPage() {
 
         <StepIndicator step={step} />
 
-        {/* Step 1 — Consent */}
         {step === 1 && (
           <ConsentCapture onConsentComplete={handleConsentComplete} />
         )}
 
-        {/* Step 2 — Registration form */}
         {step === 2 && (
           <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
             <div style={{
@@ -453,8 +418,6 @@ export default function RegisterPage() {
     </div>
   );
 }
-
-// ── Styles ────────────────────────────────────────────────────────────────
 
 const pageStyle = {
   minHeight: '100vh',

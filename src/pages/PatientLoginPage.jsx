@@ -1,24 +1,15 @@
 // src/pages/PatientLoginPage.jsx
 // Route: /login
-// Two tabs: OTP (WhatsApp) and Password
-// After password login with mustChangePassword=true, shows change-password screen
-//
-// Sprint 13 changes:
-//   1. First-login onboarding redirect — handleAuthSuccess checks
-//      localStorage.previu_onboarding_complete and routes accordingly.
-//      Also applied in ChangePasswordScreen.onDone.
-//   2. Register link added below Staff login link.
-//   3. Hardcoded hex (#1a7a3c) replaced with var(--green) throughout.
 
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { usePatient } from '../context/PatientContext';
+import previuLogo from '../assets/previu-logo.jpeg';
 import { HEAVY_CHAT_URL } from '../hooks/useHeavyAssistantRedirect';
 
 const API_BASE = process.env.REACT_APP_API_URL
   || 'https://previuagenticplatform-production.up.railway.app/api';
 
-// ── Shared styles ────────────────────────────────────────────────────────────
 const inputStyle = {
   width: '100%', boxSizing: 'border-box',
   border: '1.5px solid var(--border)',
@@ -136,7 +127,6 @@ function goToPostLoginRoute(navigate, route) {
   }
 }
 
-// ── Change Password screen ───────────────────────────────────────────────────
 function ChangePasswordScreen({ phone, onDone }) {
   const [pw, setPw]           = useState('');
   const [confirm, setConfirm] = useState('');
@@ -189,17 +179,6 @@ function ChangePasswordScreen({ phone, onDone }) {
   );
 }
 
-// ── OTP tab ──────────────────────────────────────────────────────────────────
-
-/**
- * Turns a failed send-otp response into something the patient can act on.
- *
- * The server's own message is preferred — it is written for the patient and
- * knows which of the two failures happened. These are the fallbacks for when it
- * is missing, and they must not claim the number is unregistered unless the
- * server actually said 404: "not registered" sends the patient to their
- * navigator, and for a delivery failure that is the wrong door.
- */
 function sendOtpError(status, data) {
   if (data && (data.message || data.error)) return data.message || data.error;
   if (status === 404) return 'Phone number not registered. Please contact your navigator.';
@@ -211,7 +190,7 @@ function sendOtpError(status, data) {
 }
 
 function OtpTab({ onSuccess }) {
-  const [step, setStep]       = useState('phone'); // 'phone' | 'otp'
+  const [step, setStep]       = useState('phone');
   const [phone, setPhone]     = useState('');
   const [otp, setOtp]         = useState('');
   const [loading, setLoading] = useState(false);
@@ -223,20 +202,6 @@ function OtpTab({ onSuccess }) {
     const id = setInterval(() => setResend(t => { if (t <= 1) { clearInterval(id); return 0; } return t - 1; }), 1000);
   }
 
-  // POST /patient-auth/send-otp answers with three outcomes, and the difference
-  // between them is the whole content of the error message:
-  //
-  //   200 — code on its way
-  //   404 — no patient with this number
-  //   502 — the patient exists; WhatsApp would not take the message
-  //
-  // The old code read only `data.message` and fell back to "Phone number not
-  // found. Please try again." for everything else, so a delivery failure — the
-  // account being fine, the WhatsApp hop not — read as an unknown number. That
-  // is a dead end for the patient: nothing about their number is wrong, and the
-  // Password tab would have let them straight in. Both keys are read (the API
-  // uses `message` here and `error` elsewhere) and the fallback no longer
-  // asserts a cause it does not know.
   async function sendOtp(e) {
     e.preventDefault();
     const cleaned = phone.replace(/\D/g, '');
@@ -270,9 +235,6 @@ function OtpTab({ onSuccess }) {
     finally { setLoading(false); }
   }
 
-  // Resend used to ignore the response entirely and start the cooldown timer
-  // whichever way it went, so a patient whose code was never sent watched a
-  // 30-second countdown and had no idea anything had failed.
   async function resendOtp() {
     if (resend > 0) return;
     setLoading(true);
@@ -339,7 +301,6 @@ function OtpTab({ onSuccess }) {
   );
 }
 
-// ── Password tab ─────────────────────────────────────────────────────────────
 function PasswordTab({ onSuccess, onUseOtp }) {
   const [phone, setPhone]       = useState('');
   const [password, setPassword] = useState('');
@@ -392,17 +353,6 @@ function PasswordTab({ onSuccess, onUseOtp }) {
         {loading ? 'Signing in…' : 'Sign in →'}
       </button>
 
-      {/* Not every patient has a password. Someone who registered themselves
-          never chose one — RegisterPage has no password field — and they sign in
-          by OTP. Without this line the Password tab answered them with
-          "Incorrect phone or password", which is true but unhelpful: it reads as
-          a wrong password rather than "you do not have one", and there was no
-          visible route to getting one.
-
-          Stated unconditionally rather than detected. Asking the server whether
-          a number has a password would answer "does this account exist?" to
-          anyone who asked, so the hint is shown to everyone and reveals nothing
-          about any particular number. */}
       <div style={{ marginTop: 16, fontSize: 12.5, color: 'var(--text-muted)',
         lineHeight: 1.6, textAlign: 'center' }}>
         No password yet?{' '}
@@ -418,12 +368,11 @@ function PasswordTab({ onSuccess, onUseOtp }) {
   );
 }
 
-// ── Main page ────────────────────────────────────────────────────────────────
 export default function PatientLoginPage() {
   const navigate = useNavigate();
   const { refreshPatient } = usePatient();
-  const [tab, setTab]       = useState('otp'); // 'otp' | 'password'
-  const [screen, setScreen] = useState('login'); // 'login' | 'change-password'
+  const [tab, setTab]       = useState('otp');
+  const [screen, setScreen] = useState('login');
   const [pendingPhone, setPendingPhone] = useState('');
 
   async function handleAuthSuccess(data) {
@@ -437,10 +386,6 @@ export default function PatientLoginPage() {
       email:     data.email || '',
     }));
 
-    // Sprint 13 fix: same-tab localStorage writes don't trigger the 'storage' event,
-    // so PatientContext.patient would remain null until a page reload.
-    // refreshPatient() re-reads localStorage and updates React state immediately,
-    // ensuring patient.id is non-null when PatientOnboardingPage mounts.
     refreshPatient();
 
     if (data.mustChangePassword) {
@@ -467,26 +412,13 @@ export default function PatientLoginPage() {
         width: '100%', maxWidth: 400, boxShadow: 'var(--shadow-md)',
       }}>
         {/* Logo */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 28 }}>
-          <div style={{ width: 40, height: 40, background: 'var(--brand-dark)', borderRadius: 'var(--radius-sm)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-            <svg width="22" height="28" viewBox="0 0 80 100" fill="none">
-              <path d="M6 4 L6 96 L24 96 L24 58 C24 58 66 60 68 36 C70 14 46 4 24 4 Z" fill="var(--green)"/>
-              <path d="M24 4 C44 4 64 12 64 36 C64 54 46 58 24 58 Z" fill="#5ecf6e"/>
-              <polygon points="30,18 58,36 30,54" fill="white"/>
-            </svg>
-          </div>
-          <div>
-            <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--brand-dark)', letterSpacing: 3, textTransform: 'uppercase' }}>PREVIU</div>
-            <div style={{ fontSize: 10, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '1.2px', fontWeight: 500, marginTop: 1 }}>Patient Portal</div>
-          </div>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: 20 }}>
+          <img src={previuLogo} alt="Previu" style={{ height: 140, width: 'auto' }} />
         </div>
 
         {screen === 'change-password' ? (
           <ChangePasswordScreen
             phone={pendingPhone}
-            // After setting password, apply same first-login check
-            // Reads the id back from the record handleAuthSuccess just stored —
-            // this screen is only reachable after a successful auth.
             onDone={async () => {
               let patientId = null;
               try {
@@ -501,7 +433,6 @@ export default function PatientLoginPage() {
               Welcome back
             </div>
 
-            {/* Tabs */}
             <div style={{ display: 'flex', borderBottom: '1px solid var(--border)', marginBottom: 24 }}>
               {[{ id: 'otp', label: 'WhatsApp OTP' }, { id: 'password', label: 'Password' }].map(t => (
                 <button key={t.id} type="button" onClick={() => setTab(t.id)}
@@ -523,10 +454,8 @@ export default function PatientLoginPage() {
               : <PasswordTab onSuccess={handleAuthSuccess} onUseOtp={() => setTab('otp')} />
             }
 
-            {/* Footer links */}
             <div style={{ marginTop: 24, display: 'flex', flexDirection: 'column', gap: 10, textAlign: 'center' }}>
 
-              {/* New patient register link — Sprint 13 */}
               <div style={{ fontSize: 13, color: 'var(--text-secondary)' }}>
                 New to Previu?{' '}
                 <a href="/register"
@@ -535,7 +464,6 @@ export default function PatientLoginPage() {
                 </a>
               </div>
 
-              {/* Staff link */}
               <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
                 Are you a navigator or doctor?{' '}
                 <a href="/nav-login"
