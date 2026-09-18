@@ -4,6 +4,9 @@
 // Navigator-portal spec should follow: land straight on the page under
 // test instead of repeating a login flow.
 const { test, expect } = require('@playwright/test');
+const { hasSavedSession } = require('../../helpers/authFile');
+
+test.skip(!hasSavedSession('navigator'), 'No saved navigator session — set NAVIGATOR_EMAIL/NAVIGATOR_PASSWORD to enable');
 
 test('dashboard loads for a logged-in navigator', async ({ page }) => {
   await page.goto('/dashboard');
