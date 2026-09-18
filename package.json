@@ -13,7 +13,9 @@
   "scripts": {
     "start": "react-scripts start",
     "build": "react-scripts build",
-    "check:design": "node scripts/check-design-system.js"
+    "check:design": "node scripts/check-design-system.js",
+    "test:e2e": "playwright test",
+    "test:e2e:ui": "playwright test --ui"
   },
   "browserslist": {
     "production": [
@@ -34,5 +36,8 @@
       "no-unused-vars": "off",
       "react-hooks/exhaustive-deps": "off"
     }
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.63.0"
   }
 }

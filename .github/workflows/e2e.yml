@@ -1,0 +1,56 @@
+name: UI Regression Tests (Playwright)
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  # Same reasoning as integration.yml — catches a live-site regression even
+  # without a frontend push (e.g. a backend deploy that broke a login flow).
+  schedule:
+    - cron: '15 6 * * *'   # 06:15 UTC daily = 11:45 IST
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  e2e:
+    name: Run Playwright suite
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install Playwright browsers
+        run: npx playwright install --with-deps chromium
+
+      - name: Run Playwright tests
+        run: npx playwright test
+        env:
+          PREVIU_BASE_URL: ${{ secrets.PREVIU_BASE_URL }}
+          NAVIGATOR_EMAIL: ${{ secrets.NAVIGATOR_EMAIL }}
+          NAVIGATOR_PASSWORD: ${{ secrets.NAVIGATOR_PASSWORD }}
+          PATIENT_PHONE: ${{ secrets.PATIENT_PHONE }}
+          PATIENT_PASSWORD: ${{ secrets.PATIENT_PASSWORD }}
+          SUBSCRIBER_EMAIL: ${{ secrets.SUBSCRIBER_EMAIL }}
+          SUBSCRIBER_PASSWORD: ${{ secrets.SUBSCRIBER_PASSWORD }}
+
+      - name: Upload Playwright report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: playwright-report/
+          retention-days: 14
