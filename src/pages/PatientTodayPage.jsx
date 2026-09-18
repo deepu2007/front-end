@@ -268,8 +268,9 @@ export default function PatientTodayPage() {
 
   useEffect(() => {
     if (fetchedRef.current) return;
-    fetchedRef.current = true;
     if (!patient?.id) return;
+    if (profile?.assistantMode === 'HEAVY') return; // redirecting away, don't bother fetching
+    fetchedRef.current = true;
     const token = localStorage.getItem('previu_token');
     if (!token) return;
 
@@ -290,9 +291,13 @@ export default function PatientTodayPage() {
     healthRecordAPI.list(patient.id)
       .then(res => setRecordsCount(Array.isArray(res.data) ? res.data.length : (res.data?.content?.length ?? 0)))
       .catch(() => setRecordsCount(0));
-  }, [patient?.id]);
+  }, [patient?.id, profile?.assistantMode]);
 
   if (!patient) return null; // PatientRoute already guards this route
+  // HEAVY patients are being redirected to the external chat by
+  // useHeavyAssistantRedirect above — render nothing rather than flashing
+  // the Light-mode Today content while that navigation is in flight.
+  if (profile?.assistantMode === 'HEAVY') return null;
 
   const loading = summary === null || journey === null;
   const hour = new Date().getHours();
