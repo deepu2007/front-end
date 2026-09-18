@@ -52,23 +52,6 @@ function NavigatorCard({ careTeam, careNavigator, onClose }) {
   );
 }
 
-function NavigatorChip({ careNavigator }) {
-  if (!careNavigator) return null;
-
-  return (
-    <NavLink
-      to="/patient/care-team"
-      className="navigator-chip"
-      title={`Your navigator: ${careNavigator.name}`}
-    >
-      <div className={`avatar avatar--sm ${avatarTint(careNavigator.name)}`} aria-hidden="true">
-        {personInitials(careNavigator.name)}
-      </div>
-      <span className="navigator-chip-name">{careNavigator.name}</span>
-    </NavLink>
-  );
-}
-
 const PATIENT_NAV = [
   { to: '/patient/today',        icon: 'compass', label: 'Today',           section: null     },
   { to: '/patient/chat',         icon: 'chat', label: 'Previu Assistant',  section: null     },
@@ -133,7 +116,7 @@ function UploadReportButton() {
 }
 
 export function PatientTopbar({ breadcrumbs = [], onMenuToggle }) {
-  const { patient, plan, careNavigator, logout } = usePatient();
+  const { patient, plan, logout } = usePatient();
   const navigate = useNavigate();
 
   const initials = patient
@@ -172,8 +155,6 @@ export function PatientTopbar({ breadcrumbs = [], onMenuToggle }) {
 
       <div className="topbar-actions">
         <UploadReportButton />
-        <span className="topbar-actions-sep" aria-hidden="true" />
-        <NavigatorChip careNavigator={careNavigator} />
         <NotificationBell role="PATIENT" patientId={patient?.id} plan={plan} />
         <AccountMenu
           initials={initials}
