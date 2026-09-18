@@ -37,6 +37,10 @@ test.describe('Patient login (/login)', () => {
     await loginPage.goto();
     await loginPage.loginWithPassword(phone, password);
 
-    await expect(page).not.toHaveURL(/\/login$/);
+    // Not a URL check — see e2e/setup/patient.setup.js for why: a
+    // mustChangePassword account never leaves /login at all, even on a
+    // fully successful login. The token landing in localStorage is the
+    // actual signal that login succeeded.
+    await page.waitForFunction(() => !!localStorage.getItem('previu_token'), { timeout: 10000 });
   });
 });

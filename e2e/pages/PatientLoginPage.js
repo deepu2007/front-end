@@ -18,7 +18,11 @@ class PatientLoginPage {
     // violation). Only one tab renders at a time and its real submit is the
     // only type="submit" button on the page, so this is unambiguous.
     this.signInButton = page.locator('button[type="submit"]');
-    this.errorText = page.locator('text=Incorrect phone or password');
+    // Matches PatientAuthController.loginWithPassword's real 401 body
+    // ("Incorrect phone number or password. Please try again.") — a
+    // previous version of this locator dropped "number" and so never
+    // matched, pass or fail, regardless of what the backend actually said.
+    this.errorText = page.locator('text=Incorrect phone number or password');
   }
 
   async goto() {
