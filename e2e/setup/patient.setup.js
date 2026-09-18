@@ -17,9 +17,14 @@ setup('authenticate as patient', async ({ page }) => {
   await loginPage.goto();
   await loginPage.loginWithPassword(phone, password);
 
-  // Destination varies (onboarding / today / HEAVY chat — see
-  // resolvePostLoginRoute in PatientLoginPage.jsx) — just wait to leave /login.
-  await page.waitForURL((url) => !url.pathname.includes('/login'), { timeout: 15000 });
+  // Not waitForURL — PatientLoginPage.jsx's handleAuthSuccess writes the
+  // token to localStorage unconditionally, then EITHER navigates away
+  // (normal case: onboarding/today/HEAVY chat, see resolvePostLoginRoute)
+  // OR swaps in ChangePasswordScreen in place without navigating at all
+  // (mustChangePassword accounts). Waiting for a URL change hangs forever
+  // for the second case even though login already succeeded, which is all
+  // this setup needs.
+  await page.waitForFunction(() => !!localStorage.getItem('previu_token'), { timeout: 15000 });
 
   await page.context().storageState({ path: authFile });
 });
