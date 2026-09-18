@@ -1,13 +1,20 @@
 // src/pages/PatientCurrentMarkersPage.jsx
 // Route: /patient/markers
 //
-// Patient-facing mount of EffectivePanelTab — the same fresh/stale/never-
-// tested + recommended-retests view the navigator and doctor portals
-// already have. Reached via a link from My Health Story (and from a
-// follow-up report's result page) rather than its own sidebar item — same
-// "dedicated page, not a nav slot" pattern PatientPreviuAgePage already
-// uses for My Biological Age (see PatientLayout.js's Aug 2026 IA cleanup
-// comment for why the sidebar stays intentionally small).
+// Patient-facing mount of EffectivePanelTab, in patientView mode — Current
+// + Recommended Retests only. The navigator and doctor portals mount the
+// same component without patientView and keep the full fresh/stale/
+// never-tested breakdown; patients found "Stale (4)" and "Never Tested (9)"
+// sitting next to "Recommended Retests (6)" read as three separate
+// problems rather than one, when Recommended already is the actionable
+// subset of exactly those two buckets. See EffectivePanelTab.jsx's own
+// header comment for the full reasoning.
+//
+// Reached via a link from My Health Story (and from a follow-up report's
+// result page) rather than its own sidebar item — same "dedicated page,
+// not a nav slot" pattern PatientPreviuAgePage already uses for My
+// Biological Age (see PatientLayout.js's Aug 2026 IA cleanup comment for
+// why the sidebar stays intentionally small).
 //
 // This is the piece that was missing for patients: the backend has always
 // computed a full, per-draw effective panel regardless of how narrow any
@@ -44,7 +51,7 @@ export default function PatientCurrentMarkersPage() {
           together your most recent value for every marker across all your reports, so a
           small follow-up test never makes the rest of your history look like it's gone.
         </p>
-        <EffectivePanelTab patient={patient} />
+        <EffectivePanelTab patient={patient} patientView />
       </div>
     </PatientAppShell>
   );

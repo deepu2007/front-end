@@ -18,6 +18,7 @@ import {
   HEALTH_PROFILE_ANCHOR,
   SYMPTOM_LOG_ANCHOR,
 } from '../utils/patientProfileCompleteness';
+import { HEAVY_CHAT_URL } from '../hooks/useHeavyAssistantRedirect';
 
 const BLANK_ADDRESS = {
   addressType: 'HOME',
@@ -323,7 +324,7 @@ export default function PatientSettingsPage() {
       refreshProfile();
       if (mode === 'HEAVY') {
         // Heavy has no in-app screen to return to — leave straight away.
-        window.location.href = 'https://qa.previu.health/patient/chat';
+        window.location.href = HEAVY_CHAT_URL;
         return;
       }
       setAssistantMsg({ type: 'success', text: 'Assistant experience updated.' });
