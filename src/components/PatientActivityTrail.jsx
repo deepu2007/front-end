@@ -17,11 +17,11 @@ import { useCallback, useEffect, useState } from 'react';
 import { patientAPI } from '../services/api';
 import EmptyState from './EmptyState';
 
-// Every event type the backend can write (V79 + V90 + V91 + V111). An unknown
-// type still renders — with the raw name and a neutral icon — rather than
-// vanishing, because a new backend event type reaching an older frontend
-// should degrade to "something happened and here is what it was called", not
-// to a blank row.
+// Every event type the backend can write (V79 + V90 + V91 + V111 + V132). An
+// unknown type still renders — with the raw name and a neutral icon — rather
+// than vanishing, because a new backend event type reaching an older
+// frontend should degrade to "something happened and here is what it was
+// called", not to a blank row.
 const EVENT_META = {
   PATIENT_REGISTERED:              { icon: '🌱', label: 'Registered' },
   REPORT_UPLOADED:                 { icon: '📄', label: 'Report uploaded' },
@@ -37,6 +37,7 @@ const EVENT_META = {
   CHAT_CONTACT_INITIATED:          { icon: '💬', label: 'Contacted staff' },
   NOTE_ADDED:                      { icon: '📝', label: 'Note added' },
   ACTION_ITEM_ADDED:               { icon: '📌', label: 'Action item added' },
+  ACTION_ITEM_COMPLETED:           { icon: '✔️', label: 'Action item completed' },
   NAVIGATOR_REASSIGNED:            { icon: '🔁', label: 'Navigator reassigned' },
 };
 

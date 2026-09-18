@@ -4,14 +4,17 @@
 // The light-assistant-mode landing screen (PatientSettingsPage's "Light"
 // option) — a status-first summary shown post-login instead of jumping
 // straight into the Previu Assistant chat. The chat screen (/patient/chat,
-// "Previu Assistant" in the sidebar) stays reachable separately; this page
-// covers the same ground the chat welcome bubble used to (care plan, bio
-// age, quick actions), which is why those are now hidden there — see
-// ChatWindow.jsx/WelcomeBubble.jsx's isLightMode handling.
+// "Previu Assistant" in the sidebar) stays reachable separately, and stays
+// the only place for the care-plan/bio-age stat cards and the book
+// appointment/order lab test/view care plan quick actions — see
+// ChatWindow.jsx/WelcomeBubble.jsx's isLightMode handling. This page
+// intentionally does not duplicate them.
 //
 // Data sources, all read-only, no new writes from this page:
 //   - fetchPatientSummary (services/patientSummary.js) — triage history,
-//     care plan, previu age. Shared with ChatPage's welcome bubble.
+//     care plan, previu age (still used here for the "care plan updated"
+//     checklist item and the records summary bar). Shared with ChatPage's
+//     welcome bubble.
 //   - healthJourneyAPI.get — the timeline + latest/next milestone
 //     (backend: HealthJourneyService, computed from registration date +
 //     triage history + upcoming appointments; nothing new is stored).
@@ -25,12 +28,6 @@ import { useHeavyAssistantRedirect } from '../hooks/useHeavyAssistantRedirect';
 import { fetchPatientSummary } from '../services/patientSummary';
 import { healthJourneyAPI, healthRecordAPI } from '../services/api';
 import Icon from '../components/Icon';
-
-const QUICK_ACTIONS = [
-  { label: '📅 Book appointment', to: '/patient/appointments/book', primary: true },
-  { label: '🧪 Order lab test',   to: '/patient/lab-tests/order',   primary: false },
-  { label: '📋 View care plan',   to: '/patient/care-plan',         primary: false },
-];
 
 function formatShortDate(dateStr) {
   if (!dateStr) return '';
@@ -49,30 +46,6 @@ function ChecklistChip({ label, done }) {
       <Icon name="check" size={11} />
       {label}
     </span>
-  );
-}
-
-// ─── Stat card (Care plan / Bio age) ─────────────────────────────────────────
-function StatCard({ icon, label, value, subValue, onClick }) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-label={`${label}: ${value}`}
-      className="card"
-      style={{
-        display: 'flex', flexDirection: 'column', gap: 4, flex: '1 1 0', minWidth: 160,
-        margin: 0, padding: '14px 16px', cursor: 'pointer', textAlign: 'left',
-      }}
-    >
-      <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, color: 'var(--text-muted)' }}>
-        <Icon name={icon} size={14} /> {label}
-      </div>
-      <span style={{ fontFamily: 'var(--font-mono)', fontSize: 20, fontWeight: 700, color: 'var(--text-primary)' }}>
-        {value}
-      </span>
-      {subValue && <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>{subValue}</span>}
-    </button>
   );
 }
 
@@ -103,19 +76,59 @@ function MilestoneCard({ label, milestone }) {
 }
 
 // ─── Health Journey trajectory chart ──────────────────────────────────────────
-// A single-series illustrative timeline, not a literal metric plot — the
-// upward slope through past milestones is stylistic (matches the product's
-// reference design), the same way a plan roadmap draws "progress" without a
-// real y-axis. Solid dots + line for what happened; a dashed line to a
-// hollow dot for the next (not-yet-happened) milestone, same convention as a
-// projected/planned segment on a roadmap chart.
+// The vertical position is real, not decorative: it tracks the risk score
+// behind each report (Milestone.score from the backend). A node with no
+// score (Started care, Doctor appointment, the next/tentative follow-up) —
+// or the very first scored node, with nothing yet to compare against — sits
+// at the same level as whatever came before it. Only a change between two
+// consecutive SCORES moves the line: a lower score (improving) steps up, a
+// higher score (worse) steps down.
 const NODE_SPACING = 110;
-const CHART_HEIGHT = 140;
-const PAD_X = 34;
-const PAD_TOP = 16;
+const CHART_HEIGHT = 162;
+// >= half the label foreignObject's width (110, see LABEL_WIDTH below) so the
+// first/last node's date+label box never extends past the svg's own left/right
+// edge — an svg element clips overflow by default, which was truncating
+// "Results reviewed" into "sults reviewed" at the left edge.
+const PAD_X = 60;
+// Headroom above the highest possible dot for its score number — the score
+// renders above the dot, not below, so it never collides with the date/label
+// block under the plot.
+const PAD_TOP = 30;
 const LABEL_ZONE = 62; // date + up-to-two-line label text under the plot
+const LABEL_WIDTH = 110;
+
+// One step per consecutive score-to-score change — deliberately not scaled by
+// how much the score moved, since two reports months apart and two a week
+// apart both just say "better" or "worse", not "by how much".
+function computeLevels(nodes) {
+  let level = 0;
+  let lastScore = null;
+  return nodes.map(node => {
+    const score = node.score;
+    if (score != null && lastScore != null) {
+      if (score < lastScore) level += 1;
+      else if (score > lastScore) level -= 1;
+    }
+    if (score != null) lastScore = score;
+    return level;
+  });
+}
 
 function JourneyChart({ milestones, nextMilestone }) {
+  const scrollRef = useRef(null);
+
+  // The chart is wider than a phone screen once there are more than ~4
+  // nodes (width scales with NODE_SPACING per node), so it opens as a
+  // horizontal scroller. Left-aligned by default that hides the most
+  // recent milestone — the one thing a returning patient actually wants to
+  // see — behind a swipe most won't discover. Scroll to the right edge on
+  // mount instead, so "where things stand now" is what's on screen; the
+  // full history is still one swipe left away.
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (el) el.scrollLeft = el.scrollWidth;
+  }, [milestones, nextMilestone]);
+
   if (!milestones || milestones.length === 0) {
     return (
       <div style={{
@@ -136,13 +149,17 @@ function JourneyChart({ milestones, nextMilestone }) {
   const width = Math.max(560, PAD_X * 2 + (n - 1) * NODE_SPACING);
   const plotW = width - PAD_X * 2;
 
+  const levels = computeLevels(nodes);
+  const minLevel = Math.min(...levels);
+  const maxLevel = Math.max(...levels);
+  const levelRange = maxLevel - minLevel;
+
   const points = nodes.map((node, i) => {
     const t = n === 1 ? 1 : i / (n - 1);
-    return {
-      ...node,
-      x: n === 1 ? PAD_X : PAD_X + t * plotW,
-      y: PAD_TOP + plotH * (1 - t), // gentle upward trend, left to right
-    };
+    const y = levelRange === 0
+      ? PAD_TOP + plotH / 2 // no score ever changed — flat line, mid-height
+      : PAD_TOP + plotH * (1 - (levels[i] - minLevel) / levelRange);
+    return { ...node, x: n === 1 ? PAD_X : PAD_X + t * plotW, y };
   });
 
   const solidPoints = points.slice(0, milestones.length);
@@ -152,7 +169,10 @@ function JourneyChart({ milestones, nextMilestone }) {
     : null;
 
   return (
-    <div style={{ overflowX: 'auto', overflowY: 'hidden', margin: '4px -4px 8px' }}>
+    <div ref={scrollRef} style={{
+      overflowX: 'auto', overflowY: 'hidden', margin: '4px -4px 8px',
+      WebkitOverflowScrolling: 'touch',
+    }}>
       <svg width={width} height={CHART_HEIGHT} style={{ display: 'block', minWidth: '100%' }} role="img"
         aria-label="Health journey timeline">
         {solidPoints.length > 1 && (
@@ -176,7 +196,13 @@ function JourneyChart({ milestones, nextMilestone }) {
                 strokeWidth={isFuture ? 2 : isLatest ? 3 : 0}
                 strokeDasharray={isFuture ? '2 2' : undefined}
               />
-              <foreignObject x={p.x - 55} y={CHART_HEIGHT - LABEL_ZONE + 6} width={110} height={LABEL_ZONE - 6}>
+              {p.score != null && (
+                <text x={p.x} y={p.y - r - 8} textAnchor="middle" fontSize="11" fontWeight="700"
+                  fontFamily="var(--font-mono)" fill="var(--teal, #0d9488)">
+                  {p.score}
+                </text>
+              )}
+              <foreignObject x={p.x - LABEL_WIDTH / 2} y={CHART_HEIGHT - LABEL_ZONE + 6} width={LABEL_WIDTH} height={LABEL_ZONE - 6}>
                 {/* eslint-disable-next-line react/no-unknown-property */}
                 <div xmlns="http://www.w3.org/1999/xhtml" style={{
                   textAlign: 'center', fontFamily: 'var(--font-body)', lineHeight: 1.3,
@@ -259,8 +285,9 @@ export default function PatientTodayPage() {
 
   useEffect(() => {
     if (fetchedRef.current) return;
-    fetchedRef.current = true;
     if (!patient?.id) return;
+    if (profile?.assistantMode === 'HEAVY') return; // redirecting away, don't bother fetching
+    fetchedRef.current = true;
     const token = localStorage.getItem('previu_token');
     if (!token) return;
 
@@ -281,9 +308,13 @@ export default function PatientTodayPage() {
     healthRecordAPI.list(patient.id)
       .then(res => setRecordsCount(Array.isArray(res.data) ? res.data.length : (res.data?.content?.length ?? 0)))
       .catch(() => setRecordsCount(0));
-  }, [patient?.id]);
+  }, [patient?.id, profile?.assistantMode]);
 
   if (!patient) return null; // PatientRoute already guards this route
+  // HEAVY patients are being redirected to the external chat by
+  // useHeavyAssistantRedirect above — render nothing rather than flashing
+  // the Light-mode Today content while that navigation is in flight.
+  if (profile?.assistantMode === 'HEAVY') return null;
 
   const loading = summary === null || journey === null;
   const hour = new Date().getHours();
@@ -318,7 +349,8 @@ export default function PatientTodayPage() {
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 12 }}>
               <ChecklistChip label="Results reviewed" done={!!summary.lastResult} />
               <ChecklistChip label="Care plan updated" done={summary.totalActionItems > 0} />
-              <ChecklistChip label="Follow-up scheduled" done={!!journey.nextMilestone} />
+              <ChecklistChip label="Follow-up scheduled"
+                done={!!journey.nextMilestone && !journey.nextMilestone.tentative} />
             </div>
           </div>
 
@@ -367,45 +399,6 @@ export default function PatientTodayPage() {
             </span>
             <span aria-hidden="true" style={{ color: 'var(--text-muted)' }}>›</span>
           </button>
-
-          {/* ── Quick actions ── */}
-          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-            {QUICK_ACTIONS.map(a => (
-              <button
-                key={a.to}
-                type="button"
-                onClick={() => navigate(a.to)}
-                className={`btn ${a.primary ? 'btn-primary' : 'btn-secondary'}`}
-                style={{ flex: '1 1 160px' }}
-              >
-                {a.label}
-              </button>
-            ))}
-          </div>
-
-          {/* ── Stat cards ── */}
-          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-            <StatCard
-              icon="clipboard"
-              label="Care plan"
-              value={
-                summary.openActionItems > 0 ? `${summary.openActionItems} open`
-                  : summary.totalActionItems > 0 ? 'All done!' : 'Not set up yet'
-              }
-              subValue="Tap to view"
-              onClick={() => navigate('/patient/care-plan')}
-            />
-            {summary.previuAge != null && (
-              <StatCard
-                icon="chart"
-                label="Bio age"
-                value={`${summary.previuAge} yrs`}
-                subValue={summary.previuAgeDelta != null
-                  ? `${Number(summary.previuAgeDelta) > 0 ? '+' : ''}${summary.previuAgeDelta} vs calendar` : null}
-                onClick={() => navigate('/patient/previu-age')}
-              />
-            )}
-          </div>
         </div>
       )}
     </PatientAppShell>

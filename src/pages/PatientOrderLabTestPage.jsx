@@ -162,6 +162,14 @@ export default function PatientOrderLabTestPage() {
     if (!selectedTest || !date || !pincode) return;
     setLoadingSlots(true);
     setError('');
+    // Clear any slot picked in a previous search. Real availability shrinks
+    // as the day goes on (an evening slot search re-run later returns fewer,
+    // later options), so a stale selectedSlot from an earlier search can
+    // point at a time that's no longer in the new results — "Continue to
+    // Confirm" only checked truthiness, not membership in the current list,
+    // so it silently carried that expired slot through to order placement
+    // and Thyrocare rejected it with "Given slot is not available."
+    setSelectedSlot('');
     try {
       const res = await labTestAPI.slotsSearch({
         appointmentDate: date,
