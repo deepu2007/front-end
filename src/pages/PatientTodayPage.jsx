@@ -115,6 +115,20 @@ function computeLevels(nodes) {
 }
 
 function JourneyChart({ milestones, nextMilestone }) {
+  const scrollRef = useRef(null);
+
+  // The chart is wider than a phone screen once there are more than ~4
+  // nodes (width scales with NODE_SPACING per node), so it opens as a
+  // horizontal scroller. Left-aligned by default that hides the most
+  // recent milestone — the one thing a returning patient actually wants to
+  // see — behind a swipe most won't discover. Scroll to the right edge on
+  // mount instead, so "where things stand now" is what's on screen; the
+  // full history is still one swipe left away.
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (el) el.scrollLeft = el.scrollWidth;
+  }, [milestones, nextMilestone]);
+
   if (!milestones || milestones.length === 0) {
     return (
       <div style={{
@@ -155,7 +169,10 @@ function JourneyChart({ milestones, nextMilestone }) {
     : null;
 
   return (
-    <div style={{ overflowX: 'auto', overflowY: 'hidden', margin: '4px -4px 8px' }}>
+    <div ref={scrollRef} style={{
+      overflowX: 'auto', overflowY: 'hidden', margin: '4px -4px 8px',
+      WebkitOverflowScrolling: 'touch',
+    }}>
       <svg width={width} height={CHART_HEIGHT} style={{ display: 'block', minWidth: '100%' }} role="img"
         aria-label="Health journey timeline">
         {solidPoints.length > 1 && (
