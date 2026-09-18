@@ -53,11 +53,8 @@ function ChecklistChip({ label, done }) {
 function MilestoneCard({ label, milestone }) {
   if (!milestone) return null;
   return (
-    <div className="card" style={{ display: 'flex', gap: 12, flex: '1 1 240px', margin: 0, padding: '14px 16px' }}>
-      <div aria-hidden="true" style={{
-        width: 36, height: 36, borderRadius: '50%', background: 'var(--bg-subtle)',
-        display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0,
-      }}>
+    <div className="card milestone-card">
+      <div aria-hidden="true" className="milestone-card-icon">
         <Icon name="document" size={16} />
       </div>
       <div style={{ minWidth: 0 }}>
@@ -116,6 +113,7 @@ function computeLevels(nodes) {
 
 function JourneyChart({ milestones, nextMilestone }) {
   const scrollRef = useRef(null);
+  const navigate = useNavigate();
 
   // The chart is wider than a phone screen once there are more than ~4
   // nodes (width scales with NODE_SPACING per node), so it opens as a
@@ -187,8 +185,8 @@ function JourneyChart({ milestones, nextMilestone }) {
           const isLatest = i === lastPastIndex;
           const isFuture = p.kind === 'future';
           const r = isLatest ? 7 : isFuture ? 6 : 5;
-          return (
-            <g key={`${p.date}-${i}`}>
+          const node = (
+            <>
               <circle
                 cx={p.x} cy={p.y} r={r}
                 fill={isFuture ? 'var(--bg-surface, #fff)' : 'var(--teal, #0d9488)'}
@@ -213,8 +211,24 @@ function JourneyChart({ milestones, nextMilestone }) {
                   </div>
                 </div>
               </foreignObject>
-            </g>
+            </>
           );
+
+          // Only a report-backed milestone (a triage result, carrying
+          // reportId from the backend) has a results page to link to —
+          // Started care, a doctor appointment, and the tentative/upcoming
+          // node never do.
+          if (p.reportId) {
+            return (
+              <a key={`${p.date}-${i}`} href={`/patient/results/${p.reportId}`}
+                onClick={(e) => { e.preventDefault(); navigate(`/patient/results/${p.reportId}`); }}
+                aria-label={`View result from ${formatShortDate(p.date)}`}
+                style={{ cursor: 'pointer' }}>
+                {node}
+              </a>
+            );
+          }
+          return <g key={`${p.date}-${i}`}>{node}</g>;
         })}
       </svg>
     </div>
@@ -356,17 +370,8 @@ export default function PatientTodayPage() {
 
           {/* ── Health Journey ── */}
           <div className="card" style={{ margin: 0 }}>
-            <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', marginBottom: 4 }}>
-              <div style={{ fontFamily: 'var(--font-display)', fontSize: 16, fontWeight: 700, color: 'var(--text-primary)' }}>
-                Your Health Journey
-              </div>
-              <button
-                type="button"
-                onClick={() => navigate('/patient/timeline')}
-                style={{ border: 'none', background: 'none', color: 'var(--brand-accent)', fontSize: 13, fontWeight: 600, cursor: 'pointer', fontFamily: 'var(--font-body)' }}
-              >
-                View journey →
-              </button>
+            <div style={{ fontFamily: 'var(--font-display)', fontSize: 16, fontWeight: 700, color: 'var(--text-primary)', marginBottom: 4 }}>
+              Your Health Journey
             </div>
             {journey.startedAt && (
               <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
@@ -375,7 +380,7 @@ export default function PatientTodayPage() {
             )}
             <JourneyChart milestones={journey.milestones} nextMilestone={journey.nextMilestone} />
             {(journey.latestMilestone || journey.nextMilestone) && (
-              <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginTop: 12 }}>
+              <div className="milestone-row">
                 <MilestoneCard label="Latest milestone" milestone={journey.latestMilestone} />
                 <MilestoneCard label="Next milestone" milestone={journey.nextMilestone} />
               </div>
