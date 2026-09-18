@@ -1,20 +1,28 @@
 // playwright.config.js
 //
-// Drives the real, deployed Previu frontend (Navigator/doctor, patient,
+// Drives the real, rendered Previu frontend (Navigator/doctor, patient,
 // subscriber portals) in an actual browser — complements the API-level
 // suite in tests/ (which hits the backend directly, no browser involved).
 //
-// PREVIU_BASE_URL should point at a deployed instance (a Vercel preview URL
-// in CI, or http://localhost:3000 against a local `npm start` for
-// day-to-day authoring). Falls back to localhost for local development.
+// Two ways to point this at something:
+//   - Set PREVIU_BASE_URL to a deployed instance (a Vercel preview or QA
+//     URL) — webServer is skipped entirely and tests hit that URL directly.
+//   - Leave it unset — webServer builds and serves the app on
+//     localhost:3000 itself, so `npx playwright test` works standalone with
+//     no deploy and no manual `npm start` (it reuses one if you already have
+//     it running locally). This is also what CI does today, since no
+//     deployed-URL secret is configured yet.
 //
 // Auth: each portal logs in once via its *.setup.js project and saves the
 // resulting session to e2e/.auth/<portal>.json (gitignored). Specs under
 // e2e/<portal>/authed/ reuse that saved session instead of logging in again
-// — see e2e/setup/README.md.
+// — see e2e/README.md. A portal whose setup was skipped (no credentials in
+// env) has its authed specs skip too, via e2e/helpers/authFile.js — they
+// don't run and fail on a missing storageState file.
 
 const { defineConfig, devices } = require('@playwright/test');
 
+const CI = !!process.env.CI;
 const BASE_URL = process.env.PREVIU_BASE_URL || 'http://localhost:3000';
 
 module.exports = defineConfig({
@@ -35,6 +43,15 @@ module.exports = defineConfig({
     trace: 'on-first-retry',
     video: 'retain-on-failure',
     screenshot: 'only-on-failure',
+  },
+
+  // Skipped entirely when PREVIU_BASE_URL is set — that means "point at
+  // something already running", not "build one for me".
+  webServer: process.env.PREVIU_BASE_URL ? undefined : {
+    command: 'npx serve -s build -l 3000',
+    url: BASE_URL,
+    reuseExistingServer: !CI,
+    timeout: 120_000,
   },
 
   projects: [
