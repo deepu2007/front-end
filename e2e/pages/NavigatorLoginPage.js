@@ -17,7 +17,15 @@ class NavigatorLoginPage {
     this.whatsappInput = page.locator('#nav-whatsapp');
     this.otpCodeInput = page.locator('#nav-otp-code');
 
-    this.submitButton = page.getByRole('button', { name: /sign in/i });
+    // Not getByRole('button', { name: /sign in/i }) — Google's own "Sign in
+    // with Google" widget (rendered unconditionally below the divider, on
+    // both tabs) is reachable by role locators even though it lives in an
+    // iframe, because Chromium's accessibility tree spans frames and
+    // Playwright's role queries walk it. Confirmed in real CI (this page's
+    // Google script never loaded in the sandbox this was first tested in,
+    // masking the ambiguity there). type="submit" is unique to the real
+    // button regardless of which tab is active.
+    this.submitButton = page.locator('button[type="submit"]');
     this.errorAlert = page.locator('.alert-error');
   }
 
