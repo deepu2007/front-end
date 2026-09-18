@@ -20,6 +20,18 @@ jobs:
     name: Run Playwright suite
     runs-on: ubuntu-latest
 
+    # Job-level so both the build-skip check below and the test run itself
+    # see the same value — `if:` conditions can't reference `secrets`
+    # directly, but they can reference `env`.
+    env:
+      PREVIU_BASE_URL: ${{ secrets.PREVIU_BASE_URL }}
+      NAVIGATOR_EMAIL: ${{ secrets.NAVIGATOR_EMAIL }}
+      NAVIGATOR_PASSWORD: ${{ secrets.NAVIGATOR_PASSWORD }}
+      PATIENT_PHONE: ${{ secrets.PATIENT_PHONE }}
+      PATIENT_PASSWORD: ${{ secrets.PATIENT_PASSWORD }}
+      SUBSCRIBER_EMAIL: ${{ secrets.SUBSCRIBER_EMAIL }}
+      SUBSCRIBER_PASSWORD: ${{ secrets.SUBSCRIBER_PASSWORD }}
+
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -36,16 +48,16 @@ jobs:
       - name: Install Playwright browsers
         run: npx playwright install --with-deps chromium
 
+      # Only needed when PREVIU_BASE_URL isn't set (see playwright.config.js's
+      # webServer) — building here rather than depending on a deployed
+      # preview means this suite runs without needing that secret configured
+      # at all. Skipped once PREVIU_BASE_URL points at a real deployment.
+      - name: Build frontend
+        if: ${{ !env.PREVIU_BASE_URL }}
+        run: CI=true npm run build
+
       - name: Run Playwright tests
         run: npx playwright test
-        env:
-          PREVIU_BASE_URL: ${{ secrets.PREVIU_BASE_URL }}
-          NAVIGATOR_EMAIL: ${{ secrets.NAVIGATOR_EMAIL }}
-          NAVIGATOR_PASSWORD: ${{ secrets.NAVIGATOR_PASSWORD }}
-          PATIENT_PHONE: ${{ secrets.PATIENT_PHONE }}
-          PATIENT_PASSWORD: ${{ secrets.PATIENT_PASSWORD }}
-          SUBSCRIBER_EMAIL: ${{ secrets.SUBSCRIBER_EMAIL }}
-          SUBSCRIBER_PASSWORD: ${{ secrets.SUBSCRIBER_PASSWORD }}
 
       - name: Upload Playwright report
         if: always()

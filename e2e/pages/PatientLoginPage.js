@@ -12,7 +12,12 @@ class PatientLoginPage {
     this.otpPhoneInput = page.locator('#patient-otp-phone');
     this.otpCodeInput = page.locator('#patient-otp-code');
 
-    this.signInButton = page.getByRole('button', { name: /sign in/i });
+    // Not getByRole('button', { name: /sign in/i }) — the password tab also
+    // has a "Sign in with WhatsApp OTP" link-button, and that regex matches
+    // both, so Playwright refuses to click ambiguously (strict mode
+    // violation). Only one tab renders at a time and its real submit is the
+    // only type="submit" button on the page, so this is unambiguous.
+    this.signInButton = page.locator('button[type="submit"]');
     this.errorText = page.locator('text=Incorrect phone or password');
   }
 
