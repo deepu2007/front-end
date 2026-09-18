@@ -173,13 +173,6 @@ body {
   flex-shrink: 0;
 }
 
-.topbar-actions-sep {
-  width: 1px;
-  height: 24px;
-  background: rgba(255, 255, 255, 0.14);
-  flex-shrink: 0;
-}
-
 @media (max-width: 768px) {
   .topbar-upload {
     /* Square, and sized to .avatar so the cluster reads as one row. */
@@ -189,7 +182,6 @@ body {
     gap: 0;
   }
   .topbar-upload-label { display: none; }
-  .topbar-actions-sep  { display: none; }
 }
 
 .topbar-icon-btn {
@@ -500,38 +492,6 @@ body {
   margin-top: 2px;
 }
 
-/* ─── Topbar navigator chip (small screens only) ─────────────────────────── */
-/* Below the sidebar breakpoint the sidebar is a drawer, so the pinned card
-   above is behind a tap. This is the same fact in the space that survives —
-   and it is display:none above the breakpoint precisely so the two are never
-   on screen together saying the same thing twice. */
-.navigator-chip {
-  display: none;
-  align-items: center;
-  gap: 7px;
-  max-width: 150px;
-  padding: 3px 10px 3px 3px;
-  border-radius: 999px;
-  background: rgba(255,255,255,0.06);
-  border: 1px solid rgba(255,255,255,0.10);
-  text-decoration: none;
-  flex-shrink: 1;
-  min-width: 0;
-}
-
-.navigator-chip-name {
-  font-size: 12px;
-  font-weight: 600;
-  color: rgba(255,255,255,0.85);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-@media (max-width: 768px) {
-  .navigator-chip { display: inline-flex; }
-}
-
 .sidebar-section {
   font-size: 10px;
   font-weight: 700;
@@ -632,6 +592,40 @@ body {
   border: 1px solid var(--border-strong);
   padding: 22px;
   margin-bottom: 18px;
+}
+
+/* Today screen's Latest/Next Health Journey milestone cards. Real classes
+   rather than inline flex styles on purpose — several mobile rules below
+   flip any inline `display: flex` + `gap` div inside a .card to a column
+   layout (written for other cards' button rows), and matched this one too:
+   with the row flipped to column, milestone-card's own `flex: 1 1 240px`
+   (a WIDTH hint for sitting side by side) got reinterpreted as a 240px
+   HEIGHT, ballooning each card. Real classes aren't visible to those
+   `[style*="..."]` selectors, so they can't collide the same way. */
+.milestone-row {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 12px;
+}
+
+.milestone-card {
+  display: flex;
+  gap: 12px;
+  flex: 1 1 240px;
+  margin: 0;
+  padding: 14px 16px;
+}
+
+.milestone-card-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--bg-subtle);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
 }
 
 .card-title {
@@ -1996,6 +1990,15 @@ tbody tr:hover td { background: var(--bg-hover); }
     background: rgba(13,30,53,0.5);
     z-index: 199;
     backdrop-filter: blur(2px);
+  }
+
+  /* The navigator card and plan/Guardian Dubai card are a nice-to-have on
+     the always-visible desktop sidebar, but on a phone they push the actual
+     nav items further down a drawer the patient only has open for a second —
+     both are one tap away anyway, via Care Team and Wallet & Billing. */
+  .sidebar-person-card,
+  .sidebar-plan-card {
+    display: none;
   }
 }
 
