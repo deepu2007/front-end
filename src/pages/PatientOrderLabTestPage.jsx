@@ -8,8 +8,9 @@ import { PatientAppShell } from '../components/PatientLayout';
 import { usePatient } from '../context/PatientContext';
 import { labTestAPI, walletAPI } from '../services/api';
 import { payAndCreateLabTestOrder, payAndCreateLabTestOrderWithWallet } from '../utils/labTestPayment';
-import { INDIAN_STATES } from '../utils/labTestUtils';
+import { INDIAN_STATES, groupTests } from '../utils/labTestUtils';
 import Icon from '../components/Icon';
+import TestDetailsModal from '../components/features/labtest/TestDetailsModal';
 
 function today() { return new Date().toISOString().slice(0, 10); }
 function maxDate() {
@@ -51,14 +52,41 @@ export default function PatientOrderLabTestPage() {
   const [pincode, setPincode]           = useState('');
   const [date, setDate]                 = useState(today());
   const [selectedSlot, setSelectedSlot] = useState('');
-  // state defaults to the first INDIAN_STATES entry (Karnataka) — same
-  // default every other address form in this codebase uses (EMPTY_NEW_ADDR,
-  // mapPatientRecordToLabAddress). Left as '' here, the <select> below would
-  // visually show that same first option selected while address.state
-  // silently stayed '' until the patient actually touched the dropdown —
-  // the exact "looks selected, isn't" trap a plain text input never had.
   const [address, setAddress]           = useState({ addressLine1: '', city: '', state: INDIAN_STATES[0], pincode: '' });
   const [walletBalanceMinorUnits, setWalletBalanceMinorUnits] = useState(0);
+
+  // "View tests" modal state — a per-panel test breakdown this page never
+  // fetched before (it only ever had the total count, noOfTestsIncluded).
+  // Fetched lazily via the same labTestAPI.getPackageDetails(skuId) call the
+  // Navigator/Doctor booking flow (PlanCatalogStep.jsx) uses — same API,
+  // independent state, so nothing here touches that file or its behaviour.
+  const [modalTest, setModalTest]                     = useState(null);
+  const [detailsByTestId, setDetailsByTestId]         = useState({});
+  const [loadingTestId, setLoadingTestId]             = useState(null);
+  const [detailsErrorByTestId, setDetailsErrorByTestId] = useState({});
+
+  function loadTestDetails(test) {
+    setLoadingTestId(test.id);
+    setDetailsErrorByTestId(prev => ({ ...prev, [test.id]: null }));
+    labTestAPI.getPackageDetails(test.id)
+      .then(res => {
+        setDetailsByTestId(prev => ({ ...prev, [test.id]: res.data?.testsIncluded || [] }));
+      })
+      .catch(() => {
+        setDetailsErrorByTestId(prev => ({ ...prev, [test.id]: true }));
+      })
+      .finally(() => setLoadingTestId(null));
+  }
+
+  function openTestDetails(e, test) {
+    e.stopPropagation(); // don't also trigger the card's onClick (select test)
+    setModalTest(test);
+    if (!detailsByTestId[test.id] && loadingTestId !== test.id) loadTestDetails(test);
+  }
+
+  const modalGroups = modalTest
+    ? groupTests(detailsByTestId[modalTest.id])
+    : [];
 
   // 27 Jul 2026: new — powers the "Pay with wallet" option below.
   useEffect(() => {
@@ -360,9 +388,23 @@ export default function PatientOrderLabTestPage() {
                       cursor: 'pointer', transition: 'all 0.15s',
                     }}
                   >
-                    <div style={{ fontWeight: 600, fontSize: 14,
-                      color: 'var(--text-primary)', marginBottom: 3 }}>
-                      {test.name}
+                    <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 10 }}>
+                      <div style={{ fontWeight: 600, fontSize: 14,
+                        color: 'var(--text-primary)', marginBottom: 3 }}>
+                        {test.name}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={(e) => openTestDetails(e, test)}
+                        style={{
+                          background: 'none', border: 'none', padding: 0,
+                          color: 'var(--brand-blue)', fontSize: 12.5, fontWeight: 600,
+                          cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap',
+                          flexShrink: 0,
+                        }}
+                      >
+                        View tests →
+                      </button>
                     </div>
                     <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
                       {test.noOfTestsIncluded} tests ·{' '}
@@ -555,6 +597,17 @@ export default function PatientOrderLabTestPage() {
           </div>
         )}
       </div>
+
+      {modalTest && (
+        <TestDetailsModal
+          test={modalTest}
+          groups={modalGroups}
+          loading={loadingTestId === modalTest.id}
+          failed={!!detailsErrorByTestId[modalTest.id]}
+          onRetry={() => loadTestDetails(modalTest)}
+          onClose={() => setModalTest(null)}
+        />
+      )}
     </PatientAppShell>
   );
 }
