@@ -65,6 +65,34 @@ function PriorityBadge({ priority }) {
   );
 }
 
+// ── Author styling ────────────────────────────────────────────────────────
+//
+// Who to credit an item to — a doctor writing it, a navigator, or the
+// triage/action-plan engine. Deliberately a plain outlined pill rather than
+// PriorityBadge's filled colour: this isn't a severity signal, so it
+// shouldn't compete with URGENT/HIGH for the patient's attention.
+const AUTHOR_CONFIG = {
+  DOCTOR:    { label: 'Doctor',    icon: '🩺' },
+  NAVIGATOR: { label: 'Navigator', icon: '🧭' },
+  AI:        { label: 'AI',        icon: '🤖' },
+};
+
+function AuthorBadge({ authorRole }) {
+  const cfg = AUTHOR_CONFIG[authorRole];
+  if (!cfg) return null;
+  return (
+    <span style={{
+      display: 'inline-flex', alignItems: 'center', gap: 4,
+      fontSize: 11, fontWeight: 500, padding: '3px 9px',
+      borderRadius: 20, border: '1px solid var(--border)',
+      color: 'var(--text-secondary)', fontFamily: 'var(--font-body)',
+    }}>
+      <span aria-hidden="true">{cfg.icon}</span>
+      {cfg.label}
+    </span>
+  );
+}
+
 function DueDate({ date }) {
   if (!date) return null;
   const due   = new Date(date);
@@ -140,6 +168,7 @@ function ActionItemCard({ item }) {
 
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
             <PriorityBadge priority={item.priority} />
+            <AuthorBadge authorRole={item.authorRole} />
             <DueDate date={item.dueDate} />
             {item.completed && (
               <span style={{ fontSize: 12, color: 'var(--green)', fontFamily: 'var(--font-body)' }}>
