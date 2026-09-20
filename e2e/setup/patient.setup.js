@@ -8,6 +8,11 @@ const { PatientLoginPage } = require('../pages/PatientLoginPage');
 
 const authFile = 'e2e/.auth/patient.json';
 
+// See e2e/patient/login.spec.js for why: this hits the same rate-limited
+// login endpoint, and a retry after a 429 only spends more of the same
+// budget rather than recovering.
+setup.describe.configure({ retries: 0 });
+
 setup('authenticate as patient', async ({ page }) => {
   const phone = process.env.PATIENT_PHONE;
   const password = process.env.PATIENT_PASSWORD;
