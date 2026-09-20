@@ -203,21 +203,21 @@ export function DoctorBottomTabBar() {
           key={tab.to}
           to={tab.to}
           className={({ isActive }) =>
-            `doctor-tab-item${isActive ? ' doctor-tab-item--active' : ''}`
+            `mobile-tab-item${isActive ? ' mobile-tab-item--active' : ''}`
           }
         >
-          <span className="doctor-tab-icon" aria-hidden="true"><Icon name={tab.icon} /></span>
-          <span className="doctor-tab-label">{tab.label}</span>
+          <span className="mobile-tab-icon" aria-hidden="true"><Icon name={tab.icon} /></span>
+          <span className="mobile-tab-label">{tab.label}</span>
         </NavLink>
       ))}
 
       <button
-        className="doctor-tab-item doctor-tab-item--signout"
+        className="mobile-tab-item mobile-tab-item--signout"
         onClick={logout}
         aria-label="Sign out"
       >
-        <span className="doctor-tab-icon" aria-hidden="true"><Icon name="logout" /></span>
-        <span className="doctor-tab-label">Sign out</span>
+        <span className="mobile-tab-icon" aria-hidden="true"><Icon name="logout" /></span>
+        <span className="mobile-tab-label">Sign out</span>
       </button>
     </nav>
   );
