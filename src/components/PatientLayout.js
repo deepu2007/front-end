@@ -135,7 +135,7 @@ function UploadReportButton() {
 }
 
 export function PatientTopbar({ breadcrumbs = [], onMenuToggle }) {
-  const { patient, plan, logout } = usePatient();
+  const { patient, plan, logout, avatarUrl } = usePatient();
   const navigate = useNavigate();
 
   const initials = patient
@@ -177,6 +177,7 @@ export function PatientTopbar({ breadcrumbs = [], onMenuToggle }) {
         <NotificationBell role="PATIENT" patientId={patient?.id} plan={plan} />
         <AccountMenu
           initials={initials}
+          avatarUrl={avatarUrl}
           name={`${patient?.firstName ?? ''} ${patient?.lastName ?? ''}`.trim() || 'Patient'}
           role="Patient"
           secondary={patient?.phone || patient?.email}
