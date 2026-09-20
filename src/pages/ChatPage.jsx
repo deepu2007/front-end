@@ -109,6 +109,7 @@ export default function ChatPage() {
   const [nudgeDismissed, setNudgeDismissed] = useState(false);
   const onboardingIncomplete = searchParams.get('onboarding') === 'incomplete';
   const [initialPrompt,  setInitialPrompt]  = useState('');
+  const [autoSend,       setAutoSend]       = useState(false);
 
   // Build clinical context string for system prompt injection.
   // welcomeSummary is null while loading — triageContext will be null too,
@@ -123,11 +124,18 @@ export default function ChatPage() {
     if (summaryFetchedRef.current) return;
     summaryFetchedRef.current = true;
 
-    // Pre-fill from PatientTriageResultPage "Ask Previu" button
+    // Pre-fill from PatientTriageResultPage "Ask Previu" button, or from the
+    // Today screen's "Ask about your health story" bar — which additionally
+    // sets previu_chat_autosubmit since that's the patient's own already-
+    // typed query, not a suggestion to review before sending.
     const savedPrompt = sessionStorage.getItem('previu_chat_prompt');
     if (savedPrompt) {
       setInitialPrompt(savedPrompt);
       sessionStorage.removeItem('previu_chat_prompt');
+      if (sessionStorage.getItem('previu_chat_autosubmit')) {
+        setAutoSend(true);
+        sessionStorage.removeItem('previu_chat_autosubmit');
+      }
     }
 
     if (!patient?.id) return;
@@ -240,6 +248,7 @@ export default function ChatPage() {
               welcomeSummary={welcomeSummary}
               summaryReady={welcomeSummary !== null}
               initialPrompt={initialPrompt}
+              autoSend={autoSend}
             />
           </ErrorBoundary>
         )}
