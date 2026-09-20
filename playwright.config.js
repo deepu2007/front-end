@@ -5,13 +5,26 @@
 // suite in tests/ (which hits the backend directly, no browser involved).
 //
 // Two ways to point this at something:
-//   - Set PREVIU_BASE_URL to a deployed instance (a Vercel preview or QA
-//     URL) — webServer is skipped entirely and tests hit that URL directly.
-//   - Leave it unset — webServer builds and serves the app on
-//     localhost:3000 itself, so `npx playwright test` works standalone with
-//     no deploy and no manual `npm start` (it reuses one if you already have
-//     it running locally). This is also what CI does today, since no
-//     deployed-URL secret is configured yet.
+//   - Leave PREVIU_BASE_URL unset (the default, and what CI does) — tests
+//     run against the stable Vercel deployment, https://previu-nav-app.vercel.app.
+//     That origin is already on the backend's CORS allow-list (SecurityConfig),
+//     unlike a throwaway localhost:3000 copy: production's CORS was
+//     deliberately narrowed to real, known frontend origins (security audit
+//     finding), and a locally-built-and-served copy in CI was getting its
+//     preflight rejected with a 403 — every patient-auth test failed with
+//     "Something went wrong. Please try again." (the fetch()-threw catch
+//     branch in PatientLoginPage.jsx), never a 401/429, because the request
+//     never reached Spring Boot at all. See PR discussion for the full trace.
+//   - Set PREVIU_BASE_URL explicitly to point elsewhere instead — a Vercel PR
+//     preview, a QA URL, or http://localhost:3000 for local dev against
+//     your own uncommitted build. webServer only spins up a local static
+//     server when the resolved BASE_URL is actually localhost.
+//
+// Trade-off worth knowing: testing the stable deployment means these tests
+// verify the app as currently deployed, not this branch's own uncommitted
+// frontend changes. A Vercel PR-preview URL (already allowed by SecurityConfig's
+// CORS wildcard for *-previu-health.vercel.app) would cover both — left as a
+// follow-up since it needs CI to discover that per-PR URL first.
 //
 // Auth: each portal logs in once via its *.setup.js project and saves the
 // resulting session to e2e/.auth/<portal>.json (gitignored). Specs under
@@ -23,7 +36,8 @@
 const { defineConfig, devices } = require('@playwright/test');
 
 const CI = !!process.env.CI;
-const BASE_URL = process.env.PREVIU_BASE_URL || 'http://localhost:3000';
+const BASE_URL = process.env.PREVIU_BASE_URL || 'https://previu-nav-app.vercel.app';
+const IS_LOCAL_TARGET = /^https?:\/\/localhost(:|\/|$)/.test(BASE_URL);
 
 module.exports = defineConfig({
   testDir: './e2e',
@@ -45,14 +59,16 @@ module.exports = defineConfig({
     screenshot: 'only-on-failure',
   },
 
-  // Skipped entirely when PREVIU_BASE_URL is set — that means "point at
+  // Only spin up a local static server when BASE_URL actually resolves to
+  // localhost (an explicit local-dev override) — the default (the stable
+  // Vercel deployment) and any other explicit PREVIU_BASE_URL are "point at
   // something already running", not "build one for me".
-  webServer: process.env.PREVIU_BASE_URL ? undefined : {
+  webServer: IS_LOCAL_TARGET ? {
     command: 'npx serve -s build -l 3000',
     url: BASE_URL,
     reuseExistingServer: !CI,
     timeout: 120_000,
-  },
+  } : undefined,
 
   projects: [
     // Login-once fixtures — run first, save session state, never assert anything themselves.
