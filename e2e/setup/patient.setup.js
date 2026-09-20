@@ -24,7 +24,14 @@ setup('authenticate as patient', async ({ page }) => {
   // (mustChangePassword accounts). Waiting for a URL change hangs forever
   // for the second case even though login already succeeded, which is all
   // this setup needs.
-  await page.waitForFunction(() => !!localStorage.getItem('previu_token'), { timeout: 15000 });
+  // waitForFunction's signature is (pageFunction, arg, options) — the
+  // timeout MUST go in the third slot. Passing it as the second argument
+  // (as an earlier version of this file did) silently binds it to `arg`
+  // instead, which this page function ignores entirely, so no explicit
+  // timeout is ever applied and Playwright falls back to the whole test's
+  // default 30s timeout — confirmed from real CI: the failure read "Test
+  // timeout of 30000ms exceeded", not "Timeout 15000ms exceeded".
+  await page.waitForFunction(() => !!localStorage.getItem('previu_token'), undefined, { timeout: 15000 });
 
   await page.context().storageState({ path: authFile });
 });
