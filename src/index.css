@@ -616,19 +616,42 @@ body {
    (a WIDTH hint for sitting side by side) got reinterpreted as a 240px
    HEIGHT, ballooning each card. Real classes aren't visible to those
    `[style*="..."]` selectors, so they can't collide the same way. */
+/* Tighter padding than the base .card — used only on the Health Journey
+   card, which stacks a title, the chart and the milestone row and ran tall
+   on mobile even after the chart itself was trimmed (see CHART_HEIGHT/
+   PAD_TOP in PatientTodayPage.jsx). Layered on top of .card, not a
+   replacement for it. */
+.journey-card {
+  padding: 16px 18px;
+}
+
 .milestone-row {
   display: flex;
   gap: 10px;
-  flex-wrap: wrap;
-  margin-top: 12px;
+  flex-wrap: nowrap;
+  margin-top: 8px;
 }
 
+/* flex: 1 1 0 (not a fixed-px basis) so the two cards always split the row
+   evenly and never wrap to their own line, even on a narrow phone — their
+   text truncates instead (see the ellipsis rules on the inner divs below). */
 .milestone-card {
   display: flex;
   gap: 12px;
-  flex: 1 1 240px;
+  flex: 1 1 0;
+  min-width: 0;
   margin: 0;
-  padding: 14px 16px;
+  padding: 10px 12px;
+}
+
+.milestone-card-body {
+  min-width: 0;
+}
+
+.milestone-card-body > div {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .milestone-card-icon {

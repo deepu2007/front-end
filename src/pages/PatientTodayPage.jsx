@@ -50,14 +50,26 @@ function ChecklistChip({ label, done }) {
 }
 
 // ─── Latest / Next milestone card ────────────────────────────────────────────
+// Only a report-backed milestone (a triage result, carrying reportId from the
+// backend) has a results page to link to — same rule the chart's own dots
+// use. "Next milestone" is always future/tentative and never carries one.
 function MilestoneCard({ label, milestone }) {
+  const navigate = useNavigate();
   if (!milestone) return null;
+  const clickable = !!milestone.reportId;
   return (
-    <div className="card milestone-card">
+    <div
+      className="card milestone-card"
+      role={clickable ? 'link' : undefined}
+      tabIndex={clickable ? 0 : undefined}
+      style={clickable ? { cursor: 'pointer' } : undefined}
+      onClick={clickable ? () => navigate(`/patient/results/${milestone.reportId}`) : undefined}
+      onKeyDown={clickable ? (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); navigate(`/patient/results/${milestone.reportId}`); } } : undefined}
+    >
       <div aria-hidden="true" className="milestone-card-icon">
         <Icon name="document" size={16} />
       </div>
-      <div style={{ minWidth: 0 }}>
+      <div className="milestone-card-body">
         <div style={{ fontSize: 11, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
           {label}
         </div>
@@ -172,7 +184,7 @@ function JourneyChart({ milestones, nextMilestone }) {
 
   return (
     <div ref={scrollRef} style={{
-      overflowX: 'auto', overflowY: 'hidden', margin: '4px -4px 8px',
+      overflowX: 'auto', overflowY: 'hidden', margin: '4px -4px 4px',
       WebkitOverflowScrolling: 'touch',
     }}>
       <svg width={width} height={CHART_HEIGHT} style={{ display: 'block', minWidth: '100%' }} role="img"
@@ -246,7 +258,14 @@ function AskPreviuBar() {
 
   function submit() {
     const trimmed = value.trim();
-    if (trimmed) sessionStorage.setItem('previu_chat_prompt', trimmed);
+    if (trimmed) {
+      sessionStorage.setItem('previu_chat_prompt', trimmed);
+      // Unlike PatientTriageResultPage's "Ask Previu" button, which only
+      // pre-fills a suggested question for the patient to review, this bar
+      // is the patient's own typed query — it should land already sent, not
+      // sitting in the textarea a second time.
+      sessionStorage.setItem('previu_chat_autosubmit', '1');
+    }
     navigate('/patient/chat');
   }
 
@@ -373,7 +392,7 @@ export default function PatientTodayPage() {
           </div>
 
           {/* ── Health Journey ── */}
-          <div className="card" style={{ margin: 0 }}>
+          <div className="card journey-card" style={{ margin: 0 }}>
             <div style={{ fontFamily: 'var(--font-display)', fontSize: 16, fontWeight: 700, color: 'var(--text-primary)', marginBottom: 4 }}>
               Your Health Journey
             </div>
