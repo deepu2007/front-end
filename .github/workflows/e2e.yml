@@ -20,9 +20,6 @@ jobs:
     name: Run Playwright suite
     runs-on: ubuntu-latest
 
-    # Job-level so both the build-skip check below and the test run itself
-    # see the same value — `if:` conditions can't reference `secrets`
-    # directly, but they can reference `env`.
     env:
       PREVIU_BASE_URL: ${{ secrets.PREVIU_BASE_URL }}
       NAVIGATOR_EMAIL: ${{ secrets.NAVIGATOR_EMAIL }}
@@ -48,14 +45,13 @@ jobs:
       - name: Install Playwright browsers
         run: npx playwright install --with-deps chromium
 
-      # Only needed when PREVIU_BASE_URL isn't set (see playwright.config.js's
-      # webServer) — building here rather than depending on a deployed
-      # preview means this suite runs without needing that secret configured
-      # at all. Skipped once PREVIU_BASE_URL points at a real deployment.
-      - name: Build frontend
-        if: ${{ !env.PREVIU_BASE_URL }}
-        run: CI=true npm run build
-
+      # No local build/serve step: playwright.config.js's default BASE_URL is
+      # the stable Vercel deployment, an origin the backend's CORS policy
+      # already trusts. A locally built-and-served copy on CI's
+      # localhost:3000 got its login preflight rejected with a 403 — CORS was
+      # deliberately narrowed to known frontend origins and never included
+      # CI's throwaway localhost origin. Set the PREVIU_BASE_URL secret to
+      # override (e.g. a QA URL) if that's ever preferred instead.
       - name: Run Playwright tests
         run: npx playwright test
 
