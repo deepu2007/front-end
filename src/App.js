@@ -55,6 +55,7 @@ import DoctorAppointmentDetailPage from './pages/DoctorAppointmentDetailPage';
 import DoctorTriageReportsPage from './pages/DoctorTriageReportsPage';
 import DoctorAnalyticsPage from './pages/DoctorAnalyticsPage';
 import DoctorMyAvailabilityPage from './pages/DoctorMyAvailabilityPage';
+import NavigatorMyAvailabilityPage from './pages/NavigatorMyAvailabilityPage';
 import PatientPreviuAgePage    from './pages/PatientPreviuAgePage';
 import PatientHealthTimeline   from './pages/PatientHealthTimeline';
 import PatientOnboardingPage   from './pages/PatientOnboardingPage';
@@ -230,6 +231,8 @@ function AppRoutes() {
         element={<PrivateRoute><ErrorBoundary label="Analytics"><DoctorAnalyticsPage /></ErrorBoundary></PrivateRoute>} />
       <Route path="/doctor/availability"
         element={<PrivateRoute><DoctorMyAvailabilityPage /></PrivateRoute>} />
+      <Route path="/navigator/availability"
+        element={<PrivateRoute><NavigatorMyAvailabilityPage /></PrivateRoute>} />
 
       {/* ── Patient self-registration (public) ──
           /welcome and /book used to sit here as the WhatsApp entry flow:
