@@ -8,8 +8,131 @@ import { PatientAppShell } from '../components/PatientLayout';
 import PageHead from '../components/PageHead';
 import EmptyState from '../components/EmptyState';
 import { usePatient } from '../context/PatientContext';
-import { appointmentAPI } from '../services/api';
+import { appointmentAPI, followUpAPI, healthJourneyAPI } from '../services/api';
 import { useToast } from '../context/ToastContext';
+
+// "9:00 AM" -> "09:00". formattedTime is rendered from a plain (already-IST)
+// LocalTime on the backend, so this is just an AM/PM parse, no timezone math.
+function formattedTimeTo24h(formatted) {
+  const [time, period] = formatted.split(' ');
+  let [h, m] = time.split(':').map(Number);
+  if (period === 'PM' && h !== 12) h += 12;
+  if (period === 'AM' && h === 12) h = 0;
+  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+}
+
+// ─── "Confirm your follow-up" — books the tentative Health Journey milestone
+// directly with the patient's own assigned Navigator. A dedicated action,
+// not the general "+ Book Appointment" doctor-booking flow above/below it.
+function ConfirmFollowUpCard({ patientId, milestone, onConfirmed }) {
+  const [expanded, setExpanded]         = useState(false);
+  const [date, setDate]                 = useState('');
+  const [slots, setSlots]               = useState([]);
+  const [loadingSlots, setLoadingSlots] = useState(false);
+  const [selectedTime, setSelectedTime] = useState(null); // "HH:mm"
+  const [confirming, setConfirming]     = useState(false);
+  const [error, setError]               = useState('');
+
+  function loadSlots(d) {
+    setSlots([]);
+    setSelectedTime(null);
+    setError('');
+    if (!d) return;
+    setLoadingSlots(true);
+    followUpAPI.availableSlots(patientId, d)
+      .then(r => setSlots(r.data?.slots || []))
+      .catch(() => setError('Could not load available times for that date.'))
+      .finally(() => setLoadingSlots(false));
+  }
+
+  function handleDateChange(e) {
+    const d = e.target.value;
+    setDate(d);
+    loadSlots(d);
+  }
+
+  async function handleConfirm() {
+    if (!selectedTime) return;
+    setConfirming(true);
+    setError('');
+    try {
+      await followUpAPI.confirm(patientId, { date, time: selectedTime });
+      onConfirmed();
+    } catch (err) {
+      setError(err.response?.data?.message || 'Could not confirm this time — please try another.');
+    } finally {
+      setConfirming(false);
+    }
+  }
+
+  const minDate = new Date().toISOString().slice(0, 10);
+
+  return (
+    <section style={{ marginBottom: 36 }}>
+      <div className="card" style={{ borderColor: 'var(--brand-accent)' }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
+          <div>
+            <div style={{ fontWeight: 700, fontSize: 15, color: 'var(--text-primary)', marginBottom: 4 }}>
+              📅 Confirm your follow-up
+            </div>
+            <div style={{ fontSize: 13, color: 'var(--text-secondary)' }}>
+              {milestone.detail || 'Book a time with your health navigator to stay on track.'}
+            </div>
+          </div>
+          {!expanded && (
+            <button className="btn btn-accent" onClick={() => setExpanded(true)}>Choose a time</button>
+          )}
+        </div>
+
+        {expanded && (
+          <div style={{ marginTop: 16, paddingTop: 16, borderTop: '1px solid var(--bg-subtle)' }}>
+            <div className="form-group" style={{ maxWidth: 220 }}>
+              <label className="form-label">Date</label>
+              <input type="date" className="form-input" min={minDate} value={date} onChange={handleDateChange} />
+            </div>
+
+            {loadingSlots ? (
+              <div className="loading-state" style={{ padding: '12px 0', justifyContent: 'flex-start' }}>
+                <div className="spinner" style={{ width: 16, height: 16, borderWidth: 2 }} />
+                Loading times…
+              </div>
+            ) : date && slots.length === 0 ? (
+              <div style={{ color: 'var(--text-muted)', fontSize: 13, padding: '12px 0' }}>
+                No times available on this date. Try another date.
+              </div>
+            ) : slots.length > 0 ? (
+              <div className="slot-grid">
+                {slots.map(slot => {
+                  const time24 = formattedTimeTo24h(slot.formattedTime);
+                  const isSel = selectedTime === time24;
+                  return (
+                    <div key={slot.startTime}
+                      className={`slot ${!slot.available ? 'taken' : isSel ? 'selected' : 'available'}`}
+                      onClick={() => { if (slot.available) setSelectedTime(time24); }}
+                    >
+                      {slot.formattedTime}{isSel ? ' ✓' : ''}
+                    </div>
+                  );
+                })}
+              </div>
+            ) : null}
+
+            {error && <div className="alert alert-error" role="alert" style={{ marginTop: 12 }}>{error}</div>}
+
+            <div style={{ display: 'flex', gap: 10, marginTop: 16 }}>
+              <button className="btn btn-secondary" onClick={() => setExpanded(false)} disabled={confirming}>
+                Cancel
+              </button>
+              <button className="btn btn-accent" onClick={handleConfirm} disabled={!selectedTime || confirming}>
+                {confirming ? 'Confirming…' : 'Confirm follow-up'}
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+    </section>
+  );
+}
 
 const STATUS_COLORS = {
   SCHEDULED:  { bg: '#e8f5ec', color: '#166534', label: 'Scheduled' },
@@ -67,7 +190,7 @@ function AppointmentCard({ appt, onCancel, patientId }) {
         </div>
         <div>
           <div style={{ fontWeight: 600, fontSize: 15, color: 'var(--text-primary)', marginBottom: 3 }}>
-            {appt.doctorName ?? `Dr. ${appt.doctor?.firstName ?? '—'} ${appt.doctor?.lastName ?? ''}`}
+            {appt.doctorName ?? (appt.navigatorName ? `${appt.navigatorName} (Navigator)` : '—')}
           </div>
           <div style={{ fontSize: 13, color: 'var(--text-secondary)' }}>
             {dt} {appt.appointmentTime ? `· ${appt.appointmentTime}` : ''}
@@ -126,17 +249,38 @@ export default function PatientAppointmentsPage() {
   const [appointments, setAppointments] = useState([]);
   const [loading, setLoading]           = useState(true);
   const [error, setError]               = useState('');
+  // Health Journey's nextMilestone — only used here to detect the tentative
+  // "Follow-up planned" case (no confirmed appointment yet) and show the
+  // "Confirm your follow-up" card; null while loading or if there's none.
+  const [nextMilestone, setNextMilestone] = useState(null);
   // Inline confirmation — id of appointment pending cancel, null when none
   const [confirmId, setConfirmId]       = useState(null);
   const confirmAppt = appointments.find(a => a.id === confirmId);
 
-  useEffect(() => {
+  function reloadAppointments() {
     if (!patient?.id) return;
     appointmentAPI.listByPatient(patient.id)
       .then(res => setAppointments(res.data ?? []))
       .catch(() => setError('Could not load appointments.'))
       .finally(() => setLoading(false));
+  }
+
+  useEffect(() => {
+    reloadAppointments();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [patient?.id]);
+
+  useEffect(() => {
+    if (!patient?.id) return;
+    healthJourneyAPI.get(patient.id)
+      .then(res => setNextMilestone(res.data?.nextMilestone ?? null))
+      .catch(() => {}); // non-critical — the page still works without this card
+  }, [patient?.id]);
+
+  function handleFollowUpConfirmed() {
+    setNextMilestone(null); // the tentative milestone resolves once a real appointment exists
+    reloadAppointments();
+  }
 
   async function handleCancel(id) {
     setConfirmId(id);
@@ -201,7 +345,7 @@ export default function PatientAppointmentsPage() {
             </div>
             <p style={{ fontSize: 13, color: 'var(--text-secondary)', lineHeight: 1.6, marginBottom: 20 }}>
               Your appointment with{' '}
-              <strong>{confirmAppt.doctorName ?? `Dr. ${confirmAppt.doctor?.firstName ?? '—'}`}</strong>
+              <strong>{confirmAppt.doctorName ?? confirmAppt.navigatorName ?? '—'}</strong>
               {confirmAppt.appointmentDate && (
                 <> on <strong>{new Date(confirmAppt.appointmentDate)
                   .toLocaleDateString('en-IN', { weekday:'short', day:'numeric', month:'short' })}</strong></>
@@ -262,6 +406,14 @@ export default function PatientAppointmentsPage() {
 
       {!loading && !error && (
         <>
+          {nextMilestone?.tentative && patient?.id && (
+            <ConfirmFollowUpCard
+              patientId={patient.id}
+              milestone={nextMilestone}
+              onConfirmed={handleFollowUpConfirmed}
+            />
+          )}
+
           {/* Upcoming */}
           <section style={{ marginBottom: 36 }}>
             <h2 style={{ fontSize: 13, fontWeight: 600, textTransform: 'uppercase',
