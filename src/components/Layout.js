@@ -16,6 +16,10 @@ const NAV = [
   { to: '/doctors',         icon: 'hospital', label: 'Doctors',         section: 'Management', hideForDoctor: true },
   { to: '/users',           icon: 'person', label: 'Users',           section: null,         adminOnly: true },
 
+  // ── Navigator only (not Admin/SUPPORT_STAFF — this is a personal
+  //    schedule, like the doctor-only "My Availability" item below) ────────
+  { to: '/navigator/availability', icon: 'calendar', label: 'My Availability', section: null, navigatorOnly: true },
+
   // ── Doctor only ──────────────────────────────────────────────────────────
   { to: '/doctor/patients',      icon: 'people', label: 'My Patients',    section: 'Clinical', doctorOnly: true },
   { to: '/doctor/appointments',  icon: 'calendar', label: 'Appointments',   section: null,       doctorOnly: true },
@@ -123,6 +127,7 @@ export function Sidebar({ isOpen, onClose }) {
           if (item.doctorOnly   && !isDoctor) return false;
           if (item.hideForDoctor && isDoctor) return false;
           if (item.navigatorOrAdminOnly && !isAdmin && !isNavigator) return false;
+          if (item.navigatorOnly && !isNavigator) return false;
           return true;
         })
         .map((item) => {
