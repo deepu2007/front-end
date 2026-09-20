@@ -144,12 +144,45 @@ export function PatientProvider({ children }) {
 
   useEffect(() => { refreshCareTeam(); }, [refreshCareTeam]);
 
+  // Profile photo — fetched as a blob and turned into an object URL, rather
+  // than any <img src> pointing straight at the API (the endpoint is
+  // authenticated, and img tags can't send an Authorization header). Lives
+  // here rather than being re-fetched by every consumer (topbar, settings
+  // page) — one fetch per patient session, shared. Re-fetches whenever
+  // profile.hasAvatar flips (upload/remove), and always revokes the
+  // previous object URL so a change doesn't leak one per upload.
+  const [avatarUrl, setAvatarUrl] = useState(null);
+
+  useEffect(() => {
+    if (!profile?.hasAvatar || !patientId) {
+      setAvatarUrl(null);
+      return undefined;
+    }
+    let cancelled = false;
+    let objectUrl = null;
+    patientAPI.getAvatar(patientId)
+      .then(res => {
+        if (cancelled) return;
+        objectUrl = URL.createObjectURL(res.data);
+        setAvatarUrl(objectUrl);
+      })
+      // Silent, same reasoning as refreshProfile/refreshCareTeam: the
+      // topbar/settings page fall back to initials, and a failed avatar
+      // fetch must not block the portal.
+      .catch(() => { if (!cancelled) setAvatarUrl(null); });
+    return () => {
+      cancelled = true;
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [profile?.hasAvatar, patientId]);
+
   function logout() {
     localStorage.removeItem('previu_token');
     localStorage.removeItem('previu_patient');
     setPatient(null);
     setProfile(null);
     setCareTeam(null);
+    setAvatarUrl(null);
     navigate('/login');
   }
 
@@ -178,7 +211,7 @@ export function PatientProvider({ children }) {
 
   return (
     <PatientContext.Provider
-      value={{ patient, profile, plan, careTeam, careNavigator,
+      value={{ patient, profile, plan, careTeam, careNavigator, avatarUrl,
                logout, refreshPatient, refreshProfile, refreshCareTeam }}
     >
       {children}
