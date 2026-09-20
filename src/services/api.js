@@ -166,6 +166,15 @@ export const healthJourneyAPI = {
   get: (patientId) => api.get(`/patients/${patientId}/health-journey`),
 };
 
+// "Confirm your follow-up" — a dedicated action booking the tentative
+// Health Journey milestone directly with the patient's own assigned
+// Navigator (not the general doctor-booking flow, see appointmentAPI above).
+export const followUpAPI = {
+  availableSlots: (patientId, date) =>
+    api.get(`/patients/${patientId}/follow-up/available-slots`, { params: { date } }),
+  confirm: (patientId, data) => api.post(`/patients/${patientId}/follow-up/confirm`, data),
+};
+
 // ─── Doctor Notes — clinical notes authored by doctors, visible to navigators ──
 export const doctorNoteAPI = {
   listByPatient: (patientId)       => api.get('/doctor/notes', { params: { patientId } }),
