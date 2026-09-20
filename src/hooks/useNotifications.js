@@ -46,6 +46,14 @@ const POLL_INTERVAL_MS = 60_000;
 /** Sort order — most urgent first, then newest. */
 const SEVERITY_RANK = { CRITICAL: 0, URGENT: 0, HIGH: 1, INFO: 2 };
 
+/** FollowUpEscalationDTO.Response.level -> bell copy. Day 2/3 read as URGENT — by then it's genuinely overdue. */
+const FOLLOW_UP_LEVEL_META = {
+  FIRST_NOTICE: { severity: 'HIGH',   title: 'Follow-up not yet booked' },
+  DAY_1:        { severity: 'HIGH',   title: 'Follow-up still not booked — 1 day' },
+  DAY_2:        { severity: 'URGENT', title: 'Follow-up still not booked — 2 days' },
+  DAY_3:        { severity: 'URGENT', title: 'Follow-up still not booked — 3 days' },
+};
+
 function authHeaders() {
   const jwt = localStorage.getItem('previu_token');
   return {
@@ -105,7 +113,15 @@ export function useNotifications({ role, patientId, enabled = true, plan }) {
       ? Promise.resolve(null)
       : getJson('/doctor/critical-escalations'));
 
-    const [conversationsRes, carePlanRes, escalationsRes] =
+    // Navigator-only — "book this follow-up" reminders. Self-scoped to the
+    // calling navigator's own assigned patients (unlike the org-wide
+    // critical-escalations queue above), so a DOCTOR would 403 too — see
+    // FollowUpEscalationController's javadoc for why.
+    sources.push(role === 'NAVIGATOR'
+      ? getJson('/navigator/follow-up-escalations')
+      : Promise.resolve(null));
+
+    const [conversationsRes, carePlanRes, escalationsRes, followUpRes] =
       await Promise.allSettled(sources);
 
     if (generation !== generationRef.current) return;
@@ -187,6 +203,41 @@ export function useNotifications({ role, patientId, enabled = true, plan }) {
         });
       });
     } else if (escalationsRes.status === 'rejected') {
+      anySourceFailed = true;
+    }
+
+    // ── Follow-up escalations (navigator) ─────────────────────────────────
+    // "Navigator should get an alert... till he books an appointment with
+    // the patient" — one item for the current 1/2/3-day cadence level, plus
+    // a SEPARATE item once the proposed date is within 5 days (an addition
+    // to the cadence, not a replacement for it).
+    if (followUpRes.status === 'fulfilled' && Array.isArray(followUpRes.value)) {
+      followUpRes.value.forEach(f => {
+        const meta = FOLLOW_UP_LEVEL_META[f.level] || FOLLOW_UP_LEVEL_META.FIRST_NOTICE;
+        next.push({
+          id: `followup-${f.id}`,
+          severity: meta.severity,
+          icon: '📅',
+          title: meta.title,
+          body: f.patientName ? `With ${f.patientName}` : 'Book to confirm',
+          at: f.firstNotifiedAt,
+          to: escalationRouteFor('NAVIGATOR', f.patientId),
+        });
+        if (f.fiveDayBeforeActive) {
+          next.push({
+            id: `followup-${f.id}-5day`,
+            severity: 'HIGH',
+            icon: '⏰',
+            title: 'Follow-up date is approaching',
+            body: f.patientName
+              ? `${f.patientName}'s proposed follow-up is in 5 days or less — still not booked`
+              : 'Proposed follow-up in 5 days or less — still not booked',
+            at: f.firstNotifiedAt,
+            to: escalationRouteFor('NAVIGATOR', f.patientId),
+          });
+        }
+      });
+    } else if (followUpRes.status === 'rejected') {
       anySourceFailed = true;
     }
 
