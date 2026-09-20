@@ -52,6 +52,16 @@ function NavigatorCard({ careTeam, careNavigator, onClose }) {
   );
 }
 
+// Bottom tab bar — mobile only, kept to 3 items per HIG (see DOCTOR_BOTTOM_TABS
+// in Layout.js for the same convention). No sign-out tab here, unlike the
+// doctor bar — that one's own tab list already fits comfortably at 3 items
+// plus sign-out; a patient's is deliberately the 3 most-used screens only.
+const PATIENT_BOTTOM_TABS = [
+  { to: '/patient/today',     icon: 'compass', label: 'Today' },
+  { to: '/patient/care-plan', icon: 'clipboard', label: 'Care plan' },
+  { to: '/patient/care-team', icon: 'stethoscope', label: 'Care Team' },
+];
+
 const PATIENT_NAV = [
   { to: '/patient/today',        icon: 'compass', label: 'Today',           section: null     },
   { to: '/patient/chat',         icon: 'chat', label: 'Previu Assistant',  section: null     },
@@ -361,6 +371,27 @@ function ProfileCompletionGate() {
   );
 }
 
+// Mirrors DoctorBottomTabBar (Layout.js) exactly, sharing its .mobile-tab-*
+// item styling — see index.css's "MOBILE BOTTOM TAB BAR" section.
+function PatientBottomTabBar() {
+  return (
+    <nav className="patient-bottom-tabs" aria-label="Patient navigation">
+      {PATIENT_BOTTOM_TABS.map(tab => (
+        <NavLink
+          key={tab.to}
+          to={tab.to}
+          className={({ isActive }) =>
+            `mobile-tab-item${isActive ? ' mobile-tab-item--active' : ''}`
+          }
+        >
+          <span className="mobile-tab-icon" aria-hidden="true"><Icon name={tab.icon} /></span>
+          <span className="mobile-tab-label">{tab.label}</span>
+        </NavLink>
+      ))}
+    </nav>
+  );
+}
+
 export function PatientAppShell({ children, breadcrumbs }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const toggleMenu = useCallback(() => setMenuOpen(prev => !prev), []);
@@ -373,11 +404,12 @@ export function PatientAppShell({ children, breadcrumbs }) {
       {menuOpen && (
         <div className="sidebar-overlay" onClick={closeMenu} aria-hidden="true" />
       )}
-      <main className="main-content">
+      <main className="main-content main-content--patient">
         <MissingGenderBanner />
         {children}
       </main>
       <ProfileCompletionGate />
+      <PatientBottomTabBar />
     </div>
   );
 }
