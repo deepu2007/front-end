@@ -6,11 +6,11 @@
 // POST /api/patient-auth/change-password, and
 // GET/POST/PUT /api/patients/{id}/addresses
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useLocation } from 'react-router-dom';
 import { PatientAppShell } from '../components/PatientLayout';
 import { usePatient } from '../context/PatientContext';
-import api from '../services/api';
+import api, { patientAPI } from '../services/api';
 import HealthProfileForm from '../components/HealthProfileForm';
 import SymptomLogSection from '../components/SymptomLogSection';
 import PatientConfoundsTab from '../components/healthrecords/PatientConfoundsTab';
@@ -73,8 +73,61 @@ function Section({ title, children, id }) {
 }
 
 export default function PatientSettingsPage() {
-  const { patient, refreshPatient, profile, refreshProfile } = usePatient();
+  const { patient, refreshPatient, profile, refreshProfile, avatarUrl } = usePatient();
   const location = useLocation();
+
+  // ── Profile photo ──────────────────────────────────────────────────────
+  const AVATAR_MAX_MB = 5;
+  const AVATAR_ACCEPTED_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
+  const avatarInputRef = useRef(null);
+  const [avatarSaving, setAvatarSaving] = useState(false);
+  const [avatarMsg, setAvatarMsg] = useState({ type: '', text: '' });
+
+  function handleAvatarPick() {
+    avatarInputRef.current?.click();
+  }
+
+  async function handleAvatarChange(e) {
+    const file = e.target.files?.[0];
+    e.target.value = ''; // allow re-selecting the same file next time
+    if (!file || !patient?.id) return;
+
+    if (!AVATAR_ACCEPTED_TYPES.includes(file.type)) {
+      setAvatarMsg({ type: 'error', text: 'Please upload a JPG, PNG, or WEBP image.' });
+      return;
+    }
+    if (file.size > AVATAR_MAX_MB * 1024 * 1024) {
+      setAvatarMsg({ type: 'error', text: `Image too large — maximum ${AVATAR_MAX_MB}MB.` });
+      return;
+    }
+
+    setAvatarSaving(true);
+    setAvatarMsg({ type: '', text: '' });
+    try {
+      await patientAPI.uploadAvatar(patient.id, file);
+      refreshProfile(); // hasAvatar flips true — PatientContext's own effect fetches the new image
+      setAvatarMsg({ type: 'success', text: 'Photo updated.' });
+    } catch (err) {
+      setAvatarMsg({ type: 'error', text: err.response?.data?.message || 'Could not upload photo.' });
+    } finally {
+      setAvatarSaving(false);
+    }
+  }
+
+  async function handleAvatarRemove() {
+    if (!patient?.id) return;
+    setAvatarSaving(true);
+    setAvatarMsg({ type: '', text: '' });
+    try {
+      await patientAPI.deleteAvatar(patient.id);
+      refreshProfile();
+      setAvatarMsg({ type: 'success', text: 'Photo removed.' });
+    } catch {
+      setAvatarMsg({ type: 'error', text: 'Could not remove photo.' });
+    } finally {
+      setAvatarSaving(false);
+    }
+  }
 
   // Profile form
   const [profileForm, setProfileForm] = useState({
@@ -408,18 +461,46 @@ export default function PatientSettingsPage() {
       {/* Profile hero */}
       <div style={{
         display: 'flex', alignItems: 'center', gap: 16,
-        marginBottom: 28,
+        marginBottom: avatarMsg.text ? 8 : 28,
         background: 'linear-gradient(135deg, var(--brand-dark) 0%, #1a3050 100%)',
         borderRadius: 'var(--radius-lg)', padding: '22px 28px',
       }}>
-        <div style={{
-          width: 56, height: 56, borderRadius: '50%', flexShrink: 0,
-          background: 'linear-gradient(135deg, var(--brand-accent), #8a6020)',
-          display: 'flex', alignItems: 'center', justifyContent: 'center',
-          fontSize: 22, fontWeight: 800, color: '#fff',
-          boxShadow: '0 0 0 3px rgba(184,132,58,0.3)',
-        }}>
-          {initials}
+        <div style={{ position: 'relative', flexShrink: 0 }}>
+          <div style={{
+            width: 56, height: 56, borderRadius: '50%', overflow: 'hidden',
+            background: avatarUrl ? 'transparent' : 'linear-gradient(135deg, var(--brand-accent), #8a6020)',
+            display: 'flex', alignItems: 'center', justifyContent: 'center',
+            fontSize: 22, fontWeight: 800, color: '#fff',
+            boxShadow: '0 0 0 3px rgba(184,132,58,0.3)',
+          }}>
+            {avatarUrl
+              ? <img src={avatarUrl} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+              : initials}
+          </div>
+          <button
+            type="button"
+            onClick={handleAvatarPick}
+            disabled={avatarSaving}
+            aria-label={avatarUrl ? 'Change photo' : 'Upload photo'}
+            title={avatarUrl ? 'Change photo' : 'Upload photo'}
+            style={{
+              position: 'absolute', bottom: -2, right: -2,
+              width: 22, height: 22, borderRadius: '50%',
+              background: 'var(--brand-accent)', border: '2px solid var(--brand-dark)',
+              display: 'flex', alignItems: 'center', justifyContent: 'center',
+              cursor: avatarSaving ? 'not-allowed' : 'pointer', padding: 0,
+              opacity: avatarSaving ? 0.6 : 1,
+            }}
+          >
+            <span aria-hidden="true" style={{ fontSize: 11, color: '#fff' }}>📷</span>
+          </button>
+          <input
+            ref={avatarInputRef}
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            onChange={handleAvatarChange}
+            style={{ display: 'none' }}
+          />
         </div>
         <div>
           <div style={{ fontFamily: 'var(--font-display)', fontSize: 20,
@@ -429,8 +510,32 @@ export default function PatientSettingsPage() {
           <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.6)' }}>
             {patient?.phone} {patient?.email ? `· ${patient.email}` : ''}
           </div>
+          {avatarUrl && (
+            <button
+              type="button"
+              onClick={handleAvatarRemove}
+              disabled={avatarSaving}
+              style={{
+                marginTop: 4, background: 'none', border: 'none', padding: 0,
+                fontSize: 11, color: 'rgba(255,255,255,0.55)',
+                textDecoration: 'underline', cursor: avatarSaving ? 'not-allowed' : 'pointer',
+              }}
+            >
+              Remove photo
+            </button>
+          )}
         </div>
       </div>
+      {avatarMsg.text && (
+        <div style={{
+          padding: '8px 14px', borderRadius: 8, fontSize: 12.5, marginBottom: 20,
+          background: avatarMsg.type === 'success' ? '#f0fdf4' : '#fee2e2',
+          color:      avatarMsg.type === 'success' ? '#166534' : '#c0392b',
+          border:     `1px solid ${avatarMsg.type === 'success' ? '#86efac' : '#fca5a5'}`,
+        }}>
+          {avatarMsg.type === 'success' ? '✓ ' : '⚠️ '}{avatarMsg.text}
+        </div>
+      )}
 
       {/* ── Edit Profile ── */}
       <Section title="✏️ Edit Profile">
