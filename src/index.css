@@ -637,26 +637,33 @@ body {
    text truncates instead (see the ellipsis rules on the inner divs below). */
 .milestone-card {
   display: flex;
-  gap: 12px;
+  gap: 8px;
   flex: 1 1 0;
   min-width: 0;
   margin: 0;
-  padding: 10px 12px;
+  padding: 8px 9px;
 }
 
 .milestone-card-body {
   min-width: 0;
 }
 
+/* Wraps at word boundaries rather than truncating — an ellipsis here was
+   cutting off real content ("New fin…", "21 Aug 2…"), which is worse than
+   a second line. Deliberately NOT overflow-wrap:break-word — that broke
+   ordinary words mid-character ("appointmen"/"t") whenever the available
+   width was merely tight rather than genuinely too small for the whole
+   word; normal wrapping only breaks a word that cannot possibly fit even
+   alone on its own line, which the icon/padding trims below (plus the
+   smaller inline font sizes on MilestoneCard's own text) are sized to
+   avoid for realistic content. */
 .milestone-card-body > div {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: normal;
 }
 
 .milestone-card-icon {
-  width: 36px;
-  height: 36px;
+  width: 24px;
+  height: 24px;
   border-radius: 50%;
   background: var(--bg-subtle);
   display: flex;
@@ -1971,6 +1978,11 @@ tbody tr:hover td { background: var(--bg-hover); }
 
   .topbar-breadcrumb { display: none; }
 
+  /* .topbar-breadcrumb was the only flex:1 spacer between the logo and
+     .topbar-actions — hiding it above left the bell/avatar sitting right
+     next to the logo instead of flush against the screen edge. */
+  .topbar-actions { margin-left: auto; }
+
   /* DEF-027: this rule hid every topbar icon button on mobile, which was
      harmless while the bell did nothing. Now that it works, keep the bell —
      a phone is where a notification most needs to be seen — and hide only the
@@ -2839,13 +2851,19 @@ tbody tr:hover td { background: var(--bg-hover); }
 }
 
 /* ═══════════════════════════════════════════════════════════════════════════
-   DOCTOR PORTAL — MOBILE BOTTOM TAB BAR + LOGOUT (Fix 4 + logout UX)
-   Shown only for DOCTOR role on mobile (<768px).
+   MOBILE BOTTOM TAB BAR — shared shape, per-portal container class
+   Shown on mobile (<768px) for portals that opt in: .doctor-bottom-tabs
+   (DoctorBottomTabBar) and .patient-bottom-tabs (PatientBottomTabBar). Each
+   portal gets its own container class (they need independent display:none
+   toggles) but share the same .mobile-tab-item/-icon/-label item styling —
+   added here rather than duplicated per portal, per this file's own "add it
+   to index.css so every portal gets it" rule.
    Desktop: sidebar shown as normal, bottom tabs hidden.
    ═══════════════════════════════════════════════════════════════════════════ */
 
-/* ─── Bottom tab bar — hidden by default (desktop) ──────────────────────── */
-.doctor-bottom-tabs {
+/* ─── Bottom tab bars — hidden by default (desktop) ─────────────────────── */
+.doctor-bottom-tabs,
+.patient-bottom-tabs {
   display: none;
 }
 
@@ -2880,8 +2898,9 @@ tbody tr:hover td { background: var(--bg-hover); }
 /* ─── Mobile: bottom tabs active, sidebar margin removed ────────────────── */
 @media (max-width: 768px) {
 
-  /* Show the bottom tab bar */
-  .doctor-bottom-tabs {
+  /* Show the bottom tab bars */
+  .doctor-bottom-tabs,
+  .patient-bottom-tabs {
     display: flex;
     position: fixed;
     bottom: 0;
@@ -2896,7 +2915,7 @@ tbody tr:hover td { background: var(--bg-hover); }
   }
 
   /* Each tab */
-  .doctor-tab-item {
+  .mobile-tab-item {
     flex: 1;
     display: flex;
     flex-direction: column;
@@ -2915,25 +2934,32 @@ tbody tr:hover td { background: var(--bg-hover); }
     min-height: 44px;
   }
 
-  .doctor-tab-item--active {
+  .mobile-tab-item--active {
     color: var(--brand-accent);
   }
 
   /* Sign out tab — muted red so it reads as "destructive" without being alarming */
-  .doctor-tab-item--signout {
+  .mobile-tab-item--signout {
     color: rgba(255, 130, 130, 0.55);
   }
-  .doctor-tab-item--signout:active {
+  .mobile-tab-item--signout:active {
     color: #f08080;
   }
 
-  .doctor-tab-icon  { display: flex; align-items: center; justify-content: center; height: 20px; }
-  .doctor-tab-label { font-size: 10px; font-weight: 500; line-height: 1; }
+  .mobile-tab-icon  { display: flex; align-items: center; justify-content: center; height: 20px; }
+  .mobile-tab-label { font-size: 10px; font-weight: 500; line-height: 1; }
 
   /* Remove sidebar left margin for doctors on mobile */
   .main-content--doctor {
     margin-left: 0;
     /* Push content above the tab bar */
+    padding-bottom: calc(60px + env(safe-area-inset-bottom)) !important;
+  }
+
+  /* Patient main content: push above the bottom tab bar the same way —
+     .main-content already gets margin-left:0 on mobile from the generic
+     rule above (patient has no desktop-sidebar-width quirk to undo). */
+  .main-content--patient {
     padding-bottom: calc(60px + env(safe-area-inset-bottom)) !important;
   }
 }

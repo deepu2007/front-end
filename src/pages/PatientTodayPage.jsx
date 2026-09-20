@@ -35,15 +35,21 @@ function formatShortDate(dateStr) {
 }
 
 // ─── Checklist chip ──────────────────────────────────────────────────────────
+// Font/padding/gap trimmed down from the base .badge size so all three chips
+// fit on one row even at 360px — three full-text chips ("Results reviewed",
+// "Care plan updated", "Follow-up scheduled") don't fit at .badge's normal
+// 11px/10px-padding sizing on a phone, which is what was pushing the third
+// one onto its own row.
 function ChecklistChip({ label, done }) {
   return (
     <span className="badge" style={{
-      display: 'inline-flex', alignItems: 'center', gap: 6,
+      display: 'inline-flex', alignItems: 'center', gap: 4,
       background: done ? 'var(--green-bg, #e8f5ec)' : 'var(--bg-subtle)',
       color: done ? 'var(--green, #166534)' : 'var(--text-muted)',
       textTransform: 'none', letterSpacing: 'normal', fontWeight: 500,
+      fontSize: 10, padding: '3px 7px', whiteSpace: 'nowrap', flexShrink: 0,
     }}>
-      <Icon name="check" size={11} />
+      <Icon name="check" size={9} />
       {label}
     </span>
   );
@@ -67,16 +73,16 @@ function MilestoneCard({ label, milestone }) {
       onKeyDown={clickable ? (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); navigate(`/patient/results/${milestone.reportId}`); } } : undefined}
     >
       <div aria-hidden="true" className="milestone-card-icon">
-        <Icon name="document" size={16} />
+        <Icon name="document" size={14} />
       </div>
       <div className="milestone-card-body">
-        <div style={{ fontSize: 11, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+        <div style={{ fontSize: 9.5, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.03em' }}>
           {label}
         </div>
-        <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-primary)', marginTop: 2 }}>
+        <div style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--text-primary)', marginTop: 2, lineHeight: 1.25 }}>
           {milestone.label}
         </div>
-        <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 2 }}>
+        <div style={{ fontSize: 10.5, color: 'var(--text-muted)', marginTop: 2, lineHeight: 1.25 }}>
           {formatShortDate(milestone.date)}{milestone.detail ? ` · ${milestone.detail}` : ''}
         </div>
       </div>
@@ -383,7 +389,7 @@ export default function PatientTodayPage() {
               <Icon name={needsAttention ? 'alert' : 'check'} size={14} />
               {needsAttention ? 'A few things need your attention' : 'Nothing needs your attention today'}
             </div>
-            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 12 }}>
+            <div style={{ display: 'flex', gap: 5, flexWrap: 'nowrap', marginTop: 12 }}>
               <ChecklistChip label="Results reviewed" done={!!summary.lastResult} />
               <ChecklistChip label="Care plan updated" done={summary.totalActionItems > 0} />
               <ChecklistChip label="Follow-up scheduled"
