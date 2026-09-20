@@ -41,6 +41,7 @@ test.describe('Patient login (/login)', () => {
     // mustChangePassword account never leaves /login at all, even on a
     // fully successful login. The token landing in localStorage is the
     // actual signal that login succeeded.
-    await page.waitForFunction(() => !!localStorage.getItem('previu_token'), { timeout: 10000 });
+    // Third argument, not second — see e2e/setup/patient.setup.js for why.
+    await page.waitForFunction(() => !!localStorage.getItem('previu_token'), undefined, { timeout: 10000 });
   });
 });
