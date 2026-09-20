@@ -22,7 +22,7 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { PatientAppShell } from '../components/PatientLayout';
+import { PatientAppShell, UploadIcon } from '../components/PatientLayout';
 import { usePatient } from '../context/PatientContext';
 import { useHeavyAssistantRedirect } from '../hooks/useHeavyAssistantRedirect';
 import { fetchPatientSummary } from '../services/patientSummary';
@@ -370,8 +370,25 @@ export default function PatientTodayPage() {
 
           {/* ── Health Journey ── */}
           <div className="card" style={{ margin: 0 }}>
-            <div style={{ fontFamily: 'var(--font-display)', fontSize: 16, fontWeight: 700, color: 'var(--text-primary)', marginBottom: 4 }}>
-              Your Health Journey
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 4 }}>
+              <div style={{ fontFamily: 'var(--font-display)', fontSize: 16, fontWeight: 700, color: 'var(--text-primary)' }}>
+                Your Health Journey
+              </div>
+              {/* Mobile only — see .journey-upload-btn / .topbar-upload in
+                  index.css. Desktop keeps the topbar's "Upload report"; on a
+                  phone that made the topbar's icon row crowded, and this is
+                  the more natural home anyway — right where a patient decides
+                  to add a new report to their timeline, visible whether the
+                  journey below is full or still showing its empty state. */}
+              <button
+                type="button"
+                onClick={() => navigate('/patient/upload')}
+                className="btn btn-accent btn-sm journey-upload-btn"
+                aria-label="Upload report"
+              >
+                <UploadIcon size={14} />
+                Upload
+              </button>
             </div>
             {journey.startedAt && (
               <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
