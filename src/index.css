@@ -1970,6 +1970,17 @@ tbody tr:hover td { background: var(--bg-hover); }
 }
 
 /* ─── Sidebar drawer ─────────────────────────────────────────────────────── */
+/* Hidden by default (desktop) — the mobile media query below overrides this
+   to `block` when the drawer is open. Must come BEFORE that media query:
+   both rules target the same `.sidebar-overlay` class at equal specificity,
+   so whichever is later in source order wins regardless of which media
+   query is active. This used to sit after the mobile block, which meant it
+   always won — `.sidebar-overlay` computed to `display: none` even on a
+   360px viewport with the menu open, so there was nothing there to catch
+   the "click outside to close" click; it fell straight through to whatever
+   page content was underneath. */
+.sidebar-overlay { display: none; }
+
 @media (max-width: 768px) {
   .sidebar {
     transform: translateX(-100%);
@@ -2001,9 +2012,6 @@ tbody tr:hover td { background: var(--bg-hover); }
     display: none;
   }
 }
-
-/* Hide overlay on desktop */
-.sidebar-overlay { display: none; }
 
 /* ─── Main content ───────────────────────────────────────────────────────── */
 @media (max-width: 768px) {
