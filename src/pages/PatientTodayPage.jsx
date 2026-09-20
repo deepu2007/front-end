@@ -81,7 +81,11 @@ function MilestoneCard({ label, milestone }) {
 // consecutive SCORES moves the line: a lower score (improving) steps up, a
 // higher score (worse) steps down.
 const NODE_SPACING = 110;
-const CHART_HEIGHT = 162;
+// 20 Sep 2026: trimmed from 162/30 — the Health Journey card ran noticeably
+// tall on mobile, mostly empty plot area above the line for the common case
+// of one or two nodes. Still enough PAD_TOP for the score number above the
+// highest possible dot (see below) without touching the svg's top edge.
+const CHART_HEIGHT = 148;
 // >= half the label foreignObject's width (110, see LABEL_WIDTH below) so the
 // first/last node's date+label box never extends past the svg's own left/right
 // edge — an svg element clips overflow by default, which was truncating
@@ -90,7 +94,7 @@ const PAD_X = 60;
 // Headroom above the highest possible dot for its score number — the score
 // renders above the dot, not below, so it never collides with the date/label
 // block under the plot.
-const PAD_TOP = 30;
+const PAD_TOP = 26;
 const LABEL_ZONE = 62; // date + up-to-two-line label text under the plot
 const LABEL_WIDTH = 110;
 
@@ -370,25 +374,8 @@ export default function PatientTodayPage() {
 
           {/* ── Health Journey ── */}
           <div className="card" style={{ margin: 0 }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 4 }}>
-              <div style={{ fontFamily: 'var(--font-display)', fontSize: 16, fontWeight: 700, color: 'var(--text-primary)' }}>
-                Your Health Journey
-              </div>
-              {/* Mobile only — see .journey-upload-btn / .topbar-upload in
-                  index.css. Desktop keeps the topbar's "Upload report"; on a
-                  phone that made the topbar's icon row crowded, and this is
-                  the more natural home anyway — right where a patient decides
-                  to add a new report to their timeline, visible whether the
-                  journey below is full or still showing its empty state. */}
-              <button
-                type="button"
-                onClick={() => navigate('/patient/upload')}
-                className="btn btn-accent btn-sm journey-upload-btn"
-                aria-label="Upload report"
-              >
-                <UploadIcon size={14} />
-                Upload
-              </button>
+            <div style={{ fontFamily: 'var(--font-display)', fontSize: 16, fontWeight: 700, color: 'var(--text-primary)', marginBottom: 4 }}>
+              Your Health Journey
             </div>
             {journey.startedAt && (
               <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
@@ -403,6 +390,27 @@ export default function PatientTodayPage() {
               </div>
             )}
           </div>
+
+          {/* Mobile only — see .journey-upload-btn / .topbar-upload in
+              index.css. Desktop keeps the topbar's "Upload report"; on a
+              phone that made the topbar's icon row crowded. Sits below the
+              Health Journey card rather than in its header (20 Sep 2026 —
+              was cramped next to the title and, wrapping to its own full-
+              width row on a narrow screen anyway, added height to the card
+              for no layout benefit) — same footprint as the "Ask about your
+              health story" bar and the records-summary button right below
+              it, so the three read as one stack of actions/entry points
+              rather than one living inside a content card. */}
+          <button
+            type="button"
+            onClick={() => navigate('/patient/upload')}
+            className="btn btn-accent journey-upload-btn"
+            aria-label="Upload report"
+            style={{ width: '100%' }}
+          >
+            <UploadIcon size={14} />
+            Upload report
+          </button>
 
           <AskPreviuBar />
 

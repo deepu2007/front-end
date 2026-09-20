@@ -167,11 +167,11 @@ body {
    Desktop only. Below 768px the topbar already carries the hamburger, logo,
    bell and avatar in a ~40px strip — a fourth icon there read as crowded, and
    unlike those three, this one has an obvious contextual home to move to
-   instead of just shrinking: the "Upload" action in the Today page's Health
-   Journey card header (PatientTodayPage.jsx, .journey-upload-btn) is the same
-   action, shown only on mobile, right where a patient decides to add a new
-   report. Shared here rather than in a portal-local stylesheet — any portal
-   that grows a primary chrome action should get the same treatment.
+   instead of just shrinking: the "Upload report" button on the Today page
+   (PatientTodayPage.jsx, .journey-upload-btn), shown only on mobile, right
+   below the Health Journey card where a patient decides to add a new report.
+   Shared here rather than in a portal-local stylesheet — any portal that
+   grows a primary chrome action should get the same treatment.
 
    Both display toggles below are written as .btn.<name>, not bare .<name> —
    .btn itself sets display: inline-flex and is defined later in this file
@@ -189,11 +189,13 @@ body {
 }
 
 /* Mirror image of .topbar-upload above — mobile only, hidden on desktop where
-   the topbar already has it. */
+   the topbar already has it. Full-width (set inline, alongside the other
+   sibling bars on the Today page) rather than the inline pill it used to be
+   when it sat inside the card header next to the title. */
 .btn.journey-upload-btn { display: none; }
 
 @media (max-width: 768px) {
-  .btn.journey-upload-btn { display: inline-flex; flex-shrink: 0; }
+  .btn.journey-upload-btn { display: inline-flex; }
 }
 
 .topbar-icon-btn {
