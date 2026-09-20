@@ -164,24 +164,36 @@ body {
 }
 
 /* ─── Topbar: Upload report ──────────────────────────────────────────────────
-   The patient portal's one always-available action. Full pill with a label on
-   desktop; below 768px the label drops and it becomes a square that matches the
-   avatar's footprint, so the right-hand cluster stays balanced on a phone.
-   Shared here rather than in a portal-local stylesheet — any portal that grows
-   a primary chrome action should get the same treatment.                     */
+   Desktop only. Below 768px the topbar already carries the hamburger, logo,
+   bell and avatar in a ~40px strip — a fourth icon there read as crowded, and
+   unlike those three, this one has an obvious contextual home to move to
+   instead of just shrinking: the "Upload" action in the Today page's Health
+   Journey card header (PatientTodayPage.jsx, .journey-upload-btn) is the same
+   action, shown only on mobile, right where a patient decides to add a new
+   report. Shared here rather than in a portal-local stylesheet — any portal
+   that grows a primary chrome action should get the same treatment.
+
+   Both display toggles below are written as .btn.<name>, not bare .<name> —
+   .btn itself sets display: inline-flex and is defined later in this file
+   (see .btn), so a same-specificity bare-class override earlier in the
+   cascade loses to it regardless of a media query making it "more specific"
+   in the everyday sense (a media query changes when a rule applies, not its
+   specificity). Confirmed by screenshotting both viewports before landing on
+   this fix — a bare-class version visibly failed to hide either button.    */
 .topbar-upload {
   flex-shrink: 0;
 }
 
 @media (max-width: 768px) {
-  .topbar-upload {
-    /* Square, and sized to .avatar so the cluster reads as one row. */
-    width: 38px;
-    height: 38px;
-    padding: 0;
-    gap: 0;
-  }
-  .topbar-upload-label { display: none; }
+  .btn.topbar-upload { display: none; }
+}
+
+/* Mirror image of .topbar-upload above — mobile only, hidden on desktop where
+   the topbar already has it. */
+.btn.journey-upload-btn { display: none; }
+
+@media (max-width: 768px) {
+  .btn.journey-upload-btn { display: inline-flex; flex-shrink: 0; }
 }
 
 .topbar-icon-btn {
