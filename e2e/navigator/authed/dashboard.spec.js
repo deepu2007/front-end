@@ -6,9 +6,11 @@
 const { test, expect } = require('@playwright/test');
 const { hasSavedSession } = require('../../helpers/authFile');
 
-test.skip(!hasSavedSession('navigator'), 'No saved navigator session — set NAVIGATOR_EMAIL/NAVIGATOR_PASSWORD to enable');
-
+// See e2e/patient/authed/today.spec.js for why this check lives inside the
+// test body rather than at module scope.
 test('dashboard loads for a logged-in navigator', async ({ page }) => {
+  test.skip(!hasSavedSession('navigator'), 'No saved navigator session — set NAVIGATOR_EMAIL/NAVIGATOR_PASSWORD to enable');
+
   await page.goto('/dashboard');
   await expect(page).toHaveURL(/dashboard/);
   await expect(page.locator('.page-header, h1')).toBeVisible();
