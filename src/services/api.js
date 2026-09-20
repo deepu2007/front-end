@@ -209,6 +209,21 @@ export const doctorAvailabilityAPI = {
   getAuditLog:     (doctorId, params)     => api.get(`/doctors/${doctorId}/availability/audit-log`, { params }),
 };
 
+// Navigator's own availability — self-service only, "on his login, can set
+// up his schedule / non-availability just like a doctor." No identity-
+// duality problem to route around here (see doctorAvailabilityAPI's own
+// comment above) — a navigator's JWT resolves straight to their own
+// navigators.id, so there's no separate {navigatorId}-keyed staff family
+// yet (see NavigatorAvailabilityController's javadoc if that's ever needed).
+export const navigatorAvailabilityAPI = {
+  getMyWeekly:     ()               => api.get('/navigators/me/availability/weekly'),
+  setMyWeekly:     (data)           => api.put('/navigators/me/availability/weekly', data),
+  getMyOverrides:  (params)         => api.get('/navigators/me/availability/overrides', { params }),
+  setMyOverride:   (date, data)     => api.put(`/navigators/me/availability/overrides/${date}`, data),
+  clearMyOverride: (date)           => api.delete(`/navigators/me/availability/overrides/${date}`),
+  getMyAuditLog:   (params)         => api.get('/navigators/me/availability/audit-log', { params }),
+};
+
 // ─── Health Records ────────────────────────────────────────────────────────
 export const recordAPI = {
   listByPatient: (patientId, params) =>

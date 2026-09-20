@@ -1,18 +1,21 @@
 // src/components/DoctorAvailabilityEditor.jsx
 //
-// Shared editor for a doctor's real availability — weekly recurring hours
-// plus date-specific overrides (a day off, or custom hours for one date) —
-// used by both the doctor portal's self-service page and the navigator
-// portal's per-doctor staff page. `mode` picks which half of
-// doctorAvailabilityAPI to call; the two audiences see identical UI and
-// write to the identical backend rows (staff editing a doctor's schedule and
-// that doctor editing it themselves show up as the same data either way).
+// Shared editor for a doctor's OR a navigator's real availability — weekly
+// recurring hours plus date-specific overrides (a day off, or custom hours
+// for one date). `kind` picks doctorAvailabilityAPI vs navigatorAvailabilityAPI;
+// `mode` picks which half of that API to call ('self' needs no id — the
+// backend resolves it from the JWT — 'staff' needs `doctorId`, only used for
+// kind="doctor" today; navigator editing is self-service only, see
+// NavigatorAvailabilityController's javadoc for why no {navigatorId} staff
+// family exists yet). Kept the doctor-centric name/backend table names
+// (doctor_availability_*) rather than renaming everything generic — see
+// V133__navigator_availability.sql's migration comment for why.
 //
 // Replaces the previously fully hardcoded 9am-5pm-for-every-doctor slot
 // generation on the backend — see DoctorAvailabilityService.
 
 import React, { useState, useEffect, useCallback } from 'react';
-import { doctorAvailabilityAPI } from '../services/api';
+import { doctorAvailabilityAPI, navigatorAvailabilityAPI } from '../services/api';
 
 const DAY_LABELS = {
   1: 'Monday', 2: 'Tuesday', 3: 'Wednesday', 4: 'Thursday',
@@ -40,23 +43,24 @@ function toInputTime(t) {
 
 let nextClientId = 1;
 
-export default function DoctorAvailabilityEditor({ mode, doctorId }) {
+export default function DoctorAvailabilityEditor({ mode, doctorId, kind = 'doctor' }) {
+  const source = kind === 'navigator' ? navigatorAvailabilityAPI : doctorAvailabilityAPI;
   const api = mode === 'self'
     ? {
-        getWeekly:     doctorAvailabilityAPI.getMyWeekly,
-        setWeekly:     doctorAvailabilityAPI.setMyWeekly,
-        getOverrides:  doctorAvailabilityAPI.getMyOverrides,
-        setOverride:   doctorAvailabilityAPI.setMyOverride,
-        clearOverride: doctorAvailabilityAPI.clearMyOverride,
-        getAuditLog:   doctorAvailabilityAPI.getMyAuditLog,
+        getWeekly:     source.getMyWeekly,
+        setWeekly:     source.setMyWeekly,
+        getOverrides:  source.getMyOverrides,
+        setOverride:   source.setMyOverride,
+        clearOverride: source.clearMyOverride,
+        getAuditLog:   source.getMyAuditLog,
       }
     : {
-        getWeekly:     ()               => doctorAvailabilityAPI.getWeekly(doctorId),
-        setWeekly:     (data)           => doctorAvailabilityAPI.setWeekly(doctorId, data),
-        getOverrides:  (params)         => doctorAvailabilityAPI.getOverrides(doctorId, params),
-        setOverride:   (date, data)     => doctorAvailabilityAPI.setOverride(doctorId, date, data),
-        clearOverride: (date)           => doctorAvailabilityAPI.clearOverride(doctorId, date),
-        getAuditLog:   (params)         => doctorAvailabilityAPI.getAuditLog(doctorId, params),
+        getWeekly:     ()               => source.getWeekly(doctorId),
+        setWeekly:     (data)           => source.setWeekly(doctorId, data),
+        getOverrides:  (params)         => source.getOverrides(doctorId, params),
+        setOverride:   (date, data)     => source.setOverride(doctorId, date, data),
+        clearOverride: (date)           => source.clearOverride(doctorId, date),
+        getAuditLog:   (params)         => source.getAuditLog(doctorId, params),
       };
 
   // ── Weekly schedule ──────────────────────────────────────────────────────
@@ -75,7 +79,7 @@ export default function DoctorAvailabilityEditor({ mode, doctorId }) {
       .catch(() => setWeeklyMsg({ type: 'error', text: 'Could not load the weekly schedule.' }))
       .finally(() => setWeeklyLoading(false));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [doctorId, mode]);
+  }, [doctorId, mode, kind]);
 
   useEffect(() => { loadWeekly(); }, [loadWeekly]);
 
@@ -124,7 +128,7 @@ export default function DoctorAvailabilityEditor({ mode, doctorId }) {
       .catch(() => setOvMsg({ type: 'error', text: 'Could not load overrides.' }))
       .finally(() => setOverridesLoading(false));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [doctorId, mode]);
+  }, [doctorId, mode, kind]);
 
   useEffect(() => { loadOverrides(); }, [loadOverrides]);
 
