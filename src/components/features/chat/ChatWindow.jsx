@@ -142,7 +142,7 @@ function QuickActions({ onSelect, disabled }) {
 // ─── Main ChatWindow ─────────────────────────────────────────────────────────
 export default function ChatWindow({
   displayMessages, isLoading, onSend, onUpload, onConfirmUploadType, onConfirmModelSelection, onClear, patient, onClose, compact,
-  welcomeSummary, initialPrompt, summaryReady = true, assistantMode = 'LIGHT',
+  welcomeSummary, initialPrompt, autoSend = false, summaryReady = true, assistantMode = 'LIGHT',
 }) {
   // LIGHT (default) is the simplified assistant screen — no quick-action
   // shortcuts or stat cards, since HEAVY covers that ground with the full
@@ -204,12 +204,26 @@ export default function ChatWindow({
     return result;
   }, [displayMessages.length]);
 
+  // autoSend (set by the Today screen's "Ask about your health story" bar —
+  // the patient's own already-typed query, unlike a suggested question from
+  // a report page) sends the carried-over prompt itself instead of just
+  // pre-filling the textarea. Held off until summaryReady so it isn't sent
+  // with the triage context still null, and autoSentRef guards against
+  // re-sending if inputDisabled flips again later (e.g. a follow-up message
+  // going out).
+  const autoSentRef = useRef(false);
   useEffect(() => {
-    if (initialPrompt) {
+    if (!initialPrompt) return;
+    if (autoSend) {
+      if (!inputDisabled && !autoSentRef.current) {
+        autoSentRef.current = true;
+        onSend(initialPrompt);
+      }
+    } else {
       setInput(initialPrompt);
       setTimeout(() => textareaRef.current?.focus(), 100);
     }
-  }, [initialPrompt]);
+  }, [initialPrompt, autoSend, inputDisabled, onSend]);
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
