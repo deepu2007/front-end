@@ -99,6 +99,19 @@ export const patientAPI = {
   update: (id, data) => api.put(`/patients/${id}`, data),
   delete: (id)       => api.delete(`/patients/${id}`),
   stats:  ()         => api.get('/patients/stats/total-active'),
+  // Profile photo — GET proxies image bytes through the backend rather than
+  // handing out a URL (see PatientAvatarController's own javadoc for why),
+  // so this is fetched as a blob and turned into an object URL by the
+  // caller, not used directly as an <img> src.
+  getAvatar:    (id)       => api.get(`/patients/${id}/avatar`, { responseType: 'blob' }),
+  uploadAvatar: (id, file) => {
+    const formData = new FormData();
+    formData.append('file', file);
+    return api.post(`/patients/${id}/avatar`, formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    });
+  },
+  deleteAvatar: (id) => api.delete(`/patients/${id}/avatar`),
   // 8 Sep 2026 — CSV export, ADMIN/HEALTH_NAVIGATOR only on the backend.
   // Exports every patient matching the current search/status filter (not
   // just the current page) — mirrors list()'s params, minus pagination.

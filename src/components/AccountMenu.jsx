@@ -19,7 +19,11 @@ import { NavLink } from 'react-router-dom';
 import Icon from './Icon';
 
 /**
- * @param {string}  initials     1–2 letters for the avatar
+ * @param {string}  initials     1–2 letters for the avatar (fallback when no avatarUrl)
+ * @param {string}  [avatarUrl]  a photo to show instead of initials — an object
+ *        URL from a blob fetch, not a bare API path (the avatar endpoints are
+ *        authenticated; only the patient portal supplies this today, see
+ *        PatientContext's own avatarUrl)
  * @param {string}  name         display name in the dropdown header
  * @param {string}  role         role line under the name ("Patient", "Doctor"…)
  * @param {string}  [secondary]  third line — email or phone
@@ -29,6 +33,7 @@ import Icon from './Icon';
  */
 export default function AccountMenu({
   initials,
+  avatarUrl,
   name,
   role,
   secondary,
@@ -73,7 +78,9 @@ export default function AccountMenu({
         aria-haspopup="true"
         title={name ? `${name}${role ? ` · ${role}` : ''}` : 'Account menu'}
       >
-        {initials}
+        {avatarUrl
+          ? <img src={avatarUrl} alt="" className="topbar-avatar-img" />
+          : initials}
       </button>
 
       {open && (
