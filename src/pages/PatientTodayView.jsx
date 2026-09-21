@@ -216,8 +216,7 @@ function HealthScoreChart({ journey }) {
 
 function ChapterCard({ accent, eyebrow, title, date, note, children }) {
   return (
-    <div className="card" style={{
-      margin: 0, minWidth: 220, maxWidth: 220, flexShrink: 0,
+    <div className="card today-chapter-card" style={{
       borderTop: `3px solid ${accent}`, display: 'flex', flexDirection: 'column', gap: 8,
     }}>
       <div style={{ fontSize: 10, fontWeight: 700, letterSpacing: '0.06em', color: accent, textTransform: 'uppercase' }}>
@@ -280,7 +279,7 @@ export default function PatientTodayView({ patient, summary, journey, recordsCou
   const pendingCount = checklist.filter(c => !c.done).length;
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+    <div className="page-shell page-shell--wide" style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
       {/* ── Health Score hero ── */}
       <div className="card" style={{ margin: 0, position: 'relative' }}>
         {latestHealthScore != null && (
@@ -293,7 +292,13 @@ export default function PatientTodayView({ patient, summary, journey, recordsCou
             </div>
           </div>
         )}
-        <HealthScoreChart journey={journey} />
+        {/* Capped and centered so the line chart stays a readable "sparkline"
+           density instead of stretching paper-thin across a wide desktop
+           hero card — the surrounding score/greeting/trend text is free to
+           use the card's full width either way. */}
+        <div className="today-chart-wrap">
+          <HealthScoreChart journey={journey} />
+        </div>
 
         <div className="today-hero-footer">
           <div>
@@ -374,7 +379,7 @@ export default function PatientTodayView({ patient, summary, journey, recordsCou
             View all →
           </button>
         </div>
-        <div style={{ display: 'flex', gap: 12, overflowX: 'auto', WebkitOverflowScrolling: 'touch', margin: '0 -4px', padding: '4px' }}>
+        <div className="today-chapters-row">
           {journey.latestMilestone && (
             <ChapterCard
               accent="var(--red, #c0392b)"
