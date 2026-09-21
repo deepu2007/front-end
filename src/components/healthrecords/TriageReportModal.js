@@ -2826,22 +2826,34 @@ export default function TriageReportModal({
 
   // Clinical Detail (Layer 11 "Navigator Actions" — internal escalation
   // directives written for a navigator/physician to act on, e.g. "Flag for
-  // same-day physician review") is Nav/Doctor/Admin only. readOnly is set
-  // exclusively by PatientTriageResultPage, so filtering it out here also
-  // keeps it out of numbering — the patient's tab bar just goes straight
-  // from "07 Your Checklist" to "08 Lifestyle" rather than skipping a number.
-  const TABS = [
-    { id:'overview',      n:'01', label:'Overview' },
-    { id:'markers',       n:'02', label:'Claude Model-Scored Markers' },
-    { id:'deterministic', n:'03', label:'Deterministic Model Scored Markers' },
-    { id:'risk',          n:'04', label:'Disease Risk' },
-    { id:'trajectory',    n:'05', label:'Trajectory' },
-    { id:'convergence',   n:'06', label:'Convergence' },
-    { id:'actions',       n:'07', label:'Your Checklist' },
-    ...(readOnly ? [] : [{ id:'careplan', n:'08', label:'Clinical Detail' }]),
-    { id:'lifestyle',     n: readOnly ? '08' : '09', label:'Lifestyle' },
-    { id:'confounds',     n: readOnly ? '09' : '10', label:'Confounds' },
-  ];
+  // same-day physician review") is Nav/Doctor/Admin only, same as Claude
+  // Model-Scored Markers, Disease Risk, Convergence and Confounds — all five
+  // are internal clinical-detail views, not something a patient (or a
+  // subscriber, who never reaches this modal at all today — their portal
+  // only shows the compact TriageBody summary in
+  // SubscriberBeneficiaryDetailPage.jsx) should see. readOnly is set
+  // exclusively by PatientTriageResultPage, so gating on it here covers both
+  // audiences without touching the navigator/doctor tab set at all.
+  const TABS = readOnly
+    ? [
+        { id:'overview',      n:'01', label:'Overview' },
+        { id:'deterministic', n:'02', label:'Deterministic Model Scored Markers' },
+        { id:'trajectory',    n:'03', label:'Trajectory' },
+        { id:'actions',       n:'04', label:'Your Checklist' },
+        { id:'lifestyle',     n:'05', label:'Lifestyle' },
+      ]
+    : [
+        { id:'overview',      n:'01', label:'Overview' },
+        { id:'markers',       n:'02', label:'Claude Model-Scored Markers' },
+        { id:'deterministic', n:'03', label:'Deterministic Model Scored Markers' },
+        { id:'risk',          n:'04', label:'Disease Risk' },
+        { id:'trajectory',    n:'05', label:'Trajectory' },
+        { id:'convergence',   n:'06', label:'Convergence' },
+        { id:'actions',       n:'07', label:'Your Checklist' },
+        { id:'careplan',      n:'08', label:'Clinical Detail' },
+        { id:'lifestyle',     n:'09', label:'Lifestyle' },
+        { id:'confounds',     n:'10', label:'Confounds' },
+      ];
 
   const modal = (
     <div className="rpt-overlay">
@@ -2931,26 +2943,22 @@ export default function TriageReportModal({
           {/* Tab panels */}
           <div className="rpt-tab-panel">
             {tab === 'overview'    && <OverviewTab    triage={triageResult} markers={markers} missing={allMissing} />}
-            {tab === 'markers'       && <MarkersTab             markers={markers} triage={triageResult} />}
+            {tab === 'markers' && !readOnly && <MarkersTab markers={markers} triage={triageResult} />}
             {tab === 'deterministic' && <DeterministicMarkersTab m3={m3Evidence} triage={triageResult} readOnly={readOnly} />}
-            {tab === 'risk'          && <RiskErrorBoundary><RiskTab triage={triageResult} markers={markers} /></RiskErrorBoundary>}
+            {tab === 'risk' && !readOnly && <RiskErrorBoundary><RiskTab triage={triageResult} markers={markers} /></RiskErrorBoundary>}
             {tab === 'trajectory'  && <TrajectoryTab  triage={triageResult} markers={markers} history={triageHistory} healthRecord={healthRecord} patient={patient} />}
-            {tab === 'convergence' && <ConvergenceTab triage={triageResult} markers={markers} />}
+            {tab === 'convergence' && !readOnly && <ConvergenceTab triage={triageResult} markers={markers} />}
             {tab === 'actions'     && <ActionPlanTab  triage={triageResult} missing={allMissing} patientId={patient?.id} recordId={healthRecord?.id} navigatorId={navigatorId} patient={patient} drawDate={healthRecord?.drawDate} readOnly={readOnly} />}
             {tab === 'careplan' && !readOnly && <CarePlanTab triage={triageResult} />}
             {tab === 'lifestyle'   && <LifestyleTab   triage={triageResult} patientId={patient?.id} recordId={healthRecord?.id} />}
-            {tab === 'confounds' && (
-              readOnly ? (
-                <PatientConfoundsTab patient={patient} source="PATIENT_SELF_SERVICE" />
-              ) : (
-                <PatientConfoundsTab
-                  patient={patient}
-                  currentUserId={confoundStaffId}
-                  source="NAVIGATOR"
-                  report={{ id: triageResult.id, drawDate: healthRecord?.drawDate }}
-                  onReevaluated={onReevaluated}
-                />
-              )
+            {tab === 'confounds' && !readOnly && (
+              <PatientConfoundsTab
+                patient={patient}
+                currentUserId={confoundStaffId}
+                source="NAVIGATOR"
+                report={{ id: triageResult.id, drawDate: healthRecord?.drawDate }}
+                onReevaluated={onReevaluated}
+              />
             )}
           </div>
 
