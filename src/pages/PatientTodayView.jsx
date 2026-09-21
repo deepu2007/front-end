@@ -34,7 +34,8 @@ import { formatShortDate, AskPreviuBar } from './PatientTodayPage';
 // overlapping labels once the wrapper was widened for desktop. DEFAULT_CHART_W
 // is only the pre-measurement fallback for the very first paint.
 const DEFAULT_CHART_W = 320;
-const CHART_H = 170;
+// CHART_H isn't a constant here — HealthScoreChart picks it from CHART_W
+// (flatter on a phone-width card) — see its own comment there.
 const PAD_X = 20; // room for the y-axis score numbers, left of the plot
 const PAD_TOP = 34; // headroom for the big score number over the topmost point
 const PAD_BOTTOM = 34; // room for the x-axis date/label row
@@ -129,6 +130,12 @@ function HealthScoreChart({ journey }) {
   }
 
   const CHART_W = Math.round(measuredWidth) || DEFAULT_CHART_W;
+  // Flatter on a phone-width card so the hero fits more of the screen above
+  // the fold alongside the chapter cards and the "Ask about your health
+  // story" bar below it — the fixed 170 was tuned back when the chart sat
+  // in a narrower, unmeasured mobile card and had no such competition for
+  // vertical space.
+  const CHART_H = CHART_W < 400 ? 130 : 170;
 
   const latest = past[past.length - 1];
   const scores = past.map(p => p.healthScore);
@@ -296,12 +303,12 @@ function ChapterCard({ accent, accentBg, accentText, eyebrow, title, date, note,
       </div>
       {date && <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>{formatShortDate(date)}</div>}
       {title && (
-        <div style={{ fontFamily: 'var(--font-display)', fontSize: 17, fontWeight: 700, color: 'var(--text-primary)', lineHeight: 1.25 }}>
+        <div className="today-chapter-title" style={{ fontFamily: 'var(--font-display)', fontSize: 17, fontWeight: 700, color: 'var(--text-primary)', lineHeight: 1.25 }}>
           {title}
         </div>
       )}
       {note && (
-        <div style={{
+        <div className="today-chapter-note" style={{
           fontSize: 12, color: accentText || 'var(--text-secondary)', background: accentBg || 'var(--bg-subtle)',
           borderRadius: 'var(--radius-sm)', padding: '8px 10px', lineHeight: 1.4,
           display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8,
@@ -317,11 +324,11 @@ function ChapterCard({ accent, accentBg, accentText, eyebrow, title, date, note,
 
 function QuickActionButton({ icon, label, sublabel, onClick }) {
   return (
-    <button type="button" onClick={onClick} className="card" style={{
+    <button type="button" onClick={onClick} className="card today-quick-action" style={{
       margin: 0, flex: 1, display: 'flex', alignItems: 'center', gap: 10,
       cursor: 'pointer', textAlign: 'left', border: '1px solid var(--border)',
     }}>
-      <div aria-hidden="true" style={{
+      <div aria-hidden="true" className="today-quick-action-icon" style={{
         width: 34, height: 34, borderRadius: '50%', background: 'var(--bg-subtle)',
         display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, color: 'var(--teal)',
       }}>
@@ -353,12 +360,12 @@ export default function PatientTodayView({ patient, summary, journey, recordsCou
   const pendingCount = checklist.filter(c => !c.done).length;
 
   return (
-    <div className="page-shell page-shell--wide" style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+    <div className="page-shell page-shell--wide today-page" style={{ display: 'flex', flexDirection: 'column' }}>
       {/* ── Health Score hero ── */}
-      <div className="card" style={{ margin: 0, position: 'relative' }}>
+      <div className="card today-hero-card" style={{ margin: 0, position: 'relative' }}>
         {latestHealthScore != null && (
           <div style={{ textAlign: 'center', marginBottom: 4 }}>
-            <div style={{ fontFamily: 'var(--font-display)', fontSize: 44, fontWeight: 700, color: 'var(--text-primary)', lineHeight: 1 }}>
+            <div className="today-score" style={{ fontFamily: 'var(--font-display)', fontSize: 44, fontWeight: 700, color: 'var(--text-primary)', lineHeight: 1 }}>
               {latestHealthScore}
             </div>
             <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: '0.12em', color: 'var(--teal)', textTransform: 'uppercase' }}>
@@ -379,7 +386,7 @@ export default function PatientTodayView({ patient, summary, journey, recordsCou
             <div style={{ fontSize: 10, fontWeight: 700, letterSpacing: '0.1em', color: 'var(--text-muted)', textTransform: 'uppercase' }}>
               {greeting}
             </div>
-            <div style={{ fontFamily: 'var(--font-display)', fontStyle: 'italic', fontSize: 26, fontWeight: 700, color: 'var(--text-primary)' }}>
+            <div className="today-greeting-name" style={{ fontFamily: 'var(--font-display)', fontStyle: 'italic', fontSize: 26, fontWeight: 700, color: 'var(--text-primary)' }}>
               {patient?.firstName || 'there'}.
             </div>
           </div>

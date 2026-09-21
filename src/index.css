@@ -779,6 +779,32 @@ body {
   }
 }
 
+.today-page { gap: 20px; }
+
+/* Phone-width compaction — on a 360-420px phone the hero card, attention
+   banner, chapter row and quick actions previously left the "Ask about
+   your health story" bar (and often the chapter cards themselves) below
+   the fold, forcing a scroll before a patient could even see they existed.
+   Trims padding/type sizes across the same sections rather than any single
+   one, since no single section was the sole cause. Scoped to .today-page
+   (only PatientTodayView uses it), not .card generally, so nothing else
+   in the app is affected. */
+@media (max-width: 480px) {
+  .today-page { gap: 12px; }
+
+  .today-hero-card { padding: 14px; }
+  .today-score { font-size: 34px !important; }
+  .today-hero-footer { margin-top: 8px; padding-top: 8px; }
+  .today-greeting-name { font-size: 21px !important; }
+
+  .today-chapter-card { padding: 14px; }
+  .today-chapter-title { font-size: 15px !important; }
+  .today-chapter-note { padding: 6px 8px !important; }
+
+  .today-quick-action { padding: 12px; }
+  .today-quick-action-icon { width: 28px !important; height: 28px !important; }
+}
+
 .card-title {
   font-size: 13px;
   font-weight: 700;
