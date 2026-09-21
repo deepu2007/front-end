@@ -90,7 +90,7 @@ export default function HumanChatWindow({
         <div style={{ minWidth: 0 }}>
           <div style={{
             fontFamily: 'var(--font-body)', fontSize: 14,
-            fontWeight: 700, color: 'var(--text-inverse)',
+            fontWeight: 700, color: 'var(--text-on-brand-dark)',
             overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
           }}>
             {counterpartName || 'Conversation'}
@@ -129,7 +129,7 @@ export default function HumanChatWindow({
               <div style={{
                 maxWidth: '75%', minWidth: 0, padding: '9px 14px', borderRadius: isMine ? '14px 14px 4px 14px' : '14px 14px 14px 4px',
                 background: isMine ? 'var(--brand-dark)' : 'var(--bg-surface)',
-                color: isMine ? 'var(--text-inverse)' : 'var(--text-primary)',
+                color: isMine ? 'var(--text-on-brand-dark)' : 'var(--text-primary)',
                 border: isMine ? 'none' : '1px solid var(--border)',
                 fontSize: 13.5, lineHeight: 1.5, fontFamily: 'var(--font-body)',
                 boxSizing: 'border-box',
