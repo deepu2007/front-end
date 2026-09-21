@@ -28,8 +28,9 @@ import { useHeavyAssistantRedirect } from '../hooks/useHeavyAssistantRedirect';
 import { fetchPatientSummary } from '../services/patientSummary';
 import { healthJourneyAPI, healthRecordAPI } from '../services/api';
 import Icon from '../components/Icon';
+import PatientTodayDarkView from './PatientTodayDarkView';
 
-function formatShortDate(dateStr) {
+export function formatShortDate(dateStr) {
   if (!dateStr) return '';
   return new Date(dateStr).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
 }
@@ -258,7 +259,7 @@ function JourneyChart({ milestones, nextMilestone }) {
 }
 
 // ─── Ask Previu input — hands off to the chat screen ─────────────────────────
-function AskPreviuBar() {
+export function AskPreviuBar() {
   const navigate = useNavigate();
   const [value, setValue] = useState('');
 
@@ -360,6 +361,15 @@ export default function PatientTodayPage() {
   if (profile?.assistantMode === 'HEAVY') return null;
 
   const loading = summary === null || journey === null;
+
+  if (!loading && profile?.theme === 'DARK') {
+    return (
+      <PatientAppShell>
+        <PatientTodayDarkView patient={patient} summary={summary} journey={journey} recordsCount={recordsCount} />
+      </PatientAppShell>
+    );
+  }
+
   const hour = new Date().getHours();
   const greeting = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
   const dateLabel = new Date().toLocaleDateString('en-IN', {
