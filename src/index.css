@@ -222,35 +222,25 @@ body {
    Desktop only. Below 768px the topbar already carries the hamburger, logo,
    bell and avatar in a ~40px strip — a fourth icon there read as crowded, and
    unlike those three, this one has an obvious contextual home to move to
-   instead of just shrinking: the "Upload report" button on the Today page
-   (PatientTodayPage.jsx, .journey-upload-btn), shown only on mobile, right
-   below the Health Journey card where a patient decides to add a new report.
-   Shared here rather than in a portal-local stylesheet — any portal that
-   grows a primary chrome action should get the same treatment.
+   instead of just shrinking: the Today screen's own "Upload" quick action
+   (PatientTodayView.jsx), which every patient already sees there regardless
+   of portal theme. Shared here rather than in a portal-local stylesheet —
+   any portal that grows a primary chrome action should get the same
+   treatment.
 
-   Both display toggles below are written as .btn.<name>, not bare .<name> —
-   .btn itself sets display: inline-flex and is defined later in this file
-   (see .btn), so a same-specificity bare-class override earlier in the
-   cascade loses to it regardless of a media query making it "more specific"
-   in the everyday sense (a media query changes when a rule applies, not its
-   specificity). Confirmed by screenshotting both viewports before landing on
-   this fix — a bare-class version visibly failed to hide either button.    */
+   Written as .btn.topbar-upload, not bare .topbar-upload — .btn itself sets
+   display: inline-flex and is defined later in this file (see .btn), so a
+   same-specificity bare-class override earlier in the cascade loses to it
+   regardless of a media query making it "more specific" in the everyday
+   sense (a media query changes when a rule applies, not its specificity).
+   Confirmed by screenshotting both viewports before landing on this fix —
+   a bare-class version visibly failed to hide the button.                 */
 .topbar-upload {
   flex-shrink: 0;
 }
 
 @media (max-width: 768px) {
   .btn.topbar-upload { display: none; }
-}
-
-/* Mirror image of .topbar-upload above — mobile only, hidden on desktop where
-   the topbar already has it. Full-width (set inline, alongside the other
-   sibling bars on the Today page) rather than the inline pill it used to be
-   when it sat inside the card header next to the title. */
-.btn.journey-upload-btn { display: none; }
-
-@media (max-width: 768px) {
-  .btn.journey-upload-btn { display: inline-flex; }
 }
 
 .topbar-icon-btn {
@@ -670,74 +660,12 @@ body {
   margin-bottom: 18px;
 }
 
-/* Today screen's Latest/Next Health Journey milestone cards. Real classes
-   rather than inline flex styles on purpose — several mobile rules below
-   flip any inline `display: flex` + `gap` div inside a .card to a column
-   layout (written for other cards' button rows), and matched this one too:
-   with the row flipped to column, milestone-card's own `flex: 1 1 240px`
-   (a WIDTH hint for sitting side by side) got reinterpreted as a 240px
-   HEIGHT, ballooning each card. Real classes aren't visible to those
-   `[style*="..."]` selectors, so they can't collide the same way. */
-/* Tighter padding than the base .card — used only on the Health Journey
-   card, which stacks a title, the chart and the milestone row and ran tall
-   on mobile even after the chart itself was trimmed (see CHART_HEIGHT/
-   PAD_TOP in PatientTodayPage.jsx). Layered on top of .card, not a
-   replacement for it. */
-.journey-card {
-  padding: 16px 18px;
-}
-
-.milestone-row {
-  display: flex;
-  gap: 10px;
-  flex-wrap: nowrap;
-  margin-top: 8px;
-}
-
-/* flex: 1 1 0 (not a fixed-px basis) so the two cards always split the row
-   evenly and never wrap to their own line, even on a narrow phone — their
-   text truncates instead (see the ellipsis rules on the inner divs below). */
-.milestone-card {
-  display: flex;
-  gap: 8px;
-  flex: 1 1 0;
-  min-width: 0;
-  margin: 0;
-  padding: 8px 9px;
-}
-
-.milestone-card-body {
-  min-width: 0;
-}
-
-/* Wraps at word boundaries rather than truncating — an ellipsis here was
-   cutting off real content ("New fin…", "21 Aug 2…"), which is worse than
-   a second line. Deliberately NOT overflow-wrap:break-word — that broke
-   ordinary words mid-character ("appointmen"/"t") whenever the available
-   width was merely tight rather than genuinely too small for the whole
-   word; normal wrapping only breaks a word that cannot possibly fit even
-   alone on its own line, which the icon/padding trims below (plus the
-   smaller inline font sizes on MilestoneCard's own text) are sized to
-   avoid for realistic content. */
-.milestone-card-body > div {
-  overflow-wrap: normal;
-}
-
-.milestone-card-icon {
-  width: 24px;
-  height: 24px;
-  border-radius: 50%;
-  background: var(--bg-subtle);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-}
-
-/* Today screen (dark theme) — same reasoning as .milestone-row/.milestone-
-   card above: real classes instead of inline flex styles, so these rows
-   inside a .card can't be caught by the "stack quick actions on mobile"
-   `.card div[style*="display: flex"]...` rules further down this file. */
+/* Today screen — real classes rather than inline flex styles on purpose:
+   several mobile rules below flip any inline `display: flex` + `gap` div
+   inside a .card to a column layout (written for other cards' button
+   rows), and would match plain inline flex styles here too. Real classes
+   aren't visible to those `[style*="..."]` selectors, so they can't
+   collide the same way. */
 .today-hero-footer {
   display: flex;
   justify-content: space-between;

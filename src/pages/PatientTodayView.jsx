@@ -1,12 +1,14 @@
-// src/pages/PatientTodayDarkView.jsx
+// src/pages/PatientTodayView.jsx
 //
-// The Today screen's content when the patient has opted into the DARK theme
-// (PatientSettingsPage's "Appearance" section) — a redesign (Figma) built
-// around a single "Health Score" hero chart instead of the light theme's
-// Health-Journey-card-plus-checklist layout. Rendered by PatientTodayPage,
-// which does the data fetching (summary/journey/recordsCount) and theme
-// branching; this component is pure presentation over that same data, so
-// the two themes can never disagree about the underlying facts.
+// The Today screen's content — a "Health Score" hero chart, an attention
+// banner, a horizontally-scrolling "Your Chapters" row, and quick actions.
+// Shared by both portal themes (PatientSettingsPage's "Appearance" section):
+// only the colors differ, via the var(--token) values .app-shell's
+// data-theme attribute switches between (see index.css's
+// .app-shell[data-theme="dark"] block) — this file has no theme branching
+// of its own. Rendered by PatientTodayPage, which does the data fetching
+// (summary/journey/recordsCount); this component is pure presentation over
+// that same data.
 //
 // "Health Score" is a new framing over the existing backend field, not a
 // new one: HealthJourneyDTO.Milestone.score is a RISK score (lower is
@@ -49,10 +51,8 @@ function toHealthScore(riskScore) {
 
 // Past scored milestones (health score, ascending is healthier), capped to
 // the most recent MAX_CHART_POINTS, plus one optional future/tentative
-// point — same node shape the light theme's JourneyChart builds, just
-// re-derived here since the two charts don't otherwise share code. Both
-// this chart and the parent's trend/"Since" text call this same function,
-// so "baseline" always means the same report in both places.
+// point. Both this chart and the parent's trend/"Since" text call this
+// same function, so "baseline" always means the same report in both places.
 function buildScoreNodes(milestones, nextMilestone) {
   const allPast = (milestones || [])
     .filter(m => m.score != null)
@@ -262,7 +262,7 @@ function QuickActionButton({ icon, label, sublabel, onClick }) {
   );
 }
 
-export default function PatientTodayDarkView({ patient, summary, journey, recordsCount }) {
+export default function PatientTodayView({ patient, summary, journey, recordsCount }) {
   const navigate = useNavigate();
 
   const hour = new Date().getHours();
