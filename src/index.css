@@ -698,6 +698,49 @@ body {
   justify-content: space-between;
 }
 
+/* Caps the line chart's own width so it stays a readable "sparkline"
+   density on a wide desktop hero card instead of stretching paper-thin —
+   the hero card itself still spans .page-shell--wide's full 960px, this
+   only bounds the <svg>. No-op below 560px viewport width, where the card
+   is already narrower than the cap. */
+.today-chart-wrap {
+  max-width: 560px;
+  margin: 0 auto;
+}
+
+/* Latest/Upcoming/Archive cards. Phone: a fixed-width horizontal scroller,
+   same as the light theme's old milestone row. Desktop: fixed width inside
+   a --wide (960px) page-shell left 2-3 cards stranded on the left with a
+   few hundred px of dead space to their right — exactly the "not
+   responsive" complaint a UX pass on the desktop view raised — so above
+   768px the cards grow to fill the row evenly instead. */
+.today-chapters-row {
+  display: flex;
+  gap: 12px;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  margin: 0 -4px;
+  padding: 4px;
+}
+
+.today-chapter-card {
+  margin: 0;
+  min-width: 220px;
+  max-width: 220px;
+  flex-shrink: 0;
+}
+
+@media (min-width: 769px) {
+  .today-chapters-row {
+    overflow-x: visible;
+  }
+  .today-chapter-card {
+    min-width: 0;
+    max-width: none;
+    flex: 1 1 0;
+  }
+}
+
 .card-title {
   font-size: 13px;
   font-weight: 700;
