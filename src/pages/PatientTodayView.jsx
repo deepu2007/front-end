@@ -33,7 +33,18 @@ const DEFAULT_CHART_W = 320;
 // container's width (flatter on a phone-width card) — see its own comment.
 const PAD_X = 12; // breathing room so the first/last dot isn't clipped
 const PAD_TOP = 34; // headroom for the big score number over the topmost point
-const PAD_BOTTOM = 34; // room for the x-axis date/label row
+// Room for the x-axis date/label row — tall enough for TWO staggered rows
+// (see LABEL_STAGGER_Y below), not just one, even though a given label only
+// ever occupies one of them.
+const PAD_BOTTOM = 54;
+// Odd-indexed points drop their label by this many px. LABEL_W is a fixed
+// box regardless of how tightly points are actually spaced (full history on
+// a narrow phone can pack points closer than LABEL_W), so adjacent labels'
+// boxes can genuinely overlap — staggering means that only ever happens
+// between same-row labels, which sit a full POINT_SPACING*2 apart and never
+// collide, instead of between adjacent ones, which is what read as jumbled/
+// concatenated text before this.
+const LABEL_STAGGER_Y = 20;
 // Every scored milestone gets its own evenly-spaced point — POINT_SPACING is
 // how much horizontal room each one gets, and LABEL_W (its date/description
 // box) stays comfortably under that with a small gutter either side. Once a
@@ -153,7 +164,7 @@ function HealthScoreChart({ journey }) {
   // story" bar below it — the fixed 170 was tuned back when the chart sat
   // in a narrower, unmeasured mobile card and had no such competition for
   // vertical space.
-  const CHART_H = containerWidth < 400 ? 130 : 170;
+  const CHART_H = containerWidth < 400 ? 150 : 190;
 
   const latest = past[past.length - 1];
   const scores = past.map(p => p.healthScore);
@@ -259,10 +270,16 @@ function HealthScoreChart({ journey }) {
             const isFirst = i === 0;
             const r = isLatest ? 7 : isFuture ? 6 : 4.5;
             const labelX = Math.max(0, Math.min(CHART_W - LABEL_W, p.x - LABEL_W / 2));
+            const stagger = i % 2 === 1 ? LABEL_STAGGER_Y : 0;
+            const labelY = CHART_H - PAD_BOTTOM + 6 + stagger;
             const isHollowPast = !isLatest && !isFuture;
             return (
               <g key={`${p.date}-${i}`}>
                 {isLatest && <circle cx={p.x} cy={p.y} r={r * 3.4} fill="url(#healthScoreGlow)" />}
+                {stagger > 0 && (
+                  <line x1={p.x} y1={CHART_H - PAD_BOTTOM + 2} x2={p.x} y2={labelY - 2}
+                    stroke="var(--border)" strokeWidth="1" />
+                )}
                 {!isLatest && p.healthScore != null && (
                   <text x={p.x} y={p.y - r - 8} textAnchor="middle" fontSize="12" fontWeight="700"
                     fontFamily="var(--font-mono)" fill="var(--teal)">
@@ -276,7 +293,7 @@ function HealthScoreChart({ journey }) {
                   strokeWidth={isFuture ? 1.5 : isHollowPast ? 2 : 0}
                   strokeDasharray={isFuture ? '2 2' : undefined}
                 />
-                <foreignObject x={labelX} y={CHART_H - PAD_BOTTOM + 6} width={LABEL_W} height={PAD_BOTTOM - 6}>
+                <foreignObject x={labelX} y={labelY} width={LABEL_W} height={PAD_BOTTOM - 6 - stagger}>
                   {/* eslint-disable-next-line react/no-unknown-property */}
                   <div xmlns="http://www.w3.org/1999/xhtml" style={{
                     textAlign: 'center',
