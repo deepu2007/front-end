@@ -403,10 +403,13 @@ export default function PatientTodayView({ patient, summary, journey, recordsCou
   const trendPct = computeTrendPct(past);
   const latestHealthScore = past.length ? past[past.length - 1].healthScore : null;
 
+  // Each maps to wherever a patient actually clears it — "N things need your
+  // attention" can bundle any combination of the three, so the banner text
+  // itself has nowhere single to link to; the icons do instead.
   const checklist = [
-    { done: !!summary.lastResult, label: 'Results reviewed' },
-    { done: summary.totalActionItems > 0, label: 'Care plan updated' },
-    { done: !!journey.nextMilestone && !journey.nextMilestone.tentative, label: 'Follow-up scheduled' },
+    { done: !!summary.lastResult, label: 'Results reviewed', to: '/patient/records' },
+    { done: summary.totalActionItems > 0, label: 'Care plan updated', to: '/patient/care-plan' },
+    { done: !!journey.nextMilestone && !journey.nextMilestone.tentative, label: 'Follow-up scheduled', to: '/patient/appointments/book' },
   ];
   const pendingCount = checklist.filter(c => !c.done).length;
 
@@ -485,16 +488,24 @@ export default function PatientTodayView({ patient, summary, journey, recordsCou
         </div>
         <div className="today-attention-icons">
           {checklist.map(item => (
-            <span key={item.label} title={item.label} aria-label={item.label} style={{
-              width: 22, height: 22, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center',
-              background: item.done ? 'var(--green-bg)' : 'var(--amber-bg)',
-              border: `1px solid ${item.done ? 'var(--green)' : 'var(--amber)'}`,
-              color: item.done ? 'var(--green)' : 'var(--amber)',
-            }}>
+            <button
+              key={item.label}
+              type="button"
+              title={item.label}
+              aria-label={item.label}
+              onClick={() => navigate(item.to)}
+              style={{
+                width: 22, height: 22, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center',
+                background: item.done ? 'var(--green-bg)' : 'var(--amber-bg)',
+                border: `1px solid ${item.done ? 'var(--green)' : 'var(--amber)'}`,
+                color: item.done ? 'var(--green)' : 'var(--amber)',
+                padding: 0, cursor: 'pointer',
+              }}
+            >
               {item.done ? <Icon name="check" size={11} /> : (
                 <span aria-hidden="true" style={{ width: 5, height: 5, borderRadius: '50%', background: 'var(--amber)' }} />
               )}
-            </span>
+            </button>
           ))}
         </div>
       </div>
