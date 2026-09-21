@@ -3,9 +3,11 @@
 const { test, expect } = require('@playwright/test');
 const { hasSavedSession } = require('../../helpers/authFile');
 
-test.skip(!hasSavedSession('subscriber'), 'No saved subscriber session — set SUBSCRIBER_EMAIL/SUBSCRIBER_PASSWORD to enable');
-
+// See e2e/patient/authed/today.spec.js for why this check lives inside the
+// test body rather than at module scope.
 test('dashboard loads for a logged-in subscriber', async ({ page }) => {
+  test.skip(!hasSavedSession('subscriber'), 'No saved subscriber session — set SUBSCRIBER_EMAIL/SUBSCRIBER_PASSWORD to enable');
+
   await page.goto('/subscriber/dashboard');
   await expect(page).toHaveURL(/subscriber\/dashboard/);
 });
