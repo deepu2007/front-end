@@ -1,17 +1,17 @@
 // e2e/patient/authed/today.spec.js
 // Runs with the session e2e/setup/patient.setup.js already saved.
-const { test, expect } = require('@playwright/test');
+const { expect } = require('@playwright/test');
+const { authedTest } = require('../../helpers/authedTest');
 const { hasSavedSession } = require('../../helpers/authFile');
 
-// Checked inside the test body, not at module scope: a module-scope
-// test.skip() is evaluated while Playwright is still building the full test
-// list, before any project has actually run — including the setup-patient
-// dependency this project relies on. On a fresh checkout (every CI run,
-// since e2e/.auth/ is gitignored) that means the file never exists yet at
-// that point, so the guard would skip unconditionally regardless of whether
-// setup-patient goes on to succeed. Inside the test body it's evaluated at
-// run time, after dependencies have already executed.
+// See e2e/helpers/authedTest.js for why storageState is resolved through a
+// custom fixture (authedTest) rather than the project's static
+// use.storageState path.
+const test = authedTest('patient');
+
 test('portal loads for a logged-in patient', async ({ page }) => {
+  // Evaluated at run time (after setup-patient has already run), not at
+  // module scope — see e2e/helpers/authedTest.js for the full story.
   test.skip(!hasSavedSession('patient'), 'No saved patient session — set PATIENT_PHONE/PATIENT_PASSWORD to enable');
 
   await page.goto('/patient/today');
