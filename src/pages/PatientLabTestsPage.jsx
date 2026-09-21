@@ -7,6 +7,7 @@ import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { PatientAppShell } from '../components/PatientLayout';
 import PageHead from '../components/PageHead';
+import AppointmentsTabs from '../components/AppointmentsTabs';
 import EmptyState from '../components/EmptyState';
 import { usePatient } from '../context/PatientContext';
 import api from '../services/api';
@@ -227,12 +228,13 @@ export default function PatientLabTestsPage() {
   }, [patient?.id]);
 
   return (
-    <PatientAppShell breadcrumbs={[{ label: 'My Lab Tests' }]}>
+    <PatientAppShell breadcrumbs={[{ label: 'My Appointments', to: '/patient/appointments' }, { label: 'Lab Tests' }]}>
       {/* .page-shell, not full bleed: this page used to run the whole content
           width while My Documents and My Care Plan centred a 680px column, so
           the heading visibly jumped left and right as the patient moved
           through the sidebar. */}
       <div className="page-shell">
+        <AppointmentsTabs />
         <PageHead
           eyebrow="Your health journey"
           title="My Lab Tests"
