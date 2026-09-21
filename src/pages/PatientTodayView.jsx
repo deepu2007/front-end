@@ -17,7 +17,7 @@
 // that flip without needing a backend change; every riskScore observed so
 // far (22-78) already lives on a 0-100 scale, so the inversion is exact.
 
-import React from 'react';
+import React, { useLayoutEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Icon from '../components/Icon';
 import { formatShortDate, AskPreviuBar } from './PatientTodayPage';
@@ -27,7 +27,13 @@ import { formatShortDate, AskPreviuBar } from './PatientTodayPage';
 // needs to be small relative to CHART_W, and a 0-100 box made that easy to
 // get backwards (an early version used LABEL_W=30 in a 100-wide box, i.e.
 // 30% of the whole chart per label, and adjacent labels overlapped).
-const CHART_W = 320;
+// CHART_W itself is measured from the rendered wrapper (see HealthScoreChart)
+// rather than fixed, so the viewBox-to-CSS-pixel scale stays ~1:1 whether the
+// chart sits in a phone-width card or a full-width desktop one — the earlier
+// fixed-320 version rendered readable text on mobile but blew up to oversized,
+// overlapping labels once the wrapper was widened for desktop. DEFAULT_CHART_W
+// is only the pre-measurement fallback for the very first paint.
+const DEFAULT_CHART_W = 320;
 const CHART_H = 170;
 const PAD_X = 20; // room for the y-axis score numbers, left of the plot
 const PAD_TOP = 34; // headroom for the big score number over the topmost point
@@ -92,16 +98,37 @@ function computeTrendPct(past) {
 }
 
 function HealthScoreChart({ journey }) {
+  // Measured synchronously (getBoundingClientRect, inside a layout effect) so
+  // the very first paint already uses the real container width instead of
+  // flashing DEFAULT_CHART_W first; the ResizeObserver then keeps it in sync
+  // across breakpoint changes (mobile card ↔ full-width desktop hero).
+  const containerRef = useRef(null);
+  const [measuredWidth, setMeasuredWidth] = useState(DEFAULT_CHART_W);
+
+  useLayoutEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+    setMeasuredWidth(el.getBoundingClientRect().width || DEFAULT_CHART_W);
+    const observer = new ResizeObserver(entries => {
+      const width = entries[0]?.contentRect?.width;
+      if (width) setMeasuredWidth(width);
+    });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
   const past = buildScoreNodes(journey.milestones, null);
   const nodes = buildScoreNodes(journey.milestones, journey.nextMilestone);
 
   if (past.length === 0) {
     return (
-      <div style={{ padding: '32px 4px', textAlign: 'center', color: 'var(--text-muted)', fontSize: 13 }}>
+      <div ref={containerRef} style={{ padding: '32px 4px', textAlign: 'center', color: 'var(--text-muted)', fontSize: 13 }}>
         Your health score will show up here once you have a report.
       </div>
     );
   }
+
+  const CHART_W = Math.round(measuredWidth) || DEFAULT_CHART_W;
 
   const latest = past[past.length - 1];
   const scores = past.map(p => p.healthScore);
@@ -154,7 +181,7 @@ function HealthScoreChart({ journey }) {
   const labelW = Math.max(46, Math.min(LABEL_W, minGap - 6));
 
   return (
-    <div>
+    <div ref={containerRef}>
       <svg viewBox={`0 0 ${CHART_W} ${CHART_H}`} width="100%" height={CHART_H}
         role="img" aria-label="Health score trend">
         {[axisMax, axisMin + axisRange / 2, axisMin].map((val, i) => {
@@ -176,8 +203,8 @@ function HealthScoreChart({ journey }) {
             <stop offset="100%" stopColor="var(--teal)" stopOpacity="0" />
           </linearGradient>
           <radialGradient id="healthScoreGlow" cx="50%" cy="50%" r="50%">
-            <stop offset="0%" stopColor="var(--teal)" stopOpacity="0.45" />
-            <stop offset="60%" stopColor="var(--teal)" stopOpacity="0.16" />
+            <stop offset="0%" stopColor="var(--teal)" stopOpacity="var(--chart-glow-inner)" />
+            <stop offset="60%" stopColor="var(--teal)" stopOpacity="var(--chart-glow-mid)" />
             <stop offset="100%" stopColor="var(--teal)" stopOpacity="0" />
           </radialGradient>
         </defs>
