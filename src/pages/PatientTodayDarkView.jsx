@@ -1,0 +1,401 @@
+// src/pages/PatientTodayDarkView.jsx
+//
+// The Today screen's content when the patient has opted into the DARK theme
+// (PatientSettingsPage's "Appearance" section) — a redesign (Figma) built
+// around a single "Health Score" hero chart instead of the light theme's
+// Health-Journey-card-plus-checklist layout. Rendered by PatientTodayPage,
+// which does the data fetching (summary/journey/recordsCount) and theme
+// branching; this component is pure presentation over that same data, so
+// the two themes can never disagree about the underlying facts.
+//
+// "Health Score" is a new framing over the existing backend field, not a
+// new one: HealthJourneyDTO.Milestone.score is a RISK score (lower is
+// healthier — see HealthJourneyService), while this design shows a score
+// that climbs as the patient improves. healthScore = 100 - riskScore makes
+// that flip without needing a backend change; every riskScore observed so
+// far (22-78) already lives on a 0-100 scale, so the inversion is exact.
+
+import React from 'react';
+import { useNavigate } from 'react-router-dom';
+import Icon from '../components/Icon';
+import { formatShortDate, AskPreviuBar } from './PatientTodayPage';
+
+// viewBox units chosen to read like real pixels (roughly a phone-width
+// card's content area) rather than a normalized 0-100 box — LABEL_W below
+// needs to be small relative to CHART_W, and a 0-100 box made that easy to
+// get backwards (an early version used LABEL_W=30 in a 100-wide box, i.e.
+// 30% of the whole chart per label, and adjacent labels overlapped).
+const CHART_W = 320;
+const CHART_H = 170;
+const PAD_X = 20; // room for the y-axis score numbers, left of the plot
+const PAD_TOP = 34; // headroom for the big score number over the topmost point
+const PAD_BOTTOM = 34; // room for the x-axis date/label row
+const LABEL_W = 84;
+
+function toHealthScore(riskScore) {
+  return riskScore == null ? null : Math.max(0, Math.min(100, 100 - riskScore));
+}
+
+// Past scored milestones (health score, ascending is healthier) plus one
+// optional future/tentative point — same node shape the light theme's
+// JourneyChart builds, just re-derived here since the two charts don't
+// otherwise share code.
+function buildScoreNodes(milestones, nextMilestone) {
+  const past = (milestones || [])
+    .filter(m => m.score != null)
+    .map(m => ({ date: m.date, label: m.label, healthScore: toHealthScore(m.score), kind: 'past' }));
+  if (!nextMilestone) return past;
+  return [...past, { date: nextMilestone.date, label: nextMilestone.label, healthScore: null, kind: 'future', tentative: nextMilestone.tentative }];
+}
+
+function computeTrendPct(past) {
+  if (past.length < 2) return null;
+  const baseline = past[0].healthScore;
+  const latest = past[past.length - 1].healthScore;
+  if (!baseline) return null;
+  return Math.round(((latest - baseline) / baseline) * 100);
+}
+
+function HealthScoreChart({ journey }) {
+  const past = buildScoreNodes(journey.milestones, null);
+  const nodes = buildScoreNodes(journey.milestones, journey.nextMilestone);
+
+  if (past.length === 0) {
+    return (
+      <div style={{ padding: '32px 4px', textAlign: 'center', color: 'var(--text-muted)', fontSize: 13 }}>
+        Your health score will show up here once you have a report.
+      </div>
+    );
+  }
+
+  const latest = past[past.length - 1];
+  const scores = past.map(p => p.healthScore);
+  const minScore = Math.min(...scores);
+  const maxScore = Math.max(...scores);
+  // A little headroom above/below the real min/max so the line never
+  // touches the plot's top or bottom edge.
+  const axisMin = Math.max(0, Math.floor((minScore - 8) / 10) * 10);
+  const axisMax = Math.min(100, Math.ceil((maxScore + 8) / 10) * 10);
+  const axisRange = Math.max(10, axisMax - axisMin);
+
+  const plotW = CHART_W - PAD_X * 2;
+  const plotH = CHART_H - PAD_TOP - PAD_BOTTOM;
+  const n = nodes.length;
+
+  const points = nodes.map((node, i) => {
+    const x = n === 1 ? PAD_X : PAD_X + (i / (n - 1)) * plotW;
+    const y = node.healthScore == null
+      ? PAD_TOP + plotH * (1 - (latest.healthScore - axisMin) / axisRange) // future point levels with the latest real one
+      : PAD_TOP + plotH * (1 - (node.healthScore - axisMin) / axisRange);
+    return { ...node, x, y };
+  });
+
+  const solidPoints = points.slice(0, past.length);
+  const solidPath = solidPoints.map(p => `${p.x},${p.y}`).join(' ');
+  const areaPath = solidPoints.length > 1
+    ? `${PAD_X},${CHART_H - PAD_BOTTOM} ${solidPath} ${solidPoints[solidPoints.length - 1].x},${CHART_H - PAD_BOTTOM}`
+    : null;
+  const dashedPath = points.length > past.length
+    ? `${points[past.length - 1].x},${points[past.length - 1].y} ${points[n - 1].x},${points[n - 1].y}`
+    : null;
+
+  // Only label the baseline, the latest (current) point, and the future
+  // point — matching every intermediate report would crowd a phone-width
+  // chart; the full list is still one tap away via "View journey".
+  const labeledIndexes = new Set([0, past.length - 1, ...(points.length > past.length ? [n - 1] : [])]);
+
+  // With as few as 2-3 total nodes, "latest" and "future" sit right next to
+  // each other — a fixed LABEL_W sized for a roomy chart let their boxes
+  // overlap. Shrink the label width to fit the tightest gap between any two
+  // labeled points instead of assuming there's always room for LABEL_W.
+  const labeledXs = [...labeledIndexes].sort((a, b) => a - b).map(i => points[i].x);
+  const minGap = labeledXs.length > 1
+    ? Math.min(...labeledXs.slice(1).map((x, i) => x - labeledXs[i]))
+    : LABEL_W;
+  const labelW = Math.max(46, Math.min(LABEL_W, minGap - 6));
+
+  return (
+    <div>
+      <svg viewBox={`0 0 ${CHART_W} ${CHART_H}`} width="100%" height={CHART_H}
+        role="img" aria-label="Health score trend">
+        {[axisMax, axisMin + axisRange / 2, axisMin].map((val, i) => {
+          const y = PAD_TOP + (plotH * i) / 2;
+          return (
+            <g key={val}>
+              <line x1={PAD_X} y1={y} x2={CHART_W - PAD_X} y2={y} stroke="var(--border)" strokeWidth="1" />
+              <text x={2} y={y - 4} fontSize="10" fontFamily="var(--font-mono)" fill="var(--text-muted)">
+                {Math.round(val)}
+              </text>
+            </g>
+          );
+        })}
+
+        {areaPath && (
+          <>
+            <defs>
+              <linearGradient id="healthScoreFill" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor="var(--teal)" stopOpacity="0.35" />
+                <stop offset="100%" stopColor="var(--teal)" stopOpacity="0" />
+              </linearGradient>
+            </defs>
+            <polygon points={areaPath} fill="url(#healthScoreFill)" />
+          </>
+        )}
+        {solidPoints.length > 1 && (
+          <polyline points={solidPath} fill="none" stroke="var(--teal)" strokeWidth="2.5"
+            strokeLinecap="round" strokeLinejoin="round" />
+        )}
+        {dashedPath && (
+          <polyline points={dashedPath} fill="none" stroke="var(--amber)" strokeWidth="2"
+            strokeDasharray="5 5" strokeLinecap="round" />
+        )}
+
+        {points.map((p, i) => {
+          const isLatest = i === past.length - 1;
+          const isFuture = p.kind === 'future';
+          const isFirst = i === 0;
+          const r = isLatest ? 7 : isFuture ? 6 : 4.5;
+          // Every label but the first grows LEFTWARD from its own point
+          // (right-aligned) rather than being centered — with as few as 3
+          // total nodes, "latest" and "future" sit one step apart, and a
+          // centered "latest" box reached far enough right to collide with
+          // "future"'s box. Anchoring both the same direction means each
+          // pair only has to clear a single gap, not 1.5 gaps (see labelW
+          // above). The first point still left-aligns so its box can't be
+          // clipped by the svg's own left edge (x=0).
+          const labelX = isFirst ? p.x : p.x - labelW;
+          return (
+            <g key={`${p.date}-${i}`}>
+              {isLatest && <circle cx={p.x} cy={p.y} r={r * 2.2} fill="var(--teal)" opacity="0.18" />}
+              <circle
+                cx={p.x} cy={p.y} r={r}
+                fill={isFuture ? 'var(--bg-surface)' : 'var(--teal)'}
+                stroke={isFuture ? 'var(--amber)' : 'none'}
+                strokeWidth={isFuture ? 1.5 : 0}
+                strokeDasharray={isFuture ? '2 2' : undefined}
+              />
+              {labeledIndexes.has(i) && (
+                <foreignObject x={labelX} y={CHART_H - PAD_BOTTOM + 6} width={labelW} height={PAD_BOTTOM - 6}>
+                  {/* eslint-disable-next-line react/no-unknown-property */}
+                  <div xmlns="http://www.w3.org/1999/xhtml" style={{
+                    textAlign: isFirst ? 'left' : 'right',
+                    fontFamily: 'var(--font-body)', lineHeight: 1.3, fontSize: 10,
+                  }}>
+                    <div style={{ color: 'var(--text-muted)' }}>{formatShortDate(p.date)}</div>
+                    <div style={{
+                      color: isFuture ? 'var(--amber)' : isLatest ? 'var(--teal)' : 'var(--text-muted)',
+                      fontWeight: isLatest || isFuture ? 700 : 500, fontSize: 11,
+                      whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
+                    }}>
+                      {isFirst ? 'Baseline' : isFuture ? `${p.label} →` : `↑ ${p.label}`}
+                    </div>
+                  </div>
+                </foreignObject>
+              )}
+            </g>
+          );
+        })}
+      </svg>
+    </div>
+  );
+}
+
+function ChapterCard({ accent, eyebrow, title, date, note, children }) {
+  return (
+    <div className="card" style={{
+      margin: 0, minWidth: 220, maxWidth: 220, flexShrink: 0,
+      borderTop: `3px solid ${accent}`, display: 'flex', flexDirection: 'column', gap: 8,
+    }}>
+      <div style={{ fontSize: 10, fontWeight: 700, letterSpacing: '0.06em', color: accent, textTransform: 'uppercase' }}>
+        {eyebrow}
+      </div>
+      {date && <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>{formatShortDate(date)}</div>}
+      {title && (
+        <div style={{ fontFamily: 'var(--font-display)', fontSize: 17, fontWeight: 700, color: 'var(--text-primary)', lineHeight: 1.25 }}>
+          {title}
+        </div>
+      )}
+      {note && (
+        <div style={{
+          fontSize: 12, color: 'var(--text-secondary)', background: 'var(--bg-subtle)',
+          borderRadius: 'var(--radius-sm)', padding: '8px 10px', lineHeight: 1.4,
+        }}>
+          {note}
+        </div>
+      )}
+      {children}
+    </div>
+  );
+}
+
+function QuickActionButton({ icon, label, sublabel, onClick }) {
+  return (
+    <button type="button" onClick={onClick} className="card" style={{
+      margin: 0, flex: 1, display: 'flex', alignItems: 'center', gap: 10,
+      cursor: 'pointer', textAlign: 'left', border: '1px solid var(--border)',
+    }}>
+      <div aria-hidden="true" style={{
+        width: 34, height: 34, borderRadius: '50%', background: 'var(--bg-subtle)',
+        display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, color: 'var(--teal)',
+      }}>
+        <Icon name={icon} size={16} />
+      </div>
+      <div style={{ minWidth: 0 }}>
+        <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-primary)' }}>{label}</div>
+        <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>{sublabel}</div>
+      </div>
+    </button>
+  );
+}
+
+export default function PatientTodayDarkView({ patient, summary, journey, recordsCount }) {
+  const navigate = useNavigate();
+
+  const hour = new Date().getHours();
+  const greeting = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
+
+  const past = buildScoreNodes(journey.milestones, null);
+  const trendPct = computeTrendPct(past);
+  const latestHealthScore = past.length ? past[past.length - 1].healthScore : null;
+
+  const checklist = [
+    { done: !!summary.lastResult, label: 'Results reviewed' },
+    { done: summary.totalActionItems > 0, label: 'Care plan updated' },
+    { done: !!journey.nextMilestone && !journey.nextMilestone.tentative, label: 'Follow-up scheduled' },
+  ];
+  const pendingCount = checklist.filter(c => !c.done).length;
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+      {/* ── Health Score hero ── */}
+      <div className="card" style={{ margin: 0, position: 'relative' }}>
+        {latestHealthScore != null && (
+          <div style={{ textAlign: 'center', marginBottom: 4 }}>
+            <div style={{ fontFamily: 'var(--font-display)', fontSize: 44, fontWeight: 700, color: 'var(--text-primary)', lineHeight: 1 }}>
+              {latestHealthScore}
+            </div>
+            <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: '0.12em', color: 'var(--teal)', textTransform: 'uppercase' }}>
+              Health Score
+            </div>
+          </div>
+        )}
+        <HealthScoreChart journey={journey} />
+
+        <div className="today-hero-footer">
+          <div>
+            <div style={{ fontSize: 10, fontWeight: 700, letterSpacing: '0.1em', color: 'var(--text-muted)', textTransform: 'uppercase' }}>
+              {greeting}
+            </div>
+            <div style={{ fontFamily: 'var(--font-display)', fontStyle: 'italic', fontSize: 26, fontWeight: 700, color: 'var(--text-primary)' }}>
+              {patient?.firstName || 'there'}.
+            </div>
+          </div>
+          {trendPct != null && journey.startedAt && (
+            <div style={{ textAlign: 'right' }}>
+              <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>
+                Since {formatShortDate(journey.startedAt)}
+              </div>
+              <div className="today-trend" style={{
+                fontSize: 13, fontWeight: 700, color: trendPct >= 0 ? 'var(--teal)' : 'var(--amber-text)',
+              }}>
+                <span aria-hidden="true" style={{
+                  width: 6, height: 6, borderRadius: '50%',
+                  background: trendPct >= 0 ? 'var(--teal)' : 'var(--amber)',
+                }} />
+                {trendPct >= 0 ? `+${trendPct}% improved` : `${trendPct}% since baseline`}
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* ── Attention banner ── */}
+      <div className="card" style={{
+        margin: 0, display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+        padding: '12px 16px', background: pendingCount > 0 ? 'var(--amber-bg)' : 'var(--green-bg)',
+        border: `1px solid ${pendingCount > 0 ? 'var(--amber)' : 'var(--green)'}`,
+      }}>
+        <div className="today-attention-label" style={{
+          fontSize: 13, fontWeight: 700,
+          color: pendingCount > 0 ? 'var(--amber-text)' : 'var(--green)',
+        }}>
+          <span aria-hidden="true" style={{
+            width: 7, height: 7, borderRadius: '50%',
+            background: pendingCount > 0 ? 'var(--amber)' : 'var(--green)',
+          }} />
+          {pendingCount > 0
+            ? `${pendingCount} thing${pendingCount === 1 ? '' : 's'} need${pendingCount === 1 ? 's' : ''} your attention`
+            : 'Nothing needs your attention today'}
+        </div>
+        <div className="today-attention-icons">
+          {checklist.map(item => (
+            <span key={item.label} title={item.label} aria-label={item.label} style={{
+              width: 22, height: 22, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center',
+              background: item.done ? 'var(--green-bg)' : 'var(--amber-bg)',
+              border: `1px solid ${item.done ? 'var(--green)' : 'var(--amber)'}`,
+              color: item.done ? 'var(--green)' : 'var(--amber)',
+            }}>
+              {item.done ? <Icon name="check" size={11} /> : (
+                <span aria-hidden="true" style={{ width: 5, height: 5, borderRadius: '50%', background: 'var(--amber)' }} />
+              )}
+            </span>
+          ))}
+        </div>
+      </div>
+
+      {/* ── Your Chapters ── */}
+      <div>
+        <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', marginBottom: 10 }}>
+          <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: '0.1em', color: 'var(--text-muted)', textTransform: 'uppercase' }}>
+            Your Chapters
+          </div>
+          <button type="button" onClick={() => navigate('/patient/timeline')} style={{
+            border: 'none', background: 'none', color: 'var(--teal)', fontSize: 12.5, fontWeight: 600, cursor: 'pointer', fontFamily: 'var(--font-body)',
+          }}>
+            View all →
+          </button>
+        </div>
+        <div style={{ display: 'flex', gap: 12, overflowX: 'auto', WebkitOverflowScrolling: 'touch', margin: '0 -4px', padding: '4px' }}>
+          {journey.latestMilestone && (
+            <ChapterCard
+              accent="var(--red, #c0392b)"
+              eyebrow="Latest milestone"
+              date={journey.latestMilestone.date}
+              title={journey.latestMilestone.label}
+              note={journey.latestMilestone.detail}
+            />
+          )}
+          {journey.nextMilestone && (
+            <ChapterCard
+              accent="var(--amber)"
+              eyebrow="Upcoming milestone"
+              date={journey.nextMilestone.date}
+              title={journey.nextMilestone.label}
+              note={journey.nextMilestone.tentative ? 'Tentative — book to confirm' : journey.nextMilestone.detail}
+            />
+          )}
+          <ChapterCard accent="var(--teal)" eyebrow="Your archive">
+            {[
+              { label: 'Records', value: recordsCount ?? 0 },
+              { label: 'Reviews', value: summary.triageHistoryCount ?? 0 },
+              { label: 'Care plan', value: summary.totalActionItems > 0 ? 1 : 0 },
+            ].map(row => (
+              <div key={row.label} className="today-archive-row" style={{ fontSize: 13, color: 'var(--text-secondary)' }}>
+                {row.label}
+                <span style={{ fontWeight: 700, color: 'var(--text-primary)', fontFamily: 'var(--font-mono)' }}>{row.value}</span>
+              </div>
+            ))}
+          </ChapterCard>
+        </div>
+      </div>
+
+      {/* ── Quick actions ── */}
+      <div style={{ display: 'flex', gap: 12 }}>
+        <QuickActionButton icon="importInto" label="Upload" sublabel="Add report" onClick={() => navigate('/patient/upload')} />
+        <QuickActionButton icon="vial" label="Book" sublabel="Lab test" onClick={() => navigate('/patient/lab-tests/order')} />
+      </div>
+
+      <AskPreviuBar />
+    </div>
+  );
+}

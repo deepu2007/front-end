@@ -397,9 +397,10 @@ export function PatientAppShell({ children, breadcrumbs }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const toggleMenu = useCallback(() => setMenuOpen(prev => !prev), []);
   const closeMenu  = useCallback(() => setMenuOpen(false), []);
+  const { profile } = usePatient();
 
   return (
-    <div className="app-shell">
+    <div className="app-shell" data-theme={profile?.theme === 'DARK' ? 'dark' : 'light'}>
       <PatientTopbar breadcrumbs={breadcrumbs} onMenuToggle={toggleMenu} />
       <PatientSidebar isOpen={menuOpen} onClose={closeMenu} />
       {menuOpen && (
