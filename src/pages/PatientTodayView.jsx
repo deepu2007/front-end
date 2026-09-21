@@ -49,6 +49,27 @@ function toHealthScore(riskScore) {
   return riskScore == null ? null : Math.max(0, Math.min(100, 100 - riskScore));
 }
 
+// Catmull-Rom-to-Bezier smoothing (tension 1/6, the standard value) — turns
+// the straight point-to-point polyline into the soft S-curve the mockup
+// draws. Each segment's control points lean on the point before and after
+// it; at the ends, where there's no such neighbor, the segment's own
+// endpoint is reused instead, which is the usual clamp for this formula.
+function smoothPathCommands(pts) {
+  let d = '';
+  for (let i = 0; i < pts.length - 1; i++) {
+    const p0 = pts[i - 1] || pts[i];
+    const p1 = pts[i];
+    const p2 = pts[i + 1];
+    const p3 = pts[i + 2] || p2;
+    const cp1x = p1.x + (p2.x - p0.x) / 6;
+    const cp1y = p1.y + (p2.y - p0.y) / 6;
+    const cp2x = p2.x - (p3.x - p1.x) / 6;
+    const cp2y = p2.y - (p3.y - p1.y) / 6;
+    d += ` C ${cp1x},${cp1y} ${cp2x},${cp2y} ${p2.x},${p2.y}`;
+  }
+  return d;
+}
+
 // Past scored milestones (health score, ascending is healthier), capped to
 // the most recent MAX_CHART_POINTS, plus one optional future/tentative
 // point. Both this chart and the parent's trend/"Since" text call this
@@ -105,9 +126,13 @@ function HealthScoreChart({ journey }) {
   });
 
   const solidPoints = points.slice(0, past.length);
-  const solidPath = solidPoints.map(p => `${p.x},${p.y}`).join(' ');
-  const areaPath = solidPoints.length > 1
-    ? `${PAD_X},${CHART_H - PAD_BOTTOM} ${solidPath} ${solidPoints[solidPoints.length - 1].x},${CHART_H - PAD_BOTTOM}`
+  const solidPathD = solidPoints.length > 1
+    ? `M ${solidPoints[0].x},${solidPoints[0].y}` + smoothPathCommands(solidPoints)
+    : null;
+  const areaPathD = solidPoints.length > 1
+    ? `M ${PAD_X},${CHART_H - PAD_BOTTOM} L ${solidPoints[0].x},${solidPoints[0].y}`
+      + smoothPathCommands(solidPoints)
+      + ` L ${solidPoints[solidPoints.length - 1].x},${CHART_H - PAD_BOTTOM} Z`
     : null;
   const dashedPath = points.length > past.length
     ? `${points[past.length - 1].x},${points[past.length - 1].y} ${points[n - 1].x},${points[n - 1].y}`
@@ -144,19 +169,21 @@ function HealthScoreChart({ journey }) {
           );
         })}
 
-        {areaPath && (
-          <>
-            <defs>
-              <linearGradient id="healthScoreFill" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="var(--teal)" stopOpacity="0.35" />
-                <stop offset="100%" stopColor="var(--teal)" stopOpacity="0" />
-              </linearGradient>
-            </defs>
-            <polygon points={areaPath} fill="url(#healthScoreFill)" />
-          </>
-        )}
-        {solidPoints.length > 1 && (
-          <polyline points={solidPath} fill="none" stroke="var(--teal)" strokeWidth="2.5"
+        <defs>
+          <linearGradient id="healthScoreFill" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="var(--teal)" stopOpacity="0.5" />
+            <stop offset="45%" stopColor="var(--teal)" stopOpacity="0.18" />
+            <stop offset="100%" stopColor="var(--teal)" stopOpacity="0" />
+          </linearGradient>
+          <radialGradient id="healthScoreGlow" cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stopColor="var(--teal)" stopOpacity="0.45" />
+            <stop offset="60%" stopColor="var(--teal)" stopOpacity="0.16" />
+            <stop offset="100%" stopColor="var(--teal)" stopOpacity="0" />
+          </radialGradient>
+        </defs>
+        {areaPathD && <path d={areaPathD} fill="url(#healthScoreFill)" />}
+        {solidPathD && (
+          <path d={solidPathD} fill="none" stroke="var(--teal)" strokeWidth="2.5"
             strokeLinecap="round" strokeLinejoin="round" />
         )}
         {dashedPath && (
@@ -178,14 +205,21 @@ function HealthScoreChart({ journey }) {
           // above). The first point still left-aligns so its box can't be
           // clipped by the svg's own left edge (x=0).
           const labelX = isFirst ? p.x : p.x - labelW;
+          const isHollowPast = !isLatest && !isFuture;
           return (
             <g key={`${p.date}-${i}`}>
-              {isLatest && <circle cx={p.x} cy={p.y} r={r * 2.2} fill="var(--teal)" opacity="0.18" />}
+              {isLatest && <circle cx={p.x} cy={p.y} r={r * 3.4} fill="url(#healthScoreGlow)" />}
+              {!isLatest && p.healthScore != null && (
+                <text x={p.x} y={p.y - r - 8} textAnchor={isFirst ? 'start' : 'middle'} fontSize="12" fontWeight="700"
+                  fontFamily="var(--font-mono)" fill="var(--teal)">
+                  {p.healthScore}
+                </text>
+              )}
               <circle
                 cx={p.x} cy={p.y} r={r}
-                fill={isFuture ? 'var(--bg-surface)' : 'var(--teal)'}
-                stroke={isFuture ? 'var(--amber)' : 'none'}
-                strokeWidth={isFuture ? 1.5 : 0}
+                fill={isFuture || isHollowPast ? 'var(--bg-surface)' : 'var(--teal)'}
+                stroke={isFuture ? 'var(--amber)' : isHollowPast ? 'var(--teal)' : 'none'}
+                strokeWidth={isFuture ? 1.5 : isHollowPast ? 2 : 0}
                 strokeDasharray={isFuture ? '2 2' : undefined}
               />
               {labeledIndexes.has(i) && (
