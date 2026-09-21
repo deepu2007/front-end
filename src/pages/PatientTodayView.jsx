@@ -36,15 +36,19 @@ const PAD_TOP = 34; // headroom for the big score number over the topmost point
 // Room for the x-axis date/label row — tall enough for TWO staggered rows
 // (see LABEL_STAGGER_Y below), not just one, even though a given label only
 // ever occupies one of them.
-const PAD_BOTTOM = 54;
+const PAD_BOTTOM = 70;
 // Odd-indexed points drop their label by this many px. LABEL_W is a fixed
 // box regardless of how tightly points are actually spaced (full history on
 // a narrow phone can pack points closer than LABEL_W), so adjacent labels'
 // boxes can genuinely overlap — staggering means that only ever happens
 // between same-row labels, which sit a full POINT_SPACING*2 apart and never
 // collide, instead of between adjacent ones, which is what read as jumbled/
-// concatenated text before this.
-const LABEL_STAGGER_Y = 20;
+// concatenated text before this. The stagger itself has to clear a whole
+// label's own two-line content (10px date line + 11px description line at
+// 1.3 line-height, ~27px) — an earlier pass staggered by only 20px, which is
+// less than that content is tall, so the staggered row's text still
+// vertically overlapped the row above it instead of clearing it.
+const LABEL_STAGGER_Y = 28;
 // Every scored milestone gets its own evenly-spaced point — POINT_SPACING is
 // how much horizontal room each one gets, and LABEL_W (its date/description
 // box) stays comfortably under that with a small gutter either side. Once a
@@ -164,7 +168,7 @@ function HealthScoreChart({ journey }) {
   // story" bar below it — the fixed 170 was tuned back when the chart sat
   // in a narrower, unmeasured mobile card and had no such competition for
   // vertical space.
-  const CHART_H = containerWidth < 400 ? 150 : 190;
+  const CHART_H = containerWidth < 400 ? 166 : 206;
 
   const latest = past[past.length - 1];
   const scores = past.map(p => p.healthScore);
