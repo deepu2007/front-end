@@ -41,6 +41,14 @@
 
   /* Status */
   --teal:    #0d9488;   /* Health Journey trajectory line/dots */
+  /* Health Score chart's current-point glow. A radial wash of --teal at the
+     dark theme's opacity barely tints white, since a "glow" is really a local
+     brightening and there's no headroom above white to brighten into — so the
+     light theme compensates with a stronger center opacity. Dark theme's own
+     --teal is already bright against its near-black surface and keeps the
+     original, softer values. */
+  --chart-glow-inner: 0.7;
+  --chart-glow-mid: 0.32;
   --green:   #2d7a4f;
   --green-bg:#e8f5ee;
   --amber:   #b8843a;   /* decorative gold — fills, borders, icons */
@@ -99,10 +107,15 @@
   --brand-navy: #0a0e17;
   --brand-light: rgba(184,132,58,0.16);
 
-  --bg-canvas:  #05070c;
-  --bg-surface: #10141d;
-  --bg-subtle:  #161b26;
-  --bg-hover:   #1c2230;
+  /* Reference redesign's canvas reads as true black, not this navy-black —
+     bg-canvas only ever paints <body> (see its single use below), so this is
+     safe to take all the way down without touching sidebar/button colors
+     that still key off --brand-dark. Surface/subtle/hover shift down with it
+     to keep the same relative card-vs-page contrast, just darker overall. */
+  --bg-canvas:  #000000;
+  --bg-surface: #0a0d14;
+  --bg-subtle:  #10141e;
+  --bg-hover:   #161b28;
 
   --text-primary:   #f3efe6;
   --text-secondary: #c3c9d6;
@@ -113,6 +126,8 @@
   --border-strong: #333c4f;
 
   --teal:     #2dd4bf;
+  --chart-glow-inner: 0.45;
+  --chart-glow-mid: 0.16;
   --green:    #34d399;
   --green-bg: rgba(52,211,153,0.14);
   --amber:      #d4a24c;
@@ -698,14 +713,13 @@ body {
   justify-content: space-between;
 }
 
-/* Caps the line chart's own width so it stays a readable "sparkline"
-   density on a wide desktop hero card instead of stretching paper-thin —
-   the hero card itself still spans .page-shell--wide's full 960px, this
-   only bounds the <svg>. No-op below 560px viewport width, where the card
-   is already narrower than the cap. */
+/* Fills the hero card's own width — HealthScoreChart measures this wrapper
+   (ResizeObserver) and uses the real pixel width as its SVG viewBox width,
+   so the chart's dot/label/font sizes stay true-to-CSS-pixel-size at any
+   width instead of being scaled up by the viewBox, whether this sits in a
+   phone-width card or the full desktop hero. */
 .today-chart-wrap {
-  max-width: 560px;
-  margin: 0 auto;
+  width: 100%;
 }
 
 /* Latest/Upcoming/Archive cards. Phone: a fixed-width horizontal scroller,
@@ -1921,7 +1935,12 @@ tbody tr:hover td { background: var(--bg-hover); }
   margin: 0 auto;
   padding-bottom: 48px;
 }
-.page-shell--wide { max-width: 960px; }
+/* 960px reads roomy for a text-first settings/list page, but on the Today
+   screen's hero chart + 3-card chapter row it left real desktop width on the
+   table — the redesign's reference layout fills the main-content column
+   edge-to-edge (.main-content's own 32px padding is the only margin), not a
+   centered narrower block. */
+.page-shell--wide { max-width: none; }
 
 .page-head {
   display: flex;
