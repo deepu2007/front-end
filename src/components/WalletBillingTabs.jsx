@@ -24,6 +24,12 @@ export default function WalletBillingTabs() {
       >
         Subscription
       </NavLink>
+      <NavLink
+        to="/patient/invoices"
+        className={({ isActive }) => `tab-btn${isActive ? ' active' : ''}`}
+      >
+        Invoices
+      </NavLink>
     </div>
   );
 }

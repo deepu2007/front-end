@@ -71,8 +71,6 @@ const PATIENT_NAV = [
   { to: '/patient/care-team',    icon: 'stethoscope', label: 'Care Team',         section: 'Health' },
   { to: '/patient/appointments', icon: 'calendar', label: 'My Appointments',   section: 'Health' },
   { to: '/patient/care-plan',    icon: 'clipboard', label: 'My Care Plan',      section: 'Health' },
-  { to: '/patient/wallet', alsoActiveOn: ['/patient/subscription'], icon: 'wallet', label: 'Wallet & Billing', section: 'Account'},
-  { to: '/patient/settings',     icon: 'settings', label: 'Settings',          section: 'Account'},
 ];
 
 function PlanBlock({ plan }) {
