@@ -736,9 +736,9 @@ export default function PatientSettingsPage() {
         <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap' }}>
           {[
             { value: 'LIGHT', label: 'Light',
-              desc: 'The current design — a bright, warm-toned portal.' },
+              desc: 'A bright, warm-toned portal.' },
             { value: 'DARK', label: 'Dark',
-              desc: 'A new dark theme, with a redesigned Today screen.' },
+              desc: 'The same portal in a dark color palette.' },
           ].map(opt => {
             const selected = theme === opt.value;
             return (
