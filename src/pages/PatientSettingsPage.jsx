@@ -7,7 +7,7 @@
 // GET/POST/PUT /api/patients/{id}/addresses
 
 import React, { useState, useEffect, useRef } from 'react';
-import { useLocation } from 'react-router-dom';
+import { useLocation, NavLink } from 'react-router-dom';
 import { PatientAppShell } from '../components/PatientLayout';
 import { usePatient } from '../context/PatientContext';
 import api, { patientAPI } from '../services/api';
@@ -19,6 +19,23 @@ import {
   SYMPTOM_LOG_ANCHOR,
 } from '../utils/patientProfileCompleteness';
 import { HEAVY_CHAT_URL } from '../hooks/useHeavyAssistantRedirect';
+
+// Which in-page tab each section's anchor lives under — the profile-gate
+// deep-links here (#health-profile, #symptom-log) expecting the target
+// section to already be scrollable, so the hash has to pick the right tab
+// BEFORE the scroll effect runs, not just the section id within it.
+const CONFOUND_ANCHOR = 'confound-log';
+const ANCHOR_TABS = {
+  [HEALTH_PROFILE_ANCHOR]: 'health',
+  [SYMPTOM_LOG_ANCHOR]: 'health',
+  [CONFOUND_ANCHOR]: 'health',
+};
+
+const SETTINGS_TABS = [
+  { key: 'profile', label: 'Profile' },
+  { key: 'preferences', label: 'Preferences' },
+  { key: 'health', label: 'Health Info' },
+];
 
 const BLANK_ADDRESS = {
   addressType: 'HOME',
@@ -75,6 +92,19 @@ function Section({ title, children, id }) {
 export default function PatientSettingsPage() {
   const { patient, refreshPatient, profile, refreshProfile, avatarUrl } = usePatient();
   const location = useLocation();
+
+  // Lazy initializer so a deep link (e.g. the profile-gate's
+  // #health-profile) lands on the right tab on first paint, not a flash of
+  // "Profile" before the hash effect below corrects it.
+  const [activeTab, setActiveTab] = useState(() => {
+    const hash = (location.hash || '').replace('#', '');
+    return ANCHOR_TABS[hash] || 'profile';
+  });
+
+  useEffect(() => {
+    const hash = (location.hash || '').replace('#', '');
+    if (ANCHOR_TABS[hash]) setActiveTab(ANCHOR_TABS[hash]);
+  }, [location.hash]);
 
   // ── Profile photo ──────────────────────────────────────────────────────
   const AVATAR_MAX_MB = 5;
@@ -561,6 +591,35 @@ export default function PatientSettingsPage() {
         </div>
       )}
 
+      {/* ── Tabs ──
+             This page used to be one long stack of every section — Profile,
+             Previu Assistant, Appearance, Password, Addresses, Health
+             Profile, Symptom Log, Confounds — with no way to jump past what
+             you're not here for. Grouped into tabs instead; Billing is a
+             real navigation (not an in-page tab) since Wallet/Subscription/
+             Invoices already exist as their own fully-built pages (see
+             WalletBillingTabs.jsx) — reimplementing that content here would
+             just duplicate it. The three in-page tabs stay mounted and are
+             only display:none'd rather than unmounted, so the profile-gate's
+             #health-profile/#symptom-log deep links can still scrollIntoView
+             into them once the hash effect above switches to the right tab. */}
+      <div className="tabs-bar" style={{ marginBottom: 24 }}>
+        {SETTINGS_TABS.map(t => (
+          <button
+            key={t.key}
+            type="button"
+            className={`tab-btn${activeTab === t.key ? ' active' : ''}`}
+            onClick={() => setActiveTab(t.key)}
+          >
+            {t.label}
+          </button>
+        ))}
+        <NavLink to="/patient/wallet" className="tab-btn">
+          Billing
+        </NavLink>
+      </div>
+
+      <div style={{ display: activeTab === 'profile' ? 'block' : 'none' }}>
       {/* ── Edit Profile ── */}
       <Section title="✏️ Edit Profile">
         {profileMsg.text && (
@@ -656,7 +715,9 @@ export default function PatientSettingsPage() {
           </button>
         </form>
       </Section>
+      </div>
 
+      <div style={{ display: activeTab === 'preferences' ? 'block' : 'none' }}>
       {/* ── Previu Assistant experience ── */}
       <Section title="🤖 Previu Assistant">
         {assistantMsg.text && (
@@ -778,7 +839,9 @@ export default function PatientSettingsPage() {
           })}
         </div>
       </Section>
+      </div>
 
+      <div style={{ display: activeTab === 'profile' ? 'block' : 'none' }}>
       {/* ── Password ──
              A patient who registered themselves has never had a password
              (RegisterPage collects no password field) and signs in by WhatsApp
@@ -1040,7 +1103,9 @@ export default function PatientSettingsPage() {
           </form>
         )}
       </Section>
+      </div>
 
+      <div style={{ display: activeTab === 'health' ? 'block' : 'none' }}>
       <Section id={HEALTH_PROFILE_ANCHOR} title="🩺 Health Profile">
         <div style={{ fontSize: 13, color: 'var(--text-secondary)',
           fontFamily: 'var(--font-body)', marginBottom: 20, lineHeight: 1.6 }}>
@@ -1090,6 +1155,7 @@ export default function PatientSettingsPage() {
       <Section id="confound-log" title="🌡️ Confounds">
         <PatientConfoundsTab patient={profile} source="PATIENT_SELF_SERVICE" />
       </Section>
+      </div>
 
     </PatientAppShell>
   );
