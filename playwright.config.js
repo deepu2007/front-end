@@ -84,21 +84,28 @@ module.exports = defineConfig({
     },
 
     // Logged-in specs: reuse the session a *.setup.js project already saved.
+    // storageState is deliberately NOT set here (no `storageState:
+    // 'e2e/.auth/<portal>.json'`) — each spec's own `test` (built via
+    // e2e/helpers/authedTest.js) resolves it lazily instead, falling back to
+    // no stored state when the setup project was skipped rather than run.
+    // Setting it here would make Playwright read that path eagerly and
+    // throw ENOENT on a missing file, which is exactly what happens when
+    // credentials for that portal aren't configured.
     {
       name: 'navigator-authed',
-      use: { ...devices['Desktop Chrome'], storageState: 'e2e/.auth/navigator.json' },
+      use: { ...devices['Desktop Chrome'] },
       testMatch: 'navigator/authed/**/*.spec.js',
       dependencies: ['setup-navigator'],
     },
     {
       name: 'patient-authed',
-      use: { ...devices['Desktop Chrome'], storageState: 'e2e/.auth/patient.json' },
+      use: { ...devices['Desktop Chrome'] },
       testMatch: 'patient/authed/**/*.spec.js',
       dependencies: ['setup-patient'],
     },
     {
       name: 'subscriber-authed',
-      use: { ...devices['Desktop Chrome'], storageState: 'e2e/.auth/subscriber.json' },
+      use: { ...devices['Desktop Chrome'] },
       testMatch: 'subscriber/authed/**/*.spec.js',
       dependencies: ['setup-subscriber'],
     },

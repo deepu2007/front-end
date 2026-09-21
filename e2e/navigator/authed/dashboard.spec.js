@@ -3,11 +3,15 @@
 // login step here. This is the pattern every future authenticated
 // Navigator-portal spec should follow: land straight on the page under
 // test instead of repeating a login flow.
-const { test, expect } = require('@playwright/test');
+const { expect } = require('@playwright/test');
+const { authedTest } = require('../../helpers/authedTest');
 const { hasSavedSession } = require('../../helpers/authFile');
 
-// See e2e/patient/authed/today.spec.js for why this check lives inside the
-// test body rather than at module scope.
+// See e2e/helpers/authedTest.js for why storageState is resolved through a
+// custom fixture (authedTest) rather than the project's static
+// use.storageState path.
+const test = authedTest('navigator');
+
 test('dashboard loads for a logged-in navigator', async ({ page }) => {
   test.skip(!hasSavedSession('navigator'), 'No saved navigator session — set NAVIGATOR_EMAIL/NAVIGATOR_PASSWORD to enable');
 
