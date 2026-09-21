@@ -27,6 +27,15 @@
 const POLL_INTERVAL_MS = 5 * 60 * 1000; // 5 min — frequent enough to matter, not so
                                           // frequent it's a meaningful load on Vercel/CDN
 
+// Once a new version has been detected there is nothing more to learn — the
+// running tab stays on `current` until an actual reload, so every later poll
+// or focus check would just re-detect the same staleness. Without this guard
+// checkForNewVersion re-dispatches 'previu:update-available' on every 5-minute
+// tick and every tab focus, and ToastContext has no dedup of its own, so a
+// tab left open past one deploy accumulates a new persistent "Refresh now"
+// toast each time — stacking indefinitely instead of showing the notice once.
+let notified = false;
+
 function getCurrentBundleFilename() {
   // The currently-running bundle's own <script> tag — reading this directly
   // avoids needing a separately-baked-in "expected" value that could itself
@@ -37,6 +46,7 @@ function getCurrentBundleFilename() {
 }
 
 async function checkForNewVersion() {
+  if (notified) return; // already told this tab once — wait for it to reload
   const current = getCurrentBundleFilename();
   if (!current) return; // can't determine — fail silent, don't false-positive
 
@@ -53,6 +63,7 @@ async function checkForNewVersion() {
 
     if (latest !== current) {
       console.log('[Previu] new version detected:', { running: current, latest });
+      notified = true;
       window.dispatchEvent(new CustomEvent('previu:update-available'));
     }
   } catch (e) {
