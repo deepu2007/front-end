@@ -28,6 +28,7 @@ import { PatientAppShell } from '../components/PatientLayout';
 import { usePatient } from '../context/PatientContext';
 import EmptyState from '../components/EmptyState';
 import PageHead from '../components/PageHead';
+import MyHealthTabs from '../components/MyHealthTabs';
 import CardLink from '../components/CardLink';
 
 const API_BASE = process.env.REACT_APP_API_URL
@@ -659,8 +660,9 @@ export default function PatientHealthTimeline() {
   // breadcrumbs: every other patient page passes one, so this was the only
   // page whose topbar went blank.
   return (
-    <PatientAppShell breadcrumbs={[{ label: 'My Health Story' }]}>
+    <PatientAppShell breadcrumbs={[{ label: 'My Health', to: '/patient/timeline' }, { label: 'Health Story' }]}>
       <div className="page-shell">
+        <MyHealthTabs />
 
         {/* The title was a plain <div>, so this page had no h1 at all — a
             screen reader announced no heading for the patient's own record.

@@ -18,6 +18,7 @@ import { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { PatientAppShell } from '../components/PatientLayout';
 import PageHead from '../components/PageHead';
+import MyHealthTabs from '../components/MyHealthTabs';
 import EmptyState from '../components/EmptyState';
 import { usePatient } from '../context/PatientContext';
 import Icon from '../components/Icon';
@@ -267,8 +268,9 @@ export default function PatientCarePlanPage() {
   const completedCount = items.filter(i =>  i.completed).length;
 
   return (
-    <PatientAppShell breadcrumbs={[{ label: 'My Care Plan' }]}>
+    <PatientAppShell breadcrumbs={[{ label: 'My Health', to: '/patient/timeline' }, { label: 'Care Plan' }]}>
       <div className="page-shell">
+        <MyHealthTabs />
         <PageHead
           eyebrow="Your health journey"
           title="My Care Plan"
