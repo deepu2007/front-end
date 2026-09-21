@@ -22,35 +22,28 @@ import { useNavigate } from 'react-router-dom';
 import Icon from '../components/Icon';
 import { formatShortDate, AskPreviuBar } from './PatientTodayPage';
 
-// viewBox units chosen to read like real pixels (roughly a phone-width
-// card's content area) rather than a normalized 0-100 box — LABEL_W below
-// needs to be small relative to CHART_W, and a 0-100 box made that easy to
-// get backwards (an early version used LABEL_W=30 in a 100-wide box, i.e.
-// 30% of the whole chart per label, and adjacent labels overlapped).
-// CHART_W itself is measured from the rendered wrapper (see HealthScoreChart)
-// rather than fixed, so the viewBox-to-CSS-pixel scale stays ~1:1 whether the
-// chart sits in a phone-width card or a full-width desktop one — the earlier
-// fixed-320 version rendered readable text on mobile but blew up to oversized,
-// overlapping labels once the wrapper was widened for desktop. DEFAULT_CHART_W
-// is only the pre-measurement fallback for the very first paint.
+// viewBox units chosen to read like real pixels rather than a normalized
+// 0-100 box. CHART_W is measured from the rendered wrapper (see
+// HealthScoreChart) rather than fixed, so the viewBox-to-CSS-pixel scale
+// stays ~1:1 whether the visible plot area is a phone-width card or a
+// full-width desktop one. DEFAULT_CHART_W is only the pre-measurement
+// fallback for the very first paint.
 const DEFAULT_CHART_W = 320;
-// CHART_H isn't a constant here — HealthScoreChart picks it from CHART_W
-// (flatter on a phone-width card) — see its own comment there.
-const PAD_X = 20; // room for the y-axis score numbers, left of the plot
+// CHART_H isn't a constant here — HealthScoreChart picks it from the
+// container's width (flatter on a phone-width card) — see its own comment.
+const PAD_X = 12; // breathing room so the first/last dot isn't clipped
 const PAD_TOP = 34; // headroom for the big score number over the topmost point
 const PAD_BOTTOM = 34; // room for the x-axis date/label row
-const LABEL_W = 84;
-// This hero chart is a compact "at a glance" widget, not the full Health
-// Journey (that's "View all" → /patient/timeline, which has room to scroll).
-// A patient with years of reports has as many scored milestones, and
-// spacing them ALL evenly across a fixed-width chart made "latest" and
-// "future" — always exactly one step apart, regardless of total count —
-// sit closer together the more history existed, until their labels
-// overlapped no matter how narrow LABEL_W got. Capping to the most recent
-// few keeps the spacing (and therefore the labels) generous no matter how
-// long the patient's history is, and still shows a real multi-point trend
-// rather than collapsing to a single before/after line.
-const MAX_CHART_POINTS = 3;
+// Every scored milestone gets its own evenly-spaced point — POINT_SPACING is
+// how much horizontal room each one gets, and LABEL_W (its date/description
+// box) stays comfortably under that with a small gutter either side. Once a
+// patient has enough history that all of it no longer fits the visible card
+// width, the plot area (not the whole card — the y-axis numbers stay put,
+// see HealthScoreChart) scrolls horizontally instead of the older cropping
+// approach of only ever showing the most recent few points.
+const POINT_SPACING = 90;
+const LABEL_W = 80;
+const AXIS_W = 28; // fixed, non-scrolling column for the y-axis score numbers
 
 function toHealthScore(riskScore) {
   return riskScore == null ? null : Math.max(0, Math.min(100, 100 - riskScore));
@@ -77,15 +70,16 @@ function smoothPathCommands(pts) {
   return d;
 }
 
-// Past scored milestones (health score, ascending is healthier), capped to
-// the most recent MAX_CHART_POINTS, plus one optional future/tentative
-// point. Both this chart and the parent's trend/"Since" text call this
-// same function, so "baseline" always means the same report in both places.
+// Every past scored milestone (health score, ascending is healthier), plus
+// one optional future/tentative point — the chart scrolls horizontally
+// instead of cropping to the most recent few, so nothing here needs to
+// drop older ones. Both this chart and the parent's trend/"Since" text call
+// this same function, so "baseline" always means the same report in both
+// places (now the patient's true first scored report, not a capped window).
 function buildScoreNodes(milestones, nextMilestone) {
-  const allPast = (milestones || [])
+  const past = (milestones || [])
     .filter(m => m.score != null)
     .map(m => ({ date: m.date, label: m.label, healthScore: toHealthScore(m.score), kind: 'past' }));
-  const past = allPast.slice(-MAX_CHART_POINTS);
   if (!nextMilestone) return past;
   return [...past, { date: nextMilestone.date, label: nextMilestone.label, healthScore: null, kind: 'future', tentative: nextMilestone.tentative }];
 }
@@ -102,9 +96,15 @@ function HealthScoreChart({ journey }) {
   // Measured synchronously (getBoundingClientRect, inside a layout effect) so
   // the very first paint already uses the real container width instead of
   // flashing DEFAULT_CHART_W first; the ResizeObserver then keeps it in sync
-  // across breakpoint changes (mobile card ↔ full-width desktop hero).
+  // across breakpoint changes (mobile card ↔ full-width desktop hero). This
+  // measures the SCROLLABLE plot area specifically (the ref sits on that div,
+  // not the axis column beside it or the chart as a whole) — its own
+  // allocated box width doesn't change when its (possibly wider) scrolling
+  // content does, so it stays a true read of the visible viewport.
   const containerRef = useRef(null);
   const [measuredWidth, setMeasuredWidth] = useState(DEFAULT_CHART_W);
+  const [canScrollLeft, setCanScrollLeft] = useState(false);
+  const [canScrollRight, setCanScrollRight] = useState(false);
 
   useLayoutEffect(() => {
     const el = containerRef.current;
@@ -120,6 +120,24 @@ function HealthScoreChart({ journey }) {
 
   const past = buildScoreNodes(journey.milestones, null);
   const nodes = buildScoreNodes(journey.milestones, journey.nextMilestone);
+  const n = nodes.length;
+
+  const updateScrollButtons = React.useCallback(() => {
+    const el = containerRef.current;
+    if (!el) return;
+    setCanScrollLeft(el.scrollLeft > 2);
+    setCanScrollRight(el.scrollLeft < el.scrollWidth - el.clientWidth - 2);
+  }, []);
+
+  // Defaults to today's end of the timeline (latest + the upcoming/tentative
+  // point) rather than the oldest report — scrolling LEFT is how you go back
+  // in time, matching how the equivalent full Health Journey page reads.
+  useLayoutEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+    el.scrollLeft = el.scrollWidth;
+    updateScrollButtons();
+  }, [n, measuredWidth, updateScrollButtons]);
 
   if (past.length === 0) {
     return (
@@ -129,13 +147,13 @@ function HealthScoreChart({ journey }) {
     );
   }
 
-  const CHART_W = Math.round(measuredWidth) || DEFAULT_CHART_W;
+  const containerWidth = Math.round(measuredWidth) || DEFAULT_CHART_W;
   // Flatter on a phone-width card so the hero fits more of the screen above
   // the fold alongside the chapter cards and the "Ask about your health
   // story" bar below it — the fixed 170 was tuned back when the chart sat
   // in a narrower, unmeasured mobile card and had no such competition for
   // vertical space.
-  const CHART_H = CHART_W < 400 ? 130 : 170;
+  const CHART_H = containerWidth < 400 ? 130 : 170;
 
   const latest = past[past.length - 1];
   const scores = past.map(p => p.healthScore);
@@ -147,9 +165,17 @@ function HealthScoreChart({ journey }) {
   const axisMax = Math.min(100, Math.ceil((maxScore + 8) / 10) * 10);
   const axisRange = Math.max(10, axisMax - axisMin);
 
+  // Each point gets a fixed POINT_SPACING; with few points that's stretched
+  // to fill the visible card width (same full-bleed look as before), but
+  // once there's enough history to need more room than that, CHART_W grows
+  // past containerWidth and the plot scrolls instead of cramming every
+  // point into a shrinking gap.
+  const plotContentW = PAD_X * 2 + Math.max(0, n - 1) * POINT_SPACING;
+  const CHART_W = Math.max(containerWidth, plotContentW);
+  const scrollable = CHART_W > containerWidth + 1;
+
   const plotW = CHART_W - PAD_X * 2;
   const plotH = CHART_H - PAD_TOP - PAD_BOTTOM;
-  const n = nodes.length;
 
   const points = nodes.map((node, i) => {
     const x = n === 1 ? PAD_X : PAD_X + (i / (n - 1)) * plotW;
@@ -172,95 +198,88 @@ function HealthScoreChart({ journey }) {
     ? `${points[past.length - 1].x},${points[past.length - 1].y} ${points[n - 1].x},${points[n - 1].y}`
     : null;
 
-  // Only label the baseline, the latest (current) point, and the future
-  // point — matching every intermediate report would crowd a phone-width
-  // chart; the full list is still one tap away via "View journey".
-  const labeledIndexes = new Set([0, past.length - 1, ...(points.length > past.length ? [n - 1] : [])]);
-
-  // With as few as 2-3 total nodes, "latest" and "future" sit right next to
-  // each other — a fixed LABEL_W sized for a roomy chart let their boxes
-  // overlap. Shrink the label width to fit the tightest gap between any two
-  // labeled points instead of assuming there's always room for LABEL_W.
-  const labeledXs = [...labeledIndexes].sort((a, b) => a - b).map(i => points[i].x);
-  const minGap = labeledXs.length > 1
-    ? Math.min(...labeledXs.slice(1).map((x, i) => x - labeledXs[i]))
-    : LABEL_W;
-  const labelW = Math.max(46, Math.min(LABEL_W, minGap - 6));
+  function scrollByPage(direction) {
+    const el = containerRef.current;
+    if (!el) return;
+    el.scrollBy({ left: direction * containerWidth * 0.8, behavior: 'smooth' });
+  }
 
   return (
-    <div ref={containerRef}>
-      <svg viewBox={`0 0 ${CHART_W} ${CHART_H}`} width="100%" height={CHART_H}
-        role="img" aria-label="Health score trend">
-        {[axisMax, axisMin + axisRange / 2, axisMin].map((val, i) => {
-          const y = PAD_TOP + (plotH * i) / 2;
-          return (
-            <g key={val}>
-              <line x1={PAD_X} y1={y} x2={CHART_W - PAD_X} y2={y} stroke="var(--border)" strokeWidth="1" />
-              <text x={2} y={y - 4} fontSize="10" fontFamily="var(--font-mono)" fill="var(--text-muted)">
-                {Math.round(val)}
-              </text>
-            </g>
-          );
-        })}
+    <div style={{ position: 'relative', display: 'flex' }}>
+      {/* Fixed, non-scrolling y-axis column — kept out of the scrolling
+         plot below so the score scale stays visible no matter how far a
+         patient scrolls into their history. */}
+      <svg width={AXIS_W} height={CHART_H} style={{ flexShrink: 0 }} aria-hidden="true">
+        {[axisMax, axisMin + axisRange / 2, axisMin].map((val, i) => (
+          <text key={val} x={AXIS_W - 6} y={PAD_TOP + (plotH * i) / 2 - 4} textAnchor="end"
+            fontSize="10" fontFamily="var(--font-mono)" fill="var(--text-muted)">
+            {Math.round(val)}
+          </text>
+        ))}
+      </svg>
 
-        <defs>
-          <linearGradient id="healthScoreFill" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="var(--teal)" stopOpacity="0.5" />
-            <stop offset="45%" stopColor="var(--teal)" stopOpacity="0.18" />
-            <stop offset="100%" stopColor="var(--teal)" stopOpacity="0" />
-          </linearGradient>
-          <radialGradient id="healthScoreGlow" cx="50%" cy="50%" r="50%">
-            <stop offset="0%" stopColor="var(--teal)" stopOpacity="var(--chart-glow-inner)" />
-            <stop offset="60%" stopColor="var(--teal)" stopOpacity="var(--chart-glow-mid)" />
-            <stop offset="100%" stopColor="var(--teal)" stopOpacity="0" />
-          </radialGradient>
-        </defs>
-        {areaPathD && <path d={areaPathD} fill="url(#healthScoreFill)" />}
-        {solidPathD && (
-          <path d={solidPathD} fill="none" stroke="var(--teal)" strokeWidth="2.5"
-            strokeLinecap="round" strokeLinejoin="round" />
-        )}
-        {dashedPath && (
-          <polyline points={dashedPath} fill="none" stroke="var(--amber)" strokeWidth="2"
-            strokeDasharray="5 5" strokeLinecap="round" />
-        )}
+      <div
+        ref={containerRef}
+        onScroll={updateScrollButtons}
+        className="today-chart-scroll"
+        style={{ flex: 1, minWidth: 0, overflowX: 'auto', scrollBehavior: 'smooth' }}
+      >
+        <svg viewBox={`0 0 ${CHART_W} ${CHART_H}`} width={CHART_W} height={CHART_H}
+          role="img" aria-label="Health score trend">
+          {[axisMax, axisMin + axisRange / 2, axisMin].map((val, i) => {
+            const y = PAD_TOP + (plotH * i) / 2;
+            return <line key={val} x1="0" y1={y} x2={CHART_W} y2={y} stroke="var(--border)" strokeWidth="1" />;
+          })}
 
-        {points.map((p, i) => {
-          const isLatest = i === past.length - 1;
-          const isFuture = p.kind === 'future';
-          const isFirst = i === 0;
-          const r = isLatest ? 7 : isFuture ? 6 : 4.5;
-          // Every label but the first grows LEFTWARD from its own point
-          // (right-aligned) rather than being centered — with as few as 3
-          // total nodes, "latest" and "future" sit one step apart, and a
-          // centered "latest" box reached far enough right to collide with
-          // "future"'s box. Anchoring both the same direction means each
-          // pair only has to clear a single gap, not 1.5 gaps (see labelW
-          // above). The first point still left-aligns so its box can't be
-          // clipped by the svg's own left edge (x=0).
-          const labelX = isFirst ? p.x : p.x - labelW;
-          const isHollowPast = !isLatest && !isFuture;
-          return (
-            <g key={`${p.date}-${i}`}>
-              {isLatest && <circle cx={p.x} cy={p.y} r={r * 3.4} fill="url(#healthScoreGlow)" />}
-              {!isLatest && p.healthScore != null && (
-                <text x={p.x} y={p.y - r - 8} textAnchor={isFirst ? 'start' : 'middle'} fontSize="12" fontWeight="700"
-                  fontFamily="var(--font-mono)" fill="var(--teal)">
-                  {p.healthScore}
-                </text>
-              )}
-              <circle
-                cx={p.x} cy={p.y} r={r}
-                fill={isFuture || isHollowPast ? 'var(--bg-surface)' : 'var(--teal)'}
-                stroke={isFuture ? 'var(--amber)' : isHollowPast ? 'var(--teal)' : 'none'}
-                strokeWidth={isFuture ? 1.5 : isHollowPast ? 2 : 0}
-                strokeDasharray={isFuture ? '2 2' : undefined}
-              />
-              {labeledIndexes.has(i) && (
-                <foreignObject x={labelX} y={CHART_H - PAD_BOTTOM + 6} width={labelW} height={PAD_BOTTOM - 6}>
+          <defs>
+            <linearGradient id="healthScoreFill" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="var(--teal)" stopOpacity="0.5" />
+              <stop offset="45%" stopColor="var(--teal)" stopOpacity="0.18" />
+              <stop offset="100%" stopColor="var(--teal)" stopOpacity="0" />
+            </linearGradient>
+            <radialGradient id="healthScoreGlow" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stopColor="var(--teal)" stopOpacity="var(--chart-glow-inner)" />
+              <stop offset="60%" stopColor="var(--teal)" stopOpacity="var(--chart-glow-mid)" />
+              <stop offset="100%" stopColor="var(--teal)" stopOpacity="0" />
+            </radialGradient>
+          </defs>
+          {areaPathD && <path d={areaPathD} fill="url(#healthScoreFill)" />}
+          {solidPathD && (
+            <path d={solidPathD} fill="none" stroke="var(--teal)" strokeWidth="2.5"
+              strokeLinecap="round" strokeLinejoin="round" />
+          )}
+          {dashedPath && (
+            <polyline points={dashedPath} fill="none" stroke="var(--amber)" strokeWidth="2"
+              strokeDasharray="5 5" strokeLinecap="round" />
+          )}
+
+          {points.map((p, i) => {
+            const isLatest = i === past.length - 1;
+            const isFuture = p.kind === 'future';
+            const isFirst = i === 0;
+            const r = isLatest ? 7 : isFuture ? 6 : 4.5;
+            const labelX = Math.max(0, Math.min(CHART_W - LABEL_W, p.x - LABEL_W / 2));
+            const isHollowPast = !isLatest && !isFuture;
+            return (
+              <g key={`${p.date}-${i}`}>
+                {isLatest && <circle cx={p.x} cy={p.y} r={r * 3.4} fill="url(#healthScoreGlow)" />}
+                {!isLatest && p.healthScore != null && (
+                  <text x={p.x} y={p.y - r - 8} textAnchor="middle" fontSize="12" fontWeight="700"
+                    fontFamily="var(--font-mono)" fill="var(--teal)">
+                    {p.healthScore}
+                  </text>
+                )}
+                <circle
+                  cx={p.x} cy={p.y} r={r}
+                  fill={isFuture || isHollowPast ? 'var(--bg-surface)' : 'var(--teal)'}
+                  stroke={isFuture ? 'var(--amber)' : isHollowPast ? 'var(--teal)' : 'none'}
+                  strokeWidth={isFuture ? 1.5 : isHollowPast ? 2 : 0}
+                  strokeDasharray={isFuture ? '2 2' : undefined}
+                />
+                <foreignObject x={labelX} y={CHART_H - PAD_BOTTOM + 6} width={LABEL_W} height={PAD_BOTTOM - 6}>
                   {/* eslint-disable-next-line react/no-unknown-property */}
                   <div xmlns="http://www.w3.org/1999/xhtml" style={{
-                    textAlign: isFirst ? 'left' : 'right',
+                    textAlign: 'center',
                     fontFamily: 'var(--font-body)', lineHeight: 1.3, fontSize: 10,
                   }}>
                     <div style={{ color: 'var(--text-muted)' }}>{formatShortDate(p.date)}</div>
@@ -269,15 +288,30 @@ function HealthScoreChart({ journey }) {
                       fontWeight: isLatest || isFuture ? 700 : 500, fontSize: 11,
                       whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
                     }}>
-                      {isFirst ? 'Baseline' : isFuture ? `${p.label} →` : `↑ ${p.label}`}
+                      {isFirst ? 'Baseline' : isFuture ? `${p.label} →` : p.label}
                     </div>
                   </div>
                 </foreignObject>
-              )}
-            </g>
-          );
-        })}
-      </svg>
+              </g>
+            );
+          })}
+        </svg>
+      </div>
+
+      {scrollable && canScrollLeft && (
+        <button type="button" aria-label="Scroll to earlier reports" onClick={() => scrollByPage(-1)}
+          className="today-chart-nav today-chart-nav--left">
+          <span aria-hidden="true" style={{ display: 'inline-flex', transform: 'scaleX(-1)' }}>
+            <Icon name="chevronRight" size={14} />
+          </span>
+        </button>
+      )}
+      {scrollable && canScrollRight && (
+        <button type="button" aria-label="Scroll to more recent reports" onClick={() => scrollByPage(1)}
+          className="today-chart-nav today-chart-nav--right">
+          <Icon name="chevronRight" size={14} />
+        </button>
+      )}
     </div>
   );
 }

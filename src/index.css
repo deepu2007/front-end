@@ -737,14 +737,48 @@ body {
   justify-content: space-between;
 }
 
-/* Fills the hero card's own width — HealthScoreChart measures this wrapper
-   (ResizeObserver) and uses the real pixel width as its SVG viewBox width,
-   so the chart's dot/label/font sizes stay true-to-CSS-pixel-size at any
-   width instead of being scaled up by the viewBox, whether this sits in a
-   phone-width card or the full desktop hero. */
+/* Fills the hero card's own width — HealthScoreChart measures its
+   scrollable plot area (ResizeObserver) and uses that real pixel width as
+   its SVG viewBox width, so the chart's dot/label/font sizes stay
+   true-to-CSS-pixel-size at any width instead of being scaled up by the
+   viewBox, whether this sits in a phone-width card or the full desktop
+   hero. */
 .today-chart-wrap {
   width: 100%;
 }
+
+/* Hides the scrollbar chrome on the chart's horizontally-scrolling plot —
+   the left/right nav buttons (below) are the intended way to scroll it, a
+   thin native scrollbar under a short SVG reads as a stray line rather
+   than a control. Touch/trackpad drag-scrolling still works either way. */
+.today-chart-scroll {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.today-chart-scroll::-webkit-scrollbar { display: none; }
+
+.today-chart-nav {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 1px solid var(--border);
+  background: var(--bg-surface);
+  color: var(--text-secondary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  box-shadow: var(--shadow-sm);
+  padding: 0;
+  z-index: 2;
+  transition: background 0.15s, color 0.15s;
+}
+.today-chart-nav:hover { background: var(--bg-hover); color: var(--text-primary); }
+.today-chart-nav--left { left: 0; }
+.today-chart-nav--right { right: 0; }
 
 /* Latest/Upcoming/Archive cards. Phone: a fixed-width horizontal scroller,
    same as the light theme's old milestone row. Desktop: fixed width inside
