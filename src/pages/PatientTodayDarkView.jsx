@@ -31,19 +31,33 @@ const PAD_X = 20; // room for the y-axis score numbers, left of the plot
 const PAD_TOP = 34; // headroom for the big score number over the topmost point
 const PAD_BOTTOM = 34; // room for the x-axis date/label row
 const LABEL_W = 84;
+// This hero chart is a compact "at a glance" widget, not the full Health
+// Journey (that's "View all" → /patient/timeline, which has room to scroll).
+// A patient with years of reports has as many scored milestones, and
+// spacing them ALL evenly across a fixed-width chart made "latest" and
+// "future" — always exactly one step apart, regardless of total count —
+// sit closer together the more history existed, until their labels
+// overlapped no matter how narrow LABEL_W got. Capping to the most recent
+// few keeps the spacing (and therefore the labels) generous no matter how
+// long the patient's history is, and still shows a real multi-point trend
+// rather than collapsing to a single before/after line.
+const MAX_CHART_POINTS = 3;
 
 function toHealthScore(riskScore) {
   return riskScore == null ? null : Math.max(0, Math.min(100, 100 - riskScore));
 }
 
-// Past scored milestones (health score, ascending is healthier) plus one
-// optional future/tentative point — same node shape the light theme's
-// JourneyChart builds, just re-derived here since the two charts don't
-// otherwise share code.
+// Past scored milestones (health score, ascending is healthier), capped to
+// the most recent MAX_CHART_POINTS, plus one optional future/tentative
+// point — same node shape the light theme's JourneyChart builds, just
+// re-derived here since the two charts don't otherwise share code. Both
+// this chart and the parent's trend/"Since" text call this same function,
+// so "baseline" always means the same report in both places.
 function buildScoreNodes(milestones, nextMilestone) {
-  const past = (milestones || [])
+  const allPast = (milestones || [])
     .filter(m => m.score != null)
     .map(m => ({ date: m.date, label: m.label, healthScore: toHealthScore(m.score), kind: 'past' }));
+  const past = allPast.slice(-MAX_CHART_POINTS);
   if (!nextMilestone) return past;
   return [...past, { date: nextMilestone.date, label: nextMilestone.label, healthScore: null, kind: 'future', tentative: nextMilestone.tentative }];
 }
@@ -290,10 +304,15 @@ export default function PatientTodayDarkView({ patient, summary, journey, record
               {patient?.firstName || 'there'}.
             </div>
           </div>
-          {trendPct != null && journey.startedAt && (
+          {trendPct != null && (
             <div style={{ textAlign: 'right' }}>
               <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>
-                Since {formatShortDate(journey.startedAt)}
+                {/* The chart above only plots the most recent MAX_CHART_POINTS
+                    reports, not full history — "Since" has to name that same
+                    baseline (past[0]'s own date), not registration date
+                    (journey.startedAt), or this line and the chart's own
+                    leftmost label would disagree. */}
+                Since {formatShortDate(past[0].date)}
               </div>
               <div className="today-trend" style={{
                 fontSize: 13, fontWeight: 700, color: trendPct >= 0 ? 'var(--teal)' : 'var(--amber-text)',
