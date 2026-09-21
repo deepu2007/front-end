@@ -275,11 +275,22 @@ function HealthScoreChart({ journey }) {
   );
 }
 
-function ChapterCard({ accent, accentBg, accentText, eyebrow, title, date, note, children }) {
+function ChapterCard({ accent, accentBg, accentText, eyebrow, title, date, note, noteAction, onClick, children }) {
+  const interactive = !!onClick;
   return (
-    <div className="card today-chapter-card" style={{
-      borderTop: `3px solid ${accent}`, display: 'flex', flexDirection: 'column', gap: 8,
-    }}>
+    <div
+      className="card today-chapter-card"
+      style={{
+        borderTop: `3px solid ${accent}`, display: 'flex', flexDirection: 'column', gap: 8,
+        cursor: interactive ? 'pointer' : undefined,
+      }}
+      role={interactive ? 'button' : undefined}
+      tabIndex={interactive ? 0 : undefined}
+      onClick={onClick}
+      onKeyDown={interactive ? (e => {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onClick(); }
+      }) : undefined}
+    >
       <div style={{ fontSize: 10, fontWeight: 700, letterSpacing: '0.06em', color: accent, textTransform: 'uppercase' }}>
         {eyebrow}
       </div>
@@ -293,8 +304,10 @@ function ChapterCard({ accent, accentBg, accentText, eyebrow, title, date, note,
         <div style={{
           fontSize: 12, color: accentText || 'var(--text-secondary)', background: accentBg || 'var(--bg-subtle)',
           borderRadius: 'var(--radius-sm)', padding: '8px 10px', lineHeight: 1.4,
+          display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8,
         }}>
-          {note}
+          <span>{note}</span>
+          {noteAction && <span style={{ fontWeight: 700, whiteSpace: 'nowrap' }}>{noteAction} →</span>}
         </div>
       )}
       {children}
@@ -461,6 +474,8 @@ export default function PatientTodayView({ patient, summary, journey, recordsCou
               date={journey.nextMilestone.date}
               title={journey.nextMilestone.label}
               note={journey.nextMilestone.tentative ? 'Tentative — book to confirm' : journey.nextMilestone.detail}
+              noteAction={journey.nextMilestone.tentative ? 'Book' : null}
+              onClick={() => navigate('/patient/appointments/book')}
             />
           )}
           <ChapterCard accent="var(--teal)" eyebrow="Your archive">
