@@ -159,6 +159,15 @@ export default function PatientSettingsPage() {
     if (profile?.assistantMode) setAssistantMode(profile.assistantMode);
   }, [profile?.assistantMode]);
 
+  // Portal appearance — LIGHT (default, existing design) or DARK (new theme).
+  const [theme,       setTheme]       = useState(profile?.theme || 'LIGHT');
+  const [themeSaving, setThemeSaving] = useState(false);
+  const [themeMsg,    setThemeMsg]    = useState({ type: '', text: '' });
+
+  React.useEffect(() => {
+    if (profile?.theme) setTheme(profile.theme);
+  }, [profile?.theme]);
+
   // Password form
   const [pwForm, setPwForm] = useState({
     newPassword:     '',
@@ -385,6 +394,21 @@ export default function PatientSettingsPage() {
       setAssistantMsg({ type: 'error',
         text: err.response?.data?.message || 'Failed to update. Please try again.' });
     } finally { setAssistantSaving(false); }
+  }
+
+  // ── Appearance (theme) ──────────────────────────────────────────────────
+  async function handleThemeChange(next) {
+    if (next === theme || themeSaving) return;
+    setThemeSaving(true); setThemeMsg({ type: '', text: '' });
+    try {
+      await api.put(`/patients/${patient.id}`, { theme: next });
+      setTheme(next);
+      refreshProfile();
+      setThemeMsg({ type: 'success', text: 'Appearance updated.' });
+    } catch (err) {
+      setThemeMsg({ type: 'error',
+        text: err.response?.data?.message || 'Failed to update. Please try again.' });
+    } finally { setThemeSaving(false); }
   }
 
   // ── Change password ─────────────────────────────────────────────────────
@@ -676,6 +700,67 @@ export default function PatientSettingsPage() {
                   cursor: assistantSaving ? 'not-allowed' : 'pointer',
                   border: `2px solid ${selected ? 'var(--brand-accent)' : 'var(--border)'}`,
                   opacity: assistantSaving && !selected ? 0.6 : 1,
+                  transition: 'border-color 0.15s',
+                }}
+              >
+                <div style={{
+                  fontFamily: 'var(--font-display)', fontSize: 15, fontWeight: 700,
+                  color: 'var(--text-primary)', marginBottom: 6,
+                }}>
+                  {selected ? '✓ ' : ''}{opt.label}
+                </div>
+                <div style={{ fontSize: 12.5, color: 'var(--text-secondary)', lineHeight: 1.5 }}>
+                  {opt.desc}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </Section>
+
+      {/* ── Appearance (theme) ── */}
+      <Section title="🎨 Appearance">
+        {themeMsg.text && (
+          <div style={{
+            padding: '10px 14px', borderRadius: 8, fontSize: 13, marginBottom: 16,
+            background: themeMsg.type === 'success' ? '#f0fdf4' : '#fee2e2',
+            color:      themeMsg.type === 'success' ? '#166534' : '#c0392b',
+            border:     `1px solid ${themeMsg.type === 'success' ? '#86efac' : '#fca5a5'}`,
+          }}>
+            {themeMsg.type === 'success' ? '✓ ' : '⚠️ '}{themeMsg.text}
+          </div>
+        )}
+        <div style={{ fontSize: 13, color: 'var(--text-secondary)', marginBottom: 16, lineHeight: 1.6 }}>
+          Choose how the Previu portal looks for you.
+        </div>
+        <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap' }}>
+          {[
+            { value: 'LIGHT', label: 'Light',
+              desc: 'The current design — a bright, warm-toned portal.' },
+            { value: 'DARK', label: 'Dark',
+              desc: 'A new dark theme, with a redesigned Today screen.' },
+          ].map(opt => {
+            const selected = theme === opt.value;
+            return (
+              <div
+                key={opt.value}
+                className="card"
+                role="button"
+                tabIndex={0}
+                aria-pressed={selected}
+                aria-disabled={themeSaving}
+                onClick={() => handleThemeChange(opt.value)}
+                onKeyDown={e => {
+                  if (!themeSaving && (e.key === 'Enter' || e.key === ' ')) {
+                    e.preventDefault();
+                    handleThemeChange(opt.value);
+                  }
+                }}
+                style={{
+                  flex: '1 1 220px', marginBottom: 0,
+                  cursor: themeSaving ? 'not-allowed' : 'pointer',
+                  border: `2px solid ${selected ? 'var(--brand-accent)' : 'var(--border)'}`,
+                  opacity: themeSaving && !selected ? 0.6 : 1,
                   transition: 'border-color 0.15s',
                 }}
               >
