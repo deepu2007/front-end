@@ -22,6 +22,16 @@
   --text-secondary:#4a5568;
   --text-muted:    #8a8f9a;
   --text-inverse:  #ffffff;
+  /* Distinct from --text-inverse, which tracks --text-primary's flip (white
+     in light theme, near-black in dark theme) for text on a BRIGHT surface
+     like an accent/gold button or a status badge — right in light theme,
+     where --brand-dark is a dark navy, but wrong wherever --brand-dark is
+     the background, since --brand-dark itself goes near-black in dark theme
+     too and near-black-on-near-black is unreadable (e.g. HumanChatWindow's
+     header and "my message" bubble both sit on --brand-dark). This token is
+     for exactly that: text on a surface that is dark in BOTH themes, so it
+     never needs to flip. */
+  --text-on-brand-dark: #ffffff;
 
   /* Border
      Both values were far too light to do the job this palette gives them.
