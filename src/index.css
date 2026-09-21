@@ -93,25 +93,33 @@
 }
 
 /* ─── Dark theme (patient-portal opt-in, Settings → Appearance) ─────────────
-   Scoped to .app-shell rather than :root so it can never bleed into the
-   navigator/doctor portals, which share this stylesheet but have no theme
-   setting of their own — PatientAppShell sets data-theme from the patient's
-   own profile.theme, and every element it renders (.topbar, .sidebar,
-   .main-content, .patient-bottom-tabs) is a DOM descendant of it, so
-   overriding the same custom properties here reaches every shared
-   .card/.btn/.badge/etc class with no further changes needed anywhere else.
+   PatientAppShell sets data-theme from the patient's own profile.theme on
+   .app-shell, not on <html>/<body> — a plain `.app-shell[data-theme="dark"]`
+   selector only reaches .app-shell and its DOM descendants (.topbar,
+   .sidebar, .main-content, .patient-bottom-tabs, every card/btn/badge inside
+   them). <body> is .app-shell's ANCESTOR, not a descendant, so its own
+   `background: var(--bg-canvas)` below never saw this override and stayed
+   the light cream value even in dark mode — invisible everywhere an opaque
+   .card sat in front of it, but showing straight through any translucent
+   surface (the attention banner's --amber-bg wash) or bare gap between
+   cards. :has() lets the override reach up to :root instead, so every
+   descendant — body included — inherits the same dark values.
+   Never bleeds into the navigator/doctor portals, which share this
+   stylesheet but have no theme setting of their own and so never have a
+   `.app-shell[data-theme="dark"]` descendant for :has() to match.
    brand-accent/gold/green/logo colors are deliberately left alone — same
    brand on both themes, only the surface flips. */
-.app-shell[data-theme="dark"] {
+:root:has(.app-shell[data-theme="dark"]) {
   --brand-dark: #05070c;
   --brand-navy: #0a0e17;
   --brand-light: rgba(184,132,58,0.16);
 
-  /* Reference redesign's canvas reads as true black, not this navy-black —
-     bg-canvas only ever paints <body> (see its single use below), so this is
-     safe to take all the way down without touching sidebar/button colors
-     that still key off --brand-dark. Surface/subtle/hover shift down with it
-     to keep the same relative card-vs-page contrast, just darker overall. */
+  /* Reference redesign's canvas reads as true black, not this navy-black.
+     bg-canvas only ever paints <body> (see its single use below) — now that
+     this block reaches <body> via :has(), taking it all the way down is
+     safe without touching sidebar/button colors that still key off
+     --brand-dark. Surface/subtle/hover shift down with it to keep the same
+     relative card-vs-page contrast, just darker overall. */
   --bg-canvas:  #000000;
   --bg-surface: #0a0d14;
   --bg-subtle:  #10141e;

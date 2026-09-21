@@ -275,7 +275,7 @@ function HealthScoreChart({ journey }) {
   );
 }
 
-function ChapterCard({ accent, eyebrow, title, date, note, children }) {
+function ChapterCard({ accent, accentBg, accentText, eyebrow, title, date, note, children }) {
   return (
     <div className="card today-chapter-card" style={{
       borderTop: `3px solid ${accent}`, display: 'flex', flexDirection: 'column', gap: 8,
@@ -291,7 +291,7 @@ function ChapterCard({ accent, eyebrow, title, date, note, children }) {
       )}
       {note && (
         <div style={{
-          fontSize: 12, color: 'var(--text-secondary)', background: 'var(--bg-subtle)',
+          fontSize: 12, color: accentText || 'var(--text-secondary)', background: accentBg || 'var(--bg-subtle)',
           borderRadius: 'var(--radius-sm)', padding: '8px 10px', lineHeight: 1.4,
         }}>
           {note}
@@ -444,6 +444,8 @@ export default function PatientTodayView({ patient, summary, journey, recordsCou
           {journey.latestMilestone && (
             <ChapterCard
               accent="var(--red, #c0392b)"
+              accentBg="var(--red-bg)"
+              accentText="var(--red)"
               eyebrow="Latest milestone"
               date={journey.latestMilestone.date}
               title={journey.latestMilestone.label}
@@ -453,6 +455,8 @@ export default function PatientTodayView({ patient, summary, journey, recordsCou
           {journey.nextMilestone && (
             <ChapterCard
               accent="var(--amber)"
+              accentBg="var(--amber-bg)"
+              accentText="var(--amber-text)"
               eyebrow="Upcoming milestone"
               date={journey.nextMilestone.date}
               title={journey.nextMilestone.label}
