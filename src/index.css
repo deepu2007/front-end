@@ -40,6 +40,7 @@
   --border-strong: #8c8275;
 
   /* Status */
+  --teal:    #0d9488;   /* Health Journey trajectory line/dots */
   --green:   #2d7a4f;
   --green-bg:#e8f5ee;
   --amber:   #b8843a;   /* decorative gold — fills, borders, icons */
@@ -76,6 +77,60 @@
   /* Sidebar width */
   --sidebar-w: 228px;
   --topbar-h:  58px;
+
+  /* Active nav item color — gold on the light theme's navy chrome, swapped
+     to teal under the dark theme below so the bottom tab bar's active tab
+     matches its mockup without a separate per-theme CSS rule. */
+  --nav-active: var(--brand-accent);
+}
+
+/* ─── Dark theme (patient-portal opt-in, Settings → Appearance) ─────────────
+   Scoped to .app-shell rather than :root so it can never bleed into the
+   navigator/doctor portals, which share this stylesheet but have no theme
+   setting of their own — PatientAppShell sets data-theme from the patient's
+   own profile.theme, and every element it renders (.topbar, .sidebar,
+   .main-content, .patient-bottom-tabs) is a DOM descendant of it, so
+   overriding the same custom properties here reaches every shared
+   .card/.btn/.badge/etc class with no further changes needed anywhere else.
+   brand-accent/gold/green/logo colors are deliberately left alone — same
+   brand on both themes, only the surface flips. */
+.app-shell[data-theme="dark"] {
+  --brand-dark: #05070c;
+  --brand-navy: #0a0e17;
+  --brand-light: rgba(184,132,58,0.16);
+
+  --bg-canvas:  #05070c;
+  --bg-surface: #10141d;
+  --bg-subtle:  #161b26;
+  --bg-hover:   #1c2230;
+
+  --text-primary:   #f3efe6;
+  --text-secondary: #c3c9d6;
+  --text-muted:     #7c8494;
+  --text-inverse:   #05070c;
+
+  --border:        #232a38;
+  --border-strong: #333c4f;
+
+  --teal:     #2dd4bf;
+  --green:    #34d399;
+  --green-bg: rgba(52,211,153,0.14);
+  --amber:      #d4a24c;
+  --amber-text: #e8c179;
+  --amber-bg:   rgba(212,162,76,0.16);
+  --red:    #f87171;
+  --red-bg: rgba(248,113,113,0.14);
+  --blue:    #60a5fa;
+  --blue-bg: rgba(96,165,250,0.14);
+  --purple:    #a78bfa;
+  --purple-bg: rgba(167,139,250,0.16);
+
+  --nav-active: var(--teal);
+
+  --shadow-sm: 0 1px 3px rgba(0,0,0,0.4), 0 1px 2px rgba(0,0,0,0.3);
+  --shadow-md: 0 4px 12px rgba(0,0,0,0.45), 0 2px 4px rgba(0,0,0,0.3);
+  --shadow-lg: 0 12px 32px rgba(0,0,0,0.5), 0 4px 8px rgba(0,0,0,0.3);
+  --shadow-xl: 0 24px 64px rgba(0,0,0,0.55);
 }
 
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
@@ -677,6 +732,42 @@ body {
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
+}
+
+/* Today screen (dark theme) — same reasoning as .milestone-row/.milestone-
+   card above: real classes instead of inline flex styles, so these rows
+   inside a .card can't be caught by the "stack quick actions on mobile"
+   `.card div[style*="display: flex"]...` rules further down this file. */
+.today-hero-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
+.today-trend {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  justify-content: flex-end;
+}
+
+.today-attention-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.today-attention-icons {
+  display: flex;
+  gap: 6px;
+}
+
+.today-archive-row {
+  display: flex;
+  justify-content: space-between;
 }
 
 .card-title {
@@ -2968,6 +3059,13 @@ tbody tr:hover td { background: var(--bg-hover); }
      rule above (patient has no desktop-sidebar-width quirk to undo). */
   .main-content--patient {
     padding-bottom: calc(60px + env(safe-area-inset-bottom)) !important;
+  }
+
+  /* Dark theme's active bottom-tab color (teal, per its mockup) — scoped so
+     the doctor portal's own bottom tabs, which share .mobile-tab-item, are
+     never touched by a patient's theme choice. */
+  .app-shell[data-theme="dark"] .mobile-tab-item--active {
+    color: var(--teal);
   }
 }
 
