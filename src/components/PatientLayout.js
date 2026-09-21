@@ -62,15 +62,16 @@ const PATIENT_BOTTOM_TABS = [
   { to: '/patient/care-team', icon: 'stethoscope', label: 'Care Team' },
 ];
 
+// Lab Tests and My Care Plan are no longer their own sidebar entries — they
+// live as tabs under My Appointments (AppointmentsTabs) and My Health
+// (MyHealthTabs) respectively, reached via those pages instead.
 const PATIENT_NAV = [
   { to: '/patient/today',        icon: 'compass', label: 'Today',           section: null     },
   { to: '/patient/chat',         icon: 'chat', label: 'Previu Assistant',  section: null     },
-  { to: '/patient/timeline',     icon: 'trend', label: 'My Health Story',   section: 'Health' },
+  { to: '/patient/timeline',     icon: 'trend', label: 'My Health Story',   section: 'Health', alsoActiveOn: ['/patient/care-plan'] },
   { to: '/patient/records',      icon: 'folder', label: 'My Documents',      section: 'Health' },
-  { to: '/patient/lab-tests',    icon: 'vial', label: 'Lab Tests',         section: 'Health' },
   { to: '/patient/care-team',    icon: 'stethoscope', label: 'Care Team',         section: 'Health' },
-  { to: '/patient/appointments', icon: 'calendar', label: 'My Appointments',   section: 'Health' },
-  { to: '/patient/care-plan',    icon: 'clipboard', label: 'My Care Plan',      section: 'Health' },
+  { to: '/patient/appointments', icon: 'calendar', label: 'My Appointments',   section: 'Health', alsoActiveOn: ['/patient/lab-tests'] },
 ];
 
 function PlanBlock({ plan }) {

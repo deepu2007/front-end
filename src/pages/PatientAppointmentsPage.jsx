@@ -6,6 +6,7 @@ import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { PatientAppShell } from '../components/PatientLayout';
 import PageHead from '../components/PageHead';
+import AppointmentsTabs from '../components/AppointmentsTabs';
 import EmptyState from '../components/EmptyState';
 import { usePatient } from '../context/PatientContext';
 import { appointmentAPI, followUpAPI, healthJourneyAPI } from '../services/api';
@@ -324,7 +325,7 @@ export default function PatientAppointmentsPage() {
   const past      = appointments.filter(a => bucketOf(a) === 'PAST');
 
   return (
-    <PatientAppShell breadcrumbs={[{ label: 'My Appointments' }]}>
+    <PatientAppShell breadcrumbs={[{ label: 'My Appointments', to: '/patient/appointments' }, { label: 'Appointments' }]}>
 
       {/* ── Inline cancel confirmation modal ── */}
       {confirmId && confirmAppt && (
@@ -383,6 +384,7 @@ export default function PatientAppointmentsPage() {
           Plan — this page ran full bleed. The cancel modal above is
           position:fixed and deliberately stays outside the column. */}
       <div className="page-shell">
+      <AppointmentsTabs />
       <PageHead
         eyebrow="Your health journey"
         title="My Appointments"
