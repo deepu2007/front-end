@@ -47,6 +47,7 @@ import PatientOrderLabTestPage  from './pages/PatientOrderLabTestPage';
 import PatientSettingsPage      from './pages/PatientSettingsPage';
 import PatientLabTestOrderDetailPage from './pages/PatientLabTestOrderDetailPage';
 import { PatientProvider }      from './context/PatientContext';
+import { NavigatorProvider }    from './context/NavigatorContext';
 
 // ── Doctor portal pages ──
 import DoctorPatientsPage       from './pages/DoctorPatientsPage';
@@ -413,24 +414,26 @@ export default function App() {
     <GoogleOAuthProvider clientId={googleClientId}>
       <BrowserRouter>
         <AuthProvider>
-          <ToastProvider>
-            <PatientProvider>
-              <SubscriberProvider>
-                {/* Root boundary. Individual routes below have their own, but
-                    only some of them do, and nothing at all guarded AppRoutes,
-                    the providers, or PrivateRoute — a throw in any of those
-                    unmounted the entire tree and rendered literal nothing.
-                    That is what a "blank screen" report has meant every time:
-                    not a styling problem, an uncaught error with no floor under
-                    it. The inner boundaries stay because they fail smaller —
-                    one section breaks, the surrounding page survives. This one
-                    only ever catches what got past them. */}
-                <ErrorBoundary label="Previu" root>
-                  <AppRoutes />
-                </ErrorBoundary>
-              </SubscriberProvider>
-            </PatientProvider>
-          </ToastProvider>
+          <NavigatorProvider>
+            <ToastProvider>
+              <PatientProvider>
+                <SubscriberProvider>
+                  {/* Root boundary. Individual routes below have their own, but
+                      only some of them do, and nothing at all guarded AppRoutes,
+                      the providers, or PrivateRoute — a throw in any of those
+                      unmounted the entire tree and rendered literal nothing.
+                      That is what a "blank screen" report has meant every time:
+                      not a styling problem, an uncaught error with no floor under
+                      it. The inner boundaries stay because they fail smaller —
+                      one section breaks, the surrounding page survives. This one
+                      only ever catches what got past them. */}
+                  <ErrorBoundary label="Previu" root>
+                    <AppRoutes />
+                  </ErrorBoundary>
+                </SubscriberProvider>
+              </PatientProvider>
+            </ToastProvider>
+          </NavigatorProvider>
         </AuthProvider>
       </BrowserRouter>
     </GoogleOAuthProvider>

@@ -110,8 +110,10 @@
   --nav-active: var(--brand-accent);
 }
 
-/* ─── Dark theme (patient-portal opt-in, Settings → Appearance) ─────────────
-   PatientAppShell sets data-theme from the patient's own profile.theme on
+/* ─── Dark theme (patient portal + navigator/admin/support-staff portal,
+   both opt-in via their own Settings → Appearance) ───────────────────────
+   PatientAppShell/AppShell each set data-theme from their own principal's
+   theme preference (patient.theme / the caller's navigators.theme row) on
    .app-shell, not on <html>/<body> — a plain `.app-shell[data-theme="dark"]`
    selector only reaches .app-shell and its DOM descendants (.topbar,
    .sidebar, .main-content, .patient-bottom-tabs, every card/btn/badge inside
@@ -122,9 +124,10 @@
    surface (the attention banner's --amber-bg wash) or bare gap between
    cards. :has() lets the override reach up to :root instead, so every
    descendant — body included — inherits the same dark values.
-   Never bleeds into the navigator/doctor portals, which share this
-   stylesheet but have no theme setting of their own and so never have a
-   `.app-shell[data-theme="dark"]` descendant for :has() to match.
+   Never bleeds into the doctor portal specifically: AppShell deliberately
+   never sets data-theme for a DOCTOR-role session (see its own comment),
+   so it never has a `.app-shell[data-theme="dark"]` descendant for :has()
+   to match, regardless of the caller's own navigators.theme row.
    brand-accent/gold/green/logo colors are deliberately left alone — same
    brand on both themes, only the surface flips. */
 :root:has(.app-shell[data-theme="dark"]) {

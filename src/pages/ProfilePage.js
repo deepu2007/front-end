@@ -5,6 +5,7 @@
 import React, { useState } from 'react';
 import { AppShell } from '../components/Layout';
 import { useAuth } from '../context/AuthContext';
+import { useNavigatorProfile } from '../context/NavigatorContext';
 import { navigatorAPI } from '../services/api';
 import { fetchCurrentNavigator, resolveNavigatorId } from '../utils/currentNavigator';
 
@@ -19,12 +20,20 @@ const GENDER_LABELS = { MALE: 'Male', FEMALE: 'Female', OTHER: 'Other' };
 
 export default function ProfilePage() {
   const { user, login } = useAuth();
+  const { theme, refreshProfile: refreshTheme } = useNavigatorProfile();
+  // Dark theme is scoped to the navigator/admin/support-staff portal — a
+  // doctor session never gets data-theme set on AppShell (see its own
+  // comment), so offering this toggle to a doctor would change a stored
+  // value with no visible effect. Hidden rather than disabled: there is
+  // nothing here for a doctor to opt into yet.
+  const isDoctor = user?.role === 'DOCTOR';
 
   const [tab,     setTab]     = useState('profile');
   const [saving,  setSaving]  = useState(false);
   const [error,   setError]   = useState('');
   const [success, setSuccess] = useState('');
   const [showPw,  setShowPw]  = useState(false);
+  const [themeSaving, setThemeSaving] = useState(false);
 
   // Profile edit form
   const [profileForm, setProfileForm] = useState({
@@ -134,6 +143,20 @@ export default function ProfilePage() {
     } finally { setSaving(false); }
   };
 
+  // ── Appearance (theme) ────────────────────────────────────────────────────
+  const handleThemeChange = async next => {
+    if (next === theme || themeSaving) return;
+    setThemeSaving(true); setError(''); setSuccess('');
+    try {
+      const userId = await resolveNavigatorId(user);
+      await navigatorAPI.update(userId, { theme: next });
+      refreshTheme();
+      setSuccess('Appearance updated.');
+    } catch (err) {
+      setError(err.response?.data?.message || 'Failed to update appearance.');
+    } finally { setThemeSaving(false); }
+  };
+
   function switchTab(t) { setTab(t); setError(''); setSuccess(''); }
 
   return (
@@ -190,6 +213,11 @@ export default function ProfilePage() {
         <button className={`tab-btn ${tab === 'password' ? 'active' : ''}`} onClick={() => switchTab('password')}>
           🔑 Change Password
         </button>
+        {!isDoctor && (
+          <button className={`tab-btn ${tab === 'appearance' ? 'active' : ''}`} onClick={() => switchTab('appearance')}>
+            🎨 Appearance
+          </button>
+        )}
       </div>
 
       {/* Alerts */}
@@ -337,6 +365,60 @@ export default function ProfilePage() {
               </button>
             </div>
           </form>
+        </div>
+      )}
+
+      {/* ── Tab: Appearance ── */}
+      {tab === 'appearance' && !isDoctor && (
+        <div className="form-section fade-in-up" style={{ maxWidth: 560 }}>
+          <div className="form-section-title">🎨 Appearance</div>
+          <div style={{ fontSize: 13, color: 'var(--text-secondary)', marginBottom: 16, lineHeight: 1.6 }}>
+            Choose how the Previu portal looks for you. Dark is the default.
+          </div>
+          <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap' }}>
+            {[
+              { value: 'DARK', label: 'Dark',
+                desc: 'The default — a dark color palette.' },
+              { value: 'LIGHT', label: 'Light',
+                desc: 'A bright, warm-toned portal.' },
+            ].map(opt => {
+              const selected = theme === opt.value;
+              return (
+                <div
+                  key={opt.value}
+                  className="card"
+                  role="button"
+                  tabIndex={0}
+                  aria-pressed={selected}
+                  aria-disabled={themeSaving}
+                  onClick={() => handleThemeChange(opt.value)}
+                  onKeyDown={e => {
+                    if (!themeSaving && (e.key === 'Enter' || e.key === ' ')) {
+                      e.preventDefault();
+                      handleThemeChange(opt.value);
+                    }
+                  }}
+                  style={{
+                    flex: '1 1 220px', marginBottom: 0,
+                    cursor: themeSaving ? 'not-allowed' : 'pointer',
+                    border: `2px solid ${selected ? 'var(--brand-accent)' : 'var(--border)'}`,
+                    opacity: themeSaving && !selected ? 0.6 : 1,
+                    transition: 'border-color 0.15s',
+                  }}
+                >
+                  <div style={{
+                    fontFamily: 'var(--font-display)', fontSize: 15, fontWeight: 700,
+                    color: 'var(--text-primary)', marginBottom: 6,
+                  }}>
+                    {selected ? '✓ ' : ''}{opt.label}
+                  </div>
+                  <div style={{ fontSize: 12.5, color: 'var(--text-secondary)', lineHeight: 1.5 }}>
+                    {opt.desc}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
         </div>
       )}
     </AppShell>

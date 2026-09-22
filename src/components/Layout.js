@@ -1,6 +1,7 @@
 import React, { useState, useCallback, useRef, useEffect } from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { useNavigatorProfile } from '../context/NavigatorContext';
 import ForcePasswordChange from './ForcePasswordChange';
 import AccountMenu from './AccountMenu';
 import NotificationBell from './NotificationBell';
@@ -227,6 +228,12 @@ export function AppShell({ children, breadcrumbs }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const { user } = useAuth();
   const isDoctor = user?.role === 'DOCTOR';
+  // Dark theme is scoped to the navigator/admin/support-staff portal — the
+  // doctor portal keeps its existing light-only look, so data-theme is
+  // simply never set for a doctor session rather than always reading
+  // NavigatorContext's DARK default. See NavigatorContext.js's own header
+  // comment for why the fetch itself is already skipped for a doctor.
+  const { theme } = useNavigatorProfile();
 
   const toggleMenu = useCallback(() => setMenuOpen(prev => !prev), []);
   const closeMenu  = useCallback(() => setMenuOpen(false), []);
@@ -236,7 +243,7 @@ export function AppShell({ children, breadcrumbs }) {
   }
 
   return (
-    <div className="app-shell">
+    <div className="app-shell" data-theme={isDoctor ? undefined : (theme === 'LIGHT' ? 'light' : 'dark')}>
       <Topbar breadcrumbs={breadcrumbs} onMenuToggle={toggleMenu} isDoctor={isDoctor} />
       <Sidebar isOpen={menuOpen} onClose={closeMenu} />
       {menuOpen && (
