@@ -13,7 +13,7 @@
 // here. This is a plain two-person message list + composer.
 
 import React, { useEffect, useRef, useState } from 'react';
-import avatarTint from '../../utils/avatarTint';
+import avatarTint, { avatarAccentFill } from '../../utils/avatarTint';
 
 function formatTime(iso) {
   if (!iso) return '';
@@ -39,6 +39,11 @@ export default function HumanChatWindow({
   const [input, setInput] = useState('');
   const bottomRef = useRef(null);
   const textareaRef = useRef(null);
+  // Each counterpart's own accent color — same one their avatar renders in
+  // — carried through to their sender name and outgoing-bubble gradient, so
+  // a thread with Dr. Priya reads visually distinct from one with Rakesh
+  // rather than every conversation using the same static brand accent.
+  const accentFill = avatarAccentFill(counterpartName);
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -128,14 +133,14 @@ export default function HumanChatWindow({
             <div key={m.id} style={{ display: 'flex', minWidth: 0, justifyContent: isMine ? 'flex-end' : 'flex-start' }}>
               <div style={{
                 maxWidth: '75%', minWidth: 0, padding: '9px 14px', borderRadius: isMine ? '14px 14px 4px 14px' : '14px 14px 14px 4px',
-                background: isMine ? 'var(--brand-dark)' : 'var(--bg-surface)',
+                background: isMine ? `linear-gradient(135deg, ${accentFill}, var(--brand-dark))` : 'var(--bg-surface)',
                 color: isMine ? 'var(--text-on-brand-dark)' : 'var(--text-primary)',
                 border: isMine ? 'none' : '1px solid var(--border)',
                 fontSize: 13.5, lineHeight: 1.5, fontFamily: 'var(--font-body)',
                 boxSizing: 'border-box',
               }}>
                 {!isMine && (
-                  <div style={{ fontSize: 11, fontWeight: 700, marginBottom: 3, color: 'var(--brand-accent)' }}>
+                  <div style={{ fontSize: 11, fontWeight: 700, marginBottom: 3, color: accentFill }}>
                     {m.senderName}
                   </div>
                 )}

@@ -26,16 +26,6 @@ function initials(name) {
   return name.trim().split(/\s+/).map(w => w[0]).slice(0, 2).join('').toUpperCase();
 }
 
-function formatWhen(iso) {
-  if (!iso) return '';
-  const d = new Date(iso);
-  const today = new Date();
-  if (d.toDateString() === today.toDateString()) {
-    return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-  }
-  return d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
-}
-
 export default function PatientCareTeamPage() {
   const { patient } = usePatient();
   const { toast } = useToast();
@@ -44,6 +34,7 @@ export default function PatientCareTeamPage() {
   const [error, setError] = useState(null);
   const [activeId, setActiveId] = useState(null);
   const [pickerType, setPickerType] = useState(null); // 'PATIENT_DOCTOR' | 'PATIENT_NAVIGATOR' | null (closed)
+  const [filter, setFilter] = useState('ALL'); // 'ALL' | 'DOCTOR' | 'NAVIGATOR' — the strip's own filter, doesn't affect selection/loading
   const [searchParams] = useSearchParams();
 
   // DEF-018 / DEF-019 / DEF-032 — the care team is now loaded from
@@ -296,35 +287,21 @@ export default function PatientCareTeamPage() {
     }
   }
 
+  const filteredMembers = members.filter(m => filter === 'ALL' || m.role === filter);
+
   return (
     <PatientAppShell breadcrumbs={[{ label: 'Care Team' }]}>
-      {/* 18 Jul 2026: mobile master-detail pattern — on a phone-width
-          viewport, a fixed 280px list + a flex chat panel side by side
-          simply doesn't fit (confirmed directly: the chat panel was
-          bleeding off the right edge of the screen on an actual iPhone).
-          Below 680px, show ONE pane at a time — the list by default, the
-          full-width thread once one is selected — with a "← Back" control
-          (rendered by HumanChatWindow via its onBack prop) to return.
-          Shared verbatim across PatientCareTeamPage / PatientMessagesInboxPage
-          / TeamInboxPage, all three of which have this same two-pane shape. */}
-      <style>{`
-        @media (max-width: 680px) {
-          .chatinbox-wrap { gap: 0 !important; }
-          .chatinbox-wrap.has-active .chatinbox-list { display: none !important; }
-          .chatinbox-wrap:not(.has-active) .chatinbox-detail { display: none !important; }
-          .chatinbox-list, .chatinbox-detail { width: 100% !important; border-radius: 0 !important; }
-          .chatinbox-back-btn { display: inline-flex !important; }
-        }
-      `}</style>
-      <div className={`chat-pane chatinbox-wrap${activeId ? ' has-active' : ''}`}>
-        {/* Thread list */}
-        {/* .panel, not an inline border: this surface had no box-shadow, unlike
-            every .card in the app, so a white panel sat on cream 1.18:1 away
-            from it with a 1.20:1 line around it and nothing else. */}
-        <div className="chatinbox-list panel" style={{
-          width: 280, flexShrink: 0, overflowY: 'auto',
-        }}>
-          <div className="panel-head">
+      {/* Redesigned per the Figma "Enhance UX/UI Design" reference: a
+          filterable horizontal strip of care-team avatars sits above the
+          thread, always visible, instead of the old fixed 280px vertical
+          list that only fit side-by-side with the chat on desktop and had
+          to be swapped out for a "← Back" control on mobile. The strip is
+          compact at any width, so this page no longer needs a two-pane
+          collapse breakpoint or its own mobile CSS at all. */}
+      <div className="chat-pane" style={{ flexDirection: 'column', gap: 14 }}>
+        {/* Member strip */}
+        <div className="panel" style={{ flexShrink: 0, padding: '14px 16px' }}>
+          <div className="panel-head" style={{ marginBottom: 12 }}>
             <span style={{ fontFamily: 'var(--font-display)', fontSize: 16, color: 'var(--text-primary)' }}>
               Care Team
             </span>
@@ -350,15 +327,26 @@ export default function PatientCareTeamPage() {
             </div>
           </div>
 
+          <div className="tabs-bar" style={{ marginBottom: 14 }}>
+            {[['ALL', 'All'], ['DOCTOR', 'Doctors'], ['NAVIGATOR', 'Navigators']].map(([value, label]) => (
+              <button
+                key={value}
+                type="button"
+                className={`tab-btn${filter === value ? ' active' : ''}`}
+                onClick={() => setFilter(value)}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+
           {loading && (
-            <div style={{ padding: 16, fontSize: 13, color: 'var(--text-muted)' }}>Loading…</div>
+            <div style={{ fontSize: 13, color: 'var(--text-muted)' }}>Loading…</div>
           )}
           {error && (
-            <div style={{ padding: 16, fontSize: 13, color: 'var(--red)' }}>{error}</div>
+            <div style={{ fontSize: 13, color: 'var(--red)' }}>{error}</div>
           )}
           {!loading && !error && members.length === 0 && (
-            /* compact + unframed: this sits INSIDE the members panel, so the
-               shared surface/border would nest a card in a card. */
             <EmptyState
               compact
               icon="people"
@@ -367,51 +355,64 @@ export default function PatientCareTeamPage() {
                        have an appointment."
             />
           )}
+          {!loading && !error && members.length > 0 && filteredMembers.length === 0 && (
+            <div style={{ fontSize: 13, color: 'var(--text-muted)' }}>
+              No {filter === 'DOCTOR' ? 'doctors' : 'navigators'} on your care team yet.
+            </div>
+          )}
 
-          {members.map((m) => (
-            <button
-              key={m.id}
-              type="button"
-              onClick={() => openMemberThread(m)}
-              /* .panel-row carries the gold focus ring. These are <button>s and
-                 had none — they are not .card-row, where the shared ring lives,
-                 so a keyboard user could not see which member they were on. */
-              className={`panel-row${m.conversationId && m.conversationId === activeId ? ' active' : ''}`}
-            >
-              <div className={`avatar avatar--sm ${avatarTint(m.name)}`} aria-hidden="true">
-                {initials(m.name)}
-              </div>
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{
-                  fontSize: 13, fontWeight: 600, color: 'var(--text-primary)',
-                  overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
-                }}>
-                  {m.name}
-                </div>
-                {/* DEF-018: role comes from the MEMBER, resolved server-side from
-                    which table the person is in. It used to be read off the
-                    conversation, which is how a doctor showed as "Navigator". */}
-                <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>
-                  {m.role === 'DOCTOR' ? 'Doctor' : 'Navigator'}
-                  {m.specialty ? ` · ${m.specialty}` : ''}
-                </div>
-              </div>
-              <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 4 }}>
-                <span style={{ fontSize: 10, color: 'var(--text-muted)' }}>
-                  {m.conversationId ? formatWhen(m.lastMessageAt) : 'Message'}
-                </span>
-                {m.unreadCount > 0 && (
-                  <span className="tab-count" style={{ marginLeft: 0 }}>
-                    {m.unreadCount}
-                  </span>
-                )}
-              </div>
-            </button>
-          ))}
+          <div style={{ display: 'flex', gap: 16, overflowX: 'auto', paddingBottom: 2 }}>
+            {filteredMembers.map((m) => {
+              const isActive = m.conversationId && m.conversationId === activeId;
+              return (
+                <button
+                  key={m.id}
+                  type="button"
+                  onClick={() => openMemberThread(m)}
+                  title={`${m.name} — ${m.role === 'DOCTOR' ? 'Doctor' : 'Navigator'}${m.specialty ? ` · ${m.specialty}` : ''}`}
+                  style={{
+                    display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6,
+                    background: 'none', border: 'none', cursor: 'pointer', flexShrink: 0, width: 68,
+                    padding: 2,
+                  }}
+                >
+                  <div style={{ position: 'relative' }}>
+                    <div
+                      className={`avatar ${avatarTint(m.name)}`}
+                      aria-hidden="true"
+                      style={{
+                        boxShadow: isActive ? '0 0 0 2px var(--bg-canvas), 0 0 0 4px var(--brand-accent)' : 'none',
+                      }}
+                    >
+                      {initials(m.name)}
+                    </div>
+                    {m.unreadCount > 0 && (
+                      <span style={{
+                        position: 'absolute', top: -3, right: -3, minWidth: 17, height: 17,
+                        borderRadius: 999, background: 'var(--red)', color: 'var(--text-on-brand-dark)',
+                        fontSize: 9.5, fontWeight: 700, display: 'flex', alignItems: 'center',
+                        justifyContent: 'center', padding: '0 4px', border: '2px solid var(--bg-surface)',
+                      }}>
+                        {m.unreadCount}
+                      </span>
+                    )}
+                  </div>
+                  <div style={{
+                    fontSize: 11, fontWeight: isActive ? 700 : 500,
+                    color: isActive ? 'var(--text-primary)' : 'var(--text-muted)',
+                    textAlign: 'center', overflow: 'hidden', textOverflow: 'ellipsis',
+                    whiteSpace: 'nowrap', width: '100%',
+                  }}>
+                    {m.name.split(' ')[0]}
+                  </div>
+                </button>
+              );
+            })}
+          </div>
         </div>
 
         {/* Active thread */}
-        <div className="chatinbox-detail" style={{ flex: 1, minWidth: 0, minHeight: 0 }}>
+        <div style={{ flex: 1, minWidth: 0, minHeight: 0 }}>
           {active ? (
             <HumanChatWindow
               counterpartName={active.name}
@@ -422,7 +423,6 @@ export default function PatientCareTeamPage() {
               error={chat.error}
               sending={chat.sending}
               onSend={chat.sendMessage}
-              onBack={() => setActiveId(null)}
             />
           ) : (
             <div className="panel" style={{
@@ -434,7 +434,7 @@ export default function PatientCareTeamPage() {
               <EmptyState
                 icon="people"
                 title="No conversation open"
-                message="Pick someone from your care team to read the thread and reply."
+                message="Pick someone from your care team above to read the thread and reply."
               />
             </div>
           )}
