@@ -179,9 +179,24 @@
   --shadow-md: 0 4px 12px rgba(0,0,0,0.45), 0 2px 4px rgba(0,0,0,0.3);
   --shadow-lg: 0 12px 32px rgba(0,0,0,0.5), 0 4px 8px rgba(0,0,0,0.3);
   --shadow-xl: 0 24px 64px rgba(0,0,0,0.55);
+
+  /* A native <input type="date">'s calendar-picker icon is drawn near-black
+     by the browser, with no CSS var to hook. Every dark-themed date field
+     (upload's "Date of test", appointment booking, lab test ordering, …)
+     had it silently blending into the dark input it sits inside — the same
+     invisible-on-dark-background class of bug as the care-plan chat button,
+     just from a UA-drawn icon instead of a token collision. invert(1) turns
+     it near-white, which reads correctly against every dark --bg-subtle
+     field in this theme. */
+  --date-picker-indicator-filter: invert(1);
 }
 
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+input[type="date"]::-webkit-calendar-picker-indicator {
+  filter: var(--date-picker-indicator-filter);
+  cursor: pointer;
+}
 
 html { scroll-behavior: smooth; }
 

@@ -26,10 +26,12 @@ import React, { useEffect, useState, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { PatientAppShell } from '../components/PatientLayout';
 import { usePatient } from '../context/PatientContext';
+import { healthRecordAPI } from '../services/api';
 import EmptyState from '../components/EmptyState';
 import PageHead from '../components/PageHead';
 import MyHealthTabs from '../components/MyHealthTabs';
 import CardLink from '../components/CardLink';
+import { getTypeConfig } from '../constants/recordTypes';
 
 const API_BASE = process.env.REACT_APP_API_URL
   || 'https://previuagenticplatform-production.up.railway.app/api';
@@ -585,6 +587,96 @@ function MarkerTrends({ reports }) {
   );
 }
 
+// ── Documents & care timeline ─────────────────────────────────────────────────
+// Replaces the old "Appointments" section: uploaded documents plus the
+// navigator-set "intervention starts here" date, merged into one
+// reverse-chronological list. patient.interventionStartDate is already
+// patient-safe (it's the same date TriageReportModal's trajectory chart
+// shows the patient directly) — unlike the staff-only patient_audit_log,
+// which PatientAuditLogController deliberately keeps off this portal.
+function buildDocEntries(documents, interventionStartDate) {
+  const docEntries = (documents || [])
+    .filter(d => d.uploadedAt)
+    .map(d => ({
+      id: `doc-${d.id}`,
+      kind: 'DOCUMENT',
+      date: d.uploadedAt,
+      title: d.fileName,
+      recordType: d.recordType,
+    }));
+
+  const entries = [...docEntries];
+  if (interventionStartDate) {
+    entries.push({
+      id: 'intervention',
+      kind: 'INTERVENTION',
+      date: interventionStartDate,
+    });
+  }
+
+  return entries.sort((a, b) => new Date(b.date) - new Date(a.date));
+}
+
+function DocTimeline({ entries }) {
+  if (!entries.length) return null;
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+      {entries.map(e => {
+        if (e.kind === 'INTERVENTION') {
+          return (
+            <div key={e.id} style={{
+              display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 12,
+              padding: '10px 14px',
+              background: 'var(--amber-bg)',
+              borderLeft: '3px solid var(--amber)',
+              borderRadius: 'var(--radius-md)',
+            }}>
+              <div style={{ minWidth: 95, flexShrink: 0 }}>
+                <div style={{ fontSize: 12, color: 'var(--amber-text)' }}>{formatDate(e.date)}</div>
+              </div>
+              <div style={{ minWidth: 0, flex: 1 }}>
+                <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--amber-text)' }}>
+                  🎯 Care intervention started
+                </div>
+                <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>
+                  Your navigator's care cycle began here
+                </div>
+              </div>
+            </div>
+          );
+        }
+
+        const typeConfig = getTypeConfig(e.recordType);
+        return (
+          <div key={e.id} style={{
+            display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 12,
+            padding: '10px 14px',
+            background: 'var(--bg-subtle)',
+            borderLeft: '3px solid var(--teal)',
+            borderRadius: 'var(--radius-md)',
+          }}>
+            <div style={{ minWidth: 95, flexShrink: 0 }}>
+              <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>{formatDate(e.date)}</div>
+            </div>
+            <div style={{ minWidth: 0, flex: 1 }}>
+              <div style={{
+                fontSize: 13, fontWeight: 500, color: 'var(--text-primary)',
+                overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
+              }}>
+                {typeConfig.icon} {e.title}
+              </div>
+              <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>
+                {typeConfig.label} uploaded
+              </div>
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 // ── Empty state ──────────────────────────────────────────────────────────────
 
 /**
@@ -625,6 +717,7 @@ export default function PatientHealthTimeline() {
 
   const [ageHistory,   setAgeHistory]   = useState([]);
   const [reports,      setReports]      = useState([]);
+  const [documents,    setDocuments]    = useState([]);
   const [loading,      setLoading]      = useState(true);
   const [error,        setError]        = useState(null);
 
@@ -634,10 +727,19 @@ export default function PatientHealthTimeline() {
     setError(null);
 
     try {
-      const [ageRes, rptRes] = await Promise.allSettled([
+      const [ageRes, rptRes, docRes] = await Promise.allSettled([
         fetchJSON(`${API_BASE}/previu-age/${patient.id}/history`),
         fetchJSON(`${API_BASE}/patients/${patient.id}/triage-history`),
+        healthRecordAPI.list(patient.id),
       ]);
+
+      if (docRes.status === 'fulfilled') {
+        const data = docRes.value?.data;
+        const list = Array.isArray(data) ? data : (data?.content || []);
+        setDocuments([...list].sort(
+          (a, b) => new Date(b.uploadedAt || 0) - new Date(a.uploadedAt || 0)
+        ));
+      }
 
       if (ageRes.status === 'fulfilled' && ageRes.value) {
         // Deduplicate history by latestDrawDate — keep one row per distinct draw date
@@ -681,7 +783,8 @@ export default function PatientHealthTimeline() {
     navigate(`/patient/results/${triageId}`);
   }, [navigate]);
 
-  const hasData = ageHistory.length > 0 || reports.length > 0;
+  const hasData = ageHistory.length > 0 || reports.length > 0 || documents.length > 0;
+  const docEntries = buildDocEntries(documents, patient?.interventionStartDate);
 
   // breadcrumbs: every other patient page passes one, so this was the only
   // page whose topbar went blank.
@@ -740,6 +843,18 @@ export default function PatientHealthTimeline() {
                 "gone" just because a recent report only covered a few things.
               </div>
             </Section>
+
+            {/* Documents & care — uploads plus the navigator-set intervention
+                date, merged into one reverse-chronological list. */}
+            {docEntries.length > 0 && (
+              <Section
+                title="Documents"
+                subtitle="Everything you've uploaded, and when your care cycle began"
+                action={<CardLink to="/patient/records">View all</CardLink>}
+              >
+                <DocTimeline entries={docEntries.slice(0, 6)} />
+              </Section>
+            )}
 
             {/* Section 1 — Previu Age trajectory */}
             <Section
