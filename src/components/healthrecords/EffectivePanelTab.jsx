@@ -72,6 +72,247 @@ function groupByDomain(codes) {
 const REASON_LABEL = { STALE: 'Retest', NEVER_TESTED: 'Baseline needed' };
 const REASON_BADGE = { STALE: 'badge-moderate', NEVER_TESTED: 'badge-unknown' };
 
+// BiomarkerDefinition.domain (backend) is one of a fixed set — MET, CARD,
+// LIV, REN, NUT, THYR, HAE, SLP, SARC, ONC — used here only to group the
+// patient view's Current tab into readable section headers. Not the same
+// thing as groupByDomain() above, which groups NEVER_TESTED's bare
+// canonical-code prefixes (no domain field exists for a code with zero
+// observations); this reads the real domain the backend already resolved
+// for every fresh/recommended marker.
+const DOMAIN_LABELS = {
+  MET:  'Metabolic',
+  CARD: 'Cardiovascular',
+  LIV:  'Liver Function',
+  REN:  'Kidney Function',
+  NUT:  'Nutrition',
+  THYR: 'Thyroid',
+  HAE:  'Haematology',
+  SLP:  'Sleep',
+  SARC: 'Muscle & Strength',
+  ONC:  'Oncology',
+};
+
+function domainLabel(domain) {
+  return DOMAIN_LABELS[domain] || domain || 'Other';
+}
+
+// markerStatus.js's badge classes, mapped to a plain color for the small
+// status dot on each patient-view marker row — same clinical-risk
+// vocabulary (badge-low/confirmed/moderate/critical/unknown), just a dot
+// instead of a filled pill so it reads as a quick scan cue beside the name
+// rather than competing with the value's own badge.
+const STATUS_DOT_COLOR = {
+  'badge-low':       'var(--green)',
+  'badge-confirmed': 'var(--blue)',
+  'badge-moderate':  'var(--amber)',
+  'badge-critical':  'var(--red)',
+  'badge-unknown':   'var(--text-muted)',
+};
+
+function groupMarkersByDomain(markers) {
+  const groups = {};
+  for (const m of markers) {
+    const domain = m.domain || 'OTHER';
+    (groups[domain] = groups[domain] || []).push(m);
+  }
+  return Object.entries(groups).sort(([a], [b]) => domainLabel(a).localeCompare(domainLabel(b)));
+}
+
+function matchesSearch(query, ...fields) {
+  if (!query.trim()) return true;
+  const q = query.trim().toLowerCase();
+  return fields.some(f => (f || '').toLowerCase().includes(q));
+}
+
+/** Recommended-tab row, patient view — a card instead of a table row. */
+function PatientRecommendationCard({ rec }) {
+  return (
+    <div className="card" style={{ marginBottom: 10, padding: '14px 16px' }}>
+      {/* .pm-rec-header, not an inline display:flex style — index.css has an
+          old, unscoped mobile rule (.card > div[style*="flex"] {
+          flex-direction: column !important; align-items: stretch !important;
+          }) that matches ANY direct child of .card whose inline style
+          attribute contains the literal substring "flex". A nested inline
+          flex row here matched it, forcing the marker name and its badge
+          onto separate stacked lines (and stretching the badge to the
+          card's full width) below 768px — same class of bug fixed
+          elsewhere this session (PatientAppointmentsPage.jsx's .appt-*
+          classes, PatientCarePlanPage.jsx's .careplan-stats-row). */}
+      <div className="pm-rec-header">
+        <div style={{ minWidth: 0 }}>
+          <div style={{ fontWeight: 700, fontSize: 14.5, color: 'var(--text-primary)' }}>
+            {rec.markerName || rec.canonicalCode}
+          </div>
+          <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 2 }}>{rec.canonicalCode}</div>
+        </div>
+        <span className={`badge ${REASON_BADGE[rec.reason] || 'badge-unknown'}`} style={{ flexShrink: 0, whiteSpace: 'nowrap' }}>
+          {REASON_LABEL[rec.reason] || rec.reason}
+        </span>
+      </div>
+      <div style={{ fontSize: 12.5, color: 'var(--text-secondary)', marginTop: 8, lineHeight: 1.5 }}>
+        {rec.detail}
+      </div>
+    </div>
+  );
+}
+
+/** Current-tab row, patient view — a card instead of a table row. */
+function PatientMarkerCard({ marker }) {
+  const badgeClass = markerStatusBadgeClass(marker.status);
+  const dotColor = STATUS_DOT_COLOR[badgeClass] || 'var(--text-muted)';
+  return (
+    <div className="card" style={{
+      marginBottom: 8, padding: '12px 16px',
+      display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12,
+    }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
+        <span aria-hidden="true" style={{
+          width: 8, height: 8, borderRadius: '50%', background: dotColor, flexShrink: 0,
+        }} />
+        <div style={{ minWidth: 0 }}>
+          <div style={{
+            fontWeight: 600, fontSize: 14, color: 'var(--text-primary)',
+            overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
+          }}>
+            {marker.markerName || marker.canonicalCode}
+          </div>
+          <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>{marker.canonicalCode}</div>
+        </div>
+      </div>
+      <div style={{ textAlign: 'right', flexShrink: 0 }}>
+        <div style={{ fontSize: 16, fontWeight: 700, color: 'var(--text-primary)' }}>
+          {marker.valueText || '—'}
+          {marker.unit && <span style={{ fontSize: 11, fontWeight: 500, color: 'var(--text-muted)' }}> {marker.unit}</span>}
+        </div>
+        <span className={`badge ${badgeClass}`} style={{ marginTop: 3, display: 'inline-block' }}>
+          {markerStatusLabel(marker.status)}
+        </span>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * The patient portal's own rendering of the Current/Recommended split —
+ * segmented pill tabs (teal/gold, matching the shared design system's other
+ * filter pills), a search box, and card rows grouped into named sections on
+ * Current — instead of the plain data table the navigator/doctor view keeps.
+ * That view's own JSX (the return path below this component) is untouched.
+ */
+function PatientMarkersView({ panel, activeTab, setActiveTab, hasAnyData }) {
+  const [search, setSearch] = useState('');
+
+  const filteredRecommendations = (panel.recommendations || [])
+    .filter(r => matchesSearch(search, r.markerName, r.canonicalCode));
+  const filteredFresh = panel.fresh
+    .filter(m => matchesSearch(search, m.markerName, m.canonicalCode));
+  const freshGroups = groupMarkersByDomain(filteredFresh);
+
+  return (
+    <div>
+      <style>{`
+        .pm-rec-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+      `}</style>
+      <div style={{ display: 'flex', gap: 8, marginBottom: 16 }}>
+        {PATIENT_TABS.map(t => {
+          const active = activeTab === t;
+          const count = t === 'Current' ? panel.fresh.length : (panel.recommendations?.length || 0);
+          const accent = t === 'Current' ? 'var(--teal)' : 'var(--brand-accent)';
+          return (
+            <button
+              key={t} type="button"
+              onClick={() => setActiveTab(t)}
+              style={{
+                flex: 1, padding: '10px 14px', borderRadius: 999, border: 'none',
+                background: active ? accent : 'var(--bg-subtle)',
+                color: active ? 'var(--brand-dark)' : 'var(--text-secondary)',
+                fontWeight: active ? 700 : 500, fontSize: 13.5, cursor: 'pointer',
+                fontFamily: 'var(--font-body)', transition: 'background 0.15s, color 0.15s',
+              }}
+            >
+              {t} ({count})
+            </button>
+          );
+        })}
+      </div>
+
+      {hasAnyData && (
+        <div style={{ position: 'relative', marginBottom: 16 }}>
+          <Icon name="search" size={15} style={{
+            position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)',
+            color: 'var(--text-muted)', pointerEvents: 'none',
+          }} />
+          <input
+            type="text"
+            value={search}
+            onChange={e => setSearch(e.target.value)}
+            placeholder="Search markers…"
+            aria-label="Search markers"
+            className="form-input"
+            style={{ width: '100%', paddingLeft: 34 }}
+          />
+        </div>
+      )}
+
+      {!hasAnyData && (
+        <div className="card">
+          <div className="empty-state">
+            <div className="empty-icon empty-icon--badge" aria-hidden="true"><Icon name="vial" size={20} /></div>
+            <div className="empty-title">No lab data yet</div>
+            <div className="empty-desc">This patient hasn't had any blood markers recorded.</div>
+          </div>
+        </div>
+      )}
+
+      {hasAnyData && activeTab === 'Recommended' && (
+        filteredRecommendations.length > 0 ? (
+          filteredRecommendations.map(r => <PatientRecommendationCard key={r.canonicalCode} rec={r} />)
+        ) : panel.recommendations?.length > 0 ? (
+          <div style={{ textAlign: 'center', padding: '32px 0', color: 'var(--text-muted)', fontSize: 13 }}>
+            No markers match "{search}".
+          </div>
+        ) : (
+          <div className="card">
+            <div className="empty-state">
+              <div className="empty-icon empty-icon--badge" aria-hidden="true"><Icon name="vial" size={20} /></div>
+              <div className="empty-title">Nothing to retest right now</div>
+              <div className="empty-desc">You're up to date — nothing on this list is aged out or overdue.</div>
+            </div>
+          </div>
+        )
+      )}
+
+      {hasAnyData && activeTab === 'Current' && (
+        freshGroups.length > 0 ? (
+          freshGroups.map(([domain, markers]) => (
+            <div key={domain} style={{ marginBottom: 18 }}>
+              <div style={{
+                fontSize: 11, fontWeight: 700, color: 'var(--text-muted)',
+                textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 8,
+              }}>
+                {domainLabel(domain)}
+              </div>
+              {markers.map(m => <PatientMarkerCard key={m.canonicalCode} marker={m} />)}
+            </div>
+          ))
+        ) : panel.fresh.length > 0 ? (
+          <div style={{ textAlign: 'center', padding: '32px 0', color: 'var(--text-muted)', fontSize: 13 }}>
+            No markers match "{search}".
+          </div>
+        ) : (
+          <div className="card">
+            <div className="empty-state">
+              <div className="empty-icon empty-icon--badge" aria-hidden="true"><Icon name="vial" size={20} /></div>
+              <div className="empty-title">No current markers yet</div>
+              <div className="empty-desc">Nothing on file is within its valid window right now.</div>
+            </div>
+          </div>
+        )
+      )}
+    </div>
+  );
+}
+
 function RecommendationRow({ rec }) {
   return (
     <tr>
@@ -163,23 +404,26 @@ export default function EffectivePanelTab({ patient, patientView = false }) {
   }
 
   const hasAnyData = panel.fresh.length > 0 || panel.stale.length > 0;
+
+  // The patient portal gets its own rendering entirely (segmented pill tabs,
+  // search, grouped card rows) — see PatientMarkersView's own header
+  // comment. Everything below this belongs to the navigator/doctor view,
+  // unchanged.
+  if (patientView) {
+    return (
+      <PatientMarkersView
+        panel={panel}
+        activeTab={activeTab}
+        setActiveTab={setActiveTab}
+        hasAnyData={hasAnyData}
+      />
+    );
+  }
+
   const neverTestedGroups = groupByDomain(panel.neverTested || []);
 
   return (
     <div>
-      {patientView ? (
-        <div className="tabs-bar" style={{ marginBottom: 18 }}>
-          {PATIENT_TABS.map(t => {
-            const count = t === 'Current' ? panel.fresh.length : (panel.recommendations?.length || 0);
-            return (
-              <button key={t} className={`tab-btn ${activeTab === t ? 'active' : ''}`}
-                onClick={() => setActiveTab(t)}>
-                {t} ({count})
-              </button>
-            );
-          })}
-        </div>
-      ) : (
         <div className="stats-row" style={{ gridTemplateColumns: 'repeat(3, 1fr)' }}>
           <div className="stat-card">
             <div className="stat-label">Fresh</div>
@@ -194,7 +438,6 @@ export default function EffectivePanelTab({ patient, patientView = false }) {
             <div className="stat-value" style={{ fontSize: 24, color: 'var(--text-muted)' }}>{panel.neverTested.length}</div>
           </div>
         </div>
-      )}
 
       {!hasAnyData && (
         <div className="card">
