@@ -17,7 +17,7 @@ import { careTeamAPI } from '../services/careTeamAPI';
 import { useHumanChat } from '../hooks/useHumanChat';
 import HumanChatWindow from '../components/chat/HumanChatWindow';
 import NewConversationPicker from '../components/chat/NewConversationPicker';
-import avatarTint from '../utils/avatarTint';
+import avatarTint, { avatarAccentFill } from '../utils/avatarTint';
 import EmptyState from '../components/EmptyState';
 import Icon from '../components/Icon';
 
@@ -301,8 +301,14 @@ export default function PatientCareTeamPage() {
       <div className="chat-pane" style={{ flexDirection: 'column', gap: 14 }}>
         {/* Member strip */}
         <div className="panel" style={{ flexShrink: 0, padding: '14px 16px' }}>
-          <div className="panel-head" style={{ marginBottom: 12 }}>
-            <span style={{ fontFamily: 'var(--font-display)', fontSize: 16, color: 'var(--text-primary)' }}>
+          <div className="panel-head" style={{ marginBottom: 16, alignItems: 'flex-start' }}>
+            {/* Figma reference: a small muted uppercase eyebrow label, not a
+                page-title-weight heading — this strip sits inside the page,
+                it isn't the page's own header. */}
+            <span style={{
+              fontSize: 11, fontWeight: 700, color: 'var(--text-muted)',
+              textTransform: 'uppercase', letterSpacing: '.08em',
+            }}>
               Care Team
             </span>
             <div style={{ display: 'flex', gap: 6 }}>
@@ -327,13 +333,23 @@ export default function PatientCareTeamPage() {
             </div>
           </div>
 
-          <div className="tabs-bar" style={{ marginBottom: 14 }}>
+          <div className="tabs-bar" style={{ marginBottom: 18 }}>
             {[['ALL', 'All'], ['DOCTOR', 'Doctors'], ['NAVIGATOR', 'Navigators']].map(([value, label]) => (
               <button
                 key={value}
                 type="button"
                 className={`tab-btn${filter === value ? ' active' : ''}`}
                 onClick={() => setFilter(value)}
+                /* Figma reference uses a mint/teal active pill rather than the
+                   shared .tab-btn.active's brand-accent gold — reusing the
+                   existing --teal token (the same one the Health Score chart
+                   already uses) rather than the shared class's color, since
+                   every other .tabs-bar in the app keeps the gold. Text is
+                   --brand-dark, not --bg-canvas: --bg-canvas is the light
+                   theme's cream page background, which would be near-
+                   invisible on this same light teal fill in that theme;
+                   --brand-dark stays a dark navy in both themes. */
+                style={filter === value ? { background: 'var(--teal)', color: 'var(--brand-dark)' } : undefined}
               >
                 {label}
               </button>
@@ -361,17 +377,18 @@ export default function PatientCareTeamPage() {
             </div>
           )}
 
-          {/* paddingTop, not just paddingBottom: the active-member ring
-              (a box-shadow, so it takes no layout space of its own) and the
-              unread badge both extend a few px above the avatar's own top
-              edge. overflowX: 'auto' here computes overflowY to 'auto' too
-              (the CSS rule that either both overflow axes are visible or
-              neither is), which clips that protrusion at the row's own top
-              edge — so without this, the ring on a member sitting right
-              under the filter tabs reads as touching them. */}
-          <div style={{ display: 'flex', gap: 16, overflowX: 'auto', paddingTop: 8, paddingBottom: 2 }}>
+          {/* A wrapping grid of cards, not a horizontal-scrolling strip —
+              matches the Figma reference's fixed equal-width layout, and a
+              typical care team (one navigator, one or two doctors) is small
+              enough that wrapping to a second row reads better than a
+              scrollbar most patients would never think to try. */}
+          <div style={{
+            display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(96px, 1fr))',
+            gap: 12,
+          }}>
             {filteredMembers.map((m) => {
               const isActive = m.conversationId && m.conversationId === activeId;
+              const accent = avatarAccentFill(m.name);
               return (
                 <button
                   key={m.id}
@@ -379,9 +396,11 @@ export default function PatientCareTeamPage() {
                   onClick={() => openMemberThread(m)}
                   title={`${m.name} — ${m.role === 'DOCTOR' ? 'Doctor' : 'Navigator'}${m.specialty ? ` · ${m.specialty}` : ''}`}
                   style={{
-                    display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6,
-                    background: 'none', border: 'none', cursor: 'pointer', flexShrink: 0, width: 68,
-                    padding: 2,
+                    display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8,
+                    padding: '20px 10px 16px', cursor: 'pointer', minWidth: 0,
+                    background: 'var(--bg-subtle)',
+                    border: isActive ? `2px solid ${accent}` : '1px solid var(--border)',
+                    borderRadius: 'var(--radius-lg)',
                   }}
                 >
                   <div style={{ position: 'relative' }}>
@@ -389,29 +408,37 @@ export default function PatientCareTeamPage() {
                       className={`avatar ${avatarTint(m.name)}`}
                       aria-hidden="true"
                       style={{
-                        boxShadow: isActive ? '0 0 0 2px var(--bg-canvas), 0 0 0 4px var(--brand-accent)' : 'none',
+                        width: 56, height: 56, fontSize: 18,
+                        boxShadow: isActive ? `0 0 0 2px var(--bg-subtle), 0 0 0 4px ${accent}` : 'none',
                       }}
                     >
                       {initials(m.name)}
                     </div>
                     {m.unreadCount > 0 && (
                       <span style={{
-                        position: 'absolute', top: -3, right: -3, minWidth: 17, height: 17,
+                        position: 'absolute', top: -2, right: -2, minWidth: 19, height: 19,
                         borderRadius: 999, background: 'var(--red)', color: 'var(--text-on-brand-dark)',
-                        fontSize: 9.5, fontWeight: 700, display: 'flex', alignItems: 'center',
-                        justifyContent: 'center', padding: '0 4px', border: '2px solid var(--bg-surface)',
+                        fontSize: 10.5, fontWeight: 700, display: 'flex', alignItems: 'center',
+                        justifyContent: 'center', padding: '0 4px', border: '2px solid var(--bg-subtle)',
                       }}>
                         {m.unreadCount}
                       </span>
                     )}
                   </div>
                   <div style={{
-                    fontSize: 11, fontWeight: isActive ? 700 : 500,
-                    color: isActive ? 'var(--text-primary)' : 'var(--text-muted)',
+                    fontSize: 14, fontWeight: 700, color: 'var(--text-primary)',
                     textAlign: 'center', overflow: 'hidden', textOverflow: 'ellipsis',
                     whiteSpace: 'nowrap', width: '100%',
                   }}>
                     {m.name.split(' ')[0]}
+                  </div>
+                  {/* DEF-018: role comes from the MEMBER, not the conversation
+                      — see loadCareTeam()'s header comment. */}
+                  <div style={{
+                    fontSize: 11.5, fontWeight: 600,
+                    color: isActive ? accent : 'var(--text-muted)',
+                  }}>
+                    {m.role === 'DOCTOR' ? 'Doctor' : 'Navigator'}
                   </div>
                 </button>
               );
