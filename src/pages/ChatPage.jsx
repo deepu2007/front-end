@@ -238,10 +238,16 @@ export default function ChatPage() {
           margin at 0 and subtracting the same 60px from height keeps this
           div exactly as tall as .main-content's real visible area, so
           there's nothing left for it to scroll. */}
+      {/* --content-banner-h (PatientLayout.js's MissingGenderBanner, 0px
+          when it isn't showing) — the same fix as .chat-pane in index.css.
+          This div's height assumed nothing else could render above it
+          inside .main-content; the banner does, for any patient with no
+          gender set, and without this it pushed the composer below the
+          fold exactly the same way it did on Care Team. */}
       <style>{`
-        .chatpage-fullbleed { height: calc(100dvh - var(--topbar-h)); margin: -28px -32px; }
+        .chatpage-fullbleed { height: calc(100dvh - var(--topbar-h) - var(--content-banner-h, 0px)); margin: -28px -32px; }
         @media (max-width: 768px) {
-          .chatpage-fullbleed { height: calc(100dvh - var(--topbar-h) - 60px); margin: -16px -16px 0; }
+          .chatpage-fullbleed { height: calc(100dvh - var(--topbar-h) - 60px - var(--content-banner-h, 0px)); margin: -16px -16px 0; }
         }
       `}</style>
       <div className="chatpage-fullbleed" style={{

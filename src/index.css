@@ -3418,19 +3418,24 @@ tbody tr:hover td { background: var(--bg-hover); }
 
 /* ─── Chat pane sizing ───────────────────────────────────────────────────── */
 /* Height is derived from the actual chrome — topbar plus .main-content's
-   vertical padding — instead of a hardcoded 140px that left dead space. */
+   vertical padding — instead of a hardcoded 140px that left dead space.
+   --content-banner-h (set by PatientLayout.js's MissingGenderBanner,
+   0px when it isn't showing) accounts for the one other thing that can
+   appear above a chat-pane page inside .main-content: without it, a patient
+   with no gender set got a chat-pane exactly that much taller than the
+   viewport, pushing the composer below the fold. */
 .chat-pane {
   display: flex;
   gap: 16px;
   max-width: 900px;
   margin: 0 auto;
-  height: calc(100dvh - var(--topbar-h) - 56px);
+  height: calc(100dvh - var(--topbar-h) - 56px - var(--content-banner-h, 0px));
   min-height: 320px;
 }
 
 @media (max-width: 768px) {
   /* Gap is left to the pages' own 680px two-pane collapse rules. */
-  .chat-pane { height: calc(100dvh - var(--topbar-h) - 32px); }
+  .chat-pane { height: calc(100dvh - var(--topbar-h) - 32px - var(--content-banner-h, 0px)); }
 }
 
 /* ─── Toast stack ────────────────────────────────────────────────────────── */
