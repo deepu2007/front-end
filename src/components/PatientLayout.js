@@ -1,7 +1,7 @@
 // src/components/PatientLayout.js
 // Patient-facing AppShell — mirrors Layout.js exactly.
 
-import React, { useState, useCallback, useEffect } from 'react';
+import React, { useState, useCallback, useEffect, useRef } from 'react';
 import { NavLink, useNavigate, useLocation } from 'react-router-dom';
 import {
   profileGateStatus,
@@ -258,12 +258,61 @@ export function PatientSidebar({ isOpen, onClose }) {
   );
 }
 
+// .chat-pane (index.css) gives chat screens a fixed height — 100dvh minus
+// the topbar and .main-content's own padding — precisely so their composer
+// stays anchored on screen while only the message list scrolls internally.
+// That calc assumes this banner is the only thing that can appear above
+// {children} inside .main-content; when it renders, it eats real vertical
+// space the calc doesn't know to subtract, so a chat-pane page (Care Team,
+// the Previu Assistant) ends up taller than the viewport by exactly the
+// banner's height — pushing the composer that far below the fold, visible
+// only by scrolling .main-content itself. Reported live: Care Team's
+// message box was "not visible" for a patient with no gender set.
+//
+// Measuring the banner's own rendered height (it varies a lot: one line on
+// desktop, two or three once it wraps on a narrow phone) and publishing it
+// as --content-banner-h on .main-content lets .chat-pane's calc subtract
+// exactly that much, whether the banner is showing or not — see its own
+// rule in index.css. ResizeObserver keeps it correct across a resize/
+// rotation without needing every chat-pane page to know this banner exists.
 function MissingGenderBanner() {
   const { profile } = usePatient();
-  if (!profile || profile.gender) return null;
+  const ref = useRef(null);
+  const showBanner = !!profile && !profile.gender;
+
+  useEffect(() => {
+    const mainEl = document.querySelector('.main-content--patient');
+    if (!mainEl) return undefined;
+
+    if (!showBanner) {
+      mainEl.style.setProperty('--content-banner-h', '0px');
+      return undefined;
+    }
+
+    const el = ref.current;
+    if (!el) return undefined;
+
+    function update() {
+      const height = el.getBoundingClientRect().height;
+      const marginBottom = parseFloat(getComputedStyle(el).marginBottom) || 0;
+      mainEl.style.setProperty('--content-banner-h', `${height + marginBottom}px`);
+    }
+
+    update();
+    const ro = new ResizeObserver(update);
+    ro.observe(el);
+    window.addEventListener('resize', update);
+    return () => {
+      ro.disconnect();
+      window.removeEventListener('resize', update);
+      mainEl.style.setProperty('--content-banner-h', '0px');
+    };
+  }, [showBanner]);
+
+  if (!showBanner) return null;
 
   return (
-    <div className="alert alert-info" style={{ marginBottom: 20 }}>
+    <div ref={ref} className="alert alert-info" style={{ marginBottom: 20 }}>
       <Icon name="alert" size={15} />
       <span>
         Your profile is missing your gender — some health assessments depend on it.{' '}
