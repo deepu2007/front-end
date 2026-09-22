@@ -52,6 +52,13 @@
 
   /* Status */
   --teal:    #0d9488;   /* Health Journey trajectory line/dots */
+  /* Previu Assistant's own accent family (chat header/bubbles, WelcomeBubble's
+     HEAVY-mode banner) — WelcomeBubble.jsx already referenced these via
+     var(--teal-dark, #134e4a) etc. "until added to index.css"; this is that. */
+  --teal-dark:  #134e4a;
+  --teal-mid:   #0f766e;
+  --teal-light: #ccfbf1;
+  --teal-bg:    #f0fdfa;
   /* Health Score chart's current-point glow. A radial wash of --teal at the
      dark theme's opacity barely tints white, since a "glow" is really a local
      brightening and there's no headroom above white to brighten into — so the
@@ -145,6 +152,10 @@
   --border-strong: #333c4f;
 
   --teal:     #2dd4bf;
+  --teal-dark:  #0a1f1d;
+  --teal-mid:   #134e49;
+  --teal-light: rgba(45,212,191,0.35);
+  --teal-bg:    rgba(45,212,191,0.14);
   --chart-glow-inner: 0.45;
   --chart-glow-mid: 0.16;
   --green:    #34d399;
