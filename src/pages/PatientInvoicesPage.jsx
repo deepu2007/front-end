@@ -15,7 +15,7 @@ import { PatientAppShell } from '../components/PatientLayout';
 import WalletBillingTabs from '../components/WalletBillingTabs';
 import { usePatient } from '../context/PatientContext';
 import { useToast } from '../context/ToastContext';
-import { walletAPI, appointmentAPI, labTestAPI, patientPlanAPI } from '../services/api';
+import { walletAPI, appointmentAPI, labTestOrderAPI, patientPlanAPI } from '../services/api';
 
 const PAGE_SIZE = 50;
 
@@ -67,7 +67,7 @@ function InvoiceRow({ entry, patientId, toast }) {
     setDownloading(true);
     try {
       const res = entry.referenceType === 'LAB_ORDER'
-        ? await labTestAPI.downloadInvoice(patientId, entry.referenceId)
+        ? await labTestOrderAPI.downloadInvoice(patientId, entry.referenceId)
         : await appointmentAPI.downloadInvoice(patientId, entry.referenceId);
       const win = window.open(res.data.downloadUrl, '_blank', 'noopener');
       if (!win) toast.error('Pop-up blocked — please allow pop-ups for this site and try again.');
