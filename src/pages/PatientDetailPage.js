@@ -492,7 +492,14 @@ export default function PatientDetailPage() {
                         alignItems: 'baseline', marginBottom: 6,
                       }}>
                         <span style={{ fontWeight: 700, fontSize: 12.5, color: 'var(--text-primary)' }}>
-                          Dr. {n.authorName}
+                          {/* authorName already carries its own title where one applies —
+                              PersonNameFormatter.doctorDisplayName() on the backend already
+                              returns "Dr. <name>" for a navigator-authored note, and the
+                              Previu Assistant's own notes (add_navigator_note) are authored
+                              as plain "Previu Assistant". A hardcoded "Dr. " prefix here used
+                              to double up on the former ("Dr. Dr. Asha Rao") and would have
+                              misrepresented the latter as a doctor ("Dr. Previu Assistant"). */}
+                          {n.authorName}
                         </span>
                         <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>
                           {new Date(n.createdAt).toLocaleDateString('en-IN', {
