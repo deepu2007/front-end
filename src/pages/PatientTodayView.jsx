@@ -58,7 +58,6 @@ const LABEL_STAGGER_Y = 28;
 // approach of only ever showing the most recent few points.
 const POINT_SPACING = 90;
 const LABEL_W = 80;
-const AXIS_W = 28; // fixed, non-scrolling column for the y-axis score numbers
 
 function toHealthScore(riskScore) {
   return riskScore == null ? null : Math.max(0, Math.min(100, 100 - riskScore));
@@ -221,18 +220,6 @@ function HealthScoreChart({ journey }) {
 
   return (
     <div style={{ position: 'relative', display: 'flex' }}>
-      {/* Fixed, non-scrolling y-axis column — kept out of the scrolling
-         plot below so the score scale stays visible no matter how far a
-         patient scrolls into their history. */}
-      <svg width={AXIS_W} height={CHART_H} style={{ flexShrink: 0 }} aria-hidden="true">
-        {[axisMax, axisMin + axisRange / 2, axisMin].map((val, i) => (
-          <text key={val} x={AXIS_W - 6} y={PAD_TOP + (plotH * i) / 2 - 4} textAnchor="end"
-            fontSize="10" fontFamily="var(--font-mono)" fill="var(--text-muted)">
-            {Math.round(val)}
-          </text>
-        ))}
-      </svg>
-
       <div
         ref={containerRef}
         onScroll={updateScrollButtons}
@@ -241,11 +228,6 @@ function HealthScoreChart({ journey }) {
       >
         <svg viewBox={`0 0 ${CHART_W} ${CHART_H}`} width={CHART_W} height={CHART_H}
           role="img" aria-label="Health score trend">
-          {[axisMax, axisMin + axisRange / 2, axisMin].map((val, i) => {
-            const y = PAD_TOP + (plotH * i) / 2;
-            return <line key={val} x1="0" y1={y} x2={CHART_W} y2={y} stroke="var(--border)" strokeWidth="1" />;
-          })}
-
           <defs>
             <linearGradient id="healthScoreFill" x1="0" y1="0" x2="0" y2="1">
               <stop offset="0%" stopColor="var(--teal)" stopOpacity="0.5" />
