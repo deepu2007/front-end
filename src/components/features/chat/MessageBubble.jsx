@@ -1,5 +1,8 @@
 // src/components/features/chat/MessageBubble.jsx
-// UPDATED: navy user bubbles, gold accents, cream background — matches navigator portal
+// Navy/dark user bubbles, gold accents, --bg-surface widget cards — themed via
+// var(--token) throughout (see the C constant this replaced: a fixed navy/
+// gold/cream palette that never changed with the patient's theme, which is
+// why the assistant screen stayed light even when the patient was in DARK).
 
 import React from 'react';
 import ToolStatusCard from './ToolStatusCard';
@@ -11,17 +14,6 @@ import AppointmentPaymentCard from './AppointmentPaymentCard';
 import { TRIAGE_STAGES } from '../../healthrecords/useAutoTriage';
 import { RECORD_TYPES_QUICK } from '../../../constants/recordTypes';
 import Icon from '../../Icon';
-
-const C = {
-  navy:          '#0d1e35',
-  gold:          '#b8843a',
-  goldLight:     '#f5ede0',
-  goldBorder:    '#e8d0aa',
-  white:         '#ffffff',
-  gray200:       '#e8e4dc',
-  textPrimary:   '#1a1a2e',
-  textMuted:     '#9c9488',
-};
 
 // 17 Jul 2026: chat-based upload (Sprint 15). 'UPLOADING' precedes
 // useAutoTriage's own pipeline (the raw multipart save), so it isn't part of
@@ -76,20 +68,20 @@ function ModelSelectionPicker({ message, onConfirmModelSelection }) {
       <AssistantAvatar size={32} />
       <div style={{
         maxWidth: 300, minWidth: 0, padding: '12px 16px', borderRadius: '4px 16px 16px 16px',
-        background: C.goldLight, border: `1.5px solid ${C.goldBorder}`,
+        background: 'var(--amber-bg)', border: `1.5px solid var(--amber)`,
       }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
           <Icon name="trend" size={14} />
-          <span style={{ fontSize: 12.5, fontWeight: 600, color: C.textPrimary }}>Risk model</span>
+          <span style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--text-primary)' }}>Risk model</span>
         </div>
 
         {answered ? (
-          <div style={{ fontSize: 12, color: C.textMuted }}>
+          <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
             Saved as {summaryLabel(chosenActiveModels, chosenEscalationModel)}
           </div>
         ) : pendingBoth ? (
           <>
-            <div style={{ fontSize: 12, color: C.textMuted, marginBottom: 8 }}>
+            <div style={{ fontSize: 12, color: 'var(--text-muted)', marginBottom: 8 }}>
               Both is chosen — which one should decide escalation?
             </div>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
@@ -100,8 +92,8 @@ function ModelSelectionPicker({ message, onConfirmModelSelection }) {
                   onClick={() => onConfirmModelSelection?.(pickerId, { activeModels: 'BOTH', escalationModel: c.value })}
                   style={{
                     padding: '6px 12px', borderRadius: 20,
-                    border: `1px solid ${C.goldBorder}`, background: C.white,
-                    color: C.textPrimary, fontSize: 12, fontWeight: 500,
+                    border: `1px solid var(--amber)`, background: 'var(--bg-surface)',
+                    color: 'var(--text-primary)', fontSize: 12, fontWeight: 500,
                     cursor: 'pointer', fontFamily: 'inherit',
                   }}
                 >
@@ -112,7 +104,7 @@ function ModelSelectionPicker({ message, onConfirmModelSelection }) {
           </>
         ) : (
           <>
-            <div style={{ fontSize: 12, color: C.textMuted, marginBottom: 8 }}>
+            <div style={{ fontSize: 12, color: 'var(--text-muted)', marginBottom: 8 }}>
               Which model should score this report?
             </div>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
@@ -125,9 +117,9 @@ function ModelSelectionPicker({ message, onConfirmModelSelection }) {
                     : onConfirmModelSelection?.(pickerId, { activeModels: c.value, escalationModel: null })}
                   style={{
                     padding: '6px 12px', borderRadius: 20,
-                    border: `1px solid ${C.goldBorder}`,
-                    background: c.value === 'BOTH' ? C.goldBorder : C.white,
-                    color: C.textPrimary, fontSize: 12,
+                    border: `1px solid var(--amber)`,
+                    background: c.value === 'BOTH' ? 'var(--amber)' : 'var(--bg-surface)',
+                    color: 'var(--text-primary)', fontSize: 12,
                     fontWeight: c.value === 'BOTH' ? 700 : 500,
                     cursor: 'pointer', fontFamily: 'inherit',
                   }}
@@ -164,17 +156,17 @@ export default function MessageBubble({ message, timestamp, compact, onConfirmUp
         <AssistantAvatar size={compact ? 28 : 32} />
         <div style={{
           maxWidth: 300, minWidth: 0, padding: '12px 16px', borderRadius: '4px 16px 16px 16px',
-          background: C.goldLight, border: `1.5px solid ${C.goldBorder}`,
+          background: 'var(--amber-bg)', border: `1.5px solid var(--amber)`,
         }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
             <Icon name="paperclip" size={14} />
-            <span style={{ fontSize: 12.5, fontWeight: 600, color: C.textPrimary, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+            <span style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--text-primary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
               {fileName || 'Your file'}
             </span>
           </div>
 
           {answered ? (
-            <div style={{ fontSize: 12, color: C.textMuted }}>
+            <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
               Saved as {chosenConfig ? `${chosenConfig.icon} ${chosenConfig.label}` : chosenType}
             </div>
           ) : (
@@ -183,7 +175,7 @@ export default function MessageBubble({ message, timestamp, compact, onConfirmUp
                   case is confirming one chip rather than choosing among five.
                   With no filename signal suggestedType is null and this reads as
                   the original open question. */}
-              <div style={{ fontSize: 12, color: C.textMuted, marginBottom: 8 }}>
+              <div style={{ fontSize: 12, color: 'var(--text-muted)', marginBottom: 8 }}>
                 {suggestedType
                   ? 'This looks like a ' +
                     (RECORD_TYPES_QUICK.find(t => t.value === suggestedType)?.label
@@ -202,9 +194,9 @@ export default function MessageBubble({ message, timestamp, compact, onConfirmUp
                       // Suggested chip is filled rather than outlined — the
                       // difference has to be visible at a glance for the
                       // pre-selection to save the patient anything.
-                      border: `1px solid ${C.goldBorder}`,
-                      background: t.value === suggestedType ? C.goldBorder : C.white,
-                      color: C.textPrimary,
+                      border: `1px solid var(--amber)`,
+                      background: t.value === suggestedType ? 'var(--amber)' : 'var(--bg-surface)',
+                      color: 'var(--text-primary)',
                       fontSize: 12,
                       fontWeight: t.value === suggestedType ? 700 : 500,
                       cursor: 'pointer', fontFamily: 'inherit',
@@ -249,22 +241,22 @@ export default function MessageBubble({ message, timestamp, compact, onConfirmUp
         <AssistantAvatar size={compact ? 28 : 32} />
         <div style={{
           maxWidth: 280, minWidth: 0, padding: '12px 16px', borderRadius: '4px 16px 16px 16px',
-          background: isFailed ? 'var(--red-bg, #fdecea)' : C.goldLight,
-          border: `1.5px solid ${isFailed ? 'var(--red, #c0392b)' : C.goldBorder}`,
+          background: isFailed ? 'var(--red-bg, #fdecea)' : 'var(--amber-bg)',
+          border: `1.5px solid ${isFailed ? 'var(--red, #c0392b)' : 'var(--amber)'}`,
         }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}>
             <span style={{ fontSize: 14 }}>{isFailed ? '⚠' : isDone ? '✅' : '📎'}</span>
-            <span style={{ fontSize: 12.5, fontWeight: 600, color: C.textPrimary }}>
+            <span style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--text-primary)' }}>
               {message.fileName || 'Your report'}
             </span>
           </div>
-          <div style={{ fontSize: 12, color: isFailed ? 'var(--red, #c0392b)' : C.textMuted }}>
+          <div style={{ fontSize: 12, color: isFailed ? 'var(--red, #c0392b)' : 'var(--text-muted)' }}>
             {isFailed ? (message.errorText || 'Something went wrong — please try again.') : label}
           </div>
           {!isFailed && !isDone && !isSkipped && (
-            <div style={{ marginTop: 8, height: 3, borderRadius: 2, background: C.gray200, overflow: 'hidden' }}>
+            <div style={{ marginTop: 8, height: 3, borderRadius: 2, background: 'var(--border)', overflow: 'hidden' }}>
               <div style={{
-                height: '100%', width: '40%', background: C.gold, borderRadius: 2,
+                height: '100%', width: '40%', background: 'var(--brand-accent)', borderRadius: 2,
                 animation: 'upload-progress 1.2s ease-in-out infinite',
               }} />
             </div>
@@ -412,25 +404,30 @@ export default function MessageBubble({ message, timestamp, compact, onConfirmUp
             borderRadius: isUser
               ? '18px 18px 4px 18px'
               : '18px 18px 18px 4px',
-            // User: navy (matches app header/sidebar)
-            // Assistant: white card with warm border (matches app cards)
-            background: isUser ? C.navy : C.white,
-            color: isUser ? C.white : C.textPrimary,
+            // User: --brand-dark (always dark in both themes, matches app
+            // header/sidebar) with --text-on-brand-dark (always white) — not
+            // --text-inverse, which flips per-theme and would go near-black
+            // on this same near-black background in dark theme (the exact
+            // bug --text-on-brand-dark's own index.css comment documents).
+            // Assistant: --bg-surface card with a --border edge (matches
+            // app cards in both themes).
+            background: isUser ? 'var(--brand-dark)' : 'var(--bg-surface)',
+            color: isUser ? 'var(--text-on-brand-dark)' : 'var(--text-primary)',
             fontSize: compact ? 13 : 14,
             lineHeight: 1.65,
             boxShadow: isUser
               ? '0 1px 6px rgba(13,30,53,0.25)'
               : '0 1px 3px rgba(0,0,0,0.06)',
-            border: isUser ? 'none' : `1px solid ${C.gray200}`,
+            border: isUser ? 'none' : '1px solid var(--border)',
             whiteSpace: 'pre-wrap',
             wordBreak: 'break-word',
-            ...(error ? { borderColor: '#fca5a5', background: '#fff5f5' } : {}),
+            ...(error ? { borderColor: 'var(--red)', background: 'var(--red-bg)' } : {}),
           }}>
             {text}
             {streaming && (
               <span style={{
                 display: 'inline-block', width: 7, height: 13,
-                background: isUser ? 'rgba(255,255,255,0.7)' : C.gold,
+                background: isUser ? 'rgba(255,255,255,0.7)' : 'var(--brand-accent)',
                 borderRadius: 1, marginLeft: 3, verticalAlign: 'middle',
                 animation: 'cursor-blink 0.9s step-end infinite',
               }} />
@@ -441,7 +438,7 @@ export default function MessageBubble({ message, timestamp, compact, onConfirmUp
         {/* Timestamp */}
         {timestamp && !streaming && (
           <span style={{
-            fontSize: 10, color: C.textMuted,
+            fontSize: 10, color: 'var(--text-muted)',
             marginTop: 1,
             paddingLeft: isUser ? 0 : 2,
             paddingRight: isUser ? 2 : 0,

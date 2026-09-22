@@ -17,9 +17,6 @@
 
 import React from 'react';
 
-const TEAL       = '#0d9488';
-const TEAL_LIGHT = '#ccfbf1';
-
 /** The sparkle glyph on its own — kept for HEAVY mode's decorative uses
     (WelcomeBubble's banner, ChatWindow's empty state) that predate the
     chat-bubble mark below and have no Figma reference calling for a change. */
@@ -53,12 +50,17 @@ export default function AssistantMark({ size = 32, solid = false }) {
   return (
     <div style={{
       width: size, height: size, borderRadius: '50%',
-      background: solid ? TEAL : TEAL_LIGHT,
-      border: solid ? 'none' : `1.5px solid ${TEAL_LIGHT}`,
+      background: solid ? 'var(--teal)' : 'var(--teal-light)',
+      border: solid ? 'none' : '1.5px solid var(--teal-light)',
       display: 'flex', alignItems: 'center', justifyContent: 'center',
       flexShrink: 0, alignSelf: 'flex-end',
     }}>
-      <ChatBubbleIcon size={Math.round(size * 0.55)} color={solid ? '#fff' : TEAL} />
+      {/* solid=true (header/welcome label) is always on --teal, which is
+          bright in both themes — --text-on-brand-dark (always white) stays
+          readable rather than a raw '#fff' that happens to work today only
+          because it was never tested elsewhere. Tinted (message avatars)
+          uses --teal itself, matching the ring around it. */}
+      <ChatBubbleIcon size={Math.round(size * 0.55)} color={solid ? 'var(--text-on-brand-dark)' : 'var(--teal)'} />
     </div>
   );
 }
