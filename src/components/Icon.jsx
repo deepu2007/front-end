@@ -299,6 +299,13 @@ const ICONS = {
       <path d="M6.2 3.8h2.4l1.2 3-1.7 1.2a8.4 8.4 0 0 0 3.9 3.9l1.2-1.7 3 1.2v2.4a1.4 1.4 0 0 1-1.5 1.4C9.4 15 5 10.6 4.8 5.3a1.4 1.4 0 0 1 1.4-1.5Z" />
     </>
   ),
+  /** Video call — a human chat thread's header (message / video / voice). */
+  video: (
+    <>
+      <rect x="3.3" y="6" width="7.4" height="8" rx="1.5" />
+      <path d="M12.7 8.3 16.7 6v8l-4-2.3V8.3Z" />
+    </>
+  ),
   /** Medications, medical summary. */
   pill: (
     <>
