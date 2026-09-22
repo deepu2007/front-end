@@ -1052,6 +1052,19 @@ body {
 }
 .btn-secondary:hover:not(:disabled) { background: var(--blue-bg); }
 
+/* --brand-dark goes near-black in dark theme (see the :root:has() block
+   above), same as --bg-surface — so a .btn-secondary's near-black text and
+   border on a near-black surface was reading as blank/disabled everywhere
+   it's used (PatientInvoicesPage's "Download invoice" among them), the same
+   invisible-on-dark-background bug as the care-plan chat button. Dark theme
+   already uses --teal as its accent elsewhere (nav-active, active bottom
+   tab), so this just extends that instead of inventing a new color. */
+.app-shell[data-theme="dark"] .btn-secondary {
+  color: var(--teal);
+  border-color: var(--teal);
+}
+.app-shell[data-theme="dark"] .btn-secondary:hover:not(:disabled) { background: var(--teal-bg); }
+
 .btn-ghost {
   background: transparent;
   color: var(--text-secondary);
