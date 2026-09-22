@@ -13,9 +13,29 @@
 // non-cancelled appointment with. It exists whether or not anyone has messaged.
 // See PatientCareTeamController for the membership rules.
 //
-// Uses the same fetch + JWT + session-expiry convention as chatMessagingAPI.js
-// rather than the axios `api` instance, so the two calls this page makes behave
-// identically on a 401.
+// Plain fetch + JWT, rather than the axios `api` instance — but, unlike
+// chatMessagingAPI.js, deliberately WITHOUT its own 401/403 session-expiry
+// handling.
+//
+// PatientContext.refreshCareTeam() (the only caller) already wraps this in a
+// silent .catch(): "a failed fetch must not block the portal". This used to
+// carry the same ad-hoc "401/403 → clear the token and hard-redirect to
+// /login" handling chatMessagingAPI.js uses, which defeated that contract —
+// it fired the redirect (a real navigation, not something a .catch() can
+// undo) before the rejection ever reached PatientContext's silent catch.
+// Reported as patients being bounced back to the login screen right after a
+// successful sign-in (both password and OTP — refreshCareTeam runs for
+// either the moment patientId is set), intermittently: it only happened on
+// whatever fraction of sessions saw a transient 401/403 from THIS ONE
+// endpoint, one call among several PatientContext fires on every login,
+// while the login itself, and the JWT it produced, were both fine. The
+// app's single source of truth for "the session is actually gone" is
+// api.js's axios interceptor (debounced, shows a toast, used by every
+// axios-backed call including patientAPI.get) — this endpoint has no
+// business overriding that with its own harsher, unsynchronized copy.
+// A genuinely expired/invalid token still ends the session: api.js's
+// interceptor catches it on the very next axios-backed call (refreshProfile
+// runs alongside this on every login).
 
 const API_BASE = process.env.REACT_APP_API_URL
   || 'https://previuagenticplatform-production.up.railway.app/api';
@@ -30,11 +50,6 @@ function authHeaders() {
 
 async function handle(response) {
   if (!response.ok) {
-    if (response.status === 401 || response.status === 403) {
-      localStorage.removeItem('previu_token');
-      window.location.href = '/login?reason=session_expired';
-      throw new Error('Session expired');
-    }
     const err = await response.json().catch(() => ({}));
     throw new Error(err?.message || `Could not load your care team (${response.status})`);
   }
