@@ -14,6 +14,19 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import avatarTint, { avatarAccentFill } from '../../utils/avatarTint';
+import Icon from '../Icon';
+import { useToast } from '../../context/ToastContext';
+
+// Message / video / voice — Figma reference for this header. None of the
+// three actually place a call yet (there's no telephony/video integration
+// behind this chat), so clicking one says so rather than doing nothing —
+// a clickable-looking icon with no feedback reads as broken, not as "not
+// built yet".
+const HEADER_ACTIONS = [
+  { icon: 'chat',  label: 'Message' },
+  { icon: 'video', label: 'Video call' },
+  { icon: 'phone', label: 'Voice call' },
+];
 
 function formatTime(iso) {
   if (!iso) return '';
@@ -39,6 +52,7 @@ export default function HumanChatWindow({
   const [input, setInput] = useState('');
   const bottomRef = useRef(null);
   const textareaRef = useRef(null);
+  const { toast } = useToast();
   // Each counterpart's own accent color — same one their avatar renders in
   // — carried through to their sender name and outgoing-bubble gradient, so
   // a thread with Dr. Priya reads visually distinct from one with Rakesh
@@ -104,6 +118,26 @@ export default function HumanChatWindow({
             {counterpartRole === 'DOCTOR' ? 'Doctor' : counterpartRole === 'NAVIGATOR' ? 'Navigator' : counterpartRole === 'PATIENT' ? 'Patient' : counterpartRole === 'SUBSCRIBER' ? 'Subscriber' : ''}
           </div>
         </div>
+
+        <div style={{ display: 'flex', gap: 6, marginLeft: 'auto', flexShrink: 0 }}>
+          {HEADER_ACTIONS.map(({ icon, label }) => (
+            <button
+              key={icon}
+              type="button"
+              aria-label={label}
+              title={label}
+              onClick={() => toast.info(`${label} isn't available yet.`)}
+              style={{
+                width: 30, height: 30, borderRadius: '50%', border: 'none',
+                background: 'rgba(255,255,255,0.12)', color: 'var(--text-on-brand-dark)',
+                display: 'flex', alignItems: 'center', justifyContent: 'center',
+                cursor: 'pointer', flexShrink: 0, padding: 0,
+              }}
+            >
+              <Icon name={icon} size={15} />
+            </button>
+          ))}
+        </div>
       </div>
 
       {/* Message list */}
@@ -133,9 +167,23 @@ export default function HumanChatWindow({
             <div key={m.id} style={{ display: 'flex', minWidth: 0, justifyContent: isMine ? 'flex-end' : 'flex-start' }}>
               <div style={{
                 maxWidth: '75%', minWidth: 0, padding: '9px 14px', borderRadius: isMine ? '14px 14px 4px 14px' : '14px 14px 14px 4px',
-                background: isMine ? `linear-gradient(135deg, ${accentFill}, var(--brand-dark))` : 'var(--bg-surface)',
+                // Softer tinted gradient, not the two flat stops this used to
+                // be — accentFill blended into --brand-dark (always dark in
+                // both themes, unlike --bg-canvas/--bg-surface which flip) so
+                // the result reads as a quiet tint rather than a saturated
+                // block, while staying safely dark enough for the always-white
+                // --text-on-brand-dark text in either theme. The faint
+                // matching border and whisper-soft shadow are the same idea —
+                // just enough definition, without the bubble overpowering the
+                // thread.
+                background: isMine
+                  ? `linear-gradient(135deg, color-mix(in srgb, ${accentFill} 55%, var(--brand-dark)), var(--brand-dark))`
+                  : 'var(--bg-surface)',
                 color: isMine ? 'var(--text-on-brand-dark)' : 'var(--text-primary)',
-                border: isMine ? 'none' : '1px solid var(--border)',
+                border: isMine
+                  ? `1px solid color-mix(in srgb, ${accentFill} 45%, var(--brand-dark))`
+                  : '1px solid var(--border-strong)',
+                boxShadow: isMine ? '0 1px 3px rgba(0,0,0,0.18)' : 'none',
                 fontSize: 13.5, lineHeight: 1.5, fontFamily: 'var(--font-body)',
                 boxSizing: 'border-box',
               }}>
@@ -147,7 +195,9 @@ export default function HumanChatWindow({
                 <div style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>{m.body}</div>
                 <div style={{
                   fontSize: 10, marginTop: 4, textAlign: 'right',
-                  color: isMine ? 'rgba(255,255,255,0.6)' : 'var(--text-muted)',
+                  // 0.6 -> 0.75: legible without drawing the eye off the
+                  // message text itself.
+                  color: isMine ? 'rgba(255,255,255,0.75)' : 'var(--text-muted)',
                 }}>
                   {formatTime(m.createdAt)}
                 </div>
