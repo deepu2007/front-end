@@ -189,11 +189,21 @@ function ActionItemCard({ item }) {
 }
 
 /**
- * Action items as a horizontally-scrolling, 3-up strip rather than an
- * unbounded vertical list — same reasoning as the Care Team member strip:
- * only 3 cards are ever fully in view, the rest reachable by scrolling
+ * Action items as a horizontally-scrolling strip rather than an unbounded
+ * vertical list — same reasoning as the Care Team member strip: only a
+ * couple of cards are ever fully in view, the rest reachable by scrolling
  * right, so a long care plan doesn't turn this page into one long scroll
  * of its own.
+ *
+ * 3-up on a phone-width card (this page's only real audience — see
+ * PatientAppShell) left each slot ~60px of text width after its padding
+ * and completion-circle icon, wrapping "High risk triage — physician
+ * review recommendation" to one or two words per line and reading as
+ * truncated/broken. .careplan-carousel-item, not an inline flex-basis —
+ * .careplan-stats-row above hit the exact hazard an inline style here
+ * would repeat (an old unscoped substring-matching mobile rule elsewhere
+ * in index.css). 2-up matches the Chapters row's already-legible width one
+ * section up on this same screen family (PatientTodayView's ChapterCard).
  */
 function ActionItemsCarousel({ items }) {
   return (
@@ -202,15 +212,20 @@ function ActionItemsCarousel({ items }) {
         display: 'flex', gap: 10, overflowX: 'auto', scrollSnapType: 'x mandatory',
       }}
     >
+      <style>{`
+        .careplan-carousel-item { flex: 0 0 calc((100% - 20px) / 3); }
+        @media (max-width: 768px) {
+          .careplan-carousel-item { flex: 0 0 calc((100% - 10px) / 2); }
+        }
+      `}</style>
       {items.map(item => (
-        // flex-basis is a third of the row (minus its share of the two 10px
-        // gaps) so precisely 3 cards are ever fully in view. A fixed height
-        // here (ActionItemCard fills it and scrolls its own overflow) is
-        // load-bearing: without it, a merged multi-finding description next
-        // to a one-line "Schedule a follow-up" left the row towering over a
-        // short card that sat, tiny, at the top of its own much-taller
-        // flex-stretched slot — a huge dead gap under anything short.
-        <div key={item.id} style={{ flex: '0 0 calc((100% - 20px) / 3)', minWidth: 0, scrollSnapAlign: 'start', height: 260 }}>
+        // A fixed height here (ActionItemCard fills it and scrolls its own
+        // overflow) is load-bearing: without it, a merged multi-finding
+        // description next to a one-line "Schedule a follow-up" left the
+        // row towering over a short card that sat, tiny, at the top of its
+        // own much-taller flex-stretched slot — a huge dead gap under
+        // anything short.
+        <div key={item.id} className="careplan-carousel-item" style={{ minWidth: 0, scrollSnapAlign: 'start', height: 260 }}>
           <ActionItemCard item={item} />
         </div>
       ))}
