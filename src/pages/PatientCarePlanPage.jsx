@@ -183,6 +183,31 @@ function ActionItemCard({ item }) {
   );
 }
 
+/**
+ * Action items as a horizontally-scrolling, 3-up strip rather than an
+ * unbounded vertical list — same reasoning as the Care Team member strip:
+ * only 3 cards are ever fully in view, the rest reachable by scrolling
+ * right, so a long care plan doesn't turn this page into one long scroll
+ * of its own.
+ */
+function ActionItemsCarousel({ items }) {
+  return (
+    <div
+      style={{
+        display: 'flex', gap: 10, overflowX: 'auto', scrollSnapType: 'x mandatory',
+      }}
+    >
+      {items.map(item => (
+        // flex-basis is a third of the row (minus its share of the two 10px
+        // gaps) so precisely 3 cards are ever fully in view.
+        <div key={item.id} style={{ flex: '0 0 calc((100% - 20px) / 3)', minWidth: 0, scrollSnapAlign: 'start' }}>
+          <ActionItemCard item={item} />
+        </div>
+      ))}
+    </div>
+  );
+}
+
 // ── Empty state ───────────────────────────────────────────────────────────
 
 /**
@@ -277,12 +302,23 @@ export default function PatientCarePlanPage() {
           subtitle="Action items assigned by your health navigator and doctor."
         />
 
-        {/* Stats row */}
+        {/* Stats row.
+            .careplan-stats-row, not an inline gridTemplateColumns style —
+            index.css has an old, unscoped mobile rule written for the
+            Doctors page (`div[style*="grid-template-columns: repeat(3,
+            1fr)"] { grid-template-columns: 1fr !important; }`) that matches
+            ANY div anywhere with that literal inline-style substring, not
+            just the one it was meant for. This row used exactly that
+            string, so on a phone it silently collapsed to one column —
+            "5 OPEN" / "39 DONE" / "44 TOTAL" stacked instead of sitting on
+            one row. A dedicated class sidesteps the substring match
+            entirely, the same fix PatientAppointmentsPage.jsx's .appt-*
+            classes used for the same class of bug. */}
+        <style>{`
+          .careplan-stats-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 20px; }
+        `}</style>
         {!loading && items.length > 0 && (
-          <div style={{
-            display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)',
-            gap: 10, marginBottom: 20,
-          }}>
+          <div className="careplan-stats-row">
             {[
               { label: 'Open', value: openCount,      color: 'var(--red)'   },
               { label: 'Done', value: completedCount, color: 'var(--green)' },
@@ -329,7 +365,15 @@ export default function PatientCarePlanPage() {
                   fontFamily: 'var(--font-body)',
                   border: `1.5px solid ${filter === tab.key ? 'var(--brand-dark)' : 'var(--border)'}`,
                   background: filter === tab.key ? 'var(--brand-dark)' : 'var(--bg-surface)',
-                  color: filter === tab.key ? 'var(--text-inverse)' : 'var(--text-secondary)',
+                  // --text-on-brand-dark, not --text-inverse: --text-inverse
+                  // flips per theme (white in light, near-black in dark) so
+                  // it reads fine in light theme but pairs a near-black
+                  // color with this same near-black --brand-dark background
+                  // in dark theme — invisible active-tab label. Same bug
+                  // shape as ChatWindow/MessageBubble/HumanChatWindow this
+                  // session; --text-on-brand-dark is always white, matching
+                  // a background that's always dark.
+                  color: filter === tab.key ? 'var(--text-on-brand-dark)' : 'var(--text-secondary)',
                   transition: 'all 0.15s',
                 }}
               >
@@ -363,12 +407,8 @@ export default function PatientCarePlanPage() {
           </div>
         )}
 
-        {!loading && !error && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-            {filtered.map(item => (
-              <ActionItemCard key={item.id} item={item} />
-            ))}
-          </div>
+        {!loading && !error && filtered.length > 0 && (
+          <ActionItemsCarousel items={filtered} />
         )}
 
         {/* Chat CTA at bottom */}
