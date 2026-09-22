@@ -28,25 +28,12 @@ import MessageBubble from './MessageBubble';
 import WelcomeBubble from './WelcomeBubble';
 import AssistantMark, { SparkleIcon } from './AssistantMark';
 
-// Teal tokens (matching WelcomeBubble + Figma)
-const T = {
-  teal:      '#0d9488',
-  tealDark:  '#134e4a',
-  tealMid:   '#0f766e',
-  tealLight: '#ccfbf1',
-  tealBg:    '#f0fdfa',
-};
-
-const C = {
-  navy:        '#0d1e35',
-  cream:       '#f0ece4',
-  white:       '#ffffff',
-  gray100:     '#f5f3ef',
-  gray200:     '#e8e4dc',
-  gray400:     '#9c9488',
-  textPrimary: '#1a1a2e',
-  textMuted:   '#9c9488',
-};
+// Themed via var(--token) throughout — this used to be two local hardcoded
+// palettes (T for teal, C for navy/cream/gray) that never changed with the
+// patient's theme, which is why this whole screen stayed light/cream even
+// when the patient was in DARK: the background literally never read
+// --bg-canvas. --teal-dark/-mid/-light/-bg are defined in index.css
+// alongside --teal itself.
 
 function formatTime(date) {
   return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
@@ -64,13 +51,13 @@ function formatDateLabel(date) {
 function DateSeparator({ label }) {
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: 12, margin: '20px 0 16px' }}>
-      <div style={{ flex: 1, height: 1, background: C.gray200 }} />
+      <div style={{ flex: 1, height: 1, background: 'var(--border)' }} />
       <span style={{
-        fontSize: 11, fontWeight: 600, color: C.textMuted, textTransform: 'uppercase',
-        letterSpacing: '0.8px', background: C.cream, padding: '3px 10px',
-        borderRadius: 20, border: `1px solid ${C.gray200}`,
+        fontSize: 11, fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase',
+        letterSpacing: '0.8px', background: 'var(--bg-canvas)', padding: '3px 10px',
+        borderRadius: 20, border: '1px solid var(--border)',
       }}>{label}</span>
-      <div style={{ flex: 1, height: 1, background: C.gray200 }} />
+      <div style={{ flex: 1, height: 1, background: 'var(--border)' }} />
     </div>
   );
 }
@@ -97,17 +84,21 @@ function QuickActions({ onSelect, disabled }) {
             flex: '1 1 0',
             padding: '10px 6px',
             borderRadius: 10,
-            border: a.primary ? 'none' : `1.5px solid ${T.tealLight}`,
+            border: a.primary ? 'none' : '1.5px solid var(--teal-light)',
             background: disabled
-              ? C.gray100
+              ? 'var(--bg-subtle)'
               : a.primary
-                ? T.teal
-                : T.tealBg,
+                ? 'var(--teal)'
+                : 'var(--teal-bg)',
+            // --brand-dark, not white/'#fff': --teal is bright mint in dark
+            // theme, and white-on-bright-mint is low contrast — same reasoning
+            // as the Care Team page's active tab (--brand-dark stays a dark
+            // navy against --teal in both themes).
             color: disabled
-              ? C.gray400
+              ? 'var(--text-muted)'
               : a.primary
-                ? '#fff'
-                : T.tealDark,
+                ? 'var(--brand-dark)'
+                : 'var(--teal)',
             fontSize: 12,
             fontWeight: 500,
             cursor: disabled ? 'not-allowed' : 'pointer',
@@ -264,23 +255,25 @@ export default function ChatWindow({
     <div style={{
       display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0,
       boxSizing: 'border-box',
-      background: C.white,
-      fontFamily: "'DM Sans', 'Segoe UI', system-ui, sans-serif",
+      background: 'var(--bg-canvas)',
+      fontFamily: 'var(--font-body)',
       borderRadius: compact ? 16 : 0, overflow: 'hidden',
     }}>
 
-      {/* ── Header (Figma: dark with teal sparkle avatar) ── */}
+      {/* ── Header (Figma: dark with teal chat-bubble avatar) — --brand-dark,
+          not --bg-canvas: this chrome stays dark in both themes, same as
+          the app's own topbar/sidebar. ── */}
       <div style={{
         display: 'flex', alignItems: 'center', justifyContent: 'space-between',
         padding: compact ? '12px 16px' : '12px 20px',
-        background: C.navy, flexShrink: 0,
+        background: 'var(--brand-dark)', flexShrink: 0,
       }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          {/* Teal sparkle avatar (Figma) — the same mark the assistant's
+          {/* Teal chat-bubble avatar — the same mark the assistant's
               messages carry, from AssistantMark.jsx */}
           <AssistantMark size={compact ? 34 : 38} solid />
           <div>
-            <div style={{ fontWeight: 700, fontSize: compact ? 13 : 15, color: C.white }}>
+            <div style={{ fontWeight: 700, fontSize: compact ? 13 : 15, color: 'var(--text-on-brand-dark)' }}>
               Previu Assistant
             </div>
             {/* Says what this is. It used to read "Online · Hi <name>", which
@@ -343,7 +336,7 @@ export default function ChatWindow({
         flex: 1, minHeight: 0, overflowY: 'auto', overflowAnchor: 'none',
         padding: compact ? '12px 14px' : '16px 20px',
         display: 'flex', flexDirection: 'column',
-        background: C.cream,
+        background: 'var(--bg-canvas)',
       }}>
         <div className="cw-col" style={{ width: '100%', margin: '0 auto' }}>
           {/* Welcome bubble */}
@@ -362,17 +355,17 @@ export default function ChatWindow({
           {isEmpty && compact && (
             <div style={{ margin: 'auto', textAlign: 'center', maxWidth: 260 }}>
               <div style={{
-                width: 56, height: 56, borderRadius: '50%', background: T.tealBg,
-                border: `2px solid ${T.tealLight}`,
+                width: 56, height: 56, borderRadius: '50%', background: 'var(--teal-bg)',
+                border: '2px solid var(--teal-light)',
                 display: 'flex', alignItems: 'center', justifyContent: 'center',
                 margin: '0 auto 12px',
               }}>
-                <SparkleIcon size={24} color={T.teal} />
+                <SparkleIcon size={24} color="var(--teal)" />
               </div>
-              <div style={{ fontWeight: 700, color: C.navy, marginBottom: 6, fontSize: 15 }}>
+              <div style={{ fontWeight: 700, color: 'var(--text-primary)', marginBottom: 6, fontSize: 15 }}>
                 How can I help you today?
               </div>
-              <div style={{ fontSize: 13, color: C.textMuted, lineHeight: 1.6 }}>
+              <div style={{ fontSize: 13, color: 'var(--text-muted)', lineHeight: 1.6 }}>
                 Book appointments, order lab tests, or update your details.
               </div>
             </div>
@@ -412,8 +405,8 @@ export default function ChatWindow({
       {isEmpty && !isLightMode && (
         <div style={{
           padding: compact ? '0 14px' : '0 20px',
-          background: C.cream, flexShrink: 0,
-          borderTop: `1px solid ${C.gray200}`,
+          background: 'var(--bg-canvas)', flexShrink: 0,
+          borderTop: `1px solid var(--border)`,
           overflowX: 'hidden',
         }}>
           <div className="cw-col" style={{ width: '100%', margin: '0 auto' }}>
@@ -426,7 +419,7 @@ export default function ChatWindow({
       {uploadNotice && (
         <div style={{
           padding: '8px 16px', background: 'var(--red-bg, #fdecea)',
-          borderTop: `1px solid ${C.gray200}`, flexShrink: 0,
+          borderTop: `1px solid var(--border)`, flexShrink: 0,
         }}>
           <p style={{
             fontFamily: 'inherit', fontSize: 12, color: 'var(--red, #c0392b)',
@@ -440,8 +433,8 @@ export default function ChatWindow({
       {/* ── Input bar ── */}
       <div style={{
         padding: compact ? '10px 12px' : '12px 16px',
-        borderTop: `1px solid ${C.gray200}`,
-        background: C.white,
+        borderTop: `1px solid var(--border)`,
+        background: 'var(--bg-surface)',
         display: 'flex', gap: 8, alignItems: 'flex-end', flexShrink: 0,
       }}>
         {onUpload && (
@@ -462,9 +455,9 @@ export default function ChatWindow({
               aria-label="Attach a lab report"
               title="Attach a lab report"
               style={{
-                width: 44, height: 44, borderRadius: '50%', border: `1.5px solid ${C.gray200}`,
-                background: inputDisabled ? C.gray100 : C.white,
-                color: inputDisabled ? C.gray400 : T.tealDark,
+                width: 44, height: 44, borderRadius: '50%', border: '1.5px solid var(--border)',
+                background: inputDisabled ? 'var(--bg-subtle)' : 'var(--bg-surface)',
+                color: inputDisabled ? 'var(--text-muted)' : 'var(--teal)',
                 cursor: inputDisabled ? 'not-allowed' : 'pointer',
                 fontSize: 18, display: 'flex', alignItems: 'center',
                 justifyContent: 'center', flexShrink: 0, transition: 'all 0.2s',
@@ -485,22 +478,22 @@ export default function ChatWindow({
           aria-label="Type your health question"
           style={{
             flex: 1, resize: 'none',
-            border: `1.5px solid ${C.gray200}`, borderRadius: 22,
+            border: `1.5px solid var(--border)`, borderRadius: 22,
             padding: compact ? '9px 14px' : '11px 16px',
             fontSize: compact ? 13 : 14, fontFamily: 'inherit', outline: 'none',
-            background: C.gray100, color: C.textPrimary,
+            background: 'var(--bg-subtle)', color: 'var(--text-primary)',
             lineHeight: 1.5, maxHeight: 100, overflowY: 'auto',
             transition: 'border-color 0.2s, box-shadow 0.2s',
           }}
           onFocus={e => {
-            e.target.style.borderColor = T.teal;
-            e.target.style.boxShadow = `0 0 0 3px ${T.tealBg}`;
-            e.target.style.background = C.white;
+            e.target.style.borderColor = 'var(--teal)';
+            e.target.style.boxShadow = `0 0 0 3px var(--teal-bg)`;
+            e.target.style.background = 'var(--bg-surface)';
           }}
           onBlur={e => {
-            e.target.style.borderColor = C.gray200;
+            e.target.style.borderColor = 'var(--border)';
             e.target.style.boxShadow = 'none';
-            e.target.style.background = C.gray100;
+            e.target.style.background = 'var(--bg-subtle)';
           }}
         />
         <button
@@ -511,9 +504,11 @@ export default function ChatWindow({
           style={{
             width: 44, height: 44, borderRadius: '50%', border: 'none',
             background: !input.trim() || inputDisabled
-              ? C.gray200
-              : T.teal,
-            color: !input.trim() || inputDisabled ? C.gray400 : '#fff',
+              ? 'var(--border)'
+              : 'var(--teal)',
+            // --brand-dark, not white — see QuickActions' primary button for
+            // the same --teal-contrast reasoning.
+            color: !input.trim() || inputDisabled ? 'var(--text-muted)' : 'var(--brand-dark)',
             cursor: !input.trim() || inputDisabled ? 'not-allowed' : 'pointer',
             fontSize: 18, display: 'flex', alignItems: 'center',
             justifyContent: 'center', flexShrink: 0, transition: 'all 0.2s',
@@ -521,7 +516,7 @@ export default function ChatWindow({
           }}
         >
           {isLoading
-            ? <span style={{ width: 16, height: 16, border: `2px solid ${C.gray400}`, borderTopColor: 'transparent', borderRadius: '50%', display: 'inline-block', animation: 'spin 0.7s linear infinite' }} />
+            ? <span style={{ width: 16, height: 16, border: '2px solid var(--text-muted)', borderTopColor: 'transparent', borderRadius: '50%', display: 'inline-block', animation: 'spin 0.7s linear infinite' }} />
             : <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
                 <path d="M22 2L11 13M22 2L15 22L11 13M22 2L2 9L11 13" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
               </svg>
@@ -531,11 +526,11 @@ export default function ChatWindow({
 
       {/* ── Disclaimer (Figma: "Always verify with your care team.") ── */}
       <div style={{
-        padding: '6px 16px 10px', background: C.white,
-        borderTop: `1px solid ${C.gray200}`, flexShrink: 0,
+        padding: '6px 16px 10px', background: 'var(--bg-surface)',
+        borderTop: `1px solid var(--border)`, flexShrink: 0,
       }}>
         <p style={{
-          fontFamily: 'inherit', fontSize: 11, color: C.textMuted,
+          fontFamily: 'inherit', fontSize: 11, color: 'var(--text-muted)',
           margin: 0, textAlign: 'center', lineHeight: 1.5,
         }}>
           Always verify with your care team.
@@ -543,8 +538,11 @@ export default function ChatWindow({
       </div>
 
       {/* ── Styles ── */}
+      {/* No @import for DM Sans here — it's already loaded globally via
+          public/index.html and set as --font-body; this component now uses
+          that var() (see the root container's fontFamily above) rather than
+          re-fetching the same font a second time under a hardcoded name. */}
       <style>{`
-        @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap');
         @keyframes cursor-blink { 0%,100%{opacity:1} 50%{opacity:0} }
         @keyframes dot-bounce   { 0%,80%,100%{transform:translateY(0)} 40%{transform:translateY(-4px)} }
         @keyframes spin         { to{transform:rotate(360deg)} }
