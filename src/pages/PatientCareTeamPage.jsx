@@ -373,27 +373,19 @@ export default function PatientCareTeamPage() {
             </div>
           )}
 
-          {/* A wrapping grid of cards, not a horizontal-scrolling strip —
-              matches the Figma reference's fixed equal-width layout, and a
-              typical care team (one navigator, one or two doctors) is small
-              enough that wrapping to a second row reads better than a
-              scrollbar most patients would never think to try.
-
-              maxHeight + its own overflow-y is load-bearing once a care team
-              gets bigger than that, though: the whole page's height is fixed
-              (.chat-pane), split between this panel (flexShrink: 0 — sized
-              to its content) and the thread below it (flex: 1). With no cap
-              here, a 6-7 member team's 3rd grid row grew this panel enough
-              that the thread panel — everything the flex split has left —
-              shrank to a sliver: just its header and a line of the message
-              list, with the composer pinned at the very bottom. Capping this
-              grid at roughly 2 rows and letting IT scroll internally, rather
-              than the page reflowing around however tall it gets, keeps the
-              thread panel's share of the height stable regardless of care
-              team size. */}
+          {/* A horizontally-scrolling strip, not a wrapping grid — always
+              exactly 3 cards wide on screen, whatever the team size, so
+              this panel's own height never grows at the thread's expense
+              (the whole page's height is fixed — .chat-pane — split
+              between this panel, flexShrink: 0, sized to its content, and
+              the thread below it, flex: 1; a wrapping grid's 2nd/3rd row
+              used to eat directly into the thread's share). A team of 3 or
+              fewer never shows a scrollbar at all — each card's flex-basis
+              is exactly a third of the row regardless of how many members
+              there are, so 1-3 members fill it with no overflow. */}
           <div style={{
-            display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(96px, 1fr))',
-            gap: 12, maxHeight: 300, overflowY: 'auto', paddingRight: 2,
+            display: 'flex', gap: 12, overflowX: 'auto', paddingBottom: 2,
+            scrollSnapType: 'x mandatory',
           }}>
             {filteredMembers.map((m) => {
               const isActive = m.conversationId && m.conversationId === activeId;
@@ -407,6 +399,11 @@ export default function PatientCareTeamPage() {
                   style={{
                     display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8,
                     padding: '20px 10px 16px', cursor: 'pointer', minWidth: 0,
+                    // Exactly 3 per row: 2 gaps of 12px removed from the row's
+                    // width, the remainder split three ways. flexShrink: 0
+                    // keeps a 4th+ card from being squeezed into view instead
+                    // of scrolled to — it must be fully off-screen or fully on.
+                    flex: '0 0 calc((100% - 24px) / 3)', scrollSnapAlign: 'start',
                     background: 'var(--bg-subtle)',
                     border: isActive ? `2px solid ${accent}` : '1px solid var(--border)',
                     borderRadius: 'var(--radius-lg)',
