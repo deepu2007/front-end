@@ -265,27 +265,16 @@ function HealthTipCard({ tip }) {
 
 // ─── Light-mode welcome message ─────────────────────────────────────────────
 // Per the Figma reference for the (default) LIGHT assistant screen: one plain
-// message bubble — greeting, a one-line real-data summary, then the existing
-// invite-to-ask line — not the HEAVY mode's teal banner + separate result
-// card + health-tip card. All real numbers here come straight from
-// summaryData; nothing here is placeholder/example copy.
-function lightSummarySentence(summaryData) {
-  const { lastResult, previuAge, previuAgeDelta } = summaryData;
-  if (lastResult) {
-    const risk = getRiskDisplay(lastResult.consensusRiskLevel);
-    const dateStr = formatDate(lastResult.drawDate || lastResult.createdAt);
-    return `${risk.label}${dateStr ? ` as of ${dateStr}` : ''}.`;
-  }
-  if (previuAge != null) {
-    const deltaStr = previuAgeDelta != null
-      ? ` (${Number(previuAgeDelta) > 0 ? '+' : ''}${previuAgeDelta} vs calendar)`
-      : '';
-    return `Your biological age is tracking at ${previuAge} yrs${deltaStr}.`;
-  }
-  return "Once you complete a blood draw, I'll have your results ready to walk through together.";
-}
-
-function LightWelcomeMessage({ patient, summaryData }) {
+// message bubble — greeting, then the invite-to-ask line — not the HEAVY
+// mode's teal banner + separate result card + health-tip card.
+//
+// Used to have a middle sentence here summarizing the patient's last result
+// or biological age (lightSummarySentence, since removed) — "A few things to
+// check as of 21 Aug 2026." for a MODERATE-risk result, for instance. Dropped
+// per explicit request: the risk-tier label read as an alarming, out-of-
+// context fragment sitting on its own between two plain conversational
+// lines, rather than something worth surfacing here at all.
+function LightWelcomeMessage({ patient }) {
   const hour = new Date().getHours();
   const greeting = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
   const firstName = patient?.firstName || patient?.name?.split(' ')[0] || 'there';
@@ -304,9 +293,6 @@ function LightWelcomeMessage({ patient, summaryData }) {
       }}>
         <p style={{ margin: '0 0 10px', fontFamily: 'var(--font-body)', fontSize: 14, lineHeight: 1.6, color: 'var(--text-primary)' }}>
           {greeting}, {firstName}. Previu is here with you, every step of the way.
-        </p>
-        <p style={{ margin: '0 0 10px', fontFamily: 'var(--font-body)', fontSize: 14, lineHeight: 1.6, color: 'var(--text-primary)' }}>
-          {lightSummarySentence(summaryData)}
         </p>
         <p style={{ margin: 0, fontFamily: 'var(--font-body)', fontSize: 14, lineHeight: 1.6, color: 'var(--text-primary)' }}>
           Have questions about your results or what to do next? I'm right here — just ask.
@@ -346,7 +332,7 @@ export default function WelcomeBubble({ patient, summaryData, onNavigate, isLigh
   // LIGHT (the default assistant screen, per the Figma reference) gets one
   // plain message bubble instead of HEAVY's richer banner + result card +
   // stat widgets + health-tip card — see LightWelcomeMessage's own comment.
-  if (isLightMode) return <LightWelcomeMessage patient={patient} summaryData={summaryData} />;
+  if (isLightMode) return <LightWelcomeMessage patient={patient} />;
 
   const { lastResult, openActionItems, totalActionItems, previuAge, previuAgeDelta } = summaryData;
   const tip      = getDailyTip();
