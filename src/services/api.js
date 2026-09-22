@@ -195,6 +195,19 @@ export const doctorNoteAPI = {
     api.post('/doctor/notes', { patientId, doctorEmail, content }),
 };
 
+// Patient-facing counterpart to doctorNoteAPI.create above — used by the
+// Previu Assistant's add_navigator_note chat tool (via toolRouter.js, which
+// calls the backend directly rather than through this axios instance, but
+// this wrapper exists for any other caller). The patient has no doctorEmail
+// to send, so PatientNavigatorNoteController resolves the assigned Navigator
+// server-side instead. Lands in the same doctor_notes feed doctorNoteAPI
+// reads, tagged authorName "Previu Assistant" — not the single overwritable
+// patients.notes field patientAPI.update({ notes }) writes.
+export const navigatorNoteAPI = {
+  addFromAssistant: (patientId, content) =>
+    api.post(`/patients/${patientId}/navigator-notes`, { content }),
+};
+
 // ─── Doctors ───────────────────────────────────────────────────────────────
 export const doctorAPI = {
   list:   (params)     => api.get('/doctors', { params }),

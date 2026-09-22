@@ -161,6 +161,74 @@ async function handleBookAppointment(input, jwt) {
   }
 }
 
+// ─── book_navigator_appointment ────────────────────────────────────────────
+// Matches api.js followUpAPI shape exactly — the same "Confirm your
+// follow-up" backend PatientAppointmentsPage.jsx's ConfirmFollowUpCard
+// already uses, now reachable from chat too:
+//   GET  /patients/{patientId}/follow-up/available-slots?date=
+//   POST /patients/{patientId}/follow-up/confirm
+//
+// Deliberately separate from handleBookAppointment above — there is exactly
+// one provider (the patient's own navigator), and confirm here books
+// immediately: no payment step, so no payment-card result type like
+// create_appointment's appointment_payment_card.
+async function handleBookNavigatorAppointment(input, jwt) {
+  const { action, patientId, appointmentDate, appointmentTime, summary, patientNotes, confirmed } = input;
+
+  switch (action) {
+    case 'get_available_slots': {
+      if (!appointmentDate) {
+        return { error: 'appointmentDate (YYYY-MM-DD) is required.' };
+      }
+      return apiGet(`/patients/${patientId}/follow-up/available-slots?date=${appointmentDate}`, jwt);
+    }
+
+    case 'confirm': {
+      if (!confirmed) {
+        return {
+          status: 'awaiting_confirmation',
+          message: 'Please confirm the date and time with the patient before booking.',
+        };
+      }
+      if (!appointmentDate || !appointmentTime) {
+        return { error: 'appointmentDate and appointmentTime are required.' };
+      }
+      return apiPost(`/patients/${patientId}/follow-up/confirm`, {
+        date: appointmentDate,
+        time: appointmentTime,
+        summary,
+        patientNotes,
+      }, jwt);
+    }
+
+    default:
+      return { error: `Unknown action: ${action}` };
+  }
+}
+
+// ─── add_navigator_note ─────────────────────────────────────────────────────
+// POST /patients/{patientId}/navigator-notes — PatientNavigatorNoteController.
+// Single-action tool, no `action` field to switch on (see toolRouter's own
+// dispatcher below). Deliberately NOT patientAPI.update's `notes` field
+// (PatientDetailPage's Navigator Notes textarea, a single overwritable
+// column) — see PatientNavigatorNoteService's backend javadoc for why a
+// chat-triggered write there would silently clobber whatever the Navigator
+// had already typed.
+async function handleAddNavigatorNote(input, jwt) {
+  const { patientId, note, confirmed } = input;
+
+  if (!confirmed) {
+    return {
+      status: 'awaiting_confirmation',
+      message: 'Please read the note back to the patient and confirm it before sending.',
+    };
+  }
+  if (!note || !String(note).trim()) {
+    return { error: 'note is required.' };
+  }
+  return apiPost(`/patients/${patientId}/navigator-notes`, { content: note }, jwt);
+}
+
 // ─── order_lab_test ──────────────────────────────────────────────────────────
 // Matches api.js labTestAPI shape exactly:
 //   GET  /labtest/catalog/list?minPrice=&maxPrice=&gender=&page=&pageSize=
@@ -977,6 +1045,8 @@ export async function executeToolCall(toolName, input, jwt) {
   console.log('[toolRouter] executeToolCall:', toolName, input);
   switch (toolName) {
     case 'book_appointment':         return handleBookAppointment(input, jwt);
+    case 'book_navigator_appointment': return handleBookNavigatorAppointment(input, jwt);
+    case 'add_navigator_note':       return handleAddNavigatorNote(input, jwt);
     case 'order_lab_test':           return handleOrderLabTest(input, jwt);
     case 'update_profile':           return handleUpdateProfile(input, jwt);
     case 'show_marker_trend':        return handleShowMarkerTrend(input, jwt);
