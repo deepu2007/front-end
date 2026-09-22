@@ -211,6 +211,119 @@ function ReportHeader({ report, patient, onDownload }) {
   );
 }
 
+// ── Highlighted markers ("needs attention") picker ──────────────────────────
+//
+// 22 Sep 2026: lets a doctor pick 1-2 markers from this report to name the
+// Health Journey milestone label on the patient's Today screen (e.g.
+// "LDL flagged" instead of the generic "New finding flagged") — see backend
+// HealthJourneyService for the read side and WorstMarkerResolver for the
+// data-driven fallback used until a doctor has picked. canonicalCode is
+// intentionally sent as null on save — that field only matters to
+// WorstMarkerResolver's own resolution path, not to a doctor's explicit
+// pick, which HealthJourneyService reads by markerName alone.
+function HighlightedMarkersPicker({ report, markers, onSave }) {
+  const current = report.highlightedMarkers || [];
+  const [editing, setEditing]   = useState(false);
+  const [selected, setSelected] = useState(() => current.map(m => m.markerName));
+  const [saving, setSaving]     = useState(false);
+  const [error, setError]       = useState('');
+
+  if (!markers || markers.length === 0) return null;
+
+  function toggle(name) {
+    setSelected(prev => {
+      if (prev.includes(name)) return prev.filter(n => n !== name);
+      if (prev.length >= 2) return prev; // at most 2 — see backend MAX_HIGHLIGHTED_MARKERS
+      return [...prev, name];
+    });
+  }
+
+  async function handleSave() {
+    setSaving(true);
+    setError('');
+    try {
+      await onSave(selected.map(name => ({ canonicalCode: null, markerName: name })));
+      setEditing(false);
+    } catch {
+      setError("Couldn't save — please try again");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  function handleCancel() {
+    setSelected(current.map(m => m.markerName));
+    setError('');
+    setEditing(false);
+  }
+
+  return (
+    <div style={{
+      background: 'var(--rpt-surface)', border: '1px solid var(--rpt-line)',
+      borderRadius: 10, padding: '12px 16px', marginBottom: 16,
+    }}>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
+        <div>
+          <div style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '.08em', color: 'var(--rpt-ink-4)' }}>
+            Markers needing attention
+          </div>
+          <div style={{ fontSize: 12, color: 'var(--rpt-ink-3)', marginTop: 3 }}>
+            Names the Health Journey milestone for this report. Pick up to 2 — until you do, the worst-deviation marker is used automatically.
+          </div>
+        </div>
+        {!editing && (
+          <button className="btn btn-secondary btn-sm" onClick={() => setEditing(true)}>
+            {current.length ? 'Change' : 'Pick markers'}
+          </button>
+        )}
+      </div>
+
+      {!editing && current.length > 0 && (
+        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 10 }}>
+          {current.map(m => (
+            <span key={m.markerName} style={{
+              fontSize: 12, fontWeight: 600, padding: '3px 10px', borderRadius: 99,
+              background: 'var(--rpt-warn-tint)', color: 'var(--amber-text)',
+            }}>
+              {m.markerName}
+            </span>
+          ))}
+        </div>
+      )}
+
+      {editing && (
+        <div style={{ marginTop: 10 }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 6, maxHeight: 220, overflowY: 'auto' }}>
+            {markers.map(m => (
+              <label key={m.name} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, color: 'var(--rpt-ink-2)' }}>
+                <input
+                  type="checkbox"
+                  checked={selected.includes(m.name)}
+                  disabled={!selected.includes(m.name) && selected.length >= 2}
+                  onChange={() => toggle(m.name)}
+                />
+                {m.name}
+                {m.status === 'bad' && (
+                  <span style={{ fontSize: 11, color: 'var(--red)' }}>({m.value} {m.unit})</span>
+                )}
+              </label>
+            ))}
+          </div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 10 }}>
+            <button className="btn btn-primary btn-sm" disabled={saving} onClick={handleSave}>
+              {saving ? 'Saving…' : 'Save'}
+            </button>
+            <button className="btn btn-ghost btn-sm" disabled={saving} onClick={handleCancel}>
+              Cancel
+            </button>
+            {error && <span style={{ fontSize: 12, color: 'var(--red)' }}>{error}</span>}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 // ── LOW Confidence Banner ─────────────────────────────────────────────────────
 //
 // The Constitution §I.1: "First draw only = LOW confidence.
@@ -958,7 +1071,7 @@ export default function DoctorTriageView({
   report, patient, allReports = [],
   doctorItems = [], notes = [],
   onToggleItem, onAddItem, onAddNote,
-  currentUserId, onReevaluated,
+  currentUserId, onReevaluated, onSetHighlightedMarkers,
 }) {
   useEffect(() => { injectCss(); }, []);
 
@@ -1086,6 +1199,14 @@ export default function DoctorTriageView({
     <div style={{ background:'var(--rpt-bg)', borderRadius:12, padding:'20px 24px' }}>
 
       <ReportHeader report={report} patient={patientAdapted} onDownload={handleDownload} />
+
+      {onSetHighlightedMarkers && (
+        <HighlightedMarkersPicker
+          report={report}
+          markers={markers}
+          onSave={(picked) => onSetHighlightedMarkers(report.id, picked)}
+        />
+      )}
 
       {/* ── LOW confidence banner — Gap 2 ──────────────────────────────────── */}
       {/* Shown before acute alert so doctor sees confidence context first.     */}
