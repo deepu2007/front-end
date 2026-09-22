@@ -17,7 +17,7 @@
 // that flip without needing a backend change; every riskScore observed so
 // far (22-78) already lives on a 0-100 scale, so the inversion is exact.
 
-import React, { useLayoutEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Icon from '../components/Icon';
 import { formatShortDate, AskPreviuBar } from './PatientTodayPage';
@@ -379,6 +379,82 @@ function QuickActionButton({ icon, label, sublabel, onClick }) {
   );
 }
 
+const bookMenuItemStyle = {
+  display: 'flex', alignItems: 'center', gap: 10, width: '100%',
+  padding: '11px 14px', fontSize: 13, color: 'var(--text-primary)',
+  background: 'none', border: 'none', cursor: 'pointer', textAlign: 'left',
+  fontFamily: 'var(--font-body)',
+};
+
+// Replaces the old lab-test-only "Book" quick action: the sublabel now
+// covers both booking targets the patient portal actually has (a doctor
+// visit and a lab test), so a single click can no longer pick one for them.
+// Opens a small popover instead of a new page — there's no combined
+// booking screen to send them to.
+function BookQuickAction({ navigate }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef(null);
+
+  useEffect(() => {
+    if (!open) return undefined;
+    function handleClick(e) {
+      if (ref.current && !ref.current.contains(e.target)) setOpen(false);
+    }
+    function handleKey(e) { if (e.key === 'Escape') setOpen(false); }
+    document.addEventListener('mousedown', handleClick);
+    document.addEventListener('keydown', handleKey);
+    return () => {
+      document.removeEventListener('mousedown', handleClick);
+      document.removeEventListener('keydown', handleKey);
+    };
+  }, [open]);
+
+  const go = (to) => { setOpen(false); navigate(to); };
+
+  return (
+    <div ref={ref} style={{ position: 'relative', flex: 1 }}>
+      <button
+        type="button"
+        onClick={() => setOpen(o => !o)}
+        className="card today-quick-action"
+        aria-haspopup="true"
+        aria-expanded={open}
+        style={{
+          margin: 0, width: '100%', display: 'flex', alignItems: 'center', gap: 10,
+          cursor: 'pointer', textAlign: 'left', border: '1px solid var(--border)',
+        }}
+      >
+        <div aria-hidden="true" className="today-quick-action-icon" style={{
+          width: 34, height: 34, borderRadius: 'var(--radius-md)', background: 'var(--teal-bg)',
+          display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, color: 'var(--teal)',
+        }}>
+          <Icon name="calendar" size={16} />
+        </div>
+        <div style={{ minWidth: 0 }}>
+          <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-primary)' }}>Book</div>
+          <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>Doctor · Lab test</div>
+        </div>
+      </button>
+
+      {open && (
+        <div role="menu" style={{
+          position: 'absolute', bottom: 'calc(100% + 8px)', left: 0, right: 0,
+          background: 'var(--bg-surface)', border: '1px solid var(--border)',
+          borderRadius: 10, boxShadow: 'var(--shadow-md)', overflow: 'hidden', zIndex: 20,
+        }}>
+          <button role="menuitem" type="button" onClick={() => go('/patient/appointments/book')} style={bookMenuItemStyle}>
+            <Icon name="calendar" size={14} /> Book a doctor visit
+          </button>
+          <div style={{ height: 1, background: 'var(--border)' }} />
+          <button role="menuitem" type="button" onClick={() => go('/patient/lab-tests/order')} style={bookMenuItemStyle}>
+            <Icon name="vial" size={14} /> Order a lab test
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function PatientTodayView({ patient, summary, journey, recordsCount }) {
   const navigate = useNavigate();
 
@@ -551,7 +627,7 @@ export default function PatientTodayView({ patient, summary, journey, recordsCou
       {/* ── Quick actions ── */}
       <div style={{ display: 'flex', gap: 12 }}>
         <QuickActionButton icon="importInto" label="Upload" sublabel="Add report" onClick={() => navigate('/patient/upload')} />
-        <QuickActionButton icon="vial" label="Book" sublabel="Lab test" onClick={() => navigate('/patient/lab-tests/order')} />
+        <BookQuickAction navigate={navigate} />
       </div>
 
       <AskPreviuBar />

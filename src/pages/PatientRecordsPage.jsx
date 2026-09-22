@@ -39,6 +39,7 @@ import { healthRecordAPI } from '../services/api';
 import { RECORD_TYPES, getTypeConfig } from '../constants/recordTypes';
 import EmptyState from '../components/EmptyState';
 import PageHead from '../components/PageHead';
+import Icon from '../components/Icon';
 
 function formatDate(dateStr) {
   if (!dateStr) return '—';
@@ -54,9 +55,9 @@ function formatSize(bytes) {
 function chipStyle(active) {
   return {
     padding: '6px 14px', borderRadius: 20,
-    border: `1px solid ${active ? 'var(--brand-dark)' : 'var(--border)'}`,
-    background: active ? 'var(--brand-dark)' : 'var(--bg-surface)',
-    color: active ? 'var(--text-inverse)' : 'var(--text-secondary)',
+    border: `1px solid ${active ? 'var(--teal)' : 'var(--border)'}`,
+    background: active ? 'var(--teal-bg)' : 'var(--bg-surface)',
+    color: active ? 'var(--teal)' : 'var(--text-secondary)',
     fontSize: 12, fontWeight: 600, cursor: 'pointer', fontFamily: 'var(--font-body)',
   };
 }
@@ -67,7 +68,7 @@ function actionBtnStyle(primary) {
     fontFamily: 'var(--font-body)', whiteSpace: 'nowrap',
     border: `1px solid ${primary ? 'var(--brand-dark)' : 'var(--border)'}`,
     background: primary ? 'var(--brand-dark)' : 'var(--bg-subtle)',
-    color: primary ? 'var(--text-inverse)' : 'var(--text-primary)',
+    color: primary ? 'var(--text-on-brand-dark)' : 'var(--text-primary)',
   };
 }
 
@@ -80,6 +81,7 @@ export default function PatientRecordsPage() {
   const [loading, setLoading]           = useState(true);
   const [error, setError]               = useState(null);
   const [filterType, setFilterType]     = useState('ALL');
+  const [search, setSearch]             = useState('');
   const [downloadingId, setDownloadingId] = useState(null);
   const [deletingId, setDeletingId]     = useState(null);
 
@@ -148,9 +150,12 @@ export default function PatientRecordsPage() {
     }
   }, [patient?.id, toast]);
 
-  const filtered = filterType === 'ALL'
+  const byType = filterType === 'ALL'
     ? records
     : records.filter(r => r.recordType === filterType);
+  const filtered = search.trim()
+    ? byType.filter(r => r.fileName?.toLowerCase().includes(search.trim().toLowerCase()))
+    : byType;
 
   const typesPresent = RECORD_TYPES.filter(t => records.some(r => r.recordType === t.value));
 
@@ -217,6 +222,17 @@ export default function PatientRecordsPage() {
           />
         ) : (
           <>
+            {/* Search */}
+            <div className="search-input-wrap" style={{ maxWidth: 'none', marginBottom: 14 }}>
+              <span className="search-icon"><Icon name="search" size={15} /></span>
+              <input
+                className="search-input"
+                placeholder="Search documents…"
+                value={search}
+                onChange={e => setSearch(e.target.value)}
+              />
+            </div>
+
             {/* Filter chips */}
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 18 }}>
               <button
@@ -237,6 +253,15 @@ export default function PatientRecordsPage() {
                 </button>
               ))}
             </div>
+
+            {filtered.length === 0 && (
+              <div style={{
+                padding: '20px', textAlign: 'center', fontSize: 13,
+                color: 'var(--text-muted)', fontFamily: 'var(--font-body)',
+              }}>
+                No documents match "{search}".
+              </div>
+            )}
 
             {/* Records list */}
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>

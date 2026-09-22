@@ -408,7 +408,7 @@ export default function PatientUploadPage() {
               Type of report
             </label>
             <div style={{
-              display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 8,
+              display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 10,
             }}>
               {RECORD_TYPES.map(t => (
                 <button
@@ -416,19 +416,19 @@ export default function PatientUploadPage() {
                   type="button"
                   onClick={() => setRecordType(t.value)}
                   style={{
-                    padding: '10px 6px',
-                    border: `1.5px solid ${recordType === t.value ? 'var(--brand-dark)' : 'var(--border)'}`,
+                    padding: '14px 10px',
+                    border: `1.5px solid ${recordType === t.value ? 'var(--teal)' : 'var(--border)'}`,
                     borderRadius: 'var(--radius-md)',
-                    background: recordType === t.value ? 'var(--brand-dark)' : 'var(--bg-subtle)',
-                    color: recordType === t.value ? 'var(--text-inverse)' : 'var(--text-secondary)',
+                    background: recordType === t.value ? 'var(--teal-bg)' : 'var(--bg-subtle)',
+                    color: recordType === t.value ? 'var(--text-primary)' : 'var(--text-secondary)',
                     cursor: 'pointer',
-                    display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4,
-                    fontSize: 11, fontWeight: recordType === t.value ? 700 : 500,
+                    display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6,
+                    fontSize: 13, fontWeight: recordType === t.value ? 700 : 500,
                     transition: 'all 0.15s',
                     fontFamily: 'var(--font-body)',
                   }}
                 >
-                  <span style={{ fontSize: 18 }}>{t.icon}</span>
+                  <span style={{ fontSize: 22 }}>{t.icon}</span>
                   <span>{t.label}</span>
                 </button>
               ))}
@@ -538,10 +538,11 @@ export default function PatientUploadPage() {
               width: '100%', border: 'none',
               borderRadius: 'var(--radius-md)',
               padding: '14px 20px', fontSize: 15, fontWeight: 600,
-              color: 'var(--text-inverse)',
+              color: uploading || isTriaging || !file ? 'var(--text-inverse)' : 'var(--brand-dark)',
               background: uploading || isTriaging || !file
                 ? 'var(--text-muted)'
-                : 'var(--brand-dark)',
+                : 'var(--teal)',
+              boxShadow: uploading || isTriaging || !file ? 'none' : '0 0 20px var(--teal-light)',
               cursor: uploading || isTriaging || !file ? 'not-allowed' : 'pointer',
               fontFamily: 'var(--font-body)',
               transition: 'background 0.15s',
@@ -549,7 +550,7 @@ export default function PatientUploadPage() {
           >
             {uploading ? '⏳ Uploading…'
               : isTriaging ? '🔬 Analysing your report…'
-              : '⬆️ Upload and analyse →'}
+              : '🤖 Upload and analyse →'}
           </button>
 
           {/* Info note */}
@@ -577,7 +578,7 @@ export default function PatientUploadPage() {
             What happens next?
           </div>
           {[
-            { icon: '🩸', text: 'Your report is securely uploaded and encrypted.' },
+            { icon: '🔒', text: 'Your report is securely uploaded and encrypted.' },
             { icon: '🤖', text: 'Our AI reads the values and computes your risk score (blood tests only).' },
             { icon: '📊', text: 'Your results appear instantly — you\'ll be taken there automatically.' },
             { icon: '💬', text: 'Your navigator is notified and will follow up with you.' },
