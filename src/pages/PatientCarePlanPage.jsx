@@ -129,6 +129,11 @@ function ActionItemCard({ item }) {
       borderRadius: 10, padding: '16px 18px',
       opacity: item.completed ? 0.7 : 1,
       transition: 'opacity 0.2s',
+      // height: 100% + its own scroll — fills the carousel's fixed-height
+      // slot instead of sitting at natural (often much shorter) content
+      // height inside it, and a long description scrolls within its own
+      // card instead of dwarfing the other two in the row.
+      height: '100%', boxSizing: 'border-box', overflowY: 'auto',
     }}>
       <div style={{ display: 'flex', alignItems: 'flex-start', gap: 12, marginBottom: 10 }}>
         {/* Completion indicator */}
@@ -199,8 +204,13 @@ function ActionItemsCarousel({ items }) {
     >
       {items.map(item => (
         // flex-basis is a third of the row (minus its share of the two 10px
-        // gaps) so precisely 3 cards are ever fully in view.
-        <div key={item.id} style={{ flex: '0 0 calc((100% - 20px) / 3)', minWidth: 0, scrollSnapAlign: 'start' }}>
+        // gaps) so precisely 3 cards are ever fully in view. A fixed height
+        // here (ActionItemCard fills it and scrolls its own overflow) is
+        // load-bearing: without it, a merged multi-finding description next
+        // to a one-line "Schedule a follow-up" left the row towering over a
+        // short card that sat, tiny, at the top of its own much-taller
+        // flex-stretched slot — a huge dead gap under anything short.
+        <div key={item.id} style={{ flex: '0 0 calc((100% - 20px) / 3)', minWidth: 0, scrollSnapAlign: 'start', height: 260 }}>
           <ActionItemCard item={item} />
         </div>
       ))}
