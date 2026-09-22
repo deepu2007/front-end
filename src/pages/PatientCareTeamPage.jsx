@@ -361,7 +361,15 @@ export default function PatientCareTeamPage() {
             </div>
           )}
 
-          <div style={{ display: 'flex', gap: 16, overflowX: 'auto', paddingBottom: 2 }}>
+          {/* paddingTop, not just paddingBottom: the active-member ring
+              (a box-shadow, so it takes no layout space of its own) and the
+              unread badge both extend a few px above the avatar's own top
+              edge. overflowX: 'auto' here computes overflowY to 'auto' too
+              (the CSS rule that either both overflow axes are visible or
+              neither is), which clips that protrusion at the row's own top
+              edge — so without this, the ring on a member sitting right
+              under the filter tabs reads as touching them. */}
+          <div style={{ display: 'flex', gap: 16, overflowX: 'auto', paddingTop: 8, paddingBottom: 2 }}>
             {filteredMembers.map((m) => {
               const isActive = m.conversationId && m.conversationId === activeId;
               return (
