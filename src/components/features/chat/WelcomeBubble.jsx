@@ -31,7 +31,7 @@
 //   ✅ No Tailwind, no MUI, no window.confirm()
 
 import React from 'react';
-import { SparkleIcon } from './AssistantMark';
+import AssistantMark, { SparkleIcon } from './AssistantMark';
 import Icon from '../../Icon';
 
 // ─── Teal tokens (CSS var with fallback until index.css updated) ─────────────
@@ -263,6 +263,65 @@ function HealthTipCard({ tip }) {
   );
 }
 
+// ─── Light-mode welcome message ─────────────────────────────────────────────
+// Per the Figma reference for the (default) LIGHT assistant screen: one plain
+// message bubble — greeting, a one-line real-data summary, then the existing
+// invite-to-ask line — not the HEAVY mode's teal banner + separate result
+// card + health-tip card. All real numbers here come straight from
+// summaryData; nothing here is placeholder/example copy.
+function lightSummarySentence(summaryData) {
+  const { lastResult, previuAge, previuAgeDelta } = summaryData;
+  if (lastResult) {
+    const risk = getRiskDisplay(lastResult.consensusRiskLevel);
+    const dateStr = formatDate(lastResult.drawDate || lastResult.createdAt);
+    return `${risk.label}${dateStr ? ` as of ${dateStr}` : ''}.`;
+  }
+  if (previuAge != null) {
+    const deltaStr = previuAgeDelta != null
+      ? ` (${Number(previuAgeDelta) > 0 ? '+' : ''}${previuAgeDelta} vs calendar)`
+      : '';
+    return `Your biological age is tracking at ${previuAge} yrs${deltaStr}.`;
+  }
+  return "Once you complete a blood draw, I'll have your results ready to walk through together.";
+}
+
+function LightWelcomeMessage({ patient, summaryData }) {
+  const hour = new Date().getHours();
+  const greeting = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
+  const firstName = patient?.firstName || patient?.name?.split(' ')[0] || 'there';
+
+  return (
+    <div>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
+        <AssistantMark size={22} solid />
+        <span style={{ fontFamily: 'var(--font-body)', fontSize: 12, fontWeight: 700, color: T.teal }}>
+          Previu Assistant
+        </span>
+      </div>
+      <div style={{
+        background: 'var(--bg-surface, #fff)', border: '1px solid var(--bg-hover, #ede8df)',
+        borderRadius: 14, padding: '14px 16px',
+      }}>
+        <p style={{ margin: '0 0 10px', fontFamily: 'var(--font-body)', fontSize: 14, lineHeight: 1.6, color: 'var(--text-primary)' }}>
+          {greeting}, {firstName}. Previu is here with you, every step of the way.
+        </p>
+        <p style={{ margin: '0 0 10px', fontFamily: 'var(--font-body)', fontSize: 14, lineHeight: 1.6, color: 'var(--text-primary)' }}>
+          {lightSummarySentence(summaryData)}
+        </p>
+        <p style={{ margin: 0, fontFamily: 'var(--font-body)', fontSize: 14, lineHeight: 1.6, color: 'var(--text-primary)' }}>
+          Have questions about your results or what to do next? I'm right here — just ask.
+        </p>
+      </div>
+      <div style={{
+        fontFamily: 'var(--font-body)', fontSize: 11, color: 'var(--text-muted)',
+        marginTop: 8, display: 'flex', alignItems: 'center', gap: 4,
+      }}>
+        <Icon name="clock" size={10} /> Now
+      </div>
+    </div>
+  );
+}
+
 // ─── Skeleton ────────────────────────────────────────────────────────────────
 function WelcomeSkeleton() {
   return (
@@ -283,6 +342,11 @@ function WelcomeSkeleton() {
 // ─── Main WelcomeBubble ──────────────────────────────────────────────────────
 export default function WelcomeBubble({ patient, summaryData, onNavigate, isLightMode = true }) {
   if (!summaryData) return <WelcomeSkeleton />;
+
+  // LIGHT (the default assistant screen, per the Figma reference) gets one
+  // plain message bubble instead of HEAVY's richer banner + result card +
+  // stat widgets + health-tip card — see LightWelcomeMessage's own comment.
+  if (isLightMode) return <LightWelcomeMessage patient={patient} summaryData={summaryData} />;
 
   const { lastResult, openActionItems, totalActionItems, previuAge, previuAgeDelta } = summaryData;
   const tip      = getDailyTip();

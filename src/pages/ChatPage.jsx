@@ -221,10 +221,31 @@ export default function ChatPage() {
           </button>
         </div>
       )}
-      <div style={{
-        height: 'calc(100dvh - 64px)',
-        display: 'flex', flexDirection: 'column',
-        margin: '-24px', overflow: 'hidden',
+      {/* This full-bleeds the chat over .main-content's own chrome, so its
+          negative margin has to match .main-content's real padding exactly
+          — 28px/32px on desktop, 16px (mobile breakpoint) at the top/sides.
+          On mobile that padding is NOT uniform though: `16px 16px 60px` —
+          the 60px at the bottom is reserved to clear .patient-bottom-tabs,
+          a `position: fixed` 60px bar (see index.css). A uniform -16px
+          margin cancels that reserve along with the rest, so this div
+          overflowed .main-content's actual visible height by 60px — which,
+          since .main-content is itself a scroll container
+          (`overflow: hidden auto`), left it scrollable, and the mount-time
+          `scrollIntoView` call further down this component's own chat
+          window scrolled that outer container down, sliding this div's
+          header out from under .topbar's fixed 52px and most of the way
+          back under it again from the other direction. Leaving the bottom
+          margin at 0 and subtracting the same 60px from height keeps this
+          div exactly as tall as .main-content's real visible area, so
+          there's nothing left for it to scroll. */}
+      <style>{`
+        .chatpage-fullbleed { height: calc(100dvh - var(--topbar-h)); margin: -28px -32px; }
+        @media (max-width: 768px) {
+          .chatpage-fullbleed { height: calc(100dvh - var(--topbar-h) - 60px); margin: -16px -16px 0; }
+        }
+      `}</style>
+      <div className="chatpage-fullbleed" style={{
+        display: 'flex', flexDirection: 'column', overflow: 'hidden',
       }}>
         {isLoading && displayMessages.length === 0 && <ChatSkeleton />}
 
