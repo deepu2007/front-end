@@ -85,25 +85,51 @@ function formatDate(iso) {
 
 // ── SVG sparkline helpers ────────────────────────────────────────────────────
 
-function Sparkline({ points, color, width = 200, height = 48 }) {
+// Same visual language as the Today screen's Health Score chart (gradient
+// fill under the line, a glowing latest point, hollow dots for earlier
+// draws) so a marker trend reads as the same product, not a plainer chart
+// bolted on elsewhere. Gradient/glow ids are namespaced per marker (`uid`)
+// since several sparklines render on this page at once — unqualified ids
+// would collide and every card would pick up the first one's fill.
+function Sparkline({ points, color, width = 200, height = 48, uid }) {
   if (!points || points.length < 2) return null;
   const min = Math.min(...points);
   const max = Math.max(...points);
   const range = max - min || 1;
   const pad = 4;
-  const pts = points.map((v, i) => {
-    const x = pad + (i / (points.length - 1)) * (width - pad * 2);
-    const y = pad + (1 - (v - min) / range) * (height - pad * 2);
-    return `${x},${y}`;
-  });
-  const d = `M ${pts.join(' L ')}`;
-  const last = pts[pts.length - 1].split(',');
+  const coords = points.map((v, i) => ({
+    x: pad + (i / (points.length - 1)) * (width - pad * 2),
+    y: pad + (1 - (v - min) / range) * (height - pad * 2),
+  }));
+  const coordsStr = coords.map(p => `${p.x},${p.y}`).join(' L ');
+  const linePathD = `M ${coordsStr}`;
+  const last = coords[coords.length - 1];
+  const areaPathD = `M ${pad},${height - pad} L ${coordsStr} L ${last.x},${height - pad} Z`;
+  const fillId = `sparkFill-${uid}`;
+  const glowId = `sparkGlow-${uid}`;
 
   return (
     <svg width={width} height={height} style={{ overflow: 'visible' }}>
-      <path d={d} fill="none" stroke={color} strokeWidth="2"
+      <defs>
+        <linearGradient id={fillId} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor={color} stopOpacity="0.5" />
+          <stop offset="45%" stopColor={color} stopOpacity="0.18" />
+          <stop offset="100%" stopColor={color} stopOpacity="0" />
+        </linearGradient>
+        <radialGradient id={glowId} cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stopColor={color} stopOpacity="var(--chart-glow-inner)" />
+          <stop offset="60%" stopColor={color} stopOpacity="var(--chart-glow-mid)" />
+          <stop offset="100%" stopColor={color} stopOpacity="0" />
+        </radialGradient>
+      </defs>
+      <path d={areaPathD} fill={`url(#${fillId})`} />
+      <path d={linePathD} fill="none" stroke={color} strokeWidth="2.5"
         strokeLinecap="round" strokeLinejoin="round" />
-      <circle cx={last[0]} cy={last[1]} r="3" fill={color} />
+      {coords.slice(0, -1).map((p, i) => (
+        <circle key={i} cx={p.x} cy={p.y} r="4.5" fill="var(--bg-surface)" stroke={color} strokeWidth="2" />
+      ))}
+      <circle cx={last.x} cy={last.y} r={7 * 3.4} fill={`url(#${glowId})`} />
+      <circle cx={last.x} cy={last.y} r="7" fill={color} />
     </svg>
   );
 }
@@ -254,7 +280,7 @@ function PreviuAgeTrajectory({ history, latestRiskScore }) {
             </div>
             <Sparkline points={ages}
               color={parseFloat(overallDelta) <= 0 ? 'var(--green)' : 'var(--red)'}
-              width={120} height={40} />
+              width={120} height={40} uid="previuAge" />
           </div>
         )}
       </div>
@@ -360,7 +386,7 @@ function RiskTimeline({ reports, onViewReport }) {
             <Sparkline points={scores}
               color={scores[scores.length - 1] >= 60 ? 'var(--red)'
                 : scores[scores.length - 1] >= 35 ? 'var(--amber)' : 'var(--green)'}
-              width={160} height={40} />
+              width={160} height={40} uid="riskScore" />
           </div>
           <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
             {sorted.length} total blood draw{sorted.length !== 1 ? 's' : ''} on record
@@ -540,7 +566,7 @@ function MarkerTrends({ reports }) {
               latestStat === 'critical' ? 'var(--red)'
                 : latestStat === 'elevated' || latestStat === 'low' ? 'var(--amber)'
                 : 'var(--green)'
-            } width={160} height={36} />
+            } width={160} height={36} uid={name.replace(/[^a-zA-Z0-9]/g, '')} />
             <div style={{
               display: 'flex', justifyContent: 'space-between',
               marginTop: 6, fontSize: 11, color: 'var(--text-muted)',
