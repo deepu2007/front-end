@@ -208,7 +208,7 @@ function SectionHeading({ label, count, badgeClass }) {
   );
 }
 
-function AppointmentCard({ appt, onCancel, patientId }) {
+function AppointmentCard({ appt, onCancel, patientId, disableCancel = false }) {
   const { toast } = useToast();
   const navigate = useNavigate();
   const [downloadingInvoice, setDownloadingInvoice] = useState(false);
@@ -282,9 +282,9 @@ function AppointmentCard({ appt, onCancel, patientId }) {
         </div>
       </div>
 
-      {(appt.status === 'SCHEDULED' || appt.status === 'COMPLETED') && (
+      {((appt.status === 'SCHEDULED' && !disableCancel) || appt.status === 'COMPLETED') && (
         <div className="appt-actions-row">
-          {appt.status === 'SCHEDULED' && (
+          {appt.status === 'SCHEDULED' && !disableCancel && (
             /* .btn-ghost, not .btn-secondary: .btn-secondary is
                var(--brand-dark) text/border with no dark-theme override, so
                it renders near-black-on-near-black in dark theme (the same
@@ -331,7 +331,7 @@ function AppointmentCard({ appt, onCancel, patientId }) {
  * Reuses the score chart's own nav-arrow pattern (PatientTodayView.jsx's
  * .today-chart-nav) rather than inventing a new one.
  */
-function PastAppointmentsCarousel({ past, onCancel, patientId }) {
+function PastAppointmentsCarousel({ past, patientId }) {
   const containerRef = useRef(null);
   const [canScrollLeft, setCanScrollLeft]   = useState(false);
   const [canScrollRight, setCanScrollRight] = useState(false);
@@ -365,7 +365,14 @@ function PastAppointmentsCarousel({ past, onCancel, patientId }) {
           // precisely 2 cards are ever fully in view — a 3rd, if there is
           // one, sits just past the edge rather than peeking in partially.
           <div key={a.id} style={{ flex: '0 0 calc((100% - 12px) / 2)', minWidth: 0, scrollSnapAlign: 'start' }}>
-            <AppointmentCard appt={a} onCancel={onCancel} patientId={patientId} />
+            {/* disableCancel — a Past-bucketed appointment is, by definition,
+                one that already happened (bucketOf() puts it here on date,
+                not on status), so it can't be cancelled regardless of what
+                its stored status still says. Without this, an appointment
+                whose status was never advanced to COMPLETED (a data
+                anomaly, not the common case) rendered a working "Cancel"
+                button on a visit that was already over. */}
+            <AppointmentCard appt={a} patientId={patientId} disableCancel />
           </div>
         ))}
       </div>
@@ -493,7 +500,14 @@ export default function PatientAppointmentsPage() {
       <style>{`
         .appt-page .btn { border-radius: 999px; }
         .appt-card-row { display: flex; align-items: flex-start; gap: 14px; }
-        .appt-title-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+        /* flex-wrap: wrap — at the Past carousel's half-width cards, a
+           longer status badge ("SCHEDULED") left almost no room beside it
+           on one line, so the name's own ellipsis (needed so a squeeze
+           truncates rather than breaks mid-word — see AppointmentCard's
+           title div) shrank it down to a sliver, sometimes rendering as
+           visually empty. Wrapping lets the badge drop to its own line
+           instead of fighting the name for space on one. */
+        .appt-title-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
         .appt-meta-row { display: flex; align-items: center; gap: 12px; }
         .appt-buttons-row { display: flex; gap: 10px; }
         .appt-actions-row { display: flex; align-items: center; justify-content: flex-start; gap: 10px; flex-wrap: wrap; }
@@ -631,7 +645,7 @@ export default function PatientAppointmentsPage() {
           {past.length > 0 && (
             <section>
               <SectionHeading label="Past" count={past.length} badgeClass="badge-confirmed" />
-              <PastAppointmentsCarousel past={past} onCancel={handleCancel} patientId={patient?.id} />
+              <PastAppointmentsCarousel past={past} patientId={patient?.id} />
             </section>
           )}
         </>
