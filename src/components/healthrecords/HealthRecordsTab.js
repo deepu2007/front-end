@@ -6,7 +6,6 @@ import { healthRecordAPI } from '../../services/api';
 import { useAutoTriage, TRIAGE_STAGES } from './useAutoTriage';
 import TriageReportModal from './TriageReportModal';
 import IdentityMismatchModal from './IdentityMismatchModal';
-import RiskModelSelect, { DEFAULT_MODEL_SELECTION } from '../RiskModelSelect';
 import { RECORD_TYPES, getTypeConfig } from '../../constants/recordTypes';
 import EmptyState from '../EmptyState';
 import Icon from '../Icon';
@@ -157,7 +156,6 @@ function UploadModal({ patientId, patient, onClose, onUploaded }) {
   const [dragOver, setDragOver] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState('');
-  const [modelSelection, setModelSelection] = useState(DEFAULT_MODEL_SELECTION);
   const fileInputRef = useRef();
 
   // Lock body scroll when modal open — iOS Safari needs both overflow AND position
@@ -203,7 +201,7 @@ function UploadModal({ patientId, patient, onClose, onUploaded }) {
         labName: labName || undefined,
         notes: notes || undefined,
       });
-      onUploaded(res.data, file, modelSelection);  // pass file so auto-triage can extract text
+      onUploaded(res.data, file);  // pass file so auto-triage can extract text
       onClose();
     } catch (e) {
       setError(e.response?.data?.message || 'Upload failed — please try again');
@@ -341,12 +339,6 @@ function UploadModal({ patientId, patient, onClose, onUploaded }) {
               value={notes} onChange={e => setNotes(e.target.value)} />
           </div>
 
-          {/* Escalation model — V105: both models always run; this picks which
-              one's verdict becomes this report's consensus/risk of record. */}
-          <div style={{ marginBottom: 16 }}>
-            <RiskModelSelect value={modelSelection} onChange={setModelSelection} disabled={uploading} />
-          </div>
-
           {/* Error */}
           {error && (
             <div style={{ color: '#b22020', fontSize: 13, marginBottom: 12, padding: '8px 12px', background: '#fef0f0', borderRadius: 7 }}>
@@ -375,53 +367,6 @@ function UploadModal({ patientId, patient, onClose, onUploaded }) {
 
   // Portal renders modal into document.body — bypasses any parent overflow/clip
   return createPortal(modalContent, document.body);
-}
-
-// ── Re-run Triage confirm dialog ─────────────────────────────────────────────
-// V105: re-run used to fire immediately on click with no model choice —
-// always whatever runAutoTriage's own default was. This pauses for one
-// confirm step so a re-run can deliberately pick Claude / Deterministic /
-// Both, same as a fresh upload can.
-function RerunTriageModal({ record, modelSelection, onModelSelectionChange, onCancel, onConfirm }) {
-  return createPortal(
-    <div
-      onClick={(e) => { if (e.target === e.currentTarget) onCancel(); }}
-      style={{
-        position: 'fixed', top: 0, left: 0, right: 0, bottom: 0,
-        background: 'rgba(13,30,53,0.55)', zIndex: 9999,
-        display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16,
-      }}
-    >
-      <div style={{
-        background: '#fff', borderRadius: 14, width: '100%', maxWidth: 420,
-        padding: '22px', boxShadow: '0 20px 60px rgba(13,30,53,0.25)',
-      }}>
-        <div style={{ fontSize: 15, fontWeight: 700, color: '#1a1a2e', marginBottom: 6 }}>
-          Re-run triage
-        </div>
-        <div style={{ fontSize: 13, color: '#7a6e62', marginBottom: 16, lineHeight: 1.5 }}>
-          {record?.fileName || 'This report'} will be re-scored — both models always run;
-          pick which one's verdict becomes this report's risk of record.
-        </div>
-        <div style={{ marginBottom: 20 }}>
-          <RiskModelSelect value={modelSelection} onChange={onModelSelectionChange} />
-        </div>
-        <div style={{ display: 'flex', gap: 10 }}>
-          <button type="button" onClick={onCancel} style={{
-            flex: 1, padding: '12px', background: '#f5f0ea', border: 'none',
-            borderRadius: 8, cursor: 'pointer', fontSize: 13, fontWeight: 600, color: '#5a5248',
-          }}>Cancel</button>
-          <button type="button" onClick={onConfirm} style={{
-            flex: 2, padding: '12px', background: 'var(--brand-dark)', border: 'none',
-            borderRadius: 8, cursor: 'pointer', fontSize: 13, fontWeight: 700, color: '#fff',
-          }}>
-            🔄 Run
-          </button>
-        </div>
-      </div>
-    </div>,
-    document.body
-  );
 }
 
 // ── Record Row ────────────────────────────────────────────────────────────────
@@ -709,10 +654,6 @@ export default function HealthRecordsTab({ patient, autoOpenRecordId = null }) {
   // flow, not a resume of a pipeline that was never started in this session.
   const [resolvingMismatchRecordId, setResolvingMismatchRecordId] = useState(null);
   const [mismatchToResolve, setMismatchToResolve] = useState(null); // { record, extractedText, data }
-  // V105: the record awaiting model-selection confirmation before a re-run
-  // actually fires — null when no confirm dialog is open.
-  const [rerunTarget, setRerunTarget] = useState(null);
-  const [rerunModelSelection, setRerunModelSelection] = useState(DEFAULT_MODEL_SELECTION);
   const {
     stage: autoTriageStage, triageError: autoTriageError, isTriaging,
     identityMismatch, runAutoTriage, confirmIdentityMismatch, cancelIdentityMismatch,
@@ -814,7 +755,7 @@ export default function HealthRecordsTab({ patient, autoOpenRecordId = null }) {
   // wiped the first pending confirmation out from under the still-open modal.
   const pipelineBusy = isTriaging || autoTriageStage === 'AWAITING_IDENTITY_CONFIRMATION';
 
-  const handleUploaded = async (newRecord, file, modelSelection) => {
+  const handleUploaded = async (newRecord, file) => {
     // Add record to list immediately so user sees it right away
     setRecords(prev => [newRecord, ...prev]);
 
@@ -824,7 +765,7 @@ export default function HealthRecordsTab({ patient, autoOpenRecordId = null }) {
     setTriagingRecordId(newRecord.id);
     resetTriage();
 
-    const { status, triageResult } = await runAutoTriage(newRecord, file, patient, patientId, null, {}, modelSelection);
+    const { status, triageResult } = await runAutoTriage(newRecord, file, patient, patientId);
 
     // DEF-023 follow-up: paused for confirmation — the modal (rendered
     // below, off `identityMismatch`) takes over. Don't start the auto-clear
@@ -936,8 +877,9 @@ export default function HealthRecordsTab({ patient, autoOpenRecordId = null }) {
    * Uses the same runAutoTriage pipeline as the initial upload.
    * Available only for BLOOD_TEST records that have extractedText stored.
    */
-  const handleRerunTriage = useCallback(async (record, modelSelection) => {
+  const handleRerunTriage = useCallback(async (record) => {
     if (rerunningRecordId) return; // prevent double-fire
+    if (pipelineBusy) return; // don't clobber a pending identity confirmation
 
     setRerunningRecordId(record.id);
     setTriagingRecordId(record.id);
@@ -974,7 +916,7 @@ export default function HealthRecordsTab({ patient, autoOpenRecordId = null }) {
       // check (which only runs on a fresh extracted-text save) never fires
       // here — status is always DONE/FAILED/SKIPPED, never
       // AWAITING_IDENTITY_CONFIRMATION.
-      const { triageResult } = await runAutoTriage(record, null, patient, patientId, extractedText, {}, modelSelection);
+      const { triageResult } = await runAutoTriage(record, null, patient, patientId, extractedText);
 
       if (triageResult) {
         setRecords(prev => prev.map(r =>
@@ -1005,20 +947,7 @@ export default function HealthRecordsTab({ patient, autoOpenRecordId = null }) {
         resetTriage();
       }, 3000);
     }
-  }, [rerunningRecordId, patient, patientId, runAutoTriage, resetTriage]);
-
-  /** Opens the model-selection confirm dialog rather than re-running immediately. */
-  const promptRerunTriage = useCallback((record) => {
-    if (pipelineBusy) return; // don't clobber a pending identity confirmation
-    setRerunModelSelection(DEFAULT_MODEL_SELECTION);
-    setRerunTarget(record);
-  }, [pipelineBusy]);
-
-  const confirmRerunTriage = useCallback(() => {
-    const record = rerunTarget;
-    setRerunTarget(null);
-    if (record) handleRerunTriage(record, rerunModelSelection);
-  }, [rerunTarget, rerunModelSelection, handleRerunTriage]);
+  }, [rerunningRecordId, pipelineBusy, patient, patientId, runAutoTriage, resetTriage]);
 
   /**
    * Retries server-side triage (TriageAutoRetryScheduler's manual escape
@@ -1143,15 +1072,6 @@ export default function HealthRecordsTab({ patient, autoOpenRecordId = null }) {
         />
       )}
 
-      {rerunTarget && (
-        <RerunTriageModal
-          record={rerunTarget}
-          modelSelection={rerunModelSelection}
-          onModelSelectionChange={setRerunModelSelection}
-          onCancel={() => setRerunTarget(null)}
-          onConfirm={confirmRerunTriage}
-        />
-      )}
 
       {autoTriageStage === 'AWAITING_IDENTITY_CONFIRMATION' && (
         <IdentityMismatchModal
@@ -1276,7 +1196,7 @@ export default function HealthRecordsTab({ patient, autoOpenRecordId = null }) {
                   onDownload={handleDownload}
                   onDelete={handleDelete}
                   onShowReport={handleShowReport}
-                  onRerunTriage={promptRerunTriage}
+                  onRerunTriage={handleRerunTriage}
                   isRerunning={rerunningRecordId === record.id}
                   onReupload={handleReupload}
                   onUpdateMeta={handleUpdateMeta}
