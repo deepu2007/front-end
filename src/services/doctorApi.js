@@ -10,11 +10,19 @@ export const doctorPatientAPI = {
     api.get(`/doctor/patients/${patientId}`, { params: { doctorEmail } }),
 };
 
-// ── Triage reports (read-only from triage_results) ───────────────────────────
+// ── Triage reports (mostly read-only from triage_results) ────────────────────
 export const triageReportAPI = {
   // GET /api/doctor/triage-reports?patientId=
   listByPatient: (patientId) =>
     api.get('/doctor/triage-reports', { params: { patientId } }),
+
+  // PUT /api/doctor/triage-reports/{id}/highlighted-markers
+  // Body: { doctorEmail, markers: [{ canonicalCode, markerName }, ...] } — at
+  // most 2. Names the report's Health Journey milestone label on the
+  // patient's Today screen — see backend HealthJourneyService and
+  // WorstMarkerResolver (the data-driven fallback used until a doctor picks).
+  setHighlightedMarkers: (triageResultId, data) =>
+    api.put(`/doctor/triage-reports/${triageResultId}/highlighted-markers`, data),
 };
 
 // ── Doctor's own action items (doctor_action_items table) ────────────────────

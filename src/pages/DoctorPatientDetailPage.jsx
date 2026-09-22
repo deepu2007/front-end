@@ -495,6 +495,21 @@ export default function DoctorPatientDetailPage() {
     }
   }, [patientId, user?.email, toast]);
 
+  // Saves the doctor's 1-2 "needs attention" marker picks for one report
+  // (HighlightedMarkersPicker in DoctorTriageView) and reflects the result
+  // in local state so the picker shows the saved picks without a re-fetch.
+  // Re-throws on failure so the picker's own catch can show its inline error
+  // and NOT flip out of edit mode — see HighlightedMarkersPicker.handleSave.
+  const handleSetHighlightedMarkers = useCallback(async (triageResultId, markers) => {
+    const res = await triageReportAPI.setHighlightedMarkers(triageResultId, {
+      doctorEmail: user?.email,
+      markers,
+    });
+    setTriageReports(prev => prev.map(r => (r.id === triageResultId
+      ? { ...r, highlightedMarkers: res.data }
+      : r)));
+  }, [user?.email]);
+
   // Patches the one report's consensus fields in local state after a
   // confound-driven re-evaluation (PatientConfoundsTab) — the API call
   // itself already happened there; this just reflects the new verdict
@@ -620,6 +635,7 @@ export default function DoctorPatientDetailPage() {
             onAddNote={handleAddNote}
             currentUserId={user?.id}
             onReevaluated={handleTriageReevaluated}
+            onSetHighlightedMarkers={handleSetHighlightedMarkers}
           />
         </ErrorBoundary>
       </div>
