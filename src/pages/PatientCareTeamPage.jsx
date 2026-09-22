@@ -19,11 +19,27 @@ import HumanChatWindow from '../components/chat/HumanChatWindow';
 import NewConversationPicker from '../components/chat/NewConversationPicker';
 import avatarTint, { avatarAccentFill } from '../utils/avatarTint';
 import EmptyState from '../components/EmptyState';
-import Icon from '../components/Icon';
 
 function initials(name) {
   if (!name) return '?';
   return name.trim().split(/\s+/).map(w => w[0]).slice(0, 2).join('').toUpperCase();
+}
+
+/**
+ * The strip's card label is meant to read as a first name — "Rakesh",
+ * "Sanesh" — for a navigator. A doctor's `name` starts with a "Dr"/"Dr."
+ * title, so the same `name.split(' ')[0]` that works for a navigator only
+ * ever returns the title itself ("Dr.") and drops the actual name. Doctors
+ * get the title plus their first real name instead — "Dr. Priya" — so the
+ * card still reads as someone's name, not just their role repeated.
+ */
+function displayFirstName(name, role) {
+  if (!name) return '';
+  const parts = name.trim().split(/\s+/);
+  if (role === 'DOCTOR' && /^dr\.?$/i.test(parts[0])) {
+    return parts.length > 1 ? `Dr. ${parts[1]}` : 'Dr.';
+  }
+  return parts[0];
 }
 
 export default function PatientCareTeamPage() {
@@ -311,26 +327,6 @@ export default function PatientCareTeamPage() {
             }}>
               Care Team
             </span>
-            <div style={{ display: 'flex', gap: 6 }}>
-              <button
-                type="button"
-                className="icon-btn-round"
-                onClick={() => setPickerType('PATIENT_DOCTOR')}
-                title="Message a doctor"
-                aria-label="Message a doctor"
-              >
-                <Icon name="stethoscope" size={14} />
-              </button>
-              <button
-                type="button"
-                className="icon-btn-round"
-                onClick={() => setPickerType('PATIENT_NAVIGATOR')}
-                title="Message a navigator"
-                aria-label="Message a navigator"
-              >
-                <Icon name="chat" size={14} />
-              </button>
-            </div>
           </div>
 
           <div className="tabs-bar" style={{ marginBottom: 18 }}>
@@ -443,7 +439,7 @@ export default function PatientCareTeamPage() {
                     textAlign: 'center', overflow: 'hidden', textOverflow: 'ellipsis',
                     whiteSpace: 'nowrap', width: '100%',
                   }}>
-                    {m.name.split(' ')[0]}
+                    {displayFirstName(m.name, m.role)}
                   </div>
                   {/* DEF-018: role comes from the MEMBER, not the conversation
                       — see loadCareTeam()'s header comment. */}
