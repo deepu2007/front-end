@@ -46,6 +46,15 @@ export const TOOL_STATUS = {
   'book_appointment:create_appointment':  { emoji: '📅', label: 'Booking your appointment…',
                                             errorLabel: 'Appointment not booked' },
 
+  // ── book_navigator_appointment ──────────────────────────────────────────
+  // confirm books immediately — no payment card, so (like update_profile's
+  // writes) it needs `persist` since nothing else on screen shows the write.
+  'book_navigator_appointment:get_available_slots':
+    { emoji: '📅', label: "Checking your navigator's availability…" },
+  'book_navigator_appointment:confirm':
+    { emoji: '📅', label: 'Booking with your navigator…',
+      doneLabel: 'Appointment booked', errorLabel: 'Appointment not booked', persist: true },
+
   // ── order_lab_test ──────────────────────────────────────────────────────
   'order_lab_test:list_catalog':          { emoji: '🧪', label: 'Looking up available tests…' },
   'order_lab_test:get_package_details':   { emoji: '🧪', label: 'Getting the package details…' },
@@ -76,6 +85,9 @@ export const TOOL_STATUS = {
   'submit_symptom_answers':               { emoji: '📝', label: 'Saving your answers…',
                                             doneLabel: 'Answers saved',
                                             errorLabel: 'Answers not saved', persist: true },
+  'add_navigator_note':                   { emoji: '📝', label: 'Sending your note to your navigator…',
+                                            doneLabel: 'Note sent to your navigator',
+                                            errorLabel: 'Note not sent', persist: true },
 };
 
 // Shown when a tool (or a new action on a known tool) has no entry above.
