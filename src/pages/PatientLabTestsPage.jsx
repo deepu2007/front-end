@@ -3,7 +3,7 @@
 // Shows the patient's lab test orders.
 // Sprint 14 (29 Jun 2026): added appointmentDate/appointmentTime display from child tables.
 
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { PatientAppShell } from '../components/PatientLayout';
 import PageHead from '../components/PageHead';
@@ -153,8 +153,13 @@ function OrderCard({ order, onClick }) {
 
           {/* Appointment date/time — primary date shown to patient */}
           {apptLine ? (
+            // flexWrap: 'wrap' — squeezed to the carousel's half-width card,
+            // this row is narrower than "Collection: <date> · <time>" fits
+            // on one line. Unwrapped, flex's default shrink-before-wrap
+            // behavior let the date/time text itself break word-by-word
+            // instead of the whole value dropping to its own line intact.
             <div style={{
-              display: 'flex', alignItems: 'center', gap: 5,
+              display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 5,
               fontSize: 13, color: 'var(--text-secondary)', marginBottom: 2,
             }}>
               <Icon name="calendar" size={14} />
@@ -198,6 +203,68 @@ function OrderCard({ order, onClick }) {
           </div>
         )}
       </div>
+    </div>
+  );
+}
+
+/**
+ * Lab test orders as a horizontally-scrolling, 2-up strip rather than a
+ * vertical list — a patient can accumulate a long order history, and
+ * stacking all of them full-width made the list balloon well past what's
+ * worth showing at once (same reasoning, and the same reused nav-arrow
+ * pattern — PatientTodayView.jsx's .today-chart-nav — as
+ * PatientAppointmentsPage.jsx's Past-appointments carousel).
+ */
+function LabTestOrdersCarousel({ orders, onOpen }) {
+  const containerRef = useRef(null);
+  const [canScrollLeft, setCanScrollLeft]   = useState(false);
+  const [canScrollRight, setCanScrollRight] = useState(false);
+
+  const updateScrollButtons = useCallback(() => {
+    const el = containerRef.current;
+    if (!el) return;
+    setCanScrollLeft(el.scrollLeft > 2);
+    setCanScrollRight(el.scrollLeft < el.scrollWidth - el.clientWidth - 2);
+  }, []);
+
+  useEffect(() => { updateScrollButtons(); }, [orders.length, updateScrollButtons]);
+
+  function scrollByPage(direction) {
+    const el = containerRef.current;
+    if (!el) return;
+    el.scrollBy({ left: direction * el.clientWidth, behavior: 'smooth' });
+  }
+
+  return (
+    <div style={{ position: 'relative' }}>
+      <div
+        ref={containerRef}
+        onScroll={updateScrollButtons}
+        style={{ display: 'flex', gap: 12, overflowX: 'auto', scrollSnapType: 'x mandatory' }}
+      >
+        {orders.map(o => (
+          // flex-basis is exactly half the row (minus half the gap) so
+          // precisely 2 cards are ever fully in view — a 3rd, if there is
+          // one, sits just past the edge rather than peeking in partially.
+          <div key={o.id} style={{ flex: '0 0 calc((100% - 12px) / 2)', minWidth: 0, scrollSnapAlign: 'start' }}>
+            <OrderCard order={o} onClick={() => onOpen(o.id)} />
+          </div>
+        ))}
+      </div>
+      {canScrollLeft && (
+        <button type="button" aria-label="Scroll to earlier lab test orders"
+          onClick={() => scrollByPage(-1)} className="today-chart-nav today-chart-nav--left">
+          <span aria-hidden="true" style={{ display: 'inline-flex', transform: 'scaleX(-1)' }}>
+            <Icon name="chevronRight" size={14} />
+          </span>
+        </button>
+      )}
+      {canScrollRight && (
+        <button type="button" aria-label="Scroll to more lab test orders"
+          onClick={() => scrollByPage(1)} className="today-chart-nav today-chart-nav--right">
+          <Icon name="chevronRight" size={14} />
+        </button>
+      )}
     </div>
   );
 }
@@ -274,17 +341,13 @@ export default function PatientLabTestsPage() {
         />
       )}
 
-      {/* Orders list */}
+      {/* Orders — a horizontally-scrolling 2-up strip, not a vertical list
+          (see LabTestOrdersCarousel's own header comment). */}
       {!loading && orders.length > 0 && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-          {orders.map(o => (
-            <OrderCard
-              key={o.id}
-              order={o}
-              onClick={() => navigate(`/patient/lab-tests/${o.id}`)}
-            />
-          ))}
-        </div>
+        <LabTestOrdersCarousel
+          orders={orders}
+          onOpen={id => navigate(`/patient/lab-tests/${id}`)}
+        />
       )}
       </div>
     </PatientAppShell>
