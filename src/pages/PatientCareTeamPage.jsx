@@ -305,6 +305,19 @@ export default function PatientCareTeamPage() {
 
   const filteredMembers = members.filter(m => filter === 'ALL' || m.role === filter);
 
+  /**
+   * Switching the All/Doctors/Navigators filter opens the new list's first
+   * card, the same way clicking it would — so a patient landing on, say, the
+   * Doctors tab always sees a thread already loaded instead of the empty
+   * "pick someone" state, even when the tab they were on before had a
+   * different member (or none) selected.
+   */
+  function selectFilter(value) {
+    setFilter(value);
+    const list = members.filter(m => value === 'ALL' || m.role === value);
+    if (list.length > 0) openMemberThread(list[0]);
+  }
+
   return (
     <PatientAppShell breadcrumbs={[{ label: 'Care Team' }]}>
       {/* Redesigned per the Figma "Enhance UX/UI Design" reference: a
@@ -317,39 +330,52 @@ export default function PatientCareTeamPage() {
       <div className="chat-pane" style={{ flexDirection: 'column', gap: 14 }}>
         {/* Member strip */}
         <div className="panel" style={{ flexShrink: 0, padding: '14px 16px' }}>
-          <div className="panel-head" style={{ marginBottom: 16, alignItems: 'flex-start' }}>
+          {/* Title and filter share one row (Figma reference) — they used to
+              stack as two separate rows (the title's own .panel-head, then a
+              full-width .tabs-bar below it), which cost an extra ~50px of
+              height this panel didn't need and pushed the thread panel below
+              it far enough down that it needed a scroll to see any of it on
+              a phone screen. */}
+          <div className="panel-head" style={{ marginBottom: 16, flexWrap: 'nowrap' }}>
             {/* Figma reference: a small muted uppercase eyebrow label, not a
                 page-title-weight heading — this strip sits inside the page,
                 it isn't the page's own header. */}
             <span style={{
               fontSize: 11, fontWeight: 700, color: 'var(--text-muted)',
-              textTransform: 'uppercase', letterSpacing: '.08em',
+              textTransform: 'uppercase', letterSpacing: '.08em', flexShrink: 0,
             }}>
               Care Team
             </span>
-          </div>
 
-          <div className="tabs-bar" style={{ marginBottom: 18 }}>
-            {[['ALL', 'All'], ['DOCTOR', 'Doctors'], ['NAVIGATOR', 'Navigators']].map(([value, label]) => (
-              <button
-                key={value}
-                type="button"
-                className={`tab-btn${filter === value ? ' active' : ''}`}
-                onClick={() => setFilter(value)}
-                /* Figma reference uses a mint/teal active pill rather than the
-                   shared .tab-btn.active's brand-accent gold — reusing the
-                   existing --teal token (the same one the Health Score chart
-                   already uses) rather than the shared class's color, since
-                   every other .tabs-bar in the app keeps the gold. Text is
-                   --brand-dark, not --bg-canvas: --bg-canvas is the light
-                   theme's cream page background, which would be near-
-                   invisible on this same light teal fill in that theme;
-                   --brand-dark stays a dark navy in both themes. */
-                style={filter === value ? { background: 'var(--teal)', color: 'var(--brand-dark)' } : undefined}
-              >
-                {label}
-              </button>
-            ))}
+            <div className="tabs-bar" style={{ margin: 0, flexShrink: 1, minWidth: 0 }}>
+              {[['ALL', 'All'], ['DOCTOR', 'Doctors'], ['NAVIGATOR', 'Navigators']].map(([value, label]) => (
+                <button
+                  key={value}
+                  type="button"
+                  className={`tab-btn${filter === value ? ' active' : ''}`}
+                  onClick={() => selectFilter(value)}
+                  /* Figma reference uses a mint/teal active pill rather than the
+                     shared .tab-btn.active's brand-accent gold — reusing the
+                     existing --teal token (the same one the Health Score chart
+                     already uses) rather than the shared class's color, since
+                     every other .tabs-bar in the app keeps the gold. Text is
+                     --brand-dark, not --bg-canvas: --bg-canvas is the light
+                     theme's cream page background, which would be near-
+                     invisible on this same light teal fill in that theme;
+                     --brand-dark stays a dark navy in both themes.
+                     Padding/font-size are trimmed from the shared .tab-btn's
+                     defaults (9px 20px / 13.5px) — those sit fine as a
+                     full-width row on their own, but three of them at that
+                     size don't fit beside the title on a narrow phone. */
+                  style={{
+                    padding: '6px 12px', fontSize: 12.5,
+                    ...(filter === value ? { background: 'var(--teal)', color: 'var(--brand-dark)' } : null),
+                  }}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
           </div>
 
           {loading && (
