@@ -2,7 +2,7 @@
 // Route: /patient/appointments
 // Shows the patient's upcoming and past appointments.
 
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { PatientAppShell } from '../components/PatientLayout';
 import PageHead from '../components/PageHead';
@@ -246,14 +246,23 @@ function AppointmentCard({ appt, onCancel, patientId }) {
               sibling of this whole multi-line block — see the identical
               note on ConfirmFollowUpCard's title/badge row above. */}
           <div className="appt-title-row">
+            {/* minWidth: 0 + ellipsis, not the default wrap-at-word-boundary
+                — the Past carousel's 2-up cards are narrow enough that a
+                longer doctor name wrapped onto its own second line, and
+                still left the status badge beside it too little room and
+                breaking mid-word (the shared .badge's overflow-wrap: anywhere
+                rule, meant for genuinely long badge text, not a squeeze this
+                row itself caused). Truncating the name instead keeps both on
+                one line, same as any other single-line title. */}
             <div style={{
               fontWeight: 700, fontSize: 15, color: 'var(--text-primary)',
               textDecoration: isCancelled ? 'line-through' : 'none',
               opacity: isCancelled ? 0.65 : 1,
+              minWidth: 0, flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
             }}>
               {name}
             </div>
-            <span className={`badge ${badge.cls}`} style={{ flexShrink: 0 }}>{badge.label}</span>
+            <span className={`badge ${badge.cls}`} style={{ flexShrink: 0, whiteSpace: 'nowrap' }}>{badge.label}</span>
           </div>
           <div className="appt-meta-row" style={{ fontSize: 12.5, color: 'var(--text-secondary)', marginTop: 3 }}>
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
@@ -266,7 +275,7 @@ function AppointmentCard({ appt, onCancel, patientId }) {
             )}
           </div>
           {appt.appointmentType && (
-            <span className="badge badge-confirmed" style={{ marginTop: 8, display: 'inline-block' }}>
+            <span className="badge badge-confirmed" style={{ marginTop: 8, display: 'inline-block', whiteSpace: 'nowrap' }}>
               {appt.appointmentType}
             </span>
           )}
@@ -309,6 +318,70 @@ function AppointmentCard({ appt, onCancel, patientId }) {
             </>
           )}
         </div>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Past appointments as a horizontally-scrolling, 2-up strip rather than a
+ * vertical list — a patient can rack up dozens of past visits, and stacking
+ * all of them full-width pushed everything below (nothing, on this page, but
+ * it also just made "Past" balloon far past what's worth showing at once).
+ * Reuses the score chart's own nav-arrow pattern (PatientTodayView.jsx's
+ * .today-chart-nav) rather than inventing a new one.
+ */
+function PastAppointmentsCarousel({ past, onCancel, patientId }) {
+  const containerRef = useRef(null);
+  const [canScrollLeft, setCanScrollLeft]   = useState(false);
+  const [canScrollRight, setCanScrollRight] = useState(false);
+
+  const updateScrollButtons = useCallback(() => {
+    const el = containerRef.current;
+    if (!el) return;
+    setCanScrollLeft(el.scrollLeft > 2);
+    setCanScrollRight(el.scrollLeft < el.scrollWidth - el.clientWidth - 2);
+  }, []);
+
+  useEffect(() => { updateScrollButtons(); }, [past.length, updateScrollButtons]);
+
+  function scrollByPage(direction) {
+    const el = containerRef.current;
+    if (!el) return;
+    el.scrollBy({ left: direction * el.clientWidth, behavior: 'smooth' });
+  }
+
+  return (
+    <div style={{ position: 'relative' }}>
+      <div
+        ref={containerRef}
+        onScroll={updateScrollButtons}
+        style={{
+          display: 'flex', gap: 12, overflowX: 'auto', scrollSnapType: 'x mandatory',
+        }}
+      >
+        {past.map(a => (
+          // flex-basis is exactly half the row (minus half the gap) so
+          // precisely 2 cards are ever fully in view — a 3rd, if there is
+          // one, sits just past the edge rather than peeking in partially.
+          <div key={a.id} style={{ flex: '0 0 calc((100% - 12px) / 2)', minWidth: 0, scrollSnapAlign: 'start' }}>
+            <AppointmentCard appt={a} onCancel={onCancel} patientId={patientId} />
+          </div>
+        ))}
+      </div>
+      {canScrollLeft && (
+        <button type="button" aria-label="Scroll to earlier past appointments"
+          onClick={() => scrollByPage(-1)} className="today-chart-nav today-chart-nav--left">
+          <span aria-hidden="true" style={{ display: 'inline-flex', transform: 'scaleX(-1)' }}>
+            <Icon name="chevronRight" size={14} />
+          </span>
+        </button>
+      )}
+      {canScrollRight && (
+        <button type="button" aria-label="Scroll to more past appointments"
+          onClick={() => scrollByPage(1)} className="today-chart-nav today-chart-nav--right">
+          <Icon name="chevronRight" size={14} />
+        </button>
       )}
     </div>
   );
@@ -406,8 +479,19 @@ export default function PatientAppointmentsPage() {
           would otherwise get silently forced into a vertical stack on
           mobile — these classes exist so the layout is driven by a
           stylesheet rule this file owns, not an inline style attribute
-          those old selectors can pattern-match against. */}
+          those old selectors can pattern-match against.
+
+          .appt-page .btn is scoped to this page's own content wrapper
+          (below), not a bare ".btn" rule — .btn is the shared button class
+          every portal uses, and this page's own <style> tag is otherwise
+          unscoped global CSS for as long as the page is mounted. The Figma
+          reference's buttons ("+ Book Appointment", "Choose a time" /
+          "Later", "Cancel" / "Book follow-up" / "Invoice") are all fully
+          rounded pills, not the shared class's default var(--radius-sm)
+          rounded-rect — scoping the override here matches this screen
+          without reshaping every button in the app. */}
       <style>{`
+        .appt-page .btn { border-radius: 999px; }
         .appt-card-row { display: flex; align-items: flex-start; gap: 14px; }
         .appt-title-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
         .appt-meta-row { display: flex; align-items: center; gap: 12px; }
@@ -471,7 +555,7 @@ export default function PatientAppointmentsPage() {
       {/* .page-shell so the heading lines up with My Documents and My Care
           Plan — this page ran full bleed. The cancel modal above is
           position:fixed and deliberately stays outside the column. */}
-      <div className="page-shell">
+      <div className="page-shell appt-page">
       <AppointmentsTabs />
       <PageHead
         eyebrow="Your health journey"
@@ -542,15 +626,12 @@ export default function PatientAppointmentsPage() {
             </section>
           )}
 
-          {/* Past */}
+          {/* Past — a horizontally-scrolling 2-up strip, not a vertical
+              list (see PastAppointmentsCarousel's own header comment). */}
           {past.length > 0 && (
             <section>
               <SectionHeading label="Past" count={past.length} badgeClass="badge-confirmed" />
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-                {past.map(a => (
-                  <AppointmentCard key={a.id} appt={a} onCancel={handleCancel} patientId={patient?.id} />
-                ))}
-              </div>
+              <PastAppointmentsCarousel past={past} onCancel={handleCancel} patientId={patient?.id} />
             </section>
           )}
         </>

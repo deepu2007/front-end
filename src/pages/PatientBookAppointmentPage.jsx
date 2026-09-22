@@ -280,117 +280,90 @@ export default function PatientBookAppointmentPage() {
 
       {error && <div className="alert alert-error">⚠️ {error}</div>}
 
-      <div className="form-split">
+      {/* .book-appt-grid overrides .form-split's default two-independent-
+          columns shape with named grid-areas, so "2. Select Date & Time"
+          can sit between "1. Doctor & Type" and "3. Confirm & Pay" once the
+          grid collapses to one column on mobile. Previously Doctor & Type
+          and Confirm & Pay were nested together in one column-1 <div>, with
+          Select Date & Time as a separate column-2 <div> — visually fine
+          side by side on desktop, but once .form-split's own mobile media
+          query drops to a single column, the two divs simply stack in DOM
+          order: column 1 in full (Doctor & Type, THEN Confirm & Pay), then
+          column 2 (Select Date & Time) — landing the payment section
+          before the patient had even picked a time. Named areas place each
+          section by name instead of by which wrapper div it happened to be
+          nested in, so desktop keeps its two-column look while mobile
+          stacks them in the order a patient actually needs.
 
-        {/* ── Left column ── */}
-        <div>
-          <div className="form-section fade-in-up delay-1">
-            <div className="form-section-title">1. Doctor &amp; Type</div>
-            <div className="form-grid" style={{ gridTemplateColumns: '1fr' }}>
-              <div className="form-group">
-                <label className="form-label" htmlFor="book-doctor">
-                  Doctor <span className="required">*</span>
-                </label>
-                {loadingDocs ? (
-                  <div className="loading-state" style={{ padding: '10px 0', justifyContent: 'flex-start' }}>
-                    <div className="spinner" style={{ width: 16, height: 16, borderWidth: 2 }} />
-                    Loading doctors…
-                  </div>
-                ) : (
-                  <select
-                    id="book-doctor"
-                    className="form-select"
-                    value={selectedDoctor}
-                    onChange={e => { setSelectedDoctor(e.target.value); setError(''); }}
-                  >
-                    <option value="">— Choose a doctor —</option>
-                    {doctors.map(d => (
-                      <option key={d.id} value={d.id}>
-                        Dr. {d.firstName} {d.lastName}
-                        {d.specialty ? ` — ${d.specialty}` : ''}
-                      </option>
-                    ))}
-                  </select>
-                )}
-              </div>
+          .book-appt-grid .btn is the same page-scoped pill-radius override
+          as PatientAppointmentsPage.jsx's .appt-page .btn — see that
+          comment for why it's scoped rather than touching the shared .btn
+          class everywhere. */}
+      <style>{`
+        .book-appt-grid { grid-template-areas: "doctor datetime" "confirm datetime"; }
+        .book-appt-doctor   { grid-area: doctor; }
+        .book-appt-datetime { grid-area: datetime; }
+        .book-appt-confirm  { grid-area: confirm; }
+        .book-appt-grid .btn { border-radius: 999px; }
+        @media (max-width: 768px) {
+          .book-appt-grid { grid-template-areas: "doctor" "datetime" "confirm"; }
+        }
+      `}</style>
 
-              <div className="form-group">
-                <label className="form-label" htmlFor="book-type">
-                  Appointment Type <span className="required">*</span>
-                </label>
+      <div className="form-split book-appt-grid">
+
+        <div className="form-section fade-in-up delay-1 book-appt-doctor">
+          <div className="form-section-title">1. Doctor &amp; Type</div>
+          <div className="form-grid" style={{ gridTemplateColumns: '1fr' }}>
+            <div className="form-group">
+              <label className="form-label" htmlFor="book-doctor">
+                Doctor <span className="required">*</span>
+              </label>
+              {loadingDocs ? (
+                <div className="loading-state" style={{ padding: '10px 0', justifyContent: 'flex-start' }}>
+                  <div className="spinner" style={{ width: 16, height: 16, borderWidth: 2 }} />
+                  Loading doctors…
+                </div>
+              ) : (
                 <select
-                  id="book-type"
+                  id="book-doctor"
                   className="form-select"
-                  value={apptType}
-                  onChange={e => setApptType(e.target.value)}
+                  value={selectedDoctor}
+                  onChange={e => { setSelectedDoctor(e.target.value); setError(''); }}
                 >
-                  <option value="CONSULTATION">Consultation</option>
-                  <option value="FOLLOW_UP">Follow Up</option>
-                  <option value="REVIEW">Review</option>
+                  <option value="">— Choose a doctor —</option>
+                  {doctors.map(d => (
+                    <option key={d.id} value={d.id}>
+                      Dr. {d.firstName} {d.lastName}
+                      {d.specialty ? ` — ${d.specialty}` : ''}
+                    </option>
+                  ))}
                 </select>
-              </div>
-            </div>
-          </div>
-
-          <div className="form-section fade-in-up delay-3">
-            <div className="form-section-title">3. Confirm &amp; Pay</div>
-
-            {/* Consultation fee — flat ₹250 today, matches
-                AppointmentPricingService's current behaviour; the server always
-                resolves the actual charge independently, this is display-only. */}
-            <div style={{
-              display: 'flex', justifyContent: 'space-between', alignItems: 'center',
-              padding: '12px 14px', background: 'var(--bg-subtle)',
-              borderRadius: 'var(--radius-md)', border: '1px solid var(--border)',
-              fontSize: 13, marginBottom: 16,
-            }}>
-              <span style={{ color: 'var(--text-secondary)' }}>Consultation fee</span>
-              <span style={{ fontWeight: 700, color: 'var(--text-primary)' }}>
-                ₹{CONSULTATION_FEE_RUPEES}
-              </span>
+              )}
             </div>
 
-            <div style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
-              <button
-                type="button"
-                className="btn btn-primary btn-lg"
-                onClick={() => handleBook(false)}
-                disabled={!canSubmit}
+            <div className="form-group">
+              <label className="form-label" htmlFor="book-type">
+                Appointment Type <span className="required">*</span>
+              </label>
+              <select
+                id="book-type"
+                className="form-select"
+                value={apptType}
+                onChange={e => setApptType(e.target.value)}
               >
-                {submitting ? 'Processing…' : 'Pay & Confirm Appointment'}
-              </button>
-              <button type="button" className="btn btn-ghost"
-                onClick={() => navigate('/patient/appointments')}>
-                Cancel
-              </button>
+                <option value="CONSULTATION">Consultation</option>
+                <option value="FOLLOW_UP">Follow Up</option>
+                <option value="REVIEW">Review</option>
+              </select>
             </div>
-
-            {/* A disabled button with no explanation was the main complaint
-                this screen invited — same treatment as the navigator page. */}
-            {missingStep && (
-              <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 8 }}>
-                ℹ {missingStep} to confirm
-              </div>
-            )}
-
-            {/* 27 Jul 2026: wallet payment option, only shown once there's an
-                actual balance to offer. Mirrors the chat card's approach. */}
-            {walletBalanceMinorUnits > 0 && (
-              <button
-                type="button"
-                className="btn btn-secondary"
-                style={{ marginTop: 12 }}
-                onClick={() => handleBook(true)}
-                disabled={!canSubmit}
-              >
-                👛 Pay with wallet (₹{(walletBalanceMinorUnits / 100).toLocaleString('en-IN')} available)
-              </button>
-            )}
           </div>
         </div>
 
-        {/* ── Right column — calendar + slots ── */}
-        <div className="form-section fade-in-up delay-2" style={{ alignSelf: 'start' }}>
+        {/* ── Calendar + slots — see the .book-appt-grid comment above for
+            why this now sits between the doctor/type and confirm/pay
+            sections in the JSX, rather than after both. ── */}
+        <div className="form-section fade-in-up delay-2 book-appt-datetime" style={{ alignSelf: 'start' }}>
           <div className="form-section-title">2. Select Date &amp; Time</div>
 
           <div className="calendar-header">
@@ -473,7 +446,11 @@ export default function PatientBookAppointmentPage() {
                     <div style={{ marginTop: 10, display: 'flex', gap: 14, fontSize: 12, color: 'var(--text-muted)' }}>
                       <span>🟦 Available</span>
                       <span style={{ opacity: 0.5 }}>⬜ Booked</span>
-                      <span style={{ color: 'var(--brand-blue)' }}>✓ Selected</span>
+                      {/* --blue, not --brand-blue — brand-blue is a fixed
+                          navy that never flips in dark theme, which read as
+                          near-invisible against this row's dark-theme text
+                          color. Same fix as .slot.available in index.css. */}
+                      <span style={{ color: 'var(--blue)' }}>✓ Selected</span>
                     </div>
                   </>
                 )}
@@ -481,6 +458,62 @@ export default function PatientBookAppointmentPage() {
             )}
           </div>
         </div>
+
+        <div className="form-section fade-in-up delay-3 book-appt-confirm">
+          <div className="form-section-title">3. Confirm &amp; Pay</div>
+
+            {/* Consultation fee — flat ₹250 today, matches
+                AppointmentPricingService's current behaviour; the server always
+                resolves the actual charge independently, this is display-only. */}
+            <div style={{
+              display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+              padding: '12px 14px', background: 'var(--bg-subtle)',
+              borderRadius: 'var(--radius-md)', border: '1px solid var(--border)',
+              fontSize: 13, marginBottom: 16,
+            }}>
+              <span style={{ color: 'var(--text-secondary)' }}>Consultation fee</span>
+              <span style={{ fontWeight: 700, color: 'var(--text-primary)' }}>
+                ₹{CONSULTATION_FEE_RUPEES}
+              </span>
+            </div>
+
+            <div style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
+              <button
+                type="button"
+                className="btn btn-primary btn-lg"
+                onClick={() => handleBook(false)}
+                disabled={!canSubmit}
+              >
+                {submitting ? 'Processing…' : 'Pay & Confirm Appointment'}
+              </button>
+              <button type="button" className="btn btn-ghost"
+                onClick={() => navigate('/patient/appointments')}>
+                Cancel
+              </button>
+            </div>
+
+            {/* A disabled button with no explanation was the main complaint
+                this screen invited — same treatment as the navigator page. */}
+            {missingStep && (
+              <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 8 }}>
+                ℹ {missingStep} to confirm
+              </div>
+            )}
+
+            {/* 27 Jul 2026: wallet payment option, only shown once there's an
+                actual balance to offer. Mirrors the chat card's approach. */}
+            {walletBalanceMinorUnits > 0 && (
+              <button
+                type="button"
+                className="btn btn-secondary"
+                style={{ marginTop: 12 }}
+                onClick={() => handleBook(true)}
+                disabled={!canSubmit}
+              >
+                👛 Pay with wallet (₹{(walletBalanceMinorUnits / 100).toLocaleString('en-IN')} available)
+              </button>
+            )}
+          </div>
       </div>
     </PatientAppShell>
   );
