@@ -381,10 +381,23 @@ export default function PatientCareTeamPage() {
               matches the Figma reference's fixed equal-width layout, and a
               typical care team (one navigator, one or two doctors) is small
               enough that wrapping to a second row reads better than a
-              scrollbar most patients would never think to try. */}
+              scrollbar most patients would never think to try.
+
+              maxHeight + its own overflow-y is load-bearing once a care team
+              gets bigger than that, though: the whole page's height is fixed
+              (.chat-pane), split between this panel (flexShrink: 0 — sized
+              to its content) and the thread below it (flex: 1). With no cap
+              here, a 6-7 member team's 3rd grid row grew this panel enough
+              that the thread panel — everything the flex split has left —
+              shrank to a sliver: just its header and a line of the message
+              list, with the composer pinned at the very bottom. Capping this
+              grid at roughly 2 rows and letting IT scroll internally, rather
+              than the page reflowing around however tall it gets, keeps the
+              thread panel's share of the height stable regardless of care
+              team size. */}
           <div style={{
             display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(96px, 1fr))',
-            gap: 12,
+            gap: 12, maxHeight: 300, overflowY: 'auto', paddingRight: 2,
           }}>
             {filteredMembers.map((m) => {
               const isActive = m.conversationId && m.conversationId === activeId;
