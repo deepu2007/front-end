@@ -1,19 +1,28 @@
 // src/components/features/chat/AssistantMark.jsx
-// The Previu Assistant's mark — one sparkle, used everywhere the assistant
-// speaks or is named.
+// The Previu Assistant's mark — a chat-bubble glyph in a circle, used
+// everywhere the assistant speaks or is named (chat header, welcome message
+// label, per-message avatar).
 //
 // There used to be two marks for one speaker: a teal sparkle in the chat header
 // and the welcome bubble, and a 🩺 stethoscope on every message the same
 // assistant sent. A stethoscope also over-claims — this assistant books and
 // explains, and its own footer tells the patient to verify anything clinical
 // with their care team, so it should not be wearing a clinician's badge.
+//
+// The mark itself was originally a sparkle/star, then changed to this
+// chat-bubble glyph to match the Figma reference for the assistant screen —
+// same path Icon.jsx's own "chat" glyph uses, so this reads as the same mark
+// as the bottom-nav Assistant tab and the Care Team page's "message" buttons,
+// not a one-off shape of its own.
 
 import React from 'react';
 
 const TEAL       = '#0d9488';
 const TEAL_LIGHT = '#ccfbf1';
 
-/** The sparkle glyph on its own — for placing on a coloured ground. */
+/** The sparkle glyph on its own — kept for HEAVY mode's decorative uses
+    (WelcomeBubble's banner, ChatWindow's empty state) that predate the
+    chat-bubble mark below and have no Figma reference calling for a change. */
 export function SparkleIcon({ size = 20, color = '#fff' }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill={color} aria-hidden="true">
@@ -22,8 +31,18 @@ export function SparkleIcon({ size = 20, color = '#fff' }) {
   );
 }
 
+/** The chat-bubble glyph on its own — same path as Icon.jsx's "chat" icon. */
+function ChatBubbleIcon({ size = 20, color = '#fff' }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 20 20" fill="none" stroke={color}
+      strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M4 6.5A1.5 1.5 0 0 1 5.5 5h9A1.5 1.5 0 0 1 16 6.5v5a1.5 1.5 0 0 1-1.5 1.5H8.5L5 16v-3H5.5A1.5 1.5 0 0 1 4 11.5v-5Z" />
+    </svg>
+  );
+}
+
 /**
- * The assistant's avatar: the sparkle in a circle.
+ * The assistant's avatar: the chat-bubble mark in a circle.
  *
  * `solid` is the header treatment — white mark on filled teal, at the one place
  * the assistant is introduced. In the transcript the tinted version is used
@@ -39,7 +58,7 @@ export default function AssistantMark({ size = 32, solid = false }) {
       display: 'flex', alignItems: 'center', justifyContent: 'center',
       flexShrink: 0, alignSelf: 'flex-end',
     }}>
-      <SparkleIcon size={Math.round(size * 0.5)} color={solid ? '#fff' : TEAL} />
+      <ChatBubbleIcon size={Math.round(size * 0.55)} color={solid ? '#fff' : TEAL} />
     </div>
   );
 }
