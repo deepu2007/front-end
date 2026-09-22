@@ -116,7 +116,7 @@ export default function ChatPage() {
   // so the first message gets "No triage results available yet" which is fine.
   // Once summary loads (usually < 1s) subsequent messages get full context.
   const triageContext = buildTriageContext(welcomeSummary);
-  const { displayMessages, isLoading, error, sendMessage, stageUpload, confirmUploadType, confirmModelSelection, clearChat } = useChat(patient, triageContext);
+  const { displayMessages, isLoading, error, sendMessage, stageUpload, confirmUploadType, clearChat } = useChat(patient, triageContext);
 
   const summaryFetchedRef = useRef(false);
 
@@ -268,7 +268,6 @@ export default function ChatPage() {
               onSend={sendMessage}
               onUpload={stageUpload}
               onConfirmUploadType={confirmUploadType}
-              onConfirmModelSelection={confirmModelSelection}
               onClear={clearChat}
               patient={patient}
               assistantMode={assistantMode}
