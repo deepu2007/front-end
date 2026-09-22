@@ -1615,7 +1615,13 @@ tbody tr:hover td { background: var(--bg-hover); }
 
 .cal-day.past { color: var(--text-muted); cursor: default; }
 .cal-day.today { background: var(--brand-dark); color: #fff; font-weight: 700; }
-.cal-day.available:hover { background: var(--blue-bg); color: var(--brand-blue); font-weight: 600; }
+/* --blue, not --brand-blue: --blue-bg is a light-theme-only-by-default
+   surface that DOES flip to a dark-friendly translucent tint in dark theme
+   (see its :root:has(...) override), but --brand-blue is a fixed navy that
+   never flips — pairing them made hovering an available day render
+   dark-navy-on-near-black in dark theme. --blue flips alongside --blue-bg
+   (the same pairing .badge-confirmed/.stat-icon--blue already use). */
+.cal-day.available:hover { background: var(--blue-bg); color: var(--blue); font-weight: 600; }
 .cal-day.selected { background: var(--brand-accent); color: #fff; font-weight: 700; }
 .cal-day.has-dot::after {
   content: '';
@@ -1644,7 +1650,11 @@ tbody tr:hover td { background: var(--bg-hover); }
   color: var(--text-primary);
 }
 
-.slot.available { border-color: var(--brand-accent); color: var(--brand-blue); background: var(--blue-bg); }
+/* --blue, not --brand-blue — same fixed-navy-on-a-surface-that-flips bug as
+   .cal-day.available:hover above. This is why "available" slot times were
+   reported invisible in dark theme: the label text stayed the light theme's
+   dark navy while its background correctly went dark. */
+.slot.available { border-color: var(--brand-accent); color: var(--blue); background: var(--blue-bg); }
 .slot.available:hover { background: var(--brand-blue); color: #fff; border-color: var(--brand-blue); }
 .slot.taken { background: var(--bg-subtle); color: var(--text-muted); cursor: not-allowed; border-color: var(--border); }
 .slot.selected { background: var(--brand-accent); color: #fff; border-color: var(--brand-accent); box-shadow: 0 2px 8px rgba(184,132,58,0.35); }
