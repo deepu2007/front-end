@@ -8,9 +8,17 @@ import { PatientAppShell } from '../components/PatientLayout';
 import PageHead from '../components/PageHead';
 import AppointmentsTabs from '../components/AppointmentsTabs';
 import EmptyState from '../components/EmptyState';
+import CardLink from '../components/CardLink';
+import Icon from '../components/Icon';
+import avatarTint from '../utils/avatarTint';
 import { usePatient } from '../context/PatientContext';
 import { appointmentAPI, followUpAPI, healthJourneyAPI } from '../services/api';
 import { useToast } from '../context/ToastContext';
+
+function initials(name) {
+  if (!name) return '?';
+  return name.trim().split(/\s+/).map(w => w[0]).slice(0, 2).join('').toUpperCase();
+}
 
 // "9:00 AM" -> "09:00". formattedTime is rendered from a plain (already-IST)
 // LocalTime on the backend, so this is just an AM/PM parse, no timezone math.
@@ -27,12 +35,20 @@ function formattedTimeTo24h(formatted) {
 // not the general "+ Book Appointment" doctor-booking flow above/below it.
 function ConfirmFollowUpCard({ patientId, milestone, onConfirmed }) {
   const [expanded, setExpanded]         = useState(false);
+  // "Later" is a per-visit dismiss, not a persisted snooze — same convention
+  // as ChatPage's onboarding nudge banner. There's no dedicated "snooze this
+  // milestone" endpoint, and the milestone is still genuinely tentative next
+  // time the patient opens this page, so it reappears then rather than being
+  // silently forgotten.
+  const [dismissed, setDismissed]       = useState(false);
   const [date, setDate]                 = useState('');
   const [slots, setSlots]               = useState([]);
   const [loadingSlots, setLoadingSlots] = useState(false);
   const [selectedTime, setSelectedTime] = useState(null); // "HH:mm"
   const [confirming, setConfirming]     = useState(false);
   const [error, setError]               = useState('');
+
+  if (dismissed) return null;
 
   function loadSlots(d) {
     setSlots([]);
@@ -67,23 +83,52 @@ function ConfirmFollowUpCard({ patientId, milestone, onConfirmed }) {
   }
 
   const minDate = new Date().toISOString().slice(0, 10);
+  const milestoneDate = milestone.date
+    ? new Date(milestone.date).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })
+    : null;
 
   return (
     <section style={{ marginBottom: 36 }}>
-      <div className="card" style={{ borderColor: 'var(--brand-accent)' }}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
-          <div>
-            <div style={{ fontWeight: 700, fontSize: 15, color: 'var(--text-primary)', marginBottom: 4 }}>
-              📅 Confirm your follow-up
+      {/* borderLeft, not borderColor: an all-around accent border reads as
+          "this card is selected/active"; a left accent stripe (this is the
+          one card on the page you're being nudged to act on) is what the
+          Figma reference actually shows. */}
+      <div className="card" style={{ margin: 0, borderLeft: '3px solid var(--brand-accent)' }}>
+        <div className="appt-card-row">
+          <div className="avatar avatar--t3" aria-hidden="true">
+            <Icon name="calendar" size={18} />
+          </div>
+          <div style={{ minWidth: 0, flex: 1 }}>
+            {/* Badge sits next to the (short, single-line) title, not as a
+                sibling of this whole multi-line block — a badge sharing a
+                wrapped flex line with a tall text column was stretching to
+                the full card width instead of sizing to its own content. */}
+            <div className="appt-title-row">
+              <div style={{ fontWeight: 700, fontSize: 15, color: 'var(--text-primary)' }}>
+                {milestone.label || 'Follow-up planned'}
+              </div>
+              <span className="badge badge-unknown" style={{ flexShrink: 0 }}>Tentative</span>
             </div>
-            <div style={{ fontSize: 13, color: 'var(--text-secondary)' }}>
+            {milestoneDate && (
+              <div style={{
+                display: 'inline-flex', alignItems: 'center', gap: 4, marginTop: 3,
+                fontSize: 12.5, color: 'var(--text-secondary)',
+              }}>
+                <Icon name="calendar" size={12} /> {milestoneDate}
+              </div>
+            )}
+            <div style={{ fontSize: 13, color: 'var(--text-secondary)', marginTop: 6 }}>
               {milestone.detail || 'Book a time with your health navigator to stay on track.'}
             </div>
           </div>
-          {!expanded && (
-            <button className="btn btn-accent" onClick={() => setExpanded(true)}>Choose a time</button>
-          )}
         </div>
+
+        {!expanded && (
+          <div className="appt-buttons-row" style={{ marginTop: 16 }}>
+            <button className="btn btn-accent" onClick={() => setExpanded(true)}>Choose a time</button>
+            <button className="btn btn-ghost" onClick={() => setDismissed(true)}>Later</button>
+          </div>
+        )}
 
         {expanded && (
           <div style={{ marginTop: 16, paddingTop: 16, borderTop: '1px solid var(--bg-subtle)' }}>
@@ -120,8 +165,8 @@ function ConfirmFollowUpCard({ patientId, milestone, onConfirmed }) {
 
             {error && <div className="alert alert-error" role="alert" style={{ marginTop: 12 }}>{error}</div>}
 
-            <div style={{ display: 'flex', gap: 10, marginTop: 16 }}>
-              <button className="btn btn-secondary" onClick={() => setExpanded(false)} disabled={confirming}>
+            <div className="appt-buttons-row" style={{ marginTop: 16 }}>
+              <button className="btn btn-ghost" onClick={() => setExpanded(false)} disabled={confirming}>
                 Cancel
               </button>
               <button className="btn btn-accent" onClick={handleConfirm} disabled={!selectedTime || confirming}>
@@ -135,24 +180,44 @@ function ConfirmFollowUpCard({ patientId, milestone, onConfirmed }) {
   );
 }
 
-const STATUS_COLORS = {
-  SCHEDULED:  { bg: '#e8f5ec', color: '#166534', label: 'Scheduled' },
-  COMPLETED:  { bg: '#f0f4ff', color: '#3730a3', label: 'Completed' },
-  CANCELLED:  { bg: '#fee2e2', color: '#c0392b', label: 'Cancelled' },
-  PENDING:    { bg: '#fef9c3', color: '#713f12', label: 'Pending' },
+// Shared .badge-* classes (index.css), not hardcoded hex — same convention
+// as every other status pill in the app (Care Team, doctor portal, etc.).
+const STATUS_BADGES = {
+  SCHEDULED: { cls: 'badge-confirmed', label: 'Scheduled' },
+  COMPLETED: { cls: 'badge-active',    label: 'Completed' },
+  CANCELLED: { cls: 'badge-inactive',  label: 'Cancelled' },
+  PENDING:   { cls: 'badge-pending',   label: 'Pending' },
 };
 
-function statusStyle(status) {
-  return STATUS_COLORS[status] ?? { bg: '#f1f5f9', color: '#475569', label: status };
+function statusBadge(status) {
+  return STATUS_BADGES[status] ?? { cls: 'badge-unknown', label: status };
+}
+
+// Eyebrow label + a colored count pill — matches the Figma reference's
+// "UPCOMING  0" / "CANCELLED  2" / "PAST  4" section headers.
+function SectionHeading({ label, count, badgeClass }) {
+  return (
+    <h2 style={{
+      display: 'flex', alignItems: 'center', gap: 8,
+      fontSize: 13, fontWeight: 600, textTransform: 'uppercase',
+      letterSpacing: '0.8px', color: 'var(--text-muted)', marginBottom: 12,
+    }}>
+      {label}
+      <span className={`badge ${badgeClass}`}>{count}</span>
+    </h2>
+  );
 }
 
 function AppointmentCard({ appt, onCancel, patientId }) {
   const { toast } = useToast();
+  const navigate = useNavigate();
   const [downloadingInvoice, setDownloadingInvoice] = useState(false);
-  const s = statusStyle(appt.status);
+  const badge = statusBadge(appt.status);
+  const isCancelled = appt.status === 'CANCELLED';
+  const name = appt.doctorName ?? (appt.navigatorName ? `${appt.navigatorName} (Navigator)` : '—');
   const dt = appt.appointmentDate
     ? new Date(appt.appointmentDate).toLocaleDateString('en-IN', {
-        weekday: 'short', day: 'numeric', month: 'short', year: 'numeric',
+        day: 'numeric', month: 'short', year: 'numeric',
       })
     : '—';
 
@@ -171,75 +236,80 @@ function AppointmentCard({ appt, onCancel, patientId }) {
   }
 
   return (
-    <div style={{
-      background: 'var(--bg-surface)',
-      border: '1px solid var(--border)',
-      borderRadius: 'var(--radius-lg)',
-      padding: '20px 24px',
-      display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-      gap: 16, flexWrap: 'wrap',
-      boxShadow: 'var(--shadow-sm)',
-    }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
-        <div style={{
-          width: 48, height: 48, borderRadius: '50%',
-          background: 'var(--brand-light, #e8f5ec)',
-          display: 'flex', alignItems: 'center', justifyContent: 'center',
-          fontSize: 22, flexShrink: 0,
-        }}>
-          🏥
+    <div className="card" style={{ margin: 0, display: 'flex', flexDirection: 'column', gap: 14 }}>
+      <div className="appt-card-row">
+        <div className={`avatar ${avatarTint(name)}`} aria-hidden="true" style={{ opacity: isCancelled ? 0.5 : 1, flexShrink: 0 }}>
+          {initials(name)}
         </div>
-        <div>
-          <div style={{ fontWeight: 600, fontSize: 15, color: 'var(--text-primary)', marginBottom: 3 }}>
-            {appt.doctorName ?? (appt.navigatorName ? `${appt.navigatorName} (Navigator)` : '—')}
+        <div style={{ minWidth: 0, flex: 1 }}>
+          {/* Badge sits next to the (short, single-line) name, not as a
+              sibling of this whole multi-line block — see the identical
+              note on ConfirmFollowUpCard's title/badge row above. */}
+          <div className="appt-title-row">
+            <div style={{
+              fontWeight: 700, fontSize: 15, color: 'var(--text-primary)',
+              textDecoration: isCancelled ? 'line-through' : 'none',
+              opacity: isCancelled ? 0.65 : 1,
+            }}>
+              {name}
+            </div>
+            <span className={`badge ${badge.cls}`} style={{ flexShrink: 0 }}>{badge.label}</span>
           </div>
-          <div style={{ fontSize: 13, color: 'var(--text-secondary)' }}>
-            {dt} {appt.appointmentTime ? `· ${appt.appointmentTime}` : ''}
+          <div className="appt-meta-row" style={{ fontSize: 12.5, color: 'var(--text-secondary)', marginTop: 3 }}>
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+              <Icon name="calendar" size={12} /> {dt}
+            </span>
+            {appt.appointmentTime && (
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                <Icon name="clock" size={12} /> {appt.appointmentTime}
+              </span>
+            )}
           </div>
           {appt.appointmentType && (
-            <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 2 }}>
+            <span className="badge badge-confirmed" style={{ marginTop: 8, display: 'inline-block' }}>
               {appt.appointmentType}
-            </div>
+            </span>
           )}
         </div>
       </div>
 
-      <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-        <span style={{
-          padding: '4px 12px', borderRadius: 20, fontSize: 12, fontWeight: 600,
-          background: s.bg, color: s.color,
-        }}>
-          {s.label}
-        </span>
-        {appt.status === 'SCHEDULED' && (
-          <button
-            onClick={() => onCancel(appt.id)}
-            style={{
-              padding: '6px 14px', borderRadius: 'var(--radius-md)',
-              border: '1px solid var(--border)',
-              background: 'var(--bg-subtle)', color: 'var(--text-secondary)',
-              fontSize: 13, cursor: 'pointer', fontFamily: 'inherit',
-            }}
-          >
-            Cancel
-          </button>
-        )}
-        {appt.status === 'COMPLETED' && (
-          <button
-            onClick={handleDownloadInvoice}
-            disabled={downloadingInvoice}
-            style={{
-              padding: '6px 14px', borderRadius: 'var(--radius-md)',
-              border: '1px solid var(--brand-accent)',
-              background: 'none', color: 'var(--brand-accent)',
-              fontSize: 13, fontWeight: 600, cursor: downloadingInvoice ? 'not-allowed' : 'pointer',
-              fontFamily: 'inherit',
-            }}
-          >
-            {downloadingInvoice ? 'Generating…' : '⬇ Invoice'}
-          </button>
-        )}
-      </div>
+      {(appt.status === 'SCHEDULED' || appt.status === 'COMPLETED') && (
+        <div className="appt-actions-row">
+          {appt.status === 'SCHEDULED' && (
+            /* .btn-ghost, not .btn-secondary: .btn-secondary is
+               var(--brand-dark) text/border with no dark-theme override, so
+               it renders near-black-on-near-black in dark theme (the same
+               shape of bug --text-on-brand-dark exists for elsewhere in the
+               app). .btn-ghost uses theme-aware --text-secondary/--border. */
+            <button className="btn btn-ghost" type="button" onClick={() => onCancel(appt.id)}>
+              Cancel
+            </button>
+          )}
+          {appt.status === 'COMPLETED' && (
+            <>
+              <button
+                className="btn btn-accent"
+                type="button"
+                onClick={() => navigate('/patient/appointments/book')}
+              >
+                Book follow-up
+              </button>
+              {/* No per-appointment "notes" endpoint exists yet — this points
+                  at the health timeline, the closest real page to "what came
+                  of this visit", rather than a dead link. */}
+              <CardLink to="/patient/timeline">View notes</CardLink>
+              <button
+                className="btn btn-ghost"
+                type="button"
+                onClick={handleDownloadInvoice}
+                disabled={downloadingInvoice}
+              >
+                {downloadingInvoice ? 'Generating…' : 'Invoice'}
+              </button>
+            </>
+          )}
+        </div>
+      )}
     </div>
   );
 }
@@ -326,6 +396,24 @@ export default function PatientAppointmentsPage() {
 
   return (
     <PatientAppShell breadcrumbs={[{ label: 'My Appointments', to: '/patient/appointments' }, { label: 'Appointments' }]}>
+      {/* index.css has a handful of old, broad mobile rules — originally for
+          one dashboard's "quick actions" cards — that match ANY div inside
+          .card whose inline style attribute happens to contain the literal
+          substring "flex" (direct children) or both "display: flex" and
+          "gap" (any depth), and force flex-direction: column !important on
+          it. That's a coincidence of string-matching, not something aimed
+          at this page, but every flex row below lives inside a .card and
+          would otherwise get silently forced into a vertical stack on
+          mobile — these classes exist so the layout is driven by a
+          stylesheet rule this file owns, not an inline style attribute
+          those old selectors can pattern-match against. */}
+      <style>{`
+        .appt-card-row { display: flex; align-items: flex-start; gap: 14px; }
+        .appt-title-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+        .appt-meta-row { display: flex; align-items: center; gap: 12px; }
+        .appt-buttons-row { display: flex; gap: 10px; }
+        .appt-actions-row { display: flex; align-items: center; justify-content: flex-start; gap: 10px; flex-wrap: wrap; }
+      `}</style>
 
       {/* ── Inline cancel confirmation modal ── */}
       {confirmId && confirmAppt && (
@@ -418,10 +506,7 @@ export default function PatientAppointmentsPage() {
 
           {/* Upcoming */}
           <section style={{ marginBottom: 36 }}>
-            <h2 style={{ fontSize: 13, fontWeight: 600, textTransform: 'uppercase',
-              letterSpacing: '0.8px', color: 'var(--text-muted)', marginBottom: 12 }}>
-              Upcoming ({upcoming.length})
-            </h2>
+            <SectionHeading label="Upcoming" count={upcoming.length} badgeClass="badge-active" />
             {upcoming.length === 0 ? (
               /* Was one line of grey text with a span acting as a link — no
                  icon, no heading, no keyboard affordance. */
@@ -448,10 +533,7 @@ export default function PatientAppointmentsPage() {
               not history either. */}
           {cancelled.length > 0 && (
             <section style={{ marginBottom: 36 }}>
-              <h2 style={{ fontSize: 13, fontWeight: 600, textTransform: 'uppercase',
-                letterSpacing: '0.8px', color: 'var(--text-muted)', marginBottom: 12 }}>
-                Cancelled ({cancelled.length})
-              </h2>
+              <SectionHeading label="Cancelled" count={cancelled.length} badgeClass="badge-inactive" />
               <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
                 {cancelled.map(a => (
                   <AppointmentCard key={a.id} appt={a} onCancel={handleCancel} patientId={patient?.id} />
@@ -463,10 +545,7 @@ export default function PatientAppointmentsPage() {
           {/* Past */}
           {past.length > 0 && (
             <section>
-              <h2 style={{ fontSize: 13, fontWeight: 600, textTransform: 'uppercase',
-                letterSpacing: '0.8px', color: 'var(--text-muted)', marginBottom: 12 }}>
-                Past ({past.length})
-              </h2>
+              <SectionHeading label="Past" count={past.length} badgeClass="badge-confirmed" />
               <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
                 {past.map(a => (
                   <AppointmentCard key={a.id} appt={a} onCancel={handleCancel} patientId={patient?.id} />
