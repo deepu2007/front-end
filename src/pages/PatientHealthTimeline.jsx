@@ -26,11 +26,12 @@ import React, { useEffect, useState, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { PatientAppShell } from '../components/PatientLayout';
 import { usePatient } from '../context/PatientContext';
+import { healthRecordAPI } from '../services/api';
 import EmptyState from '../components/EmptyState';
 import PageHead from '../components/PageHead';
 import MyHealthTabs from '../components/MyHealthTabs';
 import CardLink from '../components/CardLink';
-import { appointmentAPI, labTestOrderAPI } from '../services/api';
+import { getTypeConfig } from '../constants/recordTypes';
 
 const API_BASE = process.env.REACT_APP_API_URL
   || 'https://previuagenticplatform-production.up.railway.app/api';
@@ -586,93 +587,92 @@ function MarkerTrends({ reports }) {
   );
 }
 
-// ── Visits (doctor appointments + lab test collection) ──────────────────────
-// The timeline was blood-draw data only (Previu Age, risk score, markers) —
-// a doctor consultation or a home-collection visit is just as much a part
-// of a patient's health story as a draw is, and wasn't shown anywhere here.
-
-const VISIT_STATUS_COLOR = {
-  SCHEDULED: 'var(--amber)', ORDERED: 'var(--amber)', CONFIRMED: 'var(--amber)',
-  COMPLETED: 'var(--green)', REPORT_READY: 'var(--green)', COLLECTED: 'var(--green)',
-  CANCELLED: 'var(--text-muted)', REFUNDED: 'var(--text-muted)',
-};
-
-function visitStatusColor(status) {
-  return VISIT_STATUS_COLOR[status] || 'var(--text-muted)';
-}
-
-function humaniseStatus(status) {
-  if (!status) return '—';
-  return status.charAt(0) + status.slice(1).toLowerCase().replace(/_/g, ' ');
-}
-
-// Both appointments (doctorName, appointmentType, SCHEDULED/COMPLETED/
-// CANCELLED) and lab test orders (their own appointmentDate/appointmentTime
-// for the home-collection slot, testCode/plan, ORDERED/COLLECTED/
-// REPORT_READY/...) already carry a scheduled date — this just normalises
-// the two into one shape so they can share a single chronological list.
-function buildVisitEntries(appointments, labOrders) {
-  const doctorVisits = (appointments || [])
-    .filter(a => a.appointmentDate)
-    .map(a => ({
-      id: `appt-${a.id}`,
-      date: a.appointmentDate,
-      time: a.appointmentTime,
-      kind: 'DOCTOR',
-      title: a.doctorName ? `Dr. ${a.doctorName}`
-        : a.navigatorName ? `${a.navigatorName} (Navigator)` : 'Consultation',
-      subtitle: a.appointmentType || 'Consultation',
-      status: a.status,
+// ── Documents & care timeline ─────────────────────────────────────────────────
+// Replaces the old "Appointments" section: uploaded documents plus the
+// navigator-set "intervention starts here" date, merged into one
+// reverse-chronological list. patient.interventionStartDate is already
+// patient-safe (it's the same date TriageReportModal's trajectory chart
+// shows the patient directly) — unlike the staff-only patient_audit_log,
+// which PatientAuditLogController deliberately keeps off this portal.
+function buildDocEntries(documents, interventionStartDate) {
+  const docEntries = (documents || [])
+    .filter(d => d.uploadedAt)
+    .map(d => ({
+      id: `doc-${d.id}`,
+      kind: 'DOCUMENT',
+      date: d.uploadedAt,
+      title: d.fileName,
+      recordType: d.recordType,
     }));
 
-  const labVisits = (labOrders || [])
-    .filter(o => o.appointmentDate)
-    .map(o => ({
-      id: `lab-${o.id}`,
-      date: o.appointmentDate,
-      time: o.appointmentTime,
-      kind: 'LAB_TEST',
-      title: o.plan || o.testCode || 'Lab test',
-      subtitle: 'Home collection',
-      status: o.status,
-    }));
+  const entries = [...docEntries];
+  if (interventionStartDate) {
+    entries.push({
+      id: 'intervention',
+      kind: 'INTERVENTION',
+      date: interventionStartDate,
+    });
+  }
 
-  return [...doctorVisits, ...labVisits].sort((a, b) => new Date(b.date) - new Date(a.date));
+  return entries.sort((a, b) => new Date(b.date) - new Date(a.date));
 }
 
-function VisitsTimeline({ entries }) {
+function DocTimeline({ entries }) {
   if (!entries.length) return null;
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-      {entries.map(v => (
-        <div key={v.id} style={{
-          display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 12,
-          padding: '10px 14px',
-          background: 'var(--bg-subtle)',
-          borderLeft: `3px solid ${v.kind === 'DOCTOR' ? 'var(--blue)' : 'var(--teal)'}`,
-          borderRadius: 'var(--radius-md)',
-        }}>
-          <div style={{ minWidth: 95, flexShrink: 0 }}>
-            <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>{formatDate(v.date)}</div>
-            {v.time && <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>{v.time}</div>}
-          </div>
-          <div style={{ minWidth: 0, flex: 1 }}>
-            <div style={{ fontSize: 13, fontWeight: 500, color: 'var(--text-primary)' }}>
-              {v.title}
+      {entries.map(e => {
+        if (e.kind === 'INTERVENTION') {
+          return (
+            <div key={e.id} style={{
+              display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 12,
+              padding: '10px 14px',
+              background: 'var(--amber-bg)',
+              borderLeft: '3px solid var(--amber)',
+              borderRadius: 'var(--radius-md)',
+            }}>
+              <div style={{ minWidth: 95, flexShrink: 0 }}>
+                <div style={{ fontSize: 12, color: 'var(--amber-text)' }}>{formatDate(e.date)}</div>
+              </div>
+              <div style={{ minWidth: 0, flex: 1 }}>
+                <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--amber-text)' }}>
+                  🎯 Care intervention started
+                </div>
+                <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>
+                  Your navigator's care cycle began here
+                </div>
+              </div>
             </div>
-            <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>
-              {v.kind === 'DOCTOR' ? 'Doctor appointment' : 'Lab test appointment'} · {v.subtitle}
-            </div>
-          </div>
-          <div style={{
-            fontSize: 11, fontWeight: 600, color: visitStatusColor(v.status),
-            flexShrink: 0, whiteSpace: 'nowrap',
+          );
+        }
+
+        const typeConfig = getTypeConfig(e.recordType);
+        return (
+          <div key={e.id} style={{
+            display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 12,
+            padding: '10px 14px',
+            background: 'var(--bg-subtle)',
+            borderLeft: '3px solid var(--teal)',
+            borderRadius: 'var(--radius-md)',
           }}>
-            {humaniseStatus(v.status)}
+            <div style={{ minWidth: 95, flexShrink: 0 }}>
+              <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>{formatDate(e.date)}</div>
+            </div>
+            <div style={{ minWidth: 0, flex: 1 }}>
+              <div style={{
+                fontSize: 13, fontWeight: 500, color: 'var(--text-primary)',
+                overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
+              }}>
+                {typeConfig.icon} {e.title}
+              </div>
+              <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>
+                {typeConfig.label} uploaded
+              </div>
+            </div>
           </div>
-        </div>
-      ))}
+        );
+      })}
     </div>
   );
 }
@@ -717,8 +717,7 @@ export default function PatientHealthTimeline() {
 
   const [ageHistory,   setAgeHistory]   = useState([]);
   const [reports,      setReports]      = useState([]);
-  const [appointments, setAppointments] = useState([]);
-  const [labOrders,    setLabOrders]    = useState([]);
+  const [documents,    setDocuments]    = useState([]);
   const [loading,      setLoading]      = useState(true);
   const [error,        setError]        = useState(null);
 
@@ -728,20 +727,18 @@ export default function PatientHealthTimeline() {
     setError(null);
 
     try {
-      const [ageRes, rptRes, apptRes, labRes] = await Promise.allSettled([
+      const [ageRes, rptRes, docRes] = await Promise.allSettled([
         fetchJSON(`${API_BASE}/previu-age/${patient.id}/history`),
         fetchJSON(`${API_BASE}/patients/${patient.id}/triage-history`),
-        appointmentAPI.listByPatient(patient.id),
-        labTestOrderAPI.list({ patientId: patient.id, size: 100 }),
+        healthRecordAPI.list(patient.id),
       ]);
 
-      if (apptRes.status === 'fulfilled') {
-        setAppointments(Array.isArray(apptRes.value?.data) ? apptRes.value.data : []);
-      }
-
-      if (labRes.status === 'fulfilled') {
-        const d = labRes.value?.data;
-        setLabOrders(d?.items ?? d?.content ?? d?.orders ?? []);
+      if (docRes.status === 'fulfilled') {
+        const data = docRes.value?.data;
+        const list = Array.isArray(data) ? data : (data?.content || []);
+        setDocuments([...list].sort(
+          (a, b) => new Date(b.uploadedAt || 0) - new Date(a.uploadedAt || 0)
+        ));
       }
 
       if (ageRes.status === 'fulfilled' && ageRes.value) {
@@ -786,8 +783,8 @@ export default function PatientHealthTimeline() {
     navigate(`/patient/results/${triageId}`);
   }, [navigate]);
 
-  const visitEntries = buildVisitEntries(appointments, labOrders);
-  const hasData = ageHistory.length > 0 || reports.length > 0 || visitEntries.length > 0;
+  const hasData = ageHistory.length > 0 || reports.length > 0 || documents.length > 0;
+  const docEntries = buildDocEntries(documents, patient?.interventionStartDate);
 
   // breadcrumbs: every other patient page passes one, so this was the only
   // page whose topbar went blank.
@@ -847,19 +844,15 @@ export default function PatientHealthTimeline() {
               </div>
             </Section>
 
-            {/* Doctor appointments and lab test collection visits — previously
-                absent from this page entirely, which only ever showed
-                blood-draw-derived data (Previu Age, risk score, markers).
-                Placed early since a scheduled visit is often the most
-                time-sensitive thing here, ahead of the two longer-run trend
-                sections that follow. */}
-            {visitEntries.length > 0 && (
+            {/* Documents & care — uploads plus the navigator-set intervention
+                date, merged into one reverse-chronological list. */}
+            {docEntries.length > 0 && (
               <Section
-                title="Appointments"
-                subtitle="Doctor consultations and lab test collection visits"
-                action={<CardLink to="/patient/appointments">View all</CardLink>}
+                title="Documents"
+                subtitle="Everything you've uploaded, and when your care cycle began"
+                action={<CardLink to="/patient/records">View all</CardLink>}
               >
-                <VisitsTimeline entries={visitEntries} />
+                <DocTimeline entries={docEntries.slice(0, 6)} />
               </Section>
             )}
 

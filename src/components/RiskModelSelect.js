@@ -28,7 +28,10 @@ export default function RiskModelSelect({ value, onChange, disabled }) {
           value={escalationModel}
           disabled={disabled}
           onChange={e => onChange({ activeModels: 'BOTH', escalationModel: e.target.value })}
-          style={{ padding: '7px 10px', borderRadius: 6, border: '1px solid var(--border)', fontSize: 13 }}
+          style={{
+            padding: '7px 10px', borderRadius: 6, border: '1px solid var(--border)', fontSize: 13,
+            background: 'var(--bg-subtle)', color: 'var(--text-primary)', fontFamily: 'var(--font-body)',
+          }}
         >
           <option value="CLAUDE">Claude</option>
           <option value="DETERMINISTIC">Deterministic Model</option>

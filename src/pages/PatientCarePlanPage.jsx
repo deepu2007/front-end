@@ -449,7 +449,7 @@ export default function PatientCarePlanPage() {
               href="/patient/chat"
               style={{
                 padding: '8px 14px', borderRadius: 8, textDecoration: 'none',
-                fontSize: 12, fontWeight: 600, color: 'var(--text-inverse)',
+                fontSize: 12, fontWeight: 600, color: 'var(--text-on-brand-dark)',
                 background: 'var(--brand-dark)', fontFamily: 'var(--font-body)',
                 flexShrink: 0,
               }}
