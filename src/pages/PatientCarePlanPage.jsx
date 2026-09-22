@@ -42,12 +42,14 @@ const TEST_ITEM_MARKER = /\[TEST\]/i;
 
 const isTestItem = item => TEST_ITEM_MARKER.test(item?.description || '');
 
-// ROUTINE-priority items are low-signal boilerplate (a doctor's routine
-// follow-up note, not something requiring the patient's attention) and,
-// per product decision, don't belong on this page at all — filtered out
-// the same way [TEST] items are, before they reach state, so the
-// Open/Done/Total counts and filter tabs only ever count what's shown.
-const isRoutineItem = item => item?.priority === 'ROUTINE';
+// A doctor note with no actual text — item.description empty/whitespace
+// only — has nothing for the patient to read or act on. Filtered out the
+// same way [TEST] items are, before they reach state, so the Open/Done/
+// Total counts and filter tabs only ever count what's shown. Scoped to
+// DOCTOR specifically: a blank navigator/AI item would be a real bug worth
+// surfacing, not boilerplate to hide.
+const isBlankDoctorNote = item =>
+  item?.authorRole === 'DOCTOR' && !item?.description?.trim();
 
 // ── Priority styling ──────────────────────────────────────────────────────
 
@@ -304,7 +306,7 @@ export default function PatientCarePlanPage() {
         const data = await res.json();
         // Filtered before it reaches state, so the Open/Done/Total counts and
         // the filter tabs are all counting real care items only.
-        setItems(Array.isArray(data) ? data.filter(i => !isTestItem(i) && !isRoutineItem(i)) : []);
+        setItems(Array.isArray(data) ? data.filter(i => !isTestItem(i) && !isBlankDoctorNote(i)) : []);
       } catch (e) {
         setError('Could not load your care plan. Please try again.');
       } finally {
