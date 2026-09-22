@@ -9,9 +9,23 @@
 // they stay in step with the rest of the design system.
 
 const TINT_COUNT = 5;
+// Same order as the .avatar--tN rules in index.css, so a name's fill color
+// (below) always matches the tint its own avatar renders in.
+const TINT_FILLS = ['var(--blue)', 'var(--green)', 'var(--amber)', 'var(--purple)', 'var(--red)'];
 
-export default function avatarTint(name = '') {
+function tintIndex(name = '') {
   let sum = 0;
   for (let i = 0; i < name.length; i++) sum += name.charCodeAt(i);
-  return `avatar--t${(sum % TINT_COUNT) + 1}`;
+  return sum % TINT_COUNT;
+}
+
+export default function avatarTint(name = '') {
+  return `avatar--t${tintIndex(name) + 1}`;
+}
+
+// The same per-name tint, but as a solid fill color rather than an
+// `.avatar--tN` class — for anything that needs the color itself (a chat
+// bubble gradient, a chart line) rather than a background+foreground pair.
+export function avatarAccentFill(name = '') {
+  return TINT_FILLS[tintIndex(name)];
 }
