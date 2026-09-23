@@ -8,13 +8,16 @@
 // compounds. Patients cannot take this history elsewhere without losing years
 // of trajectory context."
 //
-// Three sections:
-//   1. Previu Age trajectory — biological age over time (from /previu-age/history)
-//   2. Risk score timeline — consensus risk score per draw (from triage reports)
-//   3. Key marker trends — top 4 moving markers across draws
+// Sections:
+//   1. Health records — latest 2 consensus risk scores per draw (from triage reports)
+//   2. Key marker trends — top 4 moving markers across draws
+//
+// The Previu Age / biological-age trajectory is intentionally not shown here —
+// it is not yet cleared for the patient/subscriber-facing timeline.
 //
 // Data sources:
-//   GET /api/previu-age/{patientId}/history       — Previu Age scores (oldest first)
+//   GET /api/previu-age/{patientId}/history       — used only to detect whether any
+//                                                    history exists at all (empty-state check)
 //   GET /api/patients/{patientId}/triage-history  — draw-level triage results (patient JWT)
 //
 // Sprint 13 changes:
@@ -166,194 +169,6 @@ function Section({ title, subtitle, action, children }) {
   );
 }
 
-// ── Previu Age trajectory section ────────────────────────────────────────────
-
-function PreviuAgeTrajectory({ history, latestRiskScore }) {
-  if (!history?.length) return (
-    <div style={{ fontSize: 13, color: 'var(--text-muted)', fontStyle: 'italic' }}>
-      Previu Age history available after your second blood draw.
-    </div>
-  );
-
-  const ages   = history.map(h => parseFloat(h.previuAgeYears)).filter(Boolean);
-  const latest = history[history.length - 1];
-  const first  = history[0];
-  const overallDelta = latest && first
-    ? (parseFloat(latest.previuAgeYears) - parseFloat(first.previuAgeYears)).toFixed(1)
-    : null;
-
-  const trendColor = overallDelta != null && parseFloat(overallDelta) < 0
-    ? 'var(--green)' : overallDelta != null && parseFloat(overallDelta) > 1
-    ? 'var(--red)' : 'var(--amber)';
-
-  return (
-    <>
-      {/* Summary strip */}
-      <div style={{
-        display: 'flex', gap: 24, flexWrap: 'wrap', marginBottom: 20,
-        padding: '14px 16px',
-        background: 'var(--bg-subtle)',
-        borderRadius: 'var(--radius-md)',
-      }}>
-        <div>
-          <div style={{ fontSize: 10, fontWeight: 700, textTransform: 'uppercase',
-            letterSpacing: '.08em', color: 'var(--text-muted)', marginBottom: 2 }}>
-            Latest biological age
-          </div>
-          <div style={{ fontSize: 28, fontWeight: 500, color: 'var(--text-primary)', lineHeight: 1 }}>
-            {latest?.previuAgeYears != null
-              ? parseFloat(latest.previuAgeYears).toFixed(1)
-              : '—'}
-            <span style={{ fontSize: 13, fontWeight: 400, marginLeft: 4, color: 'var(--text-muted)' }}>
-              yrs
-            </span>
-          </div>
-          <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 3 }}>
-            Calendar age: {latest?.chronologicalAgeYears ?? '—'} yrs
-          </div>
-        </div>
-
-        {latest?.ageDeltaYears != null && (
-          <div>
-            <div style={{ fontSize: 10, fontWeight: 700, textTransform: 'uppercase',
-              letterSpacing: '.08em', color: 'var(--text-muted)', marginBottom: 2 }}>
-              vs actual age
-            </div>
-            <div style={{
-              fontSize: 22, fontWeight: 500, lineHeight: 1,
-              color: parseFloat(latest.ageDeltaYears) <= -2 ? 'var(--green)'
-                : parseFloat(latest.ageDeltaYears) <= 1 ? 'var(--amber)'
-                : 'var(--red)',
-            }}>
-              {parseFloat(latest.ageDeltaYears) >= 0 ? '+' : ''}
-              {parseFloat(latest.ageDeltaYears).toFixed(1)} yrs
-            </div>
-          </div>
-        )}
-
-        {/* Risk score — shown pending Rakesh + Dr. Ajay approval (29 Jun 2026).
-             Constitution §III: patient-facing clinical scoring requires sign-off
-             before this block is made visible to all patients. */}
-        {latestRiskScore != null && (
-          <div>
-            <div style={{ fontSize: 10, fontWeight: 700, textTransform: 'uppercase',
-              letterSpacing: '.08em', color: 'var(--text-muted)', marginBottom: 2 }}>
-              Risk score
-            </div>
-            <div style={{
-              fontSize: 22, fontWeight: 500, lineHeight: 1,
-              color: latestRiskScore >= 60 ? 'var(--red)'
-                : latestRiskScore >= 35 ? 'var(--amber)' : 'var(--green)',
-            }}>
-              {latestRiskScore}
-              <span style={{ fontSize: 13, fontWeight: 400, marginLeft: 2,
-                color: 'var(--text-muted)' }}>/100</span>
-            </div>
-            <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 3 }}>
-              {latestRiskScore >= 60 ? 'High' : latestRiskScore >= 35 ? 'Moderate' : 'Low'}
-            </div>
-          </div>
-        )}
-
-        {overallDelta != null && history.length > 1 && (
-          <div>
-            <div style={{ fontSize: 10, fontWeight: 700, textTransform: 'uppercase',
-              letterSpacing: '.08em', color: 'var(--text-muted)', marginBottom: 2 }}>
-              Change since first draw
-            </div>
-            <div style={{ fontSize: 22, fontWeight: 500, lineHeight: 1, color: trendColor }}>
-              {parseFloat(overallDelta) >= 0 ? '+' : ''}{overallDelta} yrs
-            </div>
-            <div style={{ fontSize: 11, color: trendColor, marginTop: 3 }}>
-              {parseFloat(overallDelta) < -1 ? '↓ Improving' :
-               parseFloat(overallDelta) > 1  ? '↑ Worsening' : '→ Stable'}
-            </div>
-          </div>
-        )}
-
-        {ages.length >= 2 && (
-          <div style={{ marginLeft: 'auto', alignSelf: 'center' }}>
-            <div style={{ fontSize: 10, fontWeight: 700, textTransform: 'uppercase',
-              letterSpacing: '.08em', color: 'var(--text-muted)', marginBottom: 6 }}>
-              Trend
-            </div>
-            <Sparkline points={ages}
-              color={parseFloat(overallDelta) <= 0 ? 'var(--green)' : 'var(--red)'}
-              width={120} height={40} uid="previuAge" />
-          </div>
-        )}
-      </div>
-
-      {/* Draw-by-draw timeline */}
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-        {[...history].reverse().map((score, i) => {
-          const age   = score.previuAgeYears != null ? parseFloat(score.previuAgeYears).toFixed(1) : '—';
-          const delta = score.ageDeltaYears  != null ? parseFloat(score.ageDeltaYears).toFixed(1)  : null;
-          const dColor = delta == null ? 'var(--text-muted)'
-            : parseFloat(delta) <= -2 ? 'var(--green)'
-            : parseFloat(delta) <= 1  ? 'var(--amber)'
-            : 'var(--red)';
-          const isLatest = i === 0;
-
-          return (
-            <div key={score.id} style={{
-              display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 14,
-              padding: '10px 12px',
-              background: isLatest ? 'var(--bg-subtle)' : 'transparent',
-              borderRadius: 'var(--radius-md)',
-              border: isLatest ? '1px solid var(--border)' : '1px solid transparent',
-            }}>
-              {/* Timeline dot */}
-              <div style={{
-                width: 10, height: 10, borderRadius: '50%', flexShrink: 0,
-                background: isLatest ? 'var(--brand-accent)' : 'var(--border)',
-              }} />
-              {/* Date */}
-              <div style={{
-                minWidth: 90, flexShrink: 0, whiteSpace: 'nowrap',
-                fontSize: 12, color: 'var(--text-muted)',
-              }}>
-                {formatDate(score.latestDrawDate || score.createdAt)}
-              </div>
-              {/* Age */}
-              <div style={{
-                fontSize: 15, fontWeight: isLatest ? 600 : 400,
-                color: 'var(--text-primary)', minWidth: 60,
-                flexShrink: 0, whiteSpace: 'nowrap',
-              }}>
-                {age} yrs
-              </div>
-              {/* Delta */}
-              {delta != null && (
-                <div style={{
-                  fontSize: 12, color: dColor, fontWeight: 500,
-                  flexShrink: 0, whiteSpace: 'nowrap',
-                }}>
-                  {parseFloat(delta) >= 0 ? '+' : ''}{delta} vs actual
-                </div>
-              )}
-              {/* Draws used */}
-              <div style={{
-                fontSize: 11, color: 'var(--text-muted)', marginLeft: 'auto',
-                flexShrink: 0, whiteSpace: 'nowrap',
-              }}>
-                {score.drawsUsed} draw{score.drawsUsed !== 1 ? 's' : ''} used in this score
-              </div>
-            </div>
-          );
-        })}
-      </div>
-
-      <div style={{
-        marginTop: 12, fontSize: 11, color: 'var(--text-muted)',
-        fontStyle: 'italic',
-      }}>
-        Lifestyle dimension estimated from metabolic proxy — wearable + symptom inputs pending.
-      </div>
-    </>
-  );
-}
-
 // ── Risk score timeline section ──────────────────────────────────────────────
 // Sprint 13: each row now has a "View full report →" link to /patient/results/:triageId
 
@@ -366,36 +181,16 @@ function RiskTimeline({ reports, onViewReport }) {
 
   const sorted = [...reports].sort((a, b) =>
     new Date(a.drawDate || a.createdAt) - new Date(b.drawDate || b.createdAt));
-  const scores = sorted.map(r => r.consensusRiskScore).filter(s => s != null);
+
+  // Only the two most recent records are shown here — older draws remain
+  // available from each report's own history, not this summary.
+  const latestTwo = [...sorted].reverse().slice(0, 2);
 
   return (
     <>
-      {/* Sparkline overview */}
-      {scores.length >= 2 && (
-        <div style={{
-          display: 'flex', alignItems: 'center', gap: 16,
-          padding: '12px 16px', background: 'var(--bg-subtle)',
-          borderRadius: 'var(--radius-md)', marginBottom: 16,
-        }}>
-          <div>
-            <div style={{ fontSize: 10, fontWeight: 700, textTransform: 'uppercase',
-              letterSpacing: '.08em', color: 'var(--text-muted)', marginBottom: 4 }}>
-              Risk score trend
-            </div>
-            <Sparkline points={scores}
-              color={scores[scores.length - 1] >= 60 ? 'var(--red)'
-                : scores[scores.length - 1] >= 35 ? 'var(--amber)' : 'var(--green)'}
-              width={160} height={40} uid="riskScore" />
-          </div>
-          <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-            {sorted.length} total blood draw{sorted.length !== 1 ? 's' : ''} on record
-          </div>
-        </div>
-      )}
-
       {/* Report cards — most recent first */}
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-        {[...sorted].reverse().map((r, i) => {
+        {latestTwo.map((r, i) => {
           const isLatest = i === 0;
           const drawDate = formatDate(r.drawDate || r.createdAt);
           const rLevel   = r.consensusRiskLevel;
@@ -604,7 +399,7 @@ function EmptyTimeline({ onUpload, onOrder }) {
       icon="trend"
       title="Your health story starts here"
       message={'Upload your first blood test report to begin building your personal health '
-        + 'timeline. Each draw adds a chapter — your Previu Age, risk trends and marker '
+        + 'timeline. Each draw adds a chapter — your risk trends and marker '
         + 'trajectories appear here.'}
       action={{ label: 'Upload your first report', onClick: onUpload }}
       secondaryAction={{ label: 'Order a blood test', onClick: onOrder }}
@@ -694,7 +489,7 @@ export default function PatientHealthTimeline() {
         <PageHead
           eyebrow="My health timeline"
           title="Your health story"
-          subtitle="Every blood draw adds to your longitudinal health record. Your Previu Age,
+          subtitle="Every blood draw adds to your longitudinal health record. Your
                     risk trends and marker trajectories compound in value with each visit."
         />
 
@@ -720,11 +515,10 @@ export default function PatientHealthTimeline() {
 
         {!loading && hasData && (
           <>
-            {/* Section 0 — Current markers link-out. Deliberately no data
+            {/* Section 1 — Current markers link-out. Deliberately no data
                 fetched here — the full fresh/stale/never-tested breakdown
-                lives on its own page (PatientCurrentMarkersPage), reached
-                the same "link from here, not a new sidebar item" way My
-                Biological Age already is. */}
+                lives on its own page (PatientCurrentMarkersPage), reached by
+                a "link from here, not a new sidebar item" the same way. */}
             <Section
               title="Your current markers"
               subtitle="Every draw on file, not just your latest report"
@@ -737,30 +531,9 @@ export default function PatientHealthTimeline() {
               </div>
             </Section>
 
-            {/* Section 1 — Previu Age trajectory */}
+            {/* Section 2 — Health records (latest 2 consensus risk scores) */}
             <Section
-              title="Biological age over time"
-              subtitle="Powered by Previu Age Engine"
-              action={<CardLink to="/patient/previu-age">View full breakdown</CardLink>}
-            >
-              <PreviuAgeTrajectory
-                history={ageHistory}
-                latestRiskScore={
-                  // Derive from most recent triage report.
-                  // ⚠ Pending Rakesh + Dr. Ajay sign-off (Constitution §III) before
-                  // making this visible to all patients beyond internal testing.
-                  reports.length > 0
-                    ? [...reports]
-                        .sort((a, b) => new Date(b.drawDate || b.createdAt) - new Date(a.drawDate || a.createdAt))[0]
-                        ?.consensusRiskScore ?? null
-                    : null
-                }
-              />
-            </Section>
-
-            {/* Section 2 — Risk score timeline */}
-            <Section
-              title="Risk score per draw"
+              title="Health Records"
               subtitle="Consensus score from Claude"
             >
               <RiskTimeline
