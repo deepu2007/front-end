@@ -41,61 +41,85 @@ const PAD_BOTTOM = 70;
 // box regardless of how tightly points are actually spaced (full history on
 // a narrow phone can pack points closer than LABEL_W), so adjacent labels'
 // boxes can genuinely overlap — staggering means that only ever happens
-// between same-row labels, which sit a full POINT_SPACING*2 apart and never
-// collide, instead of between adjacent ones, which is what read as jumbled/
+// between same-row labels, which sit a full node-spacing*2 apart (see
+// HealthScoreChart's `spacing`) and never collide, instead of between
+// adjacent ones, which is what read as jumbled/
 // concatenated text before this. The stagger itself has to clear a whole
 // label's own two-line content (10px date line + 11px description line at
 // 1.3 line-height, ~27px) — an earlier pass staggered by only 20px, which is
 // less than that content is tall, so the staggered row's text still
 // vertically overlapped the row above it instead of clearing it.
 const LABEL_STAGGER_Y = 28;
-// Of the two "past" points, baseline sits at the left edge and latest is
-// centered in the visible card width — see HealthScoreChart. The
-// future/tentative point, when there is one, is positioned independently
-// of where latest sits: it's a further fixed POINT_SPACING beyond
-// pastPlotW's own right edge, off the right edge of the default
-// (scrolled-left) view, so only baseline/latest/"Started care" show
-// without scrolling and the user has to scroll right to reveal what's
-// coming up next. LABEL_W (each point's date/description box) is wide
-// enough for the longest label this chart actually shows — "Follow-up
-// planned →".
-const POINT_SPACING = 90;
+// Every node on this chart — baseline, "Started care", latest, and the
+// future/tentative point, whichever of those exist — sits at an equal,
+// fixed gap from its neighbors (see HealthScoreChart's `spacing`),
+// VISIBLE_COUNT of them spanning the plot edge-to-edge with no scrolling
+// needed; any further nodes continue at that same spacing past the right
+// edge and are reached by scrolling. LABEL_W (each point's date/
+// description box) is wide enough for the longest label this chart
+// actually shows — "Follow-up planned →".
+const VISIBLE_COUNT_MOBILE = 3;
+const VISIBLE_COUNT_DESKTOP = 4;
 const LABEL_W = 130;
 
 function toHealthScore(riskScore) {
   return riskScore == null ? null : Math.max(0, Math.min(100, 100 - riskScore));
 }
 
-// Maps a date onto the chart's existing (x,y) points by linear
-// interpolation — this chart's x-axis isn't a true date scale, so a
-// milestone that isn't one of the plotted points (like "Started care",
-// which carries no health score to plot) needs its position found by
-// where its date falls BETWEEN two points that ARE positioned, rather
-// than read directly off an axis. Interpolating y too (not just x) is
-// what lets this milestone sit ON the existing line/curve like a real
-// node, instead of floating at some unrelated height. Clamps to the
-// first/last point when the date is outside the plotted range entirely.
-function interpolatePointForDate(points, dateStr) {
-  if (!points.length) return null;
+// Interpolates a Y value (height on the score line) for a date that isn't
+// one of the scored points — used for "Started care" (patient
+// registration), which carries no health score of its own but should
+// still sit ON the existing baseline→latest curve at its own
+// chronological position, the same way a real reading would. X is NOT
+// interpolated any more — see insertStartedCare/buildTimeline below: every
+// node, scored or not, now gets an equally spaced slot by its position in
+// the sequence, not by date, so only the vertical position needs solving
+// for here. Clamps to the first/last scored point when the date is
+// outside the scored range entirely.
+function interpolateYForDate(scoredPoints, dateStr) {
+  if (!scoredPoints.length) return null;
   const t = new Date(dateStr).getTime();
   if (Number.isNaN(t)) return null;
-  if (t <= new Date(points[0].date).getTime()) return { x: points[0].x, y: points[0].y };
-  const lastIdx = points.length - 1;
-  if (t >= new Date(points[lastIdx].date).getTime()) {
-    return { x: points[lastIdx].x, y: points[lastIdx].y };
-  }
+  const lastIdx = scoredPoints.length - 1;
+  if (t <= new Date(scoredPoints[0].date).getTime()) return scoredPoints[0].y;
+  if (t >= new Date(scoredPoints[lastIdx].date).getTime()) return scoredPoints[lastIdx].y;
   for (let i = 0; i < lastIdx; i++) {
-    const t0 = new Date(points[i].date).getTime();
-    const t1 = new Date(points[i + 1].date).getTime();
+    const t0 = new Date(scoredPoints[i].date).getTime();
+    const t1 = new Date(scoredPoints[i + 1].date).getTime();
     if (t >= t0 && t <= t1) {
       const frac = t1 === t0 ? 0 : (t - t0) / (t1 - t0);
-      return {
-        x: points[i].x + frac * (points[i + 1].x - points[i].x),
-        y: points[i].y + frac * (points[i + 1].y - points[i].y),
-      };
+      return scoredPoints[i].y + frac * (scoredPoints[i + 1].y - scoredPoints[i].y);
     }
   }
-  return { x: points[lastIdx].x, y: points[lastIdx].y };
+  return scoredPoints[lastIdx].y;
+}
+
+// Inserts "Started care" (the patient's registration date) into the
+// scored baseline/latest sequence as a real, dated node, at its actual
+// chronological position — registration is not guaranteed to be
+// chronologically first: a report's draw date can predate registration
+// (history the patient brought with them — see V90's migration comment on
+// registeredAt), so it can land before baseline, between baseline and
+// latest, or (rarer) after latest.
+//
+// This used to be a separate floating overlay, positioned by
+// interpolating BOTH x and y onto the baseline→latest line. That gave it
+// no date of its own to show — nothing else ever read startedAt's actual
+// value — and whenever it interpolated on or past the latest point's
+// date (i.e. registration landed at or after the most recent report), it
+// collapsed onto that point's exact (x,y) with nothing to tell the two
+// apart. Folding it into the same sequence every other point renders
+// through fixes both: it gets the standard date/label treatment in
+// HealthScoreChart's shared per-point rendering, and its own equally
+// spaced slot instead of a shared one.
+function insertStartedCare(scoredPast, startedAt) {
+  if (!startedAt) return scoredPast;
+  const entry = { date: startedAt, label: 'Started care', healthScore: null, kind: 'started' };
+  const t = new Date(startedAt).getTime();
+  const insertAt = scoredPast.findIndex(n => t < new Date(n.date).getTime());
+  const result = [...scoredPast];
+  result.splice(insertAt === -1 ? result.length : insertAt, 0, entry);
+  return result;
 }
 
 // Catmull-Rom-to-Bezier smoothing (tension 1/6, the standard value) — turns
@@ -174,9 +198,23 @@ function HealthScoreChart({ journey }) {
     return () => observer.disconnect();
   }, []);
 
-  const past = buildScoreNodes(journey.milestones, null);
-  const nodes = buildScoreNodes(journey.milestones, journey.nextMilestone);
-  const n = nodes.length;
+  // past[0] is baseline, tagged explicitly rather than inferred from
+  // position — once "Started care" is folded into the sequence below it
+  // can itself land at index 0 (registration can predate a brought-in
+  // historical baseline report), and the "Baseline" label must still
+  // follow the actual baseline milestone, not whichever node ends up
+  // first.
+  const past = buildScoreNodes(journey.milestones, null)
+    .map((p, i) => ({ ...p, isBaseline: i === 0 }));
+  const withFuture = buildScoreNodes(journey.milestones, journey.nextMilestone);
+  const future = withFuture.length > past.length ? withFuture[withFuture.length - 1] : null;
+
+  // baseline + "Started care" + latest, in date order (insertStartedCare
+  // no-ops if there's no registration date), then the future/tentative
+  // point always last — it's a projection, not a dated fact to sort by.
+  const timelineBase = insertStartedCare(past, journey.startedAt);
+  const timeline = future ? [...timelineBase, future] : timelineBase;
+  const n = timeline.length;
 
   const updateScrollButtons = React.useCallback(() => {
     const el = containerRef.current;
@@ -185,10 +223,11 @@ function HealthScoreChart({ journey }) {
     setCanScrollRight(el.scrollLeft < el.scrollWidth - el.clientWidth - 2);
   }, []);
 
-  // Defaults to the LEFT (baseline/latest/"Started care", no scrolling
+  // Defaults to the LEFT (baseline/"Started care"/latest, no scrolling
   // needed) rather than jumping straight to the upcoming/tentative point —
-  // that point is deliberately placed just past the visible edge (see
-  // POINT_SPACING above), and scrolling RIGHT is how you reveal it.
+  // that point is deliberately placed at the same fixed spacing past
+  // whichever nodes fit in view, off the right edge, and scrolling RIGHT
+  // is how you reveal it.
   useLayoutEffect(() => {
     const el = containerRef.current;
     if (!el) return;
@@ -212,7 +251,7 @@ function HealthScoreChart({ journey }) {
   // vertical space.
   const CHART_H = containerWidth < 400 ? 166 : 206;
 
-  const latest = past[past.length - 1];
+  const latestScore = past[past.length - 1].healthScore;
   const scores = past.map(p => p.healthScore);
   const minScore = Math.min(...scores);
   const maxScore = Math.max(...scores);
@@ -222,35 +261,50 @@ function HealthScoreChart({ journey }) {
   const axisMax = Math.min(100, Math.ceil((maxScore + 8) / 10) * 10);
   const axisRange = Math.max(10, axisMax - axisMin);
 
-  // First node (baseline) stays pinned to the left edge. Second node
-  // (latest), when there is one, used to be stretched all the way to the
-  // right edge — full-bleed, but with only 2 points on the line that read
-  // as a long, empty gap (nothing between baseline and latest but a bare
-  // diagonal). Centering it instead halves that visual gap without
-  // touching anything else: the future/tentative point (3rd node, when
-  // there is one) still sits a fixed POINT_SPACING beyond pastPlotW's own
-  // right edge, unchanged — it was already reached by scrolling, not by
-  // sharing this stretch, so its own position and the scroll mechanics
-  // that reveal it are unaffected by where the second node now sits.
-  const hasFuture = n > past.length;
-  const pastPlotW = containerWidth - PAD_X * 2;
-  const CHART_W = hasFuture ? containerWidth + POINT_SPACING : containerWidth;
-  const scrollable = CHART_W > containerWidth + 1;
-
   const plotH = CHART_H - PAD_TOP - PAD_BOTTOM;
 
-  const points = nodes.map((node, i) => {
-    const isFutureNode = i >= past.length;
-    const x = isFutureNode
-      ? PAD_X + pastPlotW + POINT_SPACING
-      : (i === 0 ? PAD_X : PAD_X + pastPlotW / 2);
-    const y = node.healthScore == null
-      ? PAD_TOP + plotH * (1 - (latest.healthScore - axisMin) / axisRange) // future point levels with the latest real one
-      : PAD_TOP + plotH * (1 - (node.healthScore - axisMin) / axisRange);
+  // Equal spacing, viewport-windowed: VISIBLE_COUNT nodes span the plot
+  // edge-to-edge (the first at the left edge, the VISIBLE_COUNT-th at the
+  // right edge) — 3 on a phone-width card, 4 on anything wider. Any
+  // further nodes sit past the right edge at that same fixed spacing and
+  // are reached by scrolling — same scroll mechanism as before, just
+  // driven by "how many nodes actually exist" rather than a hardcoded
+  // single future-point offset. Replaces the old "baseline left edge /
+  // latest centered / future off past pastPlotW's edge" special-casing,
+  // which only ever handled exactly 2-3 nodes.
+  const visibleCount = containerWidth < 480 ? VISIBLE_COUNT_MOBILE : VISIBLE_COUNT_DESKTOP;
+  const pastPlotW = containerWidth - PAD_X * 2;
+  const spacing = pastPlotW / (visibleCount - 1);
+  const CHART_W = PAD_X * 2 + Math.max(0, n - 1) * spacing;
+  const scrollable = CHART_W > containerWidth + 1;
+
+  // Pass 1: x for every node (sequential, equally spaced) and y for every
+  // node with a real score (past) or that levels with the latest one
+  // (future). "Started care" has neither yet — its y depends on every
+  // past point's y already being known, so it's solved in pass 2 below.
+  const scoredForInterpolation = [];
+  const withXY = timeline.map((node, i) => {
+    const x = PAD_X + i * spacing;
+    let y = null;
+    if (node.kind === 'past') {
+      y = PAD_TOP + plotH * (1 - (node.healthScore - axisMin) / axisRange);
+      scoredForInterpolation.push({ date: node.date, y });
+    } else if (node.kind === 'future') {
+      y = PAD_TOP + plotH * (1 - (latestScore - axisMin) / axisRange); // levels with the latest real reading
+    }
     return { ...node, x, y };
   });
 
-  const solidPoints = points.slice(0, past.length);
+  // Pass 2: "Started care" sits on the interpolated score line between its
+  // neighboring scored points (or clamps to whichever end it falls
+  // outside of) — same idea the old x+y overlay used, just for y alone
+  // now that x is a fixed sequential slot.
+  const points = withXY.map(p =>
+    p.kind === 'started' ? { ...p, y: interpolateYForDate(scoredForInterpolation, p.date) } : p);
+
+  const latestIdx = points.map(p => p.kind).lastIndexOf('past');
+
+  const solidPoints = points.filter(p => p.kind !== 'future');
   const solidPathD = solidPoints.length > 1
     ? `M ${solidPoints[0].x},${solidPoints[0].y}` + smoothPathCommands(solidPoints)
     : null;
@@ -259,17 +313,9 @@ function HealthScoreChart({ journey }) {
       + smoothPathCommands(solidPoints)
       + ` L ${solidPoints[solidPoints.length - 1].x},${CHART_H - PAD_BOTTOM} Z`
     : null;
-  const dashedPath = points.length > past.length
-    ? `${points[past.length - 1].x},${points[past.length - 1].y} ${points[n - 1].x},${points[n - 1].y}`
+  const dashedPath = future
+    ? `${solidPoints[solidPoints.length - 1].x},${solidPoints[solidPoints.length - 1].y} ${points[n - 1].x},${points[n - 1].y}`
     : null;
-
-  // "Started care" (registration) has no health score, so it's never one of
-  // `points` — buildScoreNodes filters to scored milestones only. Its (x,y)
-  // is interpolated onto the past points' line (baseline → latest), so it
-  // reads as a node on that line and — since the past segment is exactly
-  // what the default (scrolled-left) view shows — stays visible alongside
-  // baseline and latest without needing a scroll.
-  const startedCare = journey.startedAt ? interpolatePointForDate(points.slice(0, past.length), journey.startedAt) : null;
 
   function scrollByPage(direction) {
     const el = containerRef.current;
@@ -310,16 +356,23 @@ function HealthScoreChart({ journey }) {
           )}
 
           {points.map((p, i) => {
-            const isLatest = i === past.length - 1;
+            const isLatest = i === latestIdx;
             const isFuture = p.kind === 'future';
-            const isFirst = i === 0;
+            // "Started care" gets the same solid-dot treatment as a real
+            // reviewed report — product feedback was that it should read
+            // as one more node on this timeline, not a lesser marker —
+            // and now runs through this same shared per-point rendering
+            // (date + label in the standard bottom row, same stagger
+            // logic) instead of a separate floating overlay with no date
+            // of its own.
+            const isStarted = p.kind === 'started';
+            const solidDot = isLatest || isStarted;
             const r = isLatest ? 7 : isFuture ? 6 : 4.5;
             const labelX = Math.max(0, Math.min(CHART_W - LABEL_W, p.x - LABEL_W / 2));
             const stagger = i % 2 === 1 ? LABEL_STAGGER_Y : 0;
             const labelY = CHART_H - PAD_BOTTOM + 6 + stagger;
-            const isHollowPast = !isLatest && !isFuture;
             return (
-              <g key={`${p.date}-${i}`}>
+              <g key={`${p.date}-${p.kind}-${i}`}>
                 {isLatest && <circle cx={p.x} cy={p.y} r={r * 3.4} fill="url(#healthScoreGlow)" />}
                 {stagger > 0 && (
                   <line x1={p.x} y1={CHART_H - PAD_BOTTOM + 2} x2={p.x} y2={labelY - 2}
@@ -333,9 +386,9 @@ function HealthScoreChart({ journey }) {
                 )}
                 <circle
                   cx={p.x} cy={p.y} r={r}
-                  fill={isFuture || isHollowPast ? 'var(--bg-surface)' : 'var(--teal)'}
-                  stroke={isFuture ? 'var(--amber)' : isHollowPast ? 'var(--teal)' : 'none'}
-                  strokeWidth={isFuture ? 1.5 : isHollowPast ? 2 : 0}
+                  fill={solidDot ? 'var(--teal)' : 'var(--bg-surface)'}
+                  stroke={isFuture ? 'var(--amber)' : solidDot ? 'none' : 'var(--teal)'}
+                  strokeWidth={isFuture ? 1.5 : solidDot ? 0 : 2}
                   strokeDasharray={isFuture ? '2 2' : undefined}
                 />
                 <foreignObject x={labelX} y={labelY} width={LABEL_W} height={PAD_BOTTOM - 6 - stagger}>
@@ -346,36 +399,17 @@ function HealthScoreChart({ journey }) {
                   }}>
                     <div style={{ color: 'var(--text-muted)' }}>{formatShortDate(p.date)}</div>
                     <div style={{
-                      color: isFuture ? 'var(--amber)' : isLatest ? 'var(--teal)' : 'var(--text-muted)',
+                      color: isFuture ? 'var(--amber)' : solidDot ? 'var(--teal)' : 'var(--text-muted)',
                       fontWeight: isLatest || isFuture ? 700 : 500, fontSize: 11,
                       whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
                     }}>
-                      {isFirst ? 'Baseline' : isFuture ? `${p.label} →` : p.label}
+                      {p.isBaseline ? 'Baseline' : isFuture ? `${p.label} →` : p.label}
                     </div>
                   </div>
                 </foreignObject>
               </g>
             );
           })}
-
-          {/* Same node styling as a real reviewed report (solid teal dot) —
-              per product feedback, so "Started care" reads as one more node
-              on this timeline. Its label sits ABOVE the dot instead of in
-              the shared bottom row the past points' date/label boxes
-              share: "Started care" always falls BETWEEN two of them (it's
-              not one of the evenly-spaced indexed points), and that row
-              has no spare width for an extra label. Mirrors how a
-              health-score number is already shown above its own point
-              (see p.y - r - 4 above) — same idea, different point. */}
-          {startedCare && (
-            <g>
-              <circle cx={startedCare.x} cy={startedCare.y} r={4.5} fill="var(--teal)" />
-              <text x={startedCare.x} y={startedCare.y - 4.5 - 4} textAnchor="middle"
-                fontSize="10" fontWeight="700" fontFamily="var(--font-body)" fill="var(--teal)">
-                Started care
-              </text>
-            </g>
-          )}
         </svg>
       </div>
 
