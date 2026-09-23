@@ -348,36 +348,27 @@ function HealthScoreChart({ journey }) {
             );
           })}
 
-          {/* Same node styling as a real reviewed report (solid teal dot,
-              same two-line date+label box) — a deliberate choice, per
-              product feedback, over the earlier off-axis marker+flag
+          {/* Same node styling as a real reviewed report (solid teal dot) —
+              per product feedback, over the earlier off-axis marker+flag
               treatment, so "Started care" reads as one more node on this
-              timeline rather than a separate annotation. Never staggered:
-              it usually sits close in x to the latest report, which IS
-              staggered (odd index), so keeping this one in the base row
-              is what keeps the two labels from overlapping. */}
+              timeline. Its label sits ABOVE the dot instead of in the
+              shared bottom row the 3 main points' date/label boxes share:
+              "Started care" always falls BETWEEN two of them (it's not one
+              of the evenly-spaced indexed points), and that row has no
+              spare width for a 4th label — LABEL_W (130px) already uses
+              most of the ~170-190px gap between adjacent points, so no
+              stagger-row choice avoids it colliding with whichever point
+              it lands closest to (this is what the screenshot's
+              "3 Sept 20263 Dec 2026" / overlapping text was). Mirrors how
+              a health-score number is already shown above its own point
+              (see p.y - r - 8 below) — same idea, different point. */}
           {startedCare && (
             <g>
               <circle cx={startedCare.x} cy={startedCare.y} r={4.5} fill="var(--teal)" />
-              <foreignObject
-                x={Math.max(0, Math.min(CHART_W - LABEL_W, startedCare.x - LABEL_W / 2))}
-                y={CHART_H - PAD_BOTTOM + 6}
-                width={LABEL_W} height={PAD_BOTTOM - 6}
-              >
-                {/* eslint-disable-next-line react/no-unknown-property */}
-                <div xmlns="http://www.w3.org/1999/xhtml" style={{
-                  textAlign: 'center',
-                  fontFamily: 'var(--font-body)', lineHeight: 1.3, fontSize: 10,
-                }}>
-                  <div style={{ color: 'var(--text-muted)' }}>{formatShortDate(journey.startedAt)}</div>
-                  <div style={{
-                    color: 'var(--teal)', fontWeight: 700, fontSize: 11,
-                    whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
-                  }}>
-                    Started care
-                  </div>
-                </div>
-              </foreignObject>
+              <text x={startedCare.x} y={startedCare.y - 4.5 - 8} textAnchor="middle"
+                fontSize="10" fontWeight="700" fontFamily="var(--font-body)" fill="var(--teal)">
+                Started care
+              </text>
             </g>
           )}
         </svg>
@@ -545,7 +536,6 @@ export default function PatientTodayView({ patient, summary, journey, recordsCou
 
   const past = buildScoreNodes(journey.milestones, null);
   const trendPct = computeTrendPct(past);
-  const latestHealthScore = past.length ? past[past.length - 1].healthScore : null;
 
   // Each maps to wherever a patient actually clears it — "N things need your
   // attention" can bundle any combination of the three, so the banner text
@@ -561,16 +551,6 @@ export default function PatientTodayView({ patient, summary, journey, recordsCou
     <div className="page-shell page-shell--wide today-page" style={{ display: 'flex', flexDirection: 'column' }}>
       {/* ── Health Score hero ── */}
       <div className="card today-hero-card" style={{ margin: 0, position: 'relative' }}>
-        {latestHealthScore != null && (
-          <div style={{ textAlign: 'center', marginBottom: 4 }}>
-            <div className="today-score" style={{ fontFamily: 'var(--font-display)', fontSize: 44, fontWeight: 700, color: 'var(--text-primary)', lineHeight: 1 }}>
-              {latestHealthScore}
-            </div>
-            <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: '0.12em', color: 'var(--teal)', textTransform: 'uppercase' }}>
-              Health Score
-            </div>
-          </div>
-        )}
         {/* Capped and centered so the line chart stays a readable "sparkline"
            density instead of stretching paper-thin across a wide desktop
            hero card — the surrounding score/greeting/trend text is free to
