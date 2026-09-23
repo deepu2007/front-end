@@ -64,30 +64,38 @@ function toHealthScore(riskScore) {
   return riskScore == null ? null : Math.max(0, Math.min(100, 100 - riskScore));
 }
 
-// Maps a date onto the chart's existing point x-positions by linear
+// Maps a date onto the chart's existing (x,y) points by linear
 // interpolation — this chart's x-axis is index-based (each of the up-to-3
 // points gets an evenly-spaced slot, see the points.map below), not a true
 // date scale, so a milestone that isn't one of those plotted points (like
-// "Started care", which carries no health score to plot) needs its x found
-// by where its date falls between two points that ARE positioned, rather
-// than read directly off an axis. Clamps to the first/last point's x when
-// the date is outside the plotted range entirely.
-function interpolateXForDate(points, dateStr) {
+// "Started care", which carries no health score to plot) needs its
+// position found by where its date falls BETWEEN two points that ARE
+// positioned, rather than read directly off an axis. Interpolating y too
+// (not just x) is what lets this milestone sit ON the existing line/curve
+// like a real node, instead of floating at some unrelated height. Clamps
+// to the first/last point when the date is outside the plotted range
+// entirely.
+function interpolatePointForDate(points, dateStr) {
   if (!points.length) return null;
   const t = new Date(dateStr).getTime();
   if (Number.isNaN(t)) return null;
-  if (t <= new Date(points[0].date).getTime()) return points[0].x;
+  if (t <= new Date(points[0].date).getTime()) return { x: points[0].x, y: points[0].y };
   const lastIdx = points.length - 1;
-  if (t >= new Date(points[lastIdx].date).getTime()) return points[lastIdx].x;
+  if (t >= new Date(points[lastIdx].date).getTime()) {
+    return { x: points[lastIdx].x, y: points[lastIdx].y };
+  }
   for (let i = 0; i < lastIdx; i++) {
     const t0 = new Date(points[i].date).getTime();
     const t1 = new Date(points[i + 1].date).getTime();
     if (t >= t0 && t <= t1) {
       const frac = t1 === t0 ? 0 : (t - t0) / (t1 - t0);
-      return points[i].x + frac * (points[i + 1].x - points[i].x);
+      return {
+        x: points[i].x + frac * (points[i + 1].x - points[i].x),
+        y: points[i].y + frac * (points[i + 1].y - points[i].y),
+      };
     }
   }
-  return points[lastIdx].x;
+  return { x: points[lastIdx].x, y: points[lastIdx].y };
 }
 
 // Catmull-Rom-to-Bezier smoothing (tension 1/6, the standard value) — turns
@@ -247,11 +255,11 @@ function HealthScoreChart({ journey }) {
     : null;
 
   // "Started care" (registration) has no health score, so it's never one of
-  // `points` — buildScoreNodes filters to scored milestones only. Plotted
-  // separately, near the axis rather than the curve, since it doesn't have
-  // a y-value the way a scored point does.
-  const startedCareX = journey.startedAt ? interpolateXForDate(points, journey.startedAt) : null;
-  const startedCareY = CHART_H - PAD_BOTTOM - 8;
+  // `points` — buildScoreNodes filters to scored milestones only. Its (x,y)
+  // is interpolated onto the same line/curve the real points sit on, so it
+  // reads as a node on the timeline rather than a marker floating near the
+  // axis on its own.
+  const startedCare = journey.startedAt ? interpolatePointForDate(points, journey.startedAt) : null;
 
   function scrollByPage(direction) {
     const el = containerRef.current;
@@ -340,23 +348,34 @@ function HealthScoreChart({ journey }) {
             );
           })}
 
-          {startedCareX != null && (
+          {/* Same node styling as a real reviewed report (solid teal dot,
+              same two-line date+label box) — a deliberate choice, per
+              product feedback, over the earlier off-axis marker+flag
+              treatment, so "Started care" reads as one more node on this
+              timeline rather than a separate annotation. Never staggered:
+              it usually sits close in x to the latest report, which IS
+              staggered (odd index), so keeping this one in the base row
+              is what keeps the two labels from overlapping. */}
+          {startedCare && (
             <g>
-              <line x1={startedCareX} y1={CHART_H - PAD_BOTTOM} x2={startedCareX} y2={startedCareY}
-                stroke="var(--purple)" strokeWidth="1.5" strokeDasharray="2 2" />
-              <circle cx={startedCareX} cy={startedCareY} r="4" fill="var(--purple)" />
+              <circle cx={startedCare.x} cy={startedCare.y} r={4.5} fill="var(--teal)" />
               <foreignObject
-                x={Math.max(0, Math.min(CHART_W - LABEL_W, startedCareX - LABEL_W / 2))}
-                y={Math.max(0, startedCareY - 22)}
-                width={LABEL_W} height={20}
+                x={Math.max(0, Math.min(CHART_W - LABEL_W, startedCare.x - LABEL_W / 2))}
+                y={CHART_H - PAD_BOTTOM + 6}
+                width={LABEL_W} height={PAD_BOTTOM - 6}
               >
                 {/* eslint-disable-next-line react/no-unknown-property */}
                 <div xmlns="http://www.w3.org/1999/xhtml" style={{
-                  textAlign: 'center', fontFamily: 'var(--font-body)',
-                  fontSize: 10, fontWeight: 700, color: 'var(--purple)',
-                  whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
+                  textAlign: 'center',
+                  fontFamily: 'var(--font-body)', lineHeight: 1.3, fontSize: 10,
                 }}>
-                  🚩 Started care
+                  <div style={{ color: 'var(--text-muted)' }}>{formatShortDate(journey.startedAt)}</div>
+                  <div style={{
+                    color: 'var(--teal)', fontWeight: 700, fontSize: 11,
+                    whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
+                  }}>
+                    Started care
+                  </div>
                 </div>
               </foreignObject>
             </g>
