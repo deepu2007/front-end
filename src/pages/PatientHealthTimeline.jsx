@@ -416,7 +416,13 @@ function RiskTimeline({ reports, onViewReport }) {
               borderLeft: `3px solid ${riskColor(rLevel)}`,
               borderRadius: 'var(--radius-md)',
             }}>
-              {/* Top row: date + badge + previu state + confidence */}
+              {/* Top row: date + badge + previu state.
+                  confidenceLevel (LOW/MODERATE/HIGH — draw-count-based
+                  trend confidence, see HealthRecordService.java) is
+                  deliberately not shown here: it's a clinical judgement for
+                  Doctor/Navigator, not something a patient should see
+                  unexplained next to their risk score. DoctorTriageView.jsx
+                  and the navigator's HealthRecordsTab.js still show it. */}
               <div style={{ display: 'flex', alignItems: 'flex-start', gap: 12, flexWrap: 'wrap' }}>
                 {/* Date + Latest label */}
                 <div style={{ minWidth: 95 }}>
@@ -455,16 +461,6 @@ function RiskTimeline({ reports, onViewReport }) {
                     border: '1px solid var(--border)',
                   }}>
                     {previuSt}
-                  </div>
-                )}
-
-                {/* Confidence */}
-                {r.confidenceLevel && (
-                  <div style={{
-                    fontSize: 10, color: 'var(--text-muted)', flexShrink: 0,
-                    alignSelf: 'center', marginLeft: 'auto',
-                  }}>
-                    {r.confidenceLevel}
                   </div>
                 )}
               </div>
