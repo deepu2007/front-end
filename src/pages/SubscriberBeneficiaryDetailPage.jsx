@@ -31,7 +31,6 @@ import EmptyState from '../components/EmptyState';
 import RiskBadge from '../components/RiskBadge';
 import { useAutoTriage, TRIAGE_STAGES } from '../components/healthrecords/useAutoTriage';
 import IdentityMismatchModal from '../components/healthrecords/IdentityMismatchModal';
-import RiskModelSelect, { DEFAULT_MODEL_SELECTION } from '../components/RiskModelSelect';
 
 const TAB_OVERVIEW     = 'Overview';
 const TAB_REPORTS      = 'Health Reports';
@@ -213,7 +212,6 @@ export default function SubscriberBeneficiaryDetailPage() {
   const [notes, setNotes] = useState(null);
   const [error, setError] = useState('');
   const [uploading, setUploading] = useState(false);
-  const [modelSelection, setModelSelection] = useState(DEFAULT_MODEL_SELECTION);
   const [uploadError, setUploadError] = useState('');
 
   const [activeTab, setActiveTab] = useState(TAB_OVERVIEW);
@@ -295,7 +293,7 @@ export default function SubscriberBeneficiaryDetailPage() {
 
       if (isBloodTest) {
         const { status, triageResult, error: outcomeError } = await autoTriage.runAutoTriage(
-          uploadRes.data, file, null, patientId, null, subscriberApiOverrides, modelSelection
+          uploadRes.data, file, null, patientId, null, subscriberApiOverrides
         );
         if (triageResult) {
           toast.success('Triage complete.');
@@ -415,9 +413,6 @@ export default function SubscriberBeneficiaryDetailPage() {
             style={{ display: 'none' }} accept="image/*,application/pdf" />
         </label>
       </div>
-      {/* Escalation model — V105: both models always run; applies to which
-          one's verdict becomes the risk of record for the upload above */}
-      <RiskModelSelect value={modelSelection} onChange={setModelSelection} disabled={uploadBusy} />
     </div>
   );
 

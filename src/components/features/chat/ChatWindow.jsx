@@ -132,7 +132,7 @@ function QuickActions({ onSelect, disabled }) {
 
 // ─── Main ChatWindow ─────────────────────────────────────────────────────────
 export default function ChatWindow({
-  displayMessages, isLoading, onSend, onUpload, onConfirmUploadType, onConfirmModelSelection, onClear, patient, onClose, compact,
+  displayMessages, isLoading, onSend, onUpload, onConfirmUploadType, onClear, patient, onClose, compact,
   welcomeSummary, initialPrompt, autoSend = false, summaryReady = true, assistantMode = 'LIGHT',
 }) {
   // LIGHT (default) is the simplified assistant screen — no quick-action
@@ -388,7 +388,6 @@ export default function ChatWindow({
                   timestamp={formatTime(ts)}
                   compact={compact}
                   onConfirmUploadType={onConfirmUploadType}
-                  onConfirmModelSelection={onConfirmModelSelection}
                   showAvatar={!nextIsAssistant}
                 />
               </React.Fragment>

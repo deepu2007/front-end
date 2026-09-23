@@ -96,11 +96,6 @@ export function useChat(patient, triageContext) {
   // (not serializable, and we don't want re-renders holding onto it), so a
   // ref-backed Map is the right tool here.
   const pendingFilesRef = useRef(new Map());
-  // Sep 2026, V105: staged { record, file, drawDate } waiting on the patient
-  // to pick a risk model (model_selection_picker widget) — same ref-backed
-  // pattern as pendingFilesRef, keyed by its own pickerId since it's staged
-  // one step later (after upload, not after attach).
-  const pendingModelSelectionRef = useRef(new Map());
 
   // Mirror useAutoTriage's stage into whichever upload_status widget message
   // is currently active. uploadIdRef (not array index) survives re-renders
@@ -502,42 +497,8 @@ export function useChat(patient, triageContext) {
       return;
     }
 
-    // Sep 2026, V105: pause here and ask which model(s) should score this
-    // report, same reasoning as the document-type picker above — a human
-    // choosing is worth one more tap, and this is the one place in chat that
-    // will ever run auto-triage for this upload. confirmModelSelection()
-    // below is what actually calls runAutoTriage.
-    setDisplayMessages(prev => prev.map(m => m.uploadId === uploadId
-      ? { ...m, stage: 'AWAITING_MODEL_SELECTION' } : m));
-    const modelPickerId = uploadId + 1;
-    pendingModelSelectionRef.current.set(modelPickerId, { record, file, drawDate, uploadId });
-    setDisplayMessages(prev => [
-      ...prev,
-      { role: 'model_selection_picker', pickerId: modelPickerId, answered: false },
-    ]);
-  }, [patient, sendMessage]);
-
-  /**
-   * confirmModelSelection — called when the patient taps a model chip (or,
-   * for BOTH, the follow-up escalation chip) on the model_selection_picker
-   * widget staged by confirmUploadType() above. Runs the auto-triage
-   * pipeline with that choice, mirroring the tail confirmUploadType used to
-   * run unconditionally before this picker existed.
-   */
-  const confirmModelSelection = useCallback(async (pickerId, modelSelection) => {
-    const pending = pendingModelSelectionRef.current.get(pickerId);
-    pendingModelSelectionRef.current.delete(pickerId);
-    if (!pending || !patient?.id) return;
-    const { record, file, drawDate, uploadId } = pending;
-
-    setDisplayMessages(prev => prev.map(m =>
-      m.role === 'model_selection_picker' && m.pickerId === pickerId
-        ? { ...m, answered: true, chosenActiveModels: modelSelection.activeModels, chosenEscalationModel: modelSelection.escalationModel }
-        : m
-    ));
-
     uploadIdRef.current = uploadId;
-    const triageResult = await runAutoTriage(record, file, patient, patient.id, null, {}, modelSelection);
+    const triageResult = await runAutoTriage(record, file, patient, patient.id);
     if (!triageResult?.id) {
       // uploadStage/uploadError effect already marked the widget FAILED —
       // nothing further to do here.
@@ -582,6 +543,6 @@ export function useChat(patient, triageContext) {
 
   return {
     displayMessages, isLoading, error, sendMessage, stageUpload,
-    confirmUploadType, confirmModelSelection, clearChat,
+    confirmUploadType, clearChat,
   };
 }
