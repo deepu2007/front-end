@@ -23,6 +23,7 @@ import { useToast } from '../context/ToastContext';
 import { healthRecordAPI } from '../services/api';
 import TriageReportModal from '../components/healthrecords/TriageReportModal';
 import Icon from '../components/Icon';
+import CardLink from '../components/CardLink';
 
 const API_BASE = process.env.REACT_APP_API_URL
   || 'https://previuagenticplatform-production.up.railway.app/api';
@@ -104,6 +105,8 @@ const RISK_CONFIG = {
 };
 
 // ── Components ────────────────────────────────────────────────────────────
+
+const NORMAL_STATUSES = new Set(['normal', 'optimal']);
 
 function MarkerPill({ name, status }) {
   const colors = {
@@ -193,13 +196,15 @@ export default function PatientTriageResultPage() {
         if (!found) throw new Error('Result not found');
         setResult(found);
 
-        // Parse markers from claudeRawResponse for the marker list
+        // Parse markers from claudeRawResponse — kept in full (not capped)
+        // now that the only thing built from it is the flagged-marker key
+        // findings below; the complete list lives on the Markers tab.
         if (found.claudeRawResponse) {
           try {
             const raw  = JSON.parse(found.claudeRawResponse);
             const mkrs = raw.markers || raw.sub_scores?.markers || [];
             setMarkerCount(mkrs.length);
-            setMarkers(mkrs.slice(0, 8)); // show top 8
+            setMarkers(mkrs);
           } catch { /* claudeRawResponse may be null or malformed — safe to ignore */ }
         }
       } catch (e) {
@@ -286,6 +291,14 @@ export default function PatientTriageResultPage() {
         day: 'numeric', month: 'long', year: 'numeric',
       })
     : null;
+
+  // The markers this report actually flagged — same status vocabulary
+  // MarkerPill already renders, used in place of claudeKeyFindings' prose
+  // paragraph below (see NORMAL_STATUSES).
+  const flaggedMarkers = markers.filter(m => {
+    const status = (m.status || m.severity || 'normal').toLowerCase();
+    return !NORMAL_STATUSES.has(status);
+  });
 
   return (
     <PatientAppShell
@@ -418,8 +431,12 @@ export default function PatientTriageResultPage() {
             {cfg.meaning}
           </p>
 
-          {/* Key findings from Claude — if available */}
-          {result.claudeKeyFindings && (
+          {/* Key findings — the markers this report flagged, as colour-coded
+              pills (same vocabulary as MarkerPill/the Markers tab) instead
+              of a prose paragraph naming which markers to worry about. The
+              full list — flagged and normal alike — lives on the Markers
+              tab now (see the link below), not duplicated here. */}
+          {flaggedMarkers.length > 0 && (
             <div style={{
               marginTop: 14, padding: '12px 14px', borderRadius: 8,
               background: 'var(--bg-subtle)',
@@ -428,41 +445,26 @@ export default function PatientTriageResultPage() {
               <div style={{
                 fontSize: 11, fontWeight: 700, color: 'var(--text-muted)',
                 textTransform: 'uppercase', letterSpacing: '0.08em',
-                fontFamily: 'var(--font-body)', marginBottom: 6,
+                fontFamily: 'var(--font-body)', marginBottom: 8,
               }}>
                 Key findings from your report
               </div>
-              <p style={{
-                fontSize: 13, color: 'var(--text-secondary)',
-                fontFamily: 'var(--font-body)', lineHeight: 1.7, margin: 0,
-              }}>
-                {result.claudeKeyFindings}
-              </p>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                {flaggedMarkers.map((m, i) => (
+                  <MarkerPill
+                    key={m.name || i}
+                    name={m.name || m.marker}
+                    status={m.status || m.severity || 'normal'}
+                  />
+                ))}
+              </div>
             </div>
           )}
-        </section>
 
-        {/* Markers list */}
-        {markers.length > 0 && (
-          <section style={{ marginBottom: 16 }}>
-            <h2 style={{
-              fontFamily: 'var(--font-body)', fontSize: 13, fontWeight: 700,
-              color: 'var(--text-secondary)', margin: '0 0 10px',
-              textTransform: 'uppercase', letterSpacing: '0.06em',
-            }}>
-              Your markers at a glance
-            </h2>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-              {markers.map((m, i) => (
-                <MarkerPill
-                  key={m.name || i}
-                  name={m.name || m.marker}
-                  status={m.status || m.severity || 'normal'}
-                />
-              ))}
-            </div>
-          </section>
-        )}
+          <div style={{ marginTop: 14 }}>
+            <CardLink to="/patient/markers">See all your current markers</CardLink>
+          </div>
+        </section>
 
         {/* What to do next */}
         <section style={{
