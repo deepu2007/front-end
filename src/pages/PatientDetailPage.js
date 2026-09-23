@@ -1,13 +1,17 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { AppShell } from '../components/Layout';
-import { patientAPI, appointmentAPI, addressAPI, doctorNoteAPI, effectivePanelAPI } from '../services/api';
+import { patientAPI, appointmentAPI, addressAPI, doctorNoteAPI, effectivePanelAPI, healthRecordAPI } from '../services/api';
 import { doctorActionItemAPI } from '../services/doctorApi';
 import PatientActivityTrail from '../components/PatientActivityTrail';
-// healthRecordAPI is used inside HealthRecordsTab directly — not needed here
 import HealthRecordsTab from '../components/healthrecords/HealthRecordsTab';
 import EffectivePanelTab from '../components/healthrecords/EffectivePanelTab';
 import PatientConfoundsTab from '../components/healthrecords/PatientConfoundsTab';
+// LifestyleTab is the same Layer 3 AI lifestyle panel the triage report shows
+// navigators (TriageReportModal) and doctors (DoctorTriageView reuses it the
+// same way) — reused here rather than rebuilt so all three surfaces stay in
+// sync with the one polling/rendering implementation.
+import { LifestyleTab, injectCss as injectTriageReportCss } from '../components/healthrecords/TriageReportModal';
 import SubscriberLinkPanel from '../components/SubscriberLinkPanel';
 import NavigatorReassignPanel from '../components/NavigatorReassignPanel';
 import PlanBadge from '../components/PlanBadge';
@@ -21,7 +25,7 @@ import { resolveNavigatorId } from '../utils/currentNavigator';
 // this entry point (and the standalone /lab-triage route in App.js) is
 // removed. Re-add 'Lab Triage' to TABS + the LabTriageTab import + the
 // panel render below to restore it.
-const TABS = ['Overview', 'Appointments', 'Health Records', 'Current Markers', 'Confounds', 'Addresses', 'Notes', 'Care Plan', 'Activity'];
+const TABS = ['Overview', 'Appointments', 'Health Records', 'Current Markers', 'Lifestyle', 'Confounds', 'Addresses', 'Notes', 'Care Plan', 'Activity'];
 
 // Matches PatientCarePlanPage.jsx's (patient-facing) PRIORITY_CONFIG so a
 // navigator sees the same priority colours/labels the patient does.
@@ -62,6 +66,7 @@ export default function PatientDetailPage() {
   const autoOpenRecordId = searchParams.get('recordId') || null;
   const [loading,      setLoading]      = useState(true);
   const [recommendedRetests, setRecommendedRetests] = useState(0);
+  const [latestLifestyleTriage, setLatestLifestyleTriage] = useState(null);
 
   // Reschedule modal state — kept local to this component, not in URL/global state
   const [rescheduleTarget, setRescheduleTarget] = useState(null); // appointment object or null
@@ -114,6 +119,32 @@ export default function PatientDetailPage() {
       .then(res => setRecommendedRetests(res.data?.recommendations?.length || 0))
       .catch(() => {});
   }, [id]);
+
+  // Lifestyle tab needs the patient's most recent BLOOD_TEST triage — the
+  // only triage type LifestyleRecommendationService generates a lifestyle
+  // plan for (see HealthRecordService.saveTriageResult). triage-history
+  // already returns lifestyleRecommendation/lifestyleGeneratedAt/
+  // healthRecordId per record, so no extra endpoint is needed — same
+  // "failure here is just no content, never a page error" pattern as the
+  // retests badge above.
+  useEffect(() => {
+    if (!id) return;
+    healthRecordAPI.getTriageHistory(id)
+      .then(res => {
+        const data = Array.isArray(res.data) ? res.data : res.data?.content || [];
+        const bloodTests = data.filter(t => t.triageType === 'BLOOD_TEST');
+        const [latest] = bloodTests.sort((a, b) =>
+          new Date(b.createdAt || b.drawDate) - new Date(a.createdAt || a.drawDate));
+        setLatestLifestyleTriage(latest || null);
+      })
+      .catch(() => {});
+  }, [id]);
+
+  // LifestyleTab (reused from TriageReportModal) renders .rpt-* classes that
+  // only exist once injected — TriageReportModal injects them itself when
+  // it mounts, but here we're rendering the tab standalone, the same way
+  // DoctorTriageView.jsx already has to.
+  useEffect(() => { injectTriageReportCss(); }, []);
 
   // Resolved once on mount, same pattern ProfilePage.js uses — a failure here
   // just leaves the Confounds tab's log form without an author id (the
@@ -406,6 +437,31 @@ export default function PatientDetailPage() {
       {activeTab === 'Current Markers' && (
         <div className="fade-in-up">
           <EffectivePanelTab patient={patient} />
+        </div>
+      )}
+
+      {/* ── LIFESTYLE ── */}
+      {activeTab === 'Lifestyle' && (
+        <div className="fade-in-up">
+          {latestLifestyleTriage
+            ? (
+              <LifestyleTab
+                triage={latestLifestyleTriage}
+                patientId={id}
+                recordId={latestLifestyleTriage.healthRecordId}
+              />
+            )
+            : (
+              <div className="card">
+                <div className="empty-state">
+                  <div className="empty-icon empty-icon--badge" aria-hidden="true"><Icon name="heart" size={20} /></div>
+                  <div className="empty-title">No lifestyle recommendation yet</div>
+                  <div className="empty-desc">
+                    A personalised lifestyle plan generates automatically once a blood test triage is completed.
+                  </div>
+                </div>
+              </div>
+            )}
         </div>
       )}
 
