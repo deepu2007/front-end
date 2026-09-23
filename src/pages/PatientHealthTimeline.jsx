@@ -10,7 +10,12 @@
 //
 // Sections:
 //   1. Health records — consensus risk score per draw (from triage reports),
-//      2 most recent shown by default, "Show earlier" reveals more.
+//      a horizontally scrollable rail (oldest → newest, left → right,
+//      scrolled to the newest by default) with left/right arrow nav — same
+//      scroll-rail pattern PatientTodayView's health-score chart uses
+//      (.scroll-rail/.scroll-nav in index.css), so scrolling left is how you
+//      reach older draws instead of a "Show earlier" click growing a capped
+//      list.
 //
 // The Previu Age / biological-age trajectory is intentionally not shown here —
 // it is not yet cleared for the patient/subscriber-facing timeline. Marker
@@ -29,7 +34,7 @@
 //   - useNavigate added for programmatic navigation
 //   - "View full report →" CTA on each risk row
 
-import React, { useEffect, useState, useCallback } from 'react';
+import React, { useEffect, useState, useCallback, useRef, useLayoutEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { PatientAppShell } from '../components/PatientLayout';
 import { usePatient } from '../context/PatientContext';
@@ -37,13 +42,10 @@ import EmptyState from '../components/EmptyState';
 import PageHead from '../components/PageHead';
 import MyHealthTabs from '../components/MyHealthTabs';
 import CardLink from '../components/CardLink';
+import Icon from '../components/Icon';
 
 const API_BASE = process.env.REACT_APP_API_URL
   || 'https://previuagenticplatform-production.up.railway.app/api';
-
-// How many Health Records are shown by default, and how many more each
-// "Show earlier" click reveals.
-const RECORDS_PAGE_SIZE = 2;
 
 const token = () =>
   localStorage.getItem('previu_token') || localStorage.getItem('token');
@@ -128,8 +130,36 @@ function Section({ title, subtitle, action, children }) {
 
 // ── Risk score timeline section ──────────────────────────────────────────────
 // Sprint 13: each row now has a "View full report →" link to /patient/results/:triageId
+//
+// A horizontal scroll rail, not a vertical list capped by a "Show earlier"
+// click — every draw is in the DOM (rarely more than a couple dozen even
+// over years of blood draws), oldest to newest left to right, scrolled to
+// the newest (rightmost) by default. Scrolling left is how you reach older
+// draws — the left/right arrow buttons are the click alternative to
+// dragging, same .scroll-rail/.scroll-nav pattern PatientTodayView's
+// health-score chart already uses (see index.css).
 
-function RiskTimeline({ reports, visibleCount, onViewReport }) {
+function RiskTimeline({ reports, onViewReport }) {
+  const railRef = useRef(null);
+  const [canScrollLeft,  setCanScrollLeft]  = useState(false);
+  const [canScrollRight, setCanScrollRight] = useState(false);
+
+  const updateScrollButtons = useCallback(() => {
+    const el = railRef.current;
+    if (!el) return;
+    setCanScrollLeft(el.scrollLeft > 2);
+    setCanScrollRight(el.scrollLeft < el.scrollWidth - el.clientWidth - 2);
+  }, []);
+
+  // Default view is the newest draw — scroll all the way right on mount and
+  // whenever the report list changes (e.g. a new upload lands).
+  useLayoutEffect(() => {
+    const el = railRef.current;
+    if (!el) return;
+    el.scrollLeft = el.scrollWidth;
+    updateScrollButtons();
+  }, [reports, updateScrollButtons]);
+
   if (!reports?.length) return (
     <div style={{ fontSize: 13, color: 'var(--text-muted)', fontStyle: 'italic' }}>
       No triage reports found.
@@ -139,18 +169,26 @@ function RiskTimeline({ reports, visibleCount, onViewReport }) {
   const sorted = [...reports].sort((a, b) =>
     new Date(a.drawDate || a.createdAt) - new Date(b.drawDate || b.createdAt));
 
-  // Only the `visibleCount` most recent records are shown here by default —
-  // the parent's "Show earlier" action (see Section's `action` prop) grows
-  // this count; older draws stay reachable from each report's own history
-  // either way.
-  const visible = [...sorted].reverse().slice(0, visibleCount);
+  function scrollByPage(direction) {
+    const el = railRef.current;
+    if (!el) return;
+    el.scrollBy({ left: direction * el.clientWidth * 0.8, behavior: 'smooth' });
+  }
 
   return (
-    <>
-      {/* Report cards — most recent first */}
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-        {visible.map((r, i) => {
-          const isLatest = i === 0;
+    <div style={{ position: 'relative' }}>
+      <div
+        ref={railRef}
+        onScroll={updateScrollButtons}
+        className="scroll-rail"
+        style={{
+          display: 'flex', gap: 8, overflowX: 'auto',
+          WebkitOverflowScrolling: 'touch', scrollBehavior: 'smooth',
+          padding: '2px 4px',
+        }}
+      >
+        {sorted.map((r, i) => {
+          const isLatest = i === sorted.length - 1;
           const drawDate = formatDate(r.drawDate || r.createdAt);
           const rLevel   = r.consensusRiskLevel;
           const rScore   = r.consensusRiskScore;
@@ -164,6 +202,7 @@ function RiskTimeline({ reports, visibleCount, onViewReport }) {
 
           return (
             <div key={r.id} style={{
+              minWidth: 320, maxWidth: 320, flexShrink: 0,
               padding: '12px 14px',
               background: isLatest ? 'var(--bg-subtle)' : 'var(--bg-surface)',
               border: '1px solid var(--border)',
@@ -246,7 +285,22 @@ function RiskTimeline({ reports, visibleCount, onViewReport }) {
           );
         })}
       </div>
-    </>
+
+      {canScrollLeft && (
+        <button type="button" aria-label="Scroll to older health records" onClick={() => scrollByPage(-1)}
+          className="scroll-nav scroll-nav--left">
+          <span aria-hidden="true" style={{ display: 'inline-flex', transform: 'scaleX(-1)' }}>
+            <Icon name="chevronRight" size={14} />
+          </span>
+        </button>
+      )}
+      {canScrollRight && (
+        <button type="button" aria-label="Scroll to newer health records" onClick={() => scrollByPage(1)}
+          className="scroll-nav scroll-nav--right">
+          <Icon name="chevronRight" size={14} />
+        </button>
+      )}
+    </div>
   );
 }
 
@@ -348,12 +402,6 @@ export default function PatientHealthTimeline() {
 
   const hasData = ageHistory.length > 0 || reports.length > 0;
 
-  // How many Health Records are shown before "Show earlier" — grows by
-  // RECORDS_PAGE_SIZE each click rather than revealing everything at once,
-  // same incremental-reveal shape as the rest of this page's history lists.
-  const [visibleRecordCount, setVisibleRecordCount] = useState(RECORDS_PAGE_SIZE);
-  const hasMoreRecords = reports.length > visibleRecordCount;
-
   // breadcrumbs: every other patient page passes one, so this was the only
   // page whose topbar went blank.
   return (
@@ -393,29 +441,23 @@ export default function PatientHealthTimeline() {
           />
         )}
 
-        {/* Health records — the most recent RECORDS_PAGE_SIZE consensus
-            risk scores by default; "Show earlier" (top-right, same
-            CardLink pattern used elsewhere on this page) grows that count
-            by RECORDS_PAGE_SIZE per click rather than dumping the full
-            history at once. The "Your current markers" summary and
-            "Marker trends" that used to live here both moved to their own
-            Markers tab (MyHealthTabs) — current markers because it's a
-            full page, not a summary card; marker trends because clicking a
-            marker there now shows that marker's own trend instead of this
-            page picking a handful of top movers on its own. */}
+        {/* Health records — every consensus risk score, oldest to newest in
+            a horizontally scrollable rail (RiskTimeline), scrolled to the
+            newest by default; scroll (or the left/right arrows) to reach
+            older draws instead of a "Show earlier" click growing a capped
+            list. The "Your current markers" summary and "Marker trends"
+            that used to live here both moved to their own Markers tab
+            (MyHealthTabs) — current markers because it's a full page, not a
+            summary card; marker trends because clicking a marker there now
+            shows that marker's own trend instead of this page picking a
+            handful of top movers on its own. */}
         {!loading && hasData && (
           <Section
             title="Health Records"
             subtitle="Consensus score from Claude"
-            action={hasMoreRecords && (
-              <CardLink onClick={() => setVisibleRecordCount(c => c + RECORDS_PAGE_SIZE)}>
-                Show earlier
-              </CardLink>
-            )}
           >
             <RiskTimeline
               reports={reports}
-              visibleCount={visibleRecordCount}
               onViewReport={handleViewReport}
             />
           </Section>
