@@ -321,7 +321,7 @@ function HealthScoreChart({ journey }) {
                     stroke="var(--border)" strokeWidth="1" />
                 )}
                 {!isLatest && p.healthScore != null && (
-                  <text x={p.x} y={p.y - r - 8} textAnchor="middle" fontSize="12" fontWeight="700"
+                  <text x={p.x} y={p.y - r - 4} textAnchor="middle" fontSize="12" fontWeight="700"
                     fontFamily="var(--font-mono)" fill="var(--teal)">
                     {p.healthScore}
                   </text>
@@ -361,11 +361,11 @@ function HealthScoreChart({ journey }) {
               not one of the evenly-spaced indexed points), and that row
               has no spare width for an extra label. Mirrors how a
               health-score number is already shown above its own point
-              (see p.y - r - 8 above) — same idea, different point. */}
+              (see p.y - r - 4 above) — same idea, different point. */}
           {startedCare && (
             <g>
               <circle cx={startedCare.x} cy={startedCare.y} r={4.5} fill="var(--teal)" />
-              <text x={startedCare.x} y={startedCare.y - 4.5 - 8} textAnchor="middle"
+              <text x={startedCare.x} y={startedCare.y - 4.5 - 4} textAnchor="middle"
                 fontSize="10" fontWeight="700" fontFamily="var(--font-body)" fill="var(--teal)">
                 Started care
               </text>
