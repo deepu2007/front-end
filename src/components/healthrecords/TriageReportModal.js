@@ -2640,7 +2640,15 @@ function CarePlanTab({ triage }) {
 //   2. Available  — lifestyleRecommendation is populated
 //   3. Unavailable — older record before Layer 3 was built (pre-Sprint 2)
 
-function LifestyleTab({ triage, patientId, recordId }) {
+// `audience` ('staff' default | 'patient') only changes copy, never data or
+// polling — 'staff' is what TriageReportModal/DoctorTriageView already pass
+// implicitly (by omitting the prop). 'patient' drops the "v5.7 Protocol"
+// jargon badge and swaps the disclaimer: the default one reads "Navigator
+// note: ... share with the patient during the call", which is instructions
+// TO a navigator ABOUT the patient — showing that verbatim to the patient
+// themselves (PatientLifestylePage) would read as a leaked internal note.
+function LifestyleTab({ triage, patientId, recordId, audience = 'staff' }) {
+  const isPatient = audience === 'patient';
   const [liveRec, setLiveRec]     = useState(triage?.lifestyleRecommendation || null);
   const [liveGenAt, setLiveGenAt] = useState(triage?.lifestyleGeneratedAt || null);
   const pollRef                   = useRef(null);
@@ -2726,7 +2734,7 @@ function LifestyleTab({ triage, patientId, recordId }) {
         <span className="badge badge-purple" title="Generated automatically — not written by a doctor or navigator">
           🤖 AI Generated
         </span>
-        <span className="rpt-ls-badge rpt-ls-badge--v57">v5.7 Protocol</span>
+        {!isPatient && <span className="rpt-ls-badge rpt-ls-badge--v57">v5.7 Protocol</span>}
       </div>
 
       <div className="rpt-ls-card">
@@ -2736,9 +2744,14 @@ function LifestyleTab({ triage, patientId, recordId }) {
       </div>
 
       <div className="rpt-ls-disclaimer">
-        <strong>Navigator note:</strong> This recommendation is AI-generated based on blood marker
-        results and the v5.7 Intervention Prioritization protocol. Share with the patient during
-        the navigator call. Clinical escalation decisions remain with the supervising physician.
+        {isPatient ? (
+          <>This plan is generated automatically from your recent blood test results. It's a
+          helpful starting point — always check with your care team before making a major change.</>
+        ) : (
+          <><strong>Navigator note:</strong> This recommendation is AI-generated based on blood marker
+          results and the v5.7 Intervention Prioritization protocol. Share with the patient during
+          the navigator call. Clinical escalation decisions remain with the supervising physician.</>
+        )}
       </div>
     </div>
   );
