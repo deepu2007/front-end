@@ -40,7 +40,9 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import { effectivePanelAPI } from '../../services/api';
 import { markerStatusBadgeClass, markerStatusLabel } from '../../utils/markerStatus';
+import { matchMarkerHistory } from '../../utils/markerHistory';
 import Icon from '../Icon';
+import Sparkline from '../Sparkline';
 
 function fmtDate(dateStr) {
   if (!dateStr) return '—';
@@ -156,38 +158,100 @@ function PatientRecommendationCard({ rec }) {
   );
 }
 
-/** Current-tab row, patient view — a card instead of a table row. */
-function PatientMarkerCard({ marker }) {
+// A clicked marker's trend, inline below its card — the color follows the
+// LATEST draw's own status (from markerHistory, not the effective-panel
+// status badge above it) so it reads the same as the old Health Story
+// "Marker trends" section this replaced.
+function MarkerTrendPanel({ points, uid }) {
+  const vals   = points.map(p => p.val);
+  const latest = points[points.length - 1];
+  const color = latest.status === 'critical' ? 'var(--red)'
+    : latest.status === 'elevated' || latest.status === 'low' ? 'var(--amber)'
+    : 'var(--green)';
+  return (
+    <div style={{ marginTop: 10, paddingTop: 10, borderTop: '1px solid var(--border)' }}>
+      <Sparkline points={vals} color={color} width={260} height={40} uid={uid} />
+      <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 6, fontSize: 11, color: 'var(--text-muted)' }}>
+        <span>{points[0].val} {points[0].unit}</span>
+        <span style={{ color, fontWeight: 500 }}>→ {latest.val} {latest.unit}</span>
+      </div>
+      <div style={{ fontSize: 10, color: 'var(--text-muted)', marginTop: 2 }}>
+        {points.length} draw{points.length !== 1 ? 's' : ''} with this marker
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Current-tab row, patient view — a card instead of a table row. Clickable
+ * when markerHistory has a matching series (matchMarkerHistory) for this
+ * marker: tapping it expands that marker's own trend below the row,
+ * replacing the old Health Story "Marker trends" section's top-6 pick with
+ * "click the marker you care about" instead.
+ */
+function PatientMarkerCard({ marker, markerHistory }) {
+  const [expanded, setExpanded] = useState(false);
   const badgeClass = markerStatusBadgeClass(marker.status);
   const dotColor = STATUS_DOT_COLOR[badgeClass] || 'var(--text-muted)';
+  const trendPoints = matchMarkerHistory(markerHistory, marker.markerName, marker.canonicalCode);
+  const hasTrend = trendPoints && trendPoints.length >= 2;
+
   return (
-    <div className="card" style={{
-      marginBottom: 8, padding: '12px 16px',
-      display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12,
-    }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
-        <span aria-hidden="true" style={{
-          width: 8, height: 8, borderRadius: '50%', background: dotColor, flexShrink: 0,
-        }} />
-        <div style={{ minWidth: 0 }}>
-          <div style={{
-            fontWeight: 600, fontSize: 14, color: 'var(--text-primary)',
-            overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
-          }}>
-            {marker.markerName || marker.canonicalCode}
+    <div
+      className="card"
+      style={{ marginBottom: 8, padding: '12px 16px', cursor: hasTrend ? 'pointer' : 'default' }}
+      role={hasTrend ? 'button' : undefined}
+      tabIndex={hasTrend ? 0 : undefined}
+      aria-expanded={hasTrend ? expanded : undefined}
+      aria-label={hasTrend ? `${marker.markerName || marker.canonicalCode} trend` : undefined}
+      onClick={hasTrend ? (() => setExpanded(v => !v)) : undefined}
+      onKeyDown={hasTrend ? (e => {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setExpanded(v => !v); }
+      }) : undefined}
+    >
+      {/* .pm-marker-row, not an inline style — this is a direct child of
+          .card, and index.css's unscoped `.card > div[style*="flex"]` rule
+          (see PatientRecommendationCard's own comment above) would force it
+          into a column below 768px if "flex" appeared in its style attribute. */}
+      <div className="pm-marker-row">
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
+          <span aria-hidden="true" style={{
+            width: 8, height: 8, borderRadius: '50%', background: dotColor, flexShrink: 0,
+          }} />
+          <div style={{ minWidth: 0 }}>
+            <div style={{
+              fontWeight: 600, fontSize: 14, color: 'var(--text-primary)',
+              overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
+            }}>
+              {marker.markerName || marker.canonicalCode}
+            </div>
+            <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>{marker.canonicalCode}</div>
           </div>
-          <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>{marker.canonicalCode}</div>
+        </div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
+          <div style={{ textAlign: 'right' }}>
+            <div style={{ fontSize: 16, fontWeight: 700, color: 'var(--text-primary)' }}>
+              {marker.valueText || '—'}
+              {marker.unit && <span style={{ fontSize: 11, fontWeight: 500, color: 'var(--text-muted)' }}> {marker.unit}</span>}
+            </div>
+            <span className={`badge ${badgeClass}`} style={{ marginTop: 3, display: 'inline-block' }}>
+              {markerStatusLabel(marker.status)}
+            </span>
+          </div>
+          {hasTrend && (
+            <Icon name="chevronRight" size={14} style={{
+              color: 'var(--text-muted)', flexShrink: 0, transition: 'transform 0.15s',
+              transform: expanded ? 'rotate(90deg)' : 'none',
+            }} />
+          )}
         </div>
       </div>
-      <div style={{ textAlign: 'right', flexShrink: 0 }}>
-        <div style={{ fontSize: 16, fontWeight: 700, color: 'var(--text-primary)' }}>
-          {marker.valueText || '—'}
-          {marker.unit && <span style={{ fontSize: 11, fontWeight: 500, color: 'var(--text-muted)' }}> {marker.unit}</span>}
-        </div>
-        <span className={`badge ${badgeClass}`} style={{ marginTop: 3, display: 'inline-block' }}>
-          {markerStatusLabel(marker.status)}
-        </span>
-      </div>
+      {expanded && hasTrend && (
+        <MarkerTrendPanel
+          points={trendPoints}
+          uid={(marker.canonicalCode || marker.markerName || 'marker').replace(/[^a-zA-Z0-9]/g, '')}
+        />
+      )}
     </div>
   );
 }
@@ -199,7 +263,7 @@ function PatientMarkerCard({ marker }) {
  * Current — instead of the plain data table the navigator/doctor view keeps.
  * That view's own JSX (the return path below this component) is untouched.
  */
-function PatientMarkersView({ panel, activeTab, setActiveTab, hasAnyData }) {
+function PatientMarkersView({ panel, activeTab, setActiveTab, hasAnyData, markerHistory }) {
   const [search, setSearch] = useState('');
 
   const filteredRecommendations = (panel.recommendations || [])
@@ -212,6 +276,7 @@ function PatientMarkersView({ panel, activeTab, setActiveTab, hasAnyData }) {
     <div>
       <style>{`
         .pm-rec-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+        .pm-marker-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
       `}</style>
       <div style={{ display: 'flex', gap: 8, marginBottom: 16 }}>
         {PATIENT_TABS.map(t => {
@@ -292,7 +357,9 @@ function PatientMarkersView({ panel, activeTab, setActiveTab, hasAnyData }) {
               }}>
                 {domainLabel(domain)}
               </div>
-              {markers.map(m => <PatientMarkerCard key={m.canonicalCode} marker={m} />)}
+              {markers.map(m => (
+                <PatientMarkerCard key={m.canonicalCode} marker={m} markerHistory={markerHistory} />
+              ))}
             </div>
           ))
         ) : panel.fresh.length > 0 ? (
@@ -362,7 +429,7 @@ function MarkerRow({ marker, showOverdue }) {
 
 const PATIENT_TABS = ['Current', 'Recommended'];
 
-export default function EffectivePanelTab({ patient, patientView = false }) {
+export default function EffectivePanelTab({ patient, patientView = false, markerHistory }) {
   const [panel, setPanel]     = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError]     = useState('');
@@ -416,6 +483,7 @@ export default function EffectivePanelTab({ patient, patientView = false }) {
         activeTab={activeTab}
         setActiveTab={setActiveTab}
         hasAnyData={hasAnyData}
+        markerHistory={markerHistory}
       />
     );
   }
