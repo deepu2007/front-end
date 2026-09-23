@@ -64,6 +64,32 @@ function toHealthScore(riskScore) {
   return riskScore == null ? null : Math.max(0, Math.min(100, 100 - riskScore));
 }
 
+// Maps a date onto the chart's existing point x-positions by linear
+// interpolation — this chart's x-axis is index-based (each of the up-to-3
+// points gets an evenly-spaced slot, see the points.map below), not a true
+// date scale, so a milestone that isn't one of those plotted points (like
+// "Started care", which carries no health score to plot) needs its x found
+// by where its date falls between two points that ARE positioned, rather
+// than read directly off an axis. Clamps to the first/last point's x when
+// the date is outside the plotted range entirely.
+function interpolateXForDate(points, dateStr) {
+  if (!points.length) return null;
+  const t = new Date(dateStr).getTime();
+  if (Number.isNaN(t)) return null;
+  if (t <= new Date(points[0].date).getTime()) return points[0].x;
+  const lastIdx = points.length - 1;
+  if (t >= new Date(points[lastIdx].date).getTime()) return points[lastIdx].x;
+  for (let i = 0; i < lastIdx; i++) {
+    const t0 = new Date(points[i].date).getTime();
+    const t1 = new Date(points[i + 1].date).getTime();
+    if (t >= t0 && t <= t1) {
+      const frac = t1 === t0 ? 0 : (t - t0) / (t1 - t0);
+      return points[i].x + frac * (points[i + 1].x - points[i].x);
+    }
+  }
+  return points[lastIdx].x;
+}
+
 // Catmull-Rom-to-Bezier smoothing (tension 1/6, the standard value) — turns
 // the straight point-to-point polyline into the soft S-curve the mockup
 // draws. Each segment's control points lean on the point before and after
@@ -220,6 +246,13 @@ function HealthScoreChart({ journey }) {
     ? `${points[past.length - 1].x},${points[past.length - 1].y} ${points[n - 1].x},${points[n - 1].y}`
     : null;
 
+  // "Started care" (registration) has no health score, so it's never one of
+  // `points` — buildScoreNodes filters to scored milestones only. Plotted
+  // separately, near the axis rather than the curve, since it doesn't have
+  // a y-value the way a scored point does.
+  const startedCareX = journey.startedAt ? interpolateXForDate(points, journey.startedAt) : null;
+  const startedCareY = CHART_H - PAD_BOTTOM - 8;
+
   function scrollByPage(direction) {
     const el = containerRef.current;
     if (!el) return;
@@ -306,6 +339,28 @@ function HealthScoreChart({ journey }) {
               </g>
             );
           })}
+
+          {startedCareX != null && (
+            <g>
+              <line x1={startedCareX} y1={CHART_H - PAD_BOTTOM} x2={startedCareX} y2={startedCareY}
+                stroke="var(--purple)" strokeWidth="1.5" strokeDasharray="2 2" />
+              <circle cx={startedCareX} cy={startedCareY} r="4" fill="var(--purple)" />
+              <foreignObject
+                x={Math.max(0, Math.min(CHART_W - LABEL_W, startedCareX - LABEL_W / 2))}
+                y={Math.max(0, startedCareY - 22)}
+                width={LABEL_W} height={20}
+              >
+                {/* eslint-disable-next-line react/no-unknown-property */}
+                <div xmlns="http://www.w3.org/1999/xhtml" style={{
+                  textAlign: 'center', fontFamily: 'var(--font-body)',
+                  fontSize: 10, fontWeight: 700, color: 'var(--purple)',
+                  whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
+                }}>
+                  🚩 Started care
+                </div>
+              </foreignObject>
+            </g>
+          )}
         </svg>
       </div>
 
