@@ -64,40 +64,6 @@ function toHealthScore(riskScore) {
   return riskScore == null ? null : Math.max(0, Math.min(100, 100 - riskScore));
 }
 
-// Maps a date onto the chart's existing (x,y) points by linear
-// interpolation — this chart's x-axis is index-based (each of the up-to-3
-// points gets an evenly-spaced slot, see the points.map below), not a true
-// date scale, so a milestone that isn't one of those plotted points (like
-// "Started care", which carries no health score to plot) needs its
-// position found by where its date falls BETWEEN two points that ARE
-// positioned, rather than read directly off an axis. Interpolating y too
-// (not just x) is what lets this milestone sit ON the existing line/curve
-// like a real node, instead of floating at some unrelated height. Clamps
-// to the first/last point when the date is outside the plotted range
-// entirely.
-function interpolatePointForDate(points, dateStr) {
-  if (!points.length) return null;
-  const t = new Date(dateStr).getTime();
-  if (Number.isNaN(t)) return null;
-  if (t <= new Date(points[0].date).getTime()) return { x: points[0].x, y: points[0].y };
-  const lastIdx = points.length - 1;
-  if (t >= new Date(points[lastIdx].date).getTime()) {
-    return { x: points[lastIdx].x, y: points[lastIdx].y };
-  }
-  for (let i = 0; i < lastIdx; i++) {
-    const t0 = new Date(points[i].date).getTime();
-    const t1 = new Date(points[i + 1].date).getTime();
-    if (t >= t0 && t <= t1) {
-      const frac = t1 === t0 ? 0 : (t - t0) / (t1 - t0);
-      return {
-        x: points[i].x + frac * (points[i + 1].x - points[i].x),
-        y: points[i].y + frac * (points[i + 1].y - points[i].y),
-      };
-    }
-  }
-  return { x: points[lastIdx].x, y: points[lastIdx].y };
-}
-
 // Catmull-Rom-to-Bezier smoothing (tension 1/6, the standard value) — turns
 // the straight point-to-point polyline into the soft S-curve the mockup
 // draws. Each segment's control points lean on the point before and after
@@ -254,13 +220,6 @@ function HealthScoreChart({ journey }) {
     ? `${points[past.length - 1].x},${points[past.length - 1].y} ${points[n - 1].x},${points[n - 1].y}`
     : null;
 
-  // "Started care" (registration) has no health score, so it's never one of
-  // `points` — buildScoreNodes filters to scored milestones only. Its (x,y)
-  // is interpolated onto the same line/curve the real points sit on, so it
-  // reads as a node on the timeline rather than a marker floating near the
-  // axis on its own.
-  const startedCare = journey.startedAt ? interpolatePointForDate(points, journey.startedAt) : null;
-
   function scrollByPage(direction) {
     const el = containerRef.current;
     if (!el) return;
@@ -347,30 +306,6 @@ function HealthScoreChart({ journey }) {
               </g>
             );
           })}
-
-          {/* Same node styling as a real reviewed report (solid teal dot) —
-              per product feedback, over the earlier off-axis marker+flag
-              treatment, so "Started care" reads as one more node on this
-              timeline. Its label sits ABOVE the dot instead of in the
-              shared bottom row the 3 main points' date/label boxes share:
-              "Started care" always falls BETWEEN two of them (it's not one
-              of the evenly-spaced indexed points), and that row has no
-              spare width for a 4th label — LABEL_W (130px) already uses
-              most of the ~170-190px gap between adjacent points, so no
-              stagger-row choice avoids it colliding with whichever point
-              it lands closest to (this is what the screenshot's
-              "3 Sept 20263 Dec 2026" / overlapping text was). Mirrors how
-              a health-score number is already shown above its own point
-              (see p.y - r - 8 below) — same idea, different point. */}
-          {startedCare && (
-            <g>
-              <circle cx={startedCare.x} cy={startedCare.y} r={4.5} fill="var(--teal)" />
-              <text x={startedCare.x} y={startedCare.y - 4.5 - 8} textAnchor="middle"
-                fontSize="10" fontWeight="700" fontFamily="var(--font-body)" fill="var(--teal)">
-                Started care
-              </text>
-            </g>
-          )}
         </svg>
       </div>
 
