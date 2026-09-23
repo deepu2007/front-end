@@ -33,6 +33,35 @@ function formatTime(iso) {
   return new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 }
 
+// Every bubble only ever showed formatTime() — fine within a single day, but
+// a thread spanning more than one (the normal case for an ongoing care-team
+// conversation, not just a stale/old one) left every message reading like it
+// happened today, with no way to tell "12:34" this morning from "12:34"
+// three days ago. Mirrors the date-separator convention ChatWindow.jsx (the
+// Previu Assistant) already uses for the same reason.
+function formatDateLabel(iso) {
+  const date = new Date(iso);
+  const today = new Date();
+  const yesterday = new Date(today);
+  yesterday.setDate(yesterday.getDate() - 1);
+  if (date.toDateString() === today.toDateString()) return 'Today';
+  if (date.toDateString() === yesterday.toDateString()) return 'Yesterday';
+  return date.toLocaleDateString([], { day: 'numeric', month: 'short', year: 'numeric' });
+}
+
+function DateSeparator({ label }) {
+  return (
+    <div style={{ display: 'flex', alignItems: 'center', gap: 12, margin: '4px 0' }}>
+      <div style={{ flex: 1, height: 1, background: 'var(--border)' }} />
+      <span style={{
+        fontSize: 11, fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase',
+        letterSpacing: '0.8px', fontFamily: 'var(--font-body)',
+      }}>{label}</span>
+      <div style={{ flex: 1, height: 1, background: 'var(--border)' }} />
+    </div>
+  );
+}
+
 function initials(name) {
   if (!name) return '?';
   return name.trim().split(/\s+/).map(w => w[0]).slice(0, 2).join('').toUpperCase();
@@ -161,10 +190,15 @@ export default function HumanChatWindow({
           </div>
         )}
 
-        {messages.map((m) => {
+        {messages.map((m, i) => {
           const isMine = m.senderId !== counterpartId;
+          const prevDay = i > 0 ? formatDateLabel(messages[i - 1].createdAt) : null;
+          const thisDay = formatDateLabel(m.createdAt);
+          const showDateSeparator = thisDay !== prevDay;
           return (
-            <div key={m.id} style={{ display: 'flex', minWidth: 0, justifyContent: isMine ? 'flex-end' : 'flex-start' }}>
+            <React.Fragment key={m.id}>
+            {showDateSeparator && <DateSeparator label={thisDay} />}
+            <div style={{ display: 'flex', minWidth: 0, justifyContent: isMine ? 'flex-end' : 'flex-start' }}>
               <div style={{
                 maxWidth: '75%', minWidth: 0, padding: '9px 14px', borderRadius: isMine ? '14px 14px 4px 14px' : '14px 14px 14px 4px',
                 // Softer tinted gradient, not the two flat stops this used to
@@ -203,6 +237,7 @@ export default function HumanChatWindow({
                 </div>
               </div>
             </div>
+            </React.Fragment>
           );
         })}
         <div ref={bottomRef} />
