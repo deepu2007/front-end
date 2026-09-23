@@ -49,15 +49,16 @@ const PAD_BOTTOM = 70;
 // less than that content is tall, so the staggered row's text still
 // vertically overlapped the row above it instead of clearing it.
 const LABEL_STAGGER_Y = 28;
-// Every scored milestone gets its own evenly-spaced point — POINT_SPACING is
-// how much horizontal room each one gets, and LABEL_W (its date/description
-// box) stays comfortably under that with a small gutter either side. Once a
-// patient has enough history that all of it no longer fits the visible card
-// width, the plot area (not the whole card — the y-axis numbers stay put,
-// see HealthScoreChart) scrolls horizontally instead of the older cropping
-// approach of only ever showing the most recent few points.
+// Each of the (at most 3) points gets its own evenly-spaced slot —
+// POINT_SPACING is how much horizontal room it gets when there are enough
+// points to need the plot area (not the whole card — the y-axis numbers
+// stay put, see HealthScoreChart) to scroll rather than cram everything
+// into the visible card width. LABEL_W (each point's date/description box)
+// is wide enough for the longest label this chart actually shows —
+// "Follow-up planned →" — now that buildScoreNodes caps it to 3 points
+// sharing that space instead of every milestone in the patient's history.
 const POINT_SPACING = 90;
-const LABEL_W = 80;
+const LABEL_W = 130;
 
 function toHealthScore(riskScore) {
   return riskScore == null ? null : Math.max(0, Math.min(100, 100 - riskScore));
@@ -84,16 +85,23 @@ function smoothPathCommands(pts) {
   return d;
 }
 
-// Every past scored milestone (health score, ascending is healthier), plus
-// one optional future/tentative point — the chart scrolls horizontally
-// instead of cropping to the most recent few, so nothing here needs to
-// drop older ones. Both this chart and the parent's trend/"Since" text call
-// this same function, so "baseline" always means the same report in both
-// places (now the patient's true first scored report, not a capped window).
+// Baseline and latest scored milestone (health score, ascending is
+// healthier), plus one optional future/tentative point — at most 3 labeled
+// points on this compact hero chart (see the in-between-milestones note
+// below). Both this chart and the parent's trend/"Since" text call this
+// same function, so "baseline" always means the same report in both places
+// (the patient's true first scored report, not a capped window), and
+// "latest" always means the same report the big score number up top does.
 function buildScoreNodes(milestones, nextMilestone) {
-  const past = (milestones || [])
+  const allPast = (milestones || [])
     .filter(m => m.score != null)
     .map(m => ({ date: m.date, label: m.label, healthScore: toHealthScore(m.score), kind: 'past' }));
+  // Baseline + latest only — any milestones in between (a clinical finding
+  // like "TG/HDL Ratio flagged for review") pushed this compact hero chart
+  // to 3-4 labeled points sharing LABEL_W's fixed 80px, truncating every
+  // label past "Baseline" into an unreadable fragment. The full milestone
+  // history still has a home: the Health Story page's own timeline.
+  const past = allPast.length > 2 ? [allPast[0], allPast[allPast.length - 1]] : allPast;
   if (!nextMilestone) return past;
   return [...past, { date: nextMilestone.date, label: nextMilestone.label, healthScore: null, kind: 'future', tentative: nextMilestone.tentative }];
 }
