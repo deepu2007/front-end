@@ -2716,8 +2716,16 @@ function LifestyleTab({ triage, patientId, recordId }) {
         )}
       </div>
 
+      {/* Source label — everything LifestyleRecommendationService writes is
+          machine-generated (see its Javadoc: no doctor-authored path exists
+          for this field today), so this is always "AI Generated". Uses the
+          shared .badge system (index.css) rather than the private rpt-ls-*
+          pills, matching the AI/Doctor source badges Care Plan already
+          shows (PatientCarePlanPage.jsx's AUTHOR_CONFIG). */}
       <div className="rpt-ls-badge-row">
-        <span className="rpt-ls-badge rpt-ls-badge--layer3">Layer 3 · AI Lifestyle Engine</span>
+        <span className="badge badge-purple" title="Generated automatically — not written by a doctor or navigator">
+          🤖 AI Generated
+        </span>
         <span className="rpt-ls-badge rpt-ls-badge--v57">v5.7 Protocol</span>
       </div>
 
