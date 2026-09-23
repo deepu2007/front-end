@@ -49,15 +49,16 @@ const PAD_BOTTOM = 70;
 // less than that content is tall, so the staggered row's text still
 // vertically overlapped the row above it instead of clearing it.
 const LABEL_STAGGER_Y = 28;
-// The two "past" points (baseline + latest) are stretched to fill the
-// visible card width — see HealthScoreChart. The future/tentative point,
-// when there is one, doesn't share that stretch: it sits a further fixed
-// POINT_SPACING beyond the last past point instead, off the right edge of
-// the default (scrolled-left) view, so only baseline/latest/"Started
-// care" show without scrolling and the user has to scroll right to reveal
-// what's coming up next. LABEL_W (each point's date/description box) is
-// wide enough for the longest label this chart actually shows —
-// "Follow-up planned →".
+// Of the two "past" points, baseline sits at the left edge and latest is
+// centered in the visible card width — see HealthScoreChart. The
+// future/tentative point, when there is one, is positioned independently
+// of where latest sits: it's a further fixed POINT_SPACING beyond
+// pastPlotW's own right edge, off the right edge of the default
+// (scrolled-left) view, so only baseline/latest/"Started care" show
+// without scrolling and the user has to scroll right to reveal what's
+// coming up next. LABEL_W (each point's date/description box) is wide
+// enough for the longest label this chart actually shows — "Follow-up
+// planned →".
 const POINT_SPACING = 90;
 const LABEL_W = 130;
 
@@ -221,12 +222,16 @@ function HealthScoreChart({ journey }) {
   const axisMax = Math.min(100, Math.ceil((maxScore + 8) / 10) * 10);
   const axisRange = Math.max(10, axisMax - axisMin);
 
-  // Past points (baseline + latest, at most 2) stretch to fill the visible
-  // card width — the same full-bleed look this chart has always had. The
-  // future/tentative point, when there is one, doesn't share that stretch:
-  // it's pinned a fixed POINT_SPACING beyond the last past point, which is
-  // what pushes CHART_W past containerWidth and makes the plot scrollable
-  // specifically to reach it (see the scrollLeft = 0 effect above).
+  // First node (baseline) stays pinned to the left edge. Second node
+  // (latest), when there is one, used to be stretched all the way to the
+  // right edge — full-bleed, but with only 2 points on the line that read
+  // as a long, empty gap (nothing between baseline and latest but a bare
+  // diagonal). Centering it instead halves that visual gap without
+  // touching anything else: the future/tentative point (3rd node, when
+  // there is one) still sits a fixed POINT_SPACING beyond pastPlotW's own
+  // right edge, unchanged — it was already reached by scrolling, not by
+  // sharing this stretch, so its own position and the scroll mechanics
+  // that reveal it are unaffected by where the second node now sits.
   const hasFuture = n > past.length;
   const pastPlotW = containerWidth - PAD_X * 2;
   const CHART_W = hasFuture ? containerWidth + POINT_SPACING : containerWidth;
@@ -238,7 +243,7 @@ function HealthScoreChart({ journey }) {
     const isFutureNode = i >= past.length;
     const x = isFutureNode
       ? PAD_X + pastPlotW + POINT_SPACING
-      : (past.length === 1 ? PAD_X : PAD_X + (i / (past.length - 1)) * pastPlotW);
+      : (i === 0 ? PAD_X : PAD_X + pastPlotW / 2);
     const y = node.healthScore == null
       ? PAD_TOP + plotH * (1 - (latest.healthScore - axisMin) / axisRange) // future point levels with the latest real one
       : PAD_TOP + plotH * (1 - (node.healthScore - axisMin) / axisRange);
