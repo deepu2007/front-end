@@ -49,19 +49,52 @@ const PAD_BOTTOM = 70;
 // less than that content is tall, so the staggered row's text still
 // vertically overlapped the row above it instead of clearing it.
 const LABEL_STAGGER_Y = 28;
-// Each of the (at most 3) points gets its own evenly-spaced slot —
-// POINT_SPACING is how much horizontal room it gets when there are enough
-// points to need the plot area (not the whole card — the y-axis numbers
-// stay put, see HealthScoreChart) to scroll rather than cram everything
-// into the visible card width. LABEL_W (each point's date/description box)
-// is wide enough for the longest label this chart actually shows —
-// "Follow-up planned →" — now that buildScoreNodes caps it to 3 points
-// sharing that space instead of every milestone in the patient's history.
+// The two "past" points (baseline + latest) are stretched to fill the
+// visible card width — see HealthScoreChart. The future/tentative point,
+// when there is one, doesn't share that stretch: it sits a further fixed
+// POINT_SPACING beyond the last past point instead, off the right edge of
+// the default (scrolled-left) view, so only baseline/latest/"Started
+// care" show without scrolling and the user has to scroll right to reveal
+// what's coming up next. LABEL_W (each point's date/description box) is
+// wide enough for the longest label this chart actually shows —
+// "Follow-up planned →".
 const POINT_SPACING = 90;
 const LABEL_W = 130;
 
 function toHealthScore(riskScore) {
   return riskScore == null ? null : Math.max(0, Math.min(100, 100 - riskScore));
+}
+
+// Maps a date onto the chart's existing (x,y) points by linear
+// interpolation — this chart's x-axis isn't a true date scale, so a
+// milestone that isn't one of the plotted points (like "Started care",
+// which carries no health score to plot) needs its position found by
+// where its date falls BETWEEN two points that ARE positioned, rather
+// than read directly off an axis. Interpolating y too (not just x) is
+// what lets this milestone sit ON the existing line/curve like a real
+// node, instead of floating at some unrelated height. Clamps to the
+// first/last point when the date is outside the plotted range entirely.
+function interpolatePointForDate(points, dateStr) {
+  if (!points.length) return null;
+  const t = new Date(dateStr).getTime();
+  if (Number.isNaN(t)) return null;
+  if (t <= new Date(points[0].date).getTime()) return { x: points[0].x, y: points[0].y };
+  const lastIdx = points.length - 1;
+  if (t >= new Date(points[lastIdx].date).getTime()) {
+    return { x: points[lastIdx].x, y: points[lastIdx].y };
+  }
+  for (let i = 0; i < lastIdx; i++) {
+    const t0 = new Date(points[i].date).getTime();
+    const t1 = new Date(points[i + 1].date).getTime();
+    if (t >= t0 && t <= t1) {
+      const frac = t1 === t0 ? 0 : (t - t0) / (t1 - t0);
+      return {
+        x: points[i].x + frac * (points[i + 1].x - points[i].x),
+        y: points[i].y + frac * (points[i + 1].y - points[i].y),
+      };
+    }
+  }
+  return { x: points[lastIdx].x, y: points[lastIdx].y };
 }
 
 // Catmull-Rom-to-Bezier smoothing (tension 1/6, the standard value) — turns
@@ -151,13 +184,14 @@ function HealthScoreChart({ journey }) {
     setCanScrollRight(el.scrollLeft < el.scrollWidth - el.clientWidth - 2);
   }, []);
 
-  // Defaults to today's end of the timeline (latest + the upcoming/tentative
-  // point) rather than the oldest report — scrolling LEFT is how you go back
-  // in time, matching how the equivalent full Health Journey page reads.
+  // Defaults to the LEFT (baseline/latest/"Started care", no scrolling
+  // needed) rather than jumping straight to the upcoming/tentative point —
+  // that point is deliberately placed just past the visible edge (see
+  // POINT_SPACING above), and scrolling RIGHT is how you reveal it.
   useLayoutEffect(() => {
     const el = containerRef.current;
     if (!el) return;
-    el.scrollLeft = el.scrollWidth;
+    el.scrollLeft = 0;
     updateScrollButtons();
   }, [n, measuredWidth, updateScrollButtons]);
 
@@ -187,20 +221,24 @@ function HealthScoreChart({ journey }) {
   const axisMax = Math.min(100, Math.ceil((maxScore + 8) / 10) * 10);
   const axisRange = Math.max(10, axisMax - axisMin);
 
-  // Each point gets a fixed POINT_SPACING; with few points that's stretched
-  // to fill the visible card width (same full-bleed look as before), but
-  // once there's enough history to need more room than that, CHART_W grows
-  // past containerWidth and the plot scrolls instead of cramming every
-  // point into a shrinking gap.
-  const plotContentW = PAD_X * 2 + Math.max(0, n - 1) * POINT_SPACING;
-  const CHART_W = Math.max(containerWidth, plotContentW);
+  // Past points (baseline + latest, at most 2) stretch to fill the visible
+  // card width — the same full-bleed look this chart has always had. The
+  // future/tentative point, when there is one, doesn't share that stretch:
+  // it's pinned a fixed POINT_SPACING beyond the last past point, which is
+  // what pushes CHART_W past containerWidth and makes the plot scrollable
+  // specifically to reach it (see the scrollLeft = 0 effect above).
+  const hasFuture = n > past.length;
+  const pastPlotW = containerWidth - PAD_X * 2;
+  const CHART_W = hasFuture ? containerWidth + POINT_SPACING : containerWidth;
   const scrollable = CHART_W > containerWidth + 1;
 
-  const plotW = CHART_W - PAD_X * 2;
   const plotH = CHART_H - PAD_TOP - PAD_BOTTOM;
 
   const points = nodes.map((node, i) => {
-    const x = n === 1 ? PAD_X : PAD_X + (i / (n - 1)) * plotW;
+    const isFutureNode = i >= past.length;
+    const x = isFutureNode
+      ? PAD_X + pastPlotW + POINT_SPACING
+      : (past.length === 1 ? PAD_X : PAD_X + (i / (past.length - 1)) * pastPlotW);
     const y = node.healthScore == null
       ? PAD_TOP + plotH * (1 - (latest.healthScore - axisMin) / axisRange) // future point levels with the latest real one
       : PAD_TOP + plotH * (1 - (node.healthScore - axisMin) / axisRange);
@@ -219,6 +257,14 @@ function HealthScoreChart({ journey }) {
   const dashedPath = points.length > past.length
     ? `${points[past.length - 1].x},${points[past.length - 1].y} ${points[n - 1].x},${points[n - 1].y}`
     : null;
+
+  // "Started care" (registration) has no health score, so it's never one of
+  // `points` — buildScoreNodes filters to scored milestones only. Its (x,y)
+  // is interpolated onto the past points' line (baseline → latest), so it
+  // reads as a node on that line and — since the past segment is exactly
+  // what the default (scrolled-left) view shows — stays visible alongside
+  // baseline and latest without needing a scroll.
+  const startedCare = journey.startedAt ? interpolatePointForDate(points.slice(0, past.length), journey.startedAt) : null;
 
   function scrollByPage(direction) {
     const el = containerRef.current;
@@ -306,6 +352,25 @@ function HealthScoreChart({ journey }) {
               </g>
             );
           })}
+
+          {/* Same node styling as a real reviewed report (solid teal dot) —
+              per product feedback, so "Started care" reads as one more node
+              on this timeline. Its label sits ABOVE the dot instead of in
+              the shared bottom row the past points' date/label boxes
+              share: "Started care" always falls BETWEEN two of them (it's
+              not one of the evenly-spaced indexed points), and that row
+              has no spare width for an extra label. Mirrors how a
+              health-score number is already shown above its own point
+              (see p.y - r - 8 above) — same idea, different point. */}
+          {startedCare && (
+            <g>
+              <circle cx={startedCare.x} cy={startedCare.y} r={4.5} fill="var(--teal)" />
+              <text x={startedCare.x} y={startedCare.y - 4.5 - 8} textAnchor="middle"
+                fontSize="10" fontWeight="700" fontFamily="var(--font-body)" fill="var(--teal)">
+                Started care
+              </text>
+            </g>
+          )}
         </svg>
       </div>
 
