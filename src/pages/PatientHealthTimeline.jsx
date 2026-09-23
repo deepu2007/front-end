@@ -9,11 +9,15 @@
 // of trajectory context."
 //
 // Sections:
-//   1. Health records — latest 2 consensus risk scores per draw (from triage reports)
-//   2. Key marker trends — top 4 moving markers across draws
+//   1. Health records — consensus risk score per draw (from triage reports),
+//      2 most recent shown by default, "Show earlier" reveals more.
 //
 // The Previu Age / biological-age trajectory is intentionally not shown here —
-// it is not yet cleared for the patient/subscriber-facing timeline.
+// it is not yet cleared for the patient/subscriber-facing timeline. Marker
+// trends (per-marker sparklines) and the current-markers summary both moved
+// to their own "Markers" tab (see MyHealthTabs, PatientCurrentMarkersPage) —
+// clicking a marker there shows its trend instead of this page listing the
+// top few movers on its own.
 //
 // Data sources:
 //   GET /api/previu-age/{patientId}/history       — used only to detect whether any
@@ -36,6 +40,10 @@ import CardLink from '../components/CardLink';
 
 const API_BASE = process.env.REACT_APP_API_URL
   || 'https://previuagenticplatform-production.up.railway.app/api';
+
+// How many Health Records are shown by default, and how many more each
+// "Show earlier" click reveals.
+const RECORDS_PAGE_SIZE = 2;
 
 const token = () =>
   localStorage.getItem('previu_token') || localStorage.getItem('token');
@@ -85,57 +93,6 @@ function formatDate(iso) {
   });
 }
 
-// ── SVG sparkline helpers ────────────────────────────────────────────────────
-
-// Same visual language as the Today screen's Health Score chart (gradient
-// fill under the line, a glowing latest point, hollow dots for earlier
-// draws) so a marker trend reads as the same product, not a plainer chart
-// bolted on elsewhere. Gradient/glow ids are namespaced per marker (`uid`)
-// since several sparklines render on this page at once — unqualified ids
-// would collide and every card would pick up the first one's fill.
-function Sparkline({ points, color, width = 200, height = 48, uid }) {
-  if (!points || points.length < 2) return null;
-  const min = Math.min(...points);
-  const max = Math.max(...points);
-  const range = max - min || 1;
-  const pad = 4;
-  const coords = points.map((v, i) => ({
-    x: pad + (i / (points.length - 1)) * (width - pad * 2),
-    y: pad + (1 - (v - min) / range) * (height - pad * 2),
-  }));
-  const coordsStr = coords.map(p => `${p.x},${p.y}`).join(' L ');
-  const linePathD = `M ${coordsStr}`;
-  const last = coords[coords.length - 1];
-  const areaPathD = `M ${pad},${height - pad} L ${coordsStr} L ${last.x},${height - pad} Z`;
-  const fillId = `sparkFill-${uid}`;
-  const glowId = `sparkGlow-${uid}`;
-
-  return (
-    <svg width={width} height={height} style={{ overflow: 'visible' }}>
-      <defs>
-        <linearGradient id={fillId} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor={color} stopOpacity="0.5" />
-          <stop offset="45%" stopColor={color} stopOpacity="0.18" />
-          <stop offset="100%" stopColor={color} stopOpacity="0" />
-        </linearGradient>
-        <radialGradient id={glowId} cx="50%" cy="50%" r="50%">
-          <stop offset="0%" stopColor={color} stopOpacity="var(--chart-glow-inner)" />
-          <stop offset="60%" stopColor={color} stopOpacity="var(--chart-glow-mid)" />
-          <stop offset="100%" stopColor={color} stopOpacity="0" />
-        </radialGradient>
-      </defs>
-      <path d={areaPathD} fill={`url(#${fillId})`} />
-      <path d={linePathD} fill="none" stroke={color} strokeWidth="2.5"
-        strokeLinecap="round" strokeLinejoin="round" />
-      {coords.slice(0, -1).map((p, i) => (
-        <circle key={i} cx={p.x} cy={p.y} r="4.5" fill="var(--bg-surface)" stroke={color} strokeWidth="2" />
-      ))}
-      <circle cx={last.x} cy={last.y} r={7 * 3.4} fill={`url(#${glowId})`} />
-      <circle cx={last.x} cy={last.y} r="7" fill={color} />
-    </svg>
-  );
-}
-
 // ── Section wrapper ──────────────────────────────────────────────────────────
 
 function Section({ title, subtitle, action, children }) {
@@ -172,7 +129,7 @@ function Section({ title, subtitle, action, children }) {
 // ── Risk score timeline section ──────────────────────────────────────────────
 // Sprint 13: each row now has a "View full report →" link to /patient/results/:triageId
 
-function RiskTimeline({ reports, onViewReport }) {
+function RiskTimeline({ reports, visibleCount, onViewReport }) {
   if (!reports?.length) return (
     <div style={{ fontSize: 13, color: 'var(--text-muted)', fontStyle: 'italic' }}>
       No triage reports found.
@@ -182,15 +139,17 @@ function RiskTimeline({ reports, onViewReport }) {
   const sorted = [...reports].sort((a, b) =>
     new Date(a.drawDate || a.createdAt) - new Date(b.drawDate || b.createdAt));
 
-  // Only the two most recent records are shown here — older draws remain
-  // available from each report's own history, not this summary.
-  const latestTwo = [...sorted].reverse().slice(0, 2);
+  // Only the `visibleCount` most recent records are shown here by default —
+  // the parent's "Show earlier" action (see Section's `action` prop) grows
+  // this count; older draws stay reachable from each report's own history
+  // either way.
+  const visible = [...sorted].reverse().slice(0, visibleCount);
 
   return (
     <>
       {/* Report cards — most recent first */}
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-        {latestTwo.map((r, i) => {
+        {visible.map((r, i) => {
           const isLatest = i === 0;
           const drawDate = formatDate(r.drawDate || r.createdAt);
           const rLevel   = r.consensusRiskLevel;
@@ -288,91 +247,6 @@ function RiskTimeline({ reports, onViewReport }) {
         })}
       </div>
     </>
-  );
-}
-
-// ── Marker trends section ────────────────────────────────────────────────────
-
-function MarkerTrends({ reports }) {
-  if (!reports?.length) return null;
-
-  const markerMap = {};
-  const sorted = [...reports].sort((a, b) =>
-    new Date(a.drawDate || a.createdAt) - new Date(b.drawDate || b.createdAt));
-
-  sorted.forEach(r => {
-    const date = r.drawDate || r.createdAt;
-    try {
-      const raw = typeof r.claudeRawResponse === 'string'
-        ? JSON.parse(r.claudeRawResponse) : r.claudeRawResponse;
-      (raw?.markers || []).forEach(m => {
-        const name = m.name;
-        const val  = parseFloat(m.value);
-        if (!name || isNaN(val)) return;
-        if (!markerMap[name]) markerMap[name] = [];
-        markerMap[name].push({ date, val, status: m.status, unit: m.unit });
-      });
-    } catch { /* skip malformed */ }
-  });
-
-  const interesting = Object.entries(markerMap)
-    .filter(([, pts]) => pts.length >= 2)
-    .filter(([, pts]) => pts.some(p => p.status !== 'normal'))
-    .sort((a, b) => b[1].length - a[1].length)
-    .slice(0, 6);
-
-  if (!interesting.length) return null;
-
-  return (
-    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: 12 }}>
-      {interesting.map(([name, pts]) => {
-        const vals       = pts.map(p => p.val);
-        const latest     = pts[pts.length - 1];
-        const latestStat = latest.status;
-        const color      = latestStat === 'critical' ? 'var(--red)'
-          : latestStat === 'elevated' || latestStat === 'low' ? 'var(--amber)'
-          : 'var(--green)';
-
-        return (
-          <div key={name} style={{
-            padding: '12px 14px',
-            background: 'var(--bg-subtle)',
-            border: '1px solid var(--border)',
-            borderRadius: 'var(--radius-md)',
-          }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between',
-              alignItems: 'flex-start', marginBottom: 8 }}>
-              <div style={{ fontSize: 12, fontWeight: 500, color: 'var(--text-primary)' }}>
-                {name}
-              </div>
-              <div style={{
-                fontSize: 10, fontWeight: 600, color,
-                textTransform: 'uppercase', letterSpacing: '.06em',
-              }}>
-                {latestStat}
-              </div>
-            </div>
-            <Sparkline points={vals} color={
-              latestStat === 'critical' ? 'var(--red)'
-                : latestStat === 'elevated' || latestStat === 'low' ? 'var(--amber)'
-                : 'var(--green)'
-            } width={160} height={36} uid={name.replace(/[^a-zA-Z0-9]/g, '')} />
-            <div style={{
-              display: 'flex', justifyContent: 'space-between',
-              marginTop: 6, fontSize: 11, color: 'var(--text-muted)',
-            }}>
-              <span>{pts[0].val} {pts[0].unit}</span>
-              <span style={{ color, fontWeight: 500 }}>
-                → {latest.val} {latest.unit}
-              </span>
-            </div>
-            <div style={{ fontSize: 10, color: 'var(--text-muted)', marginTop: 2 }}>
-              {pts.length} draw{pts.length !== 1 ? 's' : ''} with this marker
-            </div>
-          </div>
-        );
-      })}
-    </div>
   );
 }
 
@@ -474,6 +348,12 @@ export default function PatientHealthTimeline() {
 
   const hasData = ageHistory.length > 0 || reports.length > 0;
 
+  // How many Health Records are shown before "Show earlier" — grows by
+  // RECORDS_PAGE_SIZE each click rather than revealing everything at once,
+  // same incremental-reveal shape as the rest of this page's history lists.
+  const [visibleRecordCount, setVisibleRecordCount] = useState(RECORDS_PAGE_SIZE);
+  const hasMoreRecords = reports.length > visibleRecordCount;
+
   // breadcrumbs: every other patient page passes one, so this was the only
   // page whose topbar went blank.
   return (
@@ -513,45 +393,32 @@ export default function PatientHealthTimeline() {
           />
         )}
 
+        {/* Health records — the most recent RECORDS_PAGE_SIZE consensus
+            risk scores by default; "Show earlier" (top-right, same
+            CardLink pattern used elsewhere on this page) grows that count
+            by RECORDS_PAGE_SIZE per click rather than dumping the full
+            history at once. The "Your current markers" summary and
+            "Marker trends" that used to live here both moved to their own
+            Markers tab (MyHealthTabs) — current markers because it's a
+            full page, not a summary card; marker trends because clicking a
+            marker there now shows that marker's own trend instead of this
+            page picking a handful of top movers on its own. */}
         {!loading && hasData && (
-          <>
-            {/* Section 1 — Current markers link-out. Deliberately no data
-                fetched here — the full fresh/stale/never-tested breakdown
-                lives on its own page (PatientCurrentMarkersPage), reached by
-                a "link from here, not a new sidebar item" the same way. */}
-            <Section
-              title="Your current markers"
-              subtitle="Every draw on file, not just your latest report"
-              action={<CardLink to="/patient/markers">View all</CardLink>}
-            >
-              <div style={{ fontSize: 13, color: 'var(--text-secondary)', lineHeight: 1.6 }}>
-                A single report doesn't retest everything — this pulls together your most
-                recent value for every marker you've ever had checked, so nothing looks
-                "gone" just because a recent report only covered a few things.
-              </div>
-            </Section>
-
-            {/* Section 2 — Health records (latest 2 consensus risk scores) */}
-            <Section
-              title="Health Records"
-              subtitle="Consensus score from Claude"
-            >
-              <RiskTimeline
-                reports={reports}
-                onViewReport={handleViewReport}
-              />
-            </Section>
-
-            {/* Section 3 — Marker trends */}
-            {reports.length >= 2 && (
-              <Section
-                title="Marker trends"
-                subtitle="Markers tracked across 2+ draws — non-normal values highlighted"
-              >
-                <MarkerTrends reports={reports} />
-              </Section>
+          <Section
+            title="Health Records"
+            subtitle="Consensus score from Claude"
+            action={hasMoreRecords && (
+              <CardLink onClick={() => setVisibleRecordCount(c => c + RECORDS_PAGE_SIZE)}>
+                Show earlier
+              </CardLink>
             )}
-          </>
+          >
+            <RiskTimeline
+              reports={reports}
+              visibleCount={visibleRecordCount}
+              onViewReport={handleViewReport}
+            />
+          </Section>
         )}
 
       </div>
