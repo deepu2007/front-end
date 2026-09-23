@@ -472,13 +472,14 @@ export default function PatientCarePlanPage() {
             <a
               href="/patient/chat"
               style={{
-                padding: '8px 14px', borderRadius: 8, textDecoration: 'none',
-                fontSize: 12, fontWeight: 600, color: 'var(--text-on-brand-dark)',
-                background: 'var(--brand-dark)', fontFamily: 'var(--font-body)',
+                display: 'inline-flex', alignItems: 'center', gap: 6,
+                padding: '10px 18px', borderRadius: 999, textDecoration: 'none',
+                fontSize: 13, fontWeight: 700, color: 'var(--text-inverse)',
+                background: 'var(--brand-accent)', fontFamily: 'var(--font-body)',
                 flexShrink: 0,
               }}
             >
-              Open chat
+              💬 Ask Previu
             </a>
           </div>
         )}
