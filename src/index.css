@@ -809,6 +809,42 @@ body {
 .today-chart-nav--left { left: 0; }
 .today-chart-nav--right { right: 0; }
 
+/* Generic horizontal-scroll-with-arrow-nav pattern, generalized from the
+   chart nav above so any card rail can reuse it instead of re-styling this
+   locally — first user: PatientHealthTimeline's Health Records rail. Same
+   visuals (round button, bg-surface, hover state), scrollbar-chrome hidden
+   the same way, arrow-button semantics the same way (conditionally shown by
+   canScrollLeft/canScrollRight, since dragging/trackpad scroll still works
+   either way). */
+.scroll-rail {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.scroll-rail::-webkit-scrollbar { display: none; }
+
+.scroll-nav {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 1px solid var(--border);
+  background: var(--bg-surface);
+  color: var(--text-secondary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  box-shadow: var(--shadow-sm);
+  padding: 0;
+  z-index: 2;
+  transition: background 0.15s, color 0.15s;
+}
+.scroll-nav:hover { background: var(--bg-hover); color: var(--text-primary); }
+.scroll-nav--left { left: -10px; }
+.scroll-nav--right { right: -10px; }
+
 /* Latest/Upcoming/Archive cards. Phone: a fixed-width horizontal scroller,
    same as the light theme's old milestone row. Desktop: fixed width inside
    a --wide (960px) page-shell left 2-3 cards stranded on the left with a
