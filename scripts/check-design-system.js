@@ -64,6 +64,7 @@ const CLEAN_GLOBS = [
   // first commit rather than converged later.
   'utils/ctcScreening.js',
   'pages/CtcScreeningListPage.js',
+  'pages/CtcScreeningFormPage.js',
 ];
 
 // The one stylesheet allowed to define tokens and the shared class library.
