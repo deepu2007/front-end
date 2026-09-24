@@ -29,6 +29,7 @@ import UsersPage            from './pages/UsersPage';
 import ImportPatientsPage   from './pages/ImportPatientsPage';
 import CtcScreeningListPage from './pages/CtcScreeningListPage';
 import CtcScreeningFormPage from './pages/CtcScreeningFormPage';
+import CtcScreeningDetailPage from './pages/CtcScreeningDetailPage';
 import ProfilePage          from './pages/ProfilePage';
 import RegisterPage         from './pages/RegisterPage';
 import LabTestListPage      from './pages/LabTestListPage';
@@ -195,6 +196,7 @@ function AppRoutes() {
       <Route path="/patients/import" element={<PrivateRoute><ImportPatientsPage /></PrivateRoute>} />
       <Route path="/ctc-screenings" element={<PrivateRoute><CtcScreeningListPage /></PrivateRoute>} />
       <Route path="/ctc-screenings/new" element={<PrivateRoute><CtcScreeningFormPage /></PrivateRoute>} />
+      <Route path="/ctc-screenings/:id" element={<PrivateRoute><CtcScreeningDetailPage /></PrivateRoute>} />
       <Route path="/ctc-screenings/:id/edit" element={<PrivateRoute><CtcScreeningFormPage /></PrivateRoute>} />
       <Route path="/appointments" element={<PrivateRoute><AppointmentsPage /></PrivateRoute>} />
       <Route path="/appointments/new" element={<PrivateRoute><BookAppointmentPage /></PrivateRoute>} />
