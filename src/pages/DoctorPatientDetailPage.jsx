@@ -33,6 +33,7 @@ import {
   doctorActionItemAPI,
   doctorNoteAPI,
   doctorEscalationAPI,
+  doctorLifestyleItemAPI,
 } from '../services/doctorApi';
 
 
@@ -356,6 +357,7 @@ export default function DoctorPatientDetailPage() {
   const [triageReports, setTriageReports] = useState([]);
   const [doctorItems,   setDoctorItems]   = useState([]);
   const [notes,         setNotes]         = useState([]);
+  const [lifestyleItems, setLifestyleItems] = useState([]);
   const [loading,       setLoading]       = useState(true);
   const [error,         setError]         = useState(null);
   const [recommendedRetests, setRecommendedRetests] = useState(0);
@@ -377,12 +379,13 @@ export default function DoctorPatientDetailPage() {
         // escalationNotifiedAt (DoctorPortalService Sprint 11). We also
         // fetch escalations separately so we can merge them as a belt-and-braces
         // approach during the deployment transition window.
-        const [patRes, triRes, actRes, noteRes, escalRes] = await Promise.allSettled([
+        const [patRes, triRes, actRes, noteRes, escalRes, lifestyleRes] = await Promise.allSettled([
           doctorPatientAPI.getDetail(patientId, user?.email),
           triageReportAPI.listByPatient(patientId),
           doctorActionItemAPI.listByPatient(patientId),
           doctorNoteAPI.listByPatient(patientId),
           doctorEscalationAPI.listByPatient(patientId),
+          doctorLifestyleItemAPI.listByPatient(patientId),
         ]);
 
         if (patRes.status === 'rejected' || triRes.status === 'rejected') {
@@ -420,6 +423,7 @@ export default function DoctorPatientDetailPage() {
         setTriageReports(enrichedReports);
         setDoctorItems(actRes.status === 'fulfilled' ? (actRes.value.data?.content || actRes.value.data || []) : []);
         setNotes(noteRes.status === 'fulfilled' ? (noteRes.value.data?.content || noteRes.value.data || []) : []);
+        setLifestyleItems(lifestyleRes.status === 'fulfilled' ? (lifestyleRes.value.data?.content || lifestyleRes.value.data || []) : []);
 
       } catch {
         setError('Could not load patient data. Please try again.');
@@ -494,6 +498,30 @@ export default function DoctorPatientDetailPage() {
       toast.error("Couldn't save note — please try again");
     }
   }, [patientId, user?.email, toast]);
+
+  // Accepting a lifestyle point creates a doctor_action_items row on the
+  // backend (source=AI_ACCEPTED) and is the only way one ever reaches the
+  // patient/navigator — see LifestyleRecommendationService.java. The updated
+  // row (now ACCEPTED, with its actionItemId) replaces the local item so the
+  // review tab reflects the new status without a re-fetch.
+  const handleAcceptLifestyleItem = useCallback(async (id) => {
+    try {
+      const res = await doctorLifestyleItemAPI.accept(id, user?.email);
+      setLifestyleItems(prev => prev.map(i => i.id === id ? res.data : i));
+      toast.success('Recommendation accepted — added to care plan');
+    } catch {
+      toast.error("Couldn't accept — please try again");
+    }
+  }, [user?.email, toast]);
+
+  const handleRejectLifestyleItem = useCallback(async (id) => {
+    try {
+      const res = await doctorLifestyleItemAPI.reject(id, user?.email);
+      setLifestyleItems(prev => prev.map(i => i.id === id ? res.data : i));
+    } catch {
+      toast.error("Couldn't reject — please try again");
+    }
+  }, [user?.email, toast]);
 
   // Saves the doctor's 1-2 "needs attention" marker picks for one report
   // (HighlightedMarkersPicker in DoctorTriageView) and reflects the result
@@ -630,9 +658,12 @@ export default function DoctorPatientDetailPage() {
             allReports={triageReports}
             doctorItems={doctorItems}
             notes={notes}
+            lifestyleItems={lifestyleItems}
             onToggleItem={handleToggleItem}
             onAddItem={handleAddItem}
             onAddNote={handleAddNote}
+            onAcceptLifestyleItem={handleAcceptLifestyleItem}
+            onRejectLifestyleItem={handleRejectLifestyleItem}
             currentUserId={user?.id}
             onReevaluated={handleTriageReevaluated}
             onSetHighlightedMarkers={handleSetHighlightedMarkers}
