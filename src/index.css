@@ -1638,6 +1638,12 @@ tbody tr:hover td { background: var(--bg-hover); }
 }
 
 .patient-hero-actions { margin-left: auto; display: flex; gap: 10px; position: relative; z-index: 1; }
+/* Ghost buttons on the navy hero. PatientDetailPage inlines the same two
+   declarations on every hero button; this is the class for new heroes. */
+.patient-hero-actions .btn-ghost {
+  color: var(--text-inverse);
+  border-color: rgba(255,255,255,0.3);
+}
 
 /* ─── Timeline ───────────────────────────────────────────────────────────── */
 .timeline { padding-left: 26px; position: relative; }

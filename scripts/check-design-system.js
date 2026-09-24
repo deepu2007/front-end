@@ -65,6 +65,7 @@ const CLEAN_GLOBS = [
   'utils/ctcScreening.js',
   'pages/CtcScreeningListPage.js',
   'pages/CtcScreeningFormPage.js',
+  'pages/CtcScreeningDetailPage.js',
 ];
 
 // The one stylesheet allowed to define tokens and the shared class library.
