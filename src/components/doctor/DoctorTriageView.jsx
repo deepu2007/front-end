@@ -21,7 +21,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import {
   OverviewTab, MarkersTab, DeterministicMarkersTab, RiskTab, TrajectoryTab,
-  ConvergenceTab, ActionPlanTab, CarePlanTab, LifestyleTab,
+  ConvergenceTab, ActionPlanTab, CarePlanTab,
   injectCss, buildMarkers, buildPrintHtml, parseJson, parseList,
   parseModel3Evidence, rl, fmtDate,
 } from '../healthrecords/TriageReportModal';
@@ -1067,10 +1067,101 @@ function CombinedActionPlanTab({
 
 // ── Main component ────────────────────────────────────────────────────────────
 
+// ── Lifestyle recommendation review (doctor-portal-only gate) ────────────────
+//
+// Sep 2026: lifestyle recommendations became 5-6 structured points a doctor
+// must accept or reject before a patient/navigator ever sees them — see
+// LifestyleRecommendationService.java + DoctorPortalService.acceptLifestyleItem.
+// This replaces this tab's previous use of the shared, read-only LifestyleTab
+// (TriageReportModal.js) — that component still exists and is what the
+// patient and navigator views render, but both of those only ever receive
+// ACCEPTED points from the backend. This tab is where acceptance happens.
+const STATUS_BADGE = {
+  PENDING_REVIEW: { cls: 'badge-moderate', label: 'Pending review' },
+  ACCEPTED:       { cls: 'badge-low',      label: '✓ Accepted' },
+  REJECTED:       { cls: 'badge-unknown',  label: 'Rejected' },
+};
+
+function LifestyleReviewTab({ items, triageResultId, onAccept, onReject }) {
+  const [busyId, setBusyId] = useState(null);
+
+  const forThisReport = (items || []).filter(i => i.triageResultId === triageResultId);
+
+  if (forThisReport.length === 0) {
+    return (
+      <EmptyState
+        icon="stethoscope"
+        title="No lifestyle recommendations yet"
+        message="Personalised lifestyle points are generated automatically about 90 seconds after this triage was saved, and will appear here for review."
+      />
+    );
+  }
+
+  const handleAccept = async (item) => {
+    setBusyId(item.id);
+    try { await onAccept(item.id); } finally { setBusyId(null); }
+  };
+  const handleReject = async (item) => {
+    setBusyId(item.id);
+    try { await onReject(item.id); } finally { setBusyId(null); }
+  };
+
+  return (
+    <div>
+      <div className="rpt-sh" style={{ marginTop: 0, marginBottom: 14 }}>
+        <div className="rpt-st">
+          Lifestyle Recommendations
+          <span className="a"> · {forThisReport.length} points · doctor review required</span>
+        </div>
+      </div>
+
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+        {forThisReport.map(item => {
+          const badge = STATUS_BADGE[item.status] || STATUS_BADGE.PENDING_REVIEW;
+          return (
+            <div key={item.id} className="card" style={{ padding: 16 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12 }}>
+                <div className="field-label">
+                  {item.domain}{item.timeWindow ? ` · ${item.timeWindow}` : ''}
+                </div>
+                <span className={`badge ${badge.cls}`}>{badge.label}</span>
+              </div>
+              <p className="field-text" style={{ fontWeight: 500, margin: '6px 0 0' }}>{item.habitChange}</p>
+              {item.rationale && (
+                <p className="field-text" style={{ margin: '4px 0 0', opacity: 0.85 }}>{item.rationale}</p>
+              )}
+
+              {item.status === 'PENDING_REVIEW' && (
+                <div style={{ display: 'flex', gap: 8, marginTop: 12 }}>
+                  <button
+                    type="button" className="btn btn-primary btn-sm"
+                    disabled={busyId === item.id}
+                    onClick={() => handleAccept(item)}
+                  >
+                    {busyId === item.id ? 'Saving…' : '✓ Accept'}
+                  </button>
+                  <button
+                    type="button" className="btn btn-ghost btn-sm"
+                    disabled={busyId === item.id}
+                    onClick={() => handleReject(item)}
+                  >
+                    Reject
+                  </button>
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
 export default function DoctorTriageView({
   report, patient, allReports = [],
-  doctorItems = [], notes = [],
+  doctorItems = [], notes = [], lifestyleItems = [],
   onToggleItem, onAddItem, onAddNote,
+  onAcceptLifestyleItem, onRejectLifestyleItem,
   currentUserId, onReevaluated, onSetHighlightedMarkers,
 }) {
   useEffect(() => { injectCss(); }, []);
@@ -1356,7 +1447,12 @@ export default function DoctorTriageView({
         )}
 
         {tab === 'lifestyle' && (
-          <LifestyleTab triage={triageResult} patientId={patientAdapted?.id} recordId={healthRecord.id} />
+          <LifestyleReviewTab
+            items={lifestyleItems}
+            triageResultId={report.id}
+            onAccept={onAcceptLifestyleItem}
+            onReject={onRejectLifestyleItem}
+          />
         )}
 
         {tab === 'current' && (
