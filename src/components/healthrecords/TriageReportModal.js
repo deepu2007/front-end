@@ -2649,7 +2649,16 @@ function CarePlanTab({ triage }) {
 // Lifestyle tab before it can appear here. triage.lifestyleRecommendation
 // (the old paragraph) is left populated only on historical pre-migration
 // rows, so it's kept as a read-only fallback rather than dropped outright.
-function LifestyleTab({ triage, patientId, recordId }) {
+//
+// `audience` ('staff' default | 'patient') only changes copy, never data or
+// polling — 'staff' is what TriageReportModal/DoctorTriageView already pass
+// implicitly (by omitting the prop). 'patient' drops the "v5.7 Protocol"
+// jargon badge and swaps the disclaimer: the default one reads "Navigator
+// note: ... share with the patient during the call", which is instructions
+// TO a navigator ABOUT the patient — showing that verbatim to the patient
+// themselves (PatientLifestylePage) would read as a leaked internal note.
+function LifestyleTab({ triage, patientId, recordId, audience = 'staff' }) {
+  const isPatient = audience === 'patient';
   const [liveItems, setLiveItems]   = useState(triage?.lifestyleItems || []);
   const [liveLegacy, setLiveLegacy] = useState(triage?.lifestyleRecommendation || null);
   const [liveGenAt, setLiveGenAt]   = useState(triage?.lifestyleGeneratedAt || null);
@@ -2756,7 +2765,7 @@ function LifestyleTab({ triage, patientId, recordId }) {
         >
           {hasItems ? '🤖 AI Generated · ✓ Doctor Reviewed' : '🤖 AI Generated'}
         </span>
-        <span className="rpt-ls-badge rpt-ls-badge--v57">v5.7 Protocol</span>
+        {!isPatient && <span className="rpt-ls-badge rpt-ls-badge--v57">v5.7 Protocol</span>}
       </div>
 
       {hasItems ? (
@@ -2786,10 +2795,16 @@ function LifestyleTab({ triage, patientId, recordId }) {
       )}
 
       <div className="rpt-ls-disclaimer">
-        <strong>Navigator note:</strong> These recommendations are AI-generated based on blood marker
-        results and the v5.7 Intervention Prioritization protocol, and reviewed by your doctor before
-        appearing here. Share with the patient during the navigator call. Clinical escalation decisions
-        remain with the supervising physician.
+        {isPatient ? (
+          <>This plan is generated automatically from your recent blood test results and reviewed
+          by your doctor before appearing here. It's a helpful starting point — always check with
+          your care team before making a major change.</>
+        ) : (
+          <><strong>Navigator note:</strong> These recommendations are AI-generated based on blood marker
+          results and the v5.7 Intervention Prioritization protocol, and reviewed by your doctor before
+          appearing here. Share with the patient during the navigator call. Clinical escalation decisions
+          remain with the supervising physician.</>
+        )}
       </div>
     </div>
   );
