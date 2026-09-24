@@ -60,6 +60,10 @@ const CLEAN_GLOBS = [
   'pages/PatientHealthTimeline.jsx',
   'pages/PatientCarePlanPage.jsx',
   'pages/PatientRecordsPage.jsx',
+  // CTC camp screenings — new in Sep 2026, held to the strict rules from the
+  // first commit rather than converged later.
+  'utils/ctcScreening.js',
+  'pages/CtcScreeningListPage.js',
 ];
 
 // The one stylesheet allowed to define tokens and the shared class library.
