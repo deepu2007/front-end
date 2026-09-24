@@ -1495,6 +1495,30 @@ tbody tr:hover td { background: var(--bg-hover); }
 .form-textarea { resize: vertical; min-height: 88px; }
 .form-select { cursor: pointer; }
 
+/* Checkbox + label on one line, inside a .form-grid cell. Wrap the input in the
+   label (<label className="form-check"><input type="checkbox" /> Text</label>)
+   so the whole row is clickable with no id/htmlFor pairing. Several forms
+   hand-rolled this inline (flexDirection: 'row' on a .form-group); the CTC
+   screening form has ten of them, which is what promoted it here. */
+.form-check {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 38px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-primary);
+  cursor: pointer;
+}
+.form-check input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  accent-color: var(--brand-dark);
+  cursor: pointer;
+}
+.form-hint { font-size: 11.5px; color: var(--text-muted); }
+
 .form-actions {
   display: flex;
   align-items: center;
