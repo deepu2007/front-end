@@ -508,7 +508,16 @@ export default function PatientAppointmentsPage() {
            visually empty. Wrapping lets the badge drop to its own line
            instead of fighting the name for space on one. */
         .appt-title-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
-        .appt-meta-row { display: flex; align-items: center; gap: 12px; }
+        /* flex-wrap: wrap — same reasoning as .appt-title-row above, one row
+           down: at the Past carousel's half-width cards there isn't room for
+           the date AND the time side by side, and with no wrap the row held
+           its ground and the time simply overflowed past the card's own
+           edge instead of dropping to its own line. Each span below also
+           gets white-space: nowrap, so a date like "19 Sept 2026" wraps here
+           as one whole unit rather than breaking word-by-word inside itself
+           when it's squeezed for space. */
+        .appt-meta-row { display: flex; align-items: center; gap: 4px 12px; flex-wrap: wrap; }
+        .appt-meta-row > span { white-space: nowrap; }
         .appt-buttons-row { display: flex; gap: 10px; }
         .appt-actions-row { display: flex; align-items: center; justify-content: flex-start; gap: 10px; flex-wrap: wrap; }
       `}</style>
