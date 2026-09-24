@@ -2640,16 +2640,32 @@ function CarePlanTab({ triage }) {
 //   2. Available  — lifestyleRecommendation is populated
 //   3. Unavailable — older record before Layer 3 was built (pre-Sprint 2)
 
+// Sep 2026: lifestyle recommendations became 5-6 structured, individually
+// doctor-reviewed points (LifestyleRecommendationItem) instead of one
+// AI-written paragraph shown straight to the patient. This endpoint
+// (healthRecordAPI.getTriageResult, shared by both the patient self-view and
+// the navigator view — see TriageResultController) now only ever returns
+// ACCEPTED points — a doctor reviews every point in the Doctor Portal's
+// Lifestyle tab before it can appear here. triage.lifestyleRecommendation
+// (the old paragraph) is left populated only on historical pre-migration
+// rows, so it's kept as a read-only fallback rather than dropped outright.
 function LifestyleTab({ triage, patientId, recordId }) {
-  const [liveRec, setLiveRec]     = useState(triage?.lifestyleRecommendation || null);
-  const [liveGenAt, setLiveGenAt] = useState(triage?.lifestyleGeneratedAt || null);
-  const pollRef                   = useRef(null);
-  const attemptsRef               = useRef(0);
-  const MAX_ATTEMPTS              = 12; // 12 × 10s = 2 minutes max polling
+  const [liveItems, setLiveItems]   = useState(triage?.lifestyleItems || []);
+  const [liveLegacy, setLiveLegacy] = useState(triage?.lifestyleRecommendation || null);
+  const [liveGenAt, setLiveGenAt]   = useState(triage?.lifestyleGeneratedAt || null);
+  const pollRef                     = useRef(null);
+  const attemptsRef                 = useRef(0);
+  const MAX_ATTEMPTS                = 12; // 12 × 10s = 2 minutes max polling
 
-  // Auto-poll every 10s when lifestyle is null — it generates ~65s after triage save
+  const hasItems  = liveItems && liveItems.length > 0;
+  const hasLegacy = !hasItems && liveLegacy && liveLegacy.trim().length > 0;
+
+  // Auto-poll every 10s while nothing has reached this view yet — generation
+  // finishes ~65s after triage save, but a point can also sit PENDING_REVIEW
+  // (invisible here) until a doctor accepts it, so this keeps polling for the
+  // same 2-minute window as before rather than waiting on review indefinitely.
   useEffect(() => {
-    if (liveRec) return; // already have it — no polling needed
+    if (hasItems || hasLegacy) return;
     if (!patientId || !recordId) return;
 
     pollRef.current = setInterval(async () => {
@@ -2660,9 +2676,11 @@ function LifestyleTab({ triage, patientId, recordId }) {
       }
       try {
         const res = await healthRecordAPI.getTriageResult(patientId, recordId);
-        const rec = res?.data?.lifestyleRecommendation;
-        if (rec && rec.trim().length > 0) {
-          setLiveRec(rec);
+        const items  = res?.data?.lifestyleItems;
+        const legacy = res?.data?.lifestyleRecommendation;
+        if ((items && items.length > 0) || (legacy && legacy.trim().length > 0)) {
+          setLiveItems(items || []);
+          setLiveLegacy(legacy || null);
           setLiveGenAt(res?.data?.lifestyleGeneratedAt || null);
           clearInterval(pollRef.current);
         }
@@ -2672,12 +2690,26 @@ function LifestyleTab({ triage, patientId, recordId }) {
     }, 10_000); // poll every 10 seconds
 
     return () => clearInterval(pollRef.current);
-  }, [patientId, recordId, liveRec]);
+  }, [patientId, recordId, hasItems, hasLegacy]);
 
-  const hasRecommendation = liveRec && liveRec.trim().length > 0;
   const generatedAt = liveGenAt;
 
-  if (!hasRecommendation) {
+  if (!hasItems && !hasLegacy) {
+    // Generation already finished (lifestyleGeneratedAt is set) but nothing
+    // has been accepted yet — that's a doctor-review wait, not a generation
+    // wait, and copy should say so rather than implying the AI is still working.
+    if (generatedAt) {
+      return (
+        <div className="rpt-ls-empty" aria-live="polite">
+          <div className="rpt-ls-empty-icon">🩺</div>
+          <div className="rpt-ls-empty-title">Lifestyle Recommendations Under Review</div>
+          <div className="rpt-ls-empty-body">
+            Personalised lifestyle recommendations have been generated for this report.
+            Your care team reviews each point before it appears here.
+          </div>
+        </div>
+      );
+    }
     return (
       <div className="rpt-ls-empty" aria-live="polite" aria-busy="true">
         <div className="rpt-ls-empty-icon">🌱</div>
@@ -2694,17 +2726,11 @@ function LifestyleTab({ triage, patientId, recordId }) {
     );
   }
 
-  // Split into paragraphs for readable rendering
-  const paragraphs = liveRec
-    .split(/\n\n+/)
-    .map(p => p.trim())
-    .filter(Boolean);
-
   return (
     <div className="rpt-ls-root" aria-live="polite" aria-atomic="false">
       <div className="rpt-sh" style={{ marginTop:0, marginBottom:18 }}>
         <div className="rpt-st">
-          Lifestyle Recommendation
+          Lifestyle Recommendations
           <span className="a"> · Personalised</span>
         </div>
         {generatedAt && (
@@ -2716,29 +2742,54 @@ function LifestyleTab({ triage, patientId, recordId }) {
         )}
       </div>
 
-      {/* Source label — everything LifestyleRecommendationService writes is
-          machine-generated (see its Javadoc: no doctor-authored path exists
-          for this field today), so this is always "AI Generated". Uses the
-          shared .badge system (index.css) rather than the private rpt-ls-*
-          pills, matching the AI/Doctor source badges Care Plan already
-          shows (PatientCarePlanPage.jsx's AUTHOR_CONFIG). */}
+      {/* Uses the shared .badge system (index.css) rather than the private
+          rpt-ls-* pills, matching the AI/Doctor source badges Care Plan
+          already shows (PatientCarePlanPage.jsx's AUTHOR_CONFIG). Every
+          point reaching this view has already been through doctor review
+          (see the file-level comment above) when hasItems is true. */}
       <div className="rpt-ls-badge-row">
-        <span className="badge badge-purple" title="Generated automatically — not written by a doctor or navigator">
-          🤖 AI Generated
+        <span
+          className="badge badge-purple"
+          title={hasItems
+            ? 'AI-generated, reviewed and approved by your doctor'
+            : 'Generated automatically — not written by a doctor or navigator'}
+        >
+          {hasItems ? '🤖 AI Generated · ✓ Doctor Reviewed' : '🤖 AI Generated'}
         </span>
         <span className="rpt-ls-badge rpt-ls-badge--v57">v5.7 Protocol</span>
       </div>
 
-      <div className="rpt-ls-card">
-        {paragraphs.map((para, i) => (
-          <p key={i} className="rpt-ls-para">{para}</p>
-        ))}
-      </div>
+      {hasItems ? (
+        <div className="rpt-ls-card" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+          {liveItems.map((item, i) => (
+            <div key={item.id || i} className="field-group">
+              <div className="field-label">
+                {item.domain}{item.timeWindow ? ` · ${item.timeWindow}` : ''}
+              </div>
+              <p className="rpt-ls-para" style={{ margin: 0, fontWeight: 500 }}>{item.habitChange}</p>
+              {item.rationale && (
+                <p className="rpt-ls-para" style={{ margin: '4px 0 0', fontSize: 13, opacity: 0.85 }}>
+                  {item.rationale}
+                </p>
+              )}
+            </div>
+          ))}
+        </div>
+      ) : (
+        // Legacy fallback — a pre-migration triage run only ever has the old
+        // single paragraph, never structured items.
+        <div className="rpt-ls-card">
+          {liveLegacy.split(/\n\n+/).map(p => p.trim()).filter(Boolean).map((para, i) => (
+            <p key={i} className="rpt-ls-para">{para}</p>
+          ))}
+        </div>
+      )}
 
       <div className="rpt-ls-disclaimer">
-        <strong>Navigator note:</strong> This recommendation is AI-generated based on blood marker
-        results and the v5.7 Intervention Prioritization protocol. Share with the patient during
-        the navigator call. Clinical escalation decisions remain with the supervising physician.
+        <strong>Navigator note:</strong> These recommendations are AI-generated based on blood marker
+        results and the v5.7 Intervention Prioritization protocol, and reviewed by your doctor before
+        appearing here. Share with the patient during the navigator call. Clinical escalation decisions
+        remain with the supervising physician.
       </div>
     </div>
   );

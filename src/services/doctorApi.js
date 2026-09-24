@@ -48,6 +48,28 @@ export const doctorNoteAPI = {
   create: (data) => api.post('/doctor/notes', data),
 };
 
+// ── Lifestyle recommendation items (AI-generated, doctor review gate) ────────
+//
+// A patient never sees one of these until a doctor accepts it — see
+// LifestyleRecommendationService.java and DoctorPortalService.acceptLifestyleItem().
+// listByPatient returns every status (PENDING_REVIEW/ACCEPTED/REJECTED) across
+// the patient's whole history, same scope as doctorActionItemAPI/doctorNoteAPI.
+export const doctorLifestyleItemAPI = {
+  // GET /api/doctor/lifestyle-items?patientId=
+  listByPatient: (patientId) =>
+    api.get('/doctor/lifestyle-items', { params: { patientId } }),
+
+  // POST /api/doctor/lifestyle-items/{id}/accept  { doctorEmail, priority }
+  // Creates a doctor_action_items row (source=AI_ACCEPTED) and flows into the
+  // patient's existing care plan — see CarePlanAssembler.
+  accept: (id, doctorEmail, priority) =>
+    api.post(`/doctor/lifestyle-items/${id}/accept`, { doctorEmail, priority }),
+
+  // POST /api/doctor/lifestyle-items/{id}/reject  { doctorEmail }
+  reject: (id, doctorEmail) =>
+    api.post(`/doctor/lifestyle-items/${id}/reject`, { doctorEmail }),
+};
+
 // ── CRITICAL escalation SLA (Sprint 11) ──────────────────────────────────────
 //
 // Powers EscalationSlaBadge in DoctorTriageView — the 2h SLA countdown timer.
