@@ -28,7 +28,17 @@ export default function Sparkline({ points, color, width = 200, height = 48, uid
   const glowId = `sparkGlow-${uid}`;
 
   return (
-    <svg width={width} height={height} style={{ overflow: 'visible' }}>
+    // viewBox + max-width:100%/height:auto (rather than a bare width={width}
+    // attribute) so the chart SHRINKS to fit a narrower container instead of
+    // rendering at its full intrinsic width and spilling out — a marker
+    // card nested several levels deep (results screen's "Key findings" box)
+    // is narrower than this chart's default 200-260px on a phone-width
+    // screen, and overflow:visible alone doesn't stop that, it just lets
+    // the excess render outside the card border instead of clipping it.
+    // Where a container already has room (e.g. the Current Markers tab),
+    // max-width:100% never engages and nothing changes.
+    <svg viewBox={`0 0 ${width} ${height}`} width={width} height={height}
+      style={{ maxWidth: '100%', height: 'auto', overflow: 'visible' }}>
       <defs>
         <linearGradient id={fillId} x1="0" y1="0" x2="0" y2="1">
           <stop offset="0%" stopColor={color} stopOpacity="0.5" />
