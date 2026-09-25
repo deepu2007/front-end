@@ -31,7 +31,7 @@ import { useHumanChat } from '../hooks/useHumanChat';
 import HumanChatWindow from '../components/chat/HumanChatWindow';
 import NewConversationPicker from '../components/chat/NewConversationPicker';
 import SubscriberSearchPicker from '../components/chat/SubscriberSearchPicker';
-import avatarTint from '../utils/avatarTint';
+import avatarTint, { avatarAccentFill } from '../utils/avatarTint';
 import Icon from '../components/Icon';
 
 function initials(name) {
@@ -39,14 +39,22 @@ function initials(name) {
   return name.trim().split(/\s+/).map(w => w[0]).slice(0, 2).join('').toUpperCase();
 }
 
-function formatWhen(iso) {
-  if (!iso) return '';
-  const d = new Date(iso);
-  const today = new Date();
-  if (d.toDateString() === today.toDateString()) {
-    return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+// Mirrors PatientCareTeamPage.jsx's displayFirstName — a doctor's `name`
+// starts with a "Dr"/"Dr." title, so a bare first-token split only ever
+// returns the title and drops the actual name.
+function displayFirstName(name, role) {
+  if (!name) return '';
+  const parts = name.trim().split(/\s+/);
+  if (role === 'DOCTOR' && /^dr\.?$/i.test(parts[0])) {
+    return parts.length > 1 ? `Dr. ${parts[1]}` : 'Dr.';
   }
-  return d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
+  return parts[0];
+}
+
+function roleLabel(role) {
+  if (role === 'DOCTOR') return 'Doctor';
+  if (role === 'SUBSCRIBER') return 'Subscriber';
+  return 'Navigator';
 }
 
 export default function TeamInboxPage() {
@@ -66,6 +74,9 @@ export default function TeamInboxPage() {
   // 'NAVIGATOR_DOCTOR' | 'SUBSCRIBER_NAVIGATOR' | null (closed) — which
   // picker is open, mirroring PatientCareTeamPage.jsx's pickerType pattern.
   const [pickerType, setPickerType] = useState(null);
+  // 'ALL' | 'DOCTOR' | 'NAVIGATOR' | 'SUBSCRIBER' — the strip's own filter,
+  // same pattern as PatientCareTeamPage.jsx's.
+  const [filter, setFilter] = useState('ALL');
   const [searchParams] = useSearchParams();
 
   const loadConversations = useCallback(() => {
@@ -133,27 +144,60 @@ export default function TeamInboxPage() {
     }
   }
 
+  // Only offer a role filter when more than one role actually shows up in
+  // this inbox — a doctor's conversations are all NAVIGATOR_DOCTOR, so a
+  // Doctors/Navigators/Subscribers tab row would just be three ways to say
+  // "all of them".
+  const presentRoles = [...new Set(conversations.map(c => c.counterpartRole))];
+  const showFilter = presentRoles.length > 1;
+  const filteredConversations = conversations.filter(c => filter === 'ALL' || c.counterpartRole === filter);
+
+  // Same as PatientCareTeamPage.jsx's selectFilter — switching tabs opens
+  // the new list's first thread, so the panel below never sits empty just
+  // because the previously-active thread doesn't match the new filter.
+  function selectFilter(value) {
+    setFilter(value);
+    const list = conversations.filter(c => value === 'ALL' || c.counterpartRole === value);
+    if (list.length > 0) setActiveId(list[0].id);
+  }
+
   return (
     <AppShell breadcrumbs={[{ label: 'Team Chat' }]}>
-      <style>{`
-        @media (max-width: 680px) {
-          .chatinbox-wrap { gap: 0 !important; }
-          .chatinbox-wrap.has-active .chatinbox-list { display: none !important; }
-          .chatinbox-wrap:not(.has-active) .chatinbox-detail { display: none !important; }
-          .chatinbox-list, .chatinbox-detail { width: 100% !important; border-radius: 0 !important; }
-          .chatinbox-back-btn { display: inline-flex !important; }
-        }
-      `}</style>
-      <div className={`chat-pane chatinbox-wrap${activeId ? ' has-active' : ''}`}>
-        {/* Thread list */}
-        <div className="chatinbox-list panel" style={{
-          width: 280, flexShrink: 0, overflowY: 'auto',
-        }}>
-          <div className="panel-head">
-            <span style={{ fontFamily: 'var(--font-display)', fontSize: 16, color: 'var(--text-primary)' }}>
+      {/* Same horizontal filterable avatar strip as PatientCareTeamPage.jsx,
+          replacing the old fixed 280px vertical list + mobile "← Back"
+          swap — compact at any width, so no two-pane collapse breakpoint
+          or page-local mobile CSS is needed here either. */}
+      <div className="chat-pane" style={{ flexDirection: 'column', gap: 14 }}>
+        {/* Thread strip */}
+        <div className="panel" style={{ flexShrink: 0, padding: '14px 16px' }}>
+          <div className="panel-head" style={{ marginBottom: 16, flexWrap: 'nowrap' }}>
+            <span style={{
+              fontSize: 11, fontWeight: 700, color: 'var(--text-muted)',
+              textTransform: 'uppercase', letterSpacing: '.08em', flexShrink: 0,
+            }}>
               Team Chat
             </span>
-            <div style={{ display: 'flex', gap: 6 }}>
+
+            {showFilter && (
+              <div className="tabs-bar" style={{ margin: 0, flexShrink: 1, minWidth: 0 }}>
+                {[['ALL', 'All'], ...presentRoles.map(r => [r, roleLabel(r) + 's'])].map(([value, label]) => (
+                  <button
+                    key={value}
+                    type="button"
+                    className={`tab-btn${filter === value ? ' active' : ''}`}
+                    onClick={() => selectFilter(value)}
+                    style={{
+                      padding: '6px 12px', fontSize: 12.5,
+                      ...(filter === value ? { background: 'var(--teal)', color: 'var(--brand-dark)' } : null),
+                    }}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            )}
+
+            <div style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
               <button
                 type="button"
                 onClick={() => setPickerType('NAVIGATOR_DOCTOR')}
@@ -177,51 +221,88 @@ export default function TeamInboxPage() {
             </div>
           </div>
 
-          {loading && <div style={{ padding: 16, fontSize: 13, color: 'var(--text-muted)' }}>Loading…</div>}
-          {error && <div style={{ padding: 16, fontSize: 13, color: 'var(--red)' }}>{error}</div>}
+          {loading && (
+            <div style={{ fontSize: 13, color: 'var(--text-muted)' }}>Loading…</div>
+          )}
+          {error && (
+            <div style={{ fontSize: 13, color: 'var(--red)' }}>{error}</div>
+          )}
           {!loading && !error && conversations.length === 0 && (
-            <div style={{ padding: 16, fontSize: 13, color: 'var(--text-muted)', lineHeight: 1.6 }}>
+            <div style={{ fontSize: 13, color: 'var(--text-muted)', lineHeight: 1.6 }}>
               No conversations yet — tap + to start one.
             </div>
           )}
+          {!loading && !error && conversations.length > 0 && filteredConversations.length === 0 && (
+            <div style={{ fontSize: 13, color: 'var(--text-muted)' }}>
+              No {roleLabel(filter).toLowerCase()}s in your team chat yet.
+            </div>
+          )}
 
-          {conversations.map((c) => (
-            <button
-              key={c.id}
-              type="button"
-              onClick={() => setActiveId(c.id)}
-              className={`panel-row${c.id === activeId ? ' active' : ''}`}
-            >
-              <div className={`avatar avatar--sm ${avatarTint(c.counterpartName)}`} aria-hidden="true">
-                {initials(c.counterpartName)}
-              </div>
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{
-                  fontSize: 13, fontWeight: 600, color: 'var(--text-primary)',
-                  overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
-                }}>
-                  {c.counterpartName}
-                </div>
-                <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>
-                  {c.counterpartRole === 'DOCTOR' ? 'Doctor'
-                    : c.counterpartRole === 'SUBSCRIBER' ? 'Subscriber'
-                    : 'Navigator'}
-                </div>
-              </div>
-              <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 4 }}>
-                <span style={{ fontSize: 10, color: 'var(--text-muted)' }}>{formatWhen(c.lastMessageAt)}</span>
-                {c.unreadCount > 0 && (
-                  <span className="tab-count" style={{ marginLeft: 0 }}>
-                    {c.unreadCount}
-                  </span>
-                )}
-              </div>
-            </button>
-          ))}
+          <div style={{
+            display: 'flex', gap: 12, overflowX: 'auto', paddingBottom: 2,
+            scrollSnapType: 'x mandatory',
+          }}>
+            {filteredConversations.map((c) => {
+              const isActive = c.id === activeId;
+              const accent = avatarAccentFill(c.counterpartName);
+              return (
+                <button
+                  key={c.id}
+                  type="button"
+                  onClick={() => setActiveId(c.id)}
+                  title={`${c.counterpartName} — ${roleLabel(c.counterpartRole)}`}
+                  style={{
+                    display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8,
+                    padding: '20px 10px 16px', cursor: 'pointer', minWidth: 0,
+                    flex: '0 0 calc((100% - 24px) / 3)', scrollSnapAlign: 'start',
+                    background: 'var(--bg-subtle)',
+                    border: isActive ? `2px solid ${accent}` : '1px solid var(--border)',
+                    borderRadius: 'var(--radius-lg)',
+                  }}
+                >
+                  <div style={{ position: 'relative' }}>
+                    <div
+                      className={`avatar ${avatarTint(c.counterpartName)}`}
+                      aria-hidden="true"
+                      style={{
+                        width: 56, height: 56, fontSize: 18,
+                        boxShadow: isActive ? `0 0 0 2px var(--bg-subtle), 0 0 0 4px ${accent}` : 'none',
+                      }}
+                    >
+                      {initials(c.counterpartName)}
+                    </div>
+                    {c.unreadCount > 0 && (
+                      <span style={{
+                        position: 'absolute', top: -2, right: -2, minWidth: 19, height: 19,
+                        borderRadius: 999, background: 'var(--red)', color: 'var(--text-on-brand-dark)',
+                        fontSize: 10.5, fontWeight: 700, display: 'flex', alignItems: 'center',
+                        justifyContent: 'center', padding: '0 4px', border: '2px solid var(--bg-subtle)',
+                      }}>
+                        {c.unreadCount}
+                      </span>
+                    )}
+                  </div>
+                  <div style={{
+                    fontSize: 14, fontWeight: 700, color: 'var(--text-primary)',
+                    textAlign: 'center', overflow: 'hidden', textOverflow: 'ellipsis',
+                    whiteSpace: 'nowrap', width: '100%',
+                  }}>
+                    {displayFirstName(c.counterpartName, c.counterpartRole)}
+                  </div>
+                  <div style={{
+                    fontSize: 11.5, fontWeight: 600,
+                    color: isActive ? accent : 'var(--text-muted)',
+                  }}>
+                    {roleLabel(c.counterpartRole)}
+                  </div>
+                </button>
+              );
+            })}
+          </div>
         </div>
 
         {/* Active thread */}
-        <div className="chatinbox-detail" style={{ flex: 1, minWidth: 0, minHeight: 0 }}>
+        <div style={{ flex: 1, minWidth: 0, minHeight: 0 }}>
           {active ? (
             <HumanChatWindow
               counterpartName={active.counterpartName}
@@ -232,7 +313,6 @@ export default function TeamInboxPage() {
               error={chat.error}
               sending={chat.sending}
               onSend={chat.sendMessage}
-              onBack={() => setActiveId(null)}
             />
           ) : (
             <div className="panel" style={{
