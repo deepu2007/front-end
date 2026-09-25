@@ -24,6 +24,8 @@ import { healthRecordAPI } from '../services/api';
 import TriageReportModal from '../components/healthrecords/TriageReportModal';
 import Icon from '../components/Icon';
 import CardLink from '../components/CardLink';
+import Sparkline from '../components/Sparkline';
+import { buildMarkerHistoryMap, matchMarkerHistory } from '../utils/markerHistory';
 
 const API_BASE = process.env.REACT_APP_API_URL
   || 'https://previuagenticplatform-production.up.railway.app/api';
@@ -108,33 +110,82 @@ const RISK_CONFIG = {
 
 const NORMAL_STATUSES = new Set(['normal', 'optimal']);
 
-function MarkerPill({ name, status }) {
-  const colors = {
-    optimal:  { bg: 'var(--green-bg)',  color: 'var(--green)',  label: '✓ Optimal'  },
-    normal:   { bg: 'var(--green-bg)',  color: 'var(--green)',  label: '✓ Normal'   },
-    elevated: { bg: 'var(--amber-bg)',  color: 'var(--amber)',  label: '↑ Elevated' },
-    low:      { bg: 'var(--blue-bg)',   color: 'var(--blue)',   label: '↓ Low'      },
-    high:     { bg: 'var(--red-bg)',    color: 'var(--red)',    label: '↑ High'     },
-    critical: { bg: 'var(--red-bg)',    color: 'var(--red)',    label: '⚠ Critical' },
-  };
-  const cfg = colors[status?.toLowerCase()] || { bg: 'var(--bg-subtle)', color: 'var(--text-muted)', label: status };
+const MARKER_PILL_COLORS = {
+  optimal:  { bg: 'var(--green-bg)',  color: 'var(--green)',  label: '✓ Optimal'  },
+  normal:   { bg: 'var(--green-bg)',  color: 'var(--green)',  label: '✓ Normal'   },
+  elevated: { bg: 'var(--amber-bg)',  color: 'var(--amber)',  label: '↑ Elevated' },
+  low:      { bg: 'var(--blue-bg)',   color: 'var(--blue)',   label: '↓ Low'      },
+  high:     { bg: 'var(--red-bg)',    color: 'var(--red)',    label: '↑ High'     },
+  critical: { bg: 'var(--red-bg)',    color: 'var(--red)',    label: '⚠ Critical' },
+};
+
+// A flagged marker's own trend, expanded inline below its row (same card,
+// not a separate page or modal) — same Sparkline component and layout the
+// Current Markers tab's PatientMarkerCard uses for this, just triggered from
+// the results screen's "Key findings" list instead.
+function MarkerTrend({ points, uid }) {
+  const vals = points.map(p => p.val);
+  const latest = points[points.length - 1];
+  const cfg = MARKER_PILL_COLORS[latest.status?.toLowerCase()] || MARKER_PILL_COLORS.normal;
+  return (
+    <div style={{ marginTop: 8, paddingTop: 10, borderTop: '1px solid var(--border, #ddd8cf)' }}>
+      <Sparkline points={vals} color={cfg.color} width={260} height={40} uid={uid} />
+      <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 6, fontSize: 11, color: 'var(--text-muted)' }}>
+        <span>{points[0].val} {points[0].unit}</span>
+        <span style={{ color: cfg.color, fontWeight: 500 }}>→ {latest.val} {latest.unit}</span>
+      </div>
+      <div style={{ fontSize: 10, color: 'var(--text-muted)', marginTop: 2 }}>
+        {points.length} draw{points.length !== 1 ? 's' : ''} with this marker
+      </div>
+    </div>
+  );
+}
+
+// Clickable when a trend (2+ draws) exists for this marker — tapping expands
+// its sparkline in the same card, right below the marker's own row.
+function MarkerPill({ name, status, trendPoints }) {
+  const [expanded, setExpanded] = useState(false);
+  const cfg = MARKER_PILL_COLORS[status?.toLowerCase()] || { bg: 'var(--bg-subtle)', color: 'var(--text-muted)', label: status };
+  const hasTrend = trendPoints && trendPoints.length >= 2;
 
   return (
     <div style={{
-      display: 'flex', alignItems: 'center', justifyContent: 'space-between',
       padding: '10px 14px', borderRadius: 8,
       background: 'var(--bg-surface)', border: '1px solid var(--border, #ddd8cf)',
-    }}>
-      <span style={{ fontSize: 13, color: 'var(--text-primary)', fontFamily: 'var(--font-body)', fontWeight: 500 }}>
-        {name}
-      </span>
-      <span style={{
-        fontSize: 11, fontWeight: 700, padding: '2px 9px',
-        borderRadius: 20, background: cfg.bg, color: cfg.color,
-        fontFamily: 'var(--font-body)', letterSpacing: '0.04em',
-      }}>
-        {cfg.label}
-      </span>
+      cursor: hasTrend ? 'pointer' : 'default',
+    }}
+      role={hasTrend ? 'button' : undefined}
+      tabIndex={hasTrend ? 0 : undefined}
+      aria-expanded={hasTrend ? expanded : undefined}
+      aria-label={hasTrend ? `${name} trend` : undefined}
+      onClick={hasTrend ? (() => setExpanded(v => !v)) : undefined}
+      onKeyDown={hasTrend ? (e => {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setExpanded(v => !v); }
+      }) : undefined}
+    >
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+        <span style={{ fontSize: 13, color: 'var(--text-primary)', fontFamily: 'var(--font-body)', fontWeight: 500 }}>
+          {name}
+        </span>
+        <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+          <span style={{
+            fontSize: 11, fontWeight: 700, padding: '2px 9px',
+            borderRadius: 20, background: cfg.bg, color: cfg.color,
+            fontFamily: 'var(--font-body)', letterSpacing: '0.04em', whiteSpace: 'nowrap',
+          }}>
+            {cfg.label}
+          </span>
+          {hasTrend && (
+            <Icon name="chevronRight" size={12} style={{
+              color: 'var(--text-muted)', flexShrink: 0, transition: 'transform 0.15s',
+              transform: expanded ? 'rotate(90deg)' : 'none',
+            }} />
+          )}
+        </span>
+      </div>
+      {expanded && hasTrend && (
+        <MarkerTrend points={trendPoints} uid={name.replace(/[^a-zA-Z0-9]/g, '')} />
+      )}
     </div>
   );
 }
@@ -164,6 +215,7 @@ export default function PatientTriageResultPage() {
   const [error, setError]     = useState(null);
   const [markers, setMarkers] = useState([]);
   const [markerCount, setMarkerCount] = useState(null); // total, before the top-8 slice below
+  const [markerHistory, setMarkerHistory] = useState({});
   const fetchedRef            = useRef(false);
 
   // Full clinical report (6-tab TriageReportModal — same component navigators use).
@@ -195,6 +247,11 @@ export default function PatientTriageResultPage() {
 
         if (!found) throw new Error('Result not found');
         setResult(found);
+        // Same shape buildMarkerHistoryMap expects (drawDate/createdAt +
+        // claudeRawResponse) — the full triage-history response already
+        // fetched above, so a flagged marker's trend can be shown inline
+        // without a second round trip.
+        setMarkerHistory(buildMarkerHistoryMap(history));
 
         // Parse markers from claudeRawResponse — kept in full (not capped)
         // now that the only thing built from it is the flagged-marker key
@@ -450,13 +507,17 @@ export default function PatientTriageResultPage() {
                 Key findings from your report
               </div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                {flaggedMarkers.map((m, i) => (
-                  <MarkerPill
-                    key={m.name || i}
-                    name={m.name || m.marker}
-                    status={m.status || m.severity || 'normal'}
-                  />
-                ))}
+                {flaggedMarkers.map((m, i) => {
+                  const markerName = m.name || m.marker;
+                  return (
+                    <MarkerPill
+                      key={markerName || i}
+                      name={markerName}
+                      status={m.status || m.severity || 'normal'}
+                      trendPoints={matchMarkerHistory(markerHistory, markerName)}
+                    />
+                  );
+                })}
               </div>
             </div>
           )}
