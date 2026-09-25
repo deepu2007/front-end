@@ -141,6 +141,35 @@ export const patientAPI = {
   }),
 };
 
+// ─── CTC camp screenings ──────────────────────────────────────────────────
+// Sep 2026 — camp-screened people, stored in ctc_screening_records rather than
+// patients: they have no Previu login, a Navigator manages them entirely, and
+// they become a Patient only through convertToPatient. ADMIN/HEALTH_NAVIGATOR
+// only on the backend (DELETE is ADMIN-only).
+export const ctcScreeningAPI = {
+  // params: { status?, page, size } — status is one of SCREENED /
+  // FOLLOW_UP_NEEDED / IN_TREATMENT / CONVERTED_TO_PATIENT / CLOSED; omit for all.
+  list:   (params)   => api.get('/ctc-screenings', { params }),
+  search: (searchTerm, params) => api.get('/ctc-screenings/search', { params: { searchTerm, ...params } }),
+  get:    (id)       => api.get(`/ctc-screenings/${id}`),
+  create: (data)     => api.post('/ctc-screenings', data),
+  update: (id, data) => api.put(`/ctc-screenings/${id}`, data),
+  delete: (id)       => api.delete(`/ctc-screenings/${id}`),
+  // { totalScreened, openCases, inTreatment, converted }
+  stats:  ()         => api.get('/ctc-screenings/stats'),
+  // Response is a full PatientDTO.Response — the same shape GET /patients/{id} returns.
+  convertToPatient: (id, data) => api.post(`/ctc-screenings/${id}/convert-to-patient`, data),
+  // CREATE-only, unlike patientAPI.importXlsx. Response: { created, skipped,
+  // errors: [{ row, reason }] } — no `updated` count.
+  importXlsx: (file) => {
+    const form = new FormData();
+    form.append('file', file);
+    return api.post('/ctc-screenings/import', form, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    });
+  },
+};
+
 // ─── Addresses ────────────────────────────────────────────────────────────
 export const addressAPI = {
   listByPatient: (patientId)              => api.get(`/patients/${patientId}/addresses`),
