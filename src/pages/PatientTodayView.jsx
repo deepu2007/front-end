@@ -695,6 +695,9 @@ export default function PatientTodayView({ patient, summary, journey, recordsCou
               date={journey.latestMilestone.date}
               title={journey.latestMilestone.label}
               note={journey.latestMilestone.detail}
+              onClick={journey.latestMilestone.reportId
+                ? () => navigate(`/patient/results/${journey.latestMilestone.reportId}`)
+                : undefined}
             />
           )}
           {journey.nextMilestone && (
