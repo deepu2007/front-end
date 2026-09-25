@@ -22,6 +22,7 @@ import MyHealthTabs from '../components/MyHealthTabs';
 import EmptyState from '../components/EmptyState';
 import { usePatient } from '../context/PatientContext';
 import Icon from '../components/Icon';
+import { filterCarePlanItems } from '../utils/carePlanItems';
 
 const API_BASE = process.env.REACT_APP_API_URL
   || 'https://previuagenticplatform-production.up.railway.app/api';
@@ -38,18 +39,12 @@ const API_BASE = process.env.REACT_APP_API_URL
 // and so a marker that reaches the client some other way still never renders as
 // care. It is a marker check, not a parser — the clinical text still arrives
 // ready to render.
-const TEST_ITEM_MARKER = /\[TEST\]/i;
-
-const isTestItem = item => TEST_ITEM_MARKER.test(item?.description || '');
-
-// A doctor note with no actual text — item.description empty/whitespace
-// only — has nothing for the patient to read or act on. Filtered out the
-// same way [TEST] items are, before they reach state, so the Open/Done/
-// Total counts and filter tabs only ever count what's shown. Scoped to
-// DOCTOR specifically: a blank navigator/AI item would be a real bug worth
-// surfacing, not boilerplate to hide.
-const isBlankDoctorNote = item =>
-  item?.authorRole === 'DOCTOR' && !item?.description?.trim();
+//
+// The filter itself (isTestItem/isBlankDoctorNote) now lives in
+// utils/carePlanItems.js, shared with patientSummary.js — its
+// openActionItems used to count every item the API returned, test debris
+// included, so the Today screen's attention banner could show a pending
+// count higher than the Open count this page shows for the same patient.
 
 // ── Priority styling ──────────────────────────────────────────────────────
 
@@ -306,7 +301,7 @@ export default function PatientCarePlanPage() {
         const data = await res.json();
         // Filtered before it reaches state, so the Open/Done/Total counts and
         // the filter tabs are all counting real care items only.
-        setItems(Array.isArray(data) ? data.filter(i => !isTestItem(i) && !isBlankDoctorNote(i)) : []);
+        setItems(filterCarePlanItems(data));
       } catch (e) {
         setError('Could not load your care plan. Please try again.');
       } finally {
