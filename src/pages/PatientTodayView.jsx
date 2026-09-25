@@ -576,12 +576,23 @@ export default function PatientTodayView({ patient, summary, journey, recordsCou
   const past = buildScoreNodes(journey.milestones, null);
   const trendPct = computeTrendPct(past);
 
-  // Each maps to wherever a patient actually clears it — "N things need your
-  // attention" can bundle any combination of the three, so the banner text
-  // itself has nowhere single to link to; the icons do instead.
+  // Each maps to wherever a patient actually clears it — "N action items
+  // pending" can bundle any combination of the three, so the banner text
+  // itself has nowhere single to link to; the pills below it do instead.
+  //
+  // "Care plan" is done when nothing is open, not merely when something
+  // exists — summary.openActionItems already excludes [TEST] debris and
+  // blank doctor notes the same way PatientCarePlanPage.jsx does (see
+  // utils/carePlanItems.js), so this count and that page's own "Open"
+  // count always agree.
+  const openActionItems = summary.openActionItems ?? 0;
   const checklist = [
     { done: !!summary.lastResult, label: 'Results reviewed', to: '/patient/records' },
-    { done: summary.totalActionItems > 0, label: 'Care plan updated', to: '/patient/care-plan' },
+    {
+      done: openActionItems === 0,
+      label: `${openActionItems} care plan item${openActionItems === 1 ? '' : 's'} pending`,
+      to: '/patient/care-plan',
+    },
     { done: !!journey.nextMilestone && !journey.nextMilestone.tentative, label: 'Follow-up scheduled', to: '/patient/appointments/book' },
   ];
   const pendingCount = checklist.filter(c => !c.done).length;
