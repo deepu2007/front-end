@@ -4,6 +4,8 @@
 // previu-age snapshot for their stat cards, so it's fetched in one place
 // rather than drifting into two copies.
 
+import { filterCarePlanItems } from '../utils/carePlanItems';
+
 const API_BASE = process.env.REACT_APP_API_URL
   || 'https://previuagenticplatform-production.up.railway.app/api';
 
@@ -36,14 +38,17 @@ export async function fetchPatientSummary(patientId, token) {
 
   // ── Care plan ───────────────────────────────────────────────────────────
   // Field: item.completed (boolean, confirmed PatientCarePlanPage.jsx)
+  // filterCarePlanItems strips [TEST]-tagged items and blank doctor notes —
+  // the same filter PatientCarePlanPage.jsx applies before computing its own
+  // Open/Done/Total stats — so openActionItems here always matches what the
+  // patient actually sees as "Open" on /patient/care-plan, including via
+  // the Today screen's attention banner, which reads this field directly.
   let openActionItems  = 0;
   let totalActionItems = 0;
   if (carePlanRes.status === 'fulfilled' && carePlanRes.value.ok) {
-    const items = await carePlanRes.value.json();
-    if (Array.isArray(items)) {
-      totalActionItems = items.length;
-      openActionItems  = items.filter(i => !i.completed).length;
-    }
+    const items = filterCarePlanItems(await carePlanRes.value.json());
+    totalActionItems = items.length;
+    openActionItems  = items.filter(i => !i.completed).length;
   }
 
   // ── Previu Age ──────────────────────────────────────────────────────────
