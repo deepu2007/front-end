@@ -756,9 +756,28 @@ body {
   gap: 8px;
 }
 
-.today-attention-icons {
+.today-attention-items {
   display: flex;
-  gap: 6px;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.today-attention-item {
+  border: 1px solid var(--amber);
+  background: var(--bg-surface);
+  color: var(--amber-text);
+  border-radius: 999px;
+  padding: 5px 12px;
+  font-size: 12px;
+  font-weight: 600;
+  font-family: var(--font-body);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.today-attention-item:hover {
+  background: var(--amber-bg);
 }
 
 .today-archive-row {
