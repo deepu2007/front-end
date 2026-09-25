@@ -166,8 +166,19 @@ function RiskTimeline({ reports, onViewReport }) {
     </div>
   );
 
-  const sorted = [...reports].sort((a, b) =>
-    new Date(a.drawDate || a.createdAt) - new Date(b.drawDate || b.createdAt));
+  // Ascending by date, tie-broken by createdAt — same two-key ordering the
+  // backend's own findLatestPerHealthRecordWithDrawDate query documents
+  // (COALESCE(drawDate,...) DESC, createdAt DESC — a re-run beats the
+  // original it replaced). Sorting by date alone left same-day draws in
+  // whatever order they happened to arrive in `reports`, so a re-run and
+  // the report it replaced (same drawDate, different createdAt) could sort
+  // either way here — the wrong one could land last and get the "Latest"
+  // badge, disagreeing with the Today screen's milestone card, which reads
+  // straight from that same backend ordering via HealthJourneyService.
+  const sorted = [...reports].sort((a, b) => {
+    const dateDiff = new Date(a.drawDate || a.createdAt) - new Date(b.drawDate || b.createdAt);
+    return dateDiff !== 0 ? dateDiff : new Date(a.createdAt) - new Date(b.createdAt);
+  });
 
   function scrollByPage(direction) {
     const el = railRef.current;
