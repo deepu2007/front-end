@@ -17,13 +17,20 @@ import avatarTint, { avatarAccentFill } from '../../utils/avatarTint';
 import Icon from '../Icon';
 import { useToast } from '../../context/ToastContext';
 
-// Message / video / voice — Figma reference for this header. None of the
-// three actually place a call yet (there's no telephony/video integration
-// behind this chat), so clicking one says so rather than doing nothing —
-// a clickable-looking icon with no feedback reads as broken, not as "not
-// built yet".
+// Video / voice — Figma reference for this header. Neither actually places
+// a call yet (there's no telephony/video integration behind this chat), so
+// clicking one says so rather than doing nothing — a clickable-looking icon
+// with no feedback reads as broken, not as "not built yet".
+//
+// A third "Message" icon used to sit here too, wired to the identical
+// "isn't available yet" toast. That was actively wrong, not just an
+// unbuilt placeholder: this whole screen IS the messaging interface, with
+// a working composer right below it — a header button claiming messaging
+// isn't available, sitting directly above the composer that proves it is,
+// read as the feature being broken. Removed rather than pointed at
+// anything, since there's nothing else for a "Message" header icon to do
+// on a screen that already is the message thread.
 const HEADER_ACTIONS = [
-  { icon: 'chat',  label: 'Message' },
   { icon: 'video', label: 'Video call' },
   { icon: 'phone', label: 'Voice call' },
 ];
