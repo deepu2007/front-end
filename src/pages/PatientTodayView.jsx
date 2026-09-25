@@ -632,9 +632,14 @@ export default function PatientTodayView({ patient, summary, journey, recordsCou
       </div>
 
       {/* ── Attention banner ── */}
+      {/* Used to pair a vague "N things need your attention" with 3 unlabeled
+          dot/check icons on the right — telling the patient a count without
+          saying what any of it was, so finding out meant hovering or
+          tapping each one. Names the actual pending checklist items instead,
+          each a link straight to where it's cleared. */}
       <div className="card" style={{
-        margin: 0, display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-        padding: '12px 16px', background: pendingCount > 0 ? 'var(--amber-bg)' : 'var(--green-bg)',
+        margin: 0, padding: '12px 16px',
+        background: pendingCount > 0 ? 'var(--amber-bg)' : 'var(--green-bg)',
         border: `1px solid ${pendingCount > 0 ? 'var(--amber)' : 'var(--green)'}`,
       }}>
         <div className="today-attention-label" style={{
@@ -646,31 +651,23 @@ export default function PatientTodayView({ patient, summary, journey, recordsCou
             background: pendingCount > 0 ? 'var(--amber)' : 'var(--green)',
           }} />
           {pendingCount > 0
-            ? `${pendingCount} thing${pendingCount === 1 ? '' : 's'} need${pendingCount === 1 ? 's' : ''} your attention`
+            ? `${pendingCount} action item${pendingCount === 1 ? '' : 's'} pending`
             : 'Nothing needs your attention today'}
         </div>
-        <div className="today-attention-icons">
-          {checklist.map(item => (
-            <button
-              key={item.label}
-              type="button"
-              title={item.label}
-              aria-label={item.label}
-              onClick={() => navigate(item.to)}
-              style={{
-                width: 22, height: 22, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center',
-                background: item.done ? 'var(--green-bg)' : 'var(--amber-bg)',
-                border: `1px solid ${item.done ? 'var(--green)' : 'var(--amber)'}`,
-                color: item.done ? 'var(--green)' : 'var(--amber)',
-                padding: 0, cursor: 'pointer',
-              }}
-            >
-              {item.done ? <Icon name="check" size={11} /> : (
-                <span aria-hidden="true" style={{ width: 5, height: 5, borderRadius: '50%', background: 'var(--amber)' }} />
-              )}
-            </button>
-          ))}
-        </div>
+        {pendingCount > 0 && (
+          <div className="today-attention-items">
+            {checklist.filter(item => !item.done).map(item => (
+              <button
+                key={item.label}
+                type="button"
+                onClick={() => navigate(item.to)}
+                className="today-attention-item"
+              >
+                {item.label} →
+              </button>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* ── Your Chapters ── */}
