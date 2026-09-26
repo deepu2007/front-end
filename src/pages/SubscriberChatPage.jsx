@@ -22,22 +22,12 @@ import { chatMessagingAPI } from '../services/chatMessagingAPI';
 import { useHumanChat } from '../hooks/useHumanChat';
 import HumanChatWindow from '../components/chat/HumanChatWindow';
 import NewConversationPicker from '../components/chat/NewConversationPicker';
-import avatarTint from '../utils/avatarTint';
+import avatarTint, { avatarAccentFill } from '../utils/avatarTint';
 import Icon from '../components/Icon';
 
 function initials(name) {
   if (!name) return '?';
   return name.trim().split(/\s+/).map(w => w[0]).slice(0, 2).join('').toUpperCase();
-}
-
-function formatWhen(iso) {
-  if (!iso) return '';
-  const d = new Date(iso);
-  const today = new Date();
-  if (d.toDateString() === today.toDateString()) {
-    return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-  }
-  return d.toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
 }
 
 export default function SubscriberChatPage() {
@@ -91,16 +81,6 @@ export default function SubscriberChatPage() {
 
   return (
     <SubscriberAppShell breadcrumbs={[{ label: 'Chat with Navigator' }]}>
-      <style>{`
-        @media (max-width: 680px) {
-          .subchat-wrap { gap: 0 !important; }
-          .subchat-wrap.has-active .subchat-list { display: none !important; }
-          .subchat-wrap:not(.has-active) .subchat-detail { display: none !important; }
-          .subchat-list, .subchat-detail { width: 100% !important; border-radius: 0 !important; }
-          .subchat-back-btn { display: inline-flex !important; }
-        }
-      `}</style>
-
       {noActivePlan && (
         <div className="alert" style={{
           maxWidth: 900, margin: '0 auto 16px', background: 'var(--amber-bg)', color: 'var(--amber)',
@@ -109,17 +89,21 @@ export default function SubscriberChatPage() {
         </div>
       )}
 
-      <div className={`chat-pane subchat-wrap${activeId ? ' has-active' : ''}`} style={{
+      {/* Same horizontal avatar strip as PatientCareTeamPage.jsx, replacing
+          the old fixed 280px vertical list + mobile "← Back" swap. No
+          filter row — a subscriber only ever messages navigators, so an
+          All/Navigators tab pair would be redundant (see
+          TeamInboxPage.jsx's showFilter for the same reasoning). */}
+      <div className="chat-pane" style={{
+        flexDirection: 'column', gap: 14,
         opacity: noActivePlan ? 0.5 : 1,
         pointerEvents: noActivePlan ? 'none' : 'auto',
       }}>
-        <div className="subchat-list panel" style={{
-          width: 280, flexShrink: 0, overflowY: 'auto',
-        }}>
-          <div className="panel-head">
+        <div className="panel" style={{ flexShrink: 0, padding: '14px 16px' }}>
+          <div className="panel-head" style={{ marginBottom: 16, flexWrap: 'nowrap' }}>
             <span style={{
-              fontSize: 13, fontWeight: 700, color: 'var(--text-primary)',
-              textTransform: 'uppercase', letterSpacing: '0.5px',
+              fontSize: 11, fontWeight: 700, color: 'var(--text-muted)',
+              textTransform: 'uppercase', letterSpacing: '.08em', flexShrink: 0,
             }}>
               Care Team
             </span>
@@ -135,49 +119,81 @@ export default function SubscriberChatPage() {
           </div>
 
           {loading && (
-            <div style={{ padding: 16, fontSize: 13, color: 'var(--text-muted)' }}>Loading…</div>
+            <div style={{ fontSize: 13, color: 'var(--text-muted)' }}>Loading…</div>
           )}
           {error && (
-            <div style={{ padding: 16, fontSize: 13, color: 'var(--red)' }}>{error}</div>
+            <div style={{ fontSize: 13, color: 'var(--red)' }}>{error}</div>
           )}
           {!loading && !error && conversations.length === 0 && (
-            <div style={{ padding: 16, fontSize: 13, color: 'var(--text-muted)', lineHeight: 1.6 }}>
+            <div style={{ fontSize: 13, color: 'var(--text-muted)', lineHeight: 1.6 }}>
               No conversations yet. Tap the message icon to reach your Navigator.
             </div>
           )}
 
-          {conversations.map((c) => (
-            <button
-              key={c.id}
-              type="button"
-              onClick={() => setActiveId(c.id)}
-              className={`panel-row${c.id === activeId ? ' active' : ''}`}
-            >
-              <div className={`avatar avatar--sm ${avatarTint(c.counterpartName)}`} aria-hidden="true">
-                {initials(c.counterpartName)}
-              </div>
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{
-                  fontSize: 13, fontWeight: 600, color: 'var(--text-primary)',
-                  overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
-                }}>
-                  {c.counterpartName}
-                </div>
-                <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>Navigator</div>
-              </div>
-              <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 4 }}>
-                <span style={{ fontSize: 10, color: 'var(--text-muted)' }}>{formatWhen(c.lastMessageAt)}</span>
-                {c.unreadCount > 0 && (
-                  <span className="tab-count" style={{ marginLeft: 0 }}>
-                    {c.unreadCount}
-                  </span>
-                )}
-              </div>
-            </button>
-          ))}
+          <div style={{
+            display: 'flex', gap: 12, overflowX: 'auto', paddingBottom: 2,
+            scrollSnapType: 'x mandatory',
+          }}>
+            {conversations.map((c) => {
+              const isActive = c.id === activeId;
+              const accent = avatarAccentFill(c.counterpartName);
+              return (
+                <button
+                  key={c.id}
+                  type="button"
+                  onClick={() => setActiveId(c.id)}
+                  title={`${c.counterpartName} — Navigator`}
+                  style={{
+                    display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8,
+                    padding: '20px 10px 16px', cursor: 'pointer', minWidth: 0,
+                    flex: '0 0 calc((100% - 24px) / 3)', scrollSnapAlign: 'start',
+                    background: 'var(--bg-subtle)',
+                    border: isActive ? `2px solid ${accent}` : '1px solid var(--border)',
+                    borderRadius: 'var(--radius-lg)',
+                  }}
+                >
+                  <div style={{ position: 'relative' }}>
+                    <div
+                      className={`avatar ${avatarTint(c.counterpartName)}`}
+                      aria-hidden="true"
+                      style={{
+                        width: 56, height: 56, fontSize: 18,
+                        boxShadow: isActive ? `0 0 0 2px var(--bg-subtle), 0 0 0 4px ${accent}` : 'none',
+                      }}
+                    >
+                      {initials(c.counterpartName)}
+                    </div>
+                    {c.unreadCount > 0 && (
+                      <span style={{
+                        position: 'absolute', top: -2, right: -2, minWidth: 19, height: 19,
+                        borderRadius: 999, background: 'var(--red)', color: 'var(--text-on-brand-dark)',
+                        fontSize: 10.5, fontWeight: 700, display: 'flex', alignItems: 'center',
+                        justifyContent: 'center', padding: '0 4px', border: '2px solid var(--bg-subtle)',
+                      }}>
+                        {c.unreadCount}
+                      </span>
+                    )}
+                  </div>
+                  <div style={{
+                    fontSize: 14, fontWeight: 700, color: 'var(--text-primary)',
+                    textAlign: 'center', overflow: 'hidden', textOverflow: 'ellipsis',
+                    whiteSpace: 'nowrap', width: '100%',
+                  }}>
+                    {c.counterpartName.trim().split(/\s+/)[0]}
+                  </div>
+                  <div style={{
+                    fontSize: 11.5, fontWeight: 600,
+                    color: isActive ? accent : 'var(--text-muted)',
+                  }}>
+                    Navigator
+                  </div>
+                </button>
+              );
+            })}
+          </div>
         </div>
 
-        <div className="subchat-detail" style={{ flex: 1, minWidth: 0, minHeight: 0 }}>
+        <div style={{ flex: 1, minWidth: 0, minHeight: 0 }}>
           {active ? (
             <HumanChatWindow
               counterpartName={active.counterpartName}
@@ -188,7 +204,6 @@ export default function SubscriberChatPage() {
               error={chat.error}
               sending={chat.sending}
               onSend={chat.sendMessage}
-              onBack={() => setActiveId(null)}
             />
           ) : (
             <div className="panel" style={{
