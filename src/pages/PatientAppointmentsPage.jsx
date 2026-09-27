@@ -275,7 +275,16 @@ function AppointmentCard({ appt, onCancel, patientId, disableCancel = false }) {
             )}
           </div>
           {appt.appointmentType && (
-            <span className="badge badge-confirmed" style={{ marginTop: 8, display: 'inline-block', whiteSpace: 'nowrap' }}>
+            // No display/whiteSpace override — this badge's actual value
+            // ("NEW_CONSULTATION", "FOLLOW_UP") is longer than the other
+            // short, single-word badges on this card that legitimately want
+            // nowrap, and at the Past carousel's half-width cards it doesn't
+            // fit on one line. Forcing nowrap here defeated .badge's own
+            // "overflow guard" (index.css — max-width: 100% + overflow-wrap:
+            // anywhere, built for exactly this "long value in a badge" case)
+            // instead of using it, so the text spilled out past the card's
+            // edge/corner instead of wrapping inside it.
+            <span className="badge badge-confirmed" style={{ marginTop: 8 }}>
               {appt.appointmentType}
             </span>
           )}
