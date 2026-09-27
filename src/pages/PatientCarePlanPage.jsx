@@ -14,7 +14,7 @@
 // 🔗 Existing: PatientLayout, usePatient(), useToast(), design tokens
 // 🚫 Deviations: None
 
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { PatientAppShell } from '../components/PatientLayout';
 import PageHead from '../components/PageHead';
@@ -98,6 +98,42 @@ function AuthorBadge({ authorRole }) {
   );
 }
 
+function CreatedDate({ date }) {
+  if (!date) return null;
+  return (
+    <span style={{
+      display: 'inline-flex', alignItems: 'center', gap: 4,
+      fontSize: 12, fontFamily: 'var(--font-body)', color: 'var(--text-muted)',
+    }}>
+      <Icon name="calendar" size={13} />
+      Added {new Date(date).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: '2-digit' })}
+    </span>
+  );
+}
+
+// AI-generated items bundle every finding from the same report into one
+// description — "Troponin critically elevated — possible acute MI. BNP
+// critically elevated — acute heart failure risk. eGFR critically low —
+// urgent renal review." — which fills a whole card with a wall of text
+// where a doctor/navigator note is a single short sentence. Splits on ". "
+// (the punctuation the server already writes between findings); a
+// single-sentence description splits to just itself, so this only changes
+// anything for the multi-finding case.
+function splitFindings(description) {
+  if (!description) return [];
+  return description.split(/(?<=\.)\s+/).map(s => s.trim()).filter(Boolean);
+}
+
+// The short marker/status naming a finding, dropping the clarifying clause
+// after its em dash — "Troponin critically elevated — possible acute MI."
+// becomes "Troponin critically elevated". Falls back to the whole sentence
+// when there's no dash to split on.
+function shortFinding(sentence) {
+  const dashIdx = sentence.indexOf('—');
+  const short = dashIdx > -1 ? sentence.slice(0, dashIdx) : sentence;
+  return short.replace(/\.\s*$/, '').trim();
+}
+
 function DueDate({ date }) {
   if (!date) return null;
   const due   = new Date(date);
@@ -123,7 +159,12 @@ function DueDate({ date }) {
 }
 
 function ActionItemCard({ item }) {
+  const [expanded, setExpanded] = useState(false);
   const cfg = PRIORITY_CONFIG[item.priority] || PRIORITY_CONFIG.ROUTINE;
+  const findings = useMemo(() => splitFindings(item.description), [item.description]);
+  const hasMultiple = findings.length > 1;
+  const additionalCount = findings.length - 1;
+  const summary = hasMultiple ? `${shortFinding(findings[0])} +${additionalCount}` : item.description;
 
   return (
     <div style={{
@@ -156,13 +197,26 @@ function ActionItemCard({ item }) {
         </div>
 
         <div style={{ flex: 1, minWidth: 0 }}>
-          <p style={{
-            margin: '0 0 8px', fontSize: 14, fontWeight: 500,
-            color: item.completed ? 'var(--text-muted)' : 'var(--text-primary)',
-            fontFamily: 'var(--font-body)', lineHeight: 1.6,
-            textDecoration: item.completed ? 'line-through' : 'none',
-          }}>
-            {/* Rendered verbatim. The server strips its own "[AUTO] triage:… |
+          <p
+            onClick={hasMultiple ? (() => setExpanded(v => !v)) : undefined}
+            role={hasMultiple ? 'button' : undefined}
+            tabIndex={hasMultiple ? 0 : undefined}
+            aria-expanded={hasMultiple ? expanded : undefined}
+            onKeyDown={hasMultiple ? (e => {
+              if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setExpanded(v => !v); }
+            }) : undefined}
+            style={{
+              margin: '0 0 8px', fontSize: 14, fontWeight: 500,
+              color: item.completed ? 'var(--text-muted)' : 'var(--text-primary)',
+              fontFamily: 'var(--font-body)', lineHeight: 1.6,
+              textDecoration: item.completed ? 'line-through' : 'none',
+              cursor: hasMultiple ? 'pointer' : 'default',
+            }}
+          >
+            {/* Rendered verbatim (or, when this item bundles several
+                findings, a short "worst finding +N" summary that expands to
+                the full text on click — see splitFindings/shortFinding
+                above). The server strips its own "[AUTO] triage:… |
                 ACUTE ALERT | HIGH |" metadata now — see ActionItemDescription and
                 CarePlanAssembler on the backend.
                 This used to parse that format here, in the JSX, which put a
@@ -173,12 +227,19 @@ function ActionItemCard({ item }) {
                 recovered in the browser — which is how DEF-013's three identical
                 cards got through (three different triage ids, one identical
                 instruction). */}
-            {item.description}
+            {expanded || !hasMultiple ? item.description : summary}
+            {hasMultiple && (
+              <Icon name="chevronRight" size={12} style={{
+                marginLeft: 6, color: 'var(--text-muted)', verticalAlign: 'middle',
+                transition: 'transform 0.15s', transform: expanded ? 'rotate(90deg)' : 'none',
+              }} />
+            )}
           </p>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
             <PriorityBadge priority={item.priority} />
             <AuthorBadge authorRole={item.authorRole} />
+            <CreatedDate date={item.createdAt} />
             <DueDate date={item.dueDate} />
             {item.completed && (
               <span style={{ fontSize: 12, color: 'var(--green)', fontFamily: 'var(--font-body)' }}>
