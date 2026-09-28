@@ -270,6 +270,8 @@ function AppRoutes() {
         element={<PatientRoute><ChatPage /></PatientRoute>} />
       <Route path="/patient/appointments"
         element={<PatientRoute><PatientAppointmentsPage /></PatientRoute>} />
+      <Route path="/patient/appointments/navigator"
+        element={<PatientRoute><PatientAppointmentsPage only="navigator" /></PatientRoute>} />
       <Route path="/patient/appointments/book"
         element={<PatientRoute><PatientBookAppointmentPage /></PatientRoute>} />
       <Route path="/patient/lab-tests"

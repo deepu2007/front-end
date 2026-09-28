@@ -412,9 +412,18 @@ function PastAppointmentsCarousel({ past, patientId }) {
   );
 }
 
-export default function PatientAppointmentsPage() {
+// `only` — 'navigator' scopes this same page to appointments with a
+// navigator (follow-up check-ins), mounted at its own route
+// (/patient/appointments/navigator, see App.js) rather than duplicating
+// this whole page for a second appointment kind. Omitted (the default
+// /patient/appointments mount) keeps every appointment type mixed, exactly
+// as this page always has — see AppointmentsTabs.jsx's own comment on why
+// that stays unfiltered instead of becoming "doctor-only" now that a
+// dedicated navigator view exists.
+export default function PatientAppointmentsPage({ only } = {}) {
   const { patient } = usePatient();
   const navigate    = useNavigate();
+  const isNavigatorOnly = only === 'navigator';
   const [appointments, setAppointments] = useState([]);
   const [loading, setLoading]           = useState(true);
   const [error, setError]               = useState('');
@@ -488,12 +497,20 @@ export default function PatientAppointmentsPage() {
         ? 'UPCOMING'
         : 'PAST');
 
-  const upcoming  = appointments.filter(a => bucketOf(a) === 'UPCOMING');
-  const cancelled = appointments.filter(a => bucketOf(a) === 'CANCELLED');
-  const past      = appointments.filter(a => bucketOf(a) === 'PAST');
+  // doctorName/navigatorName are mutually exclusive per AppointmentDTO (see
+  // HealthJourneyService's own providerDetail for the same rule), so a
+  // navigator appointment is exactly "has no doctorName".
+  const scoped = isNavigatorOnly ? appointments.filter(a => !a.doctorName) : appointments;
+
+  const upcoming  = scoped.filter(a => bucketOf(a) === 'UPCOMING');
+  const cancelled = scoped.filter(a => bucketOf(a) === 'CANCELLED');
+  const past      = scoped.filter(a => bucketOf(a) === 'PAST');
 
   return (
-    <PatientAppShell breadcrumbs={[{ label: 'My Appointments', to: '/patient/appointments' }, { label: 'Appointments' }]}>
+    <PatientAppShell breadcrumbs={[
+      { label: 'My Appointments', to: '/patient/appointments' },
+      { label: isNavigatorOnly ? 'Navigator' : 'Appointments' },
+    ]}>
       {/* index.css has a handful of old, broad mobile rules — originally for
           one dashboard's "quick actions" cards — that match ANY div inside
           .card whose inline style attribute happens to contain the literal
@@ -600,9 +617,15 @@ export default function PatientAppointmentsPage() {
       <AppointmentsTabs />
       <PageHead
         eyebrow="Your health journey"
-        title="My Appointments"
-        subtitle="View and manage your upcoming visits."
-        actions={(
+        title={isNavigatorOnly ? 'Navigator Appointments' : 'My Appointments'}
+        subtitle={isNavigatorOnly
+          ? 'Follow-up check-ins with your assigned navigator.'
+          : 'View and manage your upcoming visits.'}
+        // No self-service booking flow for a navigator visit the way there
+        // is for a doctor visit (/patient/appointments/book) — the only way
+        // one gets on this list is the "Confirm your follow-up" card below,
+        // when the Health Journey has a tentative one ready.
+        actions={isNavigatorOnly ? null : (
           <button className="btn btn-accent" onClick={() => navigate('/patient/appointments/book')}>
             + Book Appointment
           </button>
@@ -639,9 +662,13 @@ export default function PatientAppointmentsPage() {
                 framed
                 icon="calendar"
                 title="Nothing scheduled"
-                message="Book a consultation and your doctor will review your reports
-                         with you. Confirmed visits show up here with the joining details."
-                action={{ label: 'Book an appointment', onClick: () => navigate('/patient/appointments/book') }}
+                message={isNavigatorOnly
+                  ? 'Your navigator schedules these directly with you. If a follow-up '
+                    + 'is ready to confirm, you\'ll see it above.'
+                  : 'Book a consultation and your doctor will review your reports '
+                    + 'with you. Confirmed visits show up here with the joining details.'}
+                action={isNavigatorOnly ? undefined
+                  : { label: 'Book an appointment', onClick: () => navigate('/patient/appointments/book') }}
               />
             ) : (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
