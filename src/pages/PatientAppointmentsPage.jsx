@@ -236,7 +236,16 @@ function AppointmentCard({ appt, onCancel, patientId, disableCancel = false }) {
   }
 
   return (
-    <div className="card" style={{ margin: 0, display: 'flex', flexDirection: 'column', gap: 14 }}>
+    // height: 100% — the Past carousel's 2-up wrapper (PastAppointmentsCarousel)
+    // is a flex row with no alignItems override, so it already defaults to
+    // stretch: each card's OUTER slot matches the row's tallest sibling.
+    // This inner .card div didn't fill that stretched slot, though — it sized
+    // to its own content, so a card whose type badge wrapped to a second
+    // line (e.g. "Consultation") stayed visibly shorter than a sibling whose
+    // one-word badge ("Review") fit on one line, leaving the row's card
+    // borders/backgrounds at two different heights instead of the aligned
+    // grid a stretched row is supposed to produce.
+    <div className="card" style={{ margin: 0, display: 'flex', flexDirection: 'column', gap: 14, height: '100%' }}>
       <div className="appt-card-row">
         <div className={`avatar ${avatarTint(name)}`} aria-hidden="true" style={{ opacity: isCancelled ? 0.5 : 1, flexShrink: 0 }}>
           {initials(name)}

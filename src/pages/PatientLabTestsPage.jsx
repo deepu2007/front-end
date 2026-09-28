@@ -128,6 +128,16 @@ function OrderCard({ order, onClick }) {
         boxShadow: 'var(--shadow-sm)',
         cursor: 'pointer',
         transition: 'box-shadow 0.15s, border-color 0.15s',
+        // height: 100% — same fix as PatientAppointmentsPage.jsx's Past
+        // carousel (this component's own carousel is explicitly modeled on
+        // it, per LabTestOrdersCarousel's header comment). The carousel row
+        // below has no alignItems override, so it already stretches each
+        // card's flex slot to the row's tallest sibling — this card just
+        // never filled that slot, sizing to its own (variable: appt line vs
+        // ordered-on-only, partnerOrderId present or not, tests/price shown
+        // or not) content instead, so two orders in the same row could
+        // render at visibly different heights.
+        height: '100%',
       }}
       onMouseEnter={e => {
         e.currentTarget.style.boxShadow = '0 4px 16px rgba(0,0,0,0.10)';
