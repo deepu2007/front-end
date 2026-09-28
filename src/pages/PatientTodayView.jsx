@@ -373,7 +373,20 @@ function HealthScoreChart({ journey }) {
             const isStarted = p.kind === 'started';
             const solidDot = isLatest || isStarted;
             const r = isLatest ? 7 : isFuture ? 6 : 4.5;
-            const labelX = Math.max(0, Math.min(CHART_W - LABEL_W, p.x - LABEL_W / 2));
+            // A centered label box would run off the canvas for a point
+            // near either edge — the first point in particular, whose x sits
+            // at PAD_X, far short of half LABEL_W. Clamping the BOX back
+            // on-canvas alone left the TEXT centered around the clamped
+            // box's own middle, nowhere near the point's real x (e.g. the
+            // first point's label reading ~53px to the right of its own
+            // node instead of under it). Left/right-aligning the text
+            // specifically when the box was clamped keeps it hugging the
+            // edge nearest the point instead of drifting into the box's
+            // unclamped center — a point with room to breathe on both
+            // sides still centers exactly as before.
+            const naturalLabelX = p.x - LABEL_W / 2;
+            const labelX = Math.max(0, Math.min(CHART_W - LABEL_W, naturalLabelX));
+            const labelAlign = naturalLabelX < labelX ? 'left' : naturalLabelX > labelX ? 'right' : 'center';
             // Alternate each point's own date/label between the row below
             // the plot and a mirrored row above it — the first point's label
             // below its node, the second above, and so on — rather than
@@ -407,7 +420,7 @@ function HealthScoreChart({ journey }) {
                 <foreignObject x={labelX} y={labelY} width={LABEL_W} height={LABEL_H}>
                   {/* eslint-disable-next-line react/no-unknown-property */}
                   <div xmlns="http://www.w3.org/1999/xhtml" style={{
-                    textAlign: 'center',
+                    textAlign: labelAlign,
                     fontFamily: 'var(--font-body)', lineHeight: 1.3, fontSize: 10,
                   }}>
                     <div style={{ color: 'var(--text-muted)' }}>{formatShortDate(p.date)}</div>
