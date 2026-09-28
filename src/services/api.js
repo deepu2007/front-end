@@ -155,6 +155,10 @@ export const ctcScreeningAPI = {
   create: (data)     => api.post('/ctc-screenings', data),
   update: (id, data) => api.put(`/ctc-screenings/${id}`, data),
   delete: (id)       => api.delete(`/ctc-screenings/${id}`),
+  // { aadharNumber } — the unmasked value (null if none on file). Every call is
+  // audited server-side, so only call it on an explicit "Show" click, never on
+  // page load. list/get/update responses carry aadharNumberMasked only.
+  getAadharNumber: (id) => api.get(`/ctc-screenings/${id}/aadhar-number`),
   // { totalScreened, openCases, inTreatment, converted }
   stats:  ()         => api.get('/ctc-screenings/stats'),
   // Response is a full PatientDTO.Response — the same shape GET /patients/{id} returns.
