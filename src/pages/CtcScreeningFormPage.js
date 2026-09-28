@@ -12,7 +12,7 @@ import { ctcScreeningAPI } from '../services/api';
 import { EDITABLE_STATUSES, CASE_FLAGS, statusMeta } from '../utils/ctcScreening';
 
 const TEXT_FIELDS = [
-  'firstName', 'lastName', 'phone', 'email', 'aadharNumber', 'citizenNumber',
+  'firstName', 'lastName', 'phone', 'email', 'citizenNumber',
   'district', 'address', 'maritalStatus', 'emergencyContact', 'guardianName',
   'referralSource', 'campaignCoordinator', 'organizerName', 'organizerRelationship',
   'organizerEmail', 'organizerPhone', 'campName', 'campLocation', 'markers',
@@ -24,6 +24,12 @@ const TEXT_FIELDS = [
 // Gender.valueOf (so '' is a 400), and '' is not a valid LocalDate / Integer.
 const NULL_WHEN_BLANK = ['dateOfBirth', 'ageAtScreening', 'gender', 'registeredDate'];
 
+// aadharNumber is handled like a password-change field, not a TEXT_FIELD:
+// responses carry only aadharNumberMasked ("•••• •••• 4821"), so the input is
+// never pre-filled on edit, and it is sent only when the navigator types a new
+// number. Pre-filling it would submit the masked string over the real number
+// the first time anyone saved without touching the field.
+
 const BOOLEAN_FIELDS = [
   'oralExaminationDone', 'breastExaminationDone', 'papSmearDone',
   ...CASE_FLAGS.map(f => f.key),
@@ -33,6 +39,7 @@ const EMPTY_FORM = {
   ...Object.fromEntries(TEXT_FIELDS.map(k => [k, ''])),
   ...Object.fromEntries(NULL_WHEN_BLANK.map(k => [k, ''])),
   ...Object.fromEntries(BOOLEAN_FIELDS.map(k => [k, false])),
+  aadharNumber: '',
   status: 'SCREENED',
 };
 
@@ -52,6 +59,7 @@ function toForm(r) {
     ageAtScreening: r.ageAtScreening ?? '',
     gender:         r.gender || '',
     ...Object.fromEntries(BOOLEAN_FIELDS.map(k => [k, Boolean(r[k])])),
+    aadharNumber:   '',
     status:         r.status || 'SCREENED',
   };
 }
@@ -67,7 +75,12 @@ function toPayload(form, { isEdit, isConverted }) {
   // hatch, so once set they cannot be cleared from this form. Blanking one
   // sends null, which CtcScreeningService.updateScreeningRecord reads as
   // "unchanged". Fixing it needs an explicit clear signal on the backend.
+  //
+  // aadharNumber follows the same blank-means-unchanged rule, on both create
+  // and edit: blank is left out of the payload entirely. So an Aadhar number,
+  // once stored, can be replaced from this form but not cleared.
   TEXT_FIELDS.forEach(k => { payload[k] = form[k] === '' && !isEdit ? null : form[k]; });
+  if (form.aadharNumber.trim() !== '') payload.aadharNumber = form.aadharNumber.trim();
   NULL_WHEN_BLANK.forEach(k => { payload[k] = form[k] === '' ? null : form[k]; });
   if (payload.ageAtScreening != null) payload.ageAtScreening = Number(payload.ageAtScreening);
   BOOLEAN_FIELDS.forEach(k => { payload[k] = form[k]; });
@@ -87,10 +100,17 @@ export default function CtcScreeningFormPage() {
   const [saving,      setSaving]      = useState(false);
   const [error,       setError]       = useState('');
 
+  // What's on file, shown beside the (always blank) Aadhar input. A revealed
+  // value is display-only — it must never be copied into form.aadharNumber.
+  const [aadharMasked,    setAadharMasked]    = useState(null);
+  const [aadharRevealed,  setAadharRevealed]  = useState(null);
+  const [aadharRevealing, setAadharRevealing] = useState(false);
+
   useEffect(() => {
     if (!isEdit) return;
     ctcScreeningAPI.get(id).then(r => {
       setForm(toForm(r.data));
+      setAadharMasked(r.data.aadharNumberMasked || null);
       setIsConverted(r.data.status === 'CONVERTED_TO_PATIENT');
     }).catch(() => navigate('/ctc-screenings'));
   }, [id, isEdit, navigate]);
@@ -98,6 +118,20 @@ export default function CtcScreeningFormPage() {
   const set = (k) => (e) => {
     const val = e.target.type === 'checkbox' ? e.target.checked : e.target.value;
     setForm(f => ({ ...f, [k]: val }));
+  };
+
+  // Same audited endpoint as the detail page's Show — only on an explicit click.
+  const toggleAadhar = async () => {
+    if (aadharRevealed !== null) { setAadharRevealed(null); return; }
+    setAadharRevealing(true);
+    try {
+      const { data } = await ctcScreeningAPI.getAadharNumber(id);
+      setAadharRevealed(data.aadharNumber || '');
+    } catch (err) {
+      setError(err.response?.data?.message || 'Could not load the current Aadhar number.');
+    } finally {
+      setAadharRevealing(false);
+    }
   };
 
   const handleSubmit = async (e) => {
@@ -180,7 +214,21 @@ export default function CtcScreeningFormPage() {
             </div>
             {input('phone', 'Phone', { placeholder: '+91 XXXXX XXXXX' })}
             {input('email', 'Email', { type: 'email', placeholder: 'Optional' })}
-            {input('aadharNumber', 'Aadhar Number', { placeholder: 'Stored encrypted' })}
+            <div className="form-group">
+              <label className="form-label">Aadhar Number</label>
+              <input className="form-input" value={form.aadharNumber} onChange={set('aadharNumber')}
+                autoComplete="off"
+                placeholder={isEdit && aadharMasked ? 'Leave blank to keep the existing number' : 'Stored encrypted'} />
+              {isEdit && aadharMasked && (
+                <span className="form-hint">
+                  On file: {aadharRevealed !== null ? (aadharRevealed || '—') : aadharMasked}
+                  {' '}
+                  <button type="button" className="btn btn-sm btn-ghost" disabled={aadharRevealing} onClick={toggleAadhar}>
+                    {aadharRevealing ? 'Loading…' : aadharRevealed !== null ? 'Hide' : 'Show current number'}
+                  </button>
+                </span>
+              )}
+            </div>
             {input('citizenNumber', 'Citizen Number')}
             {input('maritalStatus', 'Marital Status')}
             {input('guardianName', 'Guardian Name')}

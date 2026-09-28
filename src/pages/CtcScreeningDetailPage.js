@@ -5,7 +5,7 @@
 // results, personal and camp info), Case Status (the seven follow-up flags,
 // toggled inline) and Notes.
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { AppShell } from '../components/Layout';
 import { ctcScreeningAPI } from '../services/api';
@@ -15,14 +15,6 @@ import { CASE_FLAGS, statusMeta, formatDate, ageLabel } from '../utils/ctcScreen
 
 const TABS = ['Overview', 'Case Status', 'Notes'];
 const MODALITIES = [...new Set(CASE_FLAGS.map(f => f.modality))];
-
-// Aadhar is encrypted at rest; the overview shows only the last four digits.
-// The full number is still reachable through Edit for anyone who needs it.
-function maskAadhar(value) {
-  if (!value) return null;
-  const digits = value.replace(/\D/g, '');
-  return digits.length >= 4 ? `•••• •••• ${digits.slice(-4)}` : '••••';
-}
 
 function Field({ label, value }) {
   return (
@@ -59,13 +51,40 @@ export default function CtcScreeningDetailPage() {
   const [notesSaving, setNotesSaving] = useState(false);
   const [notesSavedJustNow, setNotesSavedJustNow] = useState(false);
 
+  // The backend sends aadharNumberMasked only; the real number is fetched on an
+  // explicit Show click (an audited request) and held just in this state.
+  // Nothing caches it, so leaving the page re-masks it. currentId stops a
+  // reveal that is still in flight from landing on a different record.
+  const [revealedAadhar, setRevealedAadhar] = useState(null);
+  const [revealingAadhar, setRevealingAadhar] = useState(false);
+  const currentId = useRef(id);
+
   useEffect(() => {
+    currentId.current = id;
+    setRevealedAadhar(null);
+    setRevealingAadhar(false);
     setLoading(true);
     ctcScreeningAPI.get(id)
       .then(r => { setRecord(r.data); setNotes(r.data.notes || ''); })
       .catch(() => navigate('/ctc-screenings'))
       .finally(() => setLoading(false));
   }, [id, navigate]);
+
+  useEffect(() => () => { currentId.current = null; }, []);
+
+  async function toggleAadhar() {
+    if (revealedAadhar !== null) { setRevealedAadhar(null); return; }
+    const requestedId = id;
+    setRevealingAadhar(true);
+    try {
+      const { data } = await ctcScreeningAPI.getAadharNumber(requestedId);
+      if (currentId.current === requestedId) setRevealedAadhar(data.aadharNumber || '');
+    } catch (err) {
+      toast.error(err?.response?.data?.message || 'Could not load the Aadhar number — please try again');
+    } finally {
+      if (currentId.current === requestedId) setRevealingAadhar(false);
+    }
+  }
 
   // One flag per request — the backend's partial update leaves every other
   // field untouched, so there's no risk of overwriting a concurrent edit.
@@ -194,7 +213,19 @@ export default function CtcScreeningDetailPage() {
             <Field label="Email" value={record.email} />
             <Field label="Date of birth" value={formatDate(record.dateOfBirth)} />
             <Field label="Age at screening" value={record.ageAtScreening != null ? `${record.ageAtScreening} yrs` : null} />
-            <Field label="Aadhar number" value={maskAadhar(record.aadharNumber)} />
+            <div className="field-group">
+              <div className="field-label">Aadhar number</div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                <span className="field-text">
+                  {revealedAadhar !== null ? (revealedAadhar || '—') : (record.aadharNumberMasked || '—')}
+                </span>
+                {record.aadharNumberMasked && (
+                  <button className="btn btn-sm btn-ghost" disabled={revealingAadhar} onClick={toggleAadhar}>
+                    {revealingAadhar ? 'Loading…' : revealedAadhar !== null ? 'Hide' : 'Show'}
+                  </button>
+                )}
+              </div>
+            </div>
             <Field label="Citizen number" value={record.citizenNumber} />
             <Field label="Marital status" value={record.maritalStatus} />
             <Field label="Guardian" value={record.guardianName} />
