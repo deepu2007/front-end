@@ -32,24 +32,29 @@ const DEFAULT_CHART_W = 320;
 // CHART_H isn't a constant here — HealthScoreChart picks it from the
 // container's width (flatter on a phone-width card) — see its own comment.
 const PAD_X = 12; // breathing room so the first/last dot isn't clipped
-const PAD_TOP = 34; // headroom for the big score number over the topmost point
-// Room for the x-axis date/label row — tall enough for TWO staggered rows
-// (see LABEL_STAGGER_Y below), not just one, even though a given label only
-// ever occupies one of them.
-const PAD_BOTTOM = 70;
-// Odd-indexed points drop their label by this many px. LABEL_W is a fixed
-// box regardless of how tightly points are actually spaced (full history on
-// a narrow phone can pack points closer than LABEL_W), so adjacent labels'
-// boxes can genuinely overlap — staggering means that only ever happens
-// between same-row labels, which sit a full node-spacing*2 apart (see
-// HealthScoreChart's `spacing`) and never collide, instead of between
-// adjacent ones, which is what read as jumbled/
-// concatenated text before this. The stagger itself has to clear a whole
-// label's own two-line content (10px date line + 11px description line at
-// 1.3 line-height, ~27px) — an earlier pass staggered by only 20px, which is
-// less than that content is tall, so the staggered row's text still
-// vertically overlapped the row above it instead of clearing it.
-const LABEL_STAGGER_Y = 28;
+// A label's own two-line content height (10px date line + 11px description
+// line at 1.3 line-height) — an earlier pass measured this wrong (20px) and
+// its label row overlapped the row next to it; every offset below is sized
+// against this same, now-correct number.
+const LABEL_H = 27;
+// Gap between the plot's own top/bottom edge and the label row nearest it.
+// Also what clears an "above" label from a non-latest point's own
+// score-number annotation just above its dot (see PAD_TOP below) — the
+// score number needs ~8.5px of that gap for itself, so this has to be
+// bigger than 8.5, not just any small breathing-room value.
+const LABEL_GAP = 14;
+// PAD_TOP: headroom for a non-latest point's own score-number annotation
+// (drawn just above its dot) PLUS — for an odd-indexed point — that same
+// point's date/label alternating to ABOVE the plot instead of its usual
+// spot below it (see HealthScoreChart's per-point render: labelAbove).
+// Sized so the two never overlap even when the topmost-scored point on the
+// chart happens to land on an odd index.
+const PAD_TOP = 48;
+// PAD_BOTTOM: room for one label row — every point alternates between this
+// row and the mirrored one above (PAD_TOP), so unlike an earlier version of
+// this chart that stacked odd-indexed labels into a second row here, this
+// only ever needs to fit one.
+const PAD_BOTTOM = LABEL_GAP + LABEL_H + 9;
 // Every node on this chart — baseline, "Started care", latest, and the
 // future/tentative point, whichever of those exist — sits at an equal,
 // fixed gap from its neighbors (see HealthScoreChart's `spacing`),
@@ -362,20 +367,28 @@ function HealthScoreChart({ journey }) {
             // reviewed report — product feedback was that it should read
             // as one more node on this timeline, not a lesser marker —
             // and now runs through this same shared per-point rendering
-            // (date + label in the standard bottom row, same stagger
-            // logic) instead of a separate floating overlay with no date
+            // (date + label alternating above/below, same as every other
+            // point) instead of a separate floating overlay with no date
             // of its own.
             const isStarted = p.kind === 'started';
             const solidDot = isLatest || isStarted;
             const r = isLatest ? 7 : isFuture ? 6 : 4.5;
             const labelX = Math.max(0, Math.min(CHART_W - LABEL_W, p.x - LABEL_W / 2));
-            const stagger = i % 2 === 1 ? LABEL_STAGGER_Y : 0;
-            const labelY = CHART_H - PAD_BOTTOM + 6 + stagger;
+            // Alternate each point's own date/label between the row below
+            // the plot and a mirrored row above it — the first point's label
+            // below its node, the second above, and so on — rather than
+            // every label defaulting to the same side, which read as one
+            // dense strip under the line instead of a label clearly paired
+            // with its own point.
+            const labelAbove = i % 2 === 1;
+            const labelY = labelAbove
+              ? PAD_TOP - LABEL_GAP - LABEL_H
+              : CHART_H - PAD_BOTTOM + LABEL_GAP;
             return (
               <g key={`${p.date}-${p.kind}-${i}`}>
                 {isLatest && <circle cx={p.x} cy={p.y} r={r * 3.4} fill="url(#healthScoreGlow)" />}
-                {stagger > 0 && (
-                  <line x1={p.x} y1={CHART_H - PAD_BOTTOM + 2} x2={p.x} y2={labelY - 2}
+                {labelAbove && (
+                  <line x1={p.x} y1={PAD_TOP - 2} x2={p.x} y2={labelY + LABEL_H + 2}
                     stroke="var(--border)" strokeWidth="1" />
                 )}
                 {!isLatest && p.healthScore != null && (
@@ -391,7 +404,7 @@ function HealthScoreChart({ journey }) {
                   strokeWidth={isFuture ? 1.5 : solidDot ? 0 : 2}
                   strokeDasharray={isFuture ? '2 2' : undefined}
                 />
-                <foreignObject x={labelX} y={labelY} width={LABEL_W} height={PAD_BOTTOM - 6 - stagger}>
+                <foreignObject x={labelX} y={labelY} width={LABEL_W} height={LABEL_H}>
                   {/* eslint-disable-next-line react/no-unknown-property */}
                   <div xmlns="http://www.w3.org/1999/xhtml" style={{
                     textAlign: 'center',
