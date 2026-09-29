@@ -26,8 +26,8 @@
 // — cannot test, escalation surface does not exist in UI."
 
 import React, { useState, useEffect, useCallback } from 'react';
-import { useNavigate } from 'react-router-dom';
 import { AppShell } from '../components/Layout';
+import EscalationQueue from '../components/EscalationQueue';
 import { useAuth } from '../context/AuthContext';
 import api from '../services/api';
 
@@ -98,7 +98,6 @@ function DistributionBar({ rows, total }) {
 
 export default function DoctorAnalyticsPage() {
   const { user } = useAuth();
-  const navigate = useNavigate();
 
   const [data, setData]       = useState(null);
   const [loading, setLoading] = useState(true);
@@ -109,9 +108,12 @@ export default function DoctorAnalyticsPage() {
     return () => { document.title = 'Previu — Patient Management'; };
   }, []);
 
-  const load = useCallback(async () => {
+  // silent = refresh the figures in place (after an action in the escalation
+  // queue) without swapping the page for skeletons, which would also unmount
+  // the queue and lose its tab, filters and selection.
+  const load = useCallback(async (silent = false) => {
     if (!user?.email) return;
-    setLoading(true);
+    if (!silent) setLoading(true);
     setError(null);
 
     // allSettled, not all: the escalation queue failing should not blank the
@@ -187,7 +189,7 @@ export default function DoctorAnalyticsPage() {
     return (
       <AppShell breadcrumbs={[{ label: 'Analytics' }]}>
         <div className="alert alert-error">{error}</div>
-        <button type="button" className="btn btn-ghost" onClick={load}>
+        <button type="button" className="btn btn-ghost" onClick={() => load()}>
           Retry
         </button>
       </AppShell>
@@ -256,54 +258,20 @@ export default function DoctorAnalyticsPage() {
         />
       </section>
 
-      {/* ── Escalation queue — the surface TC-N002 found missing ─────────── */}
+      {/* ── Escalation queue — the surface TC-N002 found missing, now actionable:
+            acknowledge, resolve, snooze, assign to a navigator, suggest a specialist. */}
       <section className="card fade-in-up delay-4">
         <div className="card-title">
-          Open escalations
+          Escalations
           {breachedCount > 0 && (
             <span className="badge badge-critical">{breachedCount} overdue</span>
           )}
         </div>
 
-        {data.escalationsUnavailable ? (
-          <div className="empty-state" style={{ padding: '20px 0' }}>
-            <div className="empty-desc">Escalation queue is unavailable right now.</div>
-          </div>
-        ) : openEscalations.length === 0 ? (
-          <div className="empty-state" style={{ padding: '20px 0' }}>
-            <div className="empty-desc">No open escalations.</div>
-          </div>
-        ) : (
-          <div className="card-list">
-            {openEscalations.map(e => {
-              const breached = isSlaBreached(e);
-              return (
-                <button
-                  type="button"
-                  key={e.id}
-                  className="card-row"
-                  onClick={() => e.patientId && navigate(`/doctor/patients/${e.patientId}`)}
-                >
-                  <span className={`badge ${breached ? 'badge-critical' : 'badge-pending'}`}>
-                    {breached ? `Overdue · ${SLA_HOURS}h SLA` : e.status}
-                  </span>
-                  <span className="card-row-body" style={{
-                    overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
-                  }}>
-                    {e.acuteAlertDetail || `Risk level ${e.riskLevel || 'HIGH'}`}
-                  </span>
-                  <span className="card-row-meta" style={{ whiteSpace: 'nowrap', marginTop: 0 }}>
-                    {e.notifiedAt || e.createdAt
-                      ? new Date(e.notifiedAt || e.createdAt).toLocaleString('en-IN', {
-                          day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit',
-                        })
-                      : ''}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-        )}
+        {/* The queue fetches its own rows: it needs more than the OPEN list the
+            figures above are built from (in-progress, snoozed, resolved), and it
+            reloads itself after every action. */}
+        <EscalationQueue mode="doctor" onChanged={() => load(true)} />
       </section>
 
     </AppShell>

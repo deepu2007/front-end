@@ -121,7 +121,14 @@ export function useNotifications({ role, patientId, enabled = true, plan }) {
       ? getJson('/navigator/follow-up-escalations')
       : Promise.resolve(null));
 
-    const [conversationsRes, carePlanRes, escalationsRes, followUpRes] =
+    // Navigator-only — escalations a doctor has handed to this navigator. They
+    // are already acknowledged, so the open queue above no longer lists them;
+    // without this the hand-off would be silent.
+    sources.push(role === 'NAVIGATOR'
+      ? getJson('/doctor/critical-escalations?view=ACTIVE&assignedToMe=true')
+      : Promise.resolve(null));
+
+    const [conversationsRes, carePlanRes, escalationsRes, followUpRes, assignedRes] =
       await Promise.allSettled(sources);
 
     if (generation !== generationRef.current) return;
@@ -203,6 +210,28 @@ export function useNotifications({ role, patientId, enabled = true, plan }) {
         });
       });
     } else if (escalationsRes.status === 'rejected') {
+      anySourceFailed = true;
+    }
+
+    // ── Escalations assigned to this navigator ────────────────────────────
+    if (assignedRes.status === 'fulfilled' && Array.isArray(assignedRes.value)) {
+      assignedRes.value
+        .filter(e => e.status === 'ACKNOWLEDGED')
+        .forEach(e => {
+          const needsBooking = e.suggestedSpecialty && !e.specialistBookedAt;
+          next.push({
+            id: `esc-assigned-${e.id}`,
+            severity: e.priority === 'CRITICAL' ? 'CRITICAL' : 'HIGH',
+            icon: needsBooking ? '🩺' : '👤',
+            title: needsBooking
+              ? 'Specialist appointment to book'
+              : 'Escalation assigned to you',
+            body: [e.patientName, e.acuteAlertDetail].filter(Boolean).join(' — '),
+            at: e.assignedAt || e.createdAt,
+            to: escalationRouteFor('NAVIGATOR', e.patientId),
+          });
+        });
+    } else if (assignedRes.status === 'rejected') {
       anySourceFailed = true;
     }
 
