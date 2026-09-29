@@ -381,10 +381,10 @@ export default function DoctorPatientDetailPage() {
   // "View" from My Patients lands on the patient's details; the triage
   // report is one click away on its own tab.
   const [activeTab, setActiveTab] = useState('Patient Details');
-  // Which past health record's triage report the Triage Report tab shows;
-  // null = the latest.
+  // Which health record's triage report is open on the Health Records tab;
+  // null = the list of records.
   const [selectedReportId, setSelectedReportId] = useState(null);
-  const openReport = (id) => { setSelectedReportId(id); setActiveTab('Triage Report'); };
+  const openReport = (id) => { setSelectedReportId(id); setActiveTab('Health Records'); };
 
   useEffect(() => {
     async function load() {
@@ -659,9 +659,9 @@ export default function DoctorPatientDetailPage() {
       </div>
 
       <div className="tabs-bar fade-in-up delay-2">
-        {['Patient Details', 'Triage Report'].map(t => (
+        {['Patient Details', 'Health Records'].map(t => (
           <button key={t} className={`tab-btn ${activeTab === t ? 'active' : ''}`}
-            onClick={() => { if (t === 'Triage Report') setSelectedReportId(null); setActiveTab(t); }}>
+            onClick={() => { setSelectedReportId(null); setActiveTab(t); }}>
             {t}
           </button>
         ))}
@@ -684,42 +684,48 @@ export default function DoctorPatientDetailPage() {
             <InfoRow label="Last visit"      value={patient.lastVisitDate ? fmtDate(patient.lastVisitDate) : null} />
             <InfoRow label="Visits"          value={patient.visitCount} />
           </div>
-          <div className="card fade-in-up delay-2 detail-grid-span">
-            <div className="card-title">Health Records</div>
-            {triageReports.length === 0 ? (
-              <div style={{ color: 'var(--text-muted)', fontSize: 13 }}>No health records yet.</div>
-            ) : triageReports.map(r => {
-              const level = (r.consensusRiskLevel || '').toUpperCase();
-              const badge = level === 'HIGH' || level === 'CRITICAL' ? 'badge-critical'
-                : level === 'MODERATE' ? 'badge-moderate' : level === 'LOW' ? 'badge-low' : 'badge-unknown';
-              return (
-                <div key={r.id} className="card-row" role="button" tabIndex={0}
-                  onClick={() => openReport(r.id)}
-                  onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openReport(r.id); } }}>
-                  <div className="card-row-body">
-                    <div className="card-row-title">
-                      {r.drawDate
-                        ? new Date(r.drawDate).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })
-                        : fmtDate(r.createdAt)}
-                    </div>
-                    <div className="card-row-meta">
-                      Report generated {fmtDate(r.createdAt)}{r.triageType ? ` · ${r.triageType}` : ''}
-                    </div>
-                  </div>
-                  <span className={`badge ${badge}`}>
-                    {level || 'UNKNOWN'}{r.consensusRiskScore != null ? ` · ${r.consensusRiskScore}` : ''}
-                  </span>
-                  <span aria-hidden="true">→</span>
-                </div>
-              );
-            })}
-          </div>
         </div>
       )}
 
-      {/* Triage Report — DoctorTriageView handles all sub-tabs */}
-      {activeTab === 'Triage Report' && (
+      {activeTab === 'Health Records' && !selectedReportId && (
+        <div className="card fade-in-up">
+          <div className="card-title">Health Records</div>
+          {triageReports.length === 0 ? (
+            <div style={{ color: 'var(--text-muted)', fontSize: 13 }}>No health records yet.</div>
+          ) : triageReports.map(r => {
+            const level = (r.consensusRiskLevel || '').toUpperCase();
+            const badge = level === 'HIGH' || level === 'CRITICAL' ? 'badge-critical'
+              : level === 'MODERATE' ? 'badge-moderate' : level === 'LOW' ? 'badge-low' : 'badge-unknown';
+            return (
+              <div key={r.id} className="card-row" role="button" tabIndex={0}
+                onClick={() => openReport(r.id)}
+                onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openReport(r.id); } }}>
+                <div className="card-row-body">
+                  <div className="card-row-title">
+                    {r.drawDate
+                      ? new Date(r.drawDate).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })
+                      : fmtDate(r.createdAt)}
+                  </div>
+                  <div className="card-row-meta">
+                    Report generated {fmtDate(r.createdAt)}{r.triageType ? ` · ${r.triageType}` : ''}
+                  </div>
+                </div>
+                <span className={`badge ${badge}`}>
+                  {level || 'UNKNOWN'}{r.consensusRiskScore != null ? ` · ${r.consensusRiskScore}` : ''}
+                </span>
+                <span aria-hidden="true">→</span>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {/* Selected health record's triage report — DoctorTriageView handles all sub-tabs */}
+      {activeTab === 'Health Records' && selectedReportId && (
       <div>
+        <button className="back-link" onClick={() => setSelectedReportId(null)}>
+          ← Health Records
+        </button>
         {/*
           Sprint 11:
           - DoctorTriageView receives enrichedReports[0] which now includes
@@ -731,7 +737,7 @@ export default function DoctorPatientDetailPage() {
         */}
         <ErrorBoundary label="Triage report">
           <DoctorTriageView
-            report={triageReports.find(r => r.id === selectedReportId) || triageReports[0] || null}
+            report={triageReports.find(r => r.id === selectedReportId) || null}
             patient={patient}
             allReports={triageReports}
             doctorItems={doctorItems}
