@@ -88,6 +88,15 @@ function formatWhen(iso) {
   });
 }
 
+// The escalation payload carries patientName; if it is missing (patient row
+// gone, or a backend that predates the field) an anonymous "Patient" tells the
+// clinician nothing, so fall back to the start of the patient id — enough to tell
+// two patients apart and to match against the patient record.
+function patientLabel(patientId, patientName) {
+  if (patientName && patientName.trim()) return patientName;
+  return patientId ? `Patient ${String(patientId).slice(0, 8)}` : 'Unknown patient';
+}
+
 const isUnacknowledged = e => ['PENDING', 'NOTIFIED', 'ESCALATED'].includes(e.status);
 const isSnoozed = e => e.status === 'ACKNOWLEDGED'
   && e.snoozedUntil && new Date(e.snoozedUntil).getTime() > Date.now();
@@ -375,7 +384,7 @@ function Item({
           />
         )}
         <div className="esc-main">
-          {showPatient && <div className="esc-patient">{e.patientName || 'Patient'}</div>}
+          {showPatient && <div className="esc-patient">{patientLabel(e.patientId, e.patientName)}</div>}
           <div className="esc-text">
             {e.acuteAlertDetail || `Risk level ${e.riskLevel || 'HIGH'}`}
           </div>
@@ -499,6 +508,8 @@ function Item({
 
 export default function EscalationQueue({ mode = 'doctor', onChanged }) {
   const isDoctor = mode === 'doctor';
+  const navigate = useNavigate();
+  const patientBase = isDoctor ? '/doctor/patients' : '/patients';
 
   const [lists, setLists]     = useState(null);
   const [loading, setLoading] = useState(true);
@@ -521,14 +532,24 @@ export default function EscalationQueue({ mode = 'doctor', onChanged }) {
           doctorEscalationAPI.list({ view: 'ACTIVE' }),
           doctorEscalationAPI.list({ view: 'RESOLVED' }),
         ]);
-        setLists({ active: active.data || [], resolved: resolved.data || [] });
+        // Filter on status as well as trusting `view`: a backend that predates
+        // the view filter answers every request with the open queue, which
+        // would otherwise show the same rows under Resolved.
+        setLists({
+          active: (active.data || []).filter(e => e.status !== 'RESOLVED'),
+          resolved: (resolved.data || []).filter(e => e.status === 'RESOLVED'),
+        });
       } else {
         const [mine, open, resolved] = await Promise.all([
           doctorEscalationAPI.list({ view: 'ACTIVE', assignedToMe: true }),
           doctorEscalationAPI.list({ view: 'OPEN' }),
           doctorEscalationAPI.list({ view: 'RESOLVED', assignedToMe: true }),
         ]);
-        setLists({ mine: mine.data || [], open: open.data || [], resolved: resolved.data || [] });
+        setLists({
+          mine: (mine.data || []).filter(e => e.status !== 'RESOLVED'),
+          open: (open.data || []).filter(isUnacknowledged),
+          resolved: (resolved.data || []).filter(e => e.status === 'RESOLVED'),
+        });
       }
     } catch (err) {
       setError(errMessage(err));
@@ -811,14 +832,14 @@ export default function EscalationQueue({ mode = 'doctor', onChanged }) {
                     <input
                       type="checkbox"
                       className="esc-check"
-                      aria-label={`Select all ${g.items.length} escalations for ${g.patientName || 'this patient'}`}
+                      aria-label={`Select all ${g.items.length} escalations for ${patientLabel(g.patientId, g.patientName)}`}
                       checked={allOn}
                       onClick={ev => ev.stopPropagation()}
                       onChange={() => toggleMany(g.items)}
                     />
                   )}
                   <div className="esc-main">
-                    <div className="esc-patient">{g.patientName || 'Patient'}</div>
+                    <div className="esc-patient">{patientLabel(g.patientId, g.patientName)}</div>
                     <div className="esc-text">
                       {lead.acuteAlertDetail || `Risk level ${lead.riskLevel || 'HIGH'}`}
                     </div>
@@ -828,6 +849,15 @@ export default function EscalationQueue({ mode = 'doctor', onChanged }) {
                       </span>
                       <span className="badge badge-unknown">{g.items.length} escalations</span>
                       <span>{open ? 'Hide' : 'Show'} all</span>
+                      {g.patientId && (
+                        <button
+                          type="button"
+                          className="btn btn-secondary btn-sm"
+                          onClick={ev => { ev.stopPropagation(); navigate(`${patientBase}/${g.patientId}`); }}
+                        >
+                          Open patient
+                        </button>
+                      )}
                     </div>
                   </div>
                   <span className="esc-when">
