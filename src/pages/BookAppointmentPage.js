@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { AppShell } from '../components/Layout';
-import { appointmentAPI, doctorAPI, patientAPI, walletAPI } from '../services/api';
+import { appointmentAPI, doctorAPI, navigatorAPI, patientAPI, walletAPI } from '../services/api';
 import Icon from '../components/Icon';
 
 const MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
@@ -21,9 +21,15 @@ export default function BookAppointmentPage() {
   const searchRef = useRef(null);
 
   // Form state
-  const [doctors,  setDoctors]  = useState([]);
-  const [form,     setForm]     = useState({
-    doctorId: '', specialisation: '',
+  const [doctors,    setDoctors]    = useState([]);
+  // Sep 2026 — Navigator can also be booked as the appointment's provider
+  // (not just doctors), same "Book Appointment" flow, toggled by providerType.
+  // Navigator-provided visits are free (no visit price list exists for them,
+  // same policy as the existing navigator-confirmed follow-up flow) — see
+  // insufficientWalletBalance below, which only applies to the DOCTOR path.
+  const [navigators, setNavigators] = useState([]);
+  const [form,       setForm]       = useState({
+    providerType: 'DOCTOR', doctorId: '', navigatorId: '', specialisation: '',
     appointmentType: 'Follow-up', mode: 'In-person', notes: '',
   });
 
@@ -56,7 +62,11 @@ export default function BookAppointmentPage() {
   // the actual charge is always resolved server-side, never trusted from
   // here.
   const APPOINTMENT_FLAT_FEE_RUPEES = 250;
+  // Navigator-provided visits are free (skips the wallet debit entirely,
+  // server-side — see AppointmentService.createAppointmentByNavigatorWithWallet),
+  // so the wallet gate only applies when booking a doctor.
   const insufficientWalletBalance =
+    form.providerType === 'DOCTOR' &&
     walletBalanceMinorUnits !== null && (walletBalanceMinorUnits / 100) < APPOINTMENT_FLAT_FEE_RUPEES;
 
   // 27 Jul 2026: new — checked once on page load, not because this page can
@@ -76,6 +86,14 @@ export default function BookAppointmentPage() {
     doctorAPI.list()
       .then(r => setDoctors(Array.isArray(r.data) ? r.data : []))
       .catch(() => setDoctors([]));
+  }, []);
+
+  // Load navigators — same assignable-staff list NavigatorReassignPanel.jsx
+  // uses, small enough to fetch in full rather than search-backed.
+  useEffect(() => {
+    navigatorAPI.assignable()
+      .then(r => setNavigators(Array.isArray(r.data) ? r.data : []))
+      .catch(() => setNavigators([]));
   }, []);
 
   // If patientId passed via URL, load that patient directly
@@ -131,14 +149,18 @@ export default function BookAppointmentPage() {
   // showing fake "available" slots — so this now waits for a real doctor,
   // same guard PatientBookAppointmentPage.jsx already uses, and a truly
   // empty response means truly no slots, not "show something anyway".
+  const selectedProviderId = form.providerType === 'NAVIGATOR' ? form.navigatorId : form.doctorId;
   useEffect(() => {
-    if (!selDate || !form.doctorId) { setSlots([]); return; }
+    if (!selDate || !selectedProviderId) { setSlots([]); return; }
     const dateStr = `${calYear}-${String(calMonth + 1).padStart(2,'0')}-${String(selDate).padStart(2,'0')}`;
-    appointmentAPI.availableSlots(form.doctorId, dateStr)
+    const request = form.providerType === 'NAVIGATOR'
+      ? appointmentAPI.availableSlotsForNavigator(form.navigatorId, dateStr)
+      : appointmentAPI.availableSlots(form.doctorId, dateStr);
+    request
       .then(r => setSlots((r.data?.slots || []).map(s => (
         { time: s.formattedTime, available: s.available, startTime: s.startTime }))))
       .catch(() => setSlots([]));
-  }, [form.doctorId, selDate, calYear, calMonth]); // eslint-disable-line
+  }, [form.providerType, form.doctorId, form.navigatorId, selDate, calYear, calMonth]); // eslint-disable-line
 
   const set = k => e => setForm(f => ({ ...f, [k]: e.target.value }));
 
@@ -156,7 +178,9 @@ export default function BookAppointmentPage() {
     e.preventDefault();
     if (!selectedPatient) { setError('Please select a patient.'); return; }
     if (!selDate || !selSlot) { setError('Please select a date and time slot.'); return; }
-    if (!form.doctorId) { setError('Please select a doctor.'); return; }
+    if (form.providerType === 'NAVIGATOR') {
+      if (!form.navigatorId) { setError('Please select a navigator.'); return; }
+    } else if (!form.doctorId) { setError('Please select a doctor.'); return; }
     // 27 Jul 2026: new — client-side pre-check, defense-in-depth alongside
     // the submit button's disabled state below.
     if (insufficientWalletBalance) {
@@ -180,7 +204,9 @@ export default function BookAppointmentPage() {
       // not a new bespoke error type.
       await appointmentAPI.navigatorBook({
         patientId:       selectedPatient.id,
-        doctorId:        form.doctorId,
+        ...(form.providerType === 'NAVIGATOR'
+          ? { navigatorId: form.navigatorId }
+          : { doctorId: form.doctorId }),
         appointmentDate: dateStr,
         appointmentTime: to24Hour(slotTime),
         appointmentType: form.appointmentType,
@@ -308,7 +334,7 @@ export default function BookAppointmentPage() {
                         color: walletBalanceMinorUnits > 0 ? 'var(--brand-blue)' : 'var(--red)',
                       }}>
                         👛 Wallet balance: ₹{(walletBalanceMinorUnits / 100).toLocaleString('en-IN')}
-                        {walletBalanceMinorUnits === 0 && ' — patient needs to top up before booking'}
+                        {walletBalanceMinorUnits === 0 && form.providerType === 'DOCTOR' && ' — patient needs to top up before booking'}
                       </div>
                     )}
                   </div>
@@ -399,29 +425,60 @@ export default function BookAppointmentPage() {
               )}
             </div>
 
-            {/* Step 2 — Doctor & Type */}
+            {/* Step 2 — Provider & Type */}
             <div className="form-section fade-in-up delay-2">
-              <div className="form-section-title">2. Doctor & Type</div>
+              <div className="form-section-title">2. Provider & Type</div>
               <div className="form-grid" style={{ gridTemplateColumns: '1fr' }}>
                 <div className="form-group">
-                  <label className="form-label">Specialisation</label>
-                  <select className="form-select" value={form.specialisation} onChange={set('specialisation')}>
-                    <option value="">All Specialisations</option>
-                    {specialisations.map(s => <option key={s}>{s}</option>)}
-                  </select>
+                  <label className="form-label">Provider <span className="required">*</span></label>
+                  <div className="tabs-bar" style={{ marginBottom: 0 }}>
+                    <button type="button"
+                      className={`tab-btn ${form.providerType === 'DOCTOR' ? 'active' : ''}`}
+                      onClick={() => setForm(f => ({ ...f, providerType: 'DOCTOR', navigatorId: '' }))}>
+                      Doctor
+                    </button>
+                    <button type="button"
+                      className={`tab-btn ${form.providerType === 'NAVIGATOR' ? 'active' : ''}`}
+                      onClick={() => setForm(f => ({ ...f, providerType: 'NAVIGATOR', doctorId: '', specialisation: '' }))}>
+                      Navigator
+                    </button>
+                  </div>
                 </div>
-                <div className="form-group">
-                  <label className="form-label">Doctor <span className="required">*</span></label>
-                  <select className="form-select" value={form.doctorId} onChange={set('doctorId')} required>
-                    <option value="">Select doctor</option>
-                    {filteredDoctors.map(d => (
-                      <option key={d.id} value={d.id}>
-                        Dr. {d.firstName} {d.lastName}
-                        {(d.specialty || d.specialisation) ? ` — ${d.specialty || d.specialisation}` : ''}
-                      </option>
-                    ))}
-                  </select>
-                </div>
+
+                {form.providerType === 'DOCTOR' ? (
+                  <>
+                    <div className="form-group">
+                      <label className="form-label">Specialisation</label>
+                      <select className="form-select" value={form.specialisation} onChange={set('specialisation')}>
+                        <option value="">All Specialisations</option>
+                        {specialisations.map(s => <option key={s}>{s}</option>)}
+                      </select>
+                    </div>
+                    <div className="form-group">
+                      <label className="form-label">Doctor <span className="required">*</span></label>
+                      <select className="form-select" value={form.doctorId} onChange={set('doctorId')} required>
+                        <option value="">Select doctor</option>
+                        {filteredDoctors.map(d => (
+                          <option key={d.id} value={d.id}>
+                            Dr. {d.firstName} {d.lastName}
+                            {(d.specialty || d.specialisation) ? ` — ${d.specialty || d.specialisation}` : ''}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </>
+                ) : (
+                  <div className="form-group">
+                    <label className="form-label">Navigator <span className="required">*</span></label>
+                    <select className="form-select" value={form.navigatorId} onChange={set('navigatorId')} required>
+                      <option value="">Select navigator</option>
+                      {navigators.map(n => (
+                        <option key={n.id} value={n.id}>{n.name}</option>
+                      ))}
+                    </select>
+                  </div>
+                )}
+
                 <div className="form-group">
                   <label className="form-label">Appointment Type <span className="required">*</span></label>
                   <select className="form-select" value={form.appointmentType} onChange={set('appointmentType')}>
@@ -453,14 +510,16 @@ export default function BookAppointmentPage() {
               <div style={{ marginTop: 16, display: 'flex', gap: 12, alignItems: 'center' }}>
                 <button className="btn btn-primary btn-lg" type="submit"
                   disabled={
-                    saving || !selectedPatient || !selDate || !selSlot || !form.doctorId ||
+                    saving || !selectedPatient || !selDate || !selSlot || !selectedProviderId ||
                     insufficientWalletBalance
                   }>
                   {saving
                     ? 'Booking…'
                     : insufficientWalletBalance
                       ? '👛 Insufficient Wallet Balance'
-                      : '👛 Confirm Booking (charged to patient wallet)'}
+                      : form.providerType === 'NAVIGATOR'
+                        ? 'Confirm Booking (free)'
+                        : '👛 Confirm Booking (charged to patient wallet)'}
                 </button>
                 <button className="btn btn-ghost" type="button" onClick={() => navigate(-1)}>Cancel</button>
               </div>
@@ -468,9 +527,13 @@ export default function BookAppointmentPage() {
                   here (Deepu's UX feedback, 27 Jul 2026): this text sits
                   right next to the button, so it's visible even if the
                   navigator never scrolls up to the patient card. */}
-              {(!selectedPatient || !selDate || !selSlot || !form.doctorId) ? (
+              {(!selectedPatient || !selDate || !selSlot || !selectedProviderId) ? (
                 <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 8 }}>
-                  ℹ {!selectedPatient ? 'Select a patient' : !form.doctorId ? 'Select a doctor' : 'Select a date and time slot'} to confirm
+                  ℹ {!selectedPatient
+                      ? 'Select a patient'
+                      : !selectedProviderId
+                        ? (form.providerType === 'NAVIGATOR' ? 'Select a navigator' : 'Select a doctor')
+                        : 'Select a date and time slot'} to confirm
                 </div>
               ) : insufficientWalletBalance ? (
                 <div style={{ fontSize: 12, color: 'var(--red)', marginTop: 8, fontWeight: 600 }}>
@@ -513,13 +576,13 @@ export default function BookAppointmentPage() {
               })}
             </div>
 
-            {selDate && !form.doctorId && (
+            {selDate && !selectedProviderId && (
               <div style={{ textAlign: 'center', padding: '24px 0', color: 'var(--text-muted)', fontSize: 13 }}>
-                ☝ Select a doctor to see their available slots
+                ☝ Select a {form.providerType === 'NAVIGATOR' ? 'navigator' : 'doctor'} to see their available slots
               </div>
             )}
 
-            {selDate && form.doctorId && (
+            {selDate && selectedProviderId && (
               <div style={{ marginTop: 18 }}>
                 <div className="form-label" style={{ marginBottom: 10 }}>
                   Available Slots — {selDate} {MONTHS[calMonth].slice(0,3)} (

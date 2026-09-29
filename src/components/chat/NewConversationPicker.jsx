@@ -24,6 +24,13 @@ export default function NewConversationPicker({ conversationType, title, onSelec
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [starting, setStarting] = useState(null); // id currently being started, for a per-row loading state
+  // The full list already comes back in one call (no server-side query
+  // param) — this is a client-side filter, not a new request per keystroke.
+  // Only shown once there's enough in the list for scrolling-to-find to be
+  // the actual problem — a doctor's own small navigator list, for example,
+  // doesn't need it.
+  const [query, setQuery] = useState('');
+  const SEARCH_THRESHOLD = 6;
 
   useEffect(() => {
     let cancelled = false;
@@ -35,6 +42,10 @@ export default function NewConversationPicker({ conversationType, title, onSelec
       .finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
   }, [conversationType]);
+
+  const filteredOptions = query.trim()
+    ? options.filter(o => o.name?.toLowerCase().includes(query.trim().toLowerCase()))
+    : options;
 
   async function handlePick(option) {
     setStarting(option.id);
@@ -81,6 +92,24 @@ export default function NewConversationPicker({ conversationType, title, onSelec
           </button>
         </div>
 
+        {!loading && !error && options.length > SEARCH_THRESHOLD && (
+          <div style={{ padding: '10px 18px', borderBottom: '1px solid var(--border, #f0ece4)' }}>
+            <input
+              type="text"
+              value={query}
+              onChange={e => setQuery(e.target.value)}
+              placeholder="Search…"
+              autoFocus
+              style={{
+                width: '100%', padding: '8px 12px', borderRadius: 8,
+                border: '1px solid var(--border, #ddd8cf)', fontSize: 13,
+                fontFamily: 'inherit', background: 'var(--bg-subtle, #f5f2ec)',
+                color: 'var(--text-primary, #1a1a2e)',
+              }}
+            />
+          </div>
+        )}
+
         <div style={{ overflowY: 'auto', flex: 1 }}>
           {loading && (
             <div style={{ padding: 20, fontSize: 13, color: 'var(--text-muted, #9c9488)' }}>Loading…</div>
@@ -93,8 +122,13 @@ export default function NewConversationPicker({ conversationType, title, onSelec
               No one available to message yet.
             </div>
           )}
+          {!loading && !error && options.length > 0 && filteredOptions.length === 0 && (
+            <div style={{ padding: 20, fontSize: 13, color: 'var(--text-muted, #9c9488)', textAlign: 'center' }}>
+              No one matches "{query}".
+            </div>
+          )}
 
-          {options.map((opt) => (
+          {filteredOptions.map((opt) => (
             <button
               key={opt.id}
               type="button"

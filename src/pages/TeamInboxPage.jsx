@@ -1,15 +1,16 @@
 // src/pages/TeamInboxPage.jsx
 //
-// Navigator↔Doctor AND Subscriber↔Navigator conversations — shared by both
-// portals (both already use the same AppShell from components/Layout.js,
-// confirmed by reading both DoctorPatientDetailPage.jsx and
-// PatientDetailPage.js directly, same as StaffConversationPage.jsx's
-// reasoning). Filters the general GET /api/conversations list down to
-// NAVIGATOR_DOCTOR + SUBSCRIBER_NAVIGATOR — that endpoint returns every
-// conversation the caller is party to regardless of type (a navigator also
-// has PATIENT_NAVIGATOR threads, reached separately via each patient's own
-// "Chat" button), so this page is "my staff-initiated inbox" — everything
-// EXCEPT the per-patient threads that live on the patient's own page.
+// Navigator↔Doctor, Navigator↔Navigator (teammate/admin chat) AND
+// Subscriber↔Navigator conversations — shared by both portals (both already
+// use the same AppShell from components/Layout.js, confirmed by reading
+// both DoctorPatientDetailPage.jsx and PatientDetailPage.js directly, same
+// as StaffConversationPage.jsx's reasoning). Filters the general GET
+// /api/conversations list down to NAVIGATOR_DOCTOR + SUBSCRIBER_NAVIGATOR +
+// NAVIGATOR_NAVIGATOR — that endpoint returns every conversation the caller
+// is party to regardless of type (a navigator also has PATIENT_NAVIGATOR
+// threads, reached separately via each patient's own "Chat" button), so
+// this page is "my staff-initiated inbox" — everything EXCEPT the
+// per-patient threads that live on the patient's own page.
 //
 // 30 Jul 2026 — extended to include SUBSCRIBER_NAVIGATOR (was NAVIGATOR_
 // DOCTOR-only). A subscriber's set could grow large the same way a
@@ -20,6 +21,12 @@
 //
 // The NAVIGATOR_DOCTOR picker's eligible-counterparts list is role-aware
 // server-side: a navigator sees doctors, a doctor sees navigators.
+//
+// NAVIGATOR_NAVIGATOR — added so a navigator (or admin; both are logins in
+// the same `navigators` table) can reach a fellow TEAMMATE, not just a
+// doctor or a subscriber. Navigator-only (not shown to a doctor caller,
+// same isDoctor gate the subscriber button already uses) — a doctor's own
+// "message a navigator" need is already served by the stethoscope button.
 
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useSearchParams } from 'react-router-dom';
@@ -83,7 +90,9 @@ export default function TeamInboxPage() {
     setLoading(true);
     chatMessagingAPI.list()
       .then((all) => setConversations(
-        all.filter(c => c.conversationType === 'NAVIGATOR_DOCTOR' || c.conversationType === 'SUBSCRIBER_NAVIGATOR')
+        all.filter(c => c.conversationType === 'NAVIGATOR_DOCTOR'
+          || c.conversationType === 'SUBSCRIBER_NAVIGATOR'
+          || c.conversationType === 'NAVIGATOR_NAVIGATOR')
       ))
       .catch((e) => setError(e.message || 'Could not load your team messages.'))
       .finally(() => setLoading(false));
@@ -126,6 +135,13 @@ export default function TeamInboxPage() {
 
   async function handlePickDoctor(counterpart) {
     const conversation = await chatMessagingAPI.createOrGet('NAVIGATOR_DOCTOR', counterpart.id);
+    setPickerType(null);
+    loadConversations();
+    setActiveId(conversation.id);
+  }
+
+  async function handlePickTeammate(counterpart) {
+    const conversation = await chatMessagingAPI.createOrGet('NAVIGATOR_NAVIGATOR', counterpart.id);
     setPickerType(null);
     loadConversations();
     setActiveId(conversation.id);
@@ -210,6 +226,17 @@ export default function TeamInboxPage() {
               {!isDoctor && (
                 <button
                   type="button"
+                  onClick={() => setPickerType('NAVIGATOR_NAVIGATOR')}
+                  title="Message a teammate"
+                  aria-label="Message a teammate"
+                  className="icon-btn-round"
+                >
+                  <Icon name="people" size={14} />
+                </button>
+              )}
+              {!isDoctor && (
+                <button
+                  type="button"
                   onClick={() => setPickerType('SUBSCRIBER_NAVIGATOR')}
                   title="Message a subscriber"
                   aria-label="Message a subscriber"
@@ -229,7 +256,7 @@ export default function TeamInboxPage() {
           )}
           {!loading && !error && conversations.length === 0 && (
             <div style={{ fontSize: 13, color: 'var(--text-muted)', lineHeight: 1.6 }}>
-              No conversations yet — tap + to start one.
+              No conversations yet — use a button above to start one.
             </div>
           )}
           {!loading && !error && conversations.length > 0 && filteredConversations.length === 0 && (
@@ -330,6 +357,14 @@ export default function TeamInboxPage() {
           conversationType="NAVIGATOR_DOCTOR"
           title="New team message"
           onSelect={handlePickDoctor}
+          onClose={() => setPickerType(null)}
+        />
+      )}
+      {pickerType === 'NAVIGATOR_NAVIGATOR' && (
+        <NewConversationPicker
+          conversationType="NAVIGATOR_NAVIGATOR"
+          title="Message a teammate"
+          onSelect={handlePickTeammate}
           onClose={() => setPickerType(null)}
         />
       )}
