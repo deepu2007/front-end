@@ -1,7 +1,7 @@
 // src/context/NavigatorContext.js
 // Mirrors PatientContext's pattern (cached identity + a live-fetched
-// profile) but for staff sessions (Navigator/Admin/Support Staff — Doctor
-// deliberately excluded, see Layout.js's AppShell). Exists so the shell can
+// profile) but for staff sessions (Navigator/Admin/Support Staff/Doctor).
+// Exists so the shell can
 // read the caller's own portal-appearance preference (theme) without every
 // page re-fetching /navigators/me for itself.
 //
@@ -21,21 +21,19 @@ export function NavigatorProvider({ children }) {
   const [profile, setProfile] = useState(null);
 
   // Doctor accounts have their own row in the same `navigators` table (see
-  // Navigator.java's "identity duality" note), but the dark theme is scoped
-  // to the navigator/admin/support-staff portal only — see Layout.js's
-  // AppShell. Skip the fetch entirely for a doctor session so this never
-  // races DoctorLayout's own rendering for no reason.
-  const isStaffNonDoctor = user && user.role && user.role !== 'DOCTOR';
+  // Navigator.java's "identity duality" note), so their theme preference is
+  // read and saved exactly like a navigator's.
+  const isStaff = !!(user && user.role);
 
   const refreshProfile = useCallback(() => {
-    if (!isStaffNonDoctor) { setProfile(null); return; }
+    if (!isStaff) { setProfile(null); return; }
     navigatorAPI.me()
       .then(res => setProfile(res.data))
       // Silent by design, same as PatientContext's own refreshProfile: the
       // shell falls back to the DARK default below, and a failed fetch must
       // not block the portal.
       .catch(() => { /* keep whatever we already had */ });
-  }, [isStaffNonDoctor]);
+  }, [isStaff]);
 
   useEffect(() => { refreshProfile(); }, [refreshProfile]);
 
