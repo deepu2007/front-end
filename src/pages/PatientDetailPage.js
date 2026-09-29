@@ -18,6 +18,7 @@ import PlanBadge from '../components/PlanBadge';
 import Icon from '../components/Icon';
 import { useAuth } from '../context/AuthContext';
 import { resolveNavigatorId } from '../utils/currentNavigator';
+import { isTestItem } from '../utils/carePlanItems';
 
 // "Lab Triage" tab hidden (Sep 2026) — LabTriageTab/LabTriageEngine never
 // persist a TriageResult and can't run Model 3, so there's no honest way to
@@ -98,7 +99,8 @@ export default function PatientDetailPage() {
         setAppointments(Array.isArray(a.data) ? a.data : a.data?.content || []);
         setAddresses(Array.isArray(addr.data) ? addr.data : addr.data?.content || []);
         setDoctorNotes(Array.isArray(notes.data) ? notes.data : notes.data?.content || []);
-        setActionItems(Array.isArray(items.data) ? items.data : items.data?.content || []);
+        const rawActionItems = Array.isArray(items.data) ? items.data : items.data?.content || [];
+        setActionItems(rawActionItems.filter(i => !isTestItem(i)));
         setRecords([]);
       } catch {
         navigate('/patients');
@@ -616,7 +618,10 @@ export default function PatientDetailPage() {
           /patient/care-plan, but the raw list (no dedup/suppression cap) and,
           unlike that read-only patient view, a navigator can mark one done
           here — PUT /api/doctor/action-items/{id} is authorized for
-          HEALTH_NAVIGATOR too, not just DOCTOR. */}
+          HEALTH_NAVIGATOR too, not just DOCTOR. [TEST]-tagged items (see
+          utils/carePlanItems.js) are still filtered out — those are test-run
+          artifacts written against real patient records, not care plan
+          content a navigator should see or act on. */}
       {activeTab === 'Care Plan' && (
         <div className="fade-in-up">
           <div className="card">
@@ -676,6 +681,11 @@ export default function PatientDetailPage() {
                             }}>
                               {cfg.label}
                             </span>
+                            {item.createdAt && (
+                              <span style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>
+                                Added {new Date(item.createdAt).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}
+                              </span>
+                            )}
                             {item.dueDate && (
                               <span style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>
                                 Due {new Date(item.dueDate).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}
