@@ -21,12 +21,6 @@ const GENDER_LABELS = { MALE: 'Male', FEMALE: 'Female', OTHER: 'Other' };
 export default function ProfilePage() {
   const { user, login } = useAuth();
   const { theme, refreshProfile: refreshTheme } = useNavigatorProfile();
-  // Dark theme is scoped to the navigator/admin/support-staff portal — a
-  // doctor session never gets data-theme set on AppShell (see its own
-  // comment), so offering this toggle to a doctor would change a stored
-  // value with no visible effect. Hidden rather than disabled: there is
-  // nothing here for a doctor to opt into yet.
-  const isDoctor = user?.role === 'DOCTOR';
 
   const [tab,     setTab]     = useState('profile');
   const [saving,  setSaving]  = useState(false);
@@ -213,7 +207,7 @@ export default function ProfilePage() {
         <button className={`tab-btn ${tab === 'password' ? 'active' : ''}`} onClick={() => switchTab('password')}>
           🔑 Change Password
         </button>
-        {!isDoctor && (
+        {(
           <button className={`tab-btn ${tab === 'appearance' ? 'active' : ''}`} onClick={() => switchTab('appearance')}>
             🎨 Appearance
           </button>
@@ -369,7 +363,7 @@ export default function ProfilePage() {
       )}
 
       {/* ── Tab: Appearance ── */}
-      {tab === 'appearance' && !isDoctor && (
+      {tab === 'appearance' && (
         <div className="form-section fade-in-up" style={{ maxWidth: 560 }}>
           <div className="form-section-title">🎨 Appearance</div>
           <div style={{ fontSize: 13, color: 'var(--text-secondary)', marginBottom: 16, lineHeight: 1.6 }}>

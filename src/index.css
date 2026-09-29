@@ -124,10 +124,8 @@
    surface (the attention banner's --amber-bg wash) or bare gap between
    cards. :has() lets the override reach up to :root instead, so every
    descendant — body included — inherits the same dark values.
-   Never bleeds into the doctor portal specifically: AppShell deliberately
-   never sets data-theme for a DOCTOR-role session (see its own comment),
-   so it never has a `.app-shell[data-theme="dark"]` descendant for :has()
-   to match, regardless of the caller's own navigators.theme row.
+   The doctor portal shares AppShell, so it follows the same preference
+   (the doctor's own navigators.theme row).
    brand-accent/gold/green/logo colors are deliberately left alone — same
    brand on both themes, only the surface flips. */
 :root:has(.app-shell[data-theme="dark"]) {
