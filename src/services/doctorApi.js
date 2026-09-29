@@ -89,4 +89,35 @@ export const doctorEscalationAPI = {
   // Body: { acknowledgedBy: navigatorId, note: string }
   acknowledge: (escalationId, data) =>
     api.post(`/doctor/critical-escalations/${escalationId}/acknowledge`, data),
+
+  // ── Queue + workflow ────────────────────────────────────────────────────
+  // GET /api/doctor/critical-escalations?view=&assignedToMe=
+  // view: OPEN (default) | IN_PROGRESS | SNOOZED | ACTIVE | RESOLVED
+  // Doctors only ever receive their own patients' rows.
+  list: (params) => api.get('/doctor/critical-escalations', { params }),
+
+  // Body: { outcome, note } — outcome is one of RESOLUTION_OUTCOMES in
+  // components/EscalationQueue.jsx; a note is required for FALSE_POSITIVE.
+  resolve: (id, data) => api.post(`/doctor/critical-escalations/${id}/resolve`, data),
+
+  // DOCTOR/ADMIN. Body: { navigatorId?, note? } — no navigatorId means the
+  // patient's own navigator. The doctor decides, the navigator does the outreach.
+  assignToNavigator: (id, data) =>
+    api.post(`/doctor/critical-escalations/${id}/assign-navigator`, data || {}),
+
+  // Body: { hours: 1-72, reason } — the reason is required, and a snooze
+  // always expires: the escalation comes back as a fresh alert.
+  snooze: (id, data) => api.post(`/doctor/critical-escalations/${id}/snooze`, data),
+
+  // DOCTOR/ADMIN. Body: { specialty, note? }. Suggest only — the navigator books.
+  suggestSpecialist: (id, data) =>
+    api.post(`/doctor/critical-escalations/${id}/suggest-specialist`, data),
+
+  // NAVIGATOR/ADMIN. Body: { note? } — confirms the suggested specialist is booked.
+  markSpecialistBooked: (id, data) =>
+    api.post(`/doctor/critical-escalations/${id}/specialist-booked`, data || {}),
+
+  // Body: { ids, action: ACKNOWLEDGE | RESOLVE | ASSIGN_NAVIGATOR, outcome?, note? }
+  // → { succeeded: [id], failed: [{ id, reason }] } — partial success is normal.
+  bulk: (data) => api.post('/doctor/critical-escalations/bulk', data),
 };

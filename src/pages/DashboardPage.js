@@ -4,6 +4,7 @@ import { AppShell } from '../components/Layout';
 import { patientAPI, appointmentAPI, statsAPI } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import Icon from '../components/Icon';
+import EscalationQueue from '../components/EscalationQueue';
 
 export default function DashboardPage() {
   const navigate = useNavigate();
@@ -113,6 +114,16 @@ export default function DashboardPage() {
         <StatCard label="Confirmed"       value={stats.appointmentsConfirmed} sub="ready to go"            color="var(--green)" />
         <StatCard label="This Month"      value={stats.appointmentsThisMonth} sub="total appointments"     />
       </div>
+
+      {/* Escalations handed to this navigator by a doctor, plus the open queue.
+          Navigators do the outreach and book any specialist a doctor suggests.
+          Not shown to ADMIN/DOCTOR: doctors have it on their Analytics page. */}
+      {user?.role === 'HEALTH_NAVIGATOR' && (
+        <section className="card fade-in-up delay-3">
+          <div className="card-title">Escalations</div>
+          <EscalationQueue mode="navigator" />
+        </section>
+      )}
 
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 22 }}>
         {/* Recent Patients */}
