@@ -229,11 +229,6 @@ export function AppShell({ children, breadcrumbs }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const { user } = useAuth();
   const isDoctor = user?.role === 'DOCTOR';
-  // Dark theme is scoped to the navigator/admin/support-staff portal — the
-  // doctor portal keeps its existing light-only look, so data-theme is
-  // simply never set for a doctor session rather than always reading
-  // NavigatorContext's DARK default. See NavigatorContext.js's own header
-  // comment for why the fetch itself is already skipped for a doctor.
   const { theme } = useNavigatorProfile();
 
   const toggleMenu = useCallback(() => setMenuOpen(prev => !prev), []);
@@ -244,7 +239,7 @@ export function AppShell({ children, breadcrumbs }) {
   }
 
   return (
-    <div className="app-shell" data-theme={isDoctor ? undefined : (theme === 'LIGHT' ? 'light' : 'dark')}>
+    <div className="app-shell" data-theme={theme === 'LIGHT' ? 'light' : 'dark'}>
       <Topbar breadcrumbs={breadcrumbs} onMenuToggle={toggleMenu} isDoctor={isDoctor} />
       <Sidebar isOpen={menuOpen} onClose={closeMenu} />
       {menuOpen && (
