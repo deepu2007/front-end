@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { AppShell } from '../components/Layout';
 import { patientAPI, appointmentAPI, addressAPI, doctorNoteAPI, effectivePanelAPI, healthRecordAPI } from '../services/api';
@@ -12,6 +12,7 @@ import PatientConfoundsTab from '../components/healthrecords/PatientConfoundsTab
 // same way) — reused here rather than rebuilt so all three surfaces stay in
 // sync with the one polling/rendering implementation.
 import { LifestyleTab, injectCss as injectTriageReportCss } from '../components/healthrecords/TriageReportModal';
+import { DoctorNotesTab } from '../components/doctor/DoctorTriageView';
 import SubscriberLinkPanel from '../components/SubscriberLinkPanel';
 import NavigatorReassignPanel from '../components/NavigatorReassignPanel';
 import PlanBadge from '../components/PlanBadge';
@@ -76,13 +77,6 @@ export default function PatientDetailPage() {
   const [rescheduleReason, setRescheduleReason] = useState('');
   const [rescheduling,     setRescheduling]     = useState(false);
 
-  // "Navigator Notes" textarea — the Save Notes button used to have no
-  // onClick handler at all, so nothing typed here was ever sent anywhere.
-  // Controlled (not defaultValue) so there is a current value to save.
-  const [navigatorNotes, setNavigatorNotes] = useState('');
-  const [notesSaving,    setNotesSaving]    = useState(false);
-  const [notesSavedJustNow, setNotesSavedJustNow] = useState(false);
-
   useEffect(() => {
     const load = async () => {
       setLoading(true);
@@ -95,7 +89,6 @@ export default function PatientDetailPage() {
           doctorActionItemAPI.listByPatient(id).catch(() => ({ data: [] })),
         ]);
         setPatient(p.data);
-        setNavigatorNotes(p.data.notes || '');
         setAppointments(Array.isArray(a.data) ? a.data : a.data?.content || []);
         setAddresses(Array.isArray(addr.data) ? addr.data : addr.data?.content || []);
         setDoctorNotes(Array.isArray(notes.data) ? notes.data : notes.data?.content || []);
@@ -171,6 +164,23 @@ export default function PatientDetailPage() {
       setCompletingId(null);
     }
   }
+
+  // Posts into the same doctor_notes stream the doctor portal's Clinical
+  // Notes tab already writes to (DoctorPortalService.addDoctorNote resolves
+  // the caller's own role from doctorEmail now, so a navigator's post is
+  // correctly tagged NAVIGATOR rather than mislabelled "Dr. …") — replaces
+  // the old single-overwrite patients.notes textarea, which only the
+  // navigator could ever see and which a doctor never wrote to.
+  const handleAddNote = useCallback(async (content) => {
+    // DoctorNotesTab's own save button stays disabled until onAdd resolves —
+    // an uncaught rejection here would leave it stuck, so this must never throw.
+    try {
+      const { data } = await doctorNoteAPI.create({ patientId: id, doctorEmail: user?.email, content });
+      setDoctorNotes(prev => [data, ...prev]);
+    } catch (err) {
+      alert(err?.response?.data?.message || 'Failed to save note.');
+    }
+  }, [id, user?.email]);
 
   if (loading) return (
     <AppShell breadcrumbs={[{ label: 'Patients', to: '/patients' }, { label: 'Loading…' }]}>
@@ -523,94 +533,14 @@ export default function PatientDetailPage() {
       )}
 
       {/* ── NOTES ── */}
+      {/* Same doctor_notes stream the doctor portal's Clinical Notes tab
+          writes to (DoctorNotesTab, reused as-is) — a navigator can now post
+          into it too, correctly tagged NAVIGATOR (see handleAddNote), instead
+          of the old read-only doctor feed plus a separate single-overwrite
+          patients.notes textarea only navigators could ever see. */}
       {activeTab === 'Notes' && (
-        <div className="fade-in-up">
-
-          {/* Doctor's clinical notes — authored by DOCTOR role, visible to
-              DOCTOR, HEALTH_NAVIGATOR, and ADMIN (matches backend
-              @PreAuthorize on DoctorPortalController). Read-only here —
-              navigators view but do not author these; they use the
-              free-text notes box below for their own observations. */}
-          <div className="card" style={{ marginBottom: 18 }}>
-            <div className="card-title">🩺 Doctor's Clinical Notes</div>
-            {doctorNotes.length === 0
-              ? <div className="empty-state" style={{ padding: '24px 0' }}>
-                  <div className="empty-icon empty-icon--badge" aria-hidden="true"><Icon name="clipboard" size={20} /></div>
-                  <div className="empty-title">No clinical notes yet</div>
-                  <div className="empty-desc">Notes added by the doctor during review will appear here.</div>
-                </div>
-              : <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-                  {doctorNotes.map(n => (
-                    <div key={n.id} style={{
-                      padding: '12px 14px', borderRadius: 8,
-                      background: 'var(--bg-subtle)', border: '1px solid var(--bg-hover)',
-                    }}>
-                      <div style={{
-                        display: 'flex', justifyContent: 'space-between',
-                        alignItems: 'baseline', marginBottom: 6,
-                      }}>
-                        <span style={{ fontWeight: 700, fontSize: 12.5, color: 'var(--text-primary)' }}>
-                          {/* authorName already carries its own title where one applies —
-                              PersonNameFormatter.doctorDisplayName() on the backend already
-                              returns "Dr. <name>" for a navigator-authored note, and the
-                              Previu Assistant's own notes (add_navigator_note) are authored
-                              as plain "Previu Assistant". A hardcoded "Dr. " prefix here used
-                              to double up on the former ("Dr. Dr. Asha Rao") and would have
-                              misrepresented the latter as a doctor ("Dr. Previu Assistant"). */}
-                          {n.authorName}
-                        </span>
-                        <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>
-                          {new Date(n.createdAt).toLocaleDateString('en-IN', {
-                            day: '2-digit', month: 'short', year: 'numeric',
-                          })}{' '}
-                          {new Date(n.createdAt).toLocaleTimeString('en-IN', {
-                            hour: '2-digit', minute: '2-digit',
-                          })}
-                        </span>
-                      </div>
-                      <div style={{ fontSize: 13.5, lineHeight: 1.6, color: 'var(--text-primary)', whiteSpace: 'pre-wrap' }}>
-                        {n.content}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-            }
-          </div>
-
-          {/* Navigator's own free-text notes — separate from doctor's clinical notes above */}
-          <div className="card">
-            <div className="card-title">📝 Navigator Notes</div>
-            <textarea
-              className="form-textarea"
-              style={{ width: '100%', minHeight: 200 }}
-              placeholder="Add navigator notes, observations, or care plan details…"
-              value={navigatorNotes}
-              onChange={e => { setNavigatorNotes(e.target.value); setNotesSavedJustNow(false); }}
-            />
-            <div className="form-actions">
-              <button
-                className="btn btn-primary"
-                disabled={notesSaving}
-                onClick={async () => {
-                  setNotesSaving(true);
-                  try {
-                    const { data } = await patientAPI.update(id, { notes: navigatorNotes });
-                    setPatient(p => ({ ...p, notes: data.notes }));
-                    setNotesSavedJustNow(true);
-                  } catch (err) {
-                    alert(err?.response?.data?.message || 'Failed to save notes.');
-                  } finally {
-                    setNotesSaving(false);
-                  }
-                }}
-              >
-                {notesSaving ? 'Saving…' : 'Save Notes'}
-              </button>
-              {notesSavedJustNow && !notesSaving && (
-                <span style={{ fontSize: 12.5, color: 'var(--text-muted)' }}>✓ Saved</span>
-              )}
-            </div>
-          </div>
+        <div className="fade-in-up card">
+          <DoctorNotesTab notes={doctorNotes} onAdd={handleAddNote} />
         </div>
       )}
 
