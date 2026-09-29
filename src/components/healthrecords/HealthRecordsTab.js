@@ -14,20 +14,20 @@ import Icon from '../Icon';
 
 
 const STATUS_CONFIG = {
-  UPLOADED:             { label: 'Uploaded',      color: '#7a6e62', bg: '#f5f0ea' },
-  EXTRACTING:           { label: 'Extracting…',   color: '#92600a', bg: '#fef8ec' },
-  EXTRACTED:            { label: 'Ready',         color: '#1a6b3a', bg: '#e8f7ef' },
-  TRIAGED:              { label: 'Triaged',       color: '#1a3a8a', bg: '#eef2ff' },
-  NEEDS_MANUAL_REVIEW:  { label: 'Needs Review',  color: '#b22020', bg: '#fef0f0' },
-  FAILED:               { label: 'Triage Failed', color: '#b22020', bg: '#fef0f0' },
-  AWAITING_IDENTITY_CONFIRMATION: { label: 'Needs Confirmation', color: '#b22020', bg: '#fef0f0' },
+  UPLOADED:             { label: 'Uploaded',      color: 'var(--text-secondary)', bg: 'var(--bg-subtle)' },
+  EXTRACTING:           { label: 'Extracting…',   color: 'var(--amber-text)', bg: 'var(--amber-bg)' },
+  EXTRACTED:            { label: 'Ready',         color: 'var(--green)', bg: 'var(--green-bg)' },
+  TRIAGED:              { label: 'Triaged',       color: 'var(--blue)', bg: 'var(--blue-bg)' },
+  NEEDS_MANUAL_REVIEW:  { label: 'Needs Review',  color: 'var(--red)', bg: 'var(--red-bg)' },
+  FAILED:               { label: 'Triage Failed', color: 'var(--red)', bg: 'var(--red-bg)' },
+  AWAITING_IDENTITY_CONFIRMATION: { label: 'Needs Confirmation', color: 'var(--red)', bg: 'var(--red-bg)' },
 };
 
 const RISK_CONFIG = {
-  LOW:      { label: 'Low Risk',  color: '#1a6b3a', bg: '#e8f7ef', border: '#a8dfc0' },
-  MODERATE: { label: 'Moderate',  color: '#92600a', bg: '#fef8ec', border: '#f0d090' },
-  HIGH:     { label: 'High Risk', color: '#b22020', bg: '#fef0f0', border: '#f0b0b0' },
-  UNKNOWN:  { label: 'Unknown',   color: '#7a6e62', bg: '#f5f0ea', border: '#ddd5c8' },
+  LOW:      { label: 'Low Risk',  color: 'var(--green)', bg: 'var(--green-bg)', border: 'var(--green)' },
+  MODERATE: { label: 'Moderate',  color: 'var(--amber-text)', bg: 'var(--amber-bg)', border: 'var(--amber)' },
+  HIGH:     { label: 'High Risk', color: 'var(--red)', bg: 'var(--red-bg)', border: 'var(--red)' },
+  UNKNOWN:  { label: 'Unknown',   color: 'var(--text-secondary)', bg: 'var(--bg-subtle)', border: 'var(--border)' },
 };
 
 const MAX_FILE_SIZE_MB = 50;
@@ -82,17 +82,17 @@ function AcuteAlertBanner({ records }) {
   if (!alerts.length) return null;
   return (
     <div style={{
-      background: '#fef0f0', border: '1px solid #f0b0b0',
+      background: 'var(--red-bg)', border: '1px solid var(--red)',
       borderRadius: 10, padding: '12px 16px', marginBottom: 20,
       display: 'flex', alignItems: 'flex-start', gap: 12,
     }}>
       <Icon name="alert" size={20} />
       <div>
-        <div style={{ fontWeight: 700, color: '#b22020', fontSize: 13, marginBottom: 4 }}>
+        <div style={{ fontWeight: 700, color: 'var(--red)', fontSize: 13, marginBottom: 4 }}>
           Acute Alert — Immediate Review Required
         </div>
         {alerts.map(r => (
-          <div key={r.id} style={{ fontSize: 12.5, color: '#7a2020', marginTop: 2 }}>
+          <div key={r.id} style={{ fontSize: 12.5, color: 'var(--red)', marginTop: 2 }}>
             <strong>{getTypeConfig(r.recordType).label}</strong> ({formatDate(r.drawDate)}):&nbsp;
             {r.latestTriage.acuteAlertDetail}
           </div>
@@ -116,22 +116,22 @@ function TriageProgressBanner({ recordId, stage, triageError }) {
     <div style={{
       display: 'flex', alignItems: 'center', gap: 10,
       padding: '10px 14px',
-      background: isDone ? '#e8f7ef' : isFailed ? '#fef0f0' : '#fdf6ec',
-      border: `1px solid ${isDone ? '#a8dfc0' : isFailed ? '#f0b0b0' : '#f0d090'}`,
+      background: isDone ? 'var(--green-bg)' : isFailed ? 'var(--red-bg)' : 'var(--amber-bg)',
+      border: `1px solid ${isDone ? 'var(--green)' : isFailed ? 'var(--red)' : 'var(--amber)'}`,
       borderRadius: 8, fontSize: 12.5, marginTop: 8,
     }}>
       <span style={{ fontSize: 16, flexShrink: 0 }}>
         {isDone ? '✅' : isFailed ? '⚠️' : '⏳'}
       </span>
       <div style={{ flex: 1 }}>
-        <span style={{ fontWeight: 600, color: isDone ? '#1a6b3a' : isFailed ? '#b22020' : '#92600a' }}>
+        <span style={{ fontWeight: 600, color: isDone ? 'var(--green)' : isFailed ? 'var(--red)' : 'var(--amber-text)' }}>
           {isDone ? 'Auto-triage complete' : isFailed ? 'Auto-triage failed' : 'Auto-triaging…'}
         </span>
-        <span style={{ color: '#7a6e62', marginLeft: 6 }}>
+        <span style={{ color: 'var(--text-secondary)', marginLeft: 6 }}>
           {isFailed ? (triageError || 'Unknown error') : info.label}
         </span>
         {!isDone && !isFailed && (
-          <div style={{ marginTop: 4, height: 3, background: '#f0ece4', borderRadius: 100, overflow: 'hidden' }}>
+          <div style={{ marginTop: 4, height: 3, background: 'var(--bg-hover)', borderRadius: 100, overflow: 'hidden' }}>
             <div style={{
               height: '100%', borderRadius: 100,
               width: `${(info.step / 6) * 100}%`,
@@ -231,7 +231,7 @@ function UploadModal({ patientId, patient, onClose, onUploaded }) {
       <div
         onClick={e => e.stopPropagation()}
         style={{
-          background: '#fff',
+          background: 'var(--bg-surface)',
           borderRadius: 14,
           width: '100%',
           maxWidth: 500,
@@ -247,7 +247,7 @@ function UploadModal({ patientId, patient, onClose, onUploaded }) {
         <div style={{
           display: 'flex', alignItems: 'center', justifyContent: 'space-between',
           padding: '18px 22px 14px',
-          borderBottom: '1px solid #f0ece4',
+          borderBottom: '1px solid var(--border)',
           flexShrink: 0,
         }}>
           <div>
@@ -258,7 +258,7 @@ function UploadModal({ patientId, patient, onClose, onUploaded }) {
               Add Health Record
             </div>
           </div>
-          <button type="button" onClick={onClose} style={{ background: 'none', border: 'none', fontSize: 22, cursor: 'pointer', color: '#7a6e62', lineHeight: 1, padding: 4 }}>✕</button>
+          <button type="button" onClick={onClose} style={{ background: 'none', border: 'none', fontSize: 22, cursor: 'pointer', color: 'var(--text-secondary)', lineHeight: 1, padding: 4 }}>✕</button>
         </div>
 
         {/* Body — this part scrolls if content overflows */}
@@ -298,10 +298,10 @@ function UploadModal({ patientId, patient, onClose, onUploaded }) {
               {RECORD_TYPES.map(t => (
                 <button type="button" key={t.value} onClick={() => setRecordType(t.value)} style={{
                   padding: '8px 4px',
-                  border: `1.5px solid ${recordType === t.value ? 'var(--brand-dark)' : '#ddd5c8'}`,
+                  border: `1.5px solid ${recordType === t.value ? 'var(--brand-dark)' : 'var(--border)'}`,
                   borderRadius: 8,
-                  background: recordType === t.value ? 'var(--brand-dark)' : '#faf8f5',
-                  color: recordType === t.value ? '#fff' : '#5a5248',
+                  background: recordType === t.value ? 'var(--brand-dark)' : 'var(--bg-hover)',
+                  color: recordType === t.value ? 'var(--text-on-brand-dark)' : 'var(--text-secondary)',
                   fontSize: 11, fontWeight: recordType === t.value ? 700 : 500,
                   cursor: 'pointer',
                   display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 3,
@@ -341,7 +341,7 @@ function UploadModal({ patientId, patient, onClose, onUploaded }) {
 
           {/* Error */}
           {error && (
-            <div style={{ color: '#b22020', fontSize: 13, marginBottom: 12, padding: '8px 12px', background: '#fef0f0', borderRadius: 7 }}>
+            <div style={{ color: 'var(--red)', fontSize: 13, marginBottom: 12, padding: '8px 12px', background: 'var(--red-bg)', borderRadius: 7 }}>
               ⚠ {error}
             </div>
           )}
@@ -349,13 +349,13 @@ function UploadModal({ patientId, patient, onClose, onUploaded }) {
           {/* FIX: Buttons always visible at bottom of content, not cut off */}
           <div style={{ display: 'flex', gap: 10 }}>
             <button type="button" onClick={onClose} style={{
-              flex: 1, padding: '12px', background: '#f5f0ea', border: 'none',
-              borderRadius: 8, cursor: 'pointer', fontSize: 13, fontWeight: 600, color: '#5a5248',
+              flex: 1, padding: '12px', background: 'var(--bg-subtle)', border: 'none',
+              borderRadius: 8, cursor: 'pointer', fontSize: 13, fontWeight: 600, color: 'var(--text-secondary)',
             }}>Cancel</button>
             <button type="button" onClick={handleSubmit} disabled={uploading} style={{
               flex: 2, padding: '12px', background: 'var(--brand-dark)', border: 'none',
               borderRadius: 8, cursor: uploading ? 'not-allowed' : 'pointer',
-              fontSize: 13, fontWeight: 700, color: '#fff', opacity: uploading ? 0.7 : 1,
+              fontSize: 13, fontWeight: 700, color: 'var(--text-on-brand-dark)', opacity: uploading ? 0.7 : 1,
             }}>
               {uploading ? '⏳ Uploading…' : '⬆ Upload Document'}
             </button>
@@ -403,17 +403,17 @@ function RecordRow({ record, onDownload, onDelete, onShowReport, onRerunTriage, 
   return (
     <div style={{
       display: 'flex', alignItems: 'center', gap: 12,
-      padding: '12px 14px', borderBottom: '1px solid #f5f0ea',
+      padding: '12px 14px', borderBottom: '1px solid var(--border)',
       transition: 'background 0.15s',
       // FIX: wrap on very small screens
       flexWrap: 'wrap',
     }}
-      onMouseEnter={e => e.currentTarget.style.background = '#faf8f5'}
+      onMouseEnter={e => e.currentTarget.style.background = 'var(--bg-hover)'}
       onMouseLeave={e => e.currentTarget.style.background = ''}
     >
       {/* Icon */}
       <div style={{
-        width: 38, height: 38, borderRadius: 9, background: '#f5f0ea',
+        width: 38, height: 38, borderRadius: 9, background: 'var(--bg-subtle)',
         display: 'flex', alignItems: 'center', justifyContent: 'center',
         fontSize: 17, flexShrink: 0,
       }}>
@@ -429,23 +429,23 @@ function RecordRow({ record, onDownload, onDelete, onShowReport, onRerunTriage, 
           <StatusChip status={record.processingStatus} />
           {record.latestTriage && <RiskBadge triage={record.latestTriage} />}
           {record.latestTriage?.hasAcuteAlert && (
-            <span style={{ fontSize: 11, color: '#b22020', fontWeight: 700 }}>ACUTE ALERT</span>
+            <span style={{ fontSize: 11, color: 'var(--red)', fontWeight: 700 }}>ACUTE ALERT</span>
           )}
         </div>
         {/* FIX: meta row wraps properly on mobile */}
-        <div style={{ fontSize: 12, color: '#7a6e62', display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+        <div style={{ fontSize: 12, color: 'var(--text-secondary)', display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           <span>📅 {formatDate(record.drawDate)}</span>
           {record.labName && <span>🏥 {record.labName}</span>}
           {record.fileSizeBytes && <span>📦 {formatFileSize(record.fileSizeBytes)}</span>}
           {record.uploadedByName && <span>👤 {record.uploadedByName}</span>}
         </div>
         {record.notes && (
-          <div style={{ fontSize: 11.5, color: '#9a8e80', marginTop: 3, fontStyle: 'italic' }}>
+          <div style={{ fontSize: 11.5, color: 'var(--text-muted)', marginTop: 3, fontStyle: 'italic' }}>
             {record.notes}
           </div>
         )}
         {record.processingStatus === 'FAILED' && record.triageFailureReason && (
-          <div style={{ fontSize: 11.5, color: '#b22020', marginTop: 3 }}>
+          <div style={{ fontSize: 11.5, color: 'var(--red)', marginTop: 3 }}>
             Triage failed{record.triageAttemptCount ? ` after ${record.triageAttemptCount} attempt(s)` : ''}: {record.triageFailureReason}
           </div>
         )}
@@ -456,7 +456,7 @@ function RecordRow({ record, onDownload, onDelete, onShowReport, onRerunTriage, 
         {record.latestTriage && (
           <button type="button" onClick={() => onShowReport(record)} style={{
             padding: '6px 10px', border: '1px solid var(--brand-accent)',
-            borderRadius: 7, background: '#fff', cursor: 'pointer',
+            borderRadius: 7, background: 'var(--bg-surface)', cursor: 'pointer',
             fontSize: 12, fontWeight: 600, color: 'var(--brand-accent)',
             whiteSpace: 'nowrap',
           }}>
@@ -476,7 +476,7 @@ function RecordRow({ record, onDownload, onDelete, onShowReport, onRerunTriage, 
           const hasTxt = record.hasExtractedText;
           const btnStyle = (color, bg, busy = isRerunning) => ({
             padding: '6px 10px', borderRadius: 7, cursor: busy ? 'not-allowed' : 'pointer',
-            border: `1px solid ${color}`, background: busy ? bg : '#fff',
+            border: `1px solid ${color}`, background: busy ? bg : 'var(--bg-surface)',
             fontSize: 12, fontWeight: 600, color, opacity: busy ? 0.7 : 1, whiteSpace: 'nowrap',
           });
 
@@ -503,7 +503,7 @@ function RecordRow({ record, onDownload, onDelete, onShowReport, onRerunTriage, 
           if (record.processingStatus === 'FAILED') return (
             <button type="button" onClick={() => onRetryTriage(record)} disabled={isRetrying}
               title="Retry server-side triage"
-              style={btnStyle('#b22020', '#fef0f0', isRetrying)}>
+              style={btnStyle('var(--red)', 'var(--red-bg)', isRetrying)}>
               {isRetrying ? '⏳ Retrying…' : '🔁 Retry'}
             </button>
           );
@@ -535,7 +535,7 @@ function RecordRow({ record, onDownload, onDelete, onShowReport, onRerunTriage, 
           if (record.processingStatus === 'AWAITING_IDENTITY_CONFIRMATION') return (
             <button type="button" onClick={() => onResolveMismatch(record)} disabled={isResolvingMismatch}
               title="Review and confirm this report's identity"
-              style={btnStyle('#b22020', '#fef0f0', isResolvingMismatch)}>
+              style={btnStyle('var(--red)', 'var(--red-bg)', isResolvingMismatch)}>
               {isResolvingMismatch ? '⏳ Checking…' : '🪪 Resolve'}
             </button>
           );
@@ -543,8 +543,8 @@ function RecordRow({ record, onDownload, onDelete, onShowReport, onRerunTriage, 
           return null;
         })()}
         <button type="button" onClick={handleDownload} disabled={downloading} style={{
-          padding: '6px 10px', border: '1px solid #ddd5c8',
-          borderRadius: 7, background: '#fff', cursor: 'pointer',
+          padding: '6px 10px', border: '1px solid var(--border)',
+          borderRadius: 7, background: 'var(--bg-surface)', cursor: 'pointer',
           fontSize: 12, fontWeight: 600, color: 'var(--brand-dark)',
           opacity: downloading ? 0.6 : 1, whiteSpace: 'nowrap',
         }}>
@@ -553,14 +553,14 @@ function RecordRow({ record, onDownload, onDelete, onShowReport, onRerunTriage, 
         <button type="button" onClick={() => setEditing(e => !e)}
           title="Edit draw date or lab name"
           style={{
-            padding: '6px 10px', border: '1px solid #ddd5c8',
-            borderRadius: 7, background: editing ? 'var(--bg-canvas)' : '#fff',
+            padding: '6px 10px', border: '1px solid var(--border)',
+            borderRadius: 7, background: editing ? 'var(--bg-canvas)' : 'var(--bg-surface)',
             cursor: 'pointer', fontSize: 12, fontWeight: 600, color: 'var(--text-secondary)',
           }}>✎ Edit</button>
         <button type="button" onClick={() => onDelete(record)} title="Delete" style={{
-          padding: '6px 8px', border: '1px solid #f0b0b0',
-          borderRadius: 7, background: '#fff', cursor: 'pointer',
-          fontSize: 12, color: '#b22020',
+          padding: '6px 8px', border: '1px solid var(--red)',
+          borderRadius: 7, background: 'var(--bg-surface)', cursor: 'pointer',
+          fontSize: 12, color: 'var(--red)',
         }}>🗑</button>
       </div>
 
@@ -603,14 +603,14 @@ function RecordRow({ record, onDownload, onDelete, onShowReport, onRerunTriage, 
           <div style={{ display: 'flex', gap: 6 }}>
             <button type="button" onClick={handleCancelEdit} style={{
               padding: '6px 12px', border: '1px solid var(--bg-hover)',
-              borderRadius: 7, background: '#fff', cursor: 'pointer',
+              borderRadius: 7, background: 'var(--bg-surface)', cursor: 'pointer',
               fontSize: 12, fontWeight: 600, color: 'var(--text-secondary)',
               fontFamily: 'var(--font-body)',
             }}>Cancel</button>
             <button type="button" onClick={handleSaveMeta} disabled={saving} style={{
               padding: '6px 14px', border: 'none',
               borderRadius: 7, background: 'var(--brand-dark)', cursor: saving ? 'not-allowed' : 'pointer',
-              fontSize: 12, fontWeight: 600, color: '#fff', opacity: saving ? 0.7 : 1,
+              fontSize: 12, fontWeight: 600, color: 'var(--text-on-brand-dark)', opacity: saving ? 0.7 : 1,
               fontFamily: 'var(--font-body)',
             }}>{saving ? '⏳ Saving…' : '✓ Save'}</button>
           </div>
@@ -1111,7 +1111,7 @@ export default function HealthRecordsTab({ patient, autoOpenRecordId = null }) {
           </div>
         </div>
         <button type="button" onClick={() => !pipelineBusy && setShowUpload(true)} disabled={pipelineBusy} style={{
-          padding: '9px 18px', background: 'var(--brand-dark)', color: '#fff',
+          padding: '9px 18px', background: 'var(--brand-dark)', color: 'var(--text-on-brand-dark)',
           border: 'none', borderRadius: 8, cursor: pipelineBusy ? 'not-allowed' : 'pointer',
           opacity: pipelineBusy ? 0.5 : 1,
           fontSize: 13, fontWeight: 700, fontFamily: "'DM Sans', sans-serif",
@@ -1124,7 +1124,7 @@ export default function HealthRecordsTab({ patient, autoOpenRecordId = null }) {
       <AcuteAlertBanner records={records} />
 
       {error && (
-        <div style={{ color: '#b22020', fontSize: 13, marginBottom: 12, padding: '8px 12px', background: '#fef0f0', borderRadius: 7 }}>
+        <div style={{ color: 'var(--red)', fontSize: 13, marginBottom: 12, padding: '8px 12px', background: 'var(--red-bg)', borderRadius: 7 }}>
           ⚠ {error}
         </div>
       )}
@@ -1137,8 +1137,8 @@ export default function HealthRecordsTab({ patient, autoOpenRecordId = null }) {
             style={{
               padding: '6px 14px', borderRadius: 100, border: 'none', cursor: 'pointer',
               fontSize: 12, fontWeight: 600,
-              background: filterType === 'ALL' ? 'var(--brand-dark)' : '#f0ece4',
-              color: filterType === 'ALL' ? '#fff' : '#5a5248',
+              background: filterType === 'ALL' ? 'var(--brand-dark)' : 'var(--bg-canvas)',
+              color: filterType === 'ALL' ? 'var(--text-on-brand-dark)' : 'var(--text-secondary)',
             }}>
             All ({records.length})
           </button>
@@ -1148,8 +1148,8 @@ export default function HealthRecordsTab({ patient, autoOpenRecordId = null }) {
               style={{
                 padding: '6px 14px', borderRadius: 100, border: 'none', cursor: 'pointer',
                 fontSize: 12, fontWeight: 600,
-                background: filterType === t.value ? 'var(--brand-dark)' : '#f0ece4',
-                color: filterType === t.value ? '#fff' : '#5a5248',
+                background: filterType === t.value ? 'var(--brand-dark)' : 'var(--bg-canvas)',
+                color: filterType === t.value ? 'var(--text-on-brand-dark)' : 'var(--text-secondary)',
               }}>
               {t.icon} {t.label} ({records.filter(r => r.recordType === t.value).length})
             </button>
@@ -1179,16 +1179,16 @@ export default function HealthRecordsTab({ patient, autoOpenRecordId = null }) {
         <div key={date} style={{ marginBottom: 20 }}>
           <div style={{
             fontSize: 11, fontWeight: 700, textTransform: 'uppercase',
-            letterSpacing: '1px', color: '#9a8e80',
+            letterSpacing: '1px', color: 'var(--text-muted)',
             fontFamily: "'DM Sans', sans-serif",
             padding: '4px 0 8px',
-            borderBottom: '2px solid #f0ece4',
+            borderBottom: '2px solid var(--border)',
             display: 'flex', alignItems: 'center', gap: 8,
           }}>
             <Icon name="calendar" size={13} />
             {date === 'No date' ? 'Date unknown' : formatDate(date)}
           </div>
-          <div style={{ background: '#fff', border: '1px solid #ede7dc', borderRadius: 10, overflow: 'hidden' }}>
+          <div style={{ background: 'var(--bg-surface)', border: '1px solid var(--border)', borderRadius: 10, overflow: 'hidden' }}>
             {grouped[date].map(record => (
               <div key={record.id}>
                 <RecordRow
@@ -1222,18 +1222,18 @@ export default function HealthRecordsTab({ patient, autoOpenRecordId = null }) {
 
       {/* Footer stats */}
       {records.length > 0 && (
-        <div style={{ fontSize: 12, color: '#b8a898', borderTop: '1px solid #f0ece4', paddingTop: 12, marginTop: 8 }}>
+        <div style={{ fontSize: 12, color: 'var(--text-muted)', borderTop: '1px solid var(--border)', paddingTop: 12, marginTop: 8 }}>
           {records.length} document{records.length !== 1 ? 's' : ''}
           {records.filter(r => r.processingStatus === 'TRIAGED').length > 0 && (
             <> · {records.filter(r => r.processingStatus === 'TRIAGED').length} triaged</>
           )}
           {records.filter(r => r.processingStatus === 'NEEDS_MANUAL_REVIEW').length > 0 && (
-            <> · <span style={{ color: '#b22020', fontWeight: 600 }}>
+            <> · <span style={{ color: 'var(--red)', fontWeight: 600 }}>
               {records.filter(r => r.processingStatus === 'NEEDS_MANUAL_REVIEW').length} need review
             </span></>
           )}
           {records.filter(r => r.processingStatus === 'FAILED').length > 0 && (
-            <> · <span style={{ color: '#b22020', fontWeight: 600 }}>
+            <> · <span style={{ color: 'var(--red)', fontWeight: 600 }}>
               {records.filter(r => r.processingStatus === 'FAILED').length} triage failed
             </span></>
           )}
