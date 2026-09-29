@@ -43,6 +43,17 @@ function initials(first, last) {
   return ((first?.[0] || '') + (last?.[0] || '')).toUpperCase() || '?';
 }
 
+function InfoRow({ label, value }) {
+  return (
+    <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, padding: '7px 0', borderBottom: '1px solid var(--bg-subtle)', fontSize: 13 }}>
+      <span style={{ color: 'var(--text-muted)', fontWeight: 600, fontSize: 11, textTransform: 'uppercase', letterSpacing: '0.5px', flexShrink: 0 }}>{label}</span>
+      <span style={{ color: 'var(--text-primary)', fontWeight: 600, textAlign: 'right', minWidth: 0, overflowWrap: 'anywhere' }}>
+        {value ?? <span style={{ color: 'var(--text-muted)', fontWeight: 400 }}>—</span>}
+      </span>
+    </div>
+  );
+}
+
 function fmtDate(iso) {
   if (!iso) return '—';
   return new Date(iso).toLocaleString('en-IN', {
@@ -367,6 +378,9 @@ export default function DoctorPatientDetailPage() {
   // specific triage result, so grouping them with Chat (also patient-level,
   // not result-level) made more sense than living among the 7 clinical tabs.
   const [drawer, setDrawer] = useState(null); // null | 'documents' | 'notes'
+  // "View" from My Patients lands on the patient's details; the triage
+  // report is one click away on its own tab.
+  const [activeTab, setActiveTab] = useState('Patient Details');
 
   useEffect(() => {
     async function load() {
@@ -640,7 +654,50 @@ export default function DoctorPatientDetailPage() {
         </div>
       </div>
 
+      <div className="tabs-bar fade-in-up delay-2">
+        {['Patient Details', 'Triage Report'].map(t => (
+          <button key={t} className={`tab-btn ${activeTab === t ? 'active' : ''}`}
+            onClick={() => setActiveTab(t)}>
+            {t}
+          </button>
+        ))}
+      </div>
+
+      {activeTab === 'Patient Details' && (
+        <div className="detail-grid">
+          <div className="card fade-in-up">
+            <div className="card-title"><span className="card-title-icon"><Icon name="phone" size={15} /></span>Contact Details</div>
+            <InfoRow label="Mobile"  value={patient.phone} />
+            <InfoRow label="Email"   value={patient.email} />
+            <InfoRow label="Age"     value={patient.age ? `${patient.age} yrs` : null} />
+            <InfoRow label="Gender"  value={patient.gender} />
+          </div>
+          <div className="card fade-in-up delay-1">
+            <div className="card-title"><span className="card-title-icon"><Icon name="pill" size={15} /></span>Clinical Summary</div>
+            <InfoRow label="Condition"       value={patient.primaryCondition} />
+            <InfoRow label="Triage priority" value={patient.triagePriority} />
+            <InfoRow label="Triage score"    value={patient.triageScore} />
+            <InfoRow label="Last visit"      value={patient.lastVisitDate ? fmtDate(patient.lastVisitDate) : null} />
+            <InfoRow label="Visits"          value={patient.visitCount} />
+          </div>
+          <div className="card fade-in-up delay-2 detail-grid-span">
+            <div className="card-title">Triage Reports</div>
+            {triageReports.length === 0 ? (
+              <div style={{ color: 'var(--text-muted)', fontSize: 13 }}>No triage reports yet.</div>
+            ) : triageReports.map(r => (
+              <InfoRow key={r.id} label={fmtDate(r.createdAt)}
+                value={`${r.consensusRiskLevel || '—'}${r.consensusRiskScore != null ? ` · ${r.consensusRiskScore}` : ''}`} />
+            ))}
+            <button className="btn btn-primary" style={{ marginTop: 12 }}
+              onClick={() => setActiveTab('Triage Report')}>
+              Open triage report →
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Triage Report — DoctorTriageView handles all sub-tabs */}
+      {activeTab === 'Triage Report' && (
       <div>
         {/*
           Sprint 11:
@@ -670,6 +727,7 @@ export default function DoctorPatientDetailPage() {
           />
         </ErrorBoundary>
       </div>
+      )}
 
       {/* ── Documents / Notes — slide-over drawers, opened from the hero
            card icons above (20 Jul 2026 UX pass). Same components DoctorTriageView
