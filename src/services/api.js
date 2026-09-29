@@ -194,6 +194,14 @@ export const appointmentAPI = {
   reschedule:   (id, data)   => api.patch(`/appointments/${id}/reschedule`, data),
   availableSlots: (doctorId, date) =>
     api.get('/appointments/available-slots', { params: { doctorId, date } }),
+  // Sep 2026 — sibling of availableSlots() above for the Navigator-as-provider
+  // path (Book Appointment page's Doctor/Navigator toggle): same endpoint,
+  // now accepts navigatorId instead of doctorId. Kept as its own function
+  // rather than an options-object rework of availableSlots() so the existing
+  // doctorId call sites (PatientBookAppointmentPage.jsx, BookAppointmentPage.js)
+  // don't need to change.
+  availableSlotsForNavigator: (navigatorId, date) =>
+    api.get('/appointments/available-slots', { params: { navigatorId, date } }),
   // 27 Jul 2026: new — navigator-facing wallet-only booking (Deepu, 27 Jul
   // 2026: navigator bookings are wallet-only, no Razorpay fallback). Replaces
   // the previously unpaid `create()` call from BookAppointmentPage.js —
