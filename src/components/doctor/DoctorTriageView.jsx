@@ -927,6 +927,11 @@ function DoctorPrescriptionSection({ doctorItems, onToggleItem, onAddItem }) {
 
 // ── Doctor Notes tab ──────────────────────────────────────────────────────────
 
+// authorRole (DOCTOR | NAVIGATOR | AI) is new — older notes fetched before
+// the backend started tagging it fall back to DOCTOR, matching what every
+// note was until now (this tab used to be doctor-only).
+const NOTE_ROLE_ICON = { DOCTOR: '🩺', NAVIGATOR: '🧭', AI: '🤖' };
+
 function DoctorNotesTab({ notes, onAdd }) {
   const [text,   setText]   = useState('');
   const [saving, setSaving] = useState(false);
@@ -943,7 +948,7 @@ function DoctorNotesTab({ notes, onAdd }) {
   return (
     <div>
       <div className="rpt-sh" style={{ marginTop:0, marginBottom:18 }}>
-        <div className="rpt-st">Clinical Notes <span className="a">· Doctor</span></div>
+        <div className="rpt-st">Clinical Notes</div>
         <div className="rpt-ss">{notes.length} note{notes.length !== 1 ? 's' : ''}</div>
       </div>
 
@@ -1015,7 +1020,7 @@ function DoctorNotesTab({ notes, onAdd }) {
                 letterSpacing: '.12em', color: 'var(--brand-dark)',
                 fontFamily: 'var(--rpt-fs)', display: 'flex', alignItems: 'center', gap: 6,
               }}>
-                <span>👨‍⚕️</span>
+                <span>{NOTE_ROLE_ICON[note.authorRole] || NOTE_ROLE_ICON.DOCTOR}</span>
                 <span>{note.authorName || 'Doctor'}</span>
               </div>
               <span style={{ fontSize: 11, color: 'var(--rpt-ink-4)', flexShrink: 0 }}>
