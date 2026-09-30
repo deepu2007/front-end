@@ -1,0 +1,239 @@
+// src/pages/DoctorHomePage.jsx
+// Route: /doctor/home — the doctor's landing screen.
+//
+// A cockpit, not a directory: today's schedule, what needs the doctor now
+// (open critical escalations, high-risk patients), and what's coming up.
+// Built from endpoints the doctor portal already has; nothing here is new
+// server state.
+
+import React, { useState, useEffect, useMemo } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { AppShell } from '../components/Layout';
+import EmptyState from '../components/EmptyState';
+import Icon from '../components/Icon';
+import { useAuth } from '../context/AuthContext';
+import avatarTint from '../utils/avatarTint';
+import {
+  doctorPatientAPI,
+  doctorAppointmentAPI,
+  doctorEscalationAPI,
+} from '../services/doctorApi';
+
+const STATUS_META = {
+  SCHEDULED: { label: 'Scheduled', cls: 'badge-confirmed' },
+  CONFIRMED: { label: 'Confirmed', cls: 'badge-active'    },
+  COMPLETED: { label: 'Completed', cls: 'badge-active'    },
+  NO_SHOW:   { label: 'No show',   cls: 'badge-inactive'  },
+  PENDING:   { label: 'Pending',   cls: 'badge-pending'   },
+};
+
+const initials = (first = '', last = '') =>
+  `${first[0] || ''}${last[0] || ''}`.toUpperCase();
+
+const fmtTime = v => {
+  const m = String(v || '').match(/^(\d{2}):(\d{2})/);
+  return m ? `${m[1]}:${m[2]}` : '';
+};
+
+const fmtDay = v => new Date(v).toLocaleDateString('en-IN',
+  { weekday: 'short', day: 'numeric', month: 'short' });
+
+// Local calendar date as YYYY-MM-DD (toISOString would shift it into UTC).
+const localIso = (d = new Date()) =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
+const unwrap = res => res?.data?.content || res?.data || [];
+
+function AppointmentRow({ a, onOpen, showDate }) {
+  const status = STATUS_META[a.status] || STATUS_META.SCHEDULED;
+  const p = a.patient || {};
+  return (
+    <button type="button" className="card-row" onClick={() => onOpen(a)}
+      aria-label={`Open visit with ${p.firstName} ${p.lastName}`}>
+      <div className="card-row-body">
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+          <div className={`avatar avatar--sm ${avatarTint(p.firstName || '')}`} aria-hidden="true">
+            {initials(p.firstName, p.lastName)}
+          </div>
+          <div>
+            <div className="card-row-title">{p.firstName} {p.lastName}</div>
+            <div className="card-row-meta">
+              {showDate && `${fmtDay(a.appointmentDate)} · `}
+              {fmtTime(a.appointmentTime) || '—'} · {(a.appointmentType || 'Consultation').replace(/_/g, ' ').toLowerCase()}
+            </div>
+          </div>
+        </div>
+      </div>
+      <span className={`badge ${status.cls}`}>{status.label}</span>
+    </button>
+  );
+}
+
+export default function DoctorHomePage() {
+  const navigate = useNavigate();
+  const { user } = useAuth();
+
+  const [appointments, setAppointments] = useState([]);
+  const [escalations,  setEscalations]  = useState([]);
+  const [patients,     setPatients]     = useState([]);
+  const [loading,      setLoading]      = useState(true);
+  const [partial,      setPartial]      = useState(false);
+
+  useEffect(() => {
+    document.title = 'Home — Previu';
+    return () => { document.title = 'Previu — Patient Management'; };
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      setLoading(true);
+      const [apptRes, escRes, patRes] = await Promise.allSettled([
+        doctorAppointmentAPI.list(user?.email, 'all'),
+        doctorEscalationAPI.list({ view: 'ACTIVE' }),
+        doctorPatientAPI.list({ doctorEmail: user?.email, page: 0, size: 500 }),
+      ]);
+      if (cancelled) return;
+      setAppointments(apptRes.status === 'fulfilled' ? unwrap(apptRes.value) : []);
+      setEscalations(escRes.status === 'fulfilled' ? unwrap(escRes.value) : []);
+      setPatients(patRes.status === 'fulfilled' ? (patRes.value.data?.patients || []) : []);
+      setPartial([apptRes, escRes, patRes].some(r => r.status === 'rejected'));
+      setLoading(false);
+    })();
+    return () => { cancelled = true; };
+  }, [user?.email]);
+
+  const todayIso = localIso();
+
+  const { today, upcoming } = useMemo(() => {
+    const byWhen = (a, b) =>
+      (a.appointmentDate + (a.appointmentTime || '')).localeCompare(b.appointmentDate + (b.appointmentTime || ''));
+    const live = appointments.filter(a => a.appointmentDate && a.status !== 'CANCELLED');
+    return {
+      today: live.filter(a => a.appointmentDate === todayIso).sort(byWhen),
+      upcoming: live
+        .filter(a => a.appointmentDate > todayIso && a.status !== 'COMPLETED' && a.status !== 'NO_SHOW')
+        .sort(byWhen).slice(0, 6),
+    };
+  }, [appointments, todayIso]);
+
+  const nextUp = today.find(a => a.status !== 'COMPLETED' && a.status !== 'NO_SHOW');
+  const toSee  = today.filter(a => a.status !== 'COMPLETED' && a.status !== 'NO_SHOW').length;
+  const highRisk = patients.filter(p => p.triagePriority === 'HIGH');
+  const unacked = escalations.filter(e => ['PENDING', 'NOTIFIED', 'ESCALATED'].includes(e.status));
+
+  const openVisit = a => navigate(`/doctor/appointments/${a.id}`);
+  const greeting = (() => {
+    const h = new Date().getHours();
+    return h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening';
+  })();
+
+  const stats = [
+    { label: 'Today', value: today.length, sub: `${toSee} still to see`, icon: 'calendar', tone: 'blue' },
+    { label: 'Needs you now', value: unacked.length, sub: 'unacknowledged critical', icon: 'alert', tone: 'red', alert: unacked.length > 0 },
+    { label: 'High-risk patients', value: highRisk.length, sub: `of ${patients.length} assigned`, icon: 'people', tone: 'amber' },
+    { label: 'Coming up', value: upcoming.length, sub: 'next appointments', icon: 'clock', tone: 'green' },
+  ];
+
+  return (
+    <AppShell breadcrumbs={[{ label: 'Home' }]}>
+      <div className="page-header fade-in-up">
+        <div>
+          <div className="page-title">{greeting}, {user?.name?.split(' ')[0] || 'Doctor'}</div>
+          <div className="page-subtitle">
+            {new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
+          </div>
+        </div>
+      </div>
+
+      {partial && (
+        <div className="alert alert-error">Some of this page couldn't load — numbers may be incomplete.</div>
+      )}
+
+      <div className="stats-row fade-in-up delay-1">
+        {stats.map(s => (
+          <div className={`stat-card${s.alert ? ' stat-card--alert' : ''}`} key={s.label}>
+            <div className="stat-card-head">
+              <div className={`stat-icon stat-icon--${s.tone}`} aria-hidden="true">
+                <Icon name={s.icon} size={20} />
+              </div>
+            </div>
+            <div className="stat-label">{s.label}</div>
+            <div className="stat-value">{loading ? '—' : s.value}</div>
+            <div className="stat-change">{s.sub}</div>
+          </div>
+        ))}
+      </div>
+
+      <div className="detail-grid">
+        <div className="card fade-in-up delay-2 detail-grid-span">
+          <div className="card-title">Today's schedule</div>
+          {loading ? (
+            <div className="skeleton skeleton--row" />
+          ) : today.length === 0 ? (
+            <EmptyState icon="calendar" title="No appointments today"
+              message={upcoming[0]
+                ? `Next: ${fmtDay(upcoming[0].appointmentDate)} at ${fmtTime(upcoming[0].appointmentTime)}.`
+                : 'Nothing scheduled.'} />
+          ) : (
+            <div className="card-list">
+              {nextUp && (
+                <div className="field-label" style={{ marginBottom: 4 }}>
+                  Next up · {fmtTime(nextUp.appointmentTime)}
+                </div>
+              )}
+              {today.map(a => <AppointmentRow key={a.id} a={a} onOpen={openVisit} />)}
+            </div>
+          )}
+        </div>
+
+        <div className="card fade-in-up delay-3">
+          <div className="card-title">Needs you now</div>
+          {loading ? (
+            <div className="skeleton skeleton--row" />
+          ) : unacked.length === 0 && highRisk.length === 0 ? (
+            <div className="field-text">Nothing urgent.</div>
+          ) : (
+            <div className="card-list">
+              {unacked.slice(0, 5).map(e => (
+                <button key={e.id} type="button" className="card-row" disabled={!e.patientId}
+                  onClick={() => navigate(`/doctor/patients/${e.patientId}`)}>
+                  <div className="card-row-body">
+                    <div className="card-row-title">{e.patientName || 'Patient'}</div>
+                    <div className="card-row-meta">{e.acuteAlertDetail || `Risk level ${e.riskLevel || 'HIGH'}`}</div>
+                  </div>
+                  <span className="badge badge-critical">Critical</span>
+                </button>
+              ))}
+              {highRisk.slice(0, 5).map(p => (
+                <button key={p.id} type="button" className="card-row"
+                  onClick={() => navigate(`/doctor/patients/${p.id}`)}>
+                  <div className="card-row-body">
+                    <div className="card-row-title">{p.firstName} {p.lastName}</div>
+                    <div className="card-row-meta">{p.primaryCondition || 'High triage priority'}</div>
+                  </div>
+                  <span className="badge badge-critical">High risk</span>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+
+        <div className="card fade-in-up delay-4 detail-grid-span">
+          <div className="card-title">Coming up</div>
+          {loading ? (
+            <div className="skeleton skeleton--row" />
+          ) : upcoming.length === 0 ? (
+            <div className="field-text">No upcoming appointments.</div>
+          ) : (
+            <div className="card-list">
+              {upcoming.map(a => <AppointmentRow key={a.id} a={a} onOpen={openVisit} showDate />)}
+            </div>
+          )}
+          <button className="btn btn-secondary btn-sm" style={{ marginTop: 12 }}
+            onClick={() => navigate('/doctor/appointments')}>All appointments →</button>
+        </div>
+      </div>
+    </AppShell>
+  );
+}
