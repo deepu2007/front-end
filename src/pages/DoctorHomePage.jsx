@@ -138,6 +138,27 @@ export default function DoctorHomePage() {
   };
   const unacked = escalations.filter(e => ['PENDING', 'NOTIFIED', 'ESCALATED'].includes(e.status));
 
+  // One row per patient: the same patient tends to have many repeat alerts, so
+  // show how many and surface the most recent one.
+  const alertGroups = useMemo(() => {
+    const byPatient = new Map();
+    unacked.forEach(e => {
+      const key = e.patientId || e.id;
+      const g = byPatient.get(key) || { key, patientId: e.patientId, alerts: [] };
+      g.alerts.push(e);
+      byPatient.set(key, g);
+    });
+    return [...byPatient.values()]
+      .map(g => {
+        const alerts = [...g.alerts].sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
+        return { ...g, alerts, latest: alerts[0] };
+      })
+      .sort((a, b) => String(b.latest.createdAt).localeCompare(String(a.latest.createdAt)));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [escalations]);
+  const alertedPatientIds = new Set(alertGroups.map(g => g.patientId));
+  const highRiskOnly = highRisk.filter(p => !alertedPatientIds.has(p.id));
+
   const openVisit = a => navigate(`/doctor/appointments/${a.id}`);
   const greeting = (() => {
     const h = new Date().getHours();
@@ -146,7 +167,7 @@ export default function DoctorHomePage() {
 
   const stats = [
     { label: 'Today', value: today.length, sub: `${toSee} still to see`, icon: 'calendar', tone: 'blue' },
-    { label: 'Needs you now', value: unacked.length, sub: 'unacknowledged critical', icon: 'alert', tone: 'red', alert: unacked.length > 0 },
+    { label: 'Needs you now', value: alertGroups.length, sub: `patients · ${unacked.length} unacknowledged critical alert${unacked.length === 1 ? '' : 's'}`, icon: 'alert', tone: 'red', alert: alertGroups.length > 0 },
     { label: 'High-risk patients', value: highRisk.length, sub: `of ${patients.length} assigned`, icon: 'people', tone: 'amber' },
     { label: 'Coming up', value: upcoming.length, sub: 'next appointments', icon: 'clock', tone: 'green' },
   ];
@@ -207,30 +228,34 @@ export default function DoctorHomePage() {
           <div className="card-title">Needs you now</div>
           {loading ? (
             <div className="skeleton skeleton--row" />
-          ) : unacked.length === 0 && highRisk.length === 0 ? (
+          ) : alertGroups.length === 0 && highRiskOnly.length === 0 ? (
             <div className="field-text">Nothing urgent.</div>
           ) : (
             <div className="card-list">
-              {unacked.slice(0, 5).map(e => (
-                <button key={e.id} type="button" className="card-row" disabled={!e.patientId}
-                  onClick={() => navigate(`/doctor/patients/${e.patientId}`)}>
-                  <div className="card-row-body">
-                    <div className="card-row-title">{patientName(e)}</div>
-                    <div className="card-row-meta">
-                      Alert raised {fmtTriggered(e.createdAt) || '—'}
+              {alertGroups.slice(0, 5).map(g => {
+                const e = g.latest;
+                const n = g.alerts.length;
+                return (
+                  <button key={g.key} type="button" className="card-row" disabled={!g.patientId}
+                    onClick={() => navigate(`/doctor/patients/${g.patientId}`)}>
+                    <div className="card-row-body">
+                      <div className="card-row-title">{patientName(e)}</div>
+                      <div className="card-row-meta">
+                        {n > 1 ? `${n} alerts · latest ` : 'Alert raised '}{fmtTriggered(e.createdAt) || '—'}
+                      </div>
+                      <div className="card-row-meta">{e.acuteAlertDetail || `Risk level ${e.riskLevel || 'HIGH'}`}</div>
                     </div>
-                    <div className="card-row-meta">{e.acuteAlertDetail || `Risk level ${e.riskLevel || 'HIGH'}`}</div>
-                  </div>
-                  <span className="badge badge-critical">Critical</span>
-                </button>
-              ))}
-              {unacked.length > 5 && (
+                    <span className="badge badge-critical">{n > 1 ? `Critical × ${n}` : 'Critical'}</span>
+                  </button>
+                );
+              })}
+              {alertGroups.length > 5 && (
                 <button type="button" className="btn btn-secondary btn-sm"
                   onClick={() => navigate('/doctor/analytics')}>
-                  View all {unacked.length} critical alerts →
+                  View all {unacked.length} critical alerts ({alertGroups.length} patients) →
                 </button>
               )}
-              {highRisk.slice(0, 5).map(p => (
+              {highRiskOnly.slice(0, 5).map(p => (
                 <button key={p.id} type="button" className="card-row"
                   onClick={() => navigate(`/doctor/patients/${p.id}`)}>
                   <div className="card-row-body">
