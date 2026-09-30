@@ -703,15 +703,10 @@ export default function DoctorPatientDetailPage() {
         </div>
       )}
 
-      {/* The same two sections the patient reads on their results screen, from
-          the latest report — so the doctor sees exactly what the patient was
-          told. Shared component: PatientResultSections. */}
+      {/* The two sections the patient reads on their results screen, from the
+          latest report. Shared component: PatientResultSections. */}
       {activeTab === 'Patient Details' && triageReports[0] && (
         <div className="fade-in-up" style={{ marginTop: 24 }}>
-          <div className="field-label" style={{ marginBottom: 10 }}>
-            What the patient sees · latest report, {new Date(triageReports[0].drawDate || triageReports[0].createdAt)
-              .toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}
-          </div>
           <ErrorBoundary label="Patient-facing summary">
             <WhatThisMeans
               result={triageReports[0]}
