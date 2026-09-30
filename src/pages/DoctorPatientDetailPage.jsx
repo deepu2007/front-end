@@ -60,6 +60,10 @@ function InfoRow({ label, value }) {
   );
 }
 
+// QA/seed rows are titled "[TEST] …"; they are not clinical data, so keep them
+// out of the doctor's counts, checklist and notes.
+const isTestRecord = (text) => /^\s*\[TEST\]/i.test(text || '');
+
 function fmtDate(iso) {
   if (!iso) return '—';
   return new Date(iso).toLocaleString('en-IN', {
@@ -408,8 +412,8 @@ export default function DoctorPatientDetailPage() {
         escalationMapRef.current = Object.fromEntries(rows(res).map(e => [e.triageResultId, e]));
         setTriageReports(prev => mergeEscalations(prev));
       }],
-      ['action items', doctorActionItemAPI.listByPatient(patientId), (res) => setDoctorItems(rows(res))],
-      ['notes',        doctorNoteAPI.listByPatient(patientId),       (res) => setNotes(rows(res))],
+      ['action items', doctorActionItemAPI.listByPatient(patientId), (res) => setDoctorItems(rows(res).filter(i => !isTestRecord(i.description)))],
+      ['notes',        doctorNoteAPI.listByPatient(patientId),       (res) => setNotes(rows(res).filter(n => !isTestRecord(n.content)))],
       ['lifestyle items', doctorLifestyleItemAPI.listByPatient(patientId), (res) => setLifestyleItems(rows(res))],
       // The doctor's appointment list spans all their patients — keep this one's.
       ['appointments', doctorAppointmentAPI.list(user?.email, 'all'),
