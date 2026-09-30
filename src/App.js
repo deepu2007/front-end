@@ -61,6 +61,7 @@ import DoctorAppointmentsPage   from './pages/DoctorAppointmentsPage';
 import DoctorAppointmentDetailPage from './pages/DoctorAppointmentDetailPage';
 import DoctorTriageReportsPage from './pages/DoctorTriageReportsPage';
 import DoctorAnalyticsPage from './pages/DoctorAnalyticsPage';
+import DoctorEscalationsPage from './pages/DoctorEscalationsPage';
 import DoctorMyAvailabilityPage from './pages/DoctorMyAvailabilityPage';
 import NavigatorMyAvailabilityPage from './pages/NavigatorMyAvailabilityPage';
 import PatientPreviuAgePage    from './pages/PatientPreviuAgePage';
@@ -244,6 +245,8 @@ function AppRoutes() {
           nav advertised a page that did not exist. */}
       <Route path="/doctor/analytics"
         element={<PrivateRoute><ErrorBoundary label="Analytics"><DoctorAnalyticsPage /></ErrorBoundary></PrivateRoute>} />
+      <Route path="/doctor/escalations"
+        element={<PrivateRoute><ErrorBoundary label="Escalations"><DoctorEscalationsPage /></ErrorBoundary></PrivateRoute>} />
       <Route path="/doctor/availability"
         element={<PrivateRoute><DoctorMyAvailabilityPage /></PrivateRoute>} />
       <Route path="/navigator/availability"
