@@ -41,10 +41,9 @@ import {
 // thing. The export used to carry a different, shorter set of headings than the
 // tabs it was exported from, which is how whole tabs went missing unnoticed.
 const TAB_SECTIONS = [
-  ['01', 'Overview'], ['02', 'Claude Model-Scored Markers'],
-  ['03', 'Deterministic Model Scored Markers'], ['04', 'Disease Risk'],
-  ['05', 'Trajectory'], ['06', 'Convergence'], ['07', 'Your Checklist'],
-  ['08', 'Clinical Detail'], ['09', 'Lifestyle'],
+  ['01', 'Overview'], ['02', 'Deterministic Model Scored Markers'],
+  ['03', 'Disease Risk'], ['04', 'Trajectory'], ['05', 'Convergence'],
+  ['06', 'Your Checklist'], ['07', 'Clinical Detail'], ['08', 'Lifestyle'],
 ];
 const tabHead = (n, label, extra = '') => `
 <div class="tab-head" style="${extra}">
@@ -249,15 +248,15 @@ export const buildPrintHtml = (reportId, patient, triage, markers, missing, heal
   // hides the tab itself the same way, off the same flag). Section 08 is
   // simply skipped below when readOnly, and Lifestyle renumbers to fill the
   // gap rather than leaving "07, 09" with no 08 in a patient's PDF.
-  const lifestyleNum = readOnly ? '05' : '09';
+  const lifestyleNum = readOnly ? '05' : '08';
   // The patient's on-screen tab strip is Overview · Deterministic Model Scored
   // Markers · Trajectory · Your Checklist · Lifestyle (TriageReportModal.js
   // TABS, readOnly branch) — no Claude Model-Scored Markers, Disease Risk,
   // Convergence or Clinical Detail. The patient's download mirrors that set
   // and numbering exactly, so it is the same report they see on screen.
-  const detNum   = readOnly ? '02' : '03';
-  const trajNum  = readOnly ? '03' : '05';
-  const checkNum = readOnly ? '04' : '07';
+  const detNum   = '02';
+  const trajNum  = readOnly ? '03' : '04';
+  const checkNum = readOnly ? '04' : '06';
   // V105 introduced a per-triage resolved model (which of Claude/
   // Deterministic actually decided consensus for THIS triage), but the
   // report deliberately does not call that distinction out — governance
@@ -283,16 +282,6 @@ export const buildPrintHtml = (reportId, patient, triage, markers, missing, heal
   };
   const sevPill = (sev) => `<span style="font-size:10px;font-weight:600;padding:2px 8px;border-radius:99px;background:${statusBg(sevTone(sev))};color:${statusColor(sevTone(sev))};text-transform:uppercase;letter-spacing:.04em">${esc(sev || '—')}</span>`;
   const mkCell = (content) => `<td style="padding:9px 8px;border-bottom:1px solid #EDE4CF">${content}</td>`;
-
-  const markerRows = markers.map(m => `
-    <tr>
-      <td style="padding:9px 8px;border-bottom:1px solid #EDE4CF;font-weight:500">${m.name}</td>
-      <td style="padding:9px 8px;border-bottom:1px solid #EDE4CF;font-family:'Cormorant Garamond',serif;font-size:16px">${m.value??'—'} <span style="font-size:10px;color:#8A8F9D">${m.unit}</span></td>
-      <td style="padding:9px 8px;border-bottom:1px solid #EDE4CF;font-family:monospace;font-size:11px;color:#8A8F9D">ref ${m.range}</td>
-      <td style="padding:9px 8px;border-bottom:1px solid #EDE4CF">
-        <span style="font-size:10px;font-weight:600;padding:2px 8px;border-radius:99px;background:${statusBg(m.status)};color:${statusColor(m.status)};text-transform:uppercase;letter-spacing:.04em">${statusLabel(m.status)}</span>
-      </td>
-    </tr>`).join('');
 
   const missingHtml = missing.length > 0 ? `
     <div style="background:#F4EBCF;border:1px solid #EFE3C0;border-radius:8px;padding:10px 14px;margin:16px 0;font-size:12px;color:#7a5a10">
@@ -521,7 +510,6 @@ body{font-family:"Inter Tight",sans-serif;background:#F4EEE3;color:#1A2841;font-
       </div>
     </div>
     <div class="stats">
-      <div><div class="sl">Claude</div><div class="sv">${triage.claudeRiskScore??'—'}</div></div>
       <!-- Random Forest tile removed (Sep 2026, RF disabled). -->
       <div><div class="sl">Deterministic Model</div><div class="sv">${triage.deterministicEvaluatedAt ? (triage.deterministicRiskScore ?? '—') : '—'}</div></div>
       <div><div class="sl">Markers</div><div class="sv">${markers.length}</div></div>
@@ -538,7 +526,7 @@ ${tabHead('01','Overview')}
 ${triage.consensusRiskScore != null ? `
 <div class="note keep" style="margin-bottom:12px">
   <strong>Consensus Risk Score ${score}/100 · ${level.toUpperCase()}</strong> —
-  Claude ${triage.claudeRiskScore ?? '—'}${triage.deterministicRiskScore != null ? ` · Deterministic Model ${triage.deterministicRiskScore}` : ''} · ${markers.length} markers analysed.
+  ${triage.deterministicRiskScore != null ? `Deterministic Model ${triage.deterministicRiskScore} · ` : ''}${markers.length} markers analysed.
   ${triage.activeModels ? `<br/><span style="font-size:11px;color:#8A8F9D">Model selection: ${
     triage.activeModels === 'BOTH'
       ? `Both · escalates via ${triage.escalationModel === 'DETERMINISTIC' ? 'Deterministic Model' : 'Claude'}`
@@ -567,12 +555,7 @@ ${markers.slice(0,8).map(m => `
       <span style="font-size:9px;font-weight:600;padding:1px 6px;border-radius:99px;background:${statusBg(m.status)};color:${statusColor(m.status)}">${statusLabel(m.status)}</span>
     </div>
   </div>`).join('')}
-</div>
-${readOnly ? '' : `${tabHead('02','Claude Model-Scored Markers', PAGE_BREAK)}
-<table class="mk-table">
-  <thead><tr><th>Marker</th><th>Value</th><th>Reference</th><th>Status</th></tr></thead>
-  <tbody>${markerRows}</tbody>
-</table>`}` : ''}
+</div>` : ''}
 
 ${/* Random Forest Feature Flags panel removed (Sep 2026, RF disabled). */ ''}
 
@@ -612,7 +595,7 @@ ${m3.unscored.map(m =>
       + 'markers to list.'}
 </div>`}
 
-${readOnly ? '' : tabHead('04','Disease Risk')}
+${readOnly ? '' : tabHead('03','Disease Risk')}
 ${readOnly ? '' : `<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:4px">
 ${(()=>{
   const risks=[];
@@ -829,7 +812,7 @@ ${readOnly ? '' : (()=>{
     }).join('');
 
   return `
-${tabHead('06','Convergence', PAGE_BREAK)}
+${tabHead('05','Convergence', PAGE_BREAK)}
 <div class="keep">
   <div class="kicker">Tier 02 | Convergence Intelligence</div>
   <div class="headline">Biomarkers don't move alone.<em>We read the pattern beneath.</em></div>
@@ -946,7 +929,7 @@ ${readOnly ? '' : (()=>{
 
   if (!l11 || (!l11.intervention_plan && !l11.clinical_briefing && !l11.safety_flags && !l11.monitoring_protocol && !l11.memory_integration && !l11.communication_protocol)) {
     return `
-${tabHead('08','Clinical Detail', PAGE_BREAK)}
+${tabHead('07','Clinical Detail', PAGE_BREAK)}
 <div class="note">No clinical detail generated for this report — this triage predates the Layer 11-18 enrichment call, or that call failed.</div>`;
   }
 
@@ -967,7 +950,7 @@ ${tabHead('08','Clinical Detail', PAGE_BREAK)}
   const urgencyPb = { IMMEDIATE: 'p1', THIS_WEEK: 'p2' }[briefing.doctor_urgency] || null;
 
   return `
-${tabHead('08','Clinical Detail', PAGE_BREAK)}
+${tabHead('07','Clinical Detail', PAGE_BREAK)}
 <div class="kicker">Navigator Actions | Layer 11${intervention.follow_up_recommended_days != null ? ` — follow up in ${esc(intervention.follow_up_recommended_days)} day(s)` : ''}</div>
 ${actions.length > 0 ? actions.map(a => `
 <div class="action">

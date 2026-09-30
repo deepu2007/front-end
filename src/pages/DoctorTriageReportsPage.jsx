@@ -205,12 +205,6 @@ function TriageReportCard({ report, onViewDetail, patientId }) {
               </div>
               <div className="stat-label" style={{ marginTop: 4, marginBottom: 0 }}>Consensus</div>
             </div>
-            {report.claudeRiskScore != null && (
-              <div className="stat-card" style={{ textAlign: 'center', padding: '12px' }}>
-                <div className="stat-value" style={{ fontSize: 26 }}>{report.claudeRiskScore}</div>
-                <div className="stat-label" style={{ marginTop: 4, marginBottom: 0 }}>Claude</div>
-              </div>
-            )}
             {/* Random Forest tile removed (Sep 2026, RF disabled). */}
           </div>
 

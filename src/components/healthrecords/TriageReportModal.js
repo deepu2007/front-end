@@ -679,11 +679,7 @@ function OverviewTab({ triage, markers, missing, hideAcuteAlert = false }) {
         </div>
         <div style={{ display:'flex', gap:22 }}>
           {[
-            // markers.length is Claude's own input count — buildMarkers()
-            // reads it straight off claudeRawResponse.markers, the same
-            // array "Claude Model-Scored Markers" renders.
-            { l:'Claude', v:triage.claudeRiskScore, rl:triage.claudeRiskLevel,
-              sub: markers.length > 0 ? `${markers.length} marker${markers.length === 1 ? '' : 's'}` : null },
+            // Claude's risk score is intentionally not shown to any user.
             // Random Forest removed (Sep 2026, not performing well) — see
             // RfScoringController and useAutoTriage.js on the backend/pipeline
             // side. The Confidence tile that used to sit here was RF's own
@@ -754,63 +750,6 @@ function OverviewTab({ triage, markers, missing, hideAcuteAlert = false }) {
           </div>
         </div>
       )}
-    </div>
-  );
-}
-
-// ── Tab 02 — Claude Model-Scored Markers (formerly "All Markers" — split from
-//    the Deterministic Model content below into its own tab, see Tab 03) ──────
-
-function MarkersTab({ markers, triage }) {
-  // Group Claude markers by status for panel display
-  const outOfRange = markers.filter(m => m.status === 'bad');
-  const borderline = markers.filter(m => m.status === 'warn');
-  const optimal    = markers.filter(m => m.status === 'good');
-
-  const MarkerRow = ({ m }) => (
-    <div className="rpt-mrow">
-      <div className="rpt-mn">{m.name}</div>
-      <div className="rpt-mv">{m.value ?? '—'}<small>{m.unit}</small></div>
-      <div className="rpt-ref">{m.range}</div>
-      <div><Badge level={m.status === 'bad' ? 'high' : m.status === 'warn' ? 'moderate' : 'low'} label={m.status === 'bad' ? 'OUT OF RANGE' : m.status === 'warn' ? 'BORDERLINE' : 'OPTIMAL'} /></div>
-    </div>
-  );
-
-  const Panel = ({ title, items, color }) => {
-    if (!items.length) return null;
-    return (
-      <div className="rpt-panel">
-        <div className="rpt-panel-head">
-          <div className="rpt-panel-title" style={{ color }}>{title}</div>
-          <div className="rpt-panel-summary"><b>{items.length}</b> markers</div>
-        </div>
-        {items.map((m,i) => <MarkerRow key={i} m={m} />)}
-      </div>
-    );
-  };
-
-  return (
-    <div>
-      <div className="rpt-sh" style={{ marginTop:0 }}>
-        <div className="rpt-st">Claude Model-Scored Markers <span className="a">· {markers.length} detected</span></div>
-        <div className="rpt-ss">Claude extraction · {fmtDate(triage.createdAt)}</div>
-      </div>
-
-      {markers.length === 0 && (
-        <div className="rpt-placeholder">
-          <div className="rpt-placeholder-icon">🔬</div>
-          <div className="rpt-placeholder-title">No marker details available</div>
-          <div className="rpt-placeholder-body">Marker data could not be parsed from this report. Claude's raw response may not include structured marker data.</div>
-        </div>
-      )}
-
-      <Panel title="Out of Range" items={outOfRange} color="var(--rpt-bad)" />
-      <Panel title="Borderline" items={borderline} color="var(--rpt-gold-deep)" />
-      <Panel title="Optimal" items={optimal} color="var(--rpt-good)" />
-
-      {/* Random Forest / "Model2 · Feature Flags" panel removed (Sep 2026,
-          RF disabled — not performing well). See git history for the
-          removed block if RF is ever revisited. */}
     </div>
   );
 }
@@ -2918,15 +2857,14 @@ export default function TriageReportModal({
       ]
     : [
         { id:'overview',      n:'01', label:'Overview' },
-        { id:'markers',       n:'02', label:'Claude Model-Scored Markers' },
-        { id:'deterministic', n:'03', label:'Deterministic Model Scored Markers' },
-        { id:'risk',          n:'04', label:'Disease Risk' },
-        { id:'trajectory',    n:'05', label:'Trajectory' },
-        { id:'convergence',   n:'06', label:'Convergence' },
-        { id:'actions',       n:'07', label:'Your Checklist' },
-        { id:'careplan',      n:'08', label:'Clinical Detail' },
-        { id:'lifestyle',     n:'09', label:'Lifestyle' },
-        { id:'confounds',     n:'10', label:'Confounds' },
+        { id:'deterministic', n:'02', label:'Deterministic Model Scored Markers' },
+        { id:'risk',          n:'03', label:'Disease Risk' },
+        { id:'trajectory',    n:'04', label:'Trajectory' },
+        { id:'convergence',   n:'05', label:'Convergence' },
+        { id:'actions',       n:'06', label:'Your Checklist' },
+        { id:'careplan',      n:'07', label:'Clinical Detail' },
+        { id:'lifestyle',     n:'08', label:'Lifestyle' },
+        { id:'confounds',     n:'09', label:'Confounds' },
       ];
 
   const modal = (
@@ -2993,7 +2931,6 @@ export default function TriageReportModal({
                 </div>
               </div>
               <div className="rpt-sum-stats">
-                <div><div className="rpt-ss-l">Claude</div><div className={`rpt-ss-v ${rl(triageResult.claudeRiskLevel)}`}>{triageResult.claudeRiskScore??'—'}</div></div>
                 {/* Random Forest tile removed (Sep 2026, RF disabled). */}
                 <div title={model3(triageResult).title}>
                   <div className="rpt-ss-l">Deterministic Model</div>
@@ -3017,7 +2954,6 @@ export default function TriageReportModal({
           {/* Tab panels */}
           <div className="rpt-tab-panel">
             {tab === 'overview'    && <OverviewTab    triage={triageResult} markers={markers} missing={allMissing} />}
-            {tab === 'markers' && !readOnly && <MarkersTab markers={markers} triage={triageResult} />}
             {tab === 'deterministic' && <DeterministicMarkersTab m3={m3Evidence} triage={triageResult} readOnly={readOnly} />}
             {tab === 'risk' && !readOnly && <RiskErrorBoundary><RiskTab triage={triageResult} markers={markers} /></RiskErrorBoundary>}
             {tab === 'trajectory'  && <TrajectoryTab  triage={triageResult} markers={markers} history={triageHistory} healthRecord={healthRecord} patient={patient} />}
@@ -3055,7 +2991,6 @@ export default function TriageReportModal({
 // portal overlay. Each export is the raw tab component — no modal chrome.
 export {
   OverviewTab,
-  MarkersTab,
   DeterministicMarkersTab,
   RiskTab,
   TrajectoryTab,

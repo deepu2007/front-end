@@ -206,19 +206,6 @@ function DiseaseRiskView({ report }) {
             </div>
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 12 }}>
-            <div>
-              <div style={{ fontFamily: 'var(--font-display)', fontSize: 32, color: 'var(--brand-dark)', lineHeight: 1 }}>
-                {parsed.risk_score ?? report.claudeRiskScore ?? '—'}
-              </div>
-              <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>Risk Score / 100</div>
-            </div>
-            <div style={{ flex: 1 }}>
-              <DiseaseScoreBar score={parsed.risk_score ?? report.claudeRiskScore} level={claudeLevel} />
-              <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 2 }}>Accuracy ~82% · AUC 0.85</div>
-            </div>
-          </div>
-
           <DiseaseMarkersTable markers={parsed.markers?.map(m => ({ ...m, ref: m.reference }))} />
 
           {parsed.key_findings && (
