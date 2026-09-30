@@ -24,7 +24,7 @@ import DoctorDocumentsSection from '../components/doctor/DoctorDocumentsSection'
 import SlideOverDrawer from '../components/doctor/SlideOverDrawer';
 import PatientSnapshot from '../components/doctor/PatientSnapshot';
 import {
-  WhatThisMeans, WhatToDoNext, parseReportMarkers,
+  WhatThisMeans, WhatToDoNext, parseReportMarkers, NORMAL_STATUSES,
 } from '../components/PatientResultSections';
 import { buildMarkerHistoryMap } from '../utils/markerHistory';
 import EmptyState from '../components/EmptyState';
@@ -577,6 +577,16 @@ export default function DoctorPatientDetailPage() {
       : r)));
   }, []);
 
+  // Flagged markers of the latest report — drives Clinical Summary, and is the
+  // same filter WhatThisMeans applies, so the two can't disagree.
+  const flaggedNames = parseReportMarkers(triageReports[0])
+    .filter(m => !NORMAL_STATUSES.has((m.status || m.severity || 'normal').toLowerCase()))
+    .map(m => m.name || m.marker)
+    .filter(Boolean);
+  const flaggedSummary = flaggedNames.length
+    ? `${flaggedNames.length} flagged: ${flaggedNames.join(', ')}`
+    : (triageReports[0] ? 'None flagged' : null);
+
   if (loading) return (
     <AppShell breadcrumbs={[{ label: 'My Patients', to: '/doctor/patients' }, { label: 'Patient' }]}>
       <div className="skeleton-list">
@@ -694,7 +704,11 @@ export default function DoctorPatientDetailPage() {
           </div>
           <div className="card fade-in-up delay-1">
             <div className="card-title"><span className="card-title-icon"><Icon name="pill" size={15} /></span>Clinical Summary</div>
-            <InfoRow label="Condition"       value={patient.primaryCondition} />
+            {/* Same source as "What this means" below (the latest report's
+                flagged markers). patient.primaryCondition is only the first
+                60 characters of the AI key-findings text, which names markers
+                that are fine as often as ones that aren't. */}
+            <InfoRow label="Flagged markers" value={flaggedSummary} />
             <InfoRow label="Triage priority" value={patient.triagePriority} />
             <InfoRow label="Triage score"    value={patient.triageScore} />
             <InfoRow label="Last visit"      value={patient.lastVisitDate ? fmtDate(patient.lastVisitDate) : null} />
