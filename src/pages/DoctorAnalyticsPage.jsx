@@ -14,33 +14,21 @@
 //
 //   GET /api/doctor/patients      → cohort size, risk distribution, pending actions
 //   GET /api/doctor/appointments  → appointment load by bucket
-//   GET /api/doctor/critical-escalations → open escalation queue + 2h SLA state
+//
+// Escalations used to be the last panel on this page; they now live on their own
+// page (/doctor/escalations, DoctorEscalationsPage) with a sidebar item.
 //
 // Deliberately absent: period-over-period trend deltas. The existing stat strip
 // on DoctorPatientsPage renders hardcoded literals ('+12.5%', '-25%') next to
 // real counts, which reads as measured change and is not. There is no historical
 // snapshot to compute a delta from, so this page shows current state only and
 // says so, rather than adding four more numbers a clinician might act on.
-//
-// The escalation panel is also what TC-N002 needed: "Escalation 2-hour SLA badge
-// — cannot test, escalation surface does not exist in UI."
 
 import React, { useState, useEffect, useCallback } from 'react';
 import { AppShell } from '../components/Layout';
-import EscalationQueue from '../components/EscalationQueue';
+import DistributionBar from '../components/DistributionBar';
 import { useAuth } from '../context/AuthContext';
 import api from '../services/api';
-
-// The Constitution §III: a CRITICAL escalation must be acknowledged within 2h.
-// Mirrors CriticalEscalationService.SLA_HOURS and useNotifications' copy.
-const SLA_HOURS = 2;
-
-function isSlaBreached(escalation) {
-  if (escalation.status === 'ACKNOWLEDGED') return false;
-  if (escalation.status === 'ESCALATED') return true;
-  if (!escalation.notifiedAt) return false;
-  return (Date.now() - new Date(escalation.notifiedAt).getTime()) / 3_600_000 >= SLA_HOURS;
-}
 
 function StatCard({ label, value, tone = 'default', hint }) {
   return (
@@ -58,44 +46,6 @@ function StatCard({ label, value, tone = 'default', hint }) {
   );
 }
 
-/**
- * Horizontal proportion bar. A bar chart rather than a donut because these are
- * parts of a whole read against each other, and the counts matter as much as the
- * proportions — both are labelled.
- */
-function DistributionBar({ rows, total }) {
-  if (total === 0) {
-    return <div className="empty-state" style={{ padding: '20px 0' }}>
-      <div className="empty-desc">No patients in your cohort yet.</div>
-    </div>;
-  }
-  return (
-    <div className="meter-list">
-      {rows.map(row => {
-        const pct = Math.round((row.count / total) * 100);
-        return (
-          <div key={row.label}>
-            <div className="meter-head">
-              <span>{row.label}</span>
-              <span className="meter-value">
-                {row.count} <span className="meter-pct">({pct}%)</span>
-              </span>
-            </div>
-            <div className="meter-track">
-              <div
-                className="meter-fill"
-                style={{ width: `${pct}%`, background: row.color }}
-                role="img"
-                aria-label={`${row.label}: ${row.count} of ${total} patients, ${pct} percent`}
-              />
-            </div>
-          </div>
-        );
-      })}
-    </div>
-  );
-}
-
 export default function DoctorAnalyticsPage() {
   const { user } = useAuth();
 
@@ -108,20 +58,15 @@ export default function DoctorAnalyticsPage() {
     return () => { document.title = 'Previu — Patient Management'; };
   }, []);
 
-  // silent = refresh the figures in place (after an action in the escalation
-  // queue) without swapping the page for skeletons, which would also unmount
-  // the queue and lose its tab, filters and selection.
-  const load = useCallback(async (silent = false) => {
+  const load = useCallback(async () => {
     if (!user?.email) return;
-    if (!silent) setLoading(true);
+    setLoading(true);
     setError(null);
 
-    // allSettled, not all: the escalation queue failing should not blank the
-    // cohort figures. Each panel reports its own absence.
-    const [patientsRes, apptsRes, escalationsRes] = await Promise.allSettled([
+    // allSettled, not all: one panel failing should not blank the other figures.
+    const [patientsRes, apptsRes] = await Promise.allSettled([
       api.get('/doctor/patients', { params: { doctorEmail: user.email, page: 0, size: 500 } }),
       api.get('/doctor/appointments', { params: { doctorEmail: user.email, filter: 'all' } }),
-      api.get('/doctor/critical-escalations'),
     ]);
 
     const patients = patientsRes.status === 'fulfilled'
@@ -132,9 +77,6 @@ export default function DoctorAnalyticsPage() {
       : null;
     const appointments = apptsRes.status === 'fulfilled'
       ? (apptsRes.value.data?.content || apptsRes.value.data || [])
-      : [];
-    const escalations = escalationsRes.status === 'fulfilled'
-      ? (Array.isArray(escalationsRes.value.data) ? escalationsRes.value.data : [])
       : [];
 
     if (patientsRes.status === 'rejected' && apptsRes.status === 'rejected') {
@@ -167,8 +109,6 @@ export default function DoctorAnalyticsPage() {
       riskCounts,
       bucketCounts,
       appointmentTotal: appointments.length,
-      escalations,
-      escalationsUnavailable: escalationsRes.status === 'rejected',
     });
     setLoading(false);
   }, [user?.email]);
@@ -189,15 +129,12 @@ export default function DoctorAnalyticsPage() {
     return (
       <AppShell breadcrumbs={[{ label: 'Analytics' }]}>
         <div className="alert alert-error">{error}</div>
-        <button type="button" className="btn btn-ghost" onClick={() => load()}>
+        <button type="button" className="btn btn-ghost" onClick={load}>
           Retry
         </button>
       </AppShell>
     );
   }
-
-  const openEscalations = data.escalations.filter(e => e.status !== 'ACKNOWLEDGED');
-  const breachedCount   = openEscalations.filter(isSlaBreached).length;
 
   return (
     <AppShell breadcrumbs={[{ label: 'Analytics' }]}>
@@ -212,7 +149,7 @@ export default function DoctorAnalyticsPage() {
       </div>
 
       {/* ── Cohort ───────────────────────────────────────────────────────── */}
-      <div className="stats-row fade-in-up delay-1">
+      <div className="stats-row fade-in-up delay-1" style={{ gridTemplateColumns: 'repeat(3, 1fr)' }}>
         <StatCard label="Patients in cohort" value={data.cohortSize} />
         <StatCard
           label="High risk"
@@ -220,12 +157,6 @@ export default function DoctorAnalyticsPage() {
           tone={data.highRisk > 0 ? 'alert' : 'default'}
         />
         <StatCard label="Pending actions" value={data.pendingActions} />
-        <StatCard
-          label="Escalations open"
-          value={data.escalationsUnavailable ? '—' : openEscalations.length}
-          tone={breachedCount > 0 ? 'alert' : 'default'}
-          hint={breachedCount > 0 ? `${breachedCount} past the ${SLA_HOURS}h SLA` : null}
-        />
       </div>
 
       {/* ── Risk distribution ────────────────────────────────────────────── */}
@@ -233,6 +164,7 @@ export default function DoctorAnalyticsPage() {
         <div className="card-title">Risk distribution</div>
         <DistributionBar
           total={data.cohortSize}
+          emptyText="No patients in your cohort yet."
           rows={[
             { label: 'High',     count: data.riskCounts.HIGH     || 0, color: 'var(--red)' },
             { label: 'Moderate', count: data.riskCounts.MODERATE || 0, color: 'var(--amber)' },
@@ -245,33 +177,18 @@ export default function DoctorAnalyticsPage() {
       {/* ── Appointment load ─────────────────────────────────────────────── */}
       <section className="card fade-in-up delay-3">
         <div className="card-title">Appointments</div>
-          {/* Cancelled is its own bar, not folded into Past. DEF-025 counted a
+        {/* Cancelled is its own bar, not folded into Past. DEF-025 counted a
               cancelled future appointment as Upcoming; DEF-017 filed it under
               Past. It is neither. */}
         <DistributionBar
           total={data.appointmentTotal}
+          emptyText="No appointments yet."
           rows={[
             { label: 'Upcoming',  count: data.bucketCounts.UPCOMING  || 0, color: 'var(--brand-dark)' },
             { label: 'Past',      count: data.bucketCounts.PAST      || 0, color: 'var(--green)' },
             { label: 'Cancelled', count: data.bucketCounts.CANCELLED || 0, color: 'var(--text-muted)' },
           ]}
         />
-      </section>
-
-      {/* ── Escalation queue — the surface TC-N002 found missing, now actionable:
-            acknowledge, resolve, snooze, assign to a navigator, suggest a specialist. */}
-      <section className="card fade-in-up delay-4">
-        <div className="card-title">
-          Escalations
-          {breachedCount > 0 && (
-            <span className="badge badge-critical">{breachedCount} overdue</span>
-          )}
-        </div>
-
-        {/* The queue fetches its own rows: it needs more than the OPEN list the
-            figures above are built from (in-progress, snoozed, resolved), and it
-            reloads itself after every action. */}
-        <EscalationQueue mode="doctor" onChanged={() => load(true)} />
       </section>
 
     </AppShell>
