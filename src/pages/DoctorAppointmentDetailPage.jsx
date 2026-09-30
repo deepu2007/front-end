@@ -13,13 +13,12 @@
 // doctorSpecialty, location, consultationMode, reason, timestamps — which is
 // what makes a detail view worth opening.
 //
-// READ-ONLY, DELIBERATELY. AppointmentController's GET/PATCH/DELETE /{id}
-// endpoints have no ownership check — the controller carries its own TODOs
-// about the "{id}-not-{patientId} gap", and SecurityConfig has no matcher for
-// them, so they fall through to the generic /api/** authenticated() rule. This
-// screen therefore only reads; cancel/reschedule/status controls are not added
-// on top of unguarded write endpoints. Add them once those endpoints enforce
-// ownership (PatientAccessGuard-style) server-side.
+// The appointment itself is still READ from the generic endpoint and never
+// written through it: AppointmentController's GET/PATCH/DELETE /{id} endpoints
+// have no ownership check (see the controller's "{id}-not-{patientId} gap"
+// TODOs), so cancel/reschedule are deliberately not offered here. Closing a
+// visit (complete / no-show) goes through VisitPanel, which uses the guarded
+// PATCH /api/doctor/appointments/{id}/status instead.
 
 import React, { useState, useEffect, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
@@ -27,6 +26,7 @@ import { AppShell } from '../components/Layout';
 import { appointmentAPI } from '../services/api';
 import avatarTint from '../utils/avatarTint';
 import Icon from '../components/Icon';
+import VisitPanel from '../components/doctor/VisitPanel';
 
 // Same shared badge vocabulary the list uses, so a status looks identical in
 // both places.
@@ -237,6 +237,12 @@ export default function DoctorAppointmentDetailPage() {
           <div className="field-text">No reason or notes recorded for this appointment.</div>
         )}
       </div>
+
+      <VisitPanel
+        appointment={appointment}
+        patientId={patientId}
+        onStatusChange={status => setAppointment(a => ({ ...a, status }))}
+      />
 
       {/* Provenance — a rescheduled appointment is a different row from the one
           it replaced, which is worth saying rather than leaving the doctor to
