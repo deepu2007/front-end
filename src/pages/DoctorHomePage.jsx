@@ -11,6 +11,7 @@ import { useNavigate } from 'react-router-dom';
 import { AppShell } from '../components/Layout';
 import EmptyState from '../components/EmptyState';
 import Icon from '../components/Icon';
+import SlideOverDrawer from '../components/doctor/SlideOverDrawer';
 import { useAuth } from '../context/AuthContext';
 import avatarTint from '../utils/avatarTint';
 import {
@@ -87,6 +88,7 @@ export default function DoctorHomePage() {
   const [patients,     setPatients]     = useState([]);
   const [loading,      setLoading]      = useState(true);
   const [partial,      setPartial]      = useState(false);
+  const [alertsOpen,   setAlertsOpen]   = useState(false);
 
   useEffect(() => {
     document.title = 'Home — Previu';
@@ -167,7 +169,8 @@ export default function DoctorHomePage() {
 
   const stats = [
     { label: 'Today', value: today.length, sub: `${toSee} still to see`, icon: 'calendar', tone: 'blue' },
-    { label: 'Needs you now', value: alertGroups.length, sub: `patients · ${unacked.length} unacknowledged critical alert${unacked.length === 1 ? '' : 's'}`, icon: 'alert', tone: 'red', alert: alertGroups.length > 0 },
+    { label: 'Needs you now', value: alertGroups.length, sub: `patients · ${unacked.length} unacknowledged critical alert${unacked.length === 1 ? '' : 's'}`, icon: 'alert', tone: 'red', alert: alertGroups.length > 0,
+      onClick: () => setAlertsOpen(true) },
     { label: 'High-risk patients', value: highRisk.length, sub: `of ${patients.length} assigned`, icon: 'people', tone: 'amber' },
     { label: 'Coming up', value: upcoming.length, sub: 'next appointments', icon: 'clock', tone: 'green' },
   ];
@@ -188,18 +191,28 @@ export default function DoctorHomePage() {
       )}
 
       <div className="stats-row fade-in-up delay-1">
-        {stats.map(s => (
-          <div className={`stat-card${s.alert ? ' stat-card--alert' : ''}`} key={s.label}>
-            <div className="stat-card-head">
-              <div className={`stat-icon stat-icon--${s.tone}`} aria-hidden="true">
-                <Icon name={s.icon} size={20} />
+        {stats.map(s => {
+          const body = (
+            <>
+              <div className="stat-card-head">
+                <div className={`stat-icon stat-icon--${s.tone}`} aria-hidden="true">
+                  <Icon name={s.icon} size={20} />
+                </div>
               </div>
-            </div>
-            <div className="stat-label">{s.label}</div>
-            <div className="stat-value">{loading ? '—' : s.value}</div>
-            <div className="stat-change">{s.sub}</div>
-          </div>
-        ))}
+              <div className="stat-label">{s.label}</div>
+              <div className="stat-value">{loading ? '—' : s.value}</div>
+              <div className="stat-change">{s.sub}</div>
+            </>
+          );
+          const cls = `stat-card${s.alert ? ' stat-card--alert' : ''}`;
+          return s.onClick ? (
+            <button key={s.label} type="button" className={cls} onClick={s.onClick}
+              aria-label={`${s.label}: ${s.value}. Show all alerts`}
+              style={{ width: '100%', textAlign: 'left', font: 'inherit', color: 'inherit', cursor: 'pointer' }}>
+              {body}
+            </button>
+          ) : <div key={s.label} className={cls}>{body}</div>;
+        })}
       </div>
 
       <div className="detail-grid">
@@ -284,6 +297,31 @@ export default function DoctorHomePage() {
             onClick={() => navigate('/doctor/appointments')}>All appointments →</button>
         </div>
       </div>
+
+      {/* Every unacknowledged critical alert, newest first — the list above
+          groups them by patient; this is the full record behind the count. */}
+      <SlideOverDrawer open={alertsOpen} title={`Critical alerts (${unacked.length})`}
+        icon="alert" onClose={() => setAlertsOpen(false)}>
+        {unacked.length === 0 ? (
+          <div className="field-text">No unacknowledged critical alerts.</div>
+        ) : (
+          <div className="card-list">
+            {[...unacked]
+              .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)))
+              .map(e => (
+                <button key={e.id} type="button" className="card-row" disabled={!e.patientId}
+                  onClick={() => navigate(`/doctor/patients/${e.patientId}`)}>
+                  <div className="card-row-body">
+                    <div className="card-row-title">{patientName(e)}</div>
+                    <div className="card-row-meta">Alert raised {fmtTriggered(e.createdAt) || '—'}</div>
+                    <div className="card-row-meta">{e.acuteAlertDetail || `Risk level ${e.riskLevel || 'HIGH'}`}</div>
+                  </div>
+                  <span className="badge badge-critical">Critical</span>
+                </button>
+              ))}
+          </div>
+        )}
+      </SlideOverDrawer>
     </AppShell>
   );
 }

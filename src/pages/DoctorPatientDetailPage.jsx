@@ -60,9 +60,9 @@ function InfoRow({ label, value }) {
   );
 }
 
-// QA/seed rows are titled "[TEST] …"; they are not clinical data, so keep them
-// out of the doctor's counts, checklist and notes.
-const isTestRecord = (text) => /^\s*\[TEST\]/i.test(text || '');
+// Rows that aren't clinical data: QA/seed rows titled "[TEST] …" and blank
+// rows with no text at all. Kept out of the doctor's counts, checklist and notes.
+const isHiddenRecord = (text) => !text || !text.trim() || /^\s*\[TEST\]/i.test(text);
 
 function fmtDate(iso) {
   if (!iso) return '—';
@@ -412,8 +412,8 @@ export default function DoctorPatientDetailPage() {
         escalationMapRef.current = Object.fromEntries(rows(res).map(e => [e.triageResultId, e]));
         setTriageReports(prev => mergeEscalations(prev));
       }],
-      ['action items', doctorActionItemAPI.listByPatient(patientId), (res) => setDoctorItems(rows(res).filter(i => !isTestRecord(i.description)))],
-      ['notes',        doctorNoteAPI.listByPatient(patientId),       (res) => setNotes(rows(res).filter(n => !isTestRecord(n.content)))],
+      ['action items', doctorActionItemAPI.listByPatient(patientId), (res) => setDoctorItems(rows(res).filter(i => !isHiddenRecord(i.description)))],
+      ['notes',        doctorNoteAPI.listByPatient(patientId),       (res) => setNotes(rows(res).filter(n => !isHiddenRecord(n.content)))],
       ['lifestyle items', doctorLifestyleItemAPI.listByPatient(patientId), (res) => setLifestyleItems(rows(res))],
       // The doctor's appointment list spans all their patients — keep this one's.
       ['appointments', doctorAppointmentAPI.list(user?.email, 'all'),
