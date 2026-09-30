@@ -37,6 +37,7 @@ import LabTestListPage      from './pages/LabTestListPage';
 import LabTestFormPage      from './pages/LabTestFormPage';
 import LabTestOrderDetailPage from './pages/LabTestOrderDetailPage';
 import PreCallBriefingPage  from './pages/PreCallBriefingPage';
+import DoctorHomePage from './pages/DoctorHomePage';
 import ChatPage             from './pages/ChatPage';
 import PatientTodayPage     from './pages/PatientTodayPage';
 
@@ -130,7 +131,7 @@ function SubscriberRoute({ children }) {
 function RootRedirect() {
   const { user } = useAuth();
   if (user) {
-    return <Navigate to={user.role === 'DOCTOR' ? '/doctor/patients' : '/dashboard'} replace />;
+    return <Navigate to={user.role === 'DOCTOR' ? '/doctor/home' : '/dashboard'} replace />;
   }
   try {
     // Assumes LIGHT (the vast majority — see PatientTodayPage/ChatPage's own
@@ -160,7 +161,7 @@ function AppRoutes() {
         element={
           user
             ? user.role === 'DOCTOR'
-              ? <Navigate to="/doctor/patients" replace />
+              ? <Navigate to="/doctor/home" replace />
               : <Navigate to="/dashboard" replace />
             : <LoginPage />
         }
@@ -179,7 +180,7 @@ function AppRoutes() {
         <PrivateRoute>
           <ErrorBoundary label="Dashboard">
             {user?.role === 'DOCTOR'
-              ? <Navigate to="/doctor/patients" replace />
+              ? <Navigate to="/doctor/home" replace />
               : <DashboardPage />}
           </ErrorBoundary>
         </PrivateRoute>
@@ -218,6 +219,8 @@ function AppRoutes() {
       <Route path="/profile"  element={<PrivateRoute><ProfilePage /></PrivateRoute>} />
 
       {/* ── Doctor portal routes ── */}
+      <Route path="/doctor/home"
+        element={<PrivateRoute><ErrorBoundary label="Home"><DoctorHomePage /></ErrorBoundary></PrivateRoute>} />
       <Route path="/doctor/patients"
         element={<PrivateRoute><ErrorBoundary label="My Patients"><DoctorPatientsPage /></ErrorBoundary></PrivateRoute>} />
       <Route path="/doctor/patients/:patientId"
@@ -344,7 +347,7 @@ function AppRoutes() {
       {/* ── Fallback ── */}
       <Route path="*" element={
         user?.role === 'DOCTOR'
-          ? <Navigate to="/doctor/patients" replace />
+          ? <Navigate to="/doctor/home" replace />
           : <Navigate to="/dashboard" replace />
       } />
     </Routes>

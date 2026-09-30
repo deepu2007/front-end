@@ -10,6 +10,18 @@ export const doctorPatientAPI = {
     api.get(`/doctor/patients/${patientId}`, { params: { doctorEmail } }),
 };
 
+// ── Doctor's own appointments ────────────────────────────────────────────────
+export const doctorAppointmentAPI = {
+  // GET /api/doctor/appointments?doctorEmail=&filter=upcoming|past|cancelled|all
+  list: (doctorEmail, filter = 'all') =>
+    api.get('/doctor/appointments', { params: { doctorEmail, filter } }),
+
+  // PATCH /api/doctor/appointments/{id}/status  { status: 'COMPLETED' | 'NO_SHOW' }
+  // Guarded server-side: only the appointment's own doctor may call it.
+  updateStatus: (id, status) =>
+    api.patch(`/doctor/appointments/${id}/status`, { status }),
+};
+
 // ── Triage reports (mostly read-only from triage_results) ────────────────────
 export const triageReportAPI = {
   // GET /api/doctor/triage-reports?patientId=
