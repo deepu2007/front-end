@@ -521,7 +521,6 @@ body{font-family:"Inter Tight",sans-serif;background:#F4EEE3;color:#1A2841;font-
       </div>
     </div>
     <div class="stats">
-      <div><div class="sl">Claude</div><div class="sv">${triage.claudeRiskScore??'—'}</div></div>
       <!-- Random Forest tile removed (Sep 2026, RF disabled). -->
       <div><div class="sl">Deterministic Model</div><div class="sv">${triage.deterministicEvaluatedAt ? (triage.deterministicRiskScore ?? '—') : '—'}</div></div>
       <div><div class="sl">Markers</div><div class="sv">${markers.length}</div></div>
@@ -538,7 +537,7 @@ ${tabHead('01','Overview')}
 ${triage.consensusRiskScore != null ? `
 <div class="note keep" style="margin-bottom:12px">
   <strong>Consensus Risk Score ${score}/100 · ${level.toUpperCase()}</strong> —
-  Claude ${triage.claudeRiskScore ?? '—'}${triage.deterministicRiskScore != null ? ` · Deterministic Model ${triage.deterministicRiskScore}` : ''} · ${markers.length} markers analysed.
+  ${triage.deterministicRiskScore != null ? `Deterministic Model ${triage.deterministicRiskScore} · ` : ''}${markers.length} markers analysed.
   ${triage.activeModels ? `<br/><span style="font-size:11px;color:#8A8F9D">Model selection: ${
     triage.activeModels === 'BOTH'
       ? `Both · escalates via ${triage.escalationModel === 'DETERMINISTIC' ? 'Deterministic Model' : 'Claude'}`
