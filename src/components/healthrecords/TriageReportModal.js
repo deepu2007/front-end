@@ -679,11 +679,7 @@ function OverviewTab({ triage, markers, missing, hideAcuteAlert = false }) {
         </div>
         <div style={{ display:'flex', gap:22 }}>
           {[
-            // markers.length is Claude's own input count — buildMarkers()
-            // reads it straight off claudeRawResponse.markers, the same
-            // array "Claude Model-Scored Markers" renders.
-            { l:'Claude', v:triage.claudeRiskScore, rl:triage.claudeRiskLevel,
-              sub: markers.length > 0 ? `${markers.length} marker${markers.length === 1 ? '' : 's'}` : null },
+            // Claude's risk score is intentionally not shown to any user.
             // Random Forest removed (Sep 2026, not performing well) — see
             // RfScoringController and useAutoTriage.js on the backend/pipeline
             // side. The Confidence tile that used to sit here was RF's own
@@ -2993,7 +2989,6 @@ export default function TriageReportModal({
                 </div>
               </div>
               <div className="rpt-sum-stats">
-                <div><div className="rpt-ss-l">Claude</div><div className={`rpt-ss-v ${rl(triageResult.claudeRiskLevel)}`}>{triageResult.claudeRiskScore??'—'}</div></div>
                 {/* Random Forest tile removed (Sep 2026, RF disabled). */}
                 <div title={model3(triageResult).title}>
                   <div className="rpt-ss-l">Deterministic Model</div>

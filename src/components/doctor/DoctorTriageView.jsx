@@ -181,14 +181,6 @@ function ReportHeader({ report, patient, onDownload }) {
       </div>
 
       <div className="rpt-dr-stats-col" style={{ display:'flex', gap:18, paddingLeft:18, borderLeft:'1px solid var(--rpt-line)', alignItems:'center', flexWrap:'wrap' }}>
-        {[
-          { l:'Claude',  v: report.claudeRiskScore },
-        ].map((s, i) => (
-          <div key={i}>
-            <div className="rpt-ss-l">{s.l}</div>
-            <div className="rpt-ss-v">{s.v ?? '—'}</div>
-          </div>
-        ))}
         {onDownload && (
           <button
             onClick={onDownload}
