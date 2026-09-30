@@ -380,75 +380,78 @@ export default function DoctorPatientDetailPage() {
   const [selectedReportId, setSelectedReportId] = useState(null);
   const openReport = (id) => { setSelectedReportId(id); setActiveTab('Health Records'); };
 
+  // Escalation data by triage-result id, kept in a ref so it can be merged into
+  // the reports whichever of the two requests finishes first.
+  const escalationMapRef = useRef({});
+  const [extrasLoading, setExtrasLoading] = useState(false);
+  const [extrasFailed,  setExtrasFailed]  = useState([]);
+
+  // The DTO already carries escalationStatus + escalationNotifiedAt (Sprint 11
+  // backend); the separate escalation fetch is a belt-and-braces fallback for
+  // the deployment window. DTO field wins.
+  const mergeEscalations = useCallback((reports) => reports.map(r => {
+    if (r.escalationStatus) return r;
+    const esc = escalationMapRef.current[r.id];
+    return esc
+      ? { ...r, escalationStatus: esc.status, escalationNotifiedAt: esc.notifiedAt }
+      : r;
+  }), []);
+
+  // Everything except the patient and their triage reports. None of it is
+  // needed to render the hero, tabs and latest report, so it loads in the
+  // background and fills in as each call returns — a slow or failed call
+  // here never holds the page on its skeleton.
+  const loadExtras = useCallback((isCancelled = () => false) => {
+    const rows = (res) => res.data?.content || res.data || [];
+    const calls = [
+      ['escalations', doctorEscalationAPI.listByPatient(patientId), (res) => {
+        escalationMapRef.current = Object.fromEntries(rows(res).map(e => [e.triageResultId, e]));
+        setTriageReports(prev => mergeEscalations(prev));
+      }],
+      ['action items', doctorActionItemAPI.listByPatient(patientId), (res) => setDoctorItems(rows(res))],
+      ['notes',        doctorNoteAPI.listByPatient(patientId),       (res) => setNotes(rows(res))],
+      ['lifestyle items', doctorLifestyleItemAPI.listByPatient(patientId), (res) => setLifestyleItems(rows(res))],
+      // The doctor's appointment list spans all their patients — keep this one's.
+      ['appointments', doctorAppointmentAPI.list(user?.email, 'all'),
+        (res) => setAppointments(rows(res).filter(a => a.patient?.id === patientId))],
+    ];
+    setExtrasLoading(true);
+    setExtrasFailed([]);
+    return Promise.all(calls.map(([label, promise, apply]) =>
+      promise.then(res => { if (!isCancelled()) apply(res); })
+             .catch(() => { if (!isCancelled()) setExtrasFailed(prev => [...prev, label]); })
+    )).finally(() => { if (!isCancelled()) setExtrasLoading(false); });
+  }, [patientId, user?.email, mergeEscalations]);
+
   useEffect(() => {
+    let cancelled = false;
+    const isCancelled = () => cancelled;
     async function load() {
       setLoading(true);
       setError(null);
-      try {
-        // Sprint 11: fetch critical escalations in parallel with other data.
-        // Escalation status powers the EscalationSlaBadge 2h countdown.
-        // TriageReportDto from backend already includes escalationStatus +
-        // escalationNotifiedAt (DoctorPortalService Sprint 11). We also
-        // fetch escalations separately so we can merge them as a belt-and-braces
-        // approach during the deployment transition window.
-        const [patRes, triRes, actRes, noteRes, escalRes, lifestyleRes, apptRes] = await Promise.allSettled([
-          doctorPatientAPI.getDetail(patientId, user?.email),
-          triageReportAPI.listByPatient(patientId),
-          doctorActionItemAPI.listByPatient(patientId),
-          doctorNoteAPI.listByPatient(patientId),
-          doctorEscalationAPI.listByPatient(patientId),
-          doctorLifestyleItemAPI.listByPatient(patientId),
-          doctorAppointmentAPI.list(user?.email, 'all'),
-        ]);
+      escalationMapRef.current = {};
+      // Only the patient and their triage reports gate the page.
+      const [patRes, triRes] = await Promise.allSettled([
+        doctorPatientAPI.getDetail(patientId, user?.email),
+        triageReportAPI.listByPatient(patientId),
+      ]);
+      if (cancelled) return;
 
-        if (patRes.status === 'rejected' || triRes.status === 'rejected') {
-          throw new Error('Failed to load patient or triage data');
-        }
-
-        const reports = triRes.value.data?.content || triRes.value.data || [];
-
-        // Merge escalation data into triage reports.
-        // The DTO already has escalationStatus + escalationNotifiedAt from the backend.
-        // This merge uses the separate escalation endpoint as a fallback source
-        // for the same data (belt-and-braces during deployment window).
-        let escalationMap = {};
-        if (escalRes.status === 'fulfilled') {
-          const escalations = escalRes.value.data?.content || escalRes.value.data || [];
-          escalationMap = Object.fromEntries(
-            escalations.map(e => [e.triageResultId, e])
-          );
-        }
-
-        const enrichedReports = reports.map(r => {
-          // DTO field takes priority (Sprint 11 backend).
-          // Fall back to separate escalation fetch if DTO field absent (pre-Sprint 11 data).
-          if (r.escalationStatus) return r;
-          const esc = escalationMap[r.id];
-          if (!esc) return r;
-          return {
-            ...r,
-            escalationStatus:    esc.status,
-            escalationNotifiedAt: esc.notifiedAt,
-          };
-        });
-
-        setPatient(patRes.value.data);
-        setTriageReports(enrichedReports);
-        setDoctorItems(actRes.status === 'fulfilled' ? (actRes.value.data?.content || actRes.value.data || []) : []);
-        setNotes(noteRes.status === 'fulfilled' ? (noteRes.value.data?.content || noteRes.value.data || []) : []);
-        // The doctor's appointment list spans all their patients — keep this one's.
-        const allAppts = apptRes.status === 'fulfilled' ? (apptRes.value.data?.content || apptRes.value.data || []) : [];
-        setAppointments(allAppts.filter(a => a.patient?.id === patientId));
-        setLifestyleItems(lifestyleRes.status === 'fulfilled' ? (lifestyleRes.value.data?.content || lifestyleRes.value.data || []) : []);
-
-      } catch {
+      if (patRes.status === 'rejected' || triRes.status === 'rejected') {
         setError('Could not load patient data. Please try again.');
-      } finally {
         setLoading(false);
+        return;
       }
+
+      const reports = triRes.value.data?.content || triRes.value.data || [];
+      setPatient(patRes.value.data);
+      setTriageReports(mergeEscalations(reports));
+      setLoading(false);
     }
     load();
-  }, [patientId, user?.email]);
+    loadExtras(isCancelled);
+    return () => { cancelled = true; };
+  }, [patientId, user?.email, loadExtras, mergeEscalations]);
 
   // Independent of the load() above, same "fetch on its own, a failure here
   // is just no badge, never a page error" pattern EffectivePanelTab itself
@@ -605,6 +608,20 @@ export default function DoctorPatientDetailPage() {
       <button className="back-link" onClick={() => navigate('/doctor/patients')}>
         ← My Patients
       </button>
+
+      {/* The patient and their reports render as soon as they arrive; the
+          rest (notes, action items, appointments, …) fills in behind. */}
+      {extrasLoading && (
+        <div className="alert alert-info" role="status" style={{ marginBottom: 16 }}>
+          Loading notes, action items and appointments…
+        </div>
+      )}
+      {!extrasLoading && extrasFailed.length > 0 && (
+        <div className="alert alert-warning" role="alert" style={{ marginBottom: 16 }}>
+          Could not load {extrasFailed.join(', ')}. What is shown may be incomplete.{' '}
+          <button className="btn btn-sm" onClick={() => loadExtras()}>Retry</button>
+        </div>
+      )}
 
       {/* Hero — canonical .patient-hero, same component the navigator's
           PatientDetailPage uses */}
