@@ -371,7 +371,7 @@ export default function DoctorPatientDetailPage() {
   // reference material about the patient, not interpretations of a
   // specific triage result, so grouping them with Chat (also patient-level,
   // not result-level) made more sense than living among the 7 clinical tabs.
-  const [drawer, setDrawer] = useState(null); // null | 'documents' | 'notes'
+  const [drawer, setDrawer] = useState(null); // null | 'documents' | 'notes' | 'items'
   // "View" from My Patients lands on the patient's details; the triage
   // report is one click away on its own tab.
   const [activeTab, setActiveTab] = useState('Patient Details');
@@ -567,14 +567,15 @@ export default function DoctorPatientDetailPage() {
       : r)));
   }, []);
 
-  // Flagged markers of the latest report — drives Clinical Summary, and is the
-  // same filter WhatThisMeans applies, so the two can't disagree.
+  // Flagged markers of the latest report — drives Clinical Summary (count only;
+  // the names are listed in "What this means" just below), and is the same
+  // filter WhatThisMeans applies, so the two can't disagree.
   const flaggedNames = parseReportMarkers(triageReports[0])
     .filter(m => !NORMAL_STATUSES.has((m.status || m.severity || 'normal').toLowerCase()))
     .map(m => m.name || m.marker)
     .filter(Boolean);
   const flaggedSummary = flaggedNames.length
-    ? `${flaggedNames.length} flagged: ${flaggedNames.join(', ')}`
+    ? `${flaggedNames.length} flagged`
     : (triageReports[0] ? 'None flagged' : null);
 
   if (loading) return (
@@ -686,6 +687,7 @@ export default function DoctorPatientDetailPage() {
         doctorItems={doctorItems}
         lifestyleItems={lifestyleItems}
         appointments={appointments}
+        onOpenItems={() => setDrawer('items')}
       />
 
       <div className="tabs-bar fade-in-up delay-2">
@@ -819,6 +821,34 @@ export default function DoctorPatientDetailPage() {
         <ErrorBoundary label="Documents">
           <DoctorDocumentsSection patientId={patientId} />
         </ErrorBoundary>
+      </SlideOverDrawer>
+
+      <SlideOverDrawer
+        open={drawer === 'items'}
+        title="Open items"
+        icon="note"
+        onClose={() => setDrawer(null)}
+      >
+        {doctorItems.filter(i => !i.completed).length === 0 ? (
+          <div className="field-text">Nothing outstanding.</div>
+        ) : (
+          <div className="card-list">
+            {doctorItems.filter(i => !i.completed).map(i => (
+              <label key={i.id} className="card-row" style={{ cursor: 'pointer' }}>
+                <input type="checkbox" checked={false}
+                  onChange={() => handleToggleItem(i.id, true)}
+                  aria-label={`Mark done: ${i.description}`} />
+                <div className="card-row-body">
+                  <div className="card-row-title">{i.description}</div>
+                  <div className="card-row-meta">
+                    {i.priority || 'ROUTINE'}
+                    {i.dueDate ? ` · due ${new Date(i.dueDate).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}` : ''}
+                  </div>
+                </div>
+              </label>
+            ))}
+          </div>
+        )}
       </SlideOverDrawer>
 
       <SlideOverDrawer
