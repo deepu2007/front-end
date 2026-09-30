@@ -23,7 +23,8 @@ const NAV = [
   { to: '/navigator/availability', icon: 'calendar', label: 'My Availability', section: null, navigatorOnly: true },
 
   // ── Doctor only ──────────────────────────────────────────────────────────
-  { to: '/doctor/patients',      icon: 'people', label: 'My Patients',    section: 'Clinical', doctorOnly: true },
+  { to: '/doctor/home',          icon: 'stethoscope', label: 'Home',           section: 'Clinical', doctorOnly: true },
+  { to: '/doctor/patients',      icon: 'people', label: 'My Patients',    section: null,       doctorOnly: true },
   { to: '/doctor/appointments',  icon: 'calendar', label: 'Appointments',   section: null,       doctorOnly: true },
   { to: '/doctor/analytics',     icon: 'chart', label: 'Analytics',      section: null,       doctorOnly: true },
   { to: '/doctor/availability',  icon: 'calendar', label: 'My Availability', section: null,    doctorOnly: true },

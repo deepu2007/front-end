@@ -22,6 +22,7 @@ import { AppShell } from '../components/Layout';
 import DoctorTriageView, { DoctorNotesTab } from '../components/doctor/DoctorTriageView';
 import DoctorDocumentsSection from '../components/doctor/DoctorDocumentsSection';
 import SlideOverDrawer from '../components/doctor/SlideOverDrawer';
+import PatientSnapshot from '../components/doctor/PatientSnapshot';
 import EmptyState from '../components/EmptyState';
 import ErrorBoundary from '../components/ErrorBoundary';
 import { useAuth } from '../context/AuthContext';
@@ -34,6 +35,7 @@ import {
   doctorNoteAPI,
   doctorEscalationAPI,
   doctorLifestyleItemAPI,
+  doctorAppointmentAPI,
 } from '../services/doctorApi';
 
 
@@ -369,6 +371,7 @@ export default function DoctorPatientDetailPage() {
   const [doctorItems,   setDoctorItems]   = useState([]);
   const [notes,         setNotes]         = useState([]);
   const [lifestyleItems, setLifestyleItems] = useState([]);
+  const [appointments,  setAppointments]  = useState([]);
   const [loading,       setLoading]       = useState(true);
   const [error,         setError]         = useState(null);
   const [recommendedRetests, setRecommendedRetests] = useState(0);
@@ -397,13 +400,14 @@ export default function DoctorPatientDetailPage() {
         // escalationNotifiedAt (DoctorPortalService Sprint 11). We also
         // fetch escalations separately so we can merge them as a belt-and-braces
         // approach during the deployment transition window.
-        const [patRes, triRes, actRes, noteRes, escalRes, lifestyleRes] = await Promise.allSettled([
+        const [patRes, triRes, actRes, noteRes, escalRes, lifestyleRes, apptRes] = await Promise.allSettled([
           doctorPatientAPI.getDetail(patientId, user?.email),
           triageReportAPI.listByPatient(patientId),
           doctorActionItemAPI.listByPatient(patientId),
           doctorNoteAPI.listByPatient(patientId),
           doctorEscalationAPI.listByPatient(patientId),
           doctorLifestyleItemAPI.listByPatient(patientId),
+          doctorAppointmentAPI.list(user?.email, 'all'),
         ]);
 
         if (patRes.status === 'rejected' || triRes.status === 'rejected') {
@@ -441,6 +445,9 @@ export default function DoctorPatientDetailPage() {
         setTriageReports(enrichedReports);
         setDoctorItems(actRes.status === 'fulfilled' ? (actRes.value.data?.content || actRes.value.data || []) : []);
         setNotes(noteRes.status === 'fulfilled' ? (noteRes.value.data?.content || noteRes.value.data || []) : []);
+        // The doctor's appointment list spans all their patients — keep this one's.
+        const allAppts = apptRes.status === 'fulfilled' ? (apptRes.value.data?.content || apptRes.value.data || []) : [];
+        setAppointments(allAppts.filter(a => a.patient?.id === patientId));
         setLifestyleItems(lifestyleRes.status === 'fulfilled' ? (lifestyleRes.value.data?.content || lifestyleRes.value.data || []) : []);
 
       } catch {
@@ -657,6 +664,13 @@ export default function DoctorPatientDetailPage() {
           </button>
         </div>
       </div>
+
+      <PatientSnapshot
+        reports={triageReports}
+        doctorItems={doctorItems}
+        lifestyleItems={lifestyleItems}
+        appointments={appointments}
+      />
 
       <div className="tabs-bar fade-in-up delay-2">
         {['Patient Details', 'Health Records'].map(t => (
