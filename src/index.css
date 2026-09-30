@@ -1655,11 +1655,17 @@ tbody tr:hover td { background: var(--bg-hover); }
 }
 
 .patient-hero-actions { margin-left: auto; display: flex; gap: 10px; position: relative; z-index: 1; }
-/* Ghost buttons on the navy hero. PatientDetailPage inlines the same two
-   declarations on every hero button; this is the class for new heroes. */
+/* Ghost buttons on the navy hero. The hero is dark in BOTH themes, so the text
+   must be --text-on-brand-dark: --text-inverse flips to near-black in dark
+   theme and made these buttons unreadable. */
 .patient-hero-actions .btn-ghost {
-  color: var(--text-inverse);
+  color: var(--text-on-brand-dark);
   border-color: rgba(255,255,255,0.3);
+}
+.patient-hero-actions .btn-ghost:hover:not(:disabled) {
+  background: rgba(255,255,255,0.12);
+  color: var(--text-on-brand-dark);
+  border-color: rgba(255,255,255,0.5);
 }
 
 /* ─── Timeline ───────────────────────────────────────────────────────────── */
