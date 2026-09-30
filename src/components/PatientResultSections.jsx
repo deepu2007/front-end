@@ -30,6 +30,14 @@ export const RISK_CONFIG = {
       'Come back in 6 months for your next check-up.',
       'If anything feels off before then, don\'t hesitate to chat with us.',
     ],
+    // Doctor-portal wording: same content, addressed to the clinician.
+    doctorMeaning:
+      "Most markers are within normal limits for the patient's age and profile. Their current lifestyle appears to be working.",
+    doctorActions: [
+      "No intervention needed; encourage the patient to continue their current routine.",
+      "Schedule the next routine check-up in about 6 months.",
+      "The patient has been told to contact the care team sooner if anything changes.",
+    ],
     chatPrompt: 'My results look healthy — what can I do to stay this way?',
   },
   MODERATE: {
@@ -46,6 +54,14 @@ export const RISK_CONFIG = {
       'Your health navigator will review these results and be in touch.',
       'In the meantime, small changes to diet, sleep, and exercise can make a real difference.',
       'Ask the Previu Assistant what the specific markers mean and what you can do.',
+    ],
+    // Doctor-portal wording: same content, addressed to the clinician.
+    doctorMeaning:
+      "A few markers are outside the ideal range. Not acutely concerning, but an early signal that is worth addressing while it is still preventable.",
+    doctorActions: [
+      "Review the flagged markers and agree a plan with the patient; the navigator has been asked to follow up.",
+      "Reinforce diet, sleep and exercise changes, and accept or reject the suggested lifestyle items.",
+      "Recheck the flagged markers at the next visit.",
     ],
     chatPrompt: 'My results show some markers are out of range — what does this mean for me?',
   },
@@ -65,6 +81,14 @@ export const RISK_CONFIG = {
       'If you feel unwell or have symptoms, please call 112 or go to your nearest clinic.',
       'Do not start or stop any medication without speaking to a doctor first.',
     ],
+    // Doctor-portal wording: same content, addressed to the clinician.
+    doctorMeaning:
+      "One or more markers are significantly outside the healthy range. Not an emergency, but physician review is needed. The care team has been notified.",
+    doctorActions: [
+      "Review the report and contact the patient within 24 hours to discuss next steps; the patient has been told to expect this.",
+      "Ask about symptoms and advise emergency care (112) or the nearest clinic if the patient is unwell.",
+      "Advise the patient not to start or stop any medication before you have reviewed the results with them.",
+    ],
     chatPrompt: 'My results show some high-risk markers — what should I know?',
     urgent: true,
   },
@@ -82,6 +106,14 @@ export const RISK_CONFIG = {
       'A doctor will contact you urgently. Please keep your phone nearby.',
       'If you feel unwell, have chest pain, difficulty breathing, or other acute symptoms, call 112 immediately.',
       'Do not wait — contact your doctor directly if you haven\'t heard within 2 hours.',
+    ],
+    // Doctor-portal wording: same content, addressed to the clinician.
+    doctorMeaning:
+      "One or more critical markers were detected and the care team has been alerted. Prompt follow-up is needed.",
+    doctorActions: [
+      "Contact the patient urgently; they have been told to keep their phone nearby.",
+      "Screen for acute symptoms such as chest pain or difficulty breathing, and direct to emergency care (112) if present.",
+      "Acknowledge the critical escalation; the patient has been told to contact a doctor directly if they have not heard within 2 hours.",
     ],
     chatPrompt: 'My results show critical markers — what are the immediate steps?',
     urgent: true,
@@ -183,7 +215,9 @@ export function parseReportMarkers(result) {
   } catch { return []; }
 }
 
-export function WhatThisMeans({ result, markers, markerHistory, allMarkersTo }) {
+// audience: 'patient' (default) or 'doctor' — same data, different voice.
+export function WhatThisMeans({ result, markers, markerHistory, allMarkersTo, audience = 'patient' }) {
+  const doctor = audience === 'doctor';
   const cfg = RISK_CONFIG[(result.consensusRiskLevel || 'LOW').toUpperCase()] || RISK_CONFIG.LOW;
   const flaggedMarkers = markers.filter(m => {
     const status = (m.status || m.severity || 'normal').toLowerCase();
@@ -205,7 +239,7 @@ export function WhatThisMeans({ result, markers, markerHistory, allMarkersTo }) 
         fontSize: 14, color: 'var(--text-secondary)',
         fontFamily: 'var(--font-body)', lineHeight: 1.8, margin: 0,
       }}>
-        {cfg.meaning}
+        {doctor ? cfg.doctorMeaning : cfg.meaning}
       </p>
 
       {/* Key findings — the markers this report flagged, as colour-coded
@@ -224,7 +258,7 @@ export function WhatThisMeans({ result, markers, markerHistory, allMarkersTo }) 
             textTransform: 'uppercase', letterSpacing: '0.08em',
             fontFamily: 'var(--font-body)', marginBottom: 8,
           }}>
-            Key findings from your report
+            {doctor ? 'Key findings from this report' : 'Key findings from your report'}
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
             {flaggedMarkers.map((m, i) => {
@@ -251,7 +285,8 @@ export function WhatThisMeans({ result, markers, markerHistory, allMarkersTo }) 
   );
 }
 
-export function WhatToDoNext({ result }) {
+export function WhatToDoNext({ result, title = 'What to do next', audience = 'patient' }) {
+  const doctor = audience === 'doctor';
   const cfg = RISK_CONFIG[(result.consensusRiskLevel || 'LOW').toUpperCase()] || RISK_CONFIG.LOW;
   return (
     <section style={{
@@ -263,10 +298,10 @@ export function WhatToDoNext({ result }) {
         color: 'var(--text-primary)', margin: '0 0 12px',
         textTransform: 'uppercase', letterSpacing: '0.06em',
       }}>
-        What to do next
+        {title}
       </h2>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-        {cfg.actions.map((action, i) => (
+        {(doctor ? cfg.doctorActions : cfg.actions).map((action, i) => (
           <div key={i} style={{ display: 'flex', gap: 10, alignItems: 'flex-start' }}>
             <div style={{
               width: 22, height: 22, borderRadius: '50%', flexShrink: 0,
@@ -299,7 +334,7 @@ export function WhatToDoNext({ result }) {
             textTransform: 'uppercase', letterSpacing: '0.08em',
             fontFamily: 'var(--font-body)', marginBottom: 6,
           }}>
-            Personalised recommendation
+            {doctor ? 'Patient-specific recommendation' : 'Personalised recommendation'}
           </div>
           <p style={{
             fontSize: 13, color: 'var(--text-secondary)',
