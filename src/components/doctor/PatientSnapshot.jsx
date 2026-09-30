@@ -43,18 +43,27 @@ function Sparkline({ scores }) {
   );
 }
 
-function Tile({ label, children, sub }) {
-  return (
-    <div className="stat-card">
+function Tile({ label, children, sub, onClick, ariaLabel }) {
+  const body = (
+    <>
       <div className="stat-label">{label}</div>
       <div className="stat-value">{children}</div>
       {sub && <div className="stat-change">{sub}</div>}
-    </div>
+    </>
+  );
+  if (!onClick) return <div className="stat-card">{body}</div>;
+  // Clickable tile: a real button, so it is keyboard-reachable.
+  return (
+    <button type="button" className="stat-card" onClick={onClick} aria-label={ariaLabel}
+      style={{ width: '100%', textAlign: 'left', font: 'inherit', color: 'inherit', cursor: 'pointer' }}>
+      {body}
+    </button>
   );
 }
 
 export default function PatientSnapshot({
   reports = [], doctorItems = [], lifestyleItems = [], appointments = [],
+  onOpenItems,
 }) {
   // reports arrive newest-first
   const latest = reports[0];
@@ -100,7 +109,10 @@ export default function PatientSnapshot({
       </Tile>
 
       <Tile label="Open items"
+        onClick={onOpenItems}
+        ariaLabel={`Open items: ${openItems.length}. Show the list`}
         sub={overdue.length > 0 ? `${overdue.length} overdue`
+          : openItems.length > 0 ? 'Tap to review'
           : pendingReview.length > 0 ? `${pendingReview.length} lifestyle suggestion${pendingReview.length === 1 ? '' : 's'} to review`
           : 'All caught up'}>
         {openItems.length}
