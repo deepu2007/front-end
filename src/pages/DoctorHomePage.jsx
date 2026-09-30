@@ -42,6 +42,15 @@ const fmtDay = v => new Date(v).toLocaleDateString('en-IN',
 const localIso = (d = new Date()) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
+const fmtTriggered = v => {
+  if (!v) return '';
+  const d = new Date(v);
+  if (Number.isNaN(d.getTime())) return '';
+  return d.toLocaleString('en-IN', {
+    day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit',
+  });
+};
+
 const unwrap = res => res?.data?.content || res?.data || [];
 
 function AppointmentRow({ a, onOpen, showDate }) {
@@ -120,6 +129,13 @@ export default function DoctorHomePage() {
   const nextUp = today.find(a => a.status !== 'COMPLETED' && a.status !== 'NO_SHOW');
   const toSee  = today.filter(a => a.status !== 'COMPLETED' && a.status !== 'NO_SHOW').length;
   const highRisk = patients.filter(p => p.triagePriority === 'HIGH');
+  // The escalation payload's patientName can come back blank, so fall back to
+  // the doctor's own patient list, which already carries every name.
+  const patientName = e => {
+    if (e.patientName) return e.patientName;
+    const p = patients.find(x => x.id === e.patientId);
+    return p ? `${p.firstName} ${p.lastName}`.trim() : 'Patient';
+  };
   const unacked = escalations.filter(e => ['PENDING', 'NOTIFIED', 'ESCALATED'].includes(e.status));
 
   const openVisit = a => navigate(`/doctor/appointments/${a.id}`);
@@ -199,12 +215,21 @@ export default function DoctorHomePage() {
                 <button key={e.id} type="button" className="card-row" disabled={!e.patientId}
                   onClick={() => navigate(`/doctor/patients/${e.patientId}`)}>
                   <div className="card-row-body">
-                    <div className="card-row-title">{e.patientName || 'Patient'}</div>
+                    <div className="card-row-title">{patientName(e)}</div>
+                    <div className="card-row-meta">
+                      Alert raised {fmtTriggered(e.createdAt) || '—'}
+                    </div>
                     <div className="card-row-meta">{e.acuteAlertDetail || `Risk level ${e.riskLevel || 'HIGH'}`}</div>
                   </div>
                   <span className="badge badge-critical">Critical</span>
                 </button>
               ))}
+              {unacked.length > 5 && (
+                <button type="button" className="btn btn-secondary btn-sm"
+                  onClick={() => navigate('/doctor/analytics')}>
+                  View all {unacked.length} critical alerts →
+                </button>
+              )}
               {highRisk.slice(0, 5).map(p => (
                 <button key={p.id} type="button" className="card-row"
                   onClick={() => navigate(`/doctor/patients/${p.id}`)}>
