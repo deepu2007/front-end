@@ -8,6 +8,7 @@
 // use case — pass whatever content as children.
 
 import React, { useEffect } from 'react';
+import Icon from '../Icon';
 
 export default function SlideOverDrawer({ open, title, icon, onClose, children }) {
   // Close on Escape — standard expectation for any overlay/drawer.
@@ -64,10 +65,10 @@ export default function SlideOverDrawer({ open, title, icon, onClose, children }
           background: 'var(--bg-surface)', flexShrink: 0,
         }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            {icon && <span style={{ fontSize: 18 }}>{icon}</span>}
+            {icon && <span aria-hidden="true" style={{ display: 'inline-flex', color: 'var(--brand-accent)' }}><Icon name={icon} size={18} /></span>}
             <span style={{
               fontFamily: 'var(--rpt-ff)', fontSize: 17,
-              color: 'var(--brand-dark)', fontWeight: 500,
+              color: 'var(--text-primary)', fontWeight: 500,
             }}>
               {title}
             </span>
