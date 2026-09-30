@@ -712,8 +712,9 @@ export default function DoctorPatientDetailPage() {
               result={triageReports[0]}
               markers={parseReportMarkers(triageReports[0])}
               markerHistory={buildMarkerHistoryMap(triageReports)}
+              audience="doctor"
             />
-            <WhatToDoNext result={triageReports[0]} title="AI recommendations" />
+            <WhatToDoNext result={triageReports[0]} title="AI recommendations" audience="doctor" />
           </ErrorBoundary>
         </div>
       )}
