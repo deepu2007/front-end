@@ -249,7 +249,15 @@ export const buildPrintHtml = (reportId, patient, triage, markers, missing, heal
   // hides the tab itself the same way, off the same flag). Section 08 is
   // simply skipped below when readOnly, and Lifestyle renumbers to fill the
   // gap rather than leaving "07, 09" with no 08 in a patient's PDF.
-  const lifestyleNum = readOnly ? '08' : '09';
+  const lifestyleNum = readOnly ? '05' : '09';
+  // The patient's on-screen tab strip is Overview · Deterministic Model Scored
+  // Markers · Trajectory · Your Checklist · Lifestyle (TriageReportModal.js
+  // TABS, readOnly branch) — no Claude Model-Scored Markers, Disease Risk,
+  // Convergence or Clinical Detail. The patient's download mirrors that set
+  // and numbering exactly, so it is the same report they see on screen.
+  const detNum   = readOnly ? '02' : '03';
+  const trajNum  = readOnly ? '03' : '05';
+  const checkNum = readOnly ? '04' : '07';
   // V105 introduced a per-triage resolved model (which of Claude/
   // Deterministic actually decided consensus for THIS triage), but the
   // report deliberately does not call that distinction out — governance
@@ -560,11 +568,11 @@ ${markers.slice(0,8).map(m => `
     </div>
   </div>`).join('')}
 </div>
-${tabHead('02','Claude Model-Scored Markers', PAGE_BREAK)}
+${readOnly ? '' : `${tabHead('02','Claude Model-Scored Markers', PAGE_BREAK)}
 <table class="mk-table">
   <thead><tr><th>Marker</th><th>Value</th><th>Reference</th><th>Status</th></tr></thead>
   <tbody>${markerRows}</tbody>
-</table>` : ''}
+</table>`}` : ''}
 
 ${/* Random Forest Feature Flags panel removed (Sep 2026, RF disabled). */ ''}
 
@@ -574,7 +582,7 @@ ${triage.claudeRecommendation ? `
 
 ${missingHtml}
 
-${tabHead('03','Deterministic Model Scored Markers', PAGE_BREAK)}
+${tabHead(detNum,'Deterministic Model Scored Markers', PAGE_BREAK)}
 ${(m3.scored.length > 0 || m3.unscored.length > 0) ? `
 <div class="note keep" style="margin-bottom:8px">
   ${m3.scored.length} scored · ${Object.keys(m3.systems).length} system${Object.keys(m3.systems).length === 1 ? '' : 's'} converged · Deterministic Model Score ${triage.deterministicRiskScore ?? '—'}${triage.deterministicRiskLevel ? ` · ${String(triage.deterministicRiskLevel).toUpperCase()}` : ''}.
@@ -604,8 +612,8 @@ ${m3.unscored.map(m =>
       + 'markers to list.'}
 </div>`}
 
-${tabHead('04','Disease Risk')}
-<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:4px">
+${readOnly ? '' : tabHead('04','Disease Risk')}
+${readOnly ? '' : `<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:4px">
 ${(()=>{
   const risks=[];
   const hasM=(n)=>markers.some(m=>m.name?.toLowerCase().includes(n));
@@ -640,9 +648,9 @@ ${(()=>{
   }
   return risks.join('')||'<div style="color:#8A8F9D;font-size:13px;padding:12px">Insufficient marker data for disease risk analysis.</div>';
 })()}
-</div>
+</div>`}
 
-${(()=>{
+${readOnly ? '' : (()=>{
   // The three phases the trajectory chart labels across its x-axis. On screen
   // they sit above the plot as zone headers; in print the plot is not redrawn,
   // so they are stated as their own row — otherwise the report loses the entire
@@ -668,7 +676,7 @@ ${(()=>{
 </div>`;
 })()}
 
-${tabHead('05','Trajectory', PAGE_BREAK)}
+${tabHead(trajNum,'Trajectory', PAGE_BREAK)}
 <div class="keep">
   <div class="kicker">Tier 01 | Trajectory Intelligence</div>
   <div class="headline">A single result is a snapshot.<em>A trajectory shows where you're heading.</em></div>
@@ -797,7 +805,7 @@ ${charts}
 </div>`;
 })()}
 
-${(()=>{
+${readOnly ? '' : (()=>{
   // ── 06 Convergence ────────────────────────────────────────────────────────
   // The whole tab was absent from the export. What stood here instead was a
   // five-row system summary that exists nowhere in the UI — so the PDF was not
@@ -872,7 +880,7 @@ ${tabHead('06','Convergence', PAGE_BREAK)}
 </div>`;
 })()}
 
-${tabHead('07','Your Checklist', PAGE_BREAK)}
+${tabHead(checkNum,'Your Checklist', PAGE_BREAK)}
 ${(()=>{
   // The REAL action plan — the navigator's saved one where it exists, and
   // buildActionPlan's otherwise. This is exactly what Tab 06 renders.
