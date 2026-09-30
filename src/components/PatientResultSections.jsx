@@ -251,7 +251,7 @@ export function WhatThisMeans({ result, markers, markerHistory, allMarkersTo }) 
   );
 }
 
-export function WhatToDoNext({ result }) {
+export function WhatToDoNext({ result, title = 'What to do next' }) {
   const cfg = RISK_CONFIG[(result.consensusRiskLevel || 'LOW').toUpperCase()] || RISK_CONFIG.LOW;
   return (
     <section style={{
@@ -263,7 +263,7 @@ export function WhatToDoNext({ result }) {
         color: 'var(--text-primary)', margin: '0 0 12px',
         textTransform: 'uppercase', letterSpacing: '0.06em',
       }}>
-        What to do next
+        {title}
       </h2>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
         {cfg.actions.map((action, i) => (
