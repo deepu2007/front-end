@@ -1,9 +1,9 @@
 // src/components/doctor/DoctorTriageView.jsx
 //
 // Inline triage report viewer for the doctor portal.
-// 10 sub-tabs: Overview · Claude Model-Scored Markers · Deterministic Model
-//              Scored Markers · Disease Risk · Trajectory · Convergence ·
-//              Your Checklist · Clinical Detail · Lifestyle · Current Markers
+// 9 sub-tabs: Overview · Deterministic Model Scored Markers · Disease Risk ·
+//             Trajectory · Convergence · Your Checklist · Clinical Detail ·
+//             Lifestyle · Current Markers
 //
 // Gap 2 addition: LOW confidence banner — shown when confidenceLevel === 'LOW'
 // (first draw). The Constitution §I.1: "First draw only = LOW confidence.
@@ -20,7 +20,7 @@
 
 import React, { useState, useEffect, useCallback } from 'react';
 import {
-  OverviewTab, MarkersTab, DeterministicMarkersTab, RiskTab, TrajectoryTab,
+  OverviewTab, DeterministicMarkersTab, RiskTab, TrajectoryTab,
   ConvergenceTab, ActionPlanTab, CarePlanTab,
   injectCss, buildMarkers, buildPrintHtml, parseJson, parseList,
   parseModel3Evidence, rl, fmtDate,
@@ -1189,16 +1189,15 @@ export default function DoctorTriageView({
 
   const TABS = [
     { id: 'overview',      n: '01', label: 'Overview' },
-    { id: 'markers',       n: '02', label: 'Claude Model-Scored Markers' },
-    { id: 'deterministic', n: '03', label: 'Deterministic Model Scored Markers' },
-    { id: 'risk',          n: '04', label: 'Disease Risk' },
-    { id: 'trajectory',    n: '05', label: 'Trajectory' },
-    { id: 'convergence',   n: '06', label: 'Convergence' },
-    { id: 'actions',       n: '07', label: 'Your Checklist' },
-    { id: 'careplan',      n: '08', label: 'Clinical Detail' },
-    { id: 'lifestyle',     n: '09', label: 'Lifestyle' },
-    { id: 'current',       n: '10', label: 'Current Markers' },
-    { id: 'confounds',     n: '11', label: 'Confounds' },
+    { id: 'deterministic', n: '02', label: 'Deterministic Model Scored Markers' },
+    { id: 'risk',          n: '03', label: 'Disease Risk' },
+    { id: 'trajectory',    n: '04', label: 'Trajectory' },
+    { id: 'convergence',   n: '05', label: 'Convergence' },
+    { id: 'actions',       n: '06', label: 'Your Checklist' },
+    { id: 'careplan',      n: '07', label: 'Clinical Detail' },
+    { id: 'lifestyle',     n: '08', label: 'Lifestyle' },
+    { id: 'current',       n: '09', label: 'Current Markers' },
+    { id: 'confounds',     n: '10', label: 'Confounds' },
   ];
 
   // handleDownload now recomputes everything it needs from the raw report/
@@ -1400,10 +1399,6 @@ export default function DoctorTriageView({
               <PreviuAgeWidget patientId={patientAdapted?.id} apiBase={API_BASE} />
             </div>
           </div>
-        )}
-
-        {tab === 'markers' && (
-          <MarkersTab markers={markers} triage={triageResult} />
         )}
 
         {tab === 'deterministic' && (
