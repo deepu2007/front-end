@@ -517,6 +517,7 @@ export default function EscalationQueue({ mode = 'doctor', onChanged }) {
 
   const [tab, setTab]                 = useState(isDoctor ? 'open' : 'mine');
   const [priority, setPriority]       = useState('ALL');
+  const [patientFilter, setPatientFilter] = useState('ALL');   // 'ALL' | patientId
   const [grouped, setGrouped]         = useState(true);
   const [staleOnly, setStaleOnly]     = useState(false);
   const [selected, setSelected]       = useState(() => new Set());
@@ -581,18 +582,46 @@ export default function EscalationQueue({ mode = 'doctor', onChanged }) {
   const current = tabs.find(t => t.key === tab) || tabs[0];
   const isResolvedTab = current?.key === 'resolved';
 
+  // Every patient with an escalation in any tab, so a chosen patient stays
+  // selectable when switching tabs. `count` is that patient's rows in the tab
+  // being viewed, which is what the number next to the name should mean.
+  const patientOptions = useMemo(() => {
+    const byId = new Map();
+    tabs.forEach(t => t.items.forEach(e => {
+      if (e.patientId && !byId.has(e.patientId)) {
+        byId.set(e.patientId, { id: e.patientId, label: patientLabel(e.patientId, e.patientName) });
+      }
+    }));
+    const counts = new Map();
+    (current?.items || []).forEach(e => counts.set(e.patientId, (counts.get(e.patientId) || 0) + 1));
+    return [...byId.values()]
+      .map(o => ({ ...o, count: counts.get(o.id) || 0 }))
+      .sort((a, b) => a.label.localeCompare(b.label));
+  }, [tabs, current]);
+
+  // A refresh can drop the chosen patient from every list; fall back to "all"
+  // rather than filtering to a value the dropdown can no longer show.
+  const activePatient = patientOptions.some(o => o.id === patientFilter) ? patientFilter : 'ALL';
+
+  const patientItems = useMemo(
+    () => (!current ? [] : activePatient === 'ALL'
+      ? current.items
+      : current.items.filter(e => e.patientId === activePatient)),
+    [current, activePatient],
+  );
+
   const staleCount = useMemo(
-    () => (current && !isResolvedTab ? current.items.filter(isStale).length : 0),
-    [current, isResolvedTab],
+    () => (current && !isResolvedTab ? patientItems.filter(isStale).length : 0),
+    [current, isResolvedTab, patientItems],
   );
 
   const visible = useMemo(() => {
     if (!current) return [];
-    let items = current.items;
+    let items = patientItems;
     if (priority !== 'ALL') items = items.filter(e => e.priority === priority);
     if (staleOnly && !isResolvedTab) items = items.filter(isStale);
     return [...items].sort(isResolvedTab ? byResolvedDesc : byUrgency);
-  }, [current, priority, staleOnly, isResolvedTab]);
+  }, [current, patientItems, priority, staleOnly, isResolvedTab]);
 
   const groups = useMemo(
     () => (grouped ? groupByPatient(visible) : visible.map(e => ({
@@ -722,6 +751,17 @@ export default function EscalationQueue({ mode = 'doctor', onChanged }) {
           <option value="ALL">All priorities</option>
           <option value="CRITICAL">Critical only</option>
           <option value="HIGH">High only</option>
+        </select>
+        <select
+          className="form-select"
+          aria-label="Filter by patient"
+          value={activePatient}
+          onChange={ev => setPatientFilter(ev.target.value)}
+        >
+          <option value="ALL">All patients</option>
+          {patientOptions.map(o => (
+            <option key={o.id} value={o.id}>{o.label} ({o.count})</option>
+          ))}
         </select>
         <label className="form-check">
           <input type="checkbox" checked={grouped} onChange={ev => setGrouped(ev.target.checked)} />
