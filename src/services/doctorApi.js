@@ -1,5 +1,12 @@
 import api from './api';
 
+// The doctor patient page fires several GETs at once. Without a limit, one
+// stalled backend/database call leaves the page on its loading skeleton
+// forever. Deliberately per-request rather than a global axios timeout, which
+// would also cut off legitimately slow calls (report upload, AI triage).
+export const LOAD_TIMEOUT_MS = 15000;
+const LOAD = { timeout: LOAD_TIMEOUT_MS };
+
 // ── Patient list & detail ─────────────────────────────────────────────────────
 export const doctorPatientAPI = {
   // GET /api/doctor/patients?doctorId=&page=&size=&search=
@@ -7,14 +14,14 @@ export const doctorPatientAPI = {
 
   // GET /api/doctor/patients/{patientId}?doctorEmail=
   getDetail: (patientId, doctorEmail) =>
-    api.get(`/doctor/patients/${patientId}`, { params: { doctorEmail } }),
+    api.get(`/doctor/patients/${patientId}`, { params: { doctorEmail }, ...LOAD }),
 };
 
 // ── Doctor's own appointments ────────────────────────────────────────────────
 export const doctorAppointmentAPI = {
   // GET /api/doctor/appointments?doctorEmail=&filter=upcoming|past|cancelled|all
   list: (doctorEmail, filter = 'all') =>
-    api.get('/doctor/appointments', { params: { doctorEmail, filter } }),
+    api.get('/doctor/appointments', { params: { doctorEmail, filter }, ...LOAD }),
 
   // PATCH /api/doctor/appointments/{id}/status  { status: 'COMPLETED' | 'NO_SHOW' }
   // Guarded server-side: only the appointment's own doctor may call it.
@@ -26,7 +33,7 @@ export const doctorAppointmentAPI = {
 export const triageReportAPI = {
   // GET /api/doctor/triage-reports?patientId=
   listByPatient: (patientId) =>
-    api.get('/doctor/triage-reports', { params: { patientId } }),
+    api.get('/doctor/triage-reports', { params: { patientId }, ...LOAD }),
 
   // PUT /api/doctor/triage-reports/{id}/highlighted-markers
   // Body: { doctorEmail, markers: [{ canonicalCode, markerName }, ...] } — at
@@ -41,7 +48,7 @@ export const triageReportAPI = {
 export const doctorActionItemAPI = {
   // GET /api/doctor/action-items?patientId=
   listByPatient: (patientId) =>
-    api.get('/doctor/action-items', { params: { patientId } }),
+    api.get('/doctor/action-items', { params: { patientId }, ...LOAD }),
 
   // POST /api/doctor/action-items  { patientId, doctorId, description, priority, dueDate }
   create: (data) => api.post('/doctor/action-items', data),
@@ -54,7 +61,7 @@ export const doctorActionItemAPI = {
 export const doctorNoteAPI = {
   // GET /api/doctor/notes?patientId=
   listByPatient: (patientId) =>
-    api.get('/doctor/notes', { params: { patientId } }),
+    api.get('/doctor/notes', { params: { patientId }, ...LOAD }),
 
   // POST /api/doctor/notes  { patientId, doctorId, content }
   create: (data) => api.post('/doctor/notes', data),
@@ -69,7 +76,7 @@ export const doctorNoteAPI = {
 export const doctorLifestyleItemAPI = {
   // GET /api/doctor/lifestyle-items?patientId=
   listByPatient: (patientId) =>
-    api.get('/doctor/lifestyle-items', { params: { patientId } }),
+    api.get('/doctor/lifestyle-items', { params: { patientId }, ...LOAD }),
 
   // POST /api/doctor/lifestyle-items/{id}/accept  { doctorEmail, priority }
   // Creates a doctor_action_items row (source=AI_ACCEPTED) and flows into the
@@ -95,7 +102,7 @@ export const doctorEscalationAPI = {
   // GET /api/doctor/critical-escalations?patientId=
   // Returns all CriticalEscalation rows for a patient, newest first.
   listByPatient: (patientId) =>
-    api.get('/doctor/critical-escalations', { params: { patientId } }),
+    api.get('/doctor/critical-escalations', { params: { patientId }, ...LOAD }),
 
   // POST /api/doctor/critical-escalations/{id}/acknowledge
   // Body: { acknowledgedBy: navigatorId, note: string }
