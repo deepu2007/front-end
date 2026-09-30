@@ -648,11 +648,10 @@ export default function DoctorPatientDetailPage() {
           </div>
         </div>
         <div className="patient-hero-actions">
-          <button className="btn btn-ghost" style={{ color: 'var(--text-inverse)' }}
-            onClick={() => navigate(`/doctor/patients/${patientId}/chat`)}>Chat</button>
+          <button className="btn btn-ghost"
+            onClick={() => navigate(`/doctor/patients/${patientId}/chat`)}>💬 Chat</button>
           <button
             className="btn btn-ghost"
-            style={{ color: 'var(--text-inverse)' }}
             onClick={() => setDrawer('documents')}
             aria-label="Open documents"
           >
@@ -660,7 +659,6 @@ export default function DoctorPatientDetailPage() {
           </button>
           <button
             className="btn btn-ghost"
-            style={{ color: 'var(--text-inverse)' }}
             onClick={() => setDrawer('notes')}
             aria-label="Open clinical notes"
           >
