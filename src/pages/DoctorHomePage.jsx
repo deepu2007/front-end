@@ -12,6 +12,7 @@ import { AppShell } from '../components/Layout';
 import EmptyState from '../components/EmptyState';
 import Icon from '../components/Icon';
 import SlideOverDrawer from '../components/doctor/SlideOverDrawer';
+import DistributionBar from '../components/DistributionBar';
 import { useAuth } from '../context/AuthContext';
 import avatarTint from '../utils/avatarTint';
 import {
@@ -86,6 +87,7 @@ export default function DoctorHomePage() {
   const [appointments, setAppointments] = useState([]);
   const [escalations,  setEscalations]  = useState([]);
   const [patients,     setPatients]     = useState([]);
+  const [cohortStats,  setCohortStats]  = useState(null);
   const [loading,      setLoading]      = useState(true);
   const [partial,      setPartial]      = useState(false);
   const [alertsOpen,   setAlertsOpen]   = useState(false);
@@ -108,6 +110,7 @@ export default function DoctorHomePage() {
       setAppointments(apptRes.status === 'fulfilled' ? unwrap(apptRes.value) : []);
       setEscalations(escRes.status === 'fulfilled' ? unwrap(escRes.value) : []);
       setPatients(patRes.status === 'fulfilled' ? (patRes.value.data?.patients || []) : []);
+      setCohortStats(patRes.status === 'fulfilled' ? (patRes.value.data?.stats || null) : null);
       setPartial([apptRes, escRes, patRes].some(r => r.status === 'rejected'));
       setLoading(false);
     })();
@@ -161,6 +164,24 @@ export default function DoctorHomePage() {
   const alertedPatientIds = new Set(alertGroups.map(g => g.patientId));
   const highRiskOnly = highRisk.filter(p => !alertedPatientIds.has(p.id));
 
+  // Cohort figures from the Analytics page, minus escalations (own page now).
+  // "High risk" is already the High-risk patients card above, so it is not
+  // repeated. Appointment buckets are the server's `bucket` field (DEF-017/025):
+  // counting from status and date here would let a cancelled future appointment
+  // read as Upcoming in one view and Past in another.
+  const cohortSize     = cohortStats?.total ?? patients.length;
+  const pendingActions = cohortStats?.pendingActions ?? 0;
+  const riskCounts = patients.reduce((acc, p) => {
+    const level = (p.triagePriority || 'UNKNOWN').toUpperCase();
+    acc[level] = (acc[level] || 0) + 1;
+    return acc;
+  }, {});
+  const bucketCounts = appointments.reduce((acc, a) => {
+    const bucket = a.bucket || 'UPCOMING';
+    acc[bucket] = (acc[bucket] || 0) + 1;
+    return acc;
+  }, {});
+
   const openVisit = a => navigate(`/doctor/appointments/${a.id}`);
   const greeting = (() => {
     const h = new Date().getHours();
@@ -173,6 +194,8 @@ export default function DoctorHomePage() {
       onClick: () => setAlertsOpen(true) },
     { label: 'High-risk patients', value: highRisk.length, sub: `of ${patients.length} assigned`, icon: 'people', tone: 'amber' },
     { label: 'Coming up', value: upcoming.length, sub: 'next appointments', icon: 'clock', tone: 'green' },
+    { label: 'Patients in cohort', value: cohortSize, sub: 'assigned to you', icon: 'people', tone: 'blue' },
+    { label: 'Pending actions', value: pendingActions, sub: 'action items open', icon: 'clipboard', tone: 'amber' },
   ];
 
   return (
@@ -190,7 +213,7 @@ export default function DoctorHomePage() {
         <div className="alert alert-error">Some of this page couldn't load — numbers may be incomplete.</div>
       )}
 
-      <div className="stats-row fade-in-up delay-1">
+      <div className="stats-row fade-in-up delay-1" style={{ gridTemplateColumns: 'repeat(3, 1fr)' }}>
         {stats.map(s => {
           const body = (
             <>
@@ -264,7 +287,7 @@ export default function DoctorHomePage() {
               })}
               {alertGroups.length > 5 && (
                 <button type="button" className="btn btn-secondary btn-sm"
-                  onClick={() => navigate('/doctor/analytics')}>
+                  onClick={() => navigate('/doctor/escalations')}>
                   View all {unacked.length} critical alerts ({alertGroups.length} patients) →
                 </button>
               )}
@@ -296,6 +319,37 @@ export default function DoctorHomePage() {
           <button className="btn btn-secondary btn-sm" style={{ marginTop: 12 }}
             onClick={() => navigate('/doctor/appointments')}>All appointments →</button>
         </div>
+
+        <section className="card fade-in-up delay-4">
+          <div className="card-title">Risk distribution</div>
+          {loading ? <div className="skeleton skeleton--row" /> : (
+            <DistributionBar
+              total={cohortSize}
+              emptyText="No patients in your cohort yet."
+              rows={[
+                { label: 'High',     count: riskCounts.HIGH     || 0, color: 'var(--red)' },
+                { label: 'Moderate', count: riskCounts.MODERATE || 0, color: 'var(--amber)' },
+                { label: 'Low',      count: riskCounts.LOW      || 0, color: 'var(--green)' },
+                { label: 'Not triaged', count: (riskCounts.UNKNOWN || 0) + (riskCounts.NONE || 0), color: 'var(--border-strong)' },
+              ]}
+            />
+          )}
+        </section>
+
+        <section className="card fade-in-up delay-4">
+          <div className="card-title">Appointments</div>
+          {loading ? <div className="skeleton skeleton--row" /> : (
+            <DistributionBar
+              total={appointments.length}
+              emptyText="No appointments yet."
+              rows={[
+                { label: 'Upcoming',  count: bucketCounts.UPCOMING  || 0, color: 'var(--brand-dark)' },
+                { label: 'Past',      count: bucketCounts.PAST      || 0, color: 'var(--green)' },
+                { label: 'Cancelled', count: bucketCounts.CANCELLED || 0, color: 'var(--text-muted)' },
+              ]}
+            />
+          )}
+        </section>
       </div>
 
       {/* Every unacknowledged critical alert, newest first — the list above
