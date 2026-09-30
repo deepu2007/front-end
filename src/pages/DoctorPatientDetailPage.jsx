@@ -23,6 +23,10 @@ import DoctorTriageView, { DoctorNotesTab } from '../components/doctor/DoctorTri
 import DoctorDocumentsSection from '../components/doctor/DoctorDocumentsSection';
 import SlideOverDrawer from '../components/doctor/SlideOverDrawer';
 import PatientSnapshot from '../components/doctor/PatientSnapshot';
+import {
+  WhatThisMeans, WhatToDoNext, parseReportMarkers,
+} from '../components/PatientResultSections';
+import { buildMarkerHistoryMap } from '../utils/markerHistory';
 import EmptyState from '../components/EmptyState';
 import ErrorBoundary from '../components/ErrorBoundary';
 import { useAuth } from '../context/AuthContext';
@@ -698,6 +702,26 @@ export default function DoctorPatientDetailPage() {
             <InfoRow label="Last visit"      value={patient.lastVisitDate ? fmtDate(patient.lastVisitDate) : null} />
             <InfoRow label="Visits"          value={patient.visitCount} />
           </div>
+        </div>
+      )}
+
+      {/* The same two sections the patient reads on their results screen, from
+          the latest report — so the doctor sees exactly what the patient was
+          told. Shared component: PatientResultSections. */}
+      {activeTab === 'Patient Details' && triageReports[0] && (
+        <div className="fade-in-up" style={{ marginTop: 24 }}>
+          <div className="field-label" style={{ marginBottom: 10 }}>
+            What the patient sees · latest report, {new Date(triageReports[0].drawDate || triageReports[0].createdAt)
+              .toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}
+          </div>
+          <ErrorBoundary label="Patient-facing summary">
+            <WhatThisMeans
+              result={triageReports[0]}
+              markers={parseReportMarkers(triageReports[0])}
+              markerHistory={buildMarkerHistoryMap(triageReports)}
+            />
+            <WhatToDoNext result={triageReports[0]} />
+          </ErrorBoundary>
         </div>
       )}
 
