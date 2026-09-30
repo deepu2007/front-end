@@ -7,40 +7,13 @@
 
 import React from 'react';
 import { Link } from 'react-router-dom';
-
-const LEVEL_BADGE = {
-  CRITICAL: 'badge-critical', HIGH: 'badge-critical',
-  MODERATE: 'badge-moderate', LOW: 'badge-low',
-};
+import RiskTrendCard from './RiskTrendCard';
 
 function fmtDay(value) {
   if (!value) return null;
   const d = new Date(value);
   if (Number.isNaN(d.getTime())) return null;
   return d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
-}
-
-// Oldest → newest scores, so the line reads left to right through time.
-function Sparkline({ scores }) {
-  if (scores.length < 2) return null;
-  const w = 120, h = 36, pad = 3;
-  const lo = Math.min(...scores), hi = Math.max(...scores);
-  const span = hi - lo || 1;
-  const pts = scores.map((v, i) => {
-    const x = pad + (i * (w - pad * 2)) / (scores.length - 1);
-    const y = h - pad - ((v - lo) * (h - pad * 2)) / span;
-    return [x, y];
-  });
-  const last = pts[pts.length - 1];
-  return (
-    <svg width={w} height={h} viewBox={`0 0 ${w} ${h}`} role="img"
-      aria-label={`Risk score trend over ${scores.length} reports`}>
-      <polyline points={pts.map(p => p.join(',')).join(' ')} fill="none"
-        stroke="var(--brand-accent)" strokeWidth="2"
-        strokeLinejoin="round" strokeLinecap="round" />
-      <circle cx={last[0]} cy={last[1]} r="3" fill="var(--brand-accent)" />
-    </svg>
-  );
 }
 
 function Tile({ label, children, sub, onClick, ariaLabel }) {
@@ -63,22 +36,8 @@ function Tile({ label, children, sub, onClick, ariaLabel }) {
 
 export default function PatientSnapshot({
   reports = [], doctorItems = [], lifestyleItems = [], appointments = [],
-  onOpenItems,
+  onOpenItems, onOpenReports,
 }) {
-  // reports arrive newest-first
-  const latest = reports[0];
-  const previous = reports[1];
-  const scores = reports
-    .slice(0, 8)
-    .map(r => r.consensusRiskScore)
-    .filter(v => v != null)
-    .reverse();
-
-  const delta = latest?.consensusRiskScore != null && previous?.consensusRiskScore != null
-    ? latest.consensusRiskScore - previous.consensusRiskScore
-    : null;
-  const level = (latest?.consensusRiskLevel || '').toUpperCase();
-
   const openItems = doctorItems.filter(i => !i.completed);
   const overdue = openItems.filter(i => i.dueDate && new Date(i.dueDate) < new Date(new Date().toDateString()));
   const pendingReview = lifestyleItems.filter(i => i.status === 'PENDING_REVIEW');
@@ -95,18 +54,7 @@ export default function PatientSnapshot({
 
   return (
     <div className="stats-row fade-in-up delay-1">
-      <Tile label="Risk"
-        sub={delta == null ? (latest ? 'First report' : 'No reports yet')
-          : delta === 0 ? 'No change since previous report'
-          : `${delta > 0 ? '▲' : '▼'} ${Math.abs(delta)} since previous report`}>
-        {latest ? (
-          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-            {latest.consensusRiskScore ?? '—'}
-            {level && <span className={`badge ${LEVEL_BADGE[level] || 'badge-unknown'}`}>{level}</span>}
-            <Sparkline scores={scores} />
-          </span>
-        ) : '—'}
-      </Tile>
+      <RiskTrendCard reports={reports} onOpen={onOpenReports} />
 
       <Tile label="Open items"
         onClick={onOpenItems}
