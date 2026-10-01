@@ -389,17 +389,20 @@ export default function PatientTriageResultPage() {
               complete clinical report or download the original file you uploaded.
             </p>
             <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+              {/* --text-primary, not --brand-dark: --brand-dark goes
+                  near-black in dark theme, same as --bg-surface, which left
+                  this label invisible. Matches the sibling buttons below. */}
               <button
                 type="button"
                 onClick={handleViewFullReport}
                 disabled={reportLoading}
                 style={{
-                  flex: 1, border: '1.5px solid var(--brand-dark)',
+                  flex: 1, border: '1.5px solid var(--border, #ddd8cf)',
                   borderRadius: 10, padding: '11px 16px',
                   fontSize: 13, fontWeight: 600,
                   cursor: reportLoading ? 'not-allowed' : 'pointer',
                   opacity: reportLoading ? 0.6 : 1,
-                  color: 'var(--brand-dark)', background: 'var(--bg-surface)',
+                  color: 'var(--text-primary)', background: 'var(--bg-subtle)',
                   fontFamily: 'var(--font-body)', minWidth: 180,
                 }}
               >
