@@ -14,6 +14,7 @@ import api, { patientAPI } from '../services/api';
 import HealthProfileForm from '../components/HealthProfileForm';
 import SymptomLogSection from '../components/SymptomLogSection';
 import PatientConfoundsTab from '../components/healthrecords/PatientConfoundsTab';
+import PrivacyConsentSection from '../components/PrivacyConsentSection';
 import {
   HEALTH_PROFILE_ANCHOR,
   SYMPTOM_LOG_ANCHOR,
@@ -25,16 +26,19 @@ import { HEAVY_CHAT_URL } from '../hooks/useHeavyAssistantRedirect';
 // section to already be scrollable, so the hash has to pick the right tab
 // BEFORE the scroll effect runs, not just the section id within it.
 const CONFOUND_ANCHOR = 'confound-log';
+const PRIVACY_ANCHOR = 'privacy';
 const ANCHOR_TABS = {
   [HEALTH_PROFILE_ANCHOR]: 'health',
   [SYMPTOM_LOG_ANCHOR]: 'health',
   [CONFOUND_ANCHOR]: 'health',
+  [PRIVACY_ANCHOR]: 'privacy',
 };
 
 const SETTINGS_TABS = [
   { key: 'profile', label: 'Profile' },
   { key: 'preferences', label: 'Preferences' },
   { key: 'health', label: 'Health Info' },
+  { key: 'privacy', label: 'Privacy & consent' },
 ];
 
 const BLANK_ADDRESS = {
@@ -1155,6 +1159,10 @@ export default function PatientSettingsPage() {
       <Section id="confound-log" title="🌡️ Confounds">
         <PatientConfoundsTab patient={profile} source="PATIENT_SELF_SERVICE" />
       </Section>
+      </div>
+
+      <div id={PRIVACY_ANCHOR} style={{ display: activeTab === 'privacy' ? 'block' : 'none' }}>
+        <PrivacyConsentSection patientId={patient?.id} />
       </div>
 
     </PatientAppShell>

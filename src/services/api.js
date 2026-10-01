@@ -82,6 +82,23 @@ export const authAPI = {
     api.post('/auth/social/otp/verify', { phone, otp }),
 };
 
+// ─── Consent (DPDP Act 2023 §6) ───────────────────────────────────────────
+// GET  → { coreConsentStatus: 'ACTIVE' | 'WITHDRAWN' | 'NOT_RECORDED',
+//          consents: [{ id, purpose, version, consentedAt, revokedAt,
+//                       revocationReason, active }] }  (newest first)
+// A withdrawn CORE_SERVICE consent makes chat, triage and uploads answer
+// 423 { error: 'CONSENT_WITHDRAWN', message } — see isConsentWithdrawn().
+export const consentAPI = {
+  list:    (patientId) => api.get(`/patients/${patientId}/consents`),
+  revoke:  (patientId, consentId, reason) =>
+    api.post(`/patients/${patientId}/consents/${consentId}/revoke`, { reason: reason || null }),
+  grant:   (patientId, purpose = 'CORE_SERVICE') =>
+    api.post(`/patients/${patientId}/consents`, { purpose }),
+};
+
+export const isConsentWithdrawn = (err) =>
+  err?.response?.status === 423 && err?.response?.data?.error === 'CONSENT_WITHDRAWN';
+
 // ─── Patients ─────────────────────────────────────────────────────────────
 export const patientAPI = {
   list: (params) => {
