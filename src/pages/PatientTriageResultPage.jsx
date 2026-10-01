@@ -389,18 +389,17 @@ export default function PatientTriageResultPage() {
               complete clinical report or download the original file you uploaded.
             </p>
             <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+              {/* .btn-secondary, not inline --brand-dark: that token goes
+                  near-black in dark theme, same as --bg-surface, so the
+                  inline copy rendered invisible text and skipped the class's
+                  dark-theme --teal override. */}
               <button
                 type="button"
+                className="btn btn-secondary"
                 onClick={handleViewFullReport}
                 disabled={reportLoading}
                 style={{
-                  flex: 1, border: '1.5px solid var(--brand-dark)',
-                  borderRadius: 10, padding: '11px 16px',
-                  fontSize: 13, fontWeight: 600,
-                  cursor: reportLoading ? 'not-allowed' : 'pointer',
-                  opacity: reportLoading ? 0.6 : 1,
-                  color: 'var(--brand-dark)', background: 'var(--bg-surface)',
-                  fontFamily: 'var(--font-body)', minWidth: 180,
+                  flex: 1, borderRadius: 10, padding: '11px 16px', minWidth: 180,
                 }}
               >
                 {reportLoading ? '⏳ Loading…' : '📄 View full clinical report'}
