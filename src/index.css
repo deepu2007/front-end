@@ -3900,3 +3900,35 @@ tbody tr:hover td { background: var(--bg-hover); }
   .esc-when { width: 100%; }
   .esc-body { padding-left: 14px; }
 }
+
+/* ─── Consent management (Settings → Privacy & consent) ───────────────────
+   DPDP Act 2023 §6: a patient sees each consent they have given and can
+   withdraw it. Shared so any portal that surfaces consent looks the same. */
+.consent-list { display: flex; flex-direction: column; gap: 10px; }
+.consent-item {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 16px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+}
+.consent-item--withdrawn { background: var(--bg-subtle); }
+.consent-item-body  { flex: 1; min-width: 0; }
+.consent-item-title { display: flex; align-items: center; flex-wrap: wrap; gap: 8px;
+  font-size: 14px; font-weight: 700; color: var(--text-primary); }
+.consent-item-meta  { font-size: 12px; color: var(--text-muted); margin-top: 4px; line-height: 1.5; }
+.consent-item-actions { flex-shrink: 0; }
+.consent-note { font-size: 13px; color: var(--text-secondary); line-height: 1.6; margin-bottom: 16px; }
+.consent-confirm {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+.consent-confirm-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+@media (max-width: 600px) {
+  .consent-item { flex-direction: column; }
+  .consent-item-actions { width: 100%; }
+}
