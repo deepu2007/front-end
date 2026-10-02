@@ -45,7 +45,7 @@ import React from 'react';
 
 const ICONS = {
   // ── Patient nav ────────────────────────────────────────────────────────────
-  /** Previu Assistant, Team Chat, Chat — a speech bubble. */
+  /** Ask Previu, Team Chat, Chat — a speech bubble. */
   chat: (
     <>
       <path d="M4 6.5A1.5 1.5 0 0 1 5.5 5h9A1.5 1.5 0 0 1 16 6.5v5a1.5 1.5 0 0 1-1.5 1.5H8.5L5 16v-3H5.5A1.5 1.5 0 0 1 4 11.5v-5Z" />

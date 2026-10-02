@@ -267,7 +267,7 @@ function AppRoutes() {
 
       {/* ── Patient portal routes ── */}
       {/* Light assistant mode's default landing screen post-login (see
-          PatientLoginPage.resolvePostLoginRoute) — Previu Assistant
+          PatientLoginPage.resolvePostLoginRoute) — Ask Previu
           (/patient/chat) stays reachable from the sidebar, just without the
           cards this screen already shows. */}
       <Route path="/patient/today"

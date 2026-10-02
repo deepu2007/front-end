@@ -522,7 +522,7 @@ export default function PatientCarePlanPage() {
               <div style={{
                 fontSize: 12, color: 'var(--text-secondary)', fontFamily: 'var(--font-body)',
               }}>
-                Ask the Previu Assistant to explain any item or help you take the next step.
+                Ask Previu to explain any item or help you take the next step.
               </div>
             </div>
             <a
