@@ -937,49 +937,35 @@ function DoctorNotesTab({ notes, onAdd }) {
     setSaving(false);
   };
 
+  // index.css classes/tokens only — this used to be styled with the triage
+  // report's --rpt-* palette, which is fixed light-theme hex, so the whole
+  // composer stayed cream/white on a dark .app-shell. It's mounted by both the
+  // navigator's PatientDetailPage Notes tab and the doctor's notes drawer.
   return (
     <div>
-      <div className="rpt-sh" style={{ marginTop:0, marginBottom:18 }}>
-        <div className="rpt-st">Clinical Notes</div>
-        <div className="rpt-ss">{notes.length} note{notes.length !== 1 ? 's' : ''}</div>
+      <div className="card-title">
+        Clinical Notes
+        <span className="form-hint" style={{ marginLeft: 'auto', textTransform: 'none', letterSpacing: 0, fontWeight: 400 }}>
+          {notes.length} note{notes.length !== 1 ? 's' : ''}
+        </span>
       </div>
 
-      <div style={{
-        background: 'var(--rpt-surface)', border: '1px solid var(--rpt-line)',
-        borderRadius: 11, padding: '14px 16px', marginBottom: 20,
-      }}>
-        <div style={{
-          fontSize: 10, fontWeight: 700, textTransform: 'uppercase',
-          letterSpacing: '.12em', color: 'var(--rpt-gold-deep)',
-          marginBottom: 8, fontFamily: 'var(--rpt-fs)',
-          display: 'flex', alignItems: 'center', gap: 6,
-        }}>
-          👨‍⚕️ Add clinical note
-        </div>
+      <div className="field-group">
+        <label className="form-label" htmlFor="clinical-note">Add clinical note</label>
         <textarea
+          id="clinical-note"
+          className="form-textarea"
           value={text}
           onChange={e => setText(e.target.value)}
           placeholder="Record your clinical observation, follow-up notes, or examination findings…"
           rows={3}
-          style={{
-            width: '100%', border: '1px solid var(--rpt-line-strong)',
-            borderRadius: 7, padding: '10px 12px', fontSize: 13,
-            fontFamily: 'var(--rpt-fs)', color: 'var(--brand-dark)',
-            background: 'var(--rpt-bg)', resize: 'vertical', outline: 'none',
-            lineHeight: 1.6,
-          }}
         />
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 10 }}>
-          <span style={{ fontSize: 11, color: 'var(--rpt-ink-4)' }}>Visible to care team only</span>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
+          <span className="form-hint">Visible to care team only</span>
           <button
+            className="btn btn-primary btn-sm"
             onClick={handleSave}
             disabled={saving || !text.trim()}
-            style={{
-              background: saving || !text.trim() ? 'var(--rpt-ink-5)' : 'var(--brand-dark)',
-              color: 'var(--text-inverse)', border: 'none', borderRadius: 7,
-              padding: '8px 20px', fontSize: 13, fontWeight: 600,
-              fontFamily: 'var(--rpt-fs)', cursor: saving || !text.trim() ? 'not-allowed' : 'pointer',
-            }}
           >
             {saving ? 'Saving…' : 'Save note'}
           </button>
@@ -988,48 +974,31 @@ function DoctorNotesTab({ notes, onAdd }) {
 
       <div aria-live="polite" aria-relevant="additions">
       {notes.length === 0 ? (
-        <div style={{
-          textAlign: 'center', padding: '32px 16px',
-          color: 'var(--rpt-ink-4)', fontFamily: 'var(--rpt-ff)',
-          fontStyle: 'italic', fontSize: 15,
-        }}>
-          No clinical notes yet. Add the first one above.
+        <div className="empty-state" style={{ padding: '32px 16px' }}>
+          <div className="empty-desc">No clinical notes yet. Add the first one above.</div>
         </div>
       ) : (
-        notes.map(note => (
-          <div key={note.id} style={{
-            background: 'var(--rpt-surface)',
-            border: '1px solid var(--rpt-line)',
-            borderLeft: '3px solid var(--brand-dark)',
-            borderRadius: 11, padding: '14px 16px', marginBottom: 10,
-          }}>
-            <div style={{
-              display: 'flex', justifyContent: 'space-between',
-              alignItems: 'flex-start', marginBottom: 8, gap: 12,
-            }}>
-              <div style={{
-                fontSize: 10, fontWeight: 700, textTransform: 'uppercase',
-                letterSpacing: '.12em', color: 'var(--brand-dark)',
-                fontFamily: 'var(--rpt-fs)', display: 'flex', alignItems: 'center', gap: 6,
-              }}>
-                <span>{NOTE_ROLE_ICON[note.authorRole] || NOTE_ROLE_ICON.DOCTOR}</span>
-                <span>{note.authorName || 'Doctor'}</span>
+        <div className="card-list">
+          {notes.map(note => (
+            <div key={note.id} className="panel">
+              <div className="panel-head">
+                <span className="field-label" style={{ marginBottom: 0 }}>
+                  {NOTE_ROLE_ICON[note.authorRole] || NOTE_ROLE_ICON.DOCTOR}{' '}
+                  {note.authorName || 'Doctor'}
+                </span>
+                <span className="card-row-meta" style={{ marginTop: 0, flexShrink: 0 }}>
+                  {new Date(note.createdAt).toLocaleString('en-IN', {
+                    day: 'numeric', month: 'short', year: '2-digit',
+                    hour: '2-digit', minute: '2-digit',
+                  })}
+                </span>
               </div>
-              <span style={{ fontSize: 11, color: 'var(--rpt-ink-4)', flexShrink: 0 }}>
-                {new Date(note.createdAt).toLocaleString('en-IN', {
-                  day: 'numeric', month: 'short', year: '2-digit',
-                  hour: '2-digit', minute: '2-digit',
-                })}
-              </span>
+              <p className="field-text" style={{ padding: '12px 16px', whiteSpace: 'pre-wrap' }}>
+                {note.content}
+              </p>
             </div>
-            <div style={{
-              fontSize: 13.5, lineHeight: 1.65, color: 'var(--rpt-ink-2)',
-              fontFamily: 'var(--rpt-ff)',
-            }}>
-              {note.content}
-            </div>
-          </div>
-        ))
+          ))}
+        </div>
       )}
       </div>
     </div>
