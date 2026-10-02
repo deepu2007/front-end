@@ -122,21 +122,6 @@ function byUrgency(a, b) {
 
 const byResolvedDesc = (a, b) => new Date(b.resolvedAt) - new Date(a.resolvedAt);
 
-function groupByPatient(items) {
-  const groups = [];
-  const index = new Map();
-  items.forEach(e => {
-    const key = e.patientId || e.id;
-    if (!index.has(key)) {
-      const g = { key, patientId: e.patientId, patientName: e.patientName, items: [] };
-      index.set(key, g);
-      groups.push(g);
-    }
-    index.get(key).items.push(e);
-  });
-  return groups;
-}
-
 // ── Dialog ───────────────────────────────────────────────────────────────────
 
 function Dialog({ title, sub, onClose, children }) {
@@ -508,8 +493,6 @@ function Item({
 
 export default function EscalationQueue({ mode = 'doctor', onChanged }) {
   const isDoctor = mode === 'doctor';
-  const navigate = useNavigate();
-  const patientBase = isDoctor ? '/doctor/patients' : '/patients';
 
   const [lists, setLists]     = useState(null);
   const [loading, setLoading] = useState(true);
@@ -518,7 +501,6 @@ export default function EscalationQueue({ mode = 'doctor', onChanged }) {
   const [tab, setTab]                 = useState(isDoctor ? 'open' : 'mine');
   const [priority, setPriority]       = useState('ALL');
   const [patientFilter, setPatientFilter] = useState('ALL');   // 'ALL' | patientId
-  const [grouped, setGrouped]         = useState(true);
   const [staleOnly, setStaleOnly]     = useState(false);
   const [selected, setSelected]       = useState(() => new Set());
   const [expanded, setExpanded]       = useState(() => new Set());
@@ -622,13 +604,6 @@ export default function EscalationQueue({ mode = 'doctor', onChanged }) {
     if (staleOnly && !isResolvedTab) items = items.filter(isStale);
     return [...items].sort(isResolvedTab ? byResolvedDesc : byUrgency);
   }, [current, patientItems, priority, staleOnly, isResolvedTab]);
-
-  const groups = useMemo(
-    () => (grouped ? groupByPatient(visible) : visible.map(e => ({
-      key: e.id, patientId: e.patientId, patientName: e.patientName, items: [e],
-    }))),
-    [visible, grouped],
-  );
 
   // Drop selections that are no longer on screen (tab switch, filter, refresh)
   // so a bulk action can never touch a row the user cannot see.
@@ -763,10 +738,6 @@ export default function EscalationQueue({ mode = 'doctor', onChanged }) {
             <option key={o.id} value={o.id}>{o.label} ({o.count})</option>
           ))}
         </select>
-        <label className="form-check">
-          <input type="checkbox" checked={grouped} onChange={ev => setGrouped(ev.target.checked)} />
-          <span>Group by patient</span>
-        </label>
         <span className="esc-toolbar-spacer" />
         {!isResolvedTab && visible.length > 0 && (
           <button type="button" className="btn btn-ghost btn-sm" onClick={() => toggleMany(visible)}>
@@ -829,102 +800,19 @@ export default function EscalationQueue({ mode = 'doctor', onChanged }) {
         </div>
       ) : (
         <div className="esc-list">
-          {groups.map(g => {
-            if (g.items.length === 1) {
-              const e = g.items[0];
-              return (
-                <Item
-                  key={e.id}
-                  e={e}
-                  mode={mode}
-                  showPatient
-                  selected={selected.has(e.id)}
-                  onToggleSelect={() => toggle(setSelected, e.id)}
-                  expanded={expanded.has(e.id)}
-                  onToggleExpand={() => toggle(setExpanded, e.id)}
-                  onAction={openDialog}
-                />
-              );
-            }
-
-            const gid = `g-${g.key}`;
-            const open = expanded.has(gid);
-            const lead = g.items[0];
-            const anyCritical = g.items.some(e => e.priority === 'CRITICAL');
-            const allOn = !isResolvedTab && g.items.every(e => selected.has(e.id));
-
-            return (
-              <div key={g.key} className={`esc-group${anyCritical ? ' esc-group--critical' : ''}`}>
-                <div
-                  className="esc-head"
-                  role="button"
-                  tabIndex={0}
-                  aria-expanded={open}
-                  onClick={() => toggle(setExpanded, gid)}
-                  onKeyDown={ev => {
-                    if (ev.key === 'Enter' || ev.key === ' ') {
-                      ev.preventDefault();
-                      toggle(setExpanded, gid);
-                    }
-                  }}
-                >
-                  {!isResolvedTab && (
-                    <input
-                      type="checkbox"
-                      className="esc-check"
-                      aria-label={`Select all ${g.items.length} escalations for ${patientLabel(g.patientId, g.patientName)}`}
-                      checked={allOn}
-                      onClick={ev => ev.stopPropagation()}
-                      onChange={() => toggleMany(g.items)}
-                    />
-                  )}
-                  <div className="esc-main">
-                    <div className="esc-patient">{patientLabel(g.patientId, g.patientName)}</div>
-                    <div className="esc-text">
-                      {lead.acuteAlertDetail || `Risk level ${lead.riskLevel || 'HIGH'}`}
-                    </div>
-                    <div className="esc-meta">
-                      <span className={`badge ${anyCritical ? 'badge-critical' : 'badge-high'}`}>
-                        {anyCritical ? 'Critical' : 'High'}
-                      </span>
-                      <span className="badge badge-unknown">{g.items.length} escalations</span>
-                      <span>{open ? 'Hide' : 'Show'} all</span>
-                      {g.patientId && (
-                        <button
-                          type="button"
-                          className="btn btn-secondary btn-sm"
-                          onClick={ev => { ev.stopPropagation(); navigate(`${patientBase}/${g.patientId}`); }}
-                        >
-                          Open patient
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                  <span className="esc-when">
-                    {formatWhen(isResolvedTab ? lead.resolvedAt : (lead.notifiedAt || lead.createdAt))}
-                  </span>
-                </div>
-
-                {open && (
-                  <div className="esc-children">
-                    {g.items.map(e => (
-                      <Item
-                        key={e.id}
-                        e={e}
-                        mode={mode}
-                        showPatient={false}
-                        selected={selected.has(e.id)}
-                        onToggleSelect={() => toggle(setSelected, e.id)}
-                        expanded={expanded.has(e.id)}
-                        onToggleExpand={() => toggle(setExpanded, e.id)}
-                        onAction={openDialog}
-                      />
-                    ))}
-                  </div>
-                )}
-              </div>
-            );
-          })}
+          {visible.map(e => (
+            <Item
+              key={e.id}
+              e={e}
+              mode={mode}
+              showPatient
+              selected={selected.has(e.id)}
+              onToggleSelect={() => toggle(setSelected, e.id)}
+              expanded={expanded.has(e.id)}
+              onToggleExpand={() => toggle(setExpanded, e.id)}
+              onAction={openDialog}
+            />
+          ))}
         </div>
       )}
 
