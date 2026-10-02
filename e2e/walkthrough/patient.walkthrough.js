@@ -4,7 +4,7 @@
 const { shoot, requireVisible, portalTest } = require('./helpers');
 
 const test = portalTest('patient', 'PATIENT_PHONE and PATIENT_PASSWORD');
-test.describe.configure({ mode: 'serial' });
+// Independent tests: a screen that fails must not stop the ones after it.
 
 async function open(page, path) {
   await page.goto(path);
@@ -14,7 +14,7 @@ async function open(page, path) {
 test('04a Today screen', async ({ page }) => {
   await open(page, '/patient/today');
   await requireVisible(test, page.locator('.app-shell, main').first(), 'Today did not load');
-  await shoot(page, '04a_today', [{ n: 1, at: 'text=/health score/i' }], 1500);
+  await shoot(page, '04a_today', [], 1500);
 });
 
 test('04b Items that need attention', async ({ page }) => {
