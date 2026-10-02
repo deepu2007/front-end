@@ -80,15 +80,26 @@ export default function DashboardPage() {
     return () => { document.title = 'Previu — Patient Management'; };
   }, []);
 
-  const StatCard = ({ label, value, sub, color }) => (
-    <div className="stat-card">
-      <div className="stat-label">{label}</div>
-      <div className="stat-value" style={color ? { color } : {}}>
-        {loading ? '—' : (value ?? '—')}
-      </div>
-      {sub && <div className="stat-change">{sub}</div>}
-    </div>
-  );
+  // With `to`, the whole card is a link to the list behind the figure — the
+  // same button + .card--link pattern as the doctor dashboard.
+  const StatCard = ({ label, value, sub, color, to }) => {
+    const body = (
+      <>
+        <div className="stat-label">{label}</div>
+        <div className="stat-value" style={color ? { color } : {}}>
+          {loading ? '—' : (value ?? '—')}
+        </div>
+        {sub && <div className="stat-change">{sub}</div>}
+      </>
+    );
+    if (!to) return <div className="stat-card">{body}</div>;
+    return (
+      <button type="button" className="stat-card card--link" onClick={() => navigate(to)}
+        aria-label={`${label}: ${loading ? '—' : (value ?? '—')}. Open ${to.split('/').pop()}`}>
+        {body}
+      </button>
+    );
+  };
 
   return (
     <AppShell breadcrumbs={[{ label: 'Dashboard' }]}>
@@ -146,10 +157,10 @@ export default function DashboardPage() {
         Patients
       </div>
       <div className="stats-row fade-in-up delay-1">
-        <StatCard label="Total Patients"  value={stats.totalPatients} sub="all registered" />
-        <StatCard label="Active"          value={stats.totalActive}   sub="currently enrolled" color="var(--green)" />
-        <StatCard label="New This Month"  value={stats.newThisMonth}  sub={`since 1 ${new Date().toLocaleString('en-IN',{month:'short'})}`} color="var(--brand-accent)" />
-        <StatCard label="New This Week"   value={stats.newThisWeek}   sub="last 7 days" />
+        <StatCard label="Total Patients"  value={stats.totalPatients} sub="all registered" to="/patients" />
+        <StatCard label="Active"          value={stats.totalActive}   sub="currently enrolled" color="var(--green)" to="/patients" />
+        <StatCard label="New This Month"  value={stats.newThisMonth}  sub={`since 1 ${new Date().toLocaleString('en-IN',{month:'short'})}`} color="var(--brand-accent)" to="/patients" />
+        <StatCard label="New This Week"   value={stats.newThisWeek}   sub="last 7 days" to="/patients" />
       </div>
 
       {/* Stats row 2 — Appointments */}
@@ -158,10 +169,10 @@ export default function DashboardPage() {
         Appointments
       </div>
       <div className="stats-row fade-in-up delay-2">
-        <StatCard label="Today"           value={stats.appointmentsToday}     sub="scheduled today"       color="var(--brand-dark)" />
-        <StatCard label="Pending"         value={stats.appointmentsPending}   sub="awaiting confirmation"  color="var(--amber)" />
-        <StatCard label="Confirmed"       value={stats.appointmentsConfirmed} sub="ready to go"            color="var(--green)" />
-        <StatCard label="This Month"      value={stats.appointmentsThisMonth} sub="total appointments"     />
+        <StatCard label="Today"           value={stats.appointmentsToday}     sub="scheduled today"       color="var(--brand-dark)" to="/appointments" />
+        <StatCard label="Pending"         value={stats.appointmentsPending}   sub="awaiting confirmation"  color="var(--amber)" to="/appointments" />
+        <StatCard label="Confirmed"       value={stats.appointmentsConfirmed} sub="ready to go"            color="var(--green)" to="/appointments" />
+        <StatCard label="This Month"      value={stats.appointmentsThisMonth} sub="total appointments"     to="/appointments" />
       </div>
 
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 22 }}>
