@@ -3,8 +3,8 @@
 //
 // The doctor's working queue of CRITICAL escalations — acknowledge, resolve,
 // snooze, assign to a navigator, suggest a specialist. It used to be the last
-// panel on the Analytics page; it is its own page (and sidebar item) so the
-// queue is one click from anywhere and Analytics stays a read-only overview.
+// panel on the old Analytics page; it is its own page (and sidebar item) so the
+// queue is one click from anywhere.
 //
 // EscalationQueue fetches its own rows and reloads itself after every action.
 // The overdue count in the header is a separate light fetch of the open list,

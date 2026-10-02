@@ -1,6 +1,6 @@
 // src/components/DistributionBar.jsx
 //
-// Horizontal proportion bars for the doctor portal (Home and Analytics). A bar
+// Horizontal proportion bars for the doctor portal (the Dashboard). A bar
 // chart rather than a donut because these are parts of a whole read against each
 // other, and the counts matter as much as the proportions — both are labelled.
 // rows: [{ label, count, color }] where color is a CSS var such as 'var(--red)'.

@@ -1,6 +1,6 @@
 // src/components/EscalationQueue.jsx
 //
-// The working queue for CRITICAL escalations. Shared by the doctor Analytics
+// The working queue for CRITICAL escalations. Shared by the doctor Dashboard
 // page (mode="doctor") and the navigator Dashboard (mode="navigator") so the two
 // roles see one list with different actions, not two look-alikes to keep in sync.
 //
