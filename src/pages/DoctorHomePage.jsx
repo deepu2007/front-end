@@ -199,7 +199,7 @@ export default function DoctorHomePage() {
     { label: 'High-risk patients', value: highRisk.length, sub: `of ${patients.length} assigned`, icon: 'people', tone: 'amber', to: '/doctor/patients' },
     { label: 'Coming up', value: upcoming.length, sub: 'next appointments', icon: 'clock', tone: 'green', to: '/doctor/appointments' },
     { label: 'Patients in cohort', value: cohortSize, sub: 'assigned to you', icon: 'people', tone: 'blue', to: '/doctor/patients' },
-    { label: 'Pending actions', value: pendingActions, sub: 'action items open', icon: 'clipboard', tone: 'amber', to: '/doctor/analytics' },
+    { label: 'Pending actions', value: pendingActions, sub: 'action items open', icon: 'clipboard', tone: 'amber', to: '/doctor/patients' },
   ];
 
   return (
