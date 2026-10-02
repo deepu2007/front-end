@@ -182,6 +182,9 @@ export default function DoctorHomePage() {
     return acc;
   }, {});
 
+  // Whole-card links: a click on an inner button (a visit row, the footer
+  // button) keeps its own action instead of also opening the list.
+  const openList = (e, to) => { if (!e.target.closest('button')) navigate(to); };
   const openVisit = a => navigate(`/doctor/appointments/${a.id}`);
   const greeting = (() => {
     const h = new Date().getHours();
@@ -189,13 +192,14 @@ export default function DoctorHomePage() {
   })();
 
   const stats = [
-    { label: 'Today', value: today.length, sub: `${toSee} still to see`, icon: 'calendar', tone: 'blue' },
+    { label: 'Today', value: today.length, sub: `${toSee} still to see`, icon: 'calendar', tone: 'blue',
+      to: '/doctor/appointments' },
     { label: 'Needs you now', value: alertGroups.length, sub: `patients · ${unacked.length} unacknowledged critical alert${unacked.length === 1 ? '' : 's'}`, icon: 'alert', tone: 'red', alert: alertGroups.length > 0,
-      onClick: () => navigate('/doctor/escalations'), repeat: true },
-    { label: 'High-risk patients', value: highRisk.length, sub: `of ${patients.length} assigned`, icon: 'people', tone: 'amber' },
-    { label: 'Coming up', value: upcoming.length, sub: 'next appointments', icon: 'clock', tone: 'green' },
-    { label: 'Patients in cohort', value: cohortSize, sub: 'assigned to you', icon: 'people', tone: 'blue' },
-    { label: 'Pending actions', value: pendingActions, sub: 'action items open', icon: 'clipboard', tone: 'amber' },
+      to: '/doctor/escalations', repeat: true },
+    { label: 'High-risk patients', value: highRisk.length, sub: `of ${patients.length} assigned`, icon: 'people', tone: 'amber', to: '/doctor/patients' },
+    { label: 'Coming up', value: upcoming.length, sub: 'next appointments', icon: 'clock', tone: 'green', to: '/doctor/appointments' },
+    { label: 'Patients in cohort', value: cohortSize, sub: 'assigned to you', icon: 'people', tone: 'blue', to: '/doctor/patients' },
+    { label: 'Pending actions', value: pendingActions, sub: 'action items open', icon: 'clipboard', tone: 'amber', to: '/doctor/analytics' },
   ];
 
   return (
@@ -227,7 +231,7 @@ export default function DoctorHomePage() {
               <div className="stat-change">{s.sub}</div>
               {s.repeat && !loading && (
                 <div className="card-list" style={{ marginTop: 12 }}>
-                  {repeatAlerts.slice(0, 3).map(g => (
+                  {repeatAlerts.slice(0, 1).map(g => (
                     <div key={g.key} className="card-row-body">
                       <div className="card-row-title">
                         {patientName(g.latest)}{' '}
@@ -238,8 +242,8 @@ export default function DoctorHomePage() {
                       </div>
                     </div>
                   ))}
-                  {repeatAlerts.length > 3 && (
-                    <div className="card-row-meta">+{repeatAlerts.length - 3} more with 2+ alerts</div>
+                  {repeatAlerts.length > 1 && (
+                    <div className="card-row-meta">+{repeatAlerts.length - 1} more patient{repeatAlerts.length - 1 === 1 ? '' : 's'} with 2+ alerts</div>
                   )}
                   {repeatAlerts.length === 0 && alertGroups.length > 0 && (
                     <div className="card-row-meta">No patient has 2+ critical alerts.</div>
@@ -250,18 +254,18 @@ export default function DoctorHomePage() {
             </>
           );
           const cls = `stat-card${s.alert ? ' stat-card--alert' : ''}`;
-          return s.onClick ? (
-            <button key={s.label} type="button" className={cls} onClick={s.onClick}
-              aria-label={`${s.label}: ${s.value}. Open escalations`}
-              style={{ width: '100%', textAlign: 'left', font: 'inherit', color: 'inherit', cursor: 'pointer' }}>
+          return (
+            <button key={s.label} type="button" className={`${cls} card--link`} onClick={() => navigate(s.to)}
+              aria-label={`${s.label}: ${s.value}. Open ${s.to.split('/').pop()}`}>
               {body}
             </button>
-          ) : <div key={s.label} className={cls}>{body}</div>;
+          );
         })}
       </div>
 
-      <div className="detail-grid">
-        <div className="card fade-in-up delay-2 detail-grid-span">
+      <div className="detail-grid detail-grid--2">
+        <div className="card fade-in-up delay-2 card--link" role="link" tabIndex={0}
+          onClick={e => openList(e, '/doctor/appointments')} onKeyDown={e => e.key === 'Enter' && openList(e, '/doctor/appointments')}>
           <div className="card-title">Today's schedule</div>
           {loading ? (
             <div className="skeleton skeleton--row" />
@@ -282,7 +286,8 @@ export default function DoctorHomePage() {
           )}
         </div>
 
-        <div className="card fade-in-up delay-4 detail-grid-span">
+        <div className="card fade-in-up delay-2 card--link" role="link" tabIndex={0}
+          onClick={e => openList(e, '/doctor/appointments')} onKeyDown={e => e.key === 'Enter' && openList(e, '/doctor/appointments')}>
           <div className="card-title">Coming up</div>
           {loading ? (
             <div className="skeleton skeleton--row" />
@@ -297,7 +302,8 @@ export default function DoctorHomePage() {
             onClick={() => navigate('/doctor/appointments')}>All appointments →</button>
         </div>
 
-        <section className="card fade-in-up delay-4">
+        <section className="card fade-in-up delay-3 card--link" role="link" tabIndex={0}
+          onClick={e => openList(e, '/doctor/patients')} onKeyDown={e => e.key === 'Enter' && openList(e, '/doctor/patients')}>
           <div className="card-title">Risk distribution</div>
           {loading ? <div className="skeleton skeleton--row" /> : (
             <DistributionBar
@@ -313,7 +319,8 @@ export default function DoctorHomePage() {
           )}
         </section>
 
-        <section className="card fade-in-up delay-4">
+        <section className="card fade-in-up delay-3 card--link" role="link" tabIndex={0}
+          onClick={e => openList(e, '/doctor/appointments')} onKeyDown={e => e.key === 'Enter' && openList(e, '/doctor/appointments')}>
           <div className="card-title">Appointments</div>
           {loading ? <div className="skeleton skeleton--row" /> : (
             <DistributionBar
