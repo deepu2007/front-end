@@ -601,7 +601,7 @@ function shortItemTitle(description) {
   return (dash > -1 ? first.slice(0, dash) : first).replace(/\.\s*$/, '').trim() || 'Care plan item';
 }
 
-export default function PatientTodayView({ patient, summary, journey }) {
+export default function PatientTodayView({ patient, summary, journey, labReminders = [] }) {
   const navigate = useNavigate();
   const [attentionOpen, setAttentionOpen] = useState(false);
 
@@ -624,6 +624,16 @@ export default function PatientTodayView({ patient, summary, journey }) {
   const followUpBooked = !!journey.nextMilestone && !journey.nextMilestone.tentative;
 
   const attentionRows = [
+    // Lab-day reminders first: a collection today or tomorrow is the most
+    // time-sensitive thing on the list (the WhatsApp reminders go out at the
+    // same moments — see utils/labTestReminders.js).
+    ...labReminders.map(r => ({
+      key: `lab-${r.id}`,
+      icon: 'vial',
+      title: r.title,
+      meta: r.meta,
+      to: r.to,
+    })),
     ...(summary.openItems || []).map(item => ({
       key: `care-${item.id}`,
       icon: 'clipboard',

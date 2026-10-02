@@ -33,6 +33,7 @@
 
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { doctorTab } from '../utils/escalationState';
+import { labOrdersFrom, labTestReminders } from '../utils/labTestReminders';
 
 const API_BASE = process.env.REACT_APP_API_URL
   || 'https://previuagenticplatform-production.up.railway.app/api';
@@ -133,7 +134,12 @@ export function useNotifications({ role, patientId, enabled = true, plan }) {
       ? getJson('/doctor/critical-escalations?view=ACTIVE&assignedToMe=true')
       : Promise.resolve(null));
 
-    const [conversationsRes, carePlanRes, escalationsRes, followUpRes, assignedRes] =
+    // Patient-only — lab orders, for the "test tomorrow / today" reminders.
+    sources.push(role === 'PATIENT' && patientId
+      ? getJson(`/lab-test-orders?patientId=${patientId}&page=0&size=20`)
+      : Promise.resolve(null));
+
+    const [conversationsRes, carePlanRes, escalationsRes, followUpRes, assignedRes, labOrdersRes] =
       await Promise.allSettled(sources);
 
     if (generation !== generationRef.current) return;
@@ -186,6 +192,24 @@ export function useNotifications({ role, patientId, enabled = true, plan }) {
           to: '/patient/care-plan',
         }));
     } else if (carePlanRes.status === 'rejected') {
+      anySourceFailed = true;
+    }
+
+    // ── Lab-day reminders (patient) ───────────────────────────────────────
+    // Same moments as the backend's WhatsApp reminders (see
+    // utils/labTestReminders.js). HIGH, like an open care-plan action: worth
+    // acting on today, not a clinical emergency.
+    if (labOrdersRes.status === 'fulfilled' && labOrdersRes.value) {
+      labTestReminders(labOrdersFrom(labOrdersRes.value)).forEach(r => next.push({
+        id: `lab-${r.id}`,
+        severity: 'HIGH',
+        icon: '🧪',
+        title: r.title,
+        body: r.meta,
+        at: new Date().toISOString(),
+        to: r.to,
+      }));
+    } else if (labOrdersRes.status === 'rejected') {
       anySourceFailed = true;
     }
 
