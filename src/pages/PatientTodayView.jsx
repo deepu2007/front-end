@@ -7,7 +7,7 @@
 // data-theme attribute switches between (see index.css's
 // .app-shell[data-theme="dark"] block) — this file has no theme branching
 // of its own. Rendered by PatientTodayPage, which does the data fetching
-// (summary/journey/recordsCount); this component is pure presentation over
+// (summary/journey); this component is pure presentation over
 // that same data.
 //
 // "Health Score" is a new framing over the existing backend field, not a
@@ -601,7 +601,7 @@ function shortItemTitle(description) {
   return (dash > -1 ? first.slice(0, dash) : first).replace(/\.\s*$/, '').trim() || 'Care plan item';
 }
 
-export default function PatientTodayView({ patient, summary, journey, recordsCount }) {
+export default function PatientTodayView({ patient, summary, journey }) {
   const navigate = useNavigate();
   const [attentionOpen, setAttentionOpen] = useState(false);
 
@@ -809,18 +809,6 @@ export default function PatientTodayView({ patient, summary, journey, recordsCou
               onClick={() => navigate('/patient/appointments/book')}
             />
           )}
-          <ChapterCard accent="var(--teal)" eyebrow="Your archive">
-            {[
-              { label: 'Records', value: recordsCount ?? 0 },
-              { label: 'Reviews', value: summary.triageHistoryCount ?? 0 },
-              { label: 'Care plan', value: summary.totalActionItems > 0 ? 1 : 0 },
-            ].map(row => (
-              <div key={row.label} className="today-archive-row" style={{ fontSize: 13, color: 'var(--text-secondary)' }}>
-                {row.label}
-                <span style={{ fontWeight: 700, color: 'var(--text-primary)', fontFamily: 'var(--font-mono)' }}>{row.value}</span>
-              </div>
-            ))}
-          </ChapterCard>
         </div>
       </div>
 

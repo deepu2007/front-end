@@ -844,11 +844,6 @@ body {
   cursor: pointer;
 }
 
-.today-archive-row {
-  display: flex;
-  justify-content: space-between;
-}
-
 /* Fills the hero card's own width — HealthScoreChart measures its
    scrollable plot area (ResizeObserver) and uses that real pixel width as
    its SVG viewBox width, so the chart's dot/label/font sizes stay
