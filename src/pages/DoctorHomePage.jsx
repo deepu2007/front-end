@@ -11,7 +11,6 @@ import { useNavigate } from 'react-router-dom';
 import { AppShell } from '../components/Layout';
 import EmptyState from '../components/EmptyState';
 import Icon from '../components/Icon';
-import SlideOverDrawer from '../components/doctor/SlideOverDrawer';
 import DistributionBar from '../components/DistributionBar';
 import { useAuth } from '../context/AuthContext';
 import avatarTint from '../utils/avatarTint';
@@ -90,7 +89,6 @@ export default function DoctorHomePage() {
   const [cohortStats,  setCohortStats]  = useState(null);
   const [loading,      setLoading]      = useState(true);
   const [partial,      setPartial]      = useState(false);
-  const [alertsOpen,   setAlertsOpen]   = useState(false);
 
   useEffect(() => {
     document.title = 'Home — Previu';
@@ -161,8 +159,10 @@ export default function DoctorHomePage() {
       .sort((a, b) => String(b.latest.createdAt).localeCompare(String(a.latest.createdAt)));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [escalations]);
-  const alertedPatientIds = new Set(alertGroups.map(g => g.patientId));
-  const highRiskOnly = highRisk.filter(p => !alertedPatientIds.has(p.id));
+  // The Needs you now card lists only patients with 2+ unacknowledged critical
+  // alerts, the ones most likely to be slipping. The count on the card and the
+  // Escalations page (one click away) still cover every alert.
+  const repeatAlerts = alertGroups.filter(g => g.alerts.length >= 2);
 
   // Cohort figures from the Analytics page, minus escalations (own page now).
   // "High risk" is already the High-risk patients card above, so it is not
@@ -191,7 +191,7 @@ export default function DoctorHomePage() {
   const stats = [
     { label: 'Today', value: today.length, sub: `${toSee} still to see`, icon: 'calendar', tone: 'blue' },
     { label: 'Needs you now', value: alertGroups.length, sub: `patients · ${unacked.length} unacknowledged critical alert${unacked.length === 1 ? '' : 's'}`, icon: 'alert', tone: 'red', alert: alertGroups.length > 0,
-      onClick: () => setAlertsOpen(true) },
+      onClick: () => navigate('/doctor/escalations'), repeat: true },
     { label: 'High-risk patients', value: highRisk.length, sub: `of ${patients.length} assigned`, icon: 'people', tone: 'amber' },
     { label: 'Coming up', value: upcoming.length, sub: 'next appointments', icon: 'clock', tone: 'green' },
     { label: 'Patients in cohort', value: cohortSize, sub: 'assigned to you', icon: 'people', tone: 'blue' },
@@ -225,12 +225,34 @@ export default function DoctorHomePage() {
               <div className="stat-label">{s.label}</div>
               <div className="stat-value">{loading ? '—' : s.value}</div>
               <div className="stat-change">{s.sub}</div>
+              {s.repeat && !loading && (
+                <div className="card-list" style={{ marginTop: 12 }}>
+                  {repeatAlerts.slice(0, 3).map(g => (
+                    <div key={g.key} className="card-row-body">
+                      <div className="card-row-title">
+                        {patientName(g.latest)}{' '}
+                        <span className="badge badge-critical">Critical × {g.alerts.length}</span>
+                      </div>
+                      <div className="card-row-meta">
+                        Latest {fmtTriggered(g.latest.createdAt) || '—'} · {g.latest.acuteAlertDetail || `Risk level ${g.latest.riskLevel || 'HIGH'}`}
+                      </div>
+                    </div>
+                  ))}
+                  {repeatAlerts.length > 3 && (
+                    <div className="card-row-meta">+{repeatAlerts.length - 3} more with 2+ alerts</div>
+                  )}
+                  {repeatAlerts.length === 0 && alertGroups.length > 0 && (
+                    <div className="card-row-meta">No patient has 2+ critical alerts.</div>
+                  )}
+                  {alertGroups.length > 0 && <div className="field-label">View all in Escalations →</div>}
+                </div>
+              )}
             </>
           );
           const cls = `stat-card${s.alert ? ' stat-card--alert' : ''}`;
           return s.onClick ? (
             <button key={s.label} type="button" className={cls} onClick={s.onClick}
-              aria-label={`${s.label}: ${s.value}. Show all alerts`}
+              aria-label={`${s.label}: ${s.value}. Open escalations`}
               style={{ width: '100%', textAlign: 'left', font: 'inherit', color: 'inherit', cursor: 'pointer' }}>
               {body}
             </button>
@@ -256,51 +278,6 @@ export default function DoctorHomePage() {
                 </div>
               )}
               {today.map(a => <AppointmentRow key={a.id} a={a} onOpen={openVisit} />)}
-            </div>
-          )}
-        </div>
-
-        <div className="card fade-in-up delay-3">
-          <div className="card-title">Needs you now</div>
-          {loading ? (
-            <div className="skeleton skeleton--row" />
-          ) : alertGroups.length === 0 && highRiskOnly.length === 0 ? (
-            <div className="field-text">Nothing urgent.</div>
-          ) : (
-            <div className="card-list">
-              {alertGroups.slice(0, 5).map(g => {
-                const e = g.latest;
-                const n = g.alerts.length;
-                return (
-                  <button key={g.key} type="button" className="card-row" disabled={!g.patientId}
-                    onClick={() => navigate(`/doctor/patients/${g.patientId}`)}>
-                    <div className="card-row-body">
-                      <div className="card-row-title">{patientName(e)}</div>
-                      <div className="card-row-meta">
-                        {n > 1 ? `${n} alerts · latest ` : 'Alert raised '}{fmtTriggered(e.createdAt) || '—'}
-                      </div>
-                      <div className="card-row-meta">{e.acuteAlertDetail || `Risk level ${e.riskLevel || 'HIGH'}`}</div>
-                    </div>
-                    <span className="badge badge-critical">{n > 1 ? `Critical × ${n}` : 'Critical'}</span>
-                  </button>
-                );
-              })}
-              {alertGroups.length > 5 && (
-                <button type="button" className="btn btn-secondary btn-sm"
-                  onClick={() => navigate('/doctor/escalations')}>
-                  View all {unacked.length} critical alerts ({alertGroups.length} patients) →
-                </button>
-              )}
-              {highRiskOnly.slice(0, 5).map(p => (
-                <button key={p.id} type="button" className="card-row"
-                  onClick={() => navigate(`/doctor/patients/${p.id}`)}>
-                  <div className="card-row-body">
-                    <div className="card-row-title">{p.firstName} {p.lastName}</div>
-                    <div className="card-row-meta">{p.primaryCondition || 'High triage priority'}</div>
-                  </div>
-                  <span className="badge badge-critical">High risk</span>
-                </button>
-              ))}
             </div>
           )}
         </div>
@@ -352,30 +329,6 @@ export default function DoctorHomePage() {
         </section>
       </div>
 
-      {/* Every unacknowledged critical alert, newest first — the list above
-          groups them by patient; this is the full record behind the count. */}
-      <SlideOverDrawer open={alertsOpen} title={`Critical alerts (${unacked.length})`}
-        icon="alert" onClose={() => setAlertsOpen(false)}>
-        {unacked.length === 0 ? (
-          <div className="field-text">No unacknowledged critical alerts.</div>
-        ) : (
-          <div className="card-list">
-            {[...unacked]
-              .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)))
-              .map(e => (
-                <button key={e.id} type="button" className="card-row" disabled={!e.patientId}
-                  onClick={() => navigate(`/doctor/patients/${e.patientId}`)}>
-                  <div className="card-row-body">
-                    <div className="card-row-title">{patientName(e)}</div>
-                    <div className="card-row-meta">Alert raised {fmtTriggered(e.createdAt) || '—'}</div>
-                    <div className="card-row-meta">{e.acuteAlertDetail || `Risk level ${e.riskLevel || 'HIGH'}`}</div>
-                  </div>
-                  <span className="badge badge-critical">Critical</span>
-                </button>
-              ))}
-          </div>
-        )}
-      </SlideOverDrawer>
     </AppShell>
   );
 }
