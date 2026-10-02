@@ -254,7 +254,7 @@ function UploadModal({ patientId, patient, onClose, onUploaded }) {
             <div style={{ fontSize: 10, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '1.2px', color: 'var(--brand-accent)', marginBottom: 2 }}>
               UPLOAD DOCUMENT
             </div>
-            <div style={{ fontFamily: "'Playfair Display', serif", fontSize: 18, color: 'var(--brand-dark)' }}>
+            <div style={{ fontFamily: "'Playfair Display', serif", fontSize: 18, color: 'var(--text-primary)' }}>
               Add Health Record
             </div>
           </div>
@@ -276,7 +276,7 @@ function UploadModal({ patientId, patient, onClose, onUploaded }) {
             <div className="dropzone__icon"><Icon name="paperclip" size={26} /></div>
             {file ? (
               <div>
-                <div style={{ fontWeight: 600, color: 'var(--brand-dark)', fontSize: 13 }}>{file.name}</div>
+                <div style={{ fontWeight: 600, color: 'var(--text-primary)', fontSize: 13 }}>{file.name}</div>
                 <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 2 }}>{formatFileSize(file.size)}</div>
               </div>
             ) : (
@@ -423,7 +423,7 @@ function RecordRow({ record, onDownload, onDelete, onShowReport, onRerunTriage, 
       {/* Info */}
       <div style={{ flex: 1, minWidth: 0 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 7, flexWrap: 'wrap', marginBottom: 3 }}>
-          <span style={{ fontWeight: 600, fontSize: 13, color: 'var(--brand-dark)' }}>
+          <span style={{ fontWeight: 600, fontSize: 13, color: 'var(--text-primary)' }}>
             {typeConfig.label}
           </span>
           <StatusChip status={record.processingStatus} />
@@ -545,7 +545,7 @@ function RecordRow({ record, onDownload, onDelete, onShowReport, onRerunTriage, 
         <button type="button" onClick={handleDownload} disabled={downloading} style={{
           padding: '6px 10px', border: '1px solid var(--border)',
           borderRadius: 7, background: 'var(--bg-surface)', cursor: 'pointer',
-          fontSize: 12, fontWeight: 600, color: 'var(--brand-dark)',
+          fontSize: 12, fontWeight: 600, color: 'var(--text-primary)',
           opacity: downloading ? 0.6 : 1, whiteSpace: 'nowrap',
         }}>
           {downloading ? '⏳' : '⬇ Download'}
@@ -1106,7 +1106,7 @@ export default function HealthRecordsTab({ patient, autoOpenRecordId = null }) {
           <div style={{ fontSize: 10, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '1.2px', color: 'var(--brand-accent)', marginBottom: 1 }}>
             CLINICAL DOCUMENTS
           </div>
-          <div style={{ fontFamily: "'Playfair Display', serif", fontSize: 18, color: 'var(--brand-dark)' }}>
+          <div style={{ fontFamily: "'Playfair Display', serif", fontSize: 18, color: 'var(--text-primary)' }}>
             Health Records
           </div>
         </div>
