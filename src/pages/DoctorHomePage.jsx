@@ -12,6 +12,7 @@ import { AppShell } from '../components/Layout';
 import EmptyState from '../components/EmptyState';
 import Icon from '../components/Icon';
 import DistributionBar from '../components/DistributionBar';
+import ReportReviewCard from '../components/ReportReviewCard';
 import { useAuth } from '../context/AuthContext';
 import avatarTint from '../utils/avatarTint';
 import {
@@ -262,6 +263,8 @@ export default function DoctorHomePage() {
           );
         })}
       </div>
+
+      <ReportReviewCard />
 
       <div className="detail-grid detail-grid--2">
         <section className="card fade-in-up delay-3 card--link" role="link" tabIndex={0}

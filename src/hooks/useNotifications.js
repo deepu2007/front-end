@@ -146,7 +146,12 @@ export function useNotifications({ role, patientId, enabled = true, plan }) {
       ? getJson(`/patients/${patientId}/health-records`)
       : Promise.resolve(null));
 
-    const [conversationsRes, carePlanRes, escalationsRes, followUpRes, assignedRes, labOrdersRes, recordsRes] =
+    // Staff-only — AI-analysed reports waiting for this reviewer's sign-off.
+    sources.push(role === 'PATIENT'
+      ? Promise.resolve(null)
+      : getJson('/report-reviews/pending'));
+
+    const [conversationsRes, carePlanRes, escalationsRes, followUpRes, assignedRes, labOrdersRes, recordsRes, reviewsRes] =
       await Promise.allSettled(sources);
 
     if (generation !== generationRef.current) return;
@@ -235,6 +240,23 @@ export function useNotifications({ role, patientId, enabled = true, plan }) {
           to: a.to,
         }));
     } else if (recordsRes.status === 'rejected') {
+      anySourceFailed = true;
+    }
+
+    // ── AI reports awaiting review (staff) ────────────────────────────────
+    // Doctor and navigator each have their own queue; the server drops a
+    // report from yours once you have reviewed it.
+    if (reviewsRes.status === 'fulfilled' && Array.isArray(reviewsRes.value)) {
+      reviewsRes.value.forEach(r => next.push({
+        id: `review-${r.triageResultId}`,
+        severity: r.hasAcuteAlert ? 'HIGH' : 'INFO',
+        icon: '🧠',
+        title: 'AI report awaiting your review',
+        body: [r.patientName, r.acuteAlertDetail || r.keyFindings].filter(Boolean).join(' — '),
+        at: r.createdAt,
+        to: role === 'DOCTOR' ? '/doctor/home#report-reviews' : '/dashboard#report-reviews',
+      }));
+    } else if (reviewsRes.status === 'rejected') {
       anySourceFailed = true;
     }
 
