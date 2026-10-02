@@ -1,0 +1,66 @@
+// e2e/walkthrough/patient.walkthrough.js
+// Patient-portal screens in the walkthrough deck, captured on a phone-sized
+// viewport. Read-only. Skipped without PATIENT_PHONE / PATIENT_PASSWORD.
+const { shoot, requireVisible, portalTest } = require('./helpers');
+
+const test = portalTest('patient', 'PATIENT_PHONE and PATIENT_PASSWORD');
+test.describe.configure({ mode: 'serial' });
+
+async function open(page, path) {
+  await page.goto(path);
+  await page.waitForLoadState('networkidle').catch(() => {});
+}
+
+test('04a Today screen', async ({ page }) => {
+  await open(page, '/patient/today');
+  await requireVisible(test, page.locator('.app-shell, main').first(), 'Today did not load');
+  await shoot(page, '04a_today', [{ n: 1, at: 'text=/health score/i' }], 1500);
+});
+
+test('04b Items that need attention', async ({ page }) => {
+  await open(page, '/patient/today');
+  const banner = page.getByRole('button', { name: /need(s)? attention|items?/i }).first();
+  await requireVisible(test, banner, 'No attention banner on Today for this account');
+  await banner.click();
+  await shoot(page, '04b_today_attention', [{ n: 1, at: banner }]);
+});
+
+test('03a Results', async ({ page }) => {
+  await open(page, '/patient/results');
+  await requireVisible(test, page.getByText(/what this means|what to do next/i), 'No result for this account');
+  await shoot(page, '03a_results', [], 1200);
+});
+
+test('40d Care plan', async ({ page }) => {
+  await open(page, '/patient/care-plan');
+  await requireVisible(test, page.locator('.card').first(), 'Care plan did not load');
+  await shoot(page, '40d_pat_careplan', [{ n: 1, at: page.getByText(/order these tests/i) }]);
+});
+
+test('30b My appointments', async ({ page }) => {
+  await open(page, '/patient/appointments');
+  await requireVisible(test, page.locator('.card, .card-row').first(), 'Appointments did not load');
+  await shoot(page, '30b_pat_appts');
+});
+
+test('34 Lab test orders', async ({ page }) => {
+  await open(page, '/patient/lab-tests');
+  const first = page.locator('a[href*="/patient/lab-tests/"], .card-row').first();
+  await requireVisible(test, first, 'No lab-test orders for this account');
+  await shoot(page, '34a_pat_lab_orders');
+  await first.click();
+  await requireVisible(test, page.getByText(/ordered|confirmed|sample|report/i), 'Order detail did not load');
+  await shoot(page, '34b_pat_lab_detail');
+});
+
+test('60a Documents', async ({ page }) => {
+  await open(page, '/patient/records');
+  await requireVisible(test, page.locator('.card, .card-row').first(), 'Records did not load');
+  await shoot(page, '60a_pat_documents_tab');
+});
+
+test('05 Ask Previu (empty chat)', async ({ page }) => {
+  await open(page, '/patient/chat');
+  await requireVisible(test, page.locator('textarea, input[type=text]').first(), 'Chat did not load');
+  await shoot(page, '05a_ask_empty');
+});

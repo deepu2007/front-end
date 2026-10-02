@@ -60,3 +60,25 @@ still gets full coverage of the logged-out flows.
 
 Drop it under `e2e/<portal>/authed/`. It'll automatically pick up that
 portal's saved session — no login code needed in the spec itself.
+
+## Walkthrough screenshots (separate suite)
+
+`playwright.walkthrough.config.js` + `e2e/walkthrough/*.walkthrough.js` capture the screens used in the product
+walkthrough deck (`docs/walkthrough`) from the deployed app, with the deck's red numbered call-outs drawn on.
+It is not part of the regression suite (the default config never matches `*.walkthrough.js`).
+
+```bash
+npm run e2e:walkthrough                                                       # patient (phone), navigator, doctor
+npx playwright test -c playwright.walkthrough.config.js --project=walkthrough-doctor
+```
+
+- Output: `e2e/walkthrough/screenshots/<slide-image-name>.png` (gitignored), named after the deck's images so a
+  capture can replace the simulated-backend one with the same name.
+- **Read-only.** It opens pages and expands panels but never submits, books, pays, orders or uploads, so it is safe
+  against QA. The register, upload, booking, payment and order-a-test slides create data or charges and are not
+  automated; capture those by hand.
+- Needs the regression suite's credentials plus `DOCTOR_EMAIL` / `DOCTOR_PASSWORD`. A portal without credentials is
+  skipped. A screen the QA account has no data for (no appointment, no pending AI report review, no doctor-flagged
+  marker) is skipped with the reason, not failed.
+- In CI: run the **Walkthrough screenshots (Playwright)** workflow manually (Actions > Run workflow) and download the
+  `walkthrough-screenshots` artifact. It needs the `DOCTOR_EMAIL` and `DOCTOR_PASSWORD` repository secrets.
