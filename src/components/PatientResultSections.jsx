@@ -216,8 +216,12 @@ export function parseReportMarkers(result) {
 }
 
 // audience: 'patient' (default) or 'doctor' — same data, different voice.
-export function WhatThisMeans({ result, markers, markerHistory, allMarkersTo, audience = 'patient' }) {
+// initialVisible: when set, only that many key findings show until the reader
+// taps "Show N more" — keeps a long flagged list from burying the sections
+// below. Unset shows them all (the doctor view).
+export function WhatThisMeans({ result, markers, markerHistory, allMarkersTo, audience = 'patient', initialVisible }) {
   const doctor = audience === 'doctor';
+  const [showAll, setShowAll] = useState(false);
   const cfg = RISK_CONFIG[(result.consensusRiskLevel || 'LOW').toUpperCase()] || RISK_CONFIG.LOW;
   const flaggedMarkers = markers.filter(m => {
     const status = (m.status || m.severity || 'normal').toLowerCase();
@@ -261,7 +265,7 @@ export function WhatThisMeans({ result, markers, markerHistory, allMarkersTo, au
             {doctor ? 'Key findings from this report' : 'Key findings from your report'}
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-            {flaggedMarkers.map((m, i) => {
+            {(showAll || initialVisible == null ? flaggedMarkers : flaggedMarkers.slice(0, initialVisible)).map((m, i) => {
               const markerName = m.name || m.marker;
               return (
                 <MarkerPill
@@ -273,6 +277,20 @@ export function WhatThisMeans({ result, markers, markerHistory, allMarkersTo, au
               );
             })}
           </div>
+          {initialVisible != null && flaggedMarkers.length > initialVisible && (
+            <button
+              type="button"
+              aria-expanded={showAll}
+              onClick={() => setShowAll(v => !v)}
+              style={{
+                marginTop: 10, padding: 0, border: 'none', background: 'none',
+                color: 'var(--text-primary)', fontSize: 12.5, fontWeight: 700,
+                fontFamily: 'var(--font-body)', cursor: 'pointer',
+              }}
+            >
+              {showAll ? 'Show less' : `Show ${flaggedMarkers.length - initialVisible} more`}
+            </button>
+          )}
         </div>
       )}
 

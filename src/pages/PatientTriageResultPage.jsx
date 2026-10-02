@@ -58,6 +58,7 @@ export default function PatientTriageResultPage() {
   const [markerCount, setMarkerCount] = useState(null); // total, before the top-8 slice below
   const [markerHistory, setMarkerHistory] = useState({});
   const fetchedRef            = useRef(false);
+  const [tab, setTab]         = useState('meaning'); // meaning | next | documents
 
   // Full clinical report (6-tab TriageReportModal — same component navigators use).
   // Fetched lazily, only when the patient explicitly asks to see it — same
@@ -302,10 +303,117 @@ export default function PatientTriageResultPage() {
           </div>
         )}
 
-        <WhatThisMeans result={result} markers={markers} markerHistory={markerHistory}
-          allMarkersTo="/patient/markers" />
+        {/* Emergency notice stays above the tabs so it can never be missed. */}
+        {cfg.urgent && (
+          <div style={{
+            padding: '14px 16px', borderRadius: 10,
+            background: 'var(--red-bg)', border: '1.5px solid var(--red)',
+            marginBottom: 16,
+          }}>
+            <div style={{
+              fontWeight: 700, fontSize: 13, color: 'var(--red)',
+              fontFamily: 'var(--font-body)', marginBottom: 4,
+            }}>
+              If you feel unwell right now:
+            </div>
+            <p style={{
+              fontSize: 13, color: 'var(--red)', margin: 0,
+              fontFamily: 'var(--font-body)', lineHeight: 1.6,
+            }}>
+              Call <strong>112</strong> (India emergency) or go to your nearest emergency department.
+              Do not wait for a callback if your symptoms feel serious.
+            </p>
+          </div>
+        )}
 
-        <WhatToDoNext result={result} />
+        {/* Tabs — keeps "what this means", "what to do" and the source files
+            one tap apart instead of one long scroll. */}
+        <div style={{ display: 'flex', justifyContent: 'center' }}>
+          <div className="tabs-bar" role="tablist" aria-label="Result sections" style={{ marginBottom: 16 }}>
+            {[
+              { id: 'meaning', label: 'What this means' },
+              { id: 'next', label: 'What to do next' },
+              ...(result.healthRecordId ? [{ id: 'documents', label: 'Documents' }] : []),
+            ].map(t => (
+              <button
+                key={t.id}
+                type="button"
+                role="tab"
+                aria-selected={tab === t.id}
+                className={`tab-btn${tab === t.id ? ' active' : ''}`}
+                onClick={() => setTab(t.id)}
+              >
+                {t.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div role="tabpanel">
+          {tab === 'meaning' && (
+            <WhatThisMeans result={result} markers={markers} markerHistory={markerHistory}
+              allMarkersTo="/patient/markers" initialVisible={2} />
+          )}
+          {tab === 'next' && <WhatToDoNext result={result} />}
+          {tab === 'documents' && result.healthRecordId && (
+            <section style={{
+              background: 'var(--bg-surface)', borderRadius: 12, padding: '20px',
+              marginBottom: 16, border: '1px solid var(--border)',
+            }}>
+              <h2 style={{
+                fontFamily: 'var(--font-body)', fontSize: 14, fontWeight: 700,
+                color: 'var(--text-primary)', margin: '0 0 4px',
+                textTransform: 'uppercase', letterSpacing: '0.06em',
+              }}>
+                Your original documents
+              </h2>
+              <p style={{
+                fontSize: 13, color: 'var(--text-secondary)',
+                fontFamily: 'var(--font-body)', lineHeight: 1.6, margin: '0 0 14px',
+              }}>
+                This page shows your results in plain language. You can also see the
+                complete clinical report or download the original file you uploaded.
+              </p>
+              <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+                {/* --text-primary, not --brand-dark: --brand-dark goes
+                    near-black in dark theme, same as --bg-surface, which left
+                    this label invisible. Matches the sibling buttons below. */}
+                <button
+                  type="button"
+                  onClick={handleViewFullReport}
+                  disabled={reportLoading}
+                  style={{
+                    flex: 1, border: '1.5px solid var(--border, #ddd8cf)',
+                    borderRadius: 10, padding: '11px 16px',
+                    fontSize: 13, fontWeight: 600,
+                    cursor: reportLoading ? 'not-allowed' : 'pointer',
+                    opacity: reportLoading ? 0.6 : 1,
+                    color: 'var(--text-primary)', background: 'var(--bg-subtle)',
+                    fontFamily: 'var(--font-body)', minWidth: 180,
+                  }}
+                >
+                  {reportLoading ? '⏳ Loading…' : '📄 View full clinical report'}
+                </button>
+                <button
+                  type="button"
+                  onClick={handleDownloadOriginal}
+                  disabled={downloading}
+                  style={{
+                    flex: 1, border: '1.5px solid var(--border, #ddd8cf)',
+                    borderRadius: 10, padding: '11px 16px',
+                    fontSize: 13, fontWeight: 600,
+                    cursor: downloading ? 'not-allowed' : 'pointer',
+                    opacity: downloading ? 0.6 : 1,
+                    color: 'var(--text-primary)', background: 'var(--bg-subtle)',
+                    fontFamily: 'var(--font-body)', minWidth: 180,
+                  }}
+                >
+                  {downloading ? '⏳ Preparing…' : '⬇ Download original report'}
+                </button>
+              </div>
+            </section>
+          )}
+        </div>
 
         {/* Ask Previu CTA */}
         <div style={{
@@ -344,89 +452,6 @@ export default function PatientTriageResultPage() {
             💬 Ask Previu
           </button>
         </div>
-
-        {/* Emergency notice for high risk */}
-        {cfg.urgent && (
-          <div style={{
-            padding: '14px 16px', borderRadius: 10,
-            background: 'var(--red-bg)', border: '1.5px solid var(--red)',
-            marginBottom: 16,
-          }}>
-            <div style={{
-              fontWeight: 700, fontSize: 13, color: 'var(--red)',
-              fontFamily: 'var(--font-body)', marginBottom: 4,
-            }}>
-              If you feel unwell right now:
-            </div>
-            <p style={{
-              fontSize: 13, color: 'var(--red)', margin: 0,
-              fontFamily: 'var(--font-body)', lineHeight: 1.6,
-            }}>
-              Call <strong>112</strong> (India emergency) or go to your nearest emergency department.
-              Do not wait for a callback if your symptoms feel serious.
-            </p>
-          </div>
-        )}
-
-        {/* Your original documents — full clinical report + raw uploaded file */}
-        {result.healthRecordId && (
-          <section style={{
-            background: 'var(--bg-surface)', borderRadius: 12, padding: '20px',
-            marginBottom: 16, border: '1px solid var(--border, #ddd8cf)',
-          }}>
-            <h2 style={{
-              fontFamily: 'var(--font-body)', fontSize: 14, fontWeight: 700,
-              color: 'var(--text-primary)', margin: '0 0 4px',
-              textTransform: 'uppercase', letterSpacing: '0.06em',
-            }}>
-              Your original documents
-            </h2>
-            <p style={{
-              fontSize: 13, color: 'var(--text-secondary)',
-              fontFamily: 'var(--font-body)', lineHeight: 1.6, margin: '0 0 14px',
-            }}>
-              This page shows your results in plain language. You can also see the
-              complete clinical report or download the original file you uploaded.
-            </p>
-            <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-              {/* --text-primary, not --brand-dark: --brand-dark goes
-                  near-black in dark theme, same as --bg-surface, which left
-                  this label invisible. Matches the sibling buttons below. */}
-              <button
-                type="button"
-                onClick={handleViewFullReport}
-                disabled={reportLoading}
-                style={{
-                  flex: 1, border: '1.5px solid var(--border, #ddd8cf)',
-                  borderRadius: 10, padding: '11px 16px',
-                  fontSize: 13, fontWeight: 600,
-                  cursor: reportLoading ? 'not-allowed' : 'pointer',
-                  opacity: reportLoading ? 0.6 : 1,
-                  color: 'var(--text-primary)', background: 'var(--bg-subtle)',
-                  fontFamily: 'var(--font-body)', minWidth: 180,
-                }}
-              >
-                {reportLoading ? '⏳ Loading…' : '📄 View full clinical report'}
-              </button>
-              <button
-                type="button"
-                onClick={handleDownloadOriginal}
-                disabled={downloading}
-                style={{
-                  flex: 1, border: '1.5px solid var(--border, #ddd8cf)',
-                  borderRadius: 10, padding: '11px 16px',
-                  fontSize: 13, fontWeight: 600,
-                  cursor: downloading ? 'not-allowed' : 'pointer',
-                  opacity: downloading ? 0.6 : 1,
-                  color: 'var(--text-primary)', background: 'var(--bg-subtle)',
-                  fontFamily: 'var(--font-body)', minWidth: 180,
-                }}
-              >
-                {downloading ? '⏳ Preparing…' : '⬇ Download original report'}
-              </button>
-            </div>
-          </section>
-        )}
 
         {/* Navigation */}
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
