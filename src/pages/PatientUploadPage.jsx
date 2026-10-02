@@ -230,7 +230,7 @@ export default function PatientUploadPage() {
                   display: 'flex', alignItems: 'center', justifyContent: 'center',
                   fontSize: 12, fontWeight: 700,
                   background: s.done ? 'var(--green)' : s.active ? 'var(--brand-dark)' : 'var(--bg-hover)',
-                  color: s.done || s.active ? 'var(--text-inverse)' : 'var(--text-muted)',
+                  color: s.done ? 'var(--text-inverse)' : s.active ? 'var(--text-on-brand-dark)' : 'var(--text-muted)',
                 }}>
                   {s.done ? '✓' : s.active && !s.done ? '●' : i + 1}
                 </div>
@@ -289,7 +289,7 @@ export default function PatientUploadPage() {
                     style={{
                       marginTop: 10, padding: '8px 16px',
                       border: 'none', borderRadius: 'var(--radius-md)',
-                      background: 'var(--brand-dark)', color: 'var(--text-inverse)',
+                      background: 'var(--brand-dark)', color: 'var(--text-on-brand-dark)',
                       fontSize: 13, fontWeight: 600, cursor: 'pointer',
                       fontFamily: 'var(--font-body)',
                     }}
