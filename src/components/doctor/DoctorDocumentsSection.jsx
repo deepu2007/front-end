@@ -191,7 +191,7 @@ export default function DoctorDocumentsSection({ patientId }) {
               </div>
               <div style={{ flex: 1, minWidth: 160 }}>
                 <div style={{
-                  fontSize: 13, fontWeight: 600, color: 'var(--brand-dark)',
+                  fontSize: 13, fontWeight: 600, color: 'var(--text-primary)',
                   overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
                 }}>
                   {record.fileName}
