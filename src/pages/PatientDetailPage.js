@@ -69,6 +69,8 @@ export default function PatientDetailPage() {
   const [loading,      setLoading]      = useState(true);
   const [recommendedRetests, setRecommendedRetests] = useState(0);
   const [latestLifestyleTriage, setLatestLifestyleTriage] = useState(null);
+  // Markers the treating doctor flagged as needing attention on the latest report.
+  const [flaggedMarkers, setFlaggedMarkers] = useState([]);
 
   // Reschedule modal state — kept local to this component, not in URL/global state
   const [rescheduleTarget, setRescheduleTarget] = useState(null); // appointment object or null
@@ -131,6 +133,7 @@ export default function PatientDetailPage() {
         const [latest] = bloodTests.sort((a, b) =>
           new Date(b.createdAt || b.drawDate) - new Date(a.createdAt || a.drawDate));
         setLatestLifestyleTriage(latest || null);
+        setFlaggedMarkers(latest?.highlightedMarkers || []);
       })
       .catch(() => {});
   }, [id]);
@@ -294,6 +297,23 @@ export default function PatientDetailPage() {
       {/* ── OVERVIEW ── */}
       {activeTab === 'Overview' && (
         <div className="detail-grid">
+          {flaggedMarkers.length > 0 && (
+            <div className="card fade-in-up detail-grid-span">
+              <div className="card-title"><span className="card-title-icon"><Icon name="alert" size={15} /></span>Flagged by the doctor</div>
+              <div className="field-text">
+                Markers the doctor picked as needing attention on the latest report.
+                A retest has been suggested for each, in the Care Plan.
+              </div>
+              <div className="toolbar" style={{ marginTop: 10 }}>
+                {flaggedMarkers.map(m => (
+                  <span key={m.markerName} className="badge badge-moderate">{m.markerName}</span>
+                ))}
+                <button type="button" className="btn btn-ghost btn-sm" onClick={() => setActiveTab('Care Plan')}>
+                  View care plan →
+                </button>
+              </div>
+            </div>
+          )}
           <div className="card fade-in-up">
             <div className="card-title"><span className="card-title-icon"><Icon name="phone" size={15} /></span>Contact Details</div>
             <InfoRow label="Mobile"    value={patient.phone} />
