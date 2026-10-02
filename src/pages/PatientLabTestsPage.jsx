@@ -12,6 +12,7 @@ import EmptyState from '../components/EmptyState';
 import { usePatient } from '../context/PatientContext';
 import api from '../services/api';
 import Icon from '../components/Icon';
+import { PANEL_TIER_DISPLAY_NAMES } from '../utils/labTestReminders';
 
 const STATUS_COLORS = {
   ORDERED:          { bg: 'var(--amber-bg)', color: 'var(--amber)' },
@@ -78,14 +79,6 @@ function formatTime(timeStr) {
 // here ONLY so a patient's past ONCOVERYX order still shows a readable name
 // instead of falling back to a raw SKU string — it is no longer offered for
 // new orders anywhere. TUMOUR_MALE/TUMOUR_FEMALE added as its replacement.
-const PANEL_TIER_DISPLAY_NAMES = {
-  T1: 'T1 — Essential Panel',
-  T2: 'T2 — Standard Panel',
-  T3: 'T3 — Precision Panel',
-  ONCOVERYX: 'ONCOVERYX — Cancer Panel',
-  TUMOUR_MALE: 'Tumour Panel (Male)',
-  TUMOUR_FEMALE: 'Tumour Panel (Female)',
-};
 
 function OrderCard({ order, onClick }) {
   const s     = statusStyle(order.status);
