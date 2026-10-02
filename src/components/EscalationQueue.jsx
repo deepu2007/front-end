@@ -19,6 +19,7 @@
 // receive their own patients' rows — the server enforces that, not this file.
 
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { doctorEscalationAPI } from '../services/doctorApi';
 import {
@@ -120,7 +121,12 @@ function Dialog({ title, sub, onClose, children }) {
     return () => document.removeEventListener('keydown', onKey);
   }, [onClose]);
 
-  return (
+  // Portalled to <body>: the queue sits inside a `.card.fade-in-up`, whose
+  // animation leaves `transform: translateY(0)` behind. Any transform makes
+  // the card the containing block for `position: fixed`, so rendered in place
+  // the backdrop covered only the card and the dialog was centred on the card —
+  // off-screen when the list was long.
+  return createPortal(
     <div className="dialog-backdrop" onClick={onClose}>
       <div
         className="dialog"
@@ -133,7 +139,8 @@ function Dialog({ title, sub, onClose, children }) {
         {sub && <div className="dialog-sub">{sub}</div>}
         {children}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 
