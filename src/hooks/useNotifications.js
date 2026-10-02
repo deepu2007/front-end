@@ -32,6 +32,7 @@
 // endpoint degrades that section only, rather than emptying the bell.
 
 import { useState, useEffect, useCallback, useRef } from 'react';
+import { doctorTab } from '../utils/escalationState';
 
 const API_BASE = process.env.REACT_APP_API_URL
   || 'https://previuagenticplatform-production.up.railway.app/api';
@@ -111,7 +112,11 @@ export function useNotifications({ role, patientId, enabled = true, plan }) {
     // at all (TC-N002) — see DoctorPortalController.getCriticalEscalations.
     sources.push(role === 'PATIENT'
       ? Promise.resolve(null)
-      : getJson('/doctor/critical-escalations'));
+      : getJson(role === 'DOCTOR'
+          // A doctor's list includes what a navigator already acknowledged but
+          // no doctor has reviewed, which the default (open) view leaves out.
+          ? '/doctor/critical-escalations?view=ACTIVE'
+          : '/doctor/critical-escalations'));
 
     // Navigator-only — "book this follow-up" reminders. Self-scoped to the
     // calling navigator's own assigned patients (unlike the org-wide
@@ -189,7 +194,9 @@ export function useNotifications({ role, patientId, enabled = true, plan }) {
     // is computed here from notifiedAt rather than trusting a server field that
     // may not exist yet, so the badge is correct even before the API grows one.
     if (escalationsRes.status === 'fulfilled' && Array.isArray(escalationsRes.value)) {
-      escalationsRes.value.forEach(e => {
+      escalationsRes.value
+        .filter(e => role !== 'DOCTOR' || doctorTab(e) === 'open')
+        .forEach(e => {
         const overdue = isSlaBreached(e);
         next.push({
           id: `esc-${e.id}`,
@@ -197,7 +204,9 @@ export function useNotifications({ role, patientId, enabled = true, plan }) {
           icon: '🚨',
           title: overdue
             ? 'Escalation OVERDUE — 2h SLA breached'
-            : 'Critical escalation awaiting acknowledgement',
+            : e.status === 'ACKNOWLEDGED'
+              ? 'Critical escalation awaiting your review'
+              : 'Critical escalation awaiting acknowledgement',
           body: e.acuteAlertDetail || `Risk level ${e.riskLevel || 'HIGH'}`,
           at: e.notifiedAt || e.createdAt,
           // Deep-links to the specific patient this escalation is about —
