@@ -34,6 +34,8 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { doctorTab } from '../utils/escalationState';
 import { labOrdersFrom, labTestReminders } from '../utils/labTestReminders';
+import { labReportAlerts } from '../utils/labReportAlerts';
+import { isLabTestSuggestion, LAB_TEST_ORDER_PATH } from '../utils/labTestSuggestion';
 
 const API_BASE = process.env.REACT_APP_API_URL
   || 'https://previuagenticplatform-production.up.railway.app/api';
@@ -139,7 +141,12 @@ export function useNotifications({ role, patientId, enabled = true, plan }) {
       ? getJson(`/lab-test-orders?patientId=${patientId}&page=0&size=20`)
       : Promise.resolve(null));
 
-    const [conversationsRes, carePlanRes, escalationsRes, followUpRes, assignedRes, labOrdersRes] =
+    // Patient-only — health records, for the "your lab report is ready" alert.
+    sources.push(role === 'PATIENT' && patientId
+      ? getJson(`/patients/${patientId}/health-records`)
+      : Promise.resolve(null));
+
+    const [conversationsRes, carePlanRes, escalationsRes, followUpRes, assignedRes, labOrdersRes, recordsRes] =
       await Promise.allSettled(sources);
 
     if (generation !== generationRef.current) return;
@@ -189,7 +196,8 @@ export function useNotifications({ role, patientId, enabled = true, plan }) {
           // strips its own [AUTO] metadata now (see ActionItemDescription).
           body: i.description,
           at: i.createdAt,
-          to: '/patient/care-plan',
+          // A doctor's lab-test suggestion goes straight to the order flow.
+          to: isLabTestSuggestion(i.description) ? LAB_TEST_ORDER_PATH : '/patient/care-plan',
         }));
     } else if (carePlanRes.status === 'rejected') {
       anySourceFailed = true;
@@ -210,6 +218,23 @@ export function useNotifications({ role, patientId, enabled = true, plan }) {
         to: r.to,
       }));
     } else if (labOrdersRes.status === 'rejected') {
+      anySourceFailed = true;
+    }
+
+    // ── Lab report arrived (patient) ──────────────────────────────────────
+    // A finished report imported from the lab partner (see utils/labReportAlerts.js).
+    if (recordsRes.status === 'fulfilled' && recordsRes.value) {
+      labReportAlerts(Array.isArray(recordsRes.value) ? recordsRes.value : recordsRes.value.content)
+        .forEach(a => next.push({
+          id: `report-${a.id}`,
+          severity: 'HIGH',
+          icon: '📄',
+          title: a.title,
+          body: a.body,
+          at: a.at,
+          to: a.to,
+        }));
+    } else if (recordsRes.status === 'rejected') {
       anySourceFailed = true;
     }
 

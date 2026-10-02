@@ -30,6 +30,7 @@ import ErrorBoundary from '../ErrorBoundary';
 import EffectivePanelTab from '../healthrecords/EffectivePanelTab';
 import PatientConfoundsTab from '../healthrecords/PatientConfoundsTab';
 import Icon from '../Icon';
+import LabTestSuggestionPicker from './LabTestSuggestionPicker';
 
 // ── Adapter: TriageReportDto → TriageReportModal prop shapes ──────────────────
 
@@ -684,7 +685,7 @@ const PRIORITY_MAP = {
 
 const MAX_DESC = 200;
 
-function DoctorPrescriptionSection({ doctorItems, onToggleItem, onAddItem }) {
+function DoctorPrescriptionSection({ patientId, doctorItems, onToggleItem, onAddItem }) {
   const [newDesc,     setNewDesc]     = useState('');
   const [newPriority, setNewPriority] = useState('ROUTINE');
   const [adding,      setAdding]      = useState(false);
@@ -732,6 +733,8 @@ function DoctorPrescriptionSection({ doctorItems, onToggleItem, onAddItem }) {
         </div>
         <div style={{ flex: 1, height: 1, background: 'var(--rpt-line-strong)' }} />
       </div>
+
+      <LabTestSuggestionPicker patientId={patientId} onAddItem={onAddItem} />
 
       <div style={{
         background: 'var(--rpt-surface)',
@@ -1023,6 +1026,7 @@ function CombinedActionPlanTab({
         drawDate={healthRecord.drawDate}
       />
       <DoctorPrescriptionSection
+        patientId={patientAdapted?.id}
         doctorItems={doctorItems}
         onToggleItem={onToggleItem}
         onAddItem={onAddItem}
