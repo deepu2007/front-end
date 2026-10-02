@@ -1,0 +1,53 @@
+// playwright.walkthrough.config.js
+//
+// A separate, screenshot-only suite for the product walkthrough deck
+// (docs/walkthrough). It walks the screens the deck shows, in the real
+// deployed app, and saves a PNG per slide to e2e/walkthrough/screenshots/.
+//
+//   npm run e2e:walkthrough            # all three portals
+//   npx playwright test -c playwright.walkthrough.config.js --project=walkthrough-doctor
+//
+// It is NOT part of the regression suite: the main playwright.config.js never
+// matches *.walkthrough.js, and CI runs this only from the manual
+// "Walkthrough screenshots" workflow. It is read-only: it opens pages and
+// expands panels but never submits a form, books, pays, orders or uploads, so
+// it is safe to point at QA. (The deck's register, upload, booking, payment and
+// order-a-test slides create real data or charges and are not automated here.)
+//
+// Same environment as the regression suite (see e2e/README.md), plus
+// DOCTOR_EMAIL / DOCTOR_PASSWORD for the doctor portal. A portal without
+// credentials is skipped, not failed.
+
+const { defineConfig, devices } = require('@playwright/test');
+
+const BASE_URL = process.env.PREVIU_BASE_URL || 'https://previu-nav-app.vercel.app';
+const DESKTOP = { ...devices['Desktop Chrome'], viewport: { width: 1360, height: 1000 }, deviceScaleFactor: 2 };
+const PHONE = {
+  ...devices['Desktop Chrome'], viewport: { width: 390, height: 844 }, deviceScaleFactor: 2,
+  isMobile: true, hasTouch: true,
+};
+
+module.exports = defineConfig({
+  testDir: './e2e',
+  fullyParallel: false,
+  workers: 1,
+  retries: 0,
+  timeout: 90_000,
+  reporter: [['list']],
+  use: {
+    baseURL: BASE_URL,
+    colorScheme: 'dark',
+    timezoneId: 'Asia/Kolkata',
+    screenshot: 'off',
+    video: 'off',
+    trace: 'off',
+  },
+  projects: [
+    { name: 'setup-navigator', testMatch: 'setup/navigator.setup.js' },
+    { name: 'setup-doctor', testMatch: 'setup/doctor.setup.js' },
+    { name: 'setup-patient', testMatch: 'setup/patient.setup.js' },
+    { name: 'walkthrough-navigator', use: DESKTOP, testMatch: 'walkthrough/navigator.walkthrough.js', dependencies: ['setup-navigator'] },
+    { name: 'walkthrough-doctor', use: DESKTOP, testMatch: 'walkthrough/doctor.walkthrough.js', dependencies: ['setup-doctor'] },
+    { name: 'walkthrough-patient', use: PHONE, testMatch: 'walkthrough/patient.walkthrough.js', dependencies: ['setup-patient'] },
+  ],
+});

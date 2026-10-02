@@ -1,0 +1,50 @@
+name: Walkthrough screenshots (Playwright)
+
+# Captures the screens used in the product walkthrough deck (docs/walkthrough)
+# from the deployed QA app, read-only, and uploads them as an artifact. Manual
+# only: it is not a regression check, and it should run when the deck needs
+# refreshing. See playwright.walkthrough.config.js.
+on:
+  workflow_dispatch:
+
+jobs:
+  screenshots:
+    name: Capture walkthrough screenshots
+    runs-on: ubuntu-latest
+
+    env:
+      PREVIU_BASE_URL: ${{ secrets.PREVIU_BASE_URL }}
+      NAVIGATOR_EMAIL: ${{ secrets.NAVIGATOR_EMAIL }}
+      NAVIGATOR_PASSWORD: ${{ secrets.NAVIGATOR_PASSWORD }}
+      DOCTOR_EMAIL: ${{ secrets.DOCTOR_EMAIL }}
+      DOCTOR_PASSWORD: ${{ secrets.DOCTOR_PASSWORD }}
+      PATIENT_PHONE: ${{ secrets.PATIENT_PHONE }}
+      PATIENT_PASSWORD: ${{ secrets.PATIENT_PASSWORD }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install Playwright browsers
+        run: npx playwright install --with-deps chromium
+
+      - name: Capture screenshots
+        run: npm run e2e:walkthrough
+
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: walkthrough-screenshots
+          path: e2e/walkthrough/screenshots/
+          if-no-files-found: warn
+          retention-days: 14
