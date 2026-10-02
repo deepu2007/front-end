@@ -187,7 +187,7 @@ function ReportHeader({ report, patient, onDownload }) {
             title="Download PDF"
             style={{
               marginLeft: 8,
-              background: 'var(--brand-dark)', color: 'var(--text-inverse)',
+              background: 'var(--brand-dark)', color: 'var(--text-on-brand-dark)',
               border: 'none', borderRadius: 7,
               padding: '7px 13px', fontSize: 12, fontWeight: 600,
               cursor: 'pointer', fontFamily: 'var(--rpt-fs)',
@@ -782,7 +782,7 @@ function DoctorPrescriptionSection({ doctorItems, onToggleItem, onAddItem }) {
           disabled={adding || !newDesc.trim()}
           style={{
             background: adding || !newDesc.trim() ? 'var(--rpt-ink-5)' : 'var(--brand-dark)',
-            color: 'var(--text-inverse)', border: 'none', borderRadius: 7,
+            color: 'var(--text-on-brand-dark)', border: 'none', borderRadius: 7,
             padding: '8px 18px', fontSize: 13, fontWeight: 600,
             fontFamily: 'var(--rpt-fs)', cursor: adding || !newDesc.trim() ? 'not-allowed' : 'pointer',
             transition: 'background .15s',
