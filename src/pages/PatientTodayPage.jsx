@@ -3,14 +3,14 @@
 //
 // The light-assistant-mode landing screen (PatientSettingsPage's "Light"
 // option) — a status-first summary shown post-login instead of jumping
-// straight into the Previu Assistant chat. The chat screen (/patient/chat,
-// "Previu Assistant" in the sidebar) stays reachable separately, and stays
+// straight into Ask Previu chat. The chat screen (/patient/chat,
+// "Ask Previu" in the sidebar) stays reachable separately, and stays
 // the only place for the care-plan/bio-age stat cards and the book
 // appointment/order lab test/view care plan quick actions — see
 // ChatWindow.jsx/WelcomeBubble.jsx's isLightMode handling. This page
 // intentionally does not duplicate them.
 //
-// This file only fetches the data (summary/journey/recordsCount) and
+// This file only fetches the data (summary/journey) and
 // handles the HEAVY-mode redirect/loading states; the screen itself is
 // PatientTodayView, shared by both portal appearance themes (see its own
 // header comment) — formatShortDate/AskPreviuBar below are exported for it
@@ -24,7 +24,6 @@
 //   - healthJourneyAPI.get — the timeline + latest/next milestone
 //     (backend: HealthJourneyService, computed from registration date +
 //     triage history + upcoming appointments; nothing new is stored).
-//   - healthRecordAPI.list — record count for the summary bar.
 
 import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -32,7 +31,7 @@ import { PatientAppShell } from '../components/PatientLayout';
 import { usePatient } from '../context/PatientContext';
 import { useHeavyAssistantRedirect } from '../hooks/useHeavyAssistantRedirect';
 import { fetchPatientSummary } from '../services/patientSummary';
-import { healthJourneyAPI, healthRecordAPI } from '../services/api';
+import { healthJourneyAPI } from '../services/api';
 import Icon from '../components/Icon';
 import PatientTodayView from './PatientTodayView';
 
@@ -105,7 +104,6 @@ export default function PatientTodayPage() {
 
   const [summary, setSummary] = useState(null); // null = loading
   const [journey, setJourney] = useState(null);
-  const [recordsCount, setRecordsCount] = useState(null);
 
   const fetchedRef = useRef(false);
 
@@ -130,10 +128,6 @@ export default function PatientTodayPage() {
         console.error('PatientTodayPage: health-journey fetch failed', err);
         setJourney({ startedAt: null, milestones: [], latestMilestone: null, nextMilestone: null });
       });
-
-    healthRecordAPI.list(patient.id)
-      .then(res => setRecordsCount(Array.isArray(res.data) ? res.data.length : (res.data?.content?.length ?? 0)))
-      .catch(() => setRecordsCount(0));
   }, [patient?.id, profile?.assistantMode]);
 
   if (!patient) return null; // PatientRoute already guards this route
@@ -148,7 +142,7 @@ export default function PatientTodayPage() {
     <PatientAppShell>
       {loading
         ? <TodaySkeleton />
-        : <PatientTodayView patient={patient} summary={summary} journey={journey} recordsCount={recordsCount} />}
+        : <PatientTodayView patient={patient} summary={summary} journey={journey} />}
     </PatientAppShell>
   );
 }

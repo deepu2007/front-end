@@ -274,7 +274,7 @@ export default function ChatWindow({
           <AssistantMark size={compact ? 34 : 38} solid />
           <div>
             <div style={{ fontWeight: 700, fontSize: compact ? 13 : 15, color: 'var(--text-on-brand-dark)' }}>
-              Previu Assistant
+              Ask Previu
             </div>
             {/* Says what this is. It used to read "Online · Hi <name>", which
                 borrowed the presence language of a person on shift — in an app

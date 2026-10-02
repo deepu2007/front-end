@@ -7,7 +7,7 @@
 // screen looking like a different product from the rest of the portal it's
 // embedded in was the actual bug this cleanup fixes.
 //
-// Deliberately NOT built on top of ChatWindow.jsx (the Previu Assistant UI) —
+// Deliberately NOT built on top of ChatWindow.jsx (Ask Previu UI) —
 // that component carries a lot of AI-specific chrome (tool status cards,
 // welcome bubble, quick actions, widget message types) that doesn't apply
 // here. This is a plain two-person message list + composer.
@@ -45,7 +45,7 @@ function formatTime(iso) {
 // conversation, not just a stale/old one) left every message reading like it
 // happened today, with no way to tell "12:34" this morning from "12:34"
 // three days ago. Mirrors the date-separator convention ChatWindow.jsx (the
-// Previu Assistant) already uses for the same reason.
+// Ask Previu) already uses for the same reason.
 function formatDateLabel(iso) {
   const date = new Date(iso);
   const today = new Date();

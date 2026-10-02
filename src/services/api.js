@@ -254,7 +254,7 @@ export const doctorNoteAPI = {
 };
 
 // Patient-facing counterpart to doctorNoteAPI.create above — used by the
-// Previu Assistant's add_navigator_note chat tool (via toolRouter.js, which
+// Ask Previu's add_navigator_note chat tool (via toolRouter.js, which
 // calls the backend directly rather than through this axios instance, but
 // this wrapper exists for any other caller). The patient has no doctorEmail
 // to send, so PatientNavigatorNoteController resolves the assigned Navigator

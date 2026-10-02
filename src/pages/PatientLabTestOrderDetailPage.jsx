@@ -389,7 +389,7 @@ export default function PatientLabTestOrderDetailPage() {
             borderRadius: 8, fontSize: 13, color: 'var(--text-muted)',
             border: '1px solid var(--border)' }}>
             💬 For any queries about your order, please contact your health navigator or
-            use the <strong>Previu Assistant</strong>.
+            use <strong>Ask Previu</strong>.
           </div>
 
         </div>

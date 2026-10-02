@@ -52,7 +52,7 @@
 
   /* Status */
   --teal:    #0d9488;   /* Health Journey trajectory line/dots */
-  /* Previu Assistant's own accent family (chat header/bubbles, WelcomeBubble's
+  /* Ask Previu's own accent family (chat header/bubbles, WelcomeBubble's
      HEAVY-mode banner) — WelcomeBubble.jsx already referenced these via
      var(--teal-dark, #134e4a) etc. "until added to index.css"; this is that. */
   --teal-dark:  #134e4a;
@@ -842,11 +842,6 @@ body {
   font-weight: 600;
   color: var(--amber-text);
   cursor: pointer;
-}
-
-.today-archive-row {
-  display: flex;
-  justify-content: space-between;
 }
 
 /* Fills the hero card's own width — HealthScoreChart measures its
