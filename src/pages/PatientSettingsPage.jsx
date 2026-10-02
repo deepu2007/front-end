@@ -183,7 +183,7 @@ export default function PatientSettingsPage() {
   const [profileSaving, setProfileSaving] = useState(false);
   const [profileMsg,    setProfileMsg]    = useState({ type: '', text: '' });
 
-  // Previu Assistant experience — HEAVY (default) sends the patient to the
+  // Ask Previu experience — HEAVY (default) sends the patient to the
   // external full chat experience; LIGHT shows the in-app assistant screen.
   const [assistantMode,   setAssistantMode]   = useState(profile?.assistantMode || 'HEAVY');
   const [assistantSaving, setAssistantSaving] = useState(false);
@@ -410,7 +410,7 @@ export default function PatientSettingsPage() {
     } finally { setProfileSaving(false); }
   }
 
-  // ── Previu Assistant experience ─────────────────────────────────────────
+  // ── Ask Previu experience ─────────────────────────────────────────
   async function handleAssistantModeChange(mode) {
     if (mode === assistantMode || assistantSaving) return;
     setAssistantSaving(true); setAssistantMsg({ type: '', text: '' });
@@ -597,7 +597,7 @@ export default function PatientSettingsPage() {
 
       {/* ── Tabs ──
              This page used to be one long stack of every section — Profile,
-             Previu Assistant, Appearance, Password, Addresses, Health
+             Ask Previu, Appearance, Password, Addresses, Health
              Profile, Symptom Log, Confounds — with no way to jump past what
              you're not here for. Grouped into tabs instead; Billing is a
              real navigation (not an in-page tab) since Wallet/Subscription/
@@ -722,8 +722,8 @@ export default function PatientSettingsPage() {
       </div>
 
       <div style={{ display: activeTab === 'preferences' ? 'block' : 'none' }}>
-      {/* ── Previu Assistant experience ── */}
-      <Section title="🤖 Previu Assistant">
+      {/* ── Ask Previu experience ── */}
+      <Section title="🤖 Ask Previu">
         {assistantMsg.text && (
           <div style={{
             padding: '10px 14px', borderRadius: 8, fontSize: 13, marginBottom: 16,

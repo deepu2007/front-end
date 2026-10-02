@@ -53,7 +53,7 @@ export const RISK_CONFIG = {
     actions: [
       'Your health navigator will review these results and be in touch.',
       'In the meantime, small changes to diet, sleep, and exercise can make a real difference.',
-      'Ask the Previu Assistant what the specific markers mean and what you can do.',
+      'Ask Previu what the specific markers mean and what you can do.',
     ],
     // Doctor-portal wording: same content, addressed to the clinician.
     doctorMeaning:

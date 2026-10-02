@@ -1,7 +1,7 @@
 // src/services/chatMessagingAPI.js
 //
 // Human-to-human chat (Patient↔Doctor, Patient↔Navigator, Navigator↔Doctor).
-// Separate from chatService.js (the Previu Assistant) — different backend
+// Separate from chatService.js (Ask Previu) — different backend
 // controller, different data shape, no Claude involved at all.
 //
 // SSE + JWT note: native browser EventSource cannot send custom headers, so

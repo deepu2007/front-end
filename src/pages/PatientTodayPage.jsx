@@ -3,8 +3,8 @@
 //
 // The light-assistant-mode landing screen (PatientSettingsPage's "Light"
 // option) — a status-first summary shown post-login instead of jumping
-// straight into the Previu Assistant chat. The chat screen (/patient/chat,
-// "Previu Assistant" in the sidebar) stays reachable separately, and stays
+// straight into Ask Previu chat. The chat screen (/patient/chat,
+// "Ask Previu" in the sidebar) stays reachable separately, and stays
 // the only place for the care-plan/bio-age stat cards and the book
 // appointment/order lab test/view care plan quick actions — see
 // ChatWindow.jsx/WelcomeBubble.jsx's isLightMode handling. This page
