@@ -23,6 +23,7 @@ import EmptyState from '../components/EmptyState';
 import { usePatient } from '../context/PatientContext';
 import Icon from '../components/Icon';
 import { filterCarePlanItems } from '../utils/carePlanItems';
+import { isLabTestSuggestion, LAB_TEST_ORDER_PATH } from '../utils/labTestSuggestion';
 
 const API_BASE = process.env.REACT_APP_API_URL
   || 'https://previuagenticplatform-production.up.railway.app/api';
@@ -159,9 +160,11 @@ function DueDate({ date }) {
 }
 
 function ActionItemCard({ item }) {
+  const navigate = useNavigate();
   const [expanded, setExpanded] = useState(false);
   const cfg = PRIORITY_CONFIG[item.priority] || PRIORITY_CONFIG.ROUTINE;
   const findings = useMemo(() => splitFindings(item.description), [item.description]);
+  const isSuggestion = isLabTestSuggestion(item.description);
   const hasMultiple = findings.length > 1;
   const additionalCount = findings.length - 1;
   const summary = hasMultiple ? `${shortFinding(findings[0])} +${additionalCount}` : item.description;
@@ -236,6 +239,14 @@ function ActionItemCard({ item }) {
             )}
           </p>
 
+          {/* A doctor's lab-test suggestion: one tap to the order flow. */}
+          {isSuggestion && !item.completed && (
+            <button type="button" className="btn btn-accent btn-sm" style={{ margin: '0 0 10px' }}
+              onClick={() => navigate(LAB_TEST_ORDER_PATH)}>
+              Order these tests
+            </button>
+          )}
+
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
             <PriorityBadge priority={item.priority} />
             <AuthorBadge authorRole={item.authorRole} />
@@ -247,6 +258,7 @@ function ActionItemCard({ item }) {
               </span>
             )}
           </div>
+
         </div>
       </div>
     </div>

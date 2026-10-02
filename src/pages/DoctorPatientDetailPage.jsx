@@ -493,13 +493,14 @@ export default function DoctorPatientDetailPage() {
     }
   }, [toast]);
 
-  const handleAddItem = useCallback(async ({ description, priority }) => {
+  const handleAddItem = useCallback(async ({ description, priority, dueDate }) => {
     try {
       const res = await doctorActionItemAPI.create({
         patientId,
         doctorEmail: user?.email,
         description,
         priority,
+        ...(dueDate ? { dueDate } : {}),
       });
       setDoctorItems(prev => [res.data, ...prev]);
       toast.success('Prescription item added');
