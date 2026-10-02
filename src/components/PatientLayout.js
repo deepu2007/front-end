@@ -56,12 +56,12 @@ function NavigatorCard({ careTeam, careNavigator, onClose }) {
 // — that one's own tab list already fits comfortably at 3 items plus
 // sign-out; a patient's is deliberately just the most-used screens.
 // Assistant added per the Figma reference for the (now-default, LIGHT-mode)
-// Previu Assistant screen, which puts it in the bottom bar rather than
+// Ask Previu screen, which puts it in the bottom bar rather than
 // leaving it reachable only via the hamburger sidebar — it's the landing
 // screen for most patients now, not a secondary one.
 const PATIENT_BOTTOM_TABS = [
   { to: '/patient/today',     icon: 'compass', label: 'Today' },
-  { to: '/patient/chat',      icon: 'chat', label: 'Assistant' },
+  { to: '/patient/chat',      icon: 'chat', label: 'Ask Previu' },
   { to: '/patient/care-plan', icon: 'clipboard', label: 'Care plan' },
   { to: '/patient/care-team', icon: 'stethoscope', label: 'Care Team' },
 ];
@@ -71,7 +71,7 @@ const PATIENT_BOTTOM_TABS = [
 // (MyHealthTabs) respectively, reached via those pages instead.
 const PATIENT_NAV = [
   { to: '/patient/today',        icon: 'compass', label: 'Today',           section: null     },
-  { to: '/patient/chat',         icon: 'chat', label: 'Previu Assistant',  section: null     },
+  { to: '/patient/chat',         icon: 'chat', label: 'Ask Previu',  section: null     },
   { to: '/patient/timeline',     icon: 'trend', label: 'My Health Story',   section: 'Health', alsoActiveOn: ['/patient/care-plan'] },
   { to: '/patient/records',      icon: 'folder', label: 'My Documents',      section: 'Health' },
   { to: '/patient/care-team',    icon: 'stethoscope', label: 'Care Team',         section: 'Health' },
@@ -264,7 +264,7 @@ export function PatientSidebar({ isOpen, onClose }) {
 // That calc assumes this banner is the only thing that can appear above
 // {children} inside .main-content; when it renders, it eats real vertical
 // space the calc doesn't know to subtract, so a chat-pane page (Care Team,
-// the Previu Assistant) ends up taller than the viewport by exactly the
+// Ask Previu) ends up taller than the viewport by exactly the
 // banner's height — pushing the composer that far below the fold, visible
 // only by scrolling .main-content itself. Reported live: Care Team's
 // message box was "not visible" for a patient with no gender set.

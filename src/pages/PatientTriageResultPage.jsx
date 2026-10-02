@@ -3,13 +3,13 @@
 //
 // Plain-language triage results screen — the core value delivery moment.
 // Shows: current health state (GREEN/AMBER/RED/CRITICAL), what it means,
-// what to do next, link to Previu Assistant chat.
+// what to do next, link to Ask Previu chat.
 //
 // Reads from GET /api/patients/{patientId}/triage-history (existing endpoint).
 // Finds the result by triageId from route params.
 //
 // Gap Report — PatientTriageResultPage.jsx
-// ✅ Confirmed: risk state, plain language, next steps, Previu Assistant link
+// ✅ Confirmed: risk state, plain language, next steps, Ask Previu link
 // ⚠️ Assumptions: No Figma frame. Follows design tokens + existing patterns.
 // ❌ Missing: Figma frames for all risk states. Fallback: color tokens per state.
 // 🔗 Existing: PatientLayout, usePatient(), triage-history endpoint
@@ -307,7 +307,7 @@ export default function PatientTriageResultPage() {
 
         <WhatToDoNext result={result} />
 
-        {/* Previu Assistant CTA */}
+        {/* Ask Previu CTA */}
         <div style={{
           background: 'var(--brand-dark)', borderRadius: 14,
           padding: '20px 22px', marginBottom: 16,
@@ -324,7 +324,7 @@ export default function PatientTriageResultPage() {
               fontSize: 13, color: 'rgba(255,255,255,0.7)',
               fontFamily: 'var(--font-body)', lineHeight: 1.5,
             }}>
-              The Previu Assistant can explain any marker in plain language.
+              Ask Previu can explain any marker in plain language.
             </div>
           </div>
           <button

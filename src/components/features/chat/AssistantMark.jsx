@@ -1,5 +1,5 @@
 // src/components/features/chat/AssistantMark.jsx
-// The Previu Assistant's mark — a chat-bubble glyph in a circle, used
+// Ask Previu's mark — a chat-bubble glyph in a circle, used
 // everywhere the assistant speaks or is named (chat header, welcome message
 // label, per-message avatar).
 //

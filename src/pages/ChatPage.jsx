@@ -261,7 +261,7 @@ export default function ChatPage() {
 
         {/* ErrorBoundary closes P0 open item (FIGMA_TO_CODE_CHECKLIST §5) */}
         {!error && (
-          <ErrorBoundary label="Previu Assistant">
+          <ErrorBoundary label="Ask Previu">
             <ChatWindow
               displayMessages={displayMessages}
               isLoading={isLoading}

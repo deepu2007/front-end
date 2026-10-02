@@ -57,7 +57,7 @@ export default function ChatWidget() {
       {/* Floating bubble — navy with gold border */}
       <button
         onClick={() => setOpen(o => !o)}
-        aria-label={open ? 'Close chat' : 'Open Previu Assistant'}
+        aria-label={open ? 'Close chat' : 'Open Ask Previu'}
         style={{
           position: 'fixed', bottom: 24, right: 24,
           width: 56, height: 56, borderRadius: '50%', border: 'none',

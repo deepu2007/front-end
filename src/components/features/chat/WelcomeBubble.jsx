@@ -284,7 +284,7 @@ function LightWelcomeMessage({ patient }) {
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
         <AssistantMark size={22} solid />
         <span style={{ fontFamily: 'var(--font-body)', fontSize: 12, fontWeight: 700, color: T.teal }}>
-          Previu Assistant
+          Ask Previu
         </span>
       </div>
       <div style={{
