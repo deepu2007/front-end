@@ -21,10 +21,10 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { doctorEscalationAPI } from '../services/doctorApi';
-
-// The Constitution §III: a CRITICAL escalation must be acknowledged within 2h.
-// The server sends slaDueAt; this is only the display label.
-const SLA_HOURS = 2;
+import {
+  SLA_HOURS, isUnacknowledged, isSnoozed, isSlaBreached, doctorTab,
+  needsSpecialistBooking,
+} from '../utils/escalationState';
 
 // Older than this and an unresolved escalation is offered for clean-up.
 const STALE_DAYS = 7;
@@ -95,17 +95,6 @@ function formatWhen(iso) {
 function patientLabel(patientId, patientName) {
   if (patientName && patientName.trim()) return patientName;
   return patientId ? `Patient ${String(patientId).slice(0, 8)}` : 'Unknown patient';
-}
-
-const isUnacknowledged = e => ['PENDING', 'NOTIFIED', 'ESCALATED'].includes(e.status);
-const isSnoozed = e => e.status === 'ACKNOWLEDGED'
-  && e.snoozedUntil && new Date(e.snoozedUntil).getTime() > Date.now();
-
-function isSlaBreached(e) {
-  if (!isUnacknowledged(e)) return false;
-  if (e.status === 'ESCALATED') return true;
-  if (!e.slaDueAt) return false;
-  return Date.now() >= new Date(e.slaDueAt).getTime();
 }
 
 const ageMs = e => Date.now() - new Date(e.createdAt).getTime();
@@ -334,6 +323,17 @@ function statusBadge(e) {
   return <span className="badge badge-pending">Notifying…</span>;
 }
 
+const ROLE_LABEL = {
+  DOCTOR: 'doctor', HEALTH_NAVIGATOR: 'navigator', ADMIN: 'admin', SUPPORT_STAFF: 'support staff',
+};
+
+// "Deepu Nair (navigator)" — doctors already come as "Dr. Saju John".
+function whoLabel(name, role) {
+  if (!name) return null;
+  const r = ROLE_LABEL[role];
+  return r && role !== 'DOCTOR' ? `${name} (${r})` : name;
+}
+
 function Item({
   e, mode, showPatient, selected, onToggleSelect, expanded, onToggleExpand, onAction, onOpen,
 }) {
@@ -378,6 +378,16 @@ function Item({
               {critical ? 'Critical' : 'High'}
             </span>
             {statusBadge(e)}
+            {e.status === 'ACKNOWLEDGED' && !isSnoozed(e) && (
+              <>
+                {whoLabel(e.acknowledgedByName, e.acknowledgedByRole) && (
+                  <span>by <strong>{whoLabel(e.acknowledgedByName, e.acknowledgedByRole)}</strong></span>
+                )}
+                {!e.doctorReviewedAt && (
+                  <span className="badge badge-pending">Awaiting doctor review</span>
+                )}
+              </>
+            )}
             {!resolved && (
               e.assignedNavigatorId
                 ? <span>Navigator: <strong>{e.assignedNavigatorName || 'Assigned'}</strong></span>
@@ -402,6 +412,22 @@ function Item({
         <div className="esc-body">
           <div className="esc-text">{e.acuteAlertDetail || `Risk level ${e.riskLevel || 'HIGH'}`}</div>
 
+          {e.acknowledgedAt && (
+            <div className="esc-note">
+              <strong>Acknowledged</strong>
+              {whoLabel(e.acknowledgedByName, e.acknowledgedByRole)
+                ? <> by {whoLabel(e.acknowledgedByName, e.acknowledgedByRole)}</> : null}
+              {' '}on {formatWhen(e.acknowledgedAt)}
+              {e.acknowledgementNote ? <> — {e.acknowledgementNote}</> : null}
+            </div>
+          )}
+          {e.doctorReviewedAt && e.doctorReviewedBy !== e.acknowledgedBy && (
+            <div className="esc-note">
+              <strong>Reviewed</strong>
+              {e.doctorReviewedByName ? <> by {e.doctorReviewedByName}</> : null}
+              {' '}on {formatWhen(e.doctorReviewedAt)}
+            </div>
+          )}
           {e.assignmentNote && (
             <div className="esc-note"><strong>Instructions:</strong> {e.assignmentNote}</div>
           )}
@@ -439,10 +465,10 @@ function Item({
               </button>
             )}
 
-            {!resolved && isUnacknowledged(e) && (
+            {!resolved && (isDoctor ? !e.doctorReviewedAt : isUnacknowledged(e)) && (
               <button type="button" className="btn btn-secondary btn-sm"
                 onClick={() => onAction('acknowledge', [e])}>
-                Acknowledge
+                {isUnacknowledged(e) ? 'Acknowledge' : 'Mark reviewed'}
               </button>
             )}
 
@@ -463,7 +489,7 @@ function Item({
               </>
             )}
 
-            {!resolved && !isDoctor && suggested && !booked && (
+            {!resolved && !isDoctor && needsSpecialistBooking(e) && (
               <>
                 <button type="button" className="btn btn-primary btn-sm"
                   onClick={() => navigate('/appointments/new')}>
@@ -523,14 +549,14 @@ export default function EscalationQueue({ mode = 'doctor', onChanged }) {
           resolved: (resolved.data || []).filter(e => e.status === 'RESOLVED'),
         });
       } else {
-        const [mine, open, resolved] = await Promise.all([
+        const [active, mine, resolved] = await Promise.all([
+          doctorEscalationAPI.list({ view: 'ACTIVE' }),
           doctorEscalationAPI.list({ view: 'ACTIVE', assignedToMe: true }),
-          doctorEscalationAPI.list({ view: 'OPEN' }),
           doctorEscalationAPI.list({ view: 'RESOLVED', assignedToMe: true }),
         ]);
         setLists({
+          active: (active.data || []).filter(e => e.status !== 'RESOLVED'),
           mine: (mine.data || []).filter(e => e.status !== 'RESOLVED'),
-          open: (open.data || []).filter(isUnacknowledged),
           resolved: (resolved.data || []).filter(e => e.status === 'RESOLVED'),
         });
       }
@@ -547,16 +573,19 @@ export default function EscalationQueue({ mode = 'doctor', onChanged }) {
     if (!lists) return [];
     if (isDoctor) {
       const a = lists.active;
+      const inTab = key => a.filter(e => doctorTab(e) === key);
       return [
-        { key: 'open',     label: 'Needs response', items: a.filter(isUnacknowledged) },
-        { key: 'progress', label: 'In progress',    items: a.filter(e => e.status === 'ACKNOWLEDGED' && !isSnoozed(e)) },
-        { key: 'snoozed',  label: 'Snoozed',        items: a.filter(isSnoozed) },
-        { key: 'resolved', label: 'Resolved',       items: lists.resolved },
+        { key: 'open',      label: 'Needs response',  items: inTab('open') },
+        { key: 'navigator', label: 'With navigator',  items: inTab('navigator') },
+        { key: 'progress',  label: 'In progress',     items: inTab('progress') },
+        { key: 'snoozed',   label: 'Snoozed',         items: inTab('snoozed') },
+        { key: 'resolved',  label: 'Resolved',        items: lists.resolved },
       ];
     }
     return [
       { key: 'mine',     label: 'Assigned to me', items: lists.mine.filter(e => !isSnoozed(e)) },
-      { key: 'open',     label: 'Needs response', items: lists.open },
+      { key: 'open',     label: 'Needs response', items: lists.active.filter(isUnacknowledged) },
+      { key: 'progress', label: 'In progress',    items: lists.active.filter(e => e.status === 'ACKNOWLEDGED' && !isSnoozed(e)) },
       { key: 'resolved', label: 'Resolved',       items: lists.resolved },
     ];
   }, [lists, isDoctor]);
@@ -699,7 +728,10 @@ export default function EscalationQueue({ mode = 'doctor', onChanged }) {
   }
 
   const bulkResolveDefault = staleOnly ? 'STALE_NOT_RELEVANT' : undefined;
-  const anyUnacknowledged = selectedItems.some(isUnacknowledged);
+  // A doctor can act on anything no doctor has reviewed yet (including what a
+  // navigator already acknowledged); a navigator only on what is unacknowledged.
+  const ackable = selectedItems.filter(e => (isDoctor ? !e.doctorReviewedAt : isUnacknowledged(e)));
+  const anyUnacknowledged = ackable.length > 0;
 
   return (
     <div>
@@ -770,7 +802,7 @@ export default function EscalationQueue({ mode = 'doctor', onChanged }) {
           <span className="esc-toolbar-spacer" />
           {anyUnacknowledged && (
             <button type="button" className="btn btn-secondary btn-sm"
-              onClick={() => openDialog('acknowledge', selectedItems.filter(isUnacknowledged))}>
+              onClick={() => openDialog('acknowledge', ackable)}>
               Acknowledge
             </button>
           )}

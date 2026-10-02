@@ -62,6 +62,7 @@ import DoctorAppointmentDetailPage from './pages/DoctorAppointmentDetailPage';
 import DoctorTriageReportsPage from './pages/DoctorTriageReportsPage';
 import DoctorAnalyticsPage from './pages/DoctorAnalyticsPage';
 import DoctorEscalationsPage from './pages/DoctorEscalationsPage';
+import NavigatorEscalationsPage from './pages/NavigatorEscalationsPage';
 import DoctorMyAvailabilityPage from './pages/DoctorMyAvailabilityPage';
 import NavigatorMyAvailabilityPage from './pages/NavigatorMyAvailabilityPage';
 import PatientPreviuAgePage    from './pages/PatientPreviuAgePage';
@@ -186,6 +187,8 @@ function AppRoutes() {
           </ErrorBoundary>
         </PrivateRoute>
       } />
+      <Route path="/escalations"
+        element={<PrivateRoute><ErrorBoundary label="Escalations"><NavigatorEscalationsPage /></ErrorBoundary></PrivateRoute>} />
       <Route path="/patients"  element={<PrivateRoute><PatientListPage /></PrivateRoute>} />
       <Route path="/patients/new" element={<PrivateRoute><PatientFormPage /></PrivateRoute>} />
       <Route path="/patients/:id" element={<PrivateRoute><PatientDetailPage /></PrivateRoute>} />

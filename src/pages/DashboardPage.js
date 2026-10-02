@@ -4,7 +4,8 @@ import { AppShell } from '../components/Layout';
 import { patientAPI, appointmentAPI, statsAPI } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import Icon from '../components/Icon';
-import EscalationQueue from '../components/EscalationQueue';
+import { doctorEscalationAPI } from '../services/doctorApi';
+import { navigatorStats } from '../utils/escalationState';
 
 export default function DashboardPage() {
   const navigate = useNavigate();
@@ -14,6 +15,9 @@ export default function DashboardPage() {
   const [recent,   setRecent]   = useState([]);
   const [upcoming, setUpcoming] = useState([]);
   const [loading,  setLoading]  = useState(true);
+  // Escalation counts for navigators; null until fetched (shown as an em dash).
+  const [esc, setEsc] = useState(null);
+  const isNavigator = user?.role === 'HEALTH_NAVIGATOR';
 
   useEffect(() => {
     const load = async () => {
@@ -53,6 +57,23 @@ export default function DashboardPage() {
   const greeting = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
   const roleFallback = user?.role === 'DOCTOR' ? 'Doctor' : 'Navigator';
 
+  // Counts only — the queue itself lives on /escalations. Two light fetches:
+  // everything unresolved, and the part assigned to this navigator.
+  useEffect(() => {
+    if (!isNavigator) return undefined;
+    let live = true;
+    Promise.allSettled([
+      doctorEscalationAPI.list({ view: 'ACTIVE' }),
+      doctorEscalationAPI.list({ view: 'ACTIVE', assignedToMe: true }),
+    ]).then(([all, mine]) => {
+      if (!live) return;
+      if (all.status === 'fulfilled' && mine.status === 'fulfilled') {
+        setEsc(navigatorStats(all.value.data || [], mine.value.data || []));
+      }
+    });
+    return () => { live = false; };
+  }, [isNavigator]);
+
   // Dynamic page title
   useEffect(() => {
     document.title = 'Dashboard — Previu';
@@ -91,6 +112,34 @@ export default function DashboardPage() {
         </div>
       </div>
 
+      {/* Escalations — navigators only. Counts here; the queue is on /escalations. */}
+      {isNavigator && (
+        <>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+            marginBottom: 10 }}>
+            <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-muted)',
+              textTransform: 'uppercase', letterSpacing: 1 }}>
+              Escalations
+            </div>
+            <button className="btn btn-ghost btn-sm" onClick={() => navigate('/escalations')}>
+              View all →
+            </button>
+          </div>
+          <div className="stats-row fade-in-up delay-1">
+            <StatCard label="Assigned to me" value={esc?.assigned}
+              sub={esc?.toBook > 0
+                ? `${esc.toBook} specialist booking${esc.toBook === 1 ? '' : 's'} to make`
+                : 'handed over by a doctor'} />
+            <StatCard label="Needs response" value={esc?.needsResponse}
+              sub="not yet acknowledged" color="var(--amber)" />
+            <StatCard label="Overdue" value={esc?.overdue}
+              sub="past the 2h SLA" color={esc?.overdue > 0 ? 'var(--red)' : undefined} />
+            <StatCard label="In progress" value={esc?.inProgress}
+              sub="acknowledged, being worked" />
+          </div>
+        </>
+      )}
+
       {/* Stats row 1 — Patients */}
       <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-muted)',
         textTransform: 'uppercase', letterSpacing: 1, marginBottom: 10 }}>
@@ -114,16 +163,6 @@ export default function DashboardPage() {
         <StatCard label="Confirmed"       value={stats.appointmentsConfirmed} sub="ready to go"            color="var(--green)" />
         <StatCard label="This Month"      value={stats.appointmentsThisMonth} sub="total appointments"     />
       </div>
-
-      {/* Escalations handed to this navigator by a doctor, plus the open queue.
-          Navigators do the outreach and book any specialist a doctor suggests.
-          Not shown to ADMIN/DOCTOR: doctors have it on their Analytics page. */}
-      {user?.role === 'HEALTH_NAVIGATOR' && (
-        <section className="card fade-in-up delay-3">
-          <div className="card-title">Escalations</div>
-          <EscalationQueue mode="navigator" />
-        </section>
-      )}
 
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 22 }}>
         {/* Recent Patients */}
