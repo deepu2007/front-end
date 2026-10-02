@@ -261,7 +261,7 @@ function HighlightedMarkersPicker({ report, markers, onSave }) {
             Markers needing attention
           </div>
           <div style={{ fontSize: 12, color: 'var(--rpt-ink-3)', marginTop: 3 }}>
-            Names the Health Journey milestone for this report. Pick up to 2 — until you do, the worst-deviation marker is used automatically.
+            Names the Health Journey milestone for this report. Pick up to 2 — each also suggests a retest in 8 weeks, and the navigator sees your picks. Until you pick, the worst-deviation marker is used automatically.
           </div>
         </div>
         {!editing && (
