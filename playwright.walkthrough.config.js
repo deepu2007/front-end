@@ -34,11 +34,14 @@ module.exports = defineConfig({
   retries: 0,
   timeout: 90_000,
   reporter: [['list']],
+  outputDir: 'e2e/walkthrough/screenshots/_failures',
   use: {
     baseURL: BASE_URL,
     colorScheme: 'dark',
     timezoneId: 'Asia/Kolkata',
-    screenshot: 'off',
+    // A failed step (a login, a screen) leaves a screenshot of what the page showed, inside
+    // the uploaded artifact folder, so the cause is visible without re-running locally.
+    screenshot: 'only-on-failure',
     video: 'off',
     trace: 'off',
   },
