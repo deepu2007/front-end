@@ -199,7 +199,7 @@ function FirstActionStep({ onComplete }) {
             style={{
               width: '100%', border: item.accent ? 'none' : '1.5px solid var(--border, #ddd8cf)',
               borderRadius: 8, padding: '10px 16px', fontSize: 13, fontWeight: 600,
-              color: item.accent ? 'var(--text-inverse)' : 'var(--text-primary)',
+              color: item.accent ? 'var(--text-on-brand-dark)' : 'var(--text-primary)',
               background: item.accent ? 'var(--brand-dark)' : 'var(--bg-surface)',
               cursor: 'pointer', fontFamily: 'var(--font-body)',
             }}
@@ -317,7 +317,7 @@ const subtext = {
 const primaryBtn = {
   flex: 1, border: 'none', borderRadius: 10,
   padding: '13px 18px', fontSize: 15, fontWeight: 600,
-  color: 'var(--text-inverse)', background: 'var(--brand-dark)',
+  color: 'var(--text-on-brand-dark)', background: 'var(--brand-dark)',
   cursor: 'pointer', fontFamily: 'var(--font-body)',
 };
 

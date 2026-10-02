@@ -583,14 +583,8 @@ export default function PatientOrderLabTestPage() {
                 approach (LabTestPaymentCard.jsx). */}
             {walletBalanceMinorUnits > 0 && (
               <button type="button" onClick={() => placeOrder(true)} disabled={submitting}
-                style={{
-                  padding: '10px 28px', borderRadius: 'var(--radius-md)',
-                  background: 'var(--bg-surface)',
-                  border: '1.5px solid var(--brand-dark)', color: 'var(--brand-dark)',
-                  fontWeight: 600, fontSize: 14,
-                  cursor: submitting ? 'not-allowed' : 'pointer',
-                  fontFamily: 'inherit', marginLeft: 12,
-                }}>
+                className="btn btn-secondary"
+                style={{ marginLeft: 12 }}>
                 👛 Pay with wallet (₹{(walletBalanceMinorUnits / 100).toLocaleString('en-IN')} available)
               </button>
             )}
