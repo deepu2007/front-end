@@ -40,6 +40,7 @@ import NewConversationPicker from '../components/chat/NewConversationPicker';
 import SubscriberSearchPicker from '../components/chat/SubscriberSearchPicker';
 import avatarTint, { avatarAccentFill } from '../utils/avatarTint';
 import Icon from '../components/Icon';
+import EmptyState from '../components/EmptyState';
 
 function initials(name) {
   if (!name) return '?';
@@ -160,12 +161,15 @@ export default function TeamInboxPage() {
     }
   }
 
-  // Only offer a role filter when more than one role actually shows up in
-  // this inbox — a doctor's conversations are all NAVIGATOR_DOCTOR, so a
-  // Doctors/Navigators/Subscribers tab row would just be three ways to say
-  // "all of them".
-  const presentRoles = [...new Set(conversations.map(c => c.counterpartRole))];
-  const showFilter = presentRoles.length > 1;
+  // Always the same All / Doctors / Navigators row as PatientCareTeamPage.jsx,
+  // so the two strips look and behave alike — it used to appear only when
+  // more than one role was present, with tabs derived from whichever roles
+  // happened to show up. Navigators also get Subscribers: a doctor never has
+  // a SUBSCRIBER_NAVIGATOR thread (same isDoctor gate as the picker button).
+  const filterOptions = [
+    ['ALL', 'All'], ['DOCTOR', 'Doctors'], ['NAVIGATOR', 'Navigators'],
+    ...(isDoctor ? [] : [['SUBSCRIBER', 'Subscribers']]),
+  ];
   const filteredConversations = conversations.filter(c => filter === 'ALL' || c.counterpartRole === filter);
 
   // Same as PatientCareTeamPage.jsx's selectFilter — switching tabs opens
@@ -194,24 +198,22 @@ export default function TeamInboxPage() {
               Team Chat
             </span>
 
-            {showFilter && (
-              <div className="tabs-bar" style={{ margin: 0, flexShrink: 1, minWidth: 0 }}>
-                {[['ALL', 'All'], ...presentRoles.map(r => [r, roleLabel(r) + 's'])].map(([value, label]) => (
-                  <button
-                    key={value}
-                    type="button"
-                    className={`tab-btn${filter === value ? ' active' : ''}`}
-                    onClick={() => selectFilter(value)}
-                    style={{
-                      padding: '6px 12px', fontSize: 12.5,
-                      ...(filter === value ? { background: 'var(--teal)', color: 'var(--brand-dark)' } : null),
-                    }}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
-            )}
+            <div className="tabs-bar" style={{ margin: 0, flexShrink: 1, minWidth: 0 }}>
+              {filterOptions.map(([value, label]) => (
+                <button
+                  key={value}
+                  type="button"
+                  className={`tab-btn${filter === value ? ' active' : ''}`}
+                  onClick={() => selectFilter(value)}
+                  style={{
+                    padding: '6px 12px', fontSize: 12.5,
+                    ...(filter === value ? { background: 'var(--teal)', color: 'var(--brand-dark)' } : null),
+                  }}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
 
             <div style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
               <button
@@ -255,9 +257,12 @@ export default function TeamInboxPage() {
             <div style={{ fontSize: 13, color: 'var(--red)' }}>{error}</div>
           )}
           {!loading && !error && conversations.length === 0 && (
-            <div style={{ fontSize: 13, color: 'var(--text-muted)', lineHeight: 1.6 }}>
-              No conversations yet — use a button above to start one.
-            </div>
+            <EmptyState
+              compact
+              icon="chat"
+              title="No conversations yet"
+              message="Use a button above to start one."
+            />
           )}
           {!loading && !error && conversations.length > 0 && filteredConversations.length === 0 && (
             <div style={{ fontSize: 13, color: 'var(--text-muted)' }}>
@@ -344,9 +349,12 @@ export default function TeamInboxPage() {
           ) : (
             <div className="panel" style={{
               height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center',
-              color: 'var(--text-muted)', fontSize: 13,
             }}>
-              Select a conversation to view messages.
+              <EmptyState
+                icon="chat"
+                title="No conversation open"
+                message="Pick someone from the strip above to read the thread and reply."
+              />
             </div>
           )}
         </div>
