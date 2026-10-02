@@ -24,11 +24,10 @@ const NAV = [
   { to: '/navigator/availability', icon: 'calendar', label: 'My Availability', section: null, navigatorOnly: true },
 
   // ── Doctor only ──────────────────────────────────────────────────────────
-  { to: '/doctor/home',          icon: 'stethoscope', label: 'Home',           section: 'Clinical', doctorOnly: true },
+  { to: '/doctor/home',          icon: 'stethoscope', label: 'Dashboard',      section: 'Clinical', doctorOnly: true },
   { to: '/doctor/patients',      icon: 'people', label: 'My Patients',    section: null,       doctorOnly: true },
   { to: '/doctor/appointments',  icon: 'calendar', label: 'Appointments',   section: null,       doctorOnly: true },
   { to: '/doctor/escalations',   icon: 'alert', label: 'Escalations',    section: null,       doctorOnly: true },
-  { to: '/doctor/analytics',     icon: 'chart', label: 'Analytics',      section: null,       doctorOnly: true },
   { to: '/doctor/availability',  icon: 'calendar', label: 'My Availability', section: null,    doctorOnly: true },
 
   // ── Team Chat (Navigator↔Doctor) — one nav item, two routes ─────────────
@@ -48,7 +47,6 @@ const DOCTOR_BOTTOM_TABS = [
   { to: '/doctor/patients',     icon: 'people', label: 'Patients'     },
   { to: '/doctor/appointments', icon: 'calendar', label: 'Appointments' },
   { to: '/doctor/escalations',  icon: 'alert', label: 'Escalations'  },
-  { to: '/doctor/analytics',    icon: 'chart', label: 'Analytics'    },
   { to: '/settings',            icon: 'settings', label: 'Settings'     },
 ];
 

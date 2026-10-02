@@ -91,7 +91,7 @@ export default function DoctorHomePage() {
   const [partial,      setPartial]      = useState(false);
 
   useEffect(() => {
-    document.title = 'Home — Previu';
+    document.title = 'Dashboard — Previu';
     return () => { document.title = 'Previu — Patient Management'; };
   }, []);
 
@@ -164,7 +164,7 @@ export default function DoctorHomePage() {
   // Escalations page (one click away) still cover every alert.
   const repeatAlerts = alertGroups.filter(g => g.alerts.length >= 2);
 
-  // Cohort figures from the Analytics page, minus escalations (own page now).
+  // Cohort figures (formerly the Analytics page), minus escalations (own page now).
   // "High risk" is already the High-risk patients card above, so it is not
   // repeated. Appointment buckets are the server's `bucket` field (DEF-017/025):
   // counting from status and date here would let a cancelled future appointment
@@ -203,7 +203,7 @@ export default function DoctorHomePage() {
   ];
 
   return (
-    <AppShell breadcrumbs={[{ label: 'Home' }]}>
+    <AppShell breadcrumbs={[{ label: 'Dashboard' }]}>
       <div className="page-header fade-in-up">
         <div>
           <div className="page-title">{greeting}, {user?.name?.split(' ')[0] || 'Doctor'}</div>
@@ -264,24 +264,6 @@ export default function DoctorHomePage() {
       </div>
 
       <div className="detail-grid detail-grid--2">
-        <div className="card fade-in-up delay-2 card--link" role="link" tabIndex={0}
-          onClick={e => openList(e, '/doctor/appointments')} onKeyDown={e => e.key === 'Enter' && openList(e, '/doctor/appointments')}>
-          <div className="card-title">Today's schedule</div>
-          <div className="stat-value">{loading ? '—' : today.length}</div>
-          <div className="stat-change">
-            {today.length === 1 ? 'appointment today' : 'appointments today'}
-          </div>
-        </div>
-
-        <div className="card fade-in-up delay-2 card--link" role="link" tabIndex={0}
-          onClick={e => openList(e, '/doctor/appointments')} onKeyDown={e => e.key === 'Enter' && openList(e, '/doctor/appointments')}>
-          <div className="card-title">Coming up</div>
-          <div className="stat-value">{loading ? '—' : upcoming.length}</div>
-          <div className="stat-change">
-            {upcoming.length === 1 ? 'upcoming appointment' : 'upcoming appointments'}
-          </div>
-        </div>
-
         <section className="card fade-in-up delay-3 card--link" role="link" tabIndex={0}
           onClick={e => openList(e, '/doctor/patients')} onKeyDown={e => e.key === 'Enter' && openList(e, '/doctor/patients')}>
           <div className="card-title">Risk distribution</div>
