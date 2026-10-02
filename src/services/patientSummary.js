@@ -45,10 +45,12 @@ export async function fetchPatientSummary(patientId, token) {
   // the Today screen's attention banner, which reads this field directly.
   let openActionItems  = 0;
   let totalActionItems = 0;
+  let openItems        = []; // the open ones themselves, so Today can name them
   if (carePlanRes.status === 'fulfilled' && carePlanRes.value.ok) {
     const items = filterCarePlanItems(await carePlanRes.value.json());
     totalActionItems = items.length;
-    openActionItems  = items.filter(i => !i.completed).length;
+    openItems        = items.filter(i => !i.completed);
+    openActionItems  = openItems.length;
   }
 
   // ── Previu Age ──────────────────────────────────────────────────────────
@@ -69,5 +71,5 @@ export async function fetchPatientSummary(patientId, token) {
     }
   }
 
-  return { lastResult, openActionItems, totalActionItems, previuAge, previuAgeDelta, triageHistoryCount };
+  return { lastResult, openActionItems, openItems, totalActionItems, previuAge, previuAgeDelta, triageHistoryCount };
 }
