@@ -21,6 +21,7 @@ import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Icon from '../components/Icon';
 import { formatShortDate, AskPreviuBar } from './PatientTodayPage';
+import { isLabTestSuggestion, LAB_TEST_ORDER_PATH } from '../utils/labTestSuggestion';
 
 // viewBox units chosen to read like real pixels rather than a normalized
 // 0-100 box. CHART_W is measured from the rendered wrapper (see
@@ -637,9 +638,12 @@ export default function PatientTodayView({ patient, summary, journey, labReminde
     ...(summary.openItems || []).map(item => ({
       key: `care-${item.id}`,
       icon: 'clipboard',
-      title: shortItemTitle(item.description),
-      meta: item.dueDate ? `Care plan · due ${formatShortDate(item.dueDate)}` : 'Care plan',
-      to: '/patient/care-plan',
+      title: isLabTestSuggestion(item.description) ? 'Lab tests to order' : shortItemTitle(item.description),
+      meta: isLabTestSuggestion(item.description)
+        ? (item.dueDate ? `Suggested by your doctor · due ${formatShortDate(item.dueDate)}` : 'Suggested by your doctor')
+        : (item.dueDate ? `Care plan · due ${formatShortDate(item.dueDate)}` : 'Care plan'),
+      // A doctor's lab-test suggestion goes straight to the order flow.
+      to: isLabTestSuggestion(item.description) ? LAB_TEST_ORDER_PATH : '/patient/care-plan',
     })),
     ...(summary.lastResult ? [] : [{
       key: 'results',
