@@ -70,6 +70,14 @@ function ReviewPanel({ item, onDone }) {
       {item.hasAcuteAlert && (
         <div className="alert alert-error">{item.acuteAlertDetail || 'Acute alert on this report.'}</div>
       )}
+      {item.highlightedMarkers?.length > 0 && (
+        <div className="toolbar" style={{ marginBottom: 10 }}>
+          <span className="field-label">Doctor flagged</span>
+          {item.highlightedMarkers.map(m => (
+            <span key={m.markerName} className="badge badge-moderate">{m.markerName}</span>
+          ))}
+        </div>
+      )}
       {item.keyFindings && (<><div className="field-label">What the AI found</div><div className="field-text">{item.keyFindings}</div></>)}
       {item.recommendation && (<><div className="field-label" style={{ marginTop: 10 }}>AI recommendation</div><div className="field-text">{item.recommendation}</div></>)}
       {URGENCY_COPY[item.doctorUrgency] && <div className="card-row-meta" style={{ marginTop: 6 }}>{URGENCY_COPY[item.doctorUrgency]}</div>}
