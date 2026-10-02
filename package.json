@@ -15,7 +15,8 @@
     "build": "react-scripts build",
     "check:design": "node scripts/check-design-system.js",
     "test:e2e": "playwright test",
-    "test:e2e:ui": "playwright test --ui"
+    "test:e2e:ui": "playwright test --ui",
+    "e2e:walkthrough": "playwright test -c playwright.walkthrough.config.js"
   },
   "browserslist": {
     "production": [
