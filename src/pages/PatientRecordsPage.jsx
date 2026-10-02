@@ -291,6 +291,13 @@ export default function PatientRecordsPage() {
                         {typeConfig.label} · {formatDate(record.drawDate || record.uploadedAt)}
                         {record.fileSizeBytes ? ` · ${formatSize(record.fileSizeBytes)}` : ''}
                       </div>
+                      {/* RecordSource.API is set only by uploadLabPartnerReport (the lab
+                          partner sync), so it marks a report that arrived on its own. */}
+                      {record.source === 'API' && (
+                        <span className="badge badge-confirmed" style={{ marginTop: 4, marginRight: 6, display: 'inline-block' }}>
+                          Auto-imported from lab
+                        </span>
+                      )}
                       {/* V108: read-only — retrying is a staff action (HealthRecordsTab.js) */}
                       {record.processingStatus === 'FAILED' && (
                         <span className="badge badge-inactive" style={{ marginTop: 4, display: 'inline-block' }}>

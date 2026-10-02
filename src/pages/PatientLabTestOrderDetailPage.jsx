@@ -87,6 +87,43 @@ function KV({ label, value }) {
   );
 }
 
+// ── Live partner status ──────────────────────────────────────────────────
+// The 4-step stepper only knows Previu's own status. The lab partner reports
+// finer-grained progress (assigned, on the way, arrived, sample at the lab...)
+// via partnerOrderStatus, which the backend maps down onto those four steps
+// (ThyrocarePartnerOrderStatusMapper). This surfaces the finer step as one
+// plain-language line so the tracker no longer sits at "Confirmed" while a
+// collector is already at the door. Keys are canonicalised the same way the
+// backend does it (uppercase, non-alphanumerics stripped), so "Yet to Assign",
+// "YET TO ASSIGN" and "yet_to_assign" all match.
+const PARTNER_STATUS_TEXT = {
+  YETTOASSIGN:     'Waiting for a collector to be assigned',
+  ORDERBOOKED:     'Waiting for a collector to be assigned',
+  ASSIGNED:        'A collector has been assigned',
+  ORDERASSIGNED:   'A collector has been assigned',
+  STARTED:         'Your collector is on the way',
+  PHLEBOSTARTED:   'Your collector is on the way',
+  ARRIVED:         'Your collector has arrived',
+  PHLEBOARRIVED:   'Your collector has arrived',
+  RESCHEDULED:     'Your collection was rescheduled',
+  ORDERRESCHEDULED:'Your collection was rescheduled',
+  SERVICED:        'Sample collected',
+  SAMPLECOLLECTED: 'Sample collected',
+  SAMPLEIMPORTED:  'Sample received at the lab. Your report is being prepared',
+  DONE:            'Report ready. It appears in My Documents',
+  REPORTFULL:      'Report ready. It appears in My Documents',
+  COMPLETED:       'Report ready. It appears in My Documents',
+};
+
+function partnerStatusText(partnerStatus) {
+  if (!partnerStatus) return null;
+  return PARTNER_STATUS_TEXT[String(partnerStatus).toUpperCase().replace(/[^A-Z0-9]/g, '')] ?? null;
+}
+
+// Statuses the backend's LabTestReminderScheduler still sends WhatsApp
+// reminders for (1 day and 1 hour before collection).
+const REMINDER_STATUSES = ['ORDERED', 'CONFIRMED'];
+
 // ── Status timeline step ──────────────────────────────────────────────────
 const STATUS_STEPS = [
   'ORDERED', 'CONFIRMED', 'SAMPLE_COLLECTED', 'COMPLETED',
@@ -273,6 +310,17 @@ export default function PatientLabTestOrderDetailPage() {
 
             {/* Status timeline */}
             <StatusTimeline currentStatus={order.status} />
+
+            {partnerStatusText(order.partnerOrderStatus) && (
+              <div className="alert alert-info" style={{ marginTop: 16, marginBottom: 0 }}>
+                <strong>Latest update:</strong> {partnerStatusText(order.partnerOrderStatus)}
+              </div>
+            )}
+            {REMINDER_STATUSES.includes(order.status?.toUpperCase()) && (
+              <div style={{ marginTop: 12, fontSize: 12, color: 'var(--text-muted)' }}>
+                We will remind you on WhatsApp 1 day and 1 hour before your collection.
+              </div>
+            )}
           </Card>
 
           {/* ── 2-col grid for details ── */}
