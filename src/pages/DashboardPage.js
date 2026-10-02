@@ -4,6 +4,7 @@ import { AppShell } from '../components/Layout';
 import { patientAPI, appointmentAPI, statsAPI } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import Icon from '../components/Icon';
+import ReportReviewCard from '../components/ReportReviewCard';
 import { doctorEscalationAPI } from '../services/doctorApi';
 import { navigatorStats } from '../utils/escalationState';
 
@@ -111,6 +112,9 @@ export default function DashboardPage() {
           {new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
         </div>
       </div>
+
+      {/* AI-suggested report reviews — the card hides itself when there is nothing pending. */}
+      {isNavigator && <ReportReviewCard />}
 
       {/* Escalations — navigators only. Counts here; the queue is on /escalations. */}
       {isNavigator && (
