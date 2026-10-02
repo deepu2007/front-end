@@ -41,7 +41,7 @@ export function formatShortDate(dateStr) {
 }
 
 // ─── Ask Previu input — hands off to the chat screen ─────────────────────────
-export function AskPreviuBar() {
+export function AskPreviuBar({ placeholder = 'Ask about your health story…' }) {
   const navigate = useNavigate();
   const [value, setValue] = useState('');
 
@@ -49,10 +49,8 @@ export function AskPreviuBar() {
     const trimmed = value.trim();
     if (trimmed) {
       sessionStorage.setItem('previu_chat_prompt', trimmed);
-      // Unlike PatientTriageResultPage's "Ask Previu" button, which only
-      // pre-fills a suggested question for the patient to review, this bar
-      // is the patient's own typed query — it should land already sent, not
-      // sitting in the textarea a second time.
+      // The patient's own typed query — it should land already sent, not
+      // sitting in the textarea a second time. Also used on the result page.
       sessionStorage.setItem('previu_chat_autosubmit', '1');
     }
     navigate('/patient/chat');
@@ -65,7 +63,7 @@ export function AskPreviuBar() {
         value={value}
         onChange={e => setValue(e.target.value)}
         onKeyDown={e => { if (e.key === 'Enter') submit(); }}
-        placeholder="Ask about your health story…"
+        placeholder={placeholder}
         style={{
           flex: 1, border: 'none', outline: 'none', background: 'transparent',
           fontSize: 14, fontFamily: 'var(--font-body)', color: 'var(--text-primary)',
