@@ -21,10 +21,12 @@ async function annotate(page, marks) {
   const vp = page.viewportSize();
   for (const m of marks) {
     const loc = typeof m.at === 'string' ? page.locator(m.at).first() : m.at;
-    let b = await loc.boundingBox().catch(() => null);
+    // A short timeout: boundingBox() otherwise waits for the element until the whole
+    // test times out, so one missing call-out target would lose the screenshot.
+    let b = await loc.boundingBox({ timeout: 3000 }).catch(() => null);
     if (b && !m.noScroll && (b.y < 0 || b.y + b.height > vp.height)) {
-      await loc.scrollIntoViewIfNeeded().catch(() => {});
-      b = await loc.boundingBox().catch(() => null);
+      await loc.scrollIntoViewIfNeeded({ timeout: 3000 }).catch(() => {});
+      b = await loc.boundingBox({ timeout: 3000 }).catch(() => null);
     }
     if (!b) { console.log(`  note: call-out ${m.n} not found, left out`); continue; }
     boxes.push({ n: m.n, b, pad: m.pad ?? 4 });

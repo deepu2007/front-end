@@ -6,7 +6,7 @@
 const { shoot, requireVisible, portalTest } = require('./helpers');
 
 const test = portalTest('doctor', 'DOCTOR_EMAIL and DOCTOR_PASSWORD');
-test.describe.configure({ mode: 'serial' });
+// Independent tests: a screen that fails must not stop the ones after it.
 
 async function open(page, path) {
   await page.goto(path);
