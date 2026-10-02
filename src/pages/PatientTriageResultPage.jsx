@@ -23,6 +23,7 @@ import { useToast } from '../context/ToastContext';
 import { healthRecordAPI } from '../services/api';
 import TriageReportModal from '../components/healthrecords/TriageReportModal';
 import Icon from '../components/Icon';
+import { AskPreviuBar } from './PatientTodayPage';
 import { buildMarkerHistoryMap } from '../utils/markerHistory';
 import {
   RISK_CONFIG, WhatThisMeans, WhatToDoNext,
@@ -415,42 +416,10 @@ export default function PatientTriageResultPage() {
           )}
         </div>
 
-        {/* Ask Previu CTA */}
-        <div style={{
-          background: 'var(--brand-dark)', borderRadius: 14,
-          padding: '20px 22px', marginBottom: 16,
-          display: 'flex', alignItems: 'center', gap: 16, flexWrap: 'wrap',
-        }}>
-          <div style={{ flex: 1, minWidth: 200 }}>
-            <div style={{
-              fontWeight: 700, fontSize: 15, color: 'var(--text-inverse)',
-              fontFamily: 'var(--font-body)', marginBottom: 4,
-            }}>
-              Have questions about your results?
-            </div>
-            <div style={{
-              fontSize: 13, color: 'rgba(255,255,255,0.7)',
-              fontFamily: 'var(--font-body)', lineHeight: 1.5,
-            }}>
-              Ask Previu can explain any marker in plain language.
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={() => {
-              // Store suggested prompt for ChatPage to pre-fill
-              sessionStorage.setItem('previu_chat_prompt', cfg.chatPrompt);
-              navigate('/patient/chat');
-            }}
-            style={{
-              border: 'none', borderRadius: 10, padding: '11px 20px',
-              fontSize: 13, fontWeight: 600, cursor: 'pointer',
-              background: 'var(--brand-accent)', color: 'var(--text-inverse)',
-              fontFamily: 'var(--font-body)', flexShrink: 0,
-            }}
-          >
-            💬 Ask Previu
-          </button>
+        {/* Same Ask Previu chat bar as the Today screen — a typed question
+            lands in the chat already sent. */}
+        <div style={{ marginBottom: 16 }}>
+          <AskPreviuBar placeholder="Ask about your results…" />
         </div>
 
         {/* Navigation */}
