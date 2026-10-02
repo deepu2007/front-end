@@ -77,31 +77,6 @@ function RiskBadge({ triage }) {
   );
 }
 
-function AcuteAlertBanner({ records }) {
-  const alerts = records.filter(r => r.latestTriage?.hasAcuteAlert);
-  if (!alerts.length) return null;
-  return (
-    <div style={{
-      background: 'var(--red-bg)', border: '1px solid var(--red)',
-      borderRadius: 10, padding: '12px 16px', marginBottom: 20,
-      display: 'flex', alignItems: 'flex-start', gap: 12,
-    }}>
-      <Icon name="alert" size={20} />
-      <div>
-        <div style={{ fontWeight: 700, color: 'var(--red)', fontSize: 13, marginBottom: 4 }}>
-          Acute Alert — Immediate Review Required
-        </div>
-        {alerts.map(r => (
-          <div key={r.id} style={{ fontSize: 12.5, color: 'var(--red)', marginTop: 2 }}>
-            <strong>{getTypeConfig(r.recordType).label}</strong> ({formatDate(r.drawDate)}):&nbsp;
-            {r.latestTriage.acuteAlertDetail}
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-}
-
 // ── Triage Progress Banner ───────────────────────────────────────────────────────
 // Shown inline below the record row while auto-triage is running
 
@@ -1120,8 +1095,6 @@ export default function HealthRecordsTab({ patient, autoOpenRecordId = null }) {
           + Upload Document
         </button>
       </div>
-
-      <AcuteAlertBanner records={records} />
 
       {error && (
         <div style={{ color: 'var(--red)', fontSize: 13, marginBottom: 12, padding: '8px 12px', background: 'var(--red-bg)', borderRadius: 7 }}>
