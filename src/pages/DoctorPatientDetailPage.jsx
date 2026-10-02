@@ -693,7 +693,7 @@ export default function DoctorPatientDetailPage() {
         lifestyleItems={lifestyleItems}
         appointments={appointments}
         onOpenItems={() => setDrawer('items')}
-        onOpenReports={() => { setSelectedReportId(null); setActiveTab('Health Records'); }}
+        onOpenReports={() => { setSelectedReportId(triageReports[0]?.id ?? null); setActiveTab('Health Records'); }}
       />
 
       <div className="tabs-bar fade-in-up delay-2">
