@@ -11,6 +11,7 @@ import previuLogo from '../assets/previu-logo-white.png';
 const NAV = [
   // ── Navigator + Admin only ───────────────────────────────────────────────
   { to: '/dashboard',       icon: 'chart', label: 'Dashboard',      section: null,         hideForDoctor: true },
+  { to: '/escalations',     icon: 'alert', label: 'Escalations',     section: null,         navigatorOnly: true },
   { to: '/patients',        icon: 'people', label: 'Patients',        section: 'Clinical',   hideForDoctor: true },
   { to: '/ctc-screenings',  icon: 'clipboard', label: 'CTC Screenings', section: 'Clinical', hideForDoctor: true },
   { to: '/appointments',    icon: 'calendar', label: 'Appointments',    section: null,         hideForDoctor: true },
