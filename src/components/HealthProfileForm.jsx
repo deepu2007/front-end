@@ -85,7 +85,7 @@ const chipStyle = (active) => ({
   fontSize: 13, fontFamily: 'var(--font-body)', fontWeight: active ? 600 : 400,
   border: `1.5px solid ${active ? 'var(--brand-dark)' : 'var(--border, #ddd8cf)'}`,
   background: active ? 'var(--brand-dark)' : 'var(--bg-surface)',
-  color: active ? 'var(--text-inverse)' : 'var(--text-primary)',
+  color: active ? 'var(--text-on-brand-dark)' : 'var(--text-primary)',
   transition: 'all 0.15s',
 });
 
@@ -324,7 +324,7 @@ export default function HealthProfileForm({
             style={{
               flex: onBack ? 2 : 1, border: 'none', borderRadius: 10,
               padding: '13px 18px', fontSize: 15, fontWeight: 600,
-              color: 'var(--text-inverse)',
+              color: 'var(--text-on-brand-dark)',
               background: (loading || !canSave) ? 'var(--text-muted)' : 'var(--brand-dark)',
               cursor: (loading || !canSave) ? 'not-allowed' : 'pointer',
               fontFamily: 'var(--font-body)', opacity: (loading || !canSave) ? 0.7 : 1,

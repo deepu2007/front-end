@@ -282,7 +282,7 @@ export default function PatientWalletPage() {
                   style={{
                     flexShrink: 0, whiteSpace: 'nowrap',
                     padding: '9px 18px', borderRadius: 'var(--radius-sm)', border: 'none',
-                    background: 'var(--brand-dark)', color: 'var(--text-inverse)',
+                    background: 'var(--brand-dark)', color: 'var(--text-on-brand-dark)',
                     fontSize: 13, fontWeight: 600,
                     cursor: (topupInFlight || !topupAmount) ? 'default' : 'pointer',
                     opacity: (topupInFlight || !topupAmount) ? 0.6 : 1,
