@@ -3870,7 +3870,7 @@ tbody tr:hover td { background: var(--bg-hover); }
 .dialog-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 18px; }
 
 /* ─── Escalation queue ───────────────────────────────────────────────────────
-   Shared by the doctor Analytics page and the navigator Dashboard
+   Shared by the doctor Dashboard and the navigator Dashboard
    (components/EscalationQueue.jsx). */
 .esc-toolbar {
   display: flex;
