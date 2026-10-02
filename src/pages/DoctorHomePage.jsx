@@ -199,7 +199,7 @@ export default function DoctorHomePage() {
     { label: 'High-risk patients', value: highRisk.length, sub: `of ${patients.length} assigned`, icon: 'people', tone: 'amber', to: '/doctor/patients' },
     { label: 'Coming up', value: upcoming.length, sub: 'next appointments', icon: 'clock', tone: 'green', to: '/doctor/appointments' },
     { label: 'Patients in cohort', value: cohortSize, sub: 'assigned to you', icon: 'people', tone: 'blue', to: '/doctor/patients' },
-    { label: 'Pending actions', value: pendingActions, sub: 'action items open', icon: 'clipboard', tone: 'amber', to: '/doctor/analytics' },
+    { label: 'Pending actions', value: pendingActions, sub: 'action items open', icon: 'clipboard', tone: 'amber', to: '/doctor/patients' },
   ];
 
   return (
@@ -267,39 +267,19 @@ export default function DoctorHomePage() {
         <div className="card fade-in-up delay-2 card--link" role="link" tabIndex={0}
           onClick={e => openList(e, '/doctor/appointments')} onKeyDown={e => e.key === 'Enter' && openList(e, '/doctor/appointments')}>
           <div className="card-title">Today's schedule</div>
-          {loading ? (
-            <div className="skeleton skeleton--row" />
-          ) : today.length === 0 ? (
-            <EmptyState icon="calendar" title="No appointments today"
-              message={upcoming[0]
-                ? `Next: ${fmtDay(upcoming[0].appointmentDate)} at ${fmtTime(upcoming[0].appointmentTime)}.`
-                : 'Nothing scheduled.'} />
-          ) : (
-            <div className="card-list">
-              {nextUp && (
-                <div className="field-label" style={{ marginBottom: 4 }}>
-                  Next up · {fmtTime(nextUp.appointmentTime)}
-                </div>
-              )}
-              {today.map(a => <AppointmentRow key={a.id} a={a} onOpen={openVisit} />)}
-            </div>
-          )}
+          <div className="stat-value">{loading ? '—' : today.length}</div>
+          <div className="stat-change">
+            {today.length === 1 ? 'appointment today' : 'appointments today'}
+          </div>
         </div>
 
         <div className="card fade-in-up delay-2 card--link" role="link" tabIndex={0}
           onClick={e => openList(e, '/doctor/appointments')} onKeyDown={e => e.key === 'Enter' && openList(e, '/doctor/appointments')}>
           <div className="card-title">Coming up</div>
-          {loading ? (
-            <div className="skeleton skeleton--row" />
-          ) : upcoming.length === 0 ? (
-            <div className="field-text">No upcoming appointments.</div>
-          ) : (
-            <div className="card-list">
-              {upcoming.map(a => <AppointmentRow key={a.id} a={a} onOpen={openVisit} showDate />)}
-            </div>
-          )}
-          <button className="btn btn-secondary btn-sm" style={{ marginTop: 12 }}
-            onClick={() => navigate('/doctor/appointments')}>All appointments →</button>
+          <div className="stat-value">{loading ? '—' : upcoming.length}</div>
+          <div className="stat-change">
+            {upcoming.length === 1 ? 'upcoming appointment' : 'upcoming appointments'}
+          </div>
         </div>
 
         <section className="card fade-in-up delay-3 card--link" role="link" tabIndex={0}
