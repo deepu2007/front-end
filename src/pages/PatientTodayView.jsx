@@ -603,6 +603,7 @@ function shortItemTitle(description) {
 
 export default function PatientTodayView({ patient, summary, journey, recordsCount }) {
   const navigate = useNavigate();
+  const [attentionOpen, setAttentionOpen] = useState(false);
 
   const hour = new Date().getHours();
   const greeting = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
@@ -719,18 +720,30 @@ export default function PatientTodayView({ patient, summary, journey, recordsCou
         className={`today-attention ${pendingCount > 0 ? '' : 'today-attention--clear'}`}
         aria-label="Items needing your attention"
       >
-        <header className="today-attention-head">
-          <span className="today-attention-count" aria-hidden="true">
-            {pendingCount > 0 ? pendingCount : <Icon name="check" size={14} />}
-          </span>
-          <div className="today-attention-heading">
-            {pendingCount > 0
-              ? `${pendingCount} item${pendingCount === 1 ? '' : 's'} need${pendingCount === 1 ? 's' : ''} attention`
-              : 'You\u2019re all caught up'}
+        {pendingCount > 0 ? (
+          <button
+            type="button"
+            className="today-attention-head today-attention-toggle"
+            aria-expanded={attentionOpen}
+            aria-controls="today-attention-list"
+            onClick={() => setAttentionOpen(o => !o)}
+          >
+            <span className="today-attention-count" aria-hidden="true">{pendingCount}</span>
+            <span className="today-attention-heading">
+              {`${pendingCount} item${pendingCount === 1 ? '' : 's'} need${pendingCount === 1 ? 's' : ''} attention`}
+            </span>
+            <span className={`today-attention-chevron ${attentionOpen ? 'is-open' : ''}`} aria-hidden="true">
+              <Icon name="chevronRight" size={16} />
+            </span>
+          </button>
+        ) : (
+          <div className="today-attention-head">
+            <span className="today-attention-count" aria-hidden="true"><Icon name="check" size={14} /></span>
+            <div className="today-attention-heading">You&rsquo;re all caught up</div>
           </div>
-        </header>
-        {pendingCount > 0 && (
-          <ul className="today-attention-list">
+        )}
+        {pendingCount > 0 && attentionOpen && (
+          <ul className="today-attention-list" id="today-attention-list">
             {visibleRows.map(row => (
               <li key={row.key}>
                 <button type="button" className="today-attention-row" onClick={() => navigate(row.to)}>
@@ -749,7 +762,7 @@ export default function PatientTodayView({ patient, summary, journey, recordsCou
             ))}
           </ul>
         )}
-        {hiddenCount > 0 && (
+        {attentionOpen && hiddenCount > 0 && (
           <button type="button" className="today-attention-more" onClick={() => navigate('/patient/care-plan')}>
             +{hiddenCount} more in your care plan →
           </button>
