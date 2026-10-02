@@ -593,6 +593,14 @@ function BookQuickAction({ navigate }) {
   );
 }
 
+// First sentence of a care-plan description, minus the clarifying clause after
+// its em dash — the same shortening PatientCarePlanPage uses for its cards.
+function shortItemTitle(description) {
+  const first = (description || '').split(/(?<=\.)\s+/)[0] || '';
+  const dash = first.indexOf('\u2014');
+  return (dash > -1 ? first.slice(0, dash) : first).replace(/\.\s*$/, '').trim() || 'Care plan item';
+}
+
 export default function PatientTodayView({ patient, summary, journey, recordsCount }) {
   const navigate = useNavigate();
 
@@ -602,26 +610,61 @@ export default function PatientTodayView({ patient, summary, journey, recordsCou
   const past = buildScoreNodes(journey.milestones, null);
   const trendPct = computeTrendPct(past);
 
-  // Each maps to wherever a patient actually clears it — "N action items
-  // pending" can bundle any combination of the three, so the banner text
-  // itself has nowhere single to link to; the pills below it do instead.
+  // One row per thing the patient has to do, each linking to where it is
+  // cleared. The headline count is the sum of the rows — every open care plan
+  // item counts individually, plus one for an unbooked follow-up and one for
+  // results nobody has reviewed — so "3 items need attention" always matches
+  // the three rows underneath it.
   //
-  // "Care plan" is done when nothing is open, not merely when something
-  // exists — summary.openActionItems already excludes [TEST] debris and
-  // blank doctor notes the same way PatientCarePlanPage.jsx does (see
-  // utils/carePlanItems.js), so this count and that page's own "Open"
-  // count always agree.
+  // summary.openActionItems already excludes [TEST] debris and blank doctor
+  // notes the same way PatientCarePlanPage.jsx does (see
+  // utils/carePlanItems.js), so these counts agree with that page's "Open".
   const openActionItems = summary.openActionItems ?? 0;
-  const checklist = [
-    { done: !!summary.lastResult, label: 'Results reviewed', to: '/patient/records' },
-    {
-      done: openActionItems === 0,
-      label: `${openActionItems} care plan item${openActionItems === 1 ? '' : 's'} pending`,
+  const followUpBooked = !!journey.nextMilestone && !journey.nextMilestone.tentative;
+
+  const attentionRows = [
+    ...(summary.openItems || []).map(item => ({
+      key: `care-${item.id}`,
+      icon: 'clipboard',
+      title: shortItemTitle(item.description),
+      meta: item.dueDate ? `Care plan · due ${formatShortDate(item.dueDate)}` : 'Care plan',
       to: '/patient/care-plan',
-    },
-    { done: !!journey.nextMilestone && !journey.nextMilestone.tentative, label: 'Follow-up scheduled', to: '/patient/appointments/book' },
+    })),
+    ...(summary.lastResult ? [] : [{
+      key: 'results',
+      icon: 'document',
+      title: 'Review your results',
+      meta: 'Upload a report to get started',
+      to: '/patient/records',
+    }]),
+    ...(followUpBooked ? [] : [{
+      key: 'follow-up',
+      icon: 'calendar',
+      title: 'Book your follow-up',
+      meta: journey.nextMilestone
+        ? `Tentative · ${formatShortDate(journey.nextMilestone.date)}`
+        : 'Nothing scheduled yet',
+      cta: 'Book',
+      to: '/patient/appointments/book',
+    }]),
   ];
-  const pendingCount = checklist.filter(c => !c.done).length;
+  // Care-plan items reach us only as a count when no list came back; keep the
+  // headline honest by padding with a single summary row in that case.
+  if (openActionItems > 0 && !(summary.openItems || []).length) {
+    attentionRows.unshift({
+      key: 'care-count',
+      icon: 'clipboard',
+      title: `${openActionItems} care plan item${openActionItems === 1 ? '' : 's'}`,
+      meta: 'Care plan',
+      to: '/patient/care-plan',
+    });
+  }
+  const pendingCount = (summary.openItems || []).length
+    ? attentionRows.length
+    : openActionItems + attentionRows.filter(r => r.key !== 'care-count').length;
+  const MAX_ATTENTION_ROWS = 3;
+  const visibleRows = attentionRows.slice(0, MAX_ATTENTION_ROWS);
+  const hiddenCount = pendingCount - visibleRows.length;
 
   return (
     <div className="page-shell page-shell--wide today-page" style={{ display: 'flex', flexDirection: 'column' }}>
@@ -668,44 +711,50 @@ export default function PatientTodayView({ patient, summary, journey, recordsCou
         </div>
       </div>
 
-      {/* ── Attention banner ── */}
-      {/* Used to pair a vague "N things need your attention" with 3 unlabeled
-          dot/check icons on the right — telling the patient a count without
-          saying what any of it was, so finding out meant hovering or
-          tapping each one. Names the actual pending checklist items instead,
-          each a link straight to where it's cleared. */}
-      <div className="card" style={{
-        margin: 0, padding: '12px 16px',
-        background: pendingCount > 0 ? 'var(--amber-bg)' : 'var(--green-bg)',
-        border: `1px solid ${pendingCount > 0 ? 'var(--amber)' : 'var(--green)'}`,
-      }}>
-        <div className="today-attention-label" style={{
-          fontSize: 13, fontWeight: 700,
-          color: pendingCount > 0 ? 'var(--amber-text)' : 'var(--green)',
-        }}>
-          <span aria-hidden="true" style={{
-            width: 7, height: 7, borderRadius: '50%',
-            background: pendingCount > 0 ? 'var(--amber)' : 'var(--green)',
-          }} />
-          {pendingCount > 0
-            ? `${pendingCount} action item${pendingCount === 1 ? '' : 's'} pending`
-            : 'Nothing needs your attention today'}
-        </div>
-        {pendingCount > 0 && (
-          <div className="today-attention-items">
-            {checklist.filter(item => !item.done).map(item => (
-              <button
-                key={item.label}
-                type="button"
-                onClick={() => navigate(item.to)}
-                className="today-attention-item"
-              >
-                {item.label} →
-              </button>
-            ))}
+      {/* ── Attention card ── */}
+      {/* A single headline number backed by one tappable row per item, so the
+          patient sees what the count is made of and can clear each one in a
+          tap, instead of a number plus a cluster of identical pills. */}
+      <section
+        className={`today-attention ${pendingCount > 0 ? '' : 'today-attention--clear'}`}
+        aria-label="Items needing your attention"
+      >
+        <header className="today-attention-head">
+          <span className="today-attention-count" aria-hidden="true">
+            {pendingCount > 0 ? pendingCount : <Icon name="check" size={14} />}
+          </span>
+          <div className="today-attention-heading">
+            {pendingCount > 0
+              ? `${pendingCount} item${pendingCount === 1 ? '' : 's'} need${pendingCount === 1 ? 's' : ''} attention`
+              : 'You\u2019re all caught up'}
           </div>
+        </header>
+        {pendingCount > 0 && (
+          <ul className="today-attention-list">
+            {visibleRows.map(row => (
+              <li key={row.key}>
+                <button type="button" className="today-attention-row" onClick={() => navigate(row.to)}>
+                  <span className="today-attention-icon" aria-hidden="true">
+                    <Icon name={row.icon} size={16} />
+                  </span>
+                  <span className="today-attention-text">
+                    <span className="today-attention-title">{row.title}</span>
+                    <span className="today-attention-meta">{row.meta}</span>
+                  </span>
+                  {row.cta
+                    ? <span className="today-attention-cta">{row.cta}</span>
+                    : <Icon name="chevronRight" size={14} />}
+                </button>
+              </li>
+            ))}
+          </ul>
         )}
-      </div>
+        {hiddenCount > 0 && (
+          <button type="button" className="today-attention-more" onClick={() => navigate('/patient/care-plan')}>
+            +{hiddenCount} more in your care plan →
+          </button>
+        )}
+      </section>
 
       {/* ── Your Chapters ── */}
       <div>
