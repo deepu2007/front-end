@@ -31,7 +31,8 @@ import { PatientAppShell } from '../components/PatientLayout';
 import { usePatient } from '../context/PatientContext';
 import { useHeavyAssistantRedirect } from '../hooks/useHeavyAssistantRedirect';
 import { fetchPatientSummary } from '../services/patientSummary';
-import { healthJourneyAPI } from '../services/api';
+import { healthJourneyAPI, labTestOrderAPI } from '../services/api';
+import { labOrdersFrom, labTestReminders } from '../utils/labTestReminders';
 import Icon from '../components/Icon';
 import PatientTodayView from './PatientTodayView';
 
@@ -102,6 +103,8 @@ export default function PatientTodayPage() {
 
   const [summary, setSummary] = useState(null); // null = loading
   const [journey, setJourney] = useState(null);
+  // Non-blocking: the screen renders without it; a failed fetch just means no lab reminder.
+  const [labOrders, setLabOrders] = useState([]);
 
   const fetchedRef = useRef(false);
 
@@ -126,6 +129,10 @@ export default function PatientTodayPage() {
         console.error('PatientTodayPage: health-journey fetch failed', err);
         setJourney({ startedAt: null, milestones: [], latestMilestone: null, nextMilestone: null });
       });
+
+    labTestOrderAPI.list({ patientId: patient.id, size: 20 })
+      .then(res => setLabOrders(labOrdersFrom(res.data)))
+      .catch(() => setLabOrders([]));
   }, [patient?.id, profile?.assistantMode]);
 
   if (!patient) return null; // PatientRoute already guards this route
@@ -140,7 +147,8 @@ export default function PatientTodayPage() {
     <PatientAppShell>
       {loading
         ? <TodaySkeleton />
-        : <PatientTodayView patient={patient} summary={summary} journey={journey} />}
+        : <PatientTodayView patient={patient} summary={summary} journey={journey}
+            labReminders={labTestReminders(labOrders)} />}
     </PatientAppShell>
   );
 }
