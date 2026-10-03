@@ -80,5 +80,8 @@ npx playwright test -c playwright.walkthrough.config.js --project=walkthrough-do
 - Needs the regression suite's credentials plus `DOCTOR_EMAIL` / `DOCTOR_PASSWORD`. A portal without credentials is
   skipped. A screen the QA account has no data for (no appointment, no pending AI report review, no doctor-flagged
   marker) is skipped with the reason, not failed.
+- Optional `WALKTHROUGH_PATIENT` (a repository *variable*, not a secret): a search term for the navigator's patient (for
+  example `Niranjan`), so the doctor-flagged-markers screen opens the patient the doctor picked markers on instead of
+  the first one in the list.
 - In CI: run the **Walkthrough screenshots (Playwright)** workflow manually (Actions > Run workflow) and download the
   `walkthrough-screenshots` artifact. It needs the `DOCTOR_EMAIL` and `DOCTOR_PASSWORD` repository secrets.

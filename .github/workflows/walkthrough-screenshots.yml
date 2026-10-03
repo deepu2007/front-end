@@ -20,6 +20,9 @@ jobs:
       DOCTOR_PASSWORD: ${{ secrets.DOCTOR_PASSWORD }}
       PATIENT_PHONE: ${{ secrets.PATIENT_PHONE }}
       PATIENT_PASSWORD: ${{ secrets.PATIENT_PASSWORD }}
+      # Optional repository variable (Settings > Secrets and variables > Actions > Variables): a
+      # search term for the navigator's patient, e.g. the patient the doctor picked markers on.
+      WALKTHROUGH_PATIENT: ${{ vars.WALKTHROUGH_PATIENT }}
 
     steps:
       - name: Checkout
