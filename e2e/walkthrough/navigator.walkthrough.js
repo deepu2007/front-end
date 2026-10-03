@@ -12,6 +12,15 @@ async function open(page, path) {
   await page.waitForLoadState('networkidle').catch(() => {});
 }
 
+/** Patients list rows are not clickable; each has a "View" button. Skips when the navigator has no patients. */
+async function openFirstPatient(page) {
+  await open(page, '/patients');
+  const view = page.locator('tbody').getByRole('button', { name: /view/i }).first();
+  await requireVisible(test, view, 'No patients assigned to this navigator');
+  await view.click();
+  await requireVisible(test, page.getByRole('button', { name: /book appointment/i }), 'Patient page did not load');
+}
+
 test('10a Sign-in page (logged out)', async ({ browser }) => {
   const ctx = await browser.newContext({
     baseURL: process.env.PREVIU_BASE_URL || 'https://previu-nav-app.vercel.app',
@@ -19,6 +28,8 @@ test('10a Sign-in page (logged out)', async ({ browser }) => {
   });
   const page = await ctx.newPage();
   await open(page, '/nav-login');
+  // The page opens on the WhatsApp tab; the email and password fields are on the other one.
+  await page.getByRole('button', { name: 'Email & Password' }).click().catch(() => {});
   await requireVisible(test, page.locator('#nav-email'), 'Sign-in page did not load');
   await shoot(page, '10a_nav_login', [{ n: 1, at: '#nav-email' }, { n: 2, at: '#nav-password' }, { n: 3, at: 'button[type="submit"]' }]);
   await ctx.close();
@@ -49,11 +60,7 @@ test('10c Escalations', async ({ page }) => {
 });
 
 test('11a Patient page and 22c doctor-flagged markers', async ({ page }) => {
-  await open(page, '/patients');
-  const first = page.locator('tbody tr, .card-row').first();
-  await requireVisible(test, first, 'No patients assigned to this navigator');
-  await first.click();
-  await requireVisible(test, page.getByRole('button', { name: /book appointment/i }), 'Patient page did not load');
+  await openFirstPatient(page);
   await shoot(page, '11a_nav_patient', [{ n: 1, at: 'button:has-text("Book Appointment")' }, { n: 2, at: 'button:has-text("Wallet Ledger")' }], 1500);
   const flagged = page.getByText('Flagged by the doctor');
   const has = await flagged.first().waitFor({ state: 'visible', timeout: 5000 }).then(() => true, () => false);
@@ -62,20 +69,14 @@ test('11a Patient page and 22c doctor-flagged markers', async ({ page }) => {
 });
 
 test('11b Book appointment form (not submitted)', async ({ page }) => {
-  await open(page, '/patients');
-  const first = page.locator('tbody tr, .card-row').first();
-  await requireVisible(test, first, 'No patients assigned to this navigator');
-  await first.click();
+  await openFirstPatient(page);
   await page.getByRole('button', { name: /book appointment/i }).first().click();
   await requireVisible(test, page.locator('select[required]').first(), 'Booking form did not load');
   await shoot(page, '11b_nav_book', [{ n: 1, at: 'text=Wallet balance' }, { n: 2, at: 'select[required] >> nth=0' }]);
 });
 
 test('11d Wallet ledger', async ({ page }) => {
-  await open(page, '/patients');
-  const first = page.locator('tbody tr, .card-row').first();
-  await requireVisible(test, first, 'No patients assigned to this navigator');
-  await first.click();
+  await openFirstPatient(page);
   await page.getByRole('button', { name: /wallet ledger/i }).first().click();
   await requireVisible(test, page.getByText(/current balance/i), 'Wallet did not load');
   await shoot(page, '11d_nav_wallet', [{ n: 1, at: 'text=Current balance' }]);

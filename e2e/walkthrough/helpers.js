@@ -60,7 +60,18 @@ async function shoot(page, name, marks = [], settleMs = 900) {
 /** Skip this screen (with the reason in the report) unless `locator` shows up. */
 async function requireVisible(test, locator, reason, timeout = 15000) {
   const ok = await locator.first().waitFor({ state: 'visible', timeout }).then(() => true, () => false);
+  if (!ok) await recordSkip(locator.page(), reason);
   test.skip(!ok, reason);
+}
+
+/** Leave the reason, the URL and a picture of the page in the artifact, so a skipped screen can be diagnosed. */
+async function recordSkip(page, reason) {
+  try {
+    fs.mkdirSync(path.join(OUT, '_skipped'), { recursive: true });
+    const slug = reason.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 60);
+    await page.screenshot({ path: path.join(OUT, '_skipped', `${slug}.png`) });
+    fs.appendFileSync(path.join(OUT, '_skipped.txt'), `${reason}\n  at ${page.url()}\n`);
+  } catch { /* diagnostics must never fail a test */ }
 }
 
 /** A `test` that reuses a portal's saved session and skips cleanly without one. */
