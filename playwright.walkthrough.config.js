@@ -48,7 +48,8 @@ module.exports = defineConfig({
   projects: [
     { name: 'setup-navigator', testMatch: 'setup/navigator.setup.js' },
     { name: 'setup-doctor', testMatch: 'setup/doctor.setup.js' },
-    { name: 'setup-patient', testMatch: 'setup/patient.setup.js' },
+    // The patient login here retries (see the file); the regular suite's does not, on purpose.
+    { name: 'setup-patient', testMatch: 'walkthrough/patient.setup.walkthrough.js' },
     { name: 'walkthrough-navigator', use: DESKTOP, testMatch: 'walkthrough/navigator.walkthrough.js', dependencies: ['setup-navigator'] },
     { name: 'walkthrough-doctor', use: DESKTOP, testMatch: 'walkthrough/doctor.walkthrough.js', dependencies: ['setup-doctor'] },
     { name: 'walkthrough-patient', use: PHONE, testMatch: 'walkthrough/patient.walkthrough.js', dependencies: ['setup-patient'] },
