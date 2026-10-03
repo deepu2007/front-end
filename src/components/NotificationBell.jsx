@@ -38,14 +38,15 @@ function relativeTime(iso) {
 /**
  * @param {'PATIENT'|'NAVIGATOR'|'DOCTOR'} role
  * @param {string} [patientId] required for role PATIENT — care plan is patient-scoped
+ * @param {boolean} [canReview] the signed-in account is a DOCTOR or HEALTH_NAVIGATOR (not ADMIN)
  */
-export default function NotificationBell({ role, patientId, plan }) {
+export default function NotificationBell({ role, patientId, plan, canReview }) {
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
   const wrapRef = useRef(null);
 
   const { items, loading, error, unreadCount, hasCritical, refresh } =
-    useNotifications({ role, patientId, plan, enabled: true });
+    useNotifications({ role, patientId, plan, canReview, enabled: true });
 
   // Close on outside click and on Escape. Both, not just the click: a dropdown
   // that traps focus with no keyboard way out is unusable with a screen reader.
