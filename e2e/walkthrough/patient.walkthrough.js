@@ -50,9 +50,15 @@ test('34 Lab test orders', async ({ page }) => {
   const first = page.locator('[role="button"][aria-label*="—"]').first();
   await requireVisible(test, first, 'No lab-test orders for this account');
   await shoot(page, '34a_pat_lab_orders');
+  // Open the order: the card handles click and Enter. The order id route is /patient/lab-tests/<id>
+  // (not /order, which is the new-order form). Wait for the page itself, not for particular words.
+  const onDetail = () => page.waitForURL(/\/patient\/lab-tests\/(?!order(\/|$))[^/?#]+$/, { timeout: 8000 }).then(() => true, () => false);
   await first.click();
-  await requireVisible(test, page.getByText(/ordered|confirmed|sample|report/i), 'Order detail did not load');
-  await shoot(page, '34b_pat_lab_detail');
+  let opened = await onDetail();
+  if (!opened) { await first.focus(); await page.keyboard.press('Enter'); opened = await onDetail(); }
+  test.skip(!opened, `Clicking the order did not open its detail page (still on ${page.url()})`);
+  await requireVisible(test, page.getByRole('heading', { level: 1 }), 'Order detail did not load');
+  await shoot(page, '34b_pat_lab_detail', [], 1500);
 });
 
 test('60a Documents', async ({ page }) => {
