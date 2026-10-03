@@ -83,12 +83,15 @@ async function getJson(path) {
  *        two roles the AI report review queue exists for. An ADMIN is shown the NAVIGATOR bell but
  *        the endpoint answers it 403, and a 403 from a fetch() to the API is treated as an expired
  *        session (utils/sessionExpiry.js), which signed admins out on every login.
+ * @param {boolean} [options.canFollowUp] true only for a HEALTH_NAVIGATOR account. The follow-up
+ *        endpoint is `hasRole('HEALTH_NAVIGATOR')`, so an ADMIN (shown the NAVIGATOR bell) gets a
+ *        403, which a fetch() guard treats as an expired session and signs the admin out.
  * @param {object}  [options.plan]     patient plan from PatientContext. When
  *        the patient is neither on a paid plan nor covered by a subscriber, a
  *        standing "upgrade" item is added and stays until that changes — it is
  *        derived state, not a polled source, so it needs no request.
  */
-export function useNotifications({ role, patientId, enabled = true, plan, canReview = false }) {
+export function useNotifications({ role, patientId, enabled = true, plan, canReview = false, canFollowUp = false }) {
   const [items, setItems]     = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError]     = useState(null);
@@ -129,7 +132,7 @@ export function useNotifications({ role, patientId, enabled = true, plan, canRev
     // calling navigator's own assigned patients (unlike the org-wide
     // critical-escalations queue above), so a DOCTOR would 403 too — see
     // FollowUpEscalationController's javadoc for why.
-    sources.push(role === 'NAVIGATOR'
+    sources.push(role === 'NAVIGATOR' && canFollowUp
       ? getJson('/navigator/follow-up-escalations')
       : Promise.resolve(null));
 
@@ -389,7 +392,7 @@ export function useNotifications({ role, patientId, enabled = true, plan, canRev
       ? 'Could not load notifications.'
       : null);
     setLoading(false);
-  }, [role, patientId, enabled, canReview, plan?.isPaid, plan?.loading]);
+  }, [role, patientId, enabled, canReview, canFollowUp, plan?.isPaid, plan?.loading]);
 
   useEffect(() => {
     if (!enabled) return undefined;
