@@ -25,11 +25,14 @@ test('10a Sign-in page (logged out)', async ({ browser }) => {
   const ctx = await browser.newContext({
     baseURL: process.env.PREVIU_BASE_URL || 'https://previu-nav-app.vercel.app',
     colorScheme: 'dark', viewport: { width: 1360, height: 1000 }, deviceScaleFactor: 2,
+    // Playwright Test applies the project's fixtures to browser.newContext() too, including the
+    // saved navigator session, so without this the "logged out" page is the signed-in dashboard.
+    storageState: { cookies: [], origins: [] },
   });
   const page = await ctx.newPage();
   await open(page, '/nav-login');
   // The page opens on the WhatsApp tab; the email and password fields are on the other one.
-  await page.getByRole('button', { name: 'Email & Password' }).click().catch(() => {});
+  await page.getByRole('button', { name: 'Email & Password' }).click({ timeout: 5000 }).catch(() => {});
   await requireVisible(test, page.locator('#nav-email'), 'Sign-in page did not load');
   await shoot(page, '10a_nav_login', [{ n: 1, at: '#nav-email' }, { n: 2, at: '#nav-password' }, { n: 3, at: 'button[type="submit"]' }]);
   await ctx.close();
