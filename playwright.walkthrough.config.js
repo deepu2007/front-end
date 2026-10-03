@@ -46,7 +46,8 @@ module.exports = defineConfig({
     trace: 'off',
   },
   projects: [
-    { name: 'setup-navigator', testMatch: 'setup/navigator.setup.js' },
+    // Navigator login here may use a walkthrough-only account (see the file).
+    { name: 'setup-navigator', testMatch: 'walkthrough/navigator.setup.walkthrough.js' },
     { name: 'setup-doctor', testMatch: 'setup/doctor.setup.js' },
     // The patient login here retries (see the file); the regular suite's does not, on purpose.
     { name: 'setup-patient', testMatch: 'walkthrough/patient.setup.walkthrough.js' },
