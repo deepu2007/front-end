@@ -173,7 +173,7 @@ export default function DashboardPage() {
         Appointments
       </div>
       <div className="stats-row fade-in-up delay-2">
-        <StatCard label="Today"           value={stats.appointmentsToday}     sub="scheduled today"       color="var(--brand-dark)" to="/appointments" />
+        <StatCard label="Today"           value={stats.appointmentsToday}     sub="scheduled today"       to="/appointments" />
         <StatCard label="Pending"         value={stats.appointmentsPending}   sub="awaiting confirmation"  color="var(--amber)" to="/appointments" />
         <StatCard label="Confirmed"       value={stats.appointmentsConfirmed} sub="ready to go"            color="var(--green)" to="/appointments" />
         <StatCard label="This Month"      value={stats.appointmentsThisMonth} sub="total appointments"     to="/appointments" />
