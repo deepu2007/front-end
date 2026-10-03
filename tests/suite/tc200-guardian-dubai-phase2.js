@@ -189,7 +189,7 @@ export async function run() {
       `Expected HTTP 401/403 — a subscriber JWT must never reach this staff-only endpoint, got ${status}`);
   });
 
-  await test('TC-210', 'Domestic patient plan order resolves to Razorpay for a BASIC plan', async () => {
+  await test('TC-210', 'Domestic patient plan order resolves to Razorpay for a RECORD_VAULT plan', async () => {
     if (!state.jwt) { console.log('   (skipped — no staff JWT to create a test patient)'); return; }
     // /plan/order and /plan/verify are Admin/Navigator/Patient-only by design
     // (SecurityConfig deliberately excludes DOCTOR here, unlike other
@@ -210,11 +210,19 @@ export async function run() {
       return;
     }
     const patientId = createRes.data.id;
+    // The plan was called BASIC (₹250) until V78; the tiers are now RECORD_VAULT /
+    // NAVIGATOR / FAMILY with env-configurable prices, so read the expected amount
+    // from the catalog rather than hardcoding it.
+    const catalog = await api('GET', `/patients/${patientId}/plan/catalog`, null, jwt);
+    const expected = Array.isArray(catalog.data)
+      ? catalog.data.find(o => o.plan === 'RECORD_VAULT')?.amountMinorUnits : undefined;
+    assert(expected > 0, `Expected RECORD_VAULT in the plan catalog, got HTTP ${catalog.status}`);
     const { status, data } = await api('POST', `/patients/${patientId}/plan/order`,
-      { plan: 'BASIC' }, jwt);
+      { plan: 'RECORD_VAULT' }, jwt);
     assert(status === 200, `HTTP ${status}`);
     assert(data?.provider === 'RAZORPAY', `Expected RAZORPAY for a domestic patient, got ${data?.provider}`);
-    assert(data?.amountMinorUnits === 25000, `Expected 25000 paise (₹250), got ${data?.amountMinorUnits}`);
+    assert(data?.amountMinorUnits === expected,
+      `Expected ${expected} paise (catalog price), got ${data?.amountMinorUnits}`);
   });
 
   await test('TC-211', 'Domestic patient plan verify fails closed on a bogus payment reference', async () => {
@@ -231,9 +239,9 @@ export async function run() {
       return;
     }
     const patientId = createRes.data.id;
-    await api('POST', `/patients/${patientId}/plan/order`, { plan: 'BASIC' }, jwt);
+    await api('POST', `/patients/${patientId}/plan/order`, { plan: 'RECORD_VAULT' }, jwt);
     const { status } = await api('POST', `/patients/${patientId}/plan/verify`, {
-      plan: 'BASIC', gatewayOrderId: 'order_bogus_phase2', gatewayPaymentId: 'x', gatewaySignature: 'x',
+      plan: 'RECORD_VAULT', gatewayOrderId: 'order_bogus_phase2', gatewayPaymentId: 'x', gatewaySignature: 'x',
     }, jwt);
     assert(status === 402, `Expected HTTP 402 for an unverifiable payment, got ${status}`);
   });
