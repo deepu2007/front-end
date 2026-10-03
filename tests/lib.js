@@ -204,7 +204,7 @@ export async function staffJwtFor(skipMessage) {
   if (state.staffRole === 'ADMIN' || state.staffRole === 'HEALTH_NAVIGATOR') return state.jwt;
   const jwt = await getNavigatorJwt();
   if (!jwt) {
-    console.log(`   (skipped — ${skipMessage}; set NAVIGATOR_EMAIL + NAVIGATOR_PASSWORD in tests/.env to an ADMIN/HEALTH_NAVIGATOR account to run this)`);
+    console.log(`   (skipped — ${skipMessage}; set NAVIGATOR_EMAIL + NAVIGATOR_PASSWORD (repo secrets in CI, tests/.env locally) to an ADMIN/HEALTH_NAVIGATOR account to run this)`);
   }
   return jwt;
 }
