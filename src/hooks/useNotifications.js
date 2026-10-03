@@ -79,12 +79,16 @@ async function getJson(path) {
  *        decides which sources are polled and where each item links to
  * @param {string}  options.patientId  required for role PATIENT (care plan)
  * @param {boolean} options.enabled    false while the session is still loading
+ * @param {boolean} [options.canReview] true only for a DOCTOR or HEALTH_NAVIGATOR account, the
+ *        two roles the AI report review queue exists for. An ADMIN is shown the NAVIGATOR bell but
+ *        the endpoint answers it 403, and a 403 from a fetch() to the API is treated as an expired
+ *        session (utils/sessionExpiry.js), which signed admins out on every login.
  * @param {object}  [options.plan]     patient plan from PatientContext. When
  *        the patient is neither on a paid plan nor covered by a subscriber, a
  *        standing "upgrade" item is added and stays until that changes — it is
  *        derived state, not a polled source, so it needs no request.
  */
-export function useNotifications({ role, patientId, enabled = true, plan }) {
+export function useNotifications({ role, patientId, enabled = true, plan, canReview = false }) {
   const [items, setItems]     = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError]     = useState(null);
@@ -147,9 +151,9 @@ export function useNotifications({ role, patientId, enabled = true, plan }) {
       : Promise.resolve(null));
 
     // Staff-only — AI-analysed reports waiting for this reviewer's sign-off.
-    sources.push(role === 'PATIENT'
-      ? Promise.resolve(null)
-      : getJson('/report-reviews/pending'));
+    sources.push(role !== 'PATIENT' && canReview
+      ? getJson('/report-reviews/pending')
+      : Promise.resolve(null));
 
     const [conversationsRes, carePlanRes, escalationsRes, followUpRes, assignedRes, labOrdersRes, recordsRes, reviewsRes] =
       await Promise.allSettled(sources);
@@ -385,7 +389,7 @@ export function useNotifications({ role, patientId, enabled = true, plan }) {
       ? 'Could not load notifications.'
       : null);
     setLoading(false);
-  }, [role, patientId, enabled, plan?.isPaid, plan?.loading]);
+  }, [role, patientId, enabled, canReview, plan?.isPaid, plan?.loading]);
 
   useEffect(() => {
     if (!enabled) return undefined;
