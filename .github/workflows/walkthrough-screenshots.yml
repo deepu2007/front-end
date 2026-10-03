@@ -16,6 +16,9 @@ jobs:
       PREVIU_BASE_URL: ${{ secrets.PREVIU_BASE_URL }}
       NAVIGATOR_EMAIL: ${{ secrets.NAVIGATOR_EMAIL }}
       NAVIGATOR_PASSWORD: ${{ secrets.NAVIGATOR_PASSWORD }}
+      # Optional: a navigator who has the patient the doctor reviewed. Used instead of the pair above.
+      WALKTHROUGH_NAVIGATOR_EMAIL: ${{ secrets.WALKTHROUGH_NAVIGATOR_EMAIL }}
+      WALKTHROUGH_NAVIGATOR_PASSWORD: ${{ secrets.WALKTHROUGH_NAVIGATOR_PASSWORD }}
       DOCTOR_EMAIL: ${{ secrets.DOCTOR_EMAIL }}
       DOCTOR_PASSWORD: ${{ secrets.DOCTOR_PASSWORD }}
       PATIENT_PHONE: ${{ secrets.PATIENT_PHONE }}
