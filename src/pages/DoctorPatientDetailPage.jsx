@@ -652,6 +652,9 @@ export default function DoctorPatientDetailPage() {
               `PRV-${patient.shortId}`,
             ].filter(Boolean).join(' · ')}
           </div>
+          <div className="patient-meta-lg" style={{ marginTop: 4 }}>
+            Navigator: {patient.navigatorName || 'Unassigned'}
+          </div>
           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 10 }}>
             {patient.triagePriority === 'HIGH' && (
               <span className="badge badge-critical">Critical</span>)}
@@ -725,6 +728,10 @@ export default function DoctorPatientDetailPage() {
             <InfoRow label="Triage score"    value={patient.triageScore} />
             <InfoRow label="Last visit"      value={patient.lastVisitDate ? fmtDate(patient.lastVisitDate) : null} />
             <InfoRow label="Visits"          value={patient.visitCount} />
+          </div>
+          <div className="card fade-in-up delay-2">
+            <div className="card-title"><span className="card-title-icon"><Icon name="compass" size={15} /></span>Care Team</div>
+            <InfoRow label="Navigator" value={patient.navigatorName || 'Unassigned'} />
           </div>
         </div>
       )}
