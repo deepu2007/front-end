@@ -21,6 +21,9 @@ async function open(page, path) {
 async function openFirstPatient(page) {
   await open(page, '/patients');
   const wanted = (process.env.WALKTHROUGH_PATIENT || '').trim();
+  console.log(wanted
+    ? `  patient search term set (${wanted.length} characters)`
+    : '  WALKTHROUGH_PATIENT is empty: opening the first patient in the list');
   if (wanted) {
     await page.locator('.search-input').fill(wanted);
     await page.waitForLoadState('networkidle').catch(() => {});
