@@ -33,13 +33,13 @@ test('03a Results', async ({ page }) => {
 
 test('40d Care plan', async ({ page }) => {
   await open(page, '/patient/care-plan');
-  await requireVisible(test, page.locator('.card').first(), 'Care plan did not load');
+  await requireVisible(test, page.locator('.page-shell').first(), 'Care plan did not load');
   await shoot(page, '40d_pat_careplan', [{ n: 1, at: page.getByText(/order these tests/i) }]);
 });
 
 test('30b My appointments', async ({ page }) => {
   await open(page, '/patient/appointments');
-  await requireVisible(test, page.locator('.card, .card-row').first(), 'Appointments did not load');
+  await requireVisible(test, page.locator('.page-shell').first(), 'Appointments did not load');
   await shoot(page, '30b_pat_appts');
 });
 
@@ -55,7 +55,7 @@ test('34 Lab test orders', async ({ page }) => {
 
 test('60a Documents', async ({ page }) => {
   await open(page, '/patient/records');
-  await requireVisible(test, page.locator('.card, .card-row').first(), 'Records did not load');
+  await requireVisible(test, page.locator('.page-shell').first(), 'Records did not load');
   await shoot(page, '60a_pat_documents_tab');
 });
 
