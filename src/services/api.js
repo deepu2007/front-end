@@ -4,6 +4,7 @@
 // Everything else is identical to the original.
 
 import axios from 'axios';
+import { handleSessionExpired } from '../utils/sessionExpiry';
 
 const API_BASE = process.env.REACT_APP_API_URL
   || 'https://previuagenticplatform-production.up.railway.app/api';
@@ -28,34 +29,15 @@ api.interceptors.request.use((config) => {
 // The toast fires via a CustomEvent because we can't use React hooks in axios
 // interceptors. ToastContext listens for 'previu:session-expired' on window.
 //
-// sessionExpiredHandled guards against firing this more than once: a burst of
-// requests in flight when the token expires (e.g. every keystroke of a
-// debounced search) each 401/403 independently, and without this guard each
-// one dispatched its own toast + redirect timer — stacking duplicate "session
-// expired" toasts on screen. The redirect already navigates away, so there's
-// no need to ever reset this flag.
-let sessionExpiredHandled = false;
+// The shared handler (utils/sessionExpiry.js) clears the stored login, fires the
+// toast and redirects once, however many requests fail together. The same
+// handler backs a window.fetch guard installed in index.js for screens that
+// call fetch() directly instead of this axios instance.
 api.interceptors.response.use(
   (res) => res,
   (err) => {
     const status = err.response?.status;
-    if ((status === 401 || status === 403) && !sessionExpiredHandled) {
-      sessionExpiredHandled = true;
-      const stored      = localStorage.getItem('previu_user');
-      const isSubscriber = !!localStorage.getItem('previu_subscriber') && !stored;
-      const isPatient    = !isSubscriber && !!localStorage.getItem('previu_patient') && !stored;
-
-      localStorage.removeItem('previu_token');
-      localStorage.removeItem('previu_user');
-      localStorage.removeItem('previu_patient');
-      localStorage.removeItem('previu_subscriber');
-
-      window.dispatchEvent(new CustomEvent('previu:session-expired'));
-
-      setTimeout(() => {
-        window.location.href = isSubscriber ? '/subscriber-login' : isPatient ? '/login' : '/nav-login';
-      }, 1200);
-    }
+    if (status === 401 || status === 403) handleSessionExpired();
     return Promise.reject(err);
   }
 );
