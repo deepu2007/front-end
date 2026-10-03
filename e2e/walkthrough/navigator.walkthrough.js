@@ -12,11 +12,22 @@ async function open(page, path) {
   await page.waitForLoadState('networkidle').catch(() => {});
 }
 
-/** Patients list rows are not clickable; each has a "View" button. Skips when the navigator has no patients. */
+/**
+ * Patients list rows are not clickable; each has a "View" button. Opens the patient named in
+ * WALKTHROUGH_PATIENT (a search term, for example "Niranjan") when set, otherwise the first
+ * one. Naming one matters for the doctor-flagged-markers screen, which only exists for a patient
+ * whose report the doctor has picked markers on. Skips when the navigator has no such patient.
+ */
 async function openFirstPatient(page) {
   await open(page, '/patients');
+  const wanted = (process.env.WALKTHROUGH_PATIENT || '').trim();
+  if (wanted) {
+    await page.locator('.search-input').fill(wanted);
+    await page.waitForLoadState('networkidle').catch(() => {});
+    await page.waitForTimeout(800);
+  }
   const view = page.locator('tbody').getByRole('button', { name: /view/i }).first();
-  await requireVisible(test, view, 'No patients assigned to this navigator');
+  await requireVisible(test, view, wanted ? `No patient matching "${wanted}" for this navigator` : 'No patients assigned to this navigator');
   await view.click();
   await requireVisible(test, page.getByRole('button', { name: /book appointment/i }), 'Patient page did not load');
 }
