@@ -45,7 +45,9 @@ test('30b My appointments', async ({ page }) => {
 
 test('34 Lab test orders', async ({ page }) => {
   await open(page, '/patient/lab-tests');
-  const first = page.locator('a[href*="/patient/lab-tests/"], .card-row').first();
+  // An order is a card with role=button and an aria-label like "Panel name — status"
+  // (PatientLabTestsPage OrderCard); the carousel's scroll arrows are plain buttons.
+  const first = page.locator('[role="button"][aria-label*="—"]').first();
   await requireVisible(test, first, 'No lab-test orders for this account');
   await shoot(page, '34a_pat_lab_orders');
   await first.click();
