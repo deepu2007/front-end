@@ -46,7 +46,8 @@ const NAV = [
 const DOCTOR_BOTTOM_TABS = [
   { to: '/doctor/patients',     icon: 'people', label: 'Patients'     },
   { to: '/doctor/appointments', icon: 'calendar', label: 'Appointments' },
-  { to: '/doctor/escalations',  icon: 'alert', label: 'Escalations & Notes' },
+  // Short label so it fits the five-item bar; fullLabel is the accessible name.
+  { to: '/doctor/escalations',  icon: 'alert', label: 'Esc. & Notes', fullLabel: 'Escalations & Notes' },
   { to: '/settings',            icon: 'settings', label: 'Settings'     },
 ];
 
@@ -208,6 +209,7 @@ export function DoctorBottomTabBar() {
         <NavLink
           key={tab.to}
           to={tab.to}
+          aria-label={tab.fullLabel}
           className={({ isActive }) =>
             `mobile-tab-item${isActive ? ' mobile-tab-item--active' : ''}`
           }
