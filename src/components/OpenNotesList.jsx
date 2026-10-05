@@ -1,0 +1,103 @@
+// src/components/OpenNotesList.jsx
+//
+// The "Notes" tab of Escalations & Notes (doctor and navigator portals): open
+// action items across patients that are NOT part of an escalation. The backend
+// (GET /doctor/action-items/open) already drops the triage/escalation-generated
+// ones and scopes by role, so this is just the list. Each row opens the
+// patient, where the item is completed.
+
+import React, { useEffect, useState, useCallback } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { doctorActionItemAPI } from '../services/doctorApi';
+import Icon from './Icon';
+
+const PRIORITY_BADGE = {
+  URGENT:  { cls: 'badge-critical', label: 'Urgent' },
+  HIGH:    { cls: 'badge-high',     label: 'High' },
+  MEDIUM:  { cls: 'badge-moderate', label: 'Medium' },
+  LOW:     { cls: 'badge-low',      label: 'Low' },
+  ROUTINE: { cls: 'badge-unknown',  label: 'Routine' },
+};
+
+function formatDue(date) {
+  return new Date(date).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+}
+
+// patientPath: (patientId) => route of that patient in the current portal.
+export default function OpenNotesList({ patientPath, onLoaded }) {
+  const navigate = useNavigate();
+  const [items, setItems] = useState(null); // null = loading
+  const [error, setError] = useState(null);
+
+  const load = useCallback(async () => {
+    setError(null);
+    try {
+      const res = await doctorActionItemAPI.listOpen();
+      const rows = Array.isArray(res.data) ? res.data : [];
+      setItems(rows);
+      if (onLoaded) onLoaded(rows.length);
+    } catch {
+      setError('Could not load notes. Please try again.');
+      setItems([]);
+    }
+  }, [onLoaded]);
+
+  useEffect(() => { load(); }, [load]);
+
+  if (items === null) {
+    return (
+      <div className="skeleton-list">
+        {[...Array(3)].map((_, i) => <div key={i} className="skeleton skeleton--row" />)}
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <>
+        <div className="alert alert-error" role="alert">{error}</div>
+        <button type="button" className="btn btn-ghost" onClick={() => { setItems(null); load(); }}>
+          Retry
+        </button>
+      </>
+    );
+  }
+
+  if (items.length === 0) {
+    return (
+      <div className="empty-state">
+        <div className="empty-icon empty-icon--badge" aria-hidden="true"><Icon name="note" size={20} /></div>
+        <div className="empty-title">No open notes</div>
+        <div className="empty-desc">
+          Open items that aren&rsquo;t part of an escalation will show up here.
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="card-list">
+      {items.map(item => {
+        const badge = PRIORITY_BADGE[item.priority] || PRIORITY_BADGE.ROUTINE;
+        return (
+          <button
+            key={item.id}
+            type="button"
+            className="card-row"
+            onClick={() => navigate(patientPath(item.patientId))}
+          >
+            <div className="card-row-body">
+              <div className="card-row-title">{item.description}</div>
+              <div className="card-row-meta">
+                {item.patientName || 'Patient'}
+                {item.dueDate ? ` · due ${formatDue(item.dueDate)}` : ''}
+              </div>
+            </div>
+            <span className={`badge ${badge.cls}`}>{badge.label}</span>
+            <Icon name="chevronRight" size={14} />
+          </button>
+        );
+      })}
+    </div>
+  );
+}

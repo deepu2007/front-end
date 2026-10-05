@@ -11,7 +11,7 @@ import previuLogo from '../assets/previu-logo-white.png';
 const NAV = [
   // ── Navigator + Admin only ───────────────────────────────────────────────
   { to: '/dashboard',       icon: 'chart', label: 'Dashboard',      section: null,         hideForDoctor: true },
-  { to: '/escalations',     icon: 'alert', label: 'Escalations',     section: null,         navigatorOnly: true },
+  { to: '/escalations',     icon: 'alert', label: 'Escalations & Notes', section: null,     navigatorOnly: true },
   { to: '/patients',        icon: 'people', label: 'Patients',        section: 'Clinical',   hideForDoctor: true },
   { to: '/ctc-screenings',  icon: 'clipboard', label: 'CTC Screenings', section: 'Clinical', hideForDoctor: true },
   { to: '/appointments',    icon: 'calendar', label: 'Appointments',    section: null,         hideForDoctor: true },
@@ -27,7 +27,7 @@ const NAV = [
   { to: '/doctor/home',          icon: 'stethoscope', label: 'Dashboard',      section: 'Clinical', doctorOnly: true },
   { to: '/doctor/patients',      icon: 'people', label: 'My Patients',    section: null,       doctorOnly: true },
   { to: '/doctor/appointments',  icon: 'calendar', label: 'Appointments',   section: null,       doctorOnly: true },
-  { to: '/doctor/escalations',   icon: 'alert', label: 'Escalations',    section: null,       doctorOnly: true },
+  { to: '/doctor/escalations',   icon: 'alert', label: 'Escalations & Notes', section: null,     doctorOnly: true },
   { to: '/doctor/availability',  icon: 'calendar', label: 'My Availability', section: null,    doctorOnly: true },
 
   // ── Team Chat (Navigator↔Doctor) — one nav item, two routes ─────────────
@@ -46,7 +46,7 @@ const NAV = [
 const DOCTOR_BOTTOM_TABS = [
   { to: '/doctor/patients',     icon: 'people', label: 'Patients'     },
   { to: '/doctor/appointments', icon: 'calendar', label: 'Appointments' },
-  { to: '/doctor/escalations',  icon: 'alert', label: 'Escalations'  },
+  { to: '/doctor/escalations',  icon: 'alert', label: 'Escalations & Notes' },
   { to: '/settings',            icon: 'settings', label: 'Settings'     },
 ];
 
