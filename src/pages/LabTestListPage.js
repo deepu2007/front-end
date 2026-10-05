@@ -133,7 +133,7 @@ export default function LabTestListPage() {
         </div>
         <div className="stat-card">
           <div className="stat-label">Created Today</div>
-          <div className="stat-value" style={{ color: 'var(--brand-blue)' }}>{stats.createdToday}</div>
+          <div className="stat-value">{stats.createdToday}</div>
           <div className="stat-change">new orders</div>
         </div>
       </div>
