@@ -7,8 +7,15 @@
 - **A 14-slide Smart Report section** covers every section of the Previu Smart Report (Overview, Deterministic markers, Disease risk, Trajectory, Convergence, Your checklist, Clinical detail, Lifestyle, Current markers, Confounds), what it shows, why it matters, which parts are AI and which are rules, the patient's five-section view, and the PDF export.
 - It ends with the gaps found while capturing the flows and where each one stands.
 
+## Which slides use QA screenshots
+Each slide carries a tag: **QA SCREENSHOT** (captured from the QA environment by the walkthrough e2e suite, `e2e/walkthrough/`, with QA patient data) or **SIMULATED DATA** (the real app on a simulated backend with fictional data).
+
+- **QA (18 slides):** results, Today, items needing attention, navigator sign-in, navigator dashboard, open the patient, booking form, the patient's appointments, doctor dashboard, visit briefing, current markers and retests, doctor escalations, AI report review (doctor and navigator), the patient alert (Today and care plan), and the auto-imported lab report in My Documents.
+- **Simulated:** anything that creates data or charges (register, upload, booking confirmed, wallet payment, order and pay, WhatsApp reminders, order tracking), the Ask Previu answers, the chat with the navigator, visit and clinical notes, the doctor's test picker, the flagged-markers card (not in QA data yet), and the 14-slide Smart Report section (the QA captures of the report tabs only show the top of each tab; see the e2e README).
+- QA slides show QA patient names and clinical values. Check them before sharing the deck outside the company.
+
 ## How it was made
-- Screens come from the real frontend (dark theme, `main` at the time) running in headless Chromium against a **simulated backend** with **fictional demo data** (patient "Priya Nair"). Names, lab values, the AI answers, the Thyrocare report and the WhatsApp wording are illustrative, not real PHI.
+- Simulated screens come from the real frontend (dark theme, `main` at the time) running in headless Chromium against a **simulated backend** with **fictional demo data** (patient "Priya Nair"). Names, lab values, the AI answers, the Thyrocare report and the WhatsApp wording are illustrative, not real PHI.
 - Red numbered call-outs are drawn into the screenshot images; slide text is editable.
 - Import into Google Slides with File > Import slides.
 
