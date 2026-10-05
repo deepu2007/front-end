@@ -129,9 +129,7 @@ export default function PatientListPage() {
         </div>
         <div className="stat-card">
           <div className="stat-label">Appointments Today</div>
-          <div className="stat-value" style={{ color: 'var(--brand-blue)' }}>
-            {stats.appointmentsToday ?? '—'}
-          </div>
+          <div className="stat-value">{stats.appointmentsToday ?? '—'}</div>
           <div className="stat-change" style={{ color: 'var(--amber)' }}>
             {stats.appointmentsPending ? `${stats.appointmentsPending} pending` : ''}
           </div>
