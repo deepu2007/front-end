@@ -50,6 +50,11 @@ export const doctorActionItemAPI = {
   listByPatient: (patientId) =>
     api.get('/doctor/action-items', { params: { patientId }, ...LOAD }),
 
+  // GET /api/doctor/action-items/open — open items across patients, minus the
+  // ones the triage/escalation pipeline generated (the Notes tab). A doctor
+  // gets their own caseload; navigators/admins get every patient.
+  listOpen: () => api.get('/doctor/action-items/open', LOAD),
+
   // POST /api/doctor/action-items  { patientId, doctorId, description, priority, dueDate }
   create: (data) => api.post('/doctor/action-items', data),
 
