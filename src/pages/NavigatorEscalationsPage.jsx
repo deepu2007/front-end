@@ -15,6 +15,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { AppShell } from '../components/Layout';
 import EscalationQueue from '../components/EscalationQueue';
+import OpenNotesList from '../components/OpenNotesList';
 import { doctorEscalationAPI } from '../services/doctorApi';
 import { SLA_HOURS, isSlaBreached } from '../utils/escalationState';
 
@@ -22,9 +23,11 @@ export default function NavigatorEscalationsPage() {
   // null = unknown (loading, or the count could not be fetched): the badge is
   // simply omitted rather than showing a wrong zero.
   const [overdue, setOverdue] = useState(null);
+  const [tab, setTab] = useState('escalations'); // escalations | notes
+  const [noteCount, setNoteCount] = useState(null);
 
   useEffect(() => {
-    document.title = 'Escalations — Previu';
+    document.title = 'Escalations & Notes — Previu';
     return () => { document.title = 'Previu — Patient Management'; };
   }, []);
 
@@ -41,10 +44,10 @@ export default function NavigatorEscalationsPage() {
   useEffect(() => { loadOverdue(); }, [loadOverdue]);
 
   return (
-    <AppShell breadcrumbs={[{ label: 'Escalations' }]}>
+    <AppShell breadcrumbs={[{ label: 'Escalations & Notes' }]}>
       <div className="page-header fade-in-up">
         <div>
-          <div className="page-title">Escalations</div>
+          <div className="page-title">Escalations &amp; Notes</div>
           <div className="page-subtitle">
             Critical results that need a response within {SLA_HOURS} hours. Contact the patient,
             and book any specialist a doctor has suggested.
@@ -52,13 +55,36 @@ export default function NavigatorEscalationsPage() {
         </div>
       </div>
 
-      <section className="card fade-in-up delay-1">
-        <div className="card-title">
+      <div className="tabs-bar fade-in-up delay-1" role="tablist" aria-label="Escalations and notes">
+        <button type="button" role="tab" aria-selected={tab === 'escalations'}
+          className={`tab-btn${tab === 'escalations' ? ' active' : ''}`}
+          onClick={() => setTab('escalations')}>
           Escalations
-          {overdue > 0 && <span className="badge badge-critical">{overdue} overdue</span>}
-        </div>
-        <EscalationQueue mode="navigator" onChanged={loadOverdue} />
-      </section>
+        </button>
+        <button type="button" role="tab" aria-selected={tab === 'notes'}
+          className={`tab-btn${tab === 'notes' ? ' active' : ''}`}
+          onClick={() => setTab('notes')}>
+          Notes{noteCount != null ? ` (${noteCount})` : ''}
+        </button>
+      </div>
+
+      {tab === 'escalations' ? (
+        <section className="card fade-in-up delay-1">
+          <div className="card-title">
+            Escalations
+            {overdue > 0 && <span className="badge badge-critical">{overdue} overdue</span>}
+          </div>
+          <EscalationQueue mode="navigator" onChanged={loadOverdue} />
+        </section>
+      ) : (
+        <section className="card fade-in-up delay-1">
+          <div className="card-title">Notes</div>
+          <OpenNotesList
+            patientPath={id => `/patients/${id}`}
+            onLoaded={setNoteCount}
+          />
+        </section>
+      )}
     </AppShell>
   );
 }
