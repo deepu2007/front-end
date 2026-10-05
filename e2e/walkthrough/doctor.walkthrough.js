@@ -60,7 +60,11 @@ test('22a AI report review (doctor)', async ({ page }) => {
 test('20b Appointments and 20c visit briefing', async ({ page }) => {
   await open(page, '/doctor/appointments');
   const appt = page.locator('button.card-row').first();
-  await requireVisible(test, appt, 'No appointments for this doctor');
+  // The page opens on Upcoming. When nothing is upcoming (the booked visit has passed), look at
+  // All instead of skipping: the screen and the visit briefing look the same for a past visit.
+  const hasUpcoming = await appt.waitFor({ state: 'visible', timeout: 6000 }).then(() => true, () => false);
+  if (!hasUpcoming) await page.getByRole('button', { name: 'All', exact: true }).click({ timeout: 5000 }).catch(() => {});
+  await requireVisible(test, appt, 'No appointments for this doctor, upcoming or past');
   await shoot(page, '20b_doc_appts', [{ n: 1, at: 'button.card-row >> nth=0' }]);
   await appt.click();
   await requireVisible(test, page.getByText('Before the visit'), 'Visit page did not load');
