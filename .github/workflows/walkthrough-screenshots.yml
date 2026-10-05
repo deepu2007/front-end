@@ -12,6 +12,10 @@ jobs:
     name: Capture walkthrough screenshots
     runs-on: ubuntu-latest
 
+    # Needed only to publish the screenshots to their own branch (last step).
+    permissions:
+      contents: write
+
     env:
       PREVIU_BASE_URL: ${{ secrets.PREVIU_BASE_URL }}
       NAVIGATOR_EMAIL: ${{ secrets.NAVIGATOR_EMAIL }}
@@ -56,3 +60,20 @@ jobs:
           path: e2e/walkthrough/screenshots/
           if-no-files-found: warn
           retention-days: 14
+
+      # Also publish the images to a branch of their own, so they can be fetched with git (the artifact
+      # zip needs a browser download). The branch holds only the images, in a fresh single commit that
+      # is force-pushed on every run, so repository history does not grow. It is not merged anywhere;
+      # delete it any time. Visible to anyone who can read this repository, like the artifact.
+      - name: Publish screenshots to a branch
+        if: always()
+        run: |
+          set -e
+          cd e2e/walkthrough/screenshots
+          git init -q
+          git checkout -q -b walkthrough/qa-screenshots
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -q -m "Walkthrough screenshots from run ${{ github.run_id }}"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" walkthrough/qa-screenshots

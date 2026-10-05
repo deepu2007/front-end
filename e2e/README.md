@@ -86,5 +86,7 @@ npx playwright test -c playwright.walkthrough.config.js --project=walkthrough-do
 - Optional `WALKTHROUGH_PATIENT` (a repository *variable*, not a secret): a search term for the navigator's patient (for
   example `Niranjan`), so the doctor-flagged-markers screen opens the patient the doctor picked markers on instead of
   the first one in the list.
+- The workflow also pushes the images to the `walkthrough/qa-screenshots` branch (images only, one commit, force-pushed each
+  run), so they can be fetched with `git fetch origin walkthrough/qa-screenshots` instead of downloading the artifact zip.
 - In CI: run the **Walkthrough screenshots (Playwright)** workflow manually (Actions > Run workflow) and download the
   `walkthrough-screenshots` artifact. It needs the `DOCTOR_EMAIL` and `DOCTOR_PASSWORD` repository secrets.
