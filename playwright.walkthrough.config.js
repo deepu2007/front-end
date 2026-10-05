@@ -21,7 +21,10 @@
 const { defineConfig, devices } = require('@playwright/test');
 
 const BASE_URL = process.env.PREVIU_BASE_URL || 'https://previu-nav-app.vercel.app';
-const DESKTOP = { ...devices['Desktop Chrome'], viewport: { width: 1360, height: 1000 }, deviceScaleFactor: 2 };
+// 1600 CSS px wide. At 1360 the navigator/doctor patient page header is squeezed (the patient's name wraps
+// onto two lines, the condition chips stack in a narrow column and the tab labels wrap), which looked
+// cramped in the deck. From about 1440 px up it lays out on one line, like a normal laptop browser window.
+const DESKTOP = { ...devices['Desktop Chrome'], viewport: { width: 1600, height: 1000 }, deviceScaleFactor: 2 };
 const PHONE = {
   ...devices['Desktop Chrome'], viewport: { width: 390, height: 844 }, deviceScaleFactor: 2,
   isMobile: true, hasTouch: true,
