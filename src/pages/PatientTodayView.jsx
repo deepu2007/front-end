@@ -21,6 +21,7 @@ import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Icon from '../components/Icon';
 import { formatShortDate, AskPreviuBar } from './PatientTodayPage';
+import { formatMarkerText } from '../utils/markerNames';
 import { isLabTestSuggestion, LAB_TEST_ORDER_PATH } from '../utils/labTestSuggestion';
 
 // viewBox units chosen to read like real pixels rather than a normalized
@@ -159,7 +160,7 @@ function smoothPathCommands(pts) {
 function buildScoreNodes(milestones, nextMilestone) {
   const allPast = (milestones || [])
     .filter(m => m.score != null)
-    .map(m => ({ date: m.date, label: m.label, healthScore: toHealthScore(m.score), kind: 'past' }));
+    .map(m => ({ date: m.date, label: formatMarkerText(m.label), healthScore: toHealthScore(m.score), kind: 'past' }));
   // Baseline + latest only — any milestones in between (a clinical finding
   // like "TG/HDL Ratio flagged for review") pushed this compact hero chart
   // to 3-4 labeled points sharing LABEL_W's fixed 80px, truncating every
@@ -167,7 +168,7 @@ function buildScoreNodes(milestones, nextMilestone) {
   // history still has a home: the Health Story page's own timeline.
   const past = allPast.length > 2 ? [allPast[0], allPast[allPast.length - 1]] : allPast;
   if (!nextMilestone) return past;
-  return [...past, { date: nextMilestone.date, label: nextMilestone.label, healthScore: null, kind: 'future', tentative: nextMilestone.tentative }];
+  return [...past, { date: nextMilestone.date, label: formatMarkerText(nextMilestone.label), healthScore: null, kind: 'future', tentative: nextMilestone.tentative }];
 }
 
 function computeTrendPct(past) {
@@ -424,8 +425,9 @@ function HealthScoreChart({ journey }) {
                     textAlign: labelAlign,
                     fontFamily: 'var(--font-body)', lineHeight: 1.3, fontSize: 10,
                   }}>
-                    <div style={{ color: 'var(--text-muted)' }}>{formatShortDate(p.date)}</div>
-                    <div style={{
+                    <div style={{ color: 'var(--text-muted)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}
+                      title={formatShortDate(p.date)}>{formatShortDate(p.date)}</div>
+                    <div title={p.isBaseline ? 'Baseline' : p.label} style={{
                       color: isFuture ? 'var(--amber)' : solidDot ? 'var(--teal)' : 'var(--text-muted)',
                       fontWeight: isLatest || isFuture ? 700 : 500, fontSize: 11,
                       whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
@@ -474,7 +476,7 @@ function ChapterCard({ accent, accentBg, accentText, eyebrow, title, date, note,
         if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onClick(); }
       }) : undefined}
     >
-      <div style={{ fontSize: 10, fontWeight: 700, letterSpacing: '0.06em', color: accent, textTransform: 'uppercase' }}>
+      <div className="today-chapter-eyebrow" style={{ color: accent }}>
         {eyebrow}
       </div>
       {date && <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>{formatShortDate(date)}</div>}
@@ -489,8 +491,8 @@ function ChapterCard({ accent, accentBg, accentText, eyebrow, title, date, note,
           borderRadius: 'var(--radius-sm)', padding: '8px 10px', lineHeight: 1.4,
           display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8,
         }}>
-          <span>{note}</span>
-          {noteAction && <span style={{ fontWeight: 700, whiteSpace: 'nowrap' }}>{noteAction} →</span>}
+          <span style={{ minWidth: 0, overflowWrap: 'anywhere' }}>{note}</span>
+          {noteAction && <span style={{ fontWeight: 700, whiteSpace: 'nowrap', flexShrink: 0 }}>{noteAction} →</span>}
         </div>
       )}
       {children}
@@ -803,8 +805,8 @@ export default function PatientTodayView({ patient, summary, journey, labReminde
               accentText="var(--red)"
               eyebrow="Latest milestone"
               date={journey.latestMilestone.date}
-              title={journey.latestMilestone.label}
-              note={journey.latestMilestone.detail}
+              title={formatMarkerText(journey.latestMilestone.label)}
+              note={formatMarkerText(journey.latestMilestone.detail)}
               onClick={journey.latestMilestone.reportId
                 ? () => navigate(`/patient/results/${journey.latestMilestone.reportId}`)
                 : undefined}
@@ -817,8 +819,8 @@ export default function PatientTodayView({ patient, summary, journey, labReminde
               accentText="var(--amber-text)"
               eyebrow="Upcoming milestone"
               date={journey.nextMilestone.date}
-              title={journey.nextMilestone.label}
-              note={journey.nextMilestone.tentative ? 'Tentative — book to confirm' : journey.nextMilestone.detail}
+              title={formatMarkerText(journey.nextMilestone.label)}
+              note={journey.nextMilestone.tentative ? 'Tentative — book to confirm' : formatMarkerText(journey.nextMilestone.detail)}
               noteAction={journey.nextMilestone.tentative ? 'Book' : null}
               onClick={() => navigate('/patient/appointments/book')}
             />

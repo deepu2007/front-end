@@ -17,6 +17,7 @@
 // library, no hardcoded hex — every colour is a var(--token).
 
 import React, { useState, useRef, useEffect, useCallback } from 'react';
+import { formatMarkerText } from '../utils/markerNames';
 import { useNavigate } from 'react-router-dom';
 import { useNotifications } from '../hooks/useNotifications';
 import Icon from './Icon';
@@ -139,8 +140,8 @@ export default function NotificationBell({ role, patientId, plan, canReview, can
               >
                 <span className="notif-item-icon" aria-hidden="true">{item.icon}</span>
                 <span className="notif-item-text">
-                  <span className="notif-item-title">{item.title}</span>
-                  {item.body && <span className="notif-item-body">{item.body}</span>}
+                  <span className="notif-item-title">{formatMarkerText(item.title)}</span>
+                  {item.body && <span className="notif-item-body">{formatMarkerText(item.body)}</span>}
                   <span className="notif-item-time">{relativeTime(item.at)}</span>
                 </span>
               </button>
