@@ -10,8 +10,8 @@
 ## Which slides use QA screenshots
 Each slide carries a tag: **QA SCREENSHOT** (captured from the QA environment by the walkthrough e2e suite, `e2e/walkthrough/`, with QA patient data) or **SIMULATED DATA** (the real app on a simulated backend with fictional data).
 
-- **QA (18 slides):** results, Today, items needing attention, navigator sign-in, navigator dashboard, open the patient, booking form, the patient's appointments, doctor dashboard, visit briefing, current markers and retests, doctor escalations, AI report review (doctor and navigator), the patient alert (Today and care plan), and the auto-imported lab report in My Documents.
-- **Simulated:** anything that creates data or charges (register, upload, booking confirmed, wallet payment, order and pay, WhatsApp reminders, order tracking), the Ask Previu answers, the chat with the navigator, visit and clinical notes, the doctor's test picker, the flagged-markers card (not in QA data yet), and the 14-slide Smart Report section (the QA captures of the report tabs only show the top of each tab; see the e2e README).
+- **QA (18 slides):** results, Today, items needing attention, navigator sign-in, navigator dashboard, open the patient, booking form, the patient's appointments, doctor dashboard, visit briefing, current markers and retests, doctor escalations, AI report review (doctor and navigator), the doctor's picks reaching the navigator's patient page, the patient alert (Today and care plan), and the auto-imported lab report in My Documents.
+- **Simulated:** anything that creates data or charges (register, upload, booking confirmed, wallet payment, order and pay, WhatsApp reminders, order tracking), the Ask Previu answers, the chat with the navigator, visit and clinical notes, the doctor's test picker, and the 14-slide Smart Report section (the QA captures of the report tabs only show the top of each tab; see the e2e README).
 - QA slides show QA patient names and clinical values. Check them before sharing the deck outside the company.
 
 ## How it was made
