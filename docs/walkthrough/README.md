@@ -7,6 +7,15 @@
 - **A 14-slide Smart Report section** covers every section of the Previu Smart Report (Overview, Deterministic markers, Disease risk, Trajectory, Convergence, Your checklist, Clinical detail, Lifestyle, Current markers, Confounds), what it shows, why it matters, which parts are AI and which are rules, the patient's five-section view, and the PDF export.
 - It ends with the gaps found while capturing the flows and where each one stands.
 
+## Role decks
+
+Two shorter decks reuse the same slides for one portal each:
+
+- `Previu_Navigator_Walkthrough.pptx` (and PDF): 11 steps from sign-in and escalations to booking, the AI report review and the doctor's picks, followed by the Smart Report sections a navigator sees.
+- `Previu_Doctor_Walkthrough.pptx` (and PDF): 10 steps from the dashboard and visit briefing to picking markers, prescribing tests and the AI report review, followed by the full Smart Report.
+
+Slides carry the same QA SCREENSHOT / SIMULATED DATA tags as the patient journey deck. QA slides show QA patient data.
+
 ## Which slides use QA screenshots
 The QA slides use the latest walkthrough run (run 37291697446, 5 Oct 2026), so they show the current UI (for example the "Escalations & Notes" page). The two exceptions are the doctor's dashboard and the doctor's AI report review, which keep an earlier capture because the doctor's review queue is now empty (those reports have been reviewed).
 
