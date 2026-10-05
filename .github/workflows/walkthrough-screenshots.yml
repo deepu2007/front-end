@@ -25,7 +25,9 @@ jobs:
       PATIENT_PASSWORD: ${{ secrets.PATIENT_PASSWORD }}
       # Optional repository variable (Settings > Secrets and variables > Actions > Variables): a
       # search term for the navigator's patient, e.g. the patient the doctor picked markers on.
-      WALKTHROUGH_PATIENT: ${{ vars.WALKTHROUGH_PATIENT }}
+      # Read from a repository/organization Variable, or from a Secret of the same name (so it works
+      # whichever tab it was added under). Not read from an Environment, as this job has none.
+      WALKTHROUGH_PATIENT: ${{ vars.WALKTHROUGH_PATIENT || secrets.WALKTHROUGH_PATIENT }}
 
     steps:
       - name: Checkout
