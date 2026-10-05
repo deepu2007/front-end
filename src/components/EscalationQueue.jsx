@@ -395,6 +395,13 @@ function Item({
                 )}
               </>
             )}
+            {!resolved && e.hasDoctor === false && (
+              <span
+                className="badge badge-pending"
+                title="This patient has no doctor. Only on-call doctors can see this escalation.">
+                No doctor assigned
+              </span>
+            )}
             {!resolved && (
               e.assignedNavigatorId
                 ? <span>Navigator: <strong>{e.assignedNavigatorName || 'Assigned'}</strong></span>
