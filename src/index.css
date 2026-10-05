@@ -1080,6 +1080,7 @@ body {
    cases is good), so direction only sets the arrow colour, never the meaning. */
 .stat-change--up   { color: var(--green); font-weight: 600; }
 .stat-change--down { color: var(--red);   font-weight: 600; }
+.stat-change--neutral { color: var(--text-secondary); }
 .stat-change-note  { color: var(--text-muted); font-weight: 400; font-size: 11px; }
 
 /* ─── Skeleton loaders ───────────────────────────────────────────────────── */

@@ -75,7 +75,6 @@ function fmtDate(iso) {
 // ── Disease Risk helpers ──────────────────────────────────────────────────────
 
 const STATUS_DOT  = { normal: '🟢', elevated: '🟡', critical: '🔴', low: '🔵' };
-const RISK_EMOJI  = { low: '🟢', moderate: '🟡', high: '🔴' };
 const RISK_COLOR  = { low: 'var(--green)', moderate: 'var(--amber-text)', high: 'var(--red)' };
 const RISK_BG     = { low: 'var(--green-bg)', moderate: 'var(--amber-bg)', high: 'var(--red-bg)' };
 const RISK_BORDER = { low: 'var(--green)', moderate: 'var(--amber)', high: 'var(--red)' };
@@ -102,7 +101,7 @@ function DiseaseRiskBadge({ level }) {
       color: RISK_COLOR[level] || 'var(--text-primary)',
       border: `1px solid ${RISK_BORDER[level] || 'var(--border)'}`,
     }}>
-      {RISK_EMOJI[level] || '⚪'} {level.toUpperCase()} RISK
+      {level.toUpperCase()} RISK
     </span>
   );
 }
