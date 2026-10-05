@@ -6,7 +6,7 @@ import Icon from '../components/Icon';
 
 const EMPTY_FORM = {
   firstName: '', lastName: '', email: '', phone: '',
-  specialty: '', licenseNumber: '', isAvailable: true,
+  specialty: '', licenseNumber: '', isAvailable: true, isOnCall: false,
 };
 
 const SPECIALTIES = [
@@ -63,6 +63,7 @@ export default function DoctorsPage() {
       specialty:     doc.specialty || doc.specialisation || '',
       licenseNumber: doc.licenseNumber || '',
       isAvailable:   doc.isAvailable !== false,
+      isOnCall:      doc.isOnCall === true,
     });
     setError('');
     setSuccess('');
@@ -89,6 +90,7 @@ export default function DoctorsPage() {
           specialty:     form.specialty,
           licenseNumber: form.licenseNumber,
           isAvailable:   form.isAvailable,
+          isOnCall:      form.isOnCall,
         });
         setSuccess('Doctor updated successfully!');
       } else {
@@ -130,6 +132,16 @@ export default function DoctorsPage() {
     } catch { setError('Failed to update availability.'); }
   };
 
+  // On call = also sees critical escalations for patients who have no doctor.
+  // Several doctors can be on call at once; it is off unless turned on here.
+  const handleToggleOnCall = async (doc) => {
+    const next = !doc.isOnCall;
+    try {
+      await doctorAPI.update(doc.id, { isOnCall: next });
+      setDoctors(prev => prev.map(d => d.id === doc.id ? { ...d, isOnCall: next } : d));
+    } catch { setError('Failed to update on-call status.'); }
+  };
+
   const filtered = doctors.filter(d => {
     const matchSearch = !search ||
       `${d.firstName} ${d.lastName}`.toLowerCase().includes(search.toLowerCase()) ||
@@ -138,6 +150,7 @@ export default function DoctorsPage() {
     const matchFilter =
       filter === 'ALL' ? true :
       filter === 'AVAILABLE' ? d.isAvailable :
+      filter === 'ON_CALL' ? d.isOnCall :
       !d.isAvailable;
     return matchSearch && matchFilter;
   });
@@ -157,7 +170,7 @@ export default function DoctorsPage() {
       </div>
 
       {/* Stats */}
-      <div className="stats-row fade-in-up delay-1" style={{ gridTemplateColumns: 'repeat(3,1fr)' }}>
+      <div className="stats-row fade-in-up delay-1" style={{ gridTemplateColumns: 'repeat(4,1fr)' }}>
         <div className="stat-card">
           <div className="stat-label">Total Doctors</div>
           <div className="stat-value">{doctors.length}</div>
@@ -173,6 +186,10 @@ export default function DoctorsPage() {
           <div className="stat-value" style={{ color: 'var(--red)' }}>
             {doctors.filter(d => !d.isAvailable).length}
           </div>
+        </div>
+        <div className="stat-card">
+          <div className="stat-label">On Call</div>
+          <div className="stat-value">{doctors.filter(d => d.isOnCall).length}</div>
         </div>
       </div>
 
@@ -206,11 +223,11 @@ export default function DoctorsPage() {
           <input className="search-input" placeholder="Search by name, specialty…"
             value={search} onChange={e => setSearch(e.target.value)} />
         </div>
-        {['ALL', 'AVAILABLE', 'UNAVAILABLE'].map(f => (
+        {['ALL', 'AVAILABLE', 'UNAVAILABLE', 'ON_CALL'].map(f => (
           <button key={f}
             className={`btn btn-sm ${filter === f ? 'btn-primary' : 'btn-ghost'}`}
             onClick={() => setFilter(f)}>
-            {f === 'ALL' ? 'All' : f === 'AVAILABLE' ? '✓ Available' : '✕ Unavailable'}
+            {f === 'ALL' ? 'All' : f === 'AVAILABLE' ? '✓ Available' : f === 'ON_CALL' ? 'On call' : '✕ Unavailable'}
           </button>
         ))}
       </div>
@@ -249,9 +266,12 @@ export default function DoctorsPage() {
                         {doc.specialty || doc.specialisation || 'General'}
                       </div>
                     </div>
-                    <span className={`badge ${doc.isAvailable ? 'badge-active' : 'badge-inactive'}`}>
-                      {doc.isAvailable ? 'Available' : 'Unavailable'}
-                    </span>
+                    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 6 }}>
+                      <span className={`badge ${doc.isAvailable ? 'badge-active' : 'badge-inactive'}`}>
+                        {doc.isAvailable ? 'Available' : 'Unavailable'}
+                      </span>
+                      {doc.isOnCall && <span className="badge badge-purple">On call</span>}
+                    </div>
                   </div>
 
                   <div style={{ fontSize: 13, color: 'var(--text-secondary)', display: 'grid', gap: 6, marginBottom: 16 }}>
@@ -284,6 +304,12 @@ export default function DoctorsPage() {
                                borderColor: doc.isAvailable ? 'var(--red)' : 'var(--green)' }}
                       onClick={() => handleToggleAvailable(doc)}>
                       {doc.isAvailable ? '✕ Mark Unavailable' : '✓ Mark Available'}
+                    </button>
+                    <button
+                      className="btn btn-ghost btn-sm"
+                      title="On-call doctors also see critical escalations for patients who have no doctor"
+                      onClick={() => handleToggleOnCall(doc)}>
+                      {doc.isOnCall ? '☎ Remove from on call' : '☎ Set on call'}
                     </button>
                     <button className="btn btn-danger btn-sm"
                       onClick={() => handleDelete(doc.id, `${doc.firstName} ${doc.lastName}`)}>
@@ -340,6 +366,12 @@ export default function DoctorsPage() {
                 <input type="checkbox" id="isAvailable" checked={form.isAvailable} onChange={set('isAvailable')} />
                 <label htmlFor="isAvailable" style={{ fontSize: 13, cursor: 'pointer', fontWeight: 500 }}>
                   Currently available for appointments
+                </label>
+              </div>
+              <div className="form-group" style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                <input type="checkbox" id="isOnCall" checked={form.isOnCall} onChange={set('isOnCall')} />
+                <label htmlFor="isOnCall" style={{ fontSize: 13, cursor: 'pointer', fontWeight: 500 }}>
+                  On call for critical escalations (also sees patients who have no doctor)
                 </label>
               </div>
             </div>
