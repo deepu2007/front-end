@@ -38,7 +38,7 @@ async function openFirstPatient(page) {
 test('10a Sign-in page (logged out)', async ({ browser }) => {
   const ctx = await browser.newContext({
     baseURL: process.env.PREVIU_BASE_URL || 'https://previu-nav-app.vercel.app',
-    colorScheme: 'dark', viewport: { width: 1360, height: 1000 }, deviceScaleFactor: 2,
+    colorScheme: 'dark', viewport: { width: 1600, height: 1000 }, deviceScaleFactor: 2,
     // Playwright Test applies the project's fixtures to browser.newContext() too, including the
     // saved navigator session, so without this the "logged out" page is the signed-in dashboard.
     storageState: { cookies: [], origins: [] },
