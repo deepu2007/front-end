@@ -20,7 +20,9 @@
   /* Text */
   --text-primary:  #1a1a2e;
   --text-secondary:#4a5568;
-  --text-muted:    #8a8f9a;
+  /* WCAG 2.1 AA (4.5:1) on all four light surfaces incl. --bg-hover; was
+     #8a8f9a, 2.7–3.2:1. Still one step lighter than --text-secondary. */
+  --text-muted:    #5f6672;
   --text-inverse:  #ffffff;
   /* Distinct from --text-inverse, which tracks --text-primary's flip (white
      in light theme, near-black in dark theme) for text on a BRIGHT surface
@@ -51,7 +53,10 @@
   --border-strong: #8c8275;
 
   /* Status */
-  --teal:    #0d9488;   /* Health Journey trajectory line/dots */
+  /* Darkened from #0d9488 (3.1–3.7:1 as text) to pass AA as text on every
+     light surface; also drives the trajectory line/dots. Dark theme keeps its
+     own brighter --teal below. */
+  --teal:    #0d7068;   /* Health Journey trajectory line/dots */
   /* Ask Previu's own accent family (chat header/bubbles, WelcomeBubble's
      HEAVY-mode banner) — WelcomeBubble.jsx already referenced these via
      var(--teal-dark, #134e4a) etc. "until added to index.css"; this is that. */
@@ -67,7 +72,7 @@
      original, softer values. */
   --chart-glow-inner: 0.7;
   --chart-glow-mid: 0.32;
-  --green:   #2d7a4f;
+  --green:   #2a744b;   /* AA on canvas/hover; was #2d7a4f (4.3–4.5:1) */
   --green-bg:#e8f5ee;
   --amber:   #b8843a;   /* decorative gold — fills, borders, icons */
   /* Text-on-tint variant. --amber on --amber-bg is only 2.98:1, which fails
@@ -76,7 +81,7 @@
      locally, when that fork was retired. */
   --amber-text: #7a4f08;
   --amber-bg:#fdf3e3;
-  --red:     #c0392b;
+  --red:     #bb3628;   /* AA on --bg-hover; was #c0392b (4.46:1) */
   --red-bg:  #fdecea;
   --blue:    #0d1e35;
   --blue-bg: #e8edf5;
