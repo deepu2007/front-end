@@ -4018,3 +4018,35 @@ tbody tr:hover td { background: var(--bg-hover); }
   .consent-item { flex-direction: column; }
   .consent-item-actions { width: 100%; }
 }
+
+/* ─── PWA install banner ─────────────────────────────────────────────────── */
+/* Sits above the 60px mobile bottom tab bar (and the iPhone home indicator);
+   on desktop it floats bottom-left. Shared by every portal. */
+.install-banner {
+  position: fixed;
+  z-index: 200;
+  left: 12px;
+  right: 12px;
+  bottom: calc(72px + env(safe-area-inset-bottom));
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 14px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  box-shadow: 0 8px 24px rgba(13, 30, 53, 0.18);
+}
+.install-banner-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+.install-banner-text strong { font-size: 13px; color: var(--text-primary); }
+@media (min-width: 769px) {
+  .install-banner { left: 16px; right: auto; bottom: 16px; max-width: 380px; }
+}
