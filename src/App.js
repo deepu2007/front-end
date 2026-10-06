@@ -88,6 +88,7 @@ import SubscriberChatPage       from './pages/SubscriberChatPage';
 import SubscriberCheckoutPage   from './pages/SubscriberCheckoutPage';
 import { SubscriberProvider }   from './context/SubscriberContext';
 import ErrorBoundary            from './components/ErrorBoundary';
+import InstallPrompt            from './components/InstallPrompt';
 
 
 // PrivateRoute guards navigator/doctor pages.
@@ -445,6 +446,7 @@ export default function App() {
                   <ErrorBoundary label="Previu" root>
                     <AppRoutes />
                   </ErrorBoundary>
+                  <InstallPrompt />
                 </SubscriberProvider>
               </PatientProvider>
             </ToastProvider>
