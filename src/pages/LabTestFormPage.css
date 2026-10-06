@@ -91,7 +91,8 @@
 }
 
 .lab-stepper-item.is-active .lab-stepper-label {
-  color: var(--brand-dark);
+  /* --brand-dark is near-black, which vanished against the dark theme's card. */
+  color: var(--text-primary);
 }
 
 .lab-stepper-line {

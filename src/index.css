@@ -4141,3 +4141,27 @@ tbody tr:hover td { background: var(--bg-hover); }
     height: calc(100dvh - var(--topbar-h) - 16px - 60px - env(safe-area-inset-bottom) - var(--content-banner-h, 0px));
   }
 }
+
+/* ─── Scroll affordances (mobile) ────────────────────────────────────────────
+   - Scrolling tab bars: a soft edge appears only on a side that has more tabs
+     (the classic local/scroll background-attachment trick — the "cover"
+     layers scroll with the content and hide the shadow at the ends).
+   - Rail arrows (.scroll-nav) sit half over the first/last card's edge; on a
+     touch screen you swipe anyway, so drop them there. Desktop is unchanged.
+   - Lab-test stepper: the current step keeps room for its label. */
+@media (max-width: 768px) {
+  .tabs-bar {
+    background:
+      linear-gradient(to right, var(--bg-subtle), var(--bg-subtle)) left center / 20px 100% no-repeat local,
+      linear-gradient(to left,  var(--bg-subtle), var(--bg-subtle)) right center / 20px 100% no-repeat local,
+      radial-gradient(farthest-side at 0 50%,   var(--border-strong), transparent) left center / 10px 100% no-repeat scroll,
+      radial-gradient(farthest-side at 100% 50%, var(--border-strong), transparent) right center / 10px 100% no-repeat scroll,
+      var(--bg-subtle);
+  }
+
+  .lab-stepper-item.is-active { flex: 3 1 auto; }
+  .lab-stepper-item.is-active .lab-stepper-line { min-width: 12px; }
+}
+@media (hover: none) and (pointer: coarse) {
+  .scroll-nav { display: none; }
+}
