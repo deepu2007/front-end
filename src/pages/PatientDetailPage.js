@@ -79,6 +79,10 @@ export default function PatientDetailPage() {
   const [rescheduleReason, setRescheduleReason] = useState('');
   const [rescheduling,     setRescheduling]     = useState(false);
 
+  // Notifications card (ADMIN / HEALTH_NAVIGATOR only).
+  const [notifSaving, setNotifSaving] = useState(false);
+  const [notifError,  setNotifError]  = useState('');
+
   useEffect(() => {
     const load = async () => {
       setLoading(true);
@@ -185,6 +189,38 @@ export default function PatientDetailPage() {
     }
   }, [id, user?.email]);
 
+  // Saves on every checkbox change. The endpoint requires both fields, so the
+  // unchanged one is sent with its current value. Optimistic: the checkbox
+  // flips immediately and is rolled back if the save fails. Goes through its
+  // own endpoint, not patientAPI.update — that one writes no audit row.
+  async function saveNotificationPreference(field, value) {
+    const previous = {
+      whatsappNotificationPreference: patient.whatsappNotificationPreference,
+      appNotificationPreference:      patient.appNotificationPreference,
+    };
+    const body = {
+      whatsappNotificationPreference: previous.whatsappNotificationPreference !== false,
+      appNotificationPreference:      previous.appNotificationPreference !== false,
+      [field]: value,
+    };
+    setNotifError('');
+    setNotifSaving(true);
+    setPatient(p => ({ ...p, ...body }));
+    try {
+      const { data } = await patientAPI.updateNotificationPreferences(id, body);
+      setPatient(p => ({
+        ...p,
+        whatsappNotificationPreference: data?.whatsappNotificationPreference ?? body.whatsappNotificationPreference,
+        appNotificationPreference:      data?.appNotificationPreference      ?? body.appNotificationPreference,
+      }));
+    } catch (err) {
+      setPatient(p => ({ ...p, ...previous }));
+      setNotifError(err?.response?.data?.message || 'Failed to update notification preferences.');
+    } finally {
+      setNotifSaving(false);
+    }
+  }
+
   if (loading) return (
     <AppShell breadcrumbs={[{ label: 'Patients', to: '/patients' }, { label: 'Loading…' }]}>
       <div className="loading-state"><div className="spinner" />Loading patient…</div>
@@ -197,6 +233,13 @@ export default function PatientDetailPage() {
   const fullName = `${patient.firstName} ${patient.lastName}`;
   const upcoming = appointments.filter(a => ['UPCOMING', 'CONFIRMED', 'PENDING', 'SCHEDULED'].includes(a.status?.toUpperCase()));
   const past     = appointments.filter(a => ['COMPLETED', 'CANCELLED', 'NO_SHOW'].includes(a.status?.toUpperCase()));
+
+  // Undefined = ON: the backend defaults both to true, and a backend that
+  // predates these fields omits them entirely.
+  const canManageNotifications = user?.role === 'ADMIN' || user?.role === 'HEALTH_NAVIGATOR';
+  const whatsappOn = patient.whatsappNotificationPreference !== false;
+  const appOn      = patient.appNotificationPreference !== false;
+  const pausedChannels = [!whatsappOn && 'WhatsApp messages', !appOn && 'In-app (bell) notifications'].filter(Boolean);
 
   return (
     <AppShell breadcrumbs={[
@@ -252,6 +295,11 @@ export default function PatientDetailPage() {
             {!patient.gender && (
               <span className="badge badge-pending" title="Click Edit to set this patient's gender">
                 ⚠️ Gender missing — please update
+              </span>
+            )}
+            {pausedChannels.length > 0 && (
+              <span className="badge badge-pending" title={`Off: ${pausedChannels.join(', ')}`}>
+                🔕 Notifications paused
               </span>
             )}
           </div>
@@ -354,6 +402,23 @@ export default function PatientDetailPage() {
             <div className="card-title"><span className="card-title-icon">🇦🇪</span>Guardian Dubai</div>
             <SubscriberLinkPanel patientId={patient.id} currentSubscriberId={patient.subscriberId} />
           </div>
+
+          {canManageNotifications && (
+            <div className="card fade-in-up delay-2">
+              <div className="card-title"><span className="card-title-icon"><Icon name="bell" size={15} /></span>Notifications</div>
+              {notifError && <div className="alert alert-error">{notifError}</div>}
+              <label className="form-check">
+                <input type="checkbox" checked={whatsappOn} disabled={notifSaving}
+                  onChange={e => saveNotificationPreference('whatsappNotificationPreference', e.target.checked)} />
+                WhatsApp messages
+              </label>
+              <label className="form-check">
+                <input type="checkbox" checked={appOn} disabled={notifSaving}
+                  onChange={e => saveNotificationPreference('appNotificationPreference', e.target.checked)} />
+                In-app (bell) notifications
+              </label>
+            </div>
+          )}
 
           <div className="card fade-in-up delay-1 detail-grid-span">
             <div className="card-title"><span className="card-title-icon"><Icon name="calendar" size={15} /></span>Upcoming Appointments</div>
