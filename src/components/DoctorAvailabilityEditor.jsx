@@ -191,21 +191,21 @@ export default function DoctorAvailabilityEditor({ mode, doctorId, kind = 'docto
             {DAY_ORDER.map(day => {
               const dayRanges = ranges.filter(r => r.dayOfWeek === day);
               return (
-                <div key={day} style={{ marginBottom: 14, paddingBottom: 14, borderBottom: '1px solid var(--bg-subtle)' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
-                    <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-primary)' }}>{DAY_LABELS[day]}</span>
+                <div key={day} className="avail-day">
+                  <div className="avail-day-head">
+                    <span className="avail-day-name">{DAY_LABELS[day]}</span>
                     <button type="button" className="btn btn-ghost btn-sm" onClick={() => addRange(day)}>+ Add range</button>
                   </div>
                   {dayRanges.length === 0 ? (
                     <div style={{ fontSize: 12.5, color: 'var(--text-muted)' }}>Not working this day</div>
                   ) : (
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                    <div className="avail-ranges">
                       {dayRanges.map(r => (
-                        <div key={r.clientId} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                          <input type="time" className="form-input" style={{ width: 130 }}
+                        <div key={r.clientId} className="avail-range">
+                          <input type="time" className="form-input"
                             value={r.startTime} onChange={e => updateRange(r.clientId, 'startTime', e.target.value)} />
-                          <span style={{ color: 'var(--text-muted)' }}>to</span>
-                          <input type="time" className="form-input" style={{ width: 130 }}
+                          <span className="avail-range-sep">to</span>
+                          <input type="time" className="form-input"
                             value={r.endTime} onChange={e => updateRange(r.clientId, 'endTime', e.target.value)} />
                           <button type="button" className="btn btn-ghost btn-sm" style={{ color: 'var(--red)' }}
                             onClick={() => removeRange(r.clientId)}>Remove</button>
