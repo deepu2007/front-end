@@ -6,6 +6,7 @@ import React, { createContext, useContext, useState, useEffect, useCallback } fr
 import { useNavigate } from 'react-router-dom';
 import { patientAPI } from '../services/api';
 import { careTeamAPI } from '../services/careTeamAPI';
+import { dropPushSubscription } from '../utils/pushSubscription';
 
 const PatientContext = createContext(null);
 
@@ -177,6 +178,9 @@ export function PatientProvider({ children }) {
   }, [profile?.hasAvatar, patientId]);
 
   function logout() {
+    // Stop push notifications reaching this device for this patient. Reads the
+    // token synchronously, so it is safe to clear it on the next line.
+    dropPushSubscription({ notifyServer: true });
     localStorage.removeItem('previu_token');
     localStorage.removeItem('previu_patient');
     setPatient(null);

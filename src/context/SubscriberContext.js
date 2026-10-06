@@ -10,6 +10,7 @@
 
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { dropPushSubscription } from '../utils/pushSubscription';
 
 const SubscriberContext = createContext(null);
 
@@ -45,6 +46,7 @@ export function SubscriberProvider({ children }) {
   }
 
   function logout() {
+    dropPushSubscription({ notifyServer: true }); // see PatientContext.logout
     localStorage.removeItem('previu_token');
     localStorage.removeItem('previu_subscriber');
     setSubscriber(null);
