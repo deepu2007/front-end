@@ -30,6 +30,28 @@ const MARKER_NAMES = {
   'hemoglobin': 'Hemoglobin',
   'fasting glucose': 'Fasting glucose',
   'fasting insulin': 'Fasting insulin',
+  // Short forms the backend emits as-is ("ldl flagged", "sgpt +6 markers flagged").
+  'ldl': 'LDL',
+  'hdl': 'HDL',
+  'tg': 'TG',
+  'sgpt': 'SGPT',
+  'sgot': 'SGOT',
+  't3': 'T3',
+  't4': 'T4',
+  'ft3': 'FT3',
+  'ft4': 'FT4',
+  'psa': 'PSA',
+  'esr': 'ESR',
+  'rbc': 'RBC',
+  'wbc': 'WBC',
+  'mcv': 'MCV',
+  'mch': 'MCH',
+  'mchc': 'MCHC',
+  'rdw': 'RDW',
+  'bun': 'BUN',
+  'ldh': 'LDH',
+  'inr': 'INR',
+  'apob': 'ApoB',
 };
 
 const escapeRe = s => s.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&');

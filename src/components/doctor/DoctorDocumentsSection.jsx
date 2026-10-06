@@ -234,7 +234,7 @@ export default function DoctorDocumentsSection({ patientId }) {
                   disabled={busyId === `${record.id}:view`}
                   style={{ fontSize: 12, padding: '6px 12px' }}
                 >
-                  {busyId === `${record.id}:view` ? '⏳ Opening…' : '👁 View'}
+                  {busyId === `${record.id}:view` ? 'Opening…' : 'View'}
                 </button>
                 <button
                   type="button"

@@ -1180,6 +1180,10 @@ body {
   text-decoration: none;
 }
 
+/* Browser default placeholder colour is not tied to the theme; pin it to a
+   token that passes AA on every surface in both themes. */
+input::placeholder, textarea::placeholder { color: var(--text-muted); opacity: 1; }
+
 .btn:disabled { opacity: 0.5; cursor: not-allowed; }
 
 .btn-primary {
