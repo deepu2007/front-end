@@ -5,6 +5,7 @@
  *     PHI is written to Cache Storage by this worker.
  *   - Page navigations are network-first (a fresh index.html is what picks up new
  *     deploys); only if the network fails do we show /offline.html.
+ *   - Web Push handlers are at the bottom of this file.
  *   - Only same-origin, content-hashed build files (/static/*) and the install
  *     icons are cached, cache-first. Hashed filenames are immutable, so this is
  *     safe, and it keeps a tab open across a deploy from losing its lazy chunks.
@@ -78,4 +79,45 @@ self.addEventListener('fetch', (event) => {
       })),
     );
   }
+});
+
+/* ── Web Push ──────────────────────────────────────────────────────────────
+ * The server sends generic text only (no names or results) — see
+ * PushNotificationService on the backend. A push event MUST end in a visible
+ * notification (we subscribe with userVisibleOnly), so a malformed payload still
+ * shows a neutral one rather than nothing.
+ */
+self.addEventListener('push', (event) => {
+  let data = {};
+  try { data = event.data ? event.data.json() : {}; } catch (e) { /* fall through to defaults */ }
+
+  event.waitUntil(self.registration.showNotification(data.title || 'Previu', {
+    body: data.body || 'You have a new notification. Open Previu for details.',
+    icon: '/icons/icon-192.png',
+    badge: '/icons/icon-192.png',
+    tag: data.tag || undefined,
+    data: { url: typeof data.url === 'string' ? data.url : '/' },
+  }));
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+
+  // Only ever open a path on our own origin, whatever the payload says.
+  let target = new URL('/', self.location.origin);
+  try {
+    const candidate = new URL((event.notification.data && event.notification.data.url) || '/', self.location.origin);
+    if (candidate.origin === self.location.origin) target = candidate;
+  } catch (e) { /* keep the default */ }
+
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((windows) => {
+      for (const client of windows) {
+        if (new URL(client.url).origin === self.location.origin && 'focus' in client) {
+          return client.focus().then((focused) => ('navigate' in focused ? focused.navigate(target.href) : focused));
+        }
+      }
+      return self.clients.openWindow(target.href);
+    }),
+  );
 });
