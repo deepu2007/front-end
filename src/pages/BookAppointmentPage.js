@@ -507,8 +507,8 @@ export default function BookAppointmentPage() {
                 value={form.notes}
                 onChange={set('notes')}
               />
-              <div style={{ marginTop: 16, display: 'flex', gap: 12, alignItems: 'center' }}>
-                <button className="btn btn-primary btn-lg" type="submit"
+              <div style={{ marginTop: 16, display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'center' }}>
+                <button className="btn btn-primary btn-lg btn-wrap" type="submit"
                   disabled={
                     saving || !selectedPatient || !selDate || !selSlot || !selectedProviderId ||
                     insufficientWalletBalance
