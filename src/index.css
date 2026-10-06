@@ -107,7 +107,12 @@
 
   /* Sidebar width */
   --sidebar-w: 228px;
-  --topbar-h:  58px;
+  /* Total top-bar height INCLUDING the iPhone status-bar inset. In the installed
+     PWA the status bar is translucent (apple-mobile-web-app-status-bar-style:
+     black-translucent) so the page draws under it; without the inset the clock
+     and signal icons sit on top of the logo. env() is 0 in a normal browser tab,
+     so nothing changes there. Everything that offsets from the bar uses this var. */
+  --topbar-h:  calc(58px + env(safe-area-inset-top, 0px));
 
   /* Active nav item color — gold on the light theme's navy chrome, swapped
      to teal under the dark theme below so the bottom tab bar's active tab
@@ -233,7 +238,8 @@ body {
   background: var(--brand-dark);
   display: flex;
   align-items: center;
-  padding: 0 20px 0 0;
+  /* Top padding = status-bar inset, so the bar's content centres in the visible 52/58px. */
+  padding: env(safe-area-inset-top, 0px) 20px 0 0;
   z-index: 100;
   border-bottom: 1px solid rgba(255,255,255,0.06);
 }
@@ -1950,6 +1956,7 @@ tbody tr:hover td { background: var(--bg-hover); }
 /* ─── Login ──────────────────────────────────────────────────────────────── */
 .login-page {
   min-height: 100vh;
+  padding-top: env(safe-area-inset-top, 0px); /* installed-PWA status bar */
   background: linear-gradient(135deg, var(--brand-dark) 0%, #0a1a2e 60%, #152844 100%);
   display: flex;
   align-items: center;
@@ -2365,7 +2372,7 @@ tbody tr:hover td { background: var(--bg-hover); }
 /* ─── Mobile CSS Variables ─────────────────────────────────────────────── */
 @media (max-width: 768px) {
   :root {
-    --topbar-h:  52px;
+    --topbar-h:  calc(52px + env(safe-area-inset-top, 0px));
     --sidebar-w: 0px;
   }
 }
@@ -2388,7 +2395,7 @@ tbody tr:hover td { background: var(--bg-hover); }
 /* ─── Topbar ─────────────────────────────────────────────────────────────── */
 @media (max-width: 768px) {
   .topbar {
-    padding: 0 12px 0 0;
+    padding: env(safe-area-inset-top, 0px) 12px 0 0;
   }
 
   .topbar-logo {
