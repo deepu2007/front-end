@@ -170,7 +170,7 @@ function ReportHeader({ report, patient, onDownload }) {
           <div style={{ marginTop:4, display:'inline-flex', alignItems:'center', gap:6,
             background:'var(--rpt-bad-tint)', color:'var(--red)',
             padding:'3px 10px', borderRadius:99, fontSize:11, fontWeight:600 }}>
-            🚨 Acute alert — immediate review required
+            Acute alert — immediate review required
           </div>
         )}
         {report.escalationStatus && report.escalationStatus !== 'ACKNOWLEDGED' && (
@@ -722,7 +722,7 @@ function DoctorPrescriptionSection({ patientId, doctorItems, onToggleItem, onAdd
           borderRadius: 99,
           flexShrink: 0,
         }}>
-          <span style={{ fontSize: 13 }}>👨‍⚕️</span>
+          <Icon name="stethoscope" size={13} />
           <span style={{
             fontSize: 10, fontWeight: 700, textTransform: 'uppercase',
             letterSpacing: '.12em', color: 'var(--rpt-gold)',
@@ -847,7 +847,7 @@ function DoctorPrescriptionSection({ patientId, doctorItems, onToggleItem, onAdd
                 marginBottom: 3, fontFamily: 'var(--rpt-fs)',
                 display: 'flex', alignItems: 'center', gap: 6,
               }}>
-                <span>👨‍⚕️ Doctor</span>
+                <span>Doctor</span>
                 <span className={`rpt-badge ${pm.cls}`}>{pm.label}</span>
               </div>
               <div className="rpt-atitle">{item.description}</div>
@@ -900,7 +900,7 @@ function DoctorPrescriptionSection({ patientId, doctorItems, onToggleItem, onAdd
                   <div style={{ fontSize: 10, fontWeight: 700, textTransform: 'uppercase',
                     letterSpacing: '.12em', color: 'var(--green)', marginBottom: 3,
                     fontFamily: 'var(--rpt-fs)' }}>
-                    👨‍⚕️ Doctor · Done
+                    Doctor · Done
                   </div>
                   <div className="rpt-atitle" style={{ textDecoration: 'line-through', color: 'var(--rpt-ink-3)' }}>
                     {item.description}
@@ -925,7 +925,7 @@ function DoctorPrescriptionSection({ patientId, doctorItems, onToggleItem, onAdd
 // authorRole (DOCTOR | NAVIGATOR | AI) is new — older notes fetched before
 // the backend started tagging it fall back to DOCTOR, matching what every
 // note was until now (this tab used to be doctor-only).
-const NOTE_ROLE_ICON = { DOCTOR: '🩺', NAVIGATOR: '🧭', AI: '🤖' };
+const NOTE_ROLE_ICON = { DOCTOR: <Icon name="stethoscope" size={13} />, NAVIGATOR: <Icon name="compass" size={13} />, AI: <Icon name="chat" size={13} /> };
 
 function DoctorNotesTab({ notes, onAdd }) {
   const [text,   setText]   = useState('');
@@ -1440,7 +1440,7 @@ export default function DoctorTriageView({
       </div>
 
       <div className="rpt-footer" style={{ marginTop: 24 }}>
-        <span>🔒 Read-only clinical view · Data is private and secure</span>
+        <span>Read-only clinical view · Data is private and secure</span>
         <span>© 2026 Previu Health · AI-assisted report</span>
       </div>
     </div>

@@ -62,7 +62,7 @@
   background: #fff;
 }
 
-.lt-textarea::placeholder { color: #b8a898; }
+.lt-textarea::placeholder { color: var(--text-muted); }
 
 /* ---- Markers grid ---- */
 .lt-markers-grid {
@@ -109,7 +109,7 @@
   background: #fff;
 }
 
-.lt-field-input::placeholder { color: #c8bbad; }
+.lt-field-input::placeholder { color: var(--text-muted); }
 
 /* ---- Upload zone ---- */
 .lt-upload-zone {

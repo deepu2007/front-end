@@ -7,6 +7,7 @@
 //   - Acute cardiac markers (troponin, ckmb, bnp) remain RF-only (not in preventive registry)
 
 import React, { useState, useRef } from 'react';
+import Icon from '../Icon';
 import api from '../../services/api';
 // RFModel.js and its Random Forest UI (AgreementBanner, FeatureImportanceBar,
 // FEATURE_IMPORTANCE) fully removed (Sep 2026, RF disabled — not performing well).
@@ -107,21 +108,26 @@ const DOMAIN_CONFIG = {
 };
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
-const STATUS_DOT  = { normal: '🟢', elevated: '🟡', critical: '🔴', low: '🔵' };
-const RISK_EMOJI  = { low: '🟢', moderate: '🟡', high: '🔴' };
+// Colour dot instead of an emoji: emoji ignore the theme and currentColor. The
+// text label always sits beside it, so colour is never the only signal.
+const DOT_COLOR = { normal: 'var(--green)', elevated: 'var(--amber)', critical: 'var(--red)', low: 'var(--blue)' };
+function StatusDot({ status }) {
+  return <span aria-hidden="true" style={{ display: 'inline-block', width: 8, height: 8, borderRadius: '50%', background: DOT_COLOR[status] || 'var(--text-muted)' }} />;
+}
+const RISK_DOT_STATUS = { low: 'normal', moderate: 'elevated', high: 'critical' };
 const RISK_COLOR  = { low: 'var(--green)',  moderate: 'var(--amber)', high: 'var(--red)' };
 const RISK_BG     = { low: 'var(--green-bg)', moderate: 'var(--amber-bg)', high: 'var(--red-bg)' };
-const RISK_BORDER = { low: '#a8dfc0', moderate: '#f0d090', high: '#f0b0b0' };
+const RISK_BORDER = { low: 'var(--green)', moderate: 'var(--amber)', high: 'var(--red)' };
 
 // Map registry severityLevel to a user-friendly ref range label
 const SEVERITY_LABEL = {
-  OPTIMAL:             '✅ Optimal (India)',
-  AMBER:               '⚠️ Borderline (India)',
-  RED:                 '🔴 Elevated (India)',
-  CRITICAL:            '🚨 Critical (India)',
-  WATCHFUL:            '👁 Watch (India)',
-  CRISIS:              '🚨 Crisis (India)',
-  CONDITIONAL_PENDING: '⚠️ Context needed',
+  OPTIMAL:             'Optimal (India)',
+  AMBER:               'Borderline (India)',
+  RED:                 'Elevated (India)',
+  CRITICAL:            'Critical (India)',
+  WATCHFUL:            'Watch (India)',
+  CRISIS:              'Crisis (India)',
+  CONDITIONAL_PENDING: 'Context needed',
   UNCLASSIFIED:        '—',
 };
 
@@ -159,7 +165,7 @@ function OncologyHoldBanner() {
       fontSize: 13, color: 'var(--red)', fontFamily: 'var(--font-body)',
       display: 'flex', alignItems: 'center', gap: 8,
     }}>
-      <span>🔒</span>
+      <Icon name="lock" size={16} />
       <strong>Oncology Hold — Dr. Ajay review required before any patient communication.</strong>
     </div>
   );
@@ -173,7 +179,7 @@ function AcuteAlertBanner() {
       fontSize: 13, color: 'var(--red)', fontFamily: 'var(--font-body)',
       display: 'flex', alignItems: 'center', gap: 8,
     }}>
-      <span>🚨</span>
+      <Icon name="alert" size={16} />
       <strong>CRITICAL result detected — same-day physician review required.</strong>
     </div>
   );
@@ -189,7 +195,7 @@ function RiskBadge({ level }) {
       letterSpacing: 0.5, textTransform: 'uppercase',
       background: RISK_BG[level], color: RISK_COLOR[level], border: `1px solid ${RISK_BORDER[level]}`,
     }}>
-      {RISK_EMOJI[level]} {level.toUpperCase()} RISK
+      <StatusDot status={RISK_DOT_STATUS[level]} /> {level.toUpperCase()} RISK
     </span>
   );
 }
@@ -306,7 +312,7 @@ function RegistryResultsPanel({ registryResponse, registryError }) {
                   )}
                   {r.oncologyHold && (
                     <div style={{ fontSize: 10, color: 'var(--red)', marginTop: 2, fontWeight: 700 }}>
-                      🔒 Hold — Dr. Ajay
+                      Hold — Dr. Ajay
                     </div>
                   )}
                 </div>
@@ -348,7 +354,7 @@ function MarkersTable({ markers, showContribution, registryMap }) {
                 <td><span className="lt-marker-ref">{m.ref ?? m.reference ?? '—'}</span></td>
                 <td>
                   <span className={`lt-status ${displayStatus === 'low' ? 'low' : displayStatus}`}>
-                    {STATUS_DOT[displayStatus] ?? '⚪'} {displayStatus.toUpperCase()}
+                    <StatusDot status={displayStatus} /> {displayStatus.toUpperCase()}
                   </span>
                 </td>
                 {registryMap && (
@@ -637,7 +643,7 @@ export default function LabTriageEngine({ patient }) {
       <div className="lt-mode-tabs">
         {['text', 'markers', 'upload'].map(m => (
           <button key={m} className={`lt-mode-tab${mode === m ? ' active' : ''}`} onClick={() => setMode(m)}>
-            {m === 'text' ? '📋 Paste Report' : m === 'markers' ? '🔢 Enter Markers' : '📎 Upload PDF'}
+            {m === 'text' ? 'Paste Report' : m === 'markers' ? 'Enter Markers' : 'Upload PDF'}
           </button>
         ))}
       </div>
@@ -696,14 +702,14 @@ export default function LabTriageEngine({ patient }) {
             onDragOver={e => { e.preventDefault(); setDragOver(true); }}
             onDragLeave={() => setDragOver(false)}
             onDrop={e => { e.preventDefault(); setDragOver(false); const f = e.dataTransfer.files[0]; if (f) processFile(f); }}>
-            <div className="lt-upload-icon">{extracting ? '⏳' : '📄'}</div>
+            <div className="lt-upload-icon"><Icon name={extracting ? 'clock' : 'document'} size={28} /></div>
             <div className="lt-upload-text">
               {extracting ? <><strong>Reading PDF…</strong><br />Extracting lab values</> : <><strong>Click to upload</strong> or drag & drop<br />PDF or TXT accepted</>}
             </div>
           </div>
           {uploadedFile && !extracting && (
             <div className="lt-file-chip">
-              📎 {uploadedFile.name} ({(uploadedFile.size / 1024).toFixed(1)} KB)
+              {uploadedFile.name} ({(uploadedFile.size / 1024).toFixed(1)} KB)
               {extractedText && <span style={{ color: 'var(--green)', marginLeft: 8 }}>✓ Text extracted</span>}
             </div>
           )}
@@ -736,7 +742,7 @@ export default function LabTriageEngine({ patient }) {
           background: 'var(--green-bg)', border: '1px solid #a8dfc0', borderRadius: 7,
           fontSize: 12, color: 'var(--green)',
         }}>
-          <span>✅ Previous session restored — your data is ready. Just click Run Analysis.</span>
+          <span>Previous session restored — your data is ready. Just click Run Analysis.</span>
           <button type="button" onClick={handleClearSession} style={{
             background: 'none', border: 'none', cursor: 'pointer',
             fontSize: 11, color: 'var(--text-muted)', fontFamily: 'var(--font-body)',
@@ -746,7 +752,7 @@ export default function LabTriageEngine({ patient }) {
       )}
 
       <button className="lt-run-btn" onClick={runAnalysis} disabled={loading || extracting}>
-        {loading ? '⏳ Analysing…' : extracting ? '📄 Reading PDF…' : '🔬 Run Analysis'}
+        {loading ? 'Analysing…' : extracting ? 'Reading PDF…' : 'Run Analysis'}
       </button>
 
       {/* ── Results ── */}
@@ -761,7 +767,7 @@ export default function LabTriageEngine({ patient }) {
 
         {!loading && !hasResults && (
           <div className="lt-result-empty">
-            <div className="lt-result-empty-icon">🫀</div>
+            <div className="lt-result-empty-icon"><Icon name="heart" size={32} /></div>
             <div className="lt-result-empty-text">
               Enter lab data and click <strong>Run Analysis</strong> to get India-calibrated severity levels + Claude
             </div>
