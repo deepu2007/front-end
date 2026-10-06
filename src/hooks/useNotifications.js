@@ -90,8 +90,12 @@ async function getJson(path) {
  *        the patient is neither on a paid plan nor covered by a subscriber, a
  *        standing "upgrade" item is added and stays until that changes — it is
  *        derived state, not a polled source, so it needs no request.
+ * @param {boolean} [options.appNotificationsOff] the patient turned in-app
+ *        notifications off (profile.appNotificationPreference === false). Only
+ *        honoured for role PATIENT — staff bells are never affected. When set,
+ *        nothing is fetched or polled and the item list is empty.
  */
-export function useNotifications({ role, patientId, enabled = true, plan, canReview = false, canFollowUp = false }) {
+export function useNotifications({ role, patientId, enabled = true, plan, canReview = false, canFollowUp = false, appNotificationsOff = false }) {
   const [items, setItems]     = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError]     = useState(null);
@@ -100,8 +104,11 @@ export function useNotifications({ role, patientId, enabled = true, plan, canRev
   // after the role changes) cannot write into stale state.
   const generationRef = useRef(0);
 
+  const turnedOff = role === 'PATIENT' && appNotificationsOff;
+  const active = enabled && !turnedOff;
+
   const load = useCallback(async () => {
-    if (!enabled) return;
+    if (!active) return;
     const generation = ++generationRef.current;
 
     const sources = [getJson('/conversations')];
@@ -392,10 +399,22 @@ export function useNotifications({ role, patientId, enabled = true, plan, canRev
       ? 'Could not load notifications.'
       : null);
     setLoading(false);
-  }, [role, patientId, enabled, canReview, canFollowUp, plan?.isPaid, plan?.loading]);
+  }, [role, patientId, active, canReview, canFollowUp, plan?.isPaid, plan?.loading]);
+
+  // Turning in-app notifications off clears what is already shown, not just
+  // future polls. The generation bump discards a poll that was in flight when
+  // the preference flipped. Turning it back on re-runs the effect below, which
+  // loads straight away — no reload needed either way.
+  useEffect(() => {
+    if (!turnedOff) return;
+    generationRef.current++;
+    setItems([]);
+    setError(null);
+    setLoading(false);
+  }, [turnedOff]);
 
   useEffect(() => {
-    if (!enabled) return undefined;
+    if (!active) return undefined;
     load();
     const timer = setInterval(load, POLL_INTERVAL_MS);
 
@@ -411,9 +430,10 @@ export function useNotifications({ role, patientId, enabled = true, plan, canRev
       // Invalidate any in-flight poll so it cannot setState after unmount.
       generationRef.current++;
     };
-  }, [load, enabled]);
+  }, [load, active]);
 
   return {
+    turnedOff,
     items,
     loading,
     error,
