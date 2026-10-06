@@ -4050,3 +4050,17 @@ tbody tr:hover td { background: var(--bg-hover); }
 @media (min-width: 769px) {
   .install-banner { left: 16px; right: auto; bottom: 16px; max-width: 380px; }
 }
+
+/* ─── Settings-card helpers (push notifications opt-in) ──────────────────── */
+.notice-text {
+  margin: 0 0 16px;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--text-secondary);
+}
+.inline-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}

@@ -8,6 +8,8 @@
 // expired token on those just rendered "Could not load…" instead of logging the
 // user out.
 
+import { dropPushSubscription } from './pushSubscription';
+
 let sessionExpiredHandled = false;
 
 // Guards against firing more than once: a burst of in-flight requests all
@@ -20,6 +22,10 @@ export function handleSessionExpired() {
   const stored       = localStorage.getItem('previu_user');
   const isSubscriber = !!localStorage.getItem('previu_subscriber') && !stored;
   const isPatient    = !isSubscriber && !!localStorage.getItem('previu_patient') && !stored;
+
+  // The token is already dead, so only the local half is possible; the server
+  // prunes the row on its next push (410).
+  dropPushSubscription({ notifyServer: false });
 
   localStorage.removeItem('previu_token');
   localStorage.removeItem('previu_user');
