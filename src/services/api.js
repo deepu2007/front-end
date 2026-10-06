@@ -98,6 +98,11 @@ export const patientAPI = {
   update: (id, data) => api.put(`/patients/${id}`, data),
   delete: (id)       => api.delete(`/patients/${id}`),
   stats:  ()         => api.get('/patients/stats/total-active'),
+  // Oct 2026 — staff (ADMIN/HEALTH_NAVIGATOR) toggles for the patient's
+  // WhatsApp and in-app notifications. Both fields are required in the body;
+  // responds with the updated preferences. Deliberately its own endpoint
+  // rather than update(): PUT /patients/{id} writes no audit row.
+  updateNotificationPreferences: (id, body) => api.put(`/patients/${id}/notification-preferences`, body),
   // Profile photo — GET proxies image bytes through the backend rather than
   // handing out a URL (see PatientAvatarController's own javadoc for why),
   // so this is fetched as a blob and turned into an object URL by the
