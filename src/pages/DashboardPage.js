@@ -83,19 +83,30 @@ export default function DashboardPage() {
 
   // With `to`, the whole card is a link to the list behind the figure — the
   // same button + .card--link pattern as the doctor dashboard.
-  const StatCard = ({ label, value, sub, color, to }) => {
+  // Colour follows state, not decoration: a tile is neutral unless it holds a
+  // non-default state. `state` is 'critical' (rose, act now) or 'attention'
+  // (gold, pending); each also carries a text tag so colour is never the only
+  // signal. Callers pass state only when the count is above zero.
+  const STATE_STYLE = {
+    critical:  { color: 'var(--red)',        badge: 'badge-inactive', tag: 'Act now' },
+    attention: { color: 'var(--amber-text)', badge: 'badge-pending',  tag: 'Needs attention' },
+  };
+  const StatCard = ({ label, value, sub, state, to }) => {
+    const st = STATE_STYLE[state];
     const body = (
       <>
         <div className="stat-label">{label}</div>
-        <div className="stat-value" style={color ? { color } : {}}>
+        <div className="stat-value" style={st ? { color: st.color } : {}}>
           {loading ? '—' : (value ?? '—')}
         </div>
-        {sub && <div className="stat-change">{sub}</div>}
+        {sub && <div className="stat-change stat-change--neutral">{sub}</div>}
+        {st && <span className={`badge ${st.badge}`} style={{ marginTop: 8 }}>{st.tag}</span>}
       </>
     );
-    if (!to) return <div className="stat-card">{body}</div>;
+    const cls = `stat-card${state === 'critical' ? ' stat-card--alert' : ''}`;
+    if (!to) return <div className={cls}>{body}</div>;
     return (
-      <button type="button" className="stat-card card--link" onClick={() => navigate(to)}
+      <button type="button" className={`${cls} card--link`} onClick={() => navigate(to)}
         aria-label={`${label}: ${loading ? '—' : (value ?? '—')}. Open ${to.split('/').pop()}`}>
         {body}
       </button>
@@ -107,7 +118,7 @@ export default function DashboardPage() {
 
       {/* Greeting banner */}
       <div className="fade-in-up" style={{
-        background: 'linear-gradient(135deg, var(--brand-dark) 0%, #1a3050 100%)',
+        background: 'linear-gradient(135deg, var(--brand-dark) 0%, var(--brand-navy) 100%)',
         borderRadius: 'var(--radius-lg)', padding: '28px 32px',
         marginBottom: 24, position: 'relative', overflow: 'hidden',
       }}>
@@ -117,7 +128,7 @@ export default function DashboardPage() {
           height: 130, borderRadius: '50%', background: 'rgba(184,132,58,0.06)' }} />
         <div style={{ fontFamily: 'var(--font-display)', fontSize: 26, fontWeight: 700,
           color: '#fff', marginBottom: 6, position: 'relative' }}>
-          {greeting}, {user?.name?.split(' ')[0] || roleFallback} 👋
+          {greeting}, {user?.name?.split(' ')[0] || roleFallback}
         </div>
         <div style={{ fontSize: 14, color: 'rgba(255,255,255,0.6)', position: 'relative' }}>
           {new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
@@ -146,9 +157,9 @@ export default function DashboardPage() {
                 ? `${esc.toBook} specialist booking${esc.toBook === 1 ? '' : 's'} to make`
                 : 'handed over by a doctor'} />
             <StatCard label="Needs response" value={esc?.needsResponse}
-              sub="not yet acknowledged" color="var(--amber)" />
+              sub="not yet acknowledged" state={esc?.needsResponse > 0 ? 'attention' : undefined} />
             <StatCard label="Overdue" value={esc?.overdue}
-              sub="past the 2h SLA" color={esc?.overdue > 0 ? 'var(--red)' : undefined} />
+              sub="past the 2h SLA" state={esc?.overdue > 0 ? 'critical' : undefined} />
             <StatCard label="In progress" value={esc?.inProgress}
               sub="acknowledged, being worked" />
           </div>
@@ -162,8 +173,8 @@ export default function DashboardPage() {
       </div>
       <div className="stats-row fade-in-up delay-1">
         <StatCard label="Total Patients"  value={stats.totalPatients} sub="all registered" to="/patients" />
-        <StatCard label="Active"          value={stats.totalActive}   sub="currently enrolled" color="var(--green)" to="/patients" />
-        <StatCard label="New This Month"  value={stats.newThisMonth}  sub={`since 1 ${new Date().toLocaleString('en-IN',{month:'short'})}`} color="var(--brand-accent)" to="/patients" />
+        <StatCard label="Active"          value={stats.totalActive}   sub="currently enrolled" to="/patients" />
+        <StatCard label="New This Month"  value={stats.newThisMonth}  sub={`since 1 ${new Date().toLocaleString('en-IN',{month:'short'})}`} to="/patients" />
         <StatCard label="New This Week"   value={stats.newThisWeek}   sub="last 7 days" to="/patients" />
       </div>
 
@@ -174,8 +185,8 @@ export default function DashboardPage() {
       </div>
       <div className="stats-row fade-in-up delay-2">
         <StatCard label="Today"           value={stats.appointmentsToday}     sub="scheduled today"       to="/appointments" />
-        <StatCard label="Pending"         value={stats.appointmentsPending}   sub="awaiting confirmation"  color="var(--amber)" to="/appointments" />
-        <StatCard label="Confirmed"       value={stats.appointmentsConfirmed} sub="ready to go"            color="var(--green)" to="/appointments" />
+        <StatCard label="Pending"         value={stats.appointmentsPending}   sub="awaiting confirmation"  state={stats.appointmentsPending > 0 ? 'attention' : undefined} to="/appointments" />
+        <StatCard label="Confirmed"       value={stats.appointmentsConfirmed} sub="ready to go"            to="/appointments" />
         <StatCard label="This Month"      value={stats.appointmentsThisMonth} sub="total appointments"     to="/appointments" />
       </div>
 
