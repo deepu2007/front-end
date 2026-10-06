@@ -205,7 +205,13 @@ export default function PatientListPage() {
                 </td>
               </tr>
             ) : patients.map((p) => (
-              <tr key={p.id}>
+              <tr
+                key={p.id}
+                className="row-link"
+                tabIndex={0}
+                onClick={() => navigate(`/patients/${p.id}`)}
+                onKeyDown={(e) => { if (e.key === 'Enter' && e.target === e.currentTarget) navigate(`/patients/${p.id}`); }}
+              >
                 {/* cell-stack keeps the diagnosis line under the name. The
                     mobile .table-wrap rules turn each td into a space-between
                     flex row, which otherwise sat the two side by side and let a
