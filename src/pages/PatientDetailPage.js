@@ -845,7 +845,7 @@ export default function PatientDetailPage() {
 
 function InfoRow({ label, value, danger }) {
   return (
-    <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, padding: '7px 0', borderBottom: '1px solid var(--bg-subtle)', fontSize: 13 }}>
+    <div className="info-row" style={{ display: 'flex', justifyContent: 'space-between', gap: 12, padding: '7px 0', borderBottom: '1px solid var(--bg-subtle)', fontSize: 13 }}>
       <span style={{ color: 'var(--text-muted)', fontWeight: 600, fontSize: 11, textTransform: 'uppercase', letterSpacing: '0.5px', flexShrink: 0 }}>{label}</span>
       {/* minWidth: 0 is load-bearing: a flex item's default min-width is `auto`,
           which means it refuses to shrink below its own content's width no

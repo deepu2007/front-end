@@ -162,7 +162,7 @@ export default function PatientTriageResultPage() {
   if (loading) {
     return (
       <PatientAppShell breadcrumbs={[{ label: 'My Results', to: '/patient/results' }, { label: 'Loading…' }]}>
-        <div style={{ maxWidth: 600, margin: '0 auto', padding: '24px 16px' }}>
+        <div style={{ maxWidth: 600, margin: '0 auto', padding: '24px 0' }}>
           <Skeleton />
         </div>
       </PatientAppShell>
@@ -172,7 +172,7 @@ export default function PatientTriageResultPage() {
   if (error || !result) {
     return (
       <PatientAppShell breadcrumbs={[{ label: 'My Results' }]}>
-        <div style={{ maxWidth: 600, margin: '0 auto', padding: '24px 16px' }}>
+        <div style={{ maxWidth: 600, margin: '0 auto', padding: '24px 0' }}>
           <div role="alert" style={{
             padding: '20px', borderRadius: 12, background: 'var(--red-bg)',
             color: 'var(--red)', fontSize: 13, fontFamily: 'var(--font-body)',
@@ -210,7 +210,7 @@ export default function PatientTriageResultPage() {
         />
       )}
 
-      <div style={{ maxWidth: 620, margin: '0 auto', padding: '24px 16px 60px' }}>
+      <div style={{ maxWidth: 620, margin: '0 auto', padding: '24px 0 60px' }}>
 
         {/* Risk state hero card */}
         <div style={{
