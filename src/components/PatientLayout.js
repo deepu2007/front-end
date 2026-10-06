@@ -138,7 +138,7 @@ function UploadReportButton() {
 }
 
 export function PatientTopbar({ breadcrumbs = [], onMenuToggle }) {
-  const { patient, plan, logout, avatarUrl } = usePatient();
+  const { patient, profile, plan, logout, avatarUrl } = usePatient();
   const navigate = useNavigate();
 
   const initials = patient
@@ -177,7 +177,8 @@ export function PatientTopbar({ breadcrumbs = [], onMenuToggle }) {
 
       <div className="topbar-actions">
         <UploadReportButton />
-        <NotificationBell role="PATIENT" patientId={patient?.id} plan={plan} />
+        <NotificationBell role="PATIENT" patientId={patient?.id} plan={plan}
+          appNotificationsOff={profile?.appNotificationPreference === false} />
         <AccountMenu
           initials={initials}
           avatarUrl={avatarUrl}

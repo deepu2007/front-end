@@ -3,8 +3,9 @@
 // Patient can update name, email, their collection addresses, and set or
 // change their password.
 // Uses PUT /api/patients/{id}, GET /api/patient-auth/me,
-// POST /api/patient-auth/change-password, and
-// GET/POST/PUT /api/patients/{id}/addresses
+// POST /api/patient-auth/change-password,
+// GET/POST/PUT /api/patients/{id}/addresses, and
+// PUT /api/patients/{id}/notification-preferences
 
 import React, { useState, useEffect, useRef } from 'react';
 import { useLocation, NavLink } from 'react-router-dom';
@@ -29,11 +30,14 @@ import { HEAVY_CHAT_URL } from '../hooks/useHeavyAssistantRedirect';
 // BEFORE the scroll effect runs, not just the section id within it.
 const CONFOUND_ANCHOR = 'confound-log';
 const PRIVACY_ANCHOR = 'privacy';
+// The bell links here when the patient has turned in-app notifications off.
+const NOTIFICATIONS_ANCHOR = 'notifications';
 const ANCHOR_TABS = {
   [HEALTH_PROFILE_ANCHOR]: 'health',
   [SYMPTOM_LOG_ANCHOR]: 'health',
   [CONFOUND_ANCHOR]: 'health',
   [PRIVACY_ANCHOR]: 'privacy',
+  [NOTIFICATIONS_ANCHOR]: 'preferences',
 };
 
 const SETTINGS_TABS = [
@@ -203,6 +207,22 @@ export default function PatientSettingsPage() {
   React.useEffect(() => {
     if (profile?.theme) setTheme(profile.theme);
   }, [profile?.theme]);
+
+  // Notification channels. Undefined = ON: the backend defaults both to true,
+  // and a backend that predates these fields omits them entirely.
+  const [notifPrefs, setNotifPrefs] = useState({
+    whatsappNotificationPreference: profile?.whatsappNotificationPreference !== false,
+    appNotificationPreference:      profile?.appNotificationPreference !== false,
+  });
+  const [notifSaving, setNotifSaving] = useState(false);
+  const [notifError,  setNotifError]  = useState('');
+
+  React.useEffect(() => {
+    setNotifPrefs({
+      whatsappNotificationPreference: profile?.whatsappNotificationPreference !== false,
+      appNotificationPreference:      profile?.appNotificationPreference !== false,
+    });
+  }, [profile?.whatsappNotificationPreference, profile?.appNotificationPreference]);
 
   // Password form
   const [pwForm, setPwForm] = useState({
@@ -445,6 +465,28 @@ export default function PatientSettingsPage() {
       setThemeMsg({ type: 'error',
         text: err.response?.data?.message || 'Failed to update. Please try again.' });
     } finally { setThemeSaving(false); }
+  }
+
+  // ── Notification channels ──────────────────────────────────────────────
+  // Saves on every checkbox change. The endpoint requires both fields, so the
+  // unchanged one is sent with its current value. Optimistic: the checkbox
+  // flips immediately and is rolled back if the save fails. refreshProfile()
+  // afterwards is what makes the bell pick up the in-app setting without a
+  // reload — it reads profile.appNotificationPreference from PatientContext.
+  async function handleNotificationPreferenceChange(field, value) {
+    if (notifSaving) return;
+    const previous = notifPrefs;
+    const body = { ...previous, [field]: value };
+    setNotifError('');
+    setNotifSaving(true);
+    setNotifPrefs(body);
+    try {
+      await patientAPI.updateNotificationPreferences(patient.id, body);
+      refreshProfile();
+    } catch (err) {
+      setNotifPrefs(previous);
+      setNotifError(err.response?.data?.message || 'Failed to update notification preferences.');
+    } finally { setNotifSaving(false); }
   }
 
   // ── Change password ─────────────────────────────────────────────────────
@@ -790,8 +832,32 @@ export default function PatientSettingsPage() {
         <InstallAppSection />
       </Section>
 
-      {/* ── Push notifications (this device) ── */}
-      <Section title="🔔 Notifications">
+      {/* ── Notifications ──
+             Channel preferences (account-wide, saved to the backend) first,
+             then push for this device. One section rather than two: both are
+             "how Previu reaches me", and two sections titled Notifications
+             would read as a duplicate. */}
+      <Section title="🔔 Notifications" id={NOTIFICATIONS_ANCHOR}>
+        {notifError && <div className="alert alert-error">{notifError}</div>}
+        <div style={{ fontSize: 13, color: 'var(--text-secondary)', marginBottom: 12, lineHeight: 1.6 }}>
+          Choose how Previu lets you know about appointments, results and messages.
+        </div>
+        <label className="form-check">
+          <input type="checkbox" disabled={notifSaving}
+            checked={notifPrefs.whatsappNotificationPreference}
+            onChange={e => handleNotificationPreferenceChange('whatsappNotificationPreference', e.target.checked)} />
+          WhatsApp messages
+        </label>
+        <label className="form-check">
+          <input type="checkbox" disabled={notifSaving}
+            checked={notifPrefs.appNotificationPreference}
+            onChange={e => handleNotificationPreferenceChange('appNotificationPreference', e.target.checked)} />
+          In-app (bell) notifications
+        </label>
+        <div className="form-hint" style={{ marginTop: 8, marginBottom: 20, lineHeight: 1.6 }}>
+          Turning WhatsApp messages off does not stop login codes or important
+          messages about your account — we will always send those.
+        </div>
         <PushNotificationsSection />
       </Section>
 
