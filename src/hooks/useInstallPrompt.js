@@ -10,22 +10,11 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { useLocation } from 'react-router-dom';
+import { isIosSafari, isStandalone } from '../utils/platform';
 
 const DISMISSED_KEY = 'previu:install-dismissed-at';
 const SNOOZE_MS = 30 * 24 * 60 * 60 * 1000;
-const QUIET_PATHS = ['/login', '/nav-login', '/subscriber-login', '/subscriber-register', '/register', '/doctor-login'];
-
-function isStandalone() {
-  return window.matchMedia('(display-mode: standalone)').matches
-    || window.navigator.standalone === true;
-}
-
-function isIosSafari() {
-  const ua = window.navigator.userAgent;
-  const ios = /iphone|ipad|ipod/i.test(ua) || (ua.includes('Mac') && 'ontouchend' in document);
-  const safari = /safari/i.test(ua) && !/crios|fxios|edgios|chrome/i.test(ua);
-  return ios && safari;
-}
+const QUIET_PATHS = ['/login', '/nav-login', '/subscriber-login', '/subscriber-register', '/register', '/doctor-login', '/install'];
 
 function recentlyDismissed() {
   try {

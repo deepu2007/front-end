@@ -336,6 +336,30 @@ const ICONS = {
       <path d="M6.9 10.2l2.2 2.2 4.1-4.6" />
     </>
   ),
+  // ── Install guidance ───────────────────────────────────────────────────────
+  /** iOS Share button — a box open at the top with an arrow leaving it. */
+  share: (
+    <>
+      <path d="M10 12V3.5" />
+      <path d="M7 6.5 10 3.5l3 3" />
+      <path d="M6.5 9H5.5A1.5 1.5 0 0 0 4 10.5v5A1.5 1.5 0 0 0 5.5 17h9a1.5 1.5 0 0 0 1.5-1.5v-5A1.5 1.5 0 0 0 14.5 9h-1" />
+    </>
+  ),
+  /** "Add to Home Screen" — a rounded app tile with a plus. */
+  addToHome: (
+    <>
+      <rect x="3.5" y="3.5" width="13" height="13" rx="3.2" />
+      <path d="M10 7v6M7 10h6" />
+    </>
+  ),
+  /** Android browser menu — three vertical dots. */
+  menuDots: (
+    <>
+      <circle cx="10" cy="4.8" r="1" />
+      <circle cx="10" cy="10" r="1" />
+      <circle cx="10" cy="15.2" r="1" />
+    </>
+  ),
   /** Fallback, and "a list with nothing in it". */
   inbox: (
     <>

@@ -89,6 +89,7 @@ import SubscriberCheckoutPage   from './pages/SubscriberCheckoutPage';
 import { SubscriberProvider }   from './context/SubscriberContext';
 import ErrorBoundary            from './components/ErrorBoundary';
 import InstallPrompt            from './components/InstallPrompt';
+import InstallPage              from './pages/InstallPage';
 
 
 // PrivateRoute guards navigator/doctor pages.
@@ -257,6 +258,9 @@ function AppRoutes() {
           on are gone, so both pages are removed rather than left to 404.
           Patients book through /patient/appointments/book now. */}
       <Route path="/register" element={<RegisterPage />} />
+
+      {/* Public install guide + QR code — reachable without signing in. */}
+      <Route path="/install" element={<InstallPage />} />
 
       {/* ── Patient chat (direct login entry) ── */}
       <Route path="/chat" element={<PatientRoute><ChatPage /></PatientRoute>} />
