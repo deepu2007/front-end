@@ -1,4 +1,5 @@
 import React from 'react';
+import { Link } from 'react-router-dom';
 import useInstallPrompt from '../hooks/useInstallPrompt';
 
 // Dismissible banner offering to install Previu to the home screen.
@@ -17,6 +18,9 @@ export default function InstallPrompt() {
             : 'Add it to your home screen for faster access.'}
         </span>
       </div>
+      {mode === 'ios' && (
+        <Link className="btn btn-primary btn-sm" to="/install">Show me how</Link>
+      )}
       {mode === 'prompt' && (
         <button type="button" className="btn btn-primary btn-sm" onClick={install}>Install</button>
       )}

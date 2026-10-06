@@ -2,22 +2,15 @@
 //
 // Browser-side helpers for Web Push, shared by the opt-in hook and by logout.
 
+// Re-exported so existing callers keep one import for the push-related browser checks.
+export { isIos, isStandalone } from './platform';
+
 /** Is Web Push usable here at all (secure context, service worker, PushManager)? */
 export function pushSupported() {
   return typeof window !== 'undefined'
     && 'serviceWorker' in navigator
     && 'PushManager' in window
     && 'Notification' in window;
-}
-
-export function isStandalone() {
-  return window.matchMedia('(display-mode: standalone)').matches
-    || window.navigator.standalone === true;
-}
-
-export function isIos() {
-  const ua = window.navigator.userAgent;
-  return /iphone|ipad|ipod/i.test(ua) || (ua.includes('Mac') && 'ontouchend' in document);
 }
 
 /** The registered service worker, or null — in `npm start` none is registered. */
