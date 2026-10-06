@@ -940,9 +940,23 @@ body {
 
 .today-chapter-card {
   margin: 0;
+  /* ~85% of the row so the current card is fully readable and the next one
+     still peeks; never narrower than the old fixed 220px. */
+  flex: 0 0 85%;
   min-width: 220px;
-  max-width: 220px;
-  flex-shrink: 0;
+  max-width: 320px;
+  scroll-snap-align: start;
+}
+
+.today-chapters-row { scroll-snap-type: x proximity; }
+
+/* Wraps instead of running to the card edge ("UPCOMING MILESTONE" clipped). */
+.today-chapter-eyebrow {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
 }
 
 @media (min-width: 769px) {
