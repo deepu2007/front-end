@@ -41,14 +41,16 @@ function relativeTime(iso) {
  * @param {string} [patientId] required for role PATIENT — care plan is patient-scoped
  * @param {boolean} [canReview] the signed-in account is a DOCTOR or HEALTH_NAVIGATOR (not ADMIN)
  * @param {boolean} [canFollowUp] the signed-in account is a HEALTH_NAVIGATOR (not ADMIN)
+ * @param {boolean} [appNotificationsOff] the patient turned in-app notifications
+ *        off in Settings. Ignored for every role but PATIENT (see useNotifications).
  */
-export default function NotificationBell({ role, patientId, plan, canReview, canFollowUp }) {
+export default function NotificationBell({ role, patientId, plan, canReview, canFollowUp, appNotificationsOff }) {
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
   const wrapRef = useRef(null);
 
-  const { items, loading, error, unreadCount, hasCritical, refresh } =
-    useNotifications({ role, patientId, plan, canReview, canFollowUp, enabled: true });
+  const { turnedOff, items, loading, error, unreadCount, hasCritical, refresh } =
+    useNotifications({ role, patientId, plan, canReview, canFollowUp, appNotificationsOff, enabled: true });
 
   // Close on outside click and on Escape. Both, not just the click: a dropdown
   // that traps focus with no keyboard way out is unusable with a screen reader.
@@ -83,6 +85,11 @@ export default function NotificationBell({ role, patientId, plan, canReview, can
     if (item.to) navigate(item.to);
   }
 
+  function handleOpenSettings() {
+    setOpen(false);
+    navigate('/patient/settings#notifications');
+  }
+
   const badgeLabel = unreadCount > 9 ? '9+' : String(unreadCount);
 
   return (
@@ -93,9 +100,11 @@ export default function NotificationBell({ role, patientId, plan, canReview, can
         onClick={handleToggle}
         aria-haspopup="true"
         aria-expanded={open}
-        aria-label={unreadCount > 0
-          ? `Notifications — ${unreadCount} unread`
-          : 'Notifications — none'}
+        aria-label={turnedOff
+          ? 'Notifications — turned off'
+          : unreadCount > 0
+            ? `Notifications — ${unreadCount} unread`
+            : 'Notifications — none'}
         title="Notifications"
       >
         <Icon name="bell" size={17} />
@@ -116,7 +125,19 @@ export default function NotificationBell({ role, patientId, plan, canReview, can
           </div>
 
           <div className="notif-list">
-            {loading && items.length === 0 && (
+            {turnedOff && (
+              <div className="notif-empty">
+                In-app notifications are turned off.
+                <div>
+                  <button type="button" className="btn btn-ghost btn-sm" style={{ marginTop: 10 }}
+                    onClick={handleOpenSettings}>
+                    Notification settings
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {!turnedOff && loading && items.length === 0 && (
               <div className="notif-empty">Loading…</div>
             )}
 
@@ -124,7 +145,7 @@ export default function NotificationBell({ role, patientId, plan, canReview, can
               <div className="notif-empty notif-empty--error">{error}</div>
             )}
 
-            {!loading && !error && items.length === 0 && (
+            {!turnedOff && !loading && !error && items.length === 0 && (
               <div className="notif-empty">
                 <div className="notif-empty-icon"><Icon name="check" size={20} /></div>
                 You&rsquo;re all caught up
