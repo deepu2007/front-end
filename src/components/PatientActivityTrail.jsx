@@ -17,11 +17,11 @@ import { useCallback, useEffect, useState } from 'react';
 import { patientAPI } from '../services/api';
 import EmptyState from './EmptyState';
 
-// Every event type the backend can write (V79 + V90 + V91 + V111 + V132). An
-// unknown type still renders — with the raw name and a neutral icon — rather
-// than vanishing, because a new backend event type reaching an older
-// frontend should degrade to "something happened and here is what it was
-// called", not to a blank row.
+// Every event type the backend can write (V79 + V90 + V91 + V111 + V132 +
+// V146 + V151 + V171). An unknown type still renders — with its name turned
+// into a sentence-case label and a neutral icon — rather than vanishing,
+// because a new backend event type reaching an older frontend should degrade
+// to "something happened and here is what it was called", not to a blank row.
 const EVENT_META = {
   PATIENT_REGISTERED:              { icon: '🌱', label: 'Registered' },
   REPORT_UPLOADED:                 { icon: '📄', label: 'Report uploaded' },
@@ -44,7 +44,19 @@ const EVENT_META = {
   ACTION_ITEM_ADDED:               { icon: '📌', label: 'Action item added' },
   ACTION_ITEM_COMPLETED:           { icon: '✔️', label: 'Action item completed' },
   NAVIGATOR_REASSIGNED:            { icon: '🔁', label: 'Navigator reassigned' },
+  AADHAR_NUMBER_REVEALED:          { icon: '👁️', label: 'Aadhaar number viewed' },
+  WHATSAPP_NOTIFICATION_PREFERENCE_CHANGED: { icon: '📱', label: 'WhatsApp notifications changed' },
+  APP_NOTIFICATION_PREFERENCE_CHANGED:      { icon: '🔔', label: 'In-app notifications changed' },
 };
+
+// SOME_NEW_EVENT -> "Some new event", so an unmapped type still reads as words.
+function fallbackMeta(eventType) {
+  const words = (eventType || '').toLowerCase().replace(/_+/g, ' ').trim();
+  return {
+    icon: '📋',
+    label: words ? words.charAt(0).toUpperCase() + words.slice(1) : 'Event',
+  };
+}
 
 // The two events a navigator should not have to hunt for in a list.
 const URGENT = new Set(['CRITICAL_ESCALATION_RAISED']);
@@ -123,7 +135,7 @@ export default function PatientActivityTrail({ patientId }) {
       {entries.length > 0 && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
           {entries.map(e => {
-            const meta = EVENT_META[e.eventType] || { icon: '•', label: e.eventType || 'Event' };
+            const meta = EVENT_META[e.eventType] || fallbackMeta(e.eventType);
             const urgent = URGENT.has(e.eventType);
             return (
               <div key={e.id} style={{
@@ -134,8 +146,8 @@ export default function PatientActivityTrail({ patientId }) {
               }}>
                 <div style={{ fontSize: 18, lineHeight: 1.3 }} aria-hidden="true">{meta.icon}</div>
                 <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, alignItems: 'baseline' }}>
-                    <span style={{ fontSize: 13.5, fontWeight: 600, color: 'var(--text-primary)' }}>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', gap: 12, alignItems: 'baseline' }}>
+                    <span style={{ fontSize: 13.5, fontWeight: 600, color: 'var(--text-primary)', minWidth: 0, overflowWrap: 'anywhere' }}>
                       {meta.label}
                     </span>
                     <span style={{ fontSize: 12, color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>
@@ -143,7 +155,7 @@ export default function PatientActivityTrail({ patientId }) {
                     </span>
                   </div>
                   {e.comment && (
-                    <div style={{ fontSize: 13, color: 'var(--text-secondary)', marginTop: 4, lineHeight: 1.55 }}>
+                    <div style={{ fontSize: 13, color: 'var(--text-secondary)', marginTop: 4, lineHeight: 1.55, overflowWrap: 'anywhere' }}>
                       {e.comment}
                     </div>
                   )}
