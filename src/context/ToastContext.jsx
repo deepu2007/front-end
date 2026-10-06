@@ -99,7 +99,13 @@ export function ToastProvider({ children }) {
 
   const add = useCallback((message, variant = 'info', options = {}) => {
     const id = ++_id;
-    setToasts(prev => [...prev, { id, message, variant, action: options.action }]);
+    // Same message already on screen (e.g. the version check firing on every
+    // tab focus) — don't stack a duplicate.
+    setToasts(prev => (
+      prev.some(t => t.message === message && t.variant === variant)
+        ? prev
+        : [...prev, { id, message, variant, action: options.action }]
+    ));
     // 16 Jul 2026: persistent toasts (options.persistent) never auto-dismiss —
     // needed for "update available," which the person might not notice within
     // the normal 4-6s window and shouldn't lose the chance to act on. Stays
