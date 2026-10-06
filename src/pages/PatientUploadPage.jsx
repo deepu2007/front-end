@@ -193,7 +193,7 @@ export default function PatientUploadPage() {
     <PatientAppShell breadcrumbs={[{ label: 'Upload Report' }]}>
       <div style={{
         maxWidth: 560, margin: '0 auto',
-        padding: '24px 16px 80px',
+        padding: '24px 0 80px',
         fontFamily: 'var(--font-body)',
       }}>
 

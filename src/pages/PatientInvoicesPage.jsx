@@ -156,7 +156,7 @@ export default function PatientInvoicesPage() {
     <PatientAppShell breadcrumbs={[{ label: 'Wallet & Billing', to: '/patient/wallet' }, { label: 'Invoices' }]}>
       <div style={{
         maxWidth: 560, margin: '0 auto',
-        padding: '24px 16px 48px',
+        padding: '24px 0 48px',
         fontFamily: 'var(--font-body)',
       }}>
         <WalletBillingTabs />

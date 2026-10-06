@@ -209,7 +209,7 @@ export default function RiskTrendCard({ reports = [], onOpen }) {
       {points.length > 0 && <TrendChart points={points} color={LINE[level] || 'var(--brand-accent)'} />}
 
       <div style={{
-        display: 'flex', justifyContent: 'space-between', gap: 8, fontSize: 12,
+        display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', gap: '4px 8px', fontSize: 12,
         color: 'var(--text-secondary)', borderTop: '1px solid var(--border)', paddingTop: 10,
       }}>
         <DriverText drivers={drivers} />
