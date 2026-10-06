@@ -1617,6 +1617,20 @@ tbody tr:hover td { background: var(--bg-hover); }
 .form-textarea { resize: vertical; min-height: 88px; }
 .form-select { cursor: pointer; }
 
+/* iOS Safari zooms the page when a focused field's font-size is under 16px,
+   and never zooms back out — which pushed the chat composer's send button off
+   the right edge while typing. 16px on touch widths stops the zoom. */
+@media (max-width: 768px) {
+  .form-input,
+  .form-select,
+  .form-textarea { font-size: 16px; }
+}
+
+/* Table row that navigates on click (patient list). */
+tr.row-link { cursor: pointer; }
+tr.row-link:hover { background: var(--bg-hover); }
+tr.row-link:focus-visible { outline: 2px solid var(--teal); outline-offset: -2px; }
+
 /* Checkbox + label on one line, inside a .form-grid cell. Wrap the input in the
    label (<label className="form-check"><input type="checkbox" /> Text</label>)
    so the whole row is clickable with no id/htmlFor pairing. Several forms

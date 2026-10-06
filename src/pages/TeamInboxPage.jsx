@@ -39,7 +39,6 @@ import HumanChatWindow from '../components/chat/HumanChatWindow';
 import NewConversationPicker from '../components/chat/NewConversationPicker';
 import SubscriberSearchPicker from '../components/chat/SubscriberSearchPicker';
 import avatarTint, { avatarAccentFill } from '../utils/avatarTint';
-import Icon from '../components/Icon';
 import EmptyState from '../components/EmptyState';
 
 function initials(name) {
@@ -215,39 +214,6 @@ export default function TeamInboxPage() {
               ))}
             </div>
 
-            <div style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
-              <button
-                type="button"
-                onClick={() => setPickerType('NAVIGATOR_DOCTOR')}
-                title="Message a doctor or navigator"
-                aria-label="Message a doctor or navigator"
-                className="icon-btn-round"
-              >
-                <Icon name="stethoscope" size={14} />
-              </button>
-              {!isDoctor && (
-                <button
-                  type="button"
-                  onClick={() => setPickerType('NAVIGATOR_NAVIGATOR')}
-                  title="Message a teammate"
-                  aria-label="Message a teammate"
-                  className="icon-btn-round"
-                >
-                  <Icon name="people" size={14} />
-                </button>
-              )}
-              {!isDoctor && (
-                <button
-                  type="button"
-                  onClick={() => setPickerType('SUBSCRIBER_NAVIGATOR')}
-                  title="Message a subscriber"
-                  aria-label="Message a subscriber"
-                  className="icon-btn-round"
-                >
-                  <Icon name="person" size={14} />
-                </button>
-              )}
-            </div>
           </div>
 
           {loading && (
