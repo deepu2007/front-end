@@ -83,7 +83,7 @@ export default function PatientPreviuAgePage() {
     <PatientAppShell>
       <div style={{
         maxWidth: 560, margin: '0 auto',
-        padding: '24px 16px 48px',
+        padding: '24px 0 48px',
         fontFamily: 'var(--font-body)',
       }}>
         <div style={{

@@ -274,7 +274,7 @@ export default function PatientOnboardingPage() {
     <PatientAppShell breadcrumbs={[{ label: 'Getting started' }]}>
       <div style={{
         maxWidth: 560, margin: '0 auto',
-        padding: '24px 16px 60px',
+        padding: '24px 0 60px',
       }}>
         {/* Step dots */}
         <div style={{

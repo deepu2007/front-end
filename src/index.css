@@ -2708,13 +2708,17 @@ tbody tr:hover td { background: var(--bg-hover); }
 
 /* ─── Quick Actions full width stack ─────────────────────────────────────── */
 @media (max-width: 768px) {
-  .card .btn {
+  /* Small action buttons (View all, Edit, Remove, + Add range…) stay their own
+     width; this used to hit every .btn in a card and stretched them. */
+  .card .btn:not(.btn-sm) {
     width: 100%;
     justify-content: center;
   }
 
-  /* Quick actions container */
-  .card div[style*="display: flex"][style*="gap"] {
+  /* Quick actions container. Scoped to .quick-actions: the old selector matched
+     EVERY inline `display:flex; gap` div in a card, so label/value rows, header
+     rows and badge rows all collapsed into stretched columns on phones. */
+  .card .quick-actions {
     flex-direction: column !important;
   }
 }
@@ -2741,12 +2745,12 @@ tbody tr:hover td { background: var(--bg-hover); }
 /* ─── Dashboard quick actions ────────────────────────────────────────────── */
 @media (max-width: 768px) {
   /* Stack all flex containers in cards */
-  .card > div[style*="flex"] {
+  .card > .quick-actions {
     flex-direction: column !important;
     align-items: stretch !important;
   }
 
-  .card > div[style*="flex"] .btn {
+  .card > .quick-actions .btn {
     width: 100%;
     justify-content: center;
   }
@@ -4105,4 +4109,35 @@ tbody tr:hover td { background: var(--bg-hover); }
   .avail-day-head .btn,
   .avail-range .btn { width: auto; flex-shrink: 0; }
   .avail-range .form-input { flex: 1; width: auto; }
+}
+
+/* ─── Mobile polish (audit) ──────────────────────────────────────────────────
+   - Toolbar search: .toolbar .search-input-wrap is flex:1 with min-width:0, so
+     next to filter chips it collapsed to just the icon ("Sear"). Give it its own
+     full-width row and let the chips wrap beneath.
+   - .info-row: the generic ".card div[style*=flex][style*=gap] → column" rule
+     above stacked label/value rows; keep them as a label ← → value row.
+   - .btn-wrap: long labels (e.g. "Confirm Booking (charged to patient wallet)")
+     must wrap instead of pushing past the card.
+   - .page-actions: let the action buttons wrap rather than clip. */
+@media (max-width: 768px) {
+  .toolbar .search-input-wrap { flex: 1 1 100%; }
+  .card .info-row.info-row[style] { flex-direction: row !important; align-items: flex-start !important; }
+  .btn.btn-wrap { white-space: normal; text-align: center; flex: 1 1 auto; }
+  .page-actions { flex-wrap: wrap; }
+
+  /* Lab test stepper: four numbered nodes fit; only the current step shows its label. */
+  .lab-stepper-item { flex-shrink: 1; min-width: 0; }
+  .lab-stepper-item:not(.is-active) .lab-stepper-text { display: none; }
+}
+
+/* Chat pane on portals with a bottom tab bar: .main-content--doctor/--patient
+   reserve 60px + safe-area at the bottom for the bar, on top of the 16px
+   padding, so subtract that too — otherwise the pane overshoots the viewport
+   and its header ends up under the topbar. */
+@media (max-width: 768px) {
+  .main-content--doctor .chat-pane,
+  .main-content--patient .chat-pane {
+    height: calc(100dvh - var(--topbar-h) - 16px - 60px - env(safe-area-inset-bottom) - var(--content-banner-h, 0px));
+  }
 }
