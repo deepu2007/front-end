@@ -74,7 +74,12 @@ function fmtDate(iso) {
 
 // ── Disease Risk helpers ──────────────────────────────────────────────────────
 
-const STATUS_DOT  = { normal: '🟢', elevated: '🟡', critical: '🔴', low: '🔵' };
+// Colour dot instead of an emoji: emoji ignore the theme and currentColor. The
+// text label always sits beside it, so colour is never the only signal.
+const DOT_COLOR = { normal: 'var(--green)', elevated: 'var(--amber)', critical: 'var(--red)', low: 'var(--blue)' };
+function StatusDot({ status }) {
+  return <span aria-hidden="true" style={{ display: 'inline-block', width: 8, height: 8, borderRadius: '50%', background: DOT_COLOR[status] || 'var(--text-muted)' }} />;
+}
 const RISK_COLOR  = { low: 'var(--green)', moderate: 'var(--amber-text)', high: 'var(--red)' };
 const RISK_BG     = { low: 'var(--green-bg)', moderate: 'var(--amber-bg)', high: 'var(--red-bg)' };
 const RISK_BORDER = { low: 'var(--green)', moderate: 'var(--amber)', high: 'var(--red)' };
@@ -148,7 +153,7 @@ function DiseaseMarkersTable({ markers }) {
               <td><span className="lt-marker-ref">{m.ref ?? m.reference ?? '—'}</span></td>
               <td>
                 <span className={`lt-status ${m.status === 'low' ? 'low' : m.status}`}>
-                  {STATUS_DOT[m.status] ?? '⚪'} {(m.status ?? '—').toUpperCase()}
+                  <StatusDot status={m.status} /> {(m.status ?? '—').toUpperCase()}
                 </span>
               </td>
             </tr>
@@ -665,26 +670,26 @@ export default function DoctorPatientDetailPage() {
               </span>)}
             {recommendedRetests > 0 && (
               <span className="badge badge-moderate" title="See the Current Markers tab">
-                🔁 {recommendedRetests} retest{recommendedRetests !== 1 ? 's' : ''} recommended
+                {recommendedRetests} retest{recommendedRetests !== 1 ? 's' : ''} recommended
               </span>)}
           </div>
         </div>
         <div className="patient-hero-actions">
           <button className="btn btn-ghost"
-            onClick={() => navigate(`/doctor/patients/${patientId}/chat`)}>💬 Chat</button>
+            onClick={() => navigate(`/doctor/patients/${patientId}/chat`)}>Chat</button>
           <button
             className="btn btn-ghost"
             onClick={() => setDrawer('documents')}
             aria-label="Open documents"
           >
-            📄 Documents
+            Documents
           </button>
           <button
             className="btn btn-ghost"
             onClick={() => setDrawer('notes')}
             aria-label="Open clinical notes"
           >
-            📝 Notes
+            Notes
           </button>
         </div>
       </div>
