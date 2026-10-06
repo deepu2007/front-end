@@ -16,6 +16,7 @@ import SymptomLogSection from '../components/SymptomLogSection';
 import PatientConfoundsTab from '../components/healthrecords/PatientConfoundsTab';
 import PrivacyConsentSection from '../components/PrivacyConsentSection';
 import PushNotificationsSection from '../components/PushNotificationsSection';
+import InstallAppSection from '../components/InstallAppSection';
 import {
   HEALTH_PROFILE_ANCHOR,
   SYMPTOM_LOG_ANCHOR,
@@ -782,6 +783,11 @@ export default function PatientSettingsPage() {
             );
           })}
         </div>
+      </Section>
+
+      {/* ── Install on a phone ── */}
+      <Section title="📲 Install the app">
+        <InstallAppSection />
       </Section>
 
       {/* ── Push notifications (this device) ── */}

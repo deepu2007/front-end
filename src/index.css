@@ -112,6 +112,10 @@
      black-translucent) so the page draws under it; without the inset the clock
      and signal icons sit on top of the logo. env() is 0 in a normal browser tab,
      so nothing changes there. Everything that offsets from the bar uses this var. */
+  /* QR codes stay dark-on-light in every theme so they scan. */
+  --qr-dark:   #0d1e35;
+  --qr-light:  #ffffff;
+
   --topbar-h:  calc(58px + env(safe-area-inset-top, 0px));
 
   /* Active nav item color — gold on the light theme's navy chrome, swapped
@@ -4105,4 +4109,89 @@ tbody tr:hover td { background: var(--bg-hover); }
   .avail-day-head .btn,
   .avail-range .btn { width: auto; flex-shrink: 0; }
   .avail-range .form-input { flex: 1; width: auto; }
+}
+
+/* ─── Install guide page (/install) ──────────────────────────────────────── */
+.install-page {
+  min-height: 100dvh;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  padding: calc(24px + env(safe-area-inset-top, 0px)) 16px calc(24px + env(safe-area-inset-bottom, 0px));
+  background: var(--bg-canvas);
+}
+.install-card { width: 100%; max-width: 480px; margin-bottom: 0; }
+.install-logo { display: block; height: 56px; width: auto; margin: 0 auto 8px; }
+.install-title {
+  margin: 0 0 8px;
+  text-align: center;
+  font-family: var(--font-display);
+  font-size: 22px;
+  color: var(--text-primary);
+}
+.install-card > .notice-text { text-align: center; }
+.install-steps { list-style: none; margin: 18px 0; padding: 0; display: flex; flex-direction: column; gap: 18px; }
+.install-step { display: flex; gap: 14px; align-items: flex-start; }
+.install-step > div { min-width: 0; flex: 1; }
+.install-step-num {
+  flex: 0 0 28px;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  font-weight: 700;
+  background: var(--brand-dark);
+  color: var(--bg-surface);
+}
+.install-step-title { font-size: 15px; font-weight: 600; color: var(--text-primary); line-height: 1.4; }
+.install-step-title svg { vertical-align: -3px; }
+.install-step .notice-text { margin: 4px 0 0; }
+.install-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px; margin-top: 16px; }
+
+/* Sketch of Safari's bottom toolbar with the Share button picked out. */
+.install-bar {
+  display: flex;
+  justify-content: space-around;
+  align-items: center;
+  margin: 10px 0 4px;
+  padding: 10px 8px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+}
+.install-bar-slot {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.install-bar-slot:not(.install-bar-slot--active)::after {
+  content: '';
+  width: 14px;
+  height: 14px;
+  border-radius: 4px;
+  background: var(--border);
+  opacity: 0.55;
+}
+.install-bar-slot--active {
+  color: var(--brand-dark);
+  background: var(--bg-surface);
+  box-shadow: 0 0 0 2px var(--brand-accent);
+}
+
+.install-qr { display: flex; flex-direction: column; align-items: center; }
+.install-qr .install-steps { align-self: stretch; }
+.qr-code { display: block; max-width: 100%; height: auto; border-radius: var(--radius-sm); border: 1px solid var(--border); }
+.qr-code-bg { fill: var(--qr-light); }
+.qr-code-fg { fill: var(--qr-dark); }
+
+@media print {
+  .install-noprint { display: none !important; }
+  .install-page { background: #fff; padding: 0; }
+  .install-card { box-shadow: none; border: 0; max-width: none; }
 }
