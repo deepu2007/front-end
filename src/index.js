@@ -4,6 +4,7 @@ import App from './App';
 import { logBuildInfo } from './buildInfo';
 import { startVersionCheck } from './utils/versionCheck';
 import { installFetchSessionGuard } from './utils/sessionExpiry';
+import { registerServiceWorker } from './utils/registerServiceWorker';
 
 // Same base URL services/api.js and the fetch-based screens use.
 installFetchSessionGuard(process.env.REACT_APP_API_URL
@@ -11,6 +12,7 @@ installFetchSessionGuard(process.env.REACT_APP_API_URL
 
 logBuildInfo();
 startVersionCheck();
+registerServiceWorker();
 
 const root = ReactDOM.createRoot(document.getElementById('root'));
 root.render(<React.StrictMode><App /></React.StrictMode>);
