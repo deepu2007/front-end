@@ -121,7 +121,8 @@ export default function CtcScreeningDetailPage() {
 
   if (!record) return null;
 
-  const fullName = `${record.firstName} ${record.lastName}`;
+  // lastName is optional, so join only what's there — never "null" or a trailing space.
+  const fullName = [record.firstName, record.lastName].filter(Boolean).join(' ');
   const initials = `${record.firstName?.[0] || ''}${record.lastName?.[0] || ''}`.toUpperCase();
   const status   = statusMeta(record.status);
   const isConverted = record.status === 'CONVERTED_TO_PATIENT';
@@ -139,7 +140,7 @@ export default function CtcScreeningDetailPage() {
 
       {/* Hero */}
       <div className="patient-hero fade-in-up delay-1">
-        <div className="patient-avatar-lg">{initials}</div>
+        <div className="patient-avatar-lg" role="img" aria-label={fullName} title={fullName}>{initials}</div>
         <div style={{ flex: 1 }}>
           <div className="patient-name-lg">{fullName}</div>
           <div className="patient-meta-lg">

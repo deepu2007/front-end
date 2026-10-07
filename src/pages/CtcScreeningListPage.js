@@ -171,7 +171,7 @@ export default function CtcScreeningListPage() {
               return (
                 <tr key={s.id}>
                   <td className="cell-stack">
-                    <div style={{ fontWeight: 700 }}>{s.firstName} {s.lastName}</div>
+                    <div style={{ fontWeight: 700 }}>{[s.firstName, s.lastName].filter(Boolean).join(' ')}</div>
                     <div className="cell-sub">
                       {s.gender || 'Gender not recorded'}{s.campName ? ` · ${s.campName}` : ''}
                     </div>
