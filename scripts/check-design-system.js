@@ -78,6 +78,11 @@ const CLEAN_GLOBS = [
   'pages/CtcScreeningFormPage.js',
   'pages/CtcScreeningDetailPage.js',
   'pages/ImportScreeningsPage.jsx',
+  // Type-ahead chat pickers — converged when their dark-theme bug was fixed
+  // (the patient picker's card was hardcoded #fff). NewConversationPicker is
+  // NOT here yet: it was deliberately left out of that change.
+  'components/chat/PatientSearchPicker.jsx',
+  'components/chat/SubscriberSearchPicker.jsx',
 ];
 
 // The one stylesheet allowed to define tokens and the shared class library.
