@@ -2,8 +2,10 @@
 // Routes: /ctc-screenings/new (create) and /ctc-screenings/:id/edit (edit).
 //
 // Same EMPTY_FORM + single set(k) closure pattern as PatientFormPage.js.
-// Validation is deliberately minimal — first/last name only — because camp
-// intake is often incomplete; the backend accepts everything else as optional.
+// Validation is deliberately minimal — first name only — because camp intake
+// is often incomplete; the backend accepts everything else as optional. Last
+// name is optional too, but is needed before a record can be converted to a
+// CTC patient.
 
 import React, { useState, useEffect } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
@@ -23,6 +25,10 @@ const TEXT_FIELDS = [
 // Blank must go to the backend as null, never '': gender is parsed with
 // Gender.valueOf (so '' is a 400), and '' is not a valid LocalDate / Integer.
 const NULL_WHEN_BLANK = ['dateOfBirth', 'ageAtScreening', 'gender', 'registeredDate'];
+
+// Text fields that go as null when blank on edit too, not just on create.
+// lastName is optional, and a blank one must not be stored as ''.
+const NULL_ON_EDIT_WHEN_BLANK = ['lastName'];
 
 // aadharNumber is handled like a password-change field, not a TEXT_FIELD:
 // responses carry only aadharNumberMasked ("•••• •••• 4821"), so the input is
@@ -76,10 +82,16 @@ function toPayload(form, { isEdit, isConverted }) {
   // sends null, which CtcScreeningService.updateScreeningRecord reads as
   // "unchanged". Fixing it needs an explicit clear signal on the backend.
   //
+  // lastName (NULL_ON_EDIT_WHEN_BLANK) is the exception among text fields:
+  // blank is null on edit too, so a stored last name can't be cleared here.
+  //
   // aadharNumber follows the same blank-means-unchanged rule, on both create
   // and edit: blank is left out of the payload entirely. So an Aadhar number,
   // once stored, can be replaced from this form but not cleared.
-  TEXT_FIELDS.forEach(k => { payload[k] = form[k] === '' && !isEdit ? null : form[k]; });
+  TEXT_FIELDS.forEach(k => {
+    const nullWhenBlank = !isEdit || NULL_ON_EDIT_WHEN_BLANK.includes(k);
+    payload[k] = form[k] === '' && nullWhenBlank ? null : form[k];
+  });
   if (form.aadharNumber.trim() !== '') payload.aadharNumber = form.aadharNumber.trim();
   NULL_WHEN_BLANK.forEach(k => { payload[k] = form[k] === '' ? null : form[k]; });
   if (payload.ageAtScreening != null) payload.ageAtScreening = Number(payload.ageAtScreening);
@@ -164,6 +176,7 @@ export default function CtcScreeningFormPage() {
       <input className="form-input" value={form[k]} onChange={set(k)}
         type={props.type || 'text'} placeholder={props.placeholder} required={props.required}
         min={props.min} max={props.max} />
+      {props.hint && <span className="form-hint">{props.hint}</span>}
     </div>
   );
 
@@ -186,7 +199,7 @@ export default function CtcScreeningFormPage() {
           <div className="page-subtitle">
             {isEdit
               ? `Editing screening record for ${fullName}`
-              : 'Only first and last name are required — fill in whatever the camp sheet captured'}
+              : 'Only first name is required — fill in whatever the camp sheet captured'}
           </div>
         </div>
       </div>
@@ -199,7 +212,7 @@ export default function CtcScreeningFormPage() {
           <div className="form-section-title">Personal Information</div>
           <div className="form-grid">
             {input('firstName', 'First Name', { required: true, placeholder: 'e.g. Lakshmi' })}
-            {input('lastName', 'Last Name', { required: true, placeholder: 'e.g. Devi' })}
+            {input('lastName', 'Last Name', { placeholder: 'e.g. Devi', hint: 'Needed before this person can be converted to a CTC patient' })}
             {input('dateOfBirth', 'Date of Birth', { type: 'date' })}
             {input('ageAtScreening', 'Age at Screening', { type: 'number', min: 0, max: 130, placeholder: 'Years, as recorded at camp' })}
             <div className="form-group">
