@@ -93,6 +93,12 @@
   --font-display: 'Playfair Display', serif;
   --font-mono:    'DM Mono', monospace;
 
+  /* Focus state for text fields (.form-input, .search-input). Tokens so the
+     dark theme can swap them: --brand-dark and a 10% navy ring are both
+     near-invisible against a dark --bg-surface. */
+  --focus-border: var(--brand-dark);
+  --focus-ring:   rgba(13,30,53,0.1);
+
   /* Spacing */
   --radius-sm:  6px;
   --radius-md:  10px;
@@ -201,6 +207,9 @@
      it near-white, which reads correctly against every dark --bg-subtle
      field in this theme. */
   --date-picker-indicator-filter: invert(1);
+
+  --focus-border: var(--teal);
+  --focus-ring:   var(--teal-bg);
 }
 
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
@@ -1524,8 +1533,8 @@ tbody tr:hover td { background: var(--bg-hover); }
 
 .search-input:focus {
   outline: none;
-  border-color: var(--brand-dark);
-  box-shadow: 0 0 0 3px rgba(13,30,53,0.1);
+  border-color: var(--focus-border);
+  box-shadow: 0 0 0 3px var(--focus-ring);
 }
 
 /* ─── Forms ──────────────────────────────────────────────────────────────── */
@@ -1608,8 +1617,8 @@ tbody tr:hover td { background: var(--bg-hover); }
 .form-select:focus,
 .form-textarea:focus {
   outline: none;
-  border-color: var(--brand-dark);
-  box-shadow: 0 0 0 3px rgba(13,30,53,0.1);
+  border-color: var(--focus-border);
+  box-shadow: 0 0 0 3px var(--focus-ring);
 }
 
 .form-input.readonly {
