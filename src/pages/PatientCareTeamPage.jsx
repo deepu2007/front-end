@@ -8,7 +8,7 @@
 // that pair is unrestricted today).
 
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useSearchParams, useLocation } from 'react-router-dom';
 import { PatientAppShell } from '../components/PatientLayout';
 import { usePatient } from '../context/PatientContext';
 import { useToast } from '../context/ToastContext';
@@ -51,7 +51,8 @@ export default function PatientCareTeamPage() {
   const [activeId, setActiveId] = useState(null);
   const [pickerType, setPickerType] = useState(null); // 'PATIENT_DOCTOR' | 'PATIENT_NAVIGATOR' | null (closed)
   const [filter, setFilter] = useState('ALL'); // 'ALL' | 'DOCTOR' | 'NAVIGATOR' — the strip's own filter, doesn't affect selection/loading
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const wantsNavigator = searchParams.get('navigator') === '1';
 
   // DEF-018 / DEF-019 / DEF-032 — the care team is now loaded from
   // GET /api/patients/{id}/care-team, not from the conversation list.
@@ -191,6 +192,9 @@ export default function PatientCareTeamPage() {
   useEffect(() => {
     if (autoSelectedRef.current) return;
     if (activeId) return;
+    // The ?navigator=1 effect below decides first; it removes the parameter
+    // once done, and if it found no navigator this runs then instead.
+    if (wantsNavigator) return;
     // Only members who already have a thread are auto-selectable — there is
     // nothing to open for a member the patient has never messaged, and opening
     // one on their behalf would create the never-initiated conversations DEF-033
@@ -203,7 +207,7 @@ export default function PatientCareTeamPage() {
     ));
     setActiveId(mostRecent.conversationId);
     autoSelectedRef.current = true;
-  }, [members, activeId]);
+  }, [members, activeId, wantsNavigator]);
 
   // `activeId ?` is load-bearing, not defensive noise. A care-team member with
   // no thread yet has conversationId === null (DEF-019 — the member exists as a
@@ -284,6 +288,43 @@ export default function PatientCareTeamPage() {
       toast.error(e.message || 'Could not start that conversation.');
     }
   }
+
+  // The sidebar's "Your navigator" card links here with ?navigator=1 — open
+  // the navigator's thread (creating it on first use, like clicking their
+  // card) instead of the most recent conversation. On first load it marks
+  // autoSelectedRef, as the ?conversationId= deep link does, so the most-recent
+  // default never overrides it; a ?conversationId= in the same URL still wins.
+  // It also applies when the page is already open — the patient is on Care
+  // Team and clicks the card — since that is a fresh request for the
+  // navigator, not a re-run of the initial selection. Each navigation is
+  // handled once (handledNavigatorKeyRef), and the parameter is then dropped
+  // from the URL (replacing the history entry), so a refresh doesn't re-open
+  // the navigator over whatever the patient has picked since.
+  const location = useLocation();
+  const handledNavigatorKeyRef = useRef(null);
+  useEffect(() => {
+    if (!wantsNavigator) return;
+    // members is set in one go when the care team loads — wait for it.
+    if (loading && members.length === 0) return;
+    if (handledNavigatorKeyRef.current === location.key) return;
+    handledNavigatorKeyRef.current = location.key;
+    if (!searchParams.get('conversationId')) {
+      const navigator = members.find(m => m.role === 'NAVIGATOR');
+      if (navigator) {
+        autoSelectedRef.current = true;
+        setFilter('NAVIGATOR');
+        openMemberThread(navigator);
+      }
+    }
+    setSearchParams(prev => {
+      const next = new URLSearchParams(prev);
+      next.delete('navigator');
+      return next;
+    }, { replace: true });
+    // openMemberThread is redeclared every render; handledNavigatorKeyRef
+    // (and the parameter being removed) keeps this to one call per click.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [wantsNavigator, loading, members, searchParams, location.key]);
 
   async function handlePickCounterpart(counterpart) {
     try {
