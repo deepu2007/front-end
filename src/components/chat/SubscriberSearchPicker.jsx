@@ -62,98 +62,57 @@ export default function SubscriberSearchPicker({ onSelect, onClose }) {
       role="dialog"
       aria-modal="true"
       aria-label="Find a subscriber"
-      style={{
-        position: 'fixed', inset: 0, background: 'rgba(13,30,53,0.45)',
-        display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000,
-      }}
+      className="dialog-backdrop"
       onClick={onClose}
     >
-      <div
-        onClick={(e) => e.stopPropagation()}
-        style={{
-          width: 'min(400px, 92vw)', maxHeight: '70vh', display: 'flex', flexDirection: 'column',
-          background: 'var(--bg-surface)', borderRadius: 14, overflow: 'hidden',
-          boxShadow: '0 12px 40px rgba(0,0,0,0.25)',
-        }}
-      >
-        <div style={{
-          display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-          padding: '14px 18px', borderBottom: '1px solid var(--border)',
-        }}>
-          <div style={{ fontFamily: "'Playfair Display', serif", fontSize: 16, color: 'var(--brand-dark)' }}>
-            Find a subscriber
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close"
-            style={{ border: 'none', background: 'none', fontSize: 18, cursor: 'pointer', color: 'var(--text-muted)' }}
-          >
+      <div className="dialog dialog--picker" onClick={(e) => e.stopPropagation()}>
+        <div className="picker-head">
+          <div className="picker-title">Find a subscriber</div>
+          <button type="button" className="picker-close" onClick={onClose} aria-label="Close">
             ✕
           </button>
         </div>
 
-        <div style={{ padding: '12px 18px', borderBottom: '1px solid var(--border)' }}>
+        <div className="picker-search">
           <input
             ref={inputRef}
             type="text"
+            className="form-input"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search by name or email…"
             aria-label="Search subscribers"
-            style={{
-              width: '100%', padding: '9px 14px', borderRadius: 20,
-              border: '1.5px solid var(--border)', fontSize: 13.5, outline: 'none',
-              fontFamily: 'inherit', boxSizing: 'border-box',
-            }}
           />
         </div>
 
-        <div style={{ overflowY: 'auto', flex: 1, minHeight: 100 }}>
+        <div className="picker-results">
           {!query.trim() && (
-            <div style={{ padding: 20, fontSize: 13, color: 'var(--text-muted)' }}>
-              Start typing a subscriber's name or email.
-            </div>
+            <div className="picker-msg">Start typing a subscriber's name or email.</div>
           )}
-          {loading && (
-            <div style={{ padding: 20, fontSize: 13, color: 'var(--text-muted)' }}>Searching…</div>
-          )}
-          {error && (
-            <div style={{ padding: 20, fontSize: 13, color: 'var(--red)' }}>{error}</div>
-          )}
+          {loading && <div className="picker-msg">Searching…</div>}
+          {error && <div className="picker-msg picker-msg--error">{error}</div>}
           {!loading && !error && query.trim() && results.length === 0 && (
-            <div style={{ padding: 20, fontSize: 13, color: 'var(--text-muted)' }}>
-              No subscribers found for "{query.trim()}".
-            </div>
+            <div className="picker-msg">No subscribers found for "{query.trim()}".</div>
           )}
 
           {results.map((s) => (
             <button
               key={s.id}
               type="button"
+              className="picker-row"
               onClick={() => handlePick(s)}
               disabled={starting === s.id}
-              style={{
-                width: '100%', display: 'flex', alignItems: 'center', gap: 10,
-                padding: '12px 18px', border: 'none', borderBottom: '1px solid var(--border)',
-                background: 'transparent', cursor: starting === s.id ? 'not-allowed' : 'pointer',
-                textAlign: 'left', fontFamily: 'inherit',
-              }}
             >
-              <div style={{
-                width: 32, height: 32, borderRadius: '50%', flexShrink: 0,
-                background: 'var(--brand-accent)', color: 'var(--bg-surface)', display: 'flex',
-                alignItems: 'center', justifyContent: 'center', fontSize: 12, fontWeight: 700,
-              }}>
+              <div className="avatar avatar--sm">
                 {initials(`${s.firstName} ${s.lastName}`)}
               </div>
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontSize: 13.5, color: 'var(--text-primary)', fontWeight: 600 }}>
+              <div className="picker-row__body">
+                <div className="picker-row__name">
                   {s.firstName} {s.lastName}
                 </div>
-                {s.email && <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>{s.email}</div>}
+                {s.email && <div className="picker-muted">{s.email}</div>}
               </div>
-              {starting === s.id && <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>⏳</span>}
+              {starting === s.id && <span className="picker-muted">⏳</span>}
             </button>
           ))}
         </div>

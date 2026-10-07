@@ -69,98 +69,57 @@ export default function PatientSearchPicker({ onSelect, onClose }) {
       role="dialog"
       aria-modal="true"
       aria-label="Message a patient"
-      style={{
-        position: 'fixed', inset: 0, background: 'rgba(13,30,53,0.45)',
-        display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000,
-      }}
+      className="dialog-backdrop"
       onClick={onClose}
     >
-      <div
-        onClick={(e) => e.stopPropagation()}
-        style={{
-          width: 'min(400px, 92vw)', maxHeight: '70vh', display: 'flex', flexDirection: 'column',
-          background: '#fff', borderRadius: 14, overflow: 'hidden',
-          boxShadow: '0 12px 40px rgba(0,0,0,0.25)',
-        }}
-      >
-        <div style={{
-          display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-          padding: '14px 18px', borderBottom: '1px solid #ddd5c8',
-        }}>
-          <div style={{ fontFamily: "'Playfair Display', serif", fontSize: 16, color: '#0d1e35' }}>
-            Message a patient
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close"
-            style={{ border: 'none', background: 'none', fontSize: 18, cursor: 'pointer', color: '#9c9488' }}
-          >
+      <div className="dialog dialog--picker" onClick={(e) => e.stopPropagation()}>
+        <div className="picker-head">
+          <div className="picker-title">Message a patient</div>
+          <button type="button" className="picker-close" onClick={onClose} aria-label="Close">
             ✕
           </button>
         </div>
 
-        <div style={{ padding: '12px 18px', borderBottom: '1px solid #ddd5c8' }}>
+        <div className="picker-search">
           <input
             ref={inputRef}
             type="text"
+            className="form-input"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search by name or phone…"
             aria-label="Search patients"
-            style={{
-              width: '100%', padding: '9px 14px', borderRadius: 20,
-              border: '1.5px solid #ddd5c8', fontSize: 13.5, outline: 'none',
-              fontFamily: 'inherit', boxSizing: 'border-box',
-            }}
           />
         </div>
 
-        <div style={{ overflowY: 'auto', flex: 1, minHeight: 100 }}>
+        <div className="picker-results">
           {!query.trim() && (
-            <div style={{ padding: 20, fontSize: 13, color: '#9c9488' }}>
-              Start typing a patient's name or phone number.
-            </div>
+            <div className="picker-msg">Start typing a patient's name or phone number.</div>
           )}
-          {loading && (
-            <div style={{ padding: 20, fontSize: 13, color: '#9c9488' }}>Searching…</div>
-          )}
-          {error && (
-            <div style={{ padding: 20, fontSize: 13, color: '#b22020' }}>{error}</div>
-          )}
+          {loading && <div className="picker-msg">Searching…</div>}
+          {error && <div className="picker-msg picker-msg--error">{error}</div>}
           {!loading && !error && query.trim() && results.length === 0 && (
-            <div style={{ padding: 20, fontSize: 13, color: '#9c9488' }}>
-              No patients found for "{query.trim()}".
-            </div>
+            <div className="picker-msg">No patients found for "{query.trim()}".</div>
           )}
 
           {results.map((p) => (
             <button
               key={p.id}
               type="button"
+              className="picker-row"
               onClick={() => handlePick(p)}
               disabled={starting === p.id}
-              style={{
-                width: '100%', display: 'flex', alignItems: 'center', gap: 10,
-                padding: '12px 18px', border: 'none', borderBottom: '1px solid #f0ece4',
-                background: 'transparent', cursor: starting === p.id ? 'not-allowed' : 'pointer',
-                textAlign: 'left', fontFamily: 'inherit',
-              }}
             >
-              <div style={{
-                width: 32, height: 32, borderRadius: '50%', flexShrink: 0,
-                background: '#b8843a', color: '#fff', display: 'flex',
-                alignItems: 'center', justifyContent: 'center', fontSize: 12, fontWeight: 700,
-              }}>
+              <div className="avatar avatar--sm">
                 {initials(`${p.firstName} ${p.lastName}`)}
               </div>
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontSize: 13.5, color: '#1a1a2e', fontWeight: 600 }}>
+              <div className="picker-row__body">
+                <div className="picker-row__name">
                   {p.firstName} {p.lastName}
                 </div>
-                {p.phone && <div style={{ fontSize: 11.5, color: '#9c9488' }}>{p.phone}</div>}
+                {p.phone && <div className="picker-muted">{p.phone}</div>}
               </div>
-              {starting === p.id && <span style={{ fontSize: 12, color: '#9c9488' }}>⏳</span>}
+              {starting === p.id && <span className="picker-muted">⏳</span>}
             </button>
           ))}
         </div>
