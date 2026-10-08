@@ -118,6 +118,10 @@ const model3 = (t) => {
   };
 };
 
+/** Headline risk score: the deterministic model's only. Null when it never ran. */
+const headlineScore = (t) =>
+  t?.deterministicEvaluatedAt && t.deterministicRiskScore != null ? t.deterministicRiskScore : null;
+
 /**
  * Parses deterministic_feature_flags (V95) into { scored, unscored, systems }.
  *
@@ -626,8 +630,8 @@ function BmCard({ m }) {
 // ── Tab 01 — Overview ─────────────────────────────────────────────────────────
 
 function OverviewTab({ triage, markers, missing, hideAcuteAlert = false }) {
-  const level = rl(triage.consensusRiskLevel);
-  const score = triage.consensusRiskScore ?? 0;
+  const level = rl(triage.deterministicRiskLevel);
+  const score = headlineScore(triage);
   // Show top 8 markers as hero cards (worst status first)
   const sorted = [...markers].sort((a,b) => {
     const w = { bad:0, warn:1, good:2 };
@@ -656,53 +660,17 @@ function OverviewTab({ triage, markers, missing, hideAcuteAlert = false }) {
       {/* Consensus strip */}
       <div className="rpt-consensus">
         <div>
-          <div style={{ fontSize:10, textTransform:'uppercase', letterSpacing:'.16em', color:'var(--rpt-ink-4)', marginBottom:5, fontFamily:'var(--rpt-fs)' }}>Consensus Risk Score</div>
+          <div style={{ fontSize:10, textTransform:'uppercase', letterSpacing:'.16em', color:'var(--rpt-ink-4)', marginBottom:5, fontFamily:'var(--rpt-fs)' }}>Risk Score</div>
           <div style={{ display:'flex', alignItems:'baseline', gap:10 }}>
-            <div className="rpt-consensus-score" style={{ color:riskColor(triage.consensusRiskLevel) }}>
-              {score}<sup style={{ fontSize:14, color:'var(--rpt-ink-4)', fontFamily:'var(--rpt-fs)' }}>/100</sup>
+            <div className="rpt-consensus-score" style={{ color:riskColor(triage.deterministicRiskLevel) }}>
+              {score ?? '—'}<sup style={{ fontSize:14, color:'var(--rpt-ink-4)', fontFamily:'var(--rpt-fs)' }}>/100</sup>
             </div>
-            <Badge level={level} label={`${String(triage.consensusRiskLevel||'').toUpperCase()} RISK`} />
+            {score != null && <Badge level={level} label={`${String(triage.deterministicRiskLevel||'').toUpperCase()} RISK`} />}
           </div>
-          <ScoreBar score={score} level={level} />
+          <ScoreBar score={score ?? 0} level={level} />
           <div style={{ fontSize:10.5, color:'var(--rpt-ink-4)', marginTop:3, fontFamily:'var(--rpt-fs)' }}>
-            Conservative consensus · {triage.triggeredBy === 'AUTO_UPLOAD' ? 'Auto-triggered on upload' : 'Manually triggered'}
-            {/* V105: which model this specific triage chose — a per-triage
-                setting, not a platform-wide one, so it's worth stating on
-                every report rather than assuming the reader knows the
-                default. Omitted for pre-V105 rows (activeModels null). */}
-            {triage.activeModels && ` · ${
-              triage.activeModels === 'BOTH'
-                ? `Both models · escalates via ${triage.escalationModel === 'DETERMINISTIC' ? 'Deterministic Model' : 'Claude'}`
-                : triage.activeModels === 'DETERMINISTIC' ? 'Deterministic Model only' : 'Claude only'
-            }`}
+            {triage.triggeredBy === 'AUTO_UPLOAD' ? 'Auto-triggered on upload' : 'Manually triggered'}
           </div>
-        </div>
-        <div style={{ display:'flex', gap:22 }}>
-          {[
-            // Claude's risk score is intentionally not shown to any user.
-            // Random Forest removed (Sep 2026, not performing well) — see
-            // RfScoringController and useAutoTriage.js on the backend/pipeline
-            // side. The Confidence tile that used to sit here was RF's own
-            // tree-count telemetry (rfConfidence/rfTreesUsed/rfTotalTrees),
-            // meaningless without RF running, so it's removed with it rather
-            // than left showing a permanent "— %".
-            //
-            // Deterministic Model (was "Model3"): whether it's this triage's
-            // live/consensus-driving model or running in the background is
-            // deliberately not called out in this UI — see the comment on
-            // model3() above (pending Dr Ajay Kumar + Rakesh Menon sign-off).
-            { l:'Deterministic Model', ...model3(triage) },
-          ].map((s,i) => (
-            <React.Fragment key={i}>
-              {i > 0 && <div style={{ width:1, background:'var(--rpt-line)' }} />}
-              <div>
-                <div className="rpt-ss-l">{s.l}</div>
-                <div className={`rpt-ss-v ${s.rl ? rl(s.rl) : ''}`}>{s.v ?? '—'}</div>
-                {s.rl && <Badge level={rl(s.rl)} label={String(s.rl||'').toUpperCase()} />}
-                {s.sub && <div style={{ fontSize:10.5, color:'var(--rpt-ink-4)' }}>{s.sub}</div>}
-              </div>
-            </React.Fragment>
-          ))}
         </div>
       </div>
 
@@ -754,7 +722,7 @@ function OverviewTab({ triage, markers, missing, hideAcuteAlert = false }) {
   );
 }
 
-// ── Tab 03 — Deterministic Model Scored Markers (formerly folded into "All
+// ── Tab 03 — Scored Markers (formerly folded into "All
 //    Markers"/Tab 02 as a bolted-on subsection — split out into its own tab
 //    so a reader isn't left guessing whether it's a subset of, or the same
 //    list as, the Claude-scored markers above it) ─────────────────────────
@@ -770,7 +738,7 @@ function DeterministicMarkersTab({ m3, triage, readOnly = false }) {
     return (
       <div>
         <div className="rpt-sh" style={{ marginTop:0 }}>
-          <div className="rpt-st">Deterministic Model <span className="a">· Scored Markers</span></div>
+          <div className="rpt-st">Scored <span className="a">· Markers</span></div>
           <div className="rpt-ss">
             {triage.deterministicEvaluatedAt ? 'evaluated before evidence capture' : 'not evaluated'}
           </div>
@@ -779,14 +747,14 @@ function DeterministicMarkersTab({ m3, triage, readOnly = false }) {
           <div className="rpt-mrow">
             <div className="rpt-mn" style={{ color:'var(--rpt-ink-4)' }}>
               {triage.deterministicEvaluatedAt
-                ? 'This report has a Deterministic Model verdict but no marker list.'
-                : 'The Deterministic Model did not run for this report.'}
+                ? 'This report has a risk verdict but no marker list.'
+                : 'The risk model did not run for this report.'}
             </div>
             <div className="rpt-ref" style={{ gridColumn:'2 / -1' }}>
               {triage.deterministicEvaluatedAt
                 ? 'Its markers were not recorded at the time it was scored. The panel '
                   + 'appears on reports scored since, and on this one once an '
-                  + 'administrator runs the Deterministic Model evidence backfill.'
+                  + 'administrator runs the evidence backfill.'
                 : 'Nothing was recorded for this triage, so there is no verdict to '
                   + 'check and no markers to list.'}
             </div>
@@ -799,7 +767,7 @@ function DeterministicMarkersTab({ m3, triage, readOnly = false }) {
   return (
     <div>
       <div className="rpt-sh" style={{ marginTop:0 }}>
-        <div className="rpt-st">Deterministic Model <span className="a">· Scored Markers</span></div>
+        <div className="rpt-st">Scored <span className="a">· Markers</span></div>
         <div className="rpt-ss">
           {m3.scored.length} scored · {Object.keys(m3.systems).length} system{Object.keys(m3.systems).length === 1 ? '' : 's'}
         </div>
@@ -829,7 +797,7 @@ function DeterministicMarkersTab({ m3, triage, readOnly = false }) {
         <div className="rpt-panel" style={{ marginBottom:10 }}>
           <div className="rpt-panel-head">
             <div className="rpt-panel-title">Organ Systems</div>
-            <Badge level={rl(triage.deterministicRiskLevel)} label={`Deterministic Model ${triage.deterministicRiskScore ?? '—'}`} />
+            <Badge level={rl(triage.deterministicRiskLevel)} label={`Score ${triage.deterministicRiskScore ?? '—'}`} />
           </div>
           {Object.entries(m3.systems).map(([sys, sev]) => (
             <div key={sys} className="rpt-mrow">
@@ -2825,8 +2793,9 @@ export default function TriageReportModal({
     return true;
   });
 
-  const level  = rl(triageResult.consensusRiskLevel);
-  const score  = triageResult.consensusRiskScore ?? 0;
+  const level  = rl(triageResult.deterministicRiskLevel);
+  const headScore = headlineScore(triageResult);
+  const score  = headScore ?? 0;
   const rs     = 7, ringSize = 86;
   const r2     = (ringSize - rs) / 2;
   const C2     = 2 * Math.PI * r2;
@@ -2850,14 +2819,14 @@ export default function TriageReportModal({
   const TABS = readOnly
     ? [
         { id:'overview',      n:'01', label:'Overview' },
-        { id:'deterministic', n:'02', label:'Deterministic Model Scored Markers' },
+        { id:'deterministic', n:'02', label:'Scored Markers' },
         { id:'trajectory',    n:'03', label:'Trajectory' },
         { id:'actions',       n:'04', label:'Your Checklist' },
         { id:'lifestyle',     n:'05', label:'Lifestyle' },
       ]
     : [
         { id:'overview',      n:'01', label:'Overview' },
-        { id:'deterministic', n:'02', label:'Deterministic Model Scored Markers' },
+        { id:'deterministic', n:'02', label:'Scored Markers' },
         { id:'risk',          n:'03', label:'Disease Risk' },
         { id:'trajectory',    n:'04', label:'Trajectory' },
         { id:'convergence',   n:'05', label:'Convergence' },
@@ -2881,8 +2850,6 @@ export default function TriageReportModal({
             </div>
           </div>
           <div className="rpt-chrome-meta">
-            <span>Report <strong>{reportId}</strong></span>
-            <div className="rpt-chrome-sep" />
             <span>Draw date <strong>{fmtDate(healthRecord?.drawDate)}</strong></span>
             <div className="rpt-chrome-sep" />
             <span>Generated <strong>{fmtLong(triageResult.createdAt)}</strong></span>
@@ -2909,8 +2876,6 @@ export default function TriageReportModal({
                   {patient?.bloodType && <><span className="rpt-dot" /><span>Blood {patient.bloodType}</span></>}
                   <span className="rpt-dot" />
                   <span>{healthRecord?.labName || 'Lab Report'}</span>
-                  <span className="rpt-dot" />
-                  <span>{healthRecord?.fileName}</span>
                 </div>
               </div>
             </div>
@@ -2923,19 +2888,15 @@ export default function TriageReportModal({
                     transform={`rotate(-90 ${ringSize/2} ${ringSize/2})`} />
                 </svg>
                 <div>
-                  <div className="rpt-ring-score">{score}<sup>/100</sup></div>
+                  <div className="rpt-ring-score">{headScore ?? '—'}<sup>/100</sup></div>
                   <div className="rpt-ring-label">Risk Score</div>
-                  <div className="rpt-ring-band" style={{ color:riskColor(triageResult.consensusRiskLevel) }}>
-                    {String(triageResult.consensusRiskLevel||'—').toUpperCase()}
+                  <div className="rpt-ring-band" style={{ color:riskColor(triageResult.deterministicRiskLevel) }}>
+                    {headScore != null ? String(triageResult.deterministicRiskLevel||'—').toUpperCase() : '—'}
                   </div>
                 </div>
               </div>
               <div className="rpt-sum-stats">
                 {/* Random Forest tile removed (Sep 2026, RF disabled). */}
-                <div title={model3(triageResult).title}>
-                  <div className="rpt-ss-l">Deterministic Model</div>
-                  <div className={`rpt-ss-v ${rl(triageResult.deterministicRiskLevel)}`}>{model3(triageResult).v ?? '—'}</div>
-                </div>
                 <div><div className="rpt-ss-l">Markers</div><div className={`rpt-ss-v ${markers.filter(m=>m.status==='bad').length > 0 ? 'bad' : markers.filter(m=>m.status==='warn').length > 0 ? 'warn' : 'good'}`}>{markers.length}</div></div>
               </div>
             </div>
