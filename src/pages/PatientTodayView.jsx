@@ -280,7 +280,12 @@ function HealthScoreChart({ journey }) {
   // latest centered / future off past pastPlotW's edge" special-casing,
   // which only ever handled exactly 2-3 nodes.
   const visibleCount = containerWidth < 480 ? VISIBLE_COUNT_MOBILE : VISIBLE_COUNT_DESKTOP;
-  const pastPlotW = containerWidth - PAD_X * 2;
+  // When more nodes continue past the right edge, the last visible node's
+  // label (LABEL_W wide, centred on it) must still fit inside the viewport —
+  // otherwise "21 Aug 2…" / "LDL +3 marke…" is cut off by the scroller. Inset
+  // the right edge by half a label in that case.
+  const rightInset = n > visibleCount ? Math.max(PAD_X, LABEL_W / 2) : PAD_X;
+  const pastPlotW = containerWidth - PAD_X - rightInset;
   const spacing = pastPlotW / (visibleCount - 1);
   const CHART_W = PAD_X * 2 + Math.max(0, n - 1) * spacing;
   const scrollable = CHART_W > containerWidth + 1;
@@ -336,7 +341,16 @@ function HealthScoreChart({ journey }) {
         ref={containerRef}
         onScroll={updateScrollButtons}
         className="today-chart-scroll"
-        style={{ flex: 1, minWidth: 0, overflowX: 'auto', scrollBehavior: 'smooth' }}
+        style={{
+          flex: 1, minWidth: 0, overflowX: 'auto', scrollBehavior: 'smooth',
+          // Fade the right edge while more nodes continue past it, so the
+          // next point's label reads as "scroll for more" instead of as text
+          // cut off mid-word ("Fo…").
+          ...(canScrollRight ? {
+            WebkitMaskImage: 'linear-gradient(to right, #000 calc(100% - 36px), transparent)',
+            maskImage: 'linear-gradient(to right, #000 calc(100% - 36px), transparent)',
+          } : null),
+        }}
       >
         <svg viewBox={`0 0 ${CHART_W} ${CHART_H}`} width={CHART_W} height={CHART_H}
           role="img" aria-label="Health score trend">

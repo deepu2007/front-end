@@ -83,6 +83,19 @@ const CLEAN_GLOBS = [
   // NOT here yet: it was deliberately left out of that change.
   'components/chat/PatientSearchPicker.jsx',
   'components/chat/SubscriberSearchPicker.jsx',
+  // Hex cleanup pass (Oct 2026) — user-facing screens/components converted to
+  // tokens so they follow the light/dark theme. LabTestOrderDetailPage and the
+  // lab-triage engine are NOT here: they import their own page-level .css.
+  'pages/PreCallBriefingPage.js',
+  'pages/WalletLedgerPage.js',
+  'pages/PatientSettingsPage.jsx',
+  'pages/PatientLabTestOrderDetailPage.jsx',
+  'components/features/chat/WelcomeBubble.jsx',
+  'components/features/chat/TriageReportCard.jsx',
+  'components/chat/NewConversationPicker.jsx',
+  'components/healthrecords/IdentityMismatchModal.jsx',
+  'components/SymptomLogSection.jsx',
+  'context/ToastContext.jsx',
 ];
 
 // The one stylesheet allowed to define tokens and the shared class library.

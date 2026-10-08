@@ -17,10 +17,10 @@ const ToastContext = createContext(null);
 let _id = 0;
 
 const VARIANT = {
-  success: { bg: '#e8f5ee', border: '#a8dfc0', color: '#1a6b3a', icon: '✓' },
-  error:   { bg: '#fdf0f0', border: '#f0b0b0', color: '#9b2c2c', icon: '✕' },
-  warning: { bg: '#fef3e2', border: '#f5d08a', color: '#92600a', icon: '⚠' },
-  info:    { bg: '#eff4fb', border: '#b5d4f4', color: '#185fa5', icon: 'ℹ' },
+  success: { bg: 'var(--green-bg)', border: 'var(--green)', color: 'var(--green)', icon: '✓' },
+  error:   { bg: 'var(--red-bg)', border: 'var(--red)', color: 'var(--red)', icon: '✕' },
+  warning: { bg: 'var(--amber-bg)', border: 'var(--amber)', color: 'var(--amber-text)', icon: '⚠' },
+  info:    { bg: 'var(--blue-bg)', border: 'var(--blue)', color: 'var(--blue)', icon: 'ℹ' },
 };
 
 function ToastItem({ toast, onDismiss }) {
@@ -38,7 +38,7 @@ function ToastItem({ toast, onDismiss }) {
         // would push the toast past the edge of a narrow screen.
         boxSizing: 'border-box',
         animation: 'toast-in 0.2s ease',
-        fontFamily: "'DM Sans', sans-serif",
+        fontFamily: 'var(--font-body)',
       }}
     >
       {/* Icon */}
@@ -61,9 +61,9 @@ function ToastItem({ toast, onDismiss }) {
             onClick={toast.action.onClick}
             style={{
               alignSelf: 'flex-start',
-              background: v.color, color: '#fff', border: 'none',
+              background: v.color, color: 'var(--text-on-brand-dark)', border: 'none',
               borderRadius: 6, padding: '5px 12px', fontSize: 12, fontWeight: 600,
-              cursor: 'pointer', fontFamily: "'DM Sans', sans-serif",
+              cursor: 'pointer', fontFamily: 'var(--font-body)',
             }}
           >
             {toast.action.label}

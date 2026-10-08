@@ -200,19 +200,19 @@ export default function LabTestOrderDetailPage() {
           <div
             onClick={(e) => e.stopPropagation()}
             style={{
-              background: '#fff', borderRadius: 12, padding: '24px 28px',
+              background: 'var(--bg-surface)', borderRadius: 12, padding: '24px 28px',
               width: '90%', maxWidth: 440, boxShadow: '0 8px 32px rgba(0,0,0,0.2)',
             }}
           >
-            <div style={{ fontSize: 16, fontWeight: 700, marginBottom: 6, color: '#0d1e35' }}>
+            <div style={{ fontSize: 16, fontWeight: 700, marginBottom: 6, color: 'var(--text-primary)' }}>
               Cancel this order?
             </div>
-            <div style={{ fontSize: 13, color: '#666', marginBottom: 16, lineHeight: 1.5 }}>
+            <div style={{ fontSize: 13, color: 'var(--text-secondary)', marginBottom: 16, lineHeight: 1.5 }}>
               This cancels it with Thyrocare and automatically refunds any wallet
               portion of what the patient paid. This can't be undone.
             </div>
-            <label style={{ fontSize: 12, fontWeight: 600, color: '#444', display: 'block', marginBottom: 6 }}>
-              Reason for cancellation <span style={{ fontWeight: 400, color: '#999' }}>(optional, sent to Thyrocare)</span>
+            <label style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-secondary)', display: 'block', marginBottom: 6 }}>
+              Reason for cancellation <span style={{ fontWeight: 400, color: 'var(--text-muted)' }}>(optional, sent to Thyrocare)</span>
             </label>
             <input
               type="text"
@@ -223,7 +223,7 @@ export default function LabTestOrderDetailPage() {
               placeholder="e.g. Patient has an emergency"
               style={{
                 width: '100%', padding: '10px 12px', borderRadius: 8,
-                border: '1px solid #ddd', fontSize: 14, marginBottom: 20,
+                border: '1px solid var(--border)', fontSize: 14, marginBottom: 20,
                 boxSizing: 'border-box',
               }}
             />
@@ -232,8 +232,8 @@ export default function LabTestOrderDetailPage() {
                 type="button"
                 onClick={() => setShowCancelModal(false)}
                 style={{
-                  padding: '9px 18px', borderRadius: 8, border: '1px solid #ddd',
-                  background: '#fff', color: '#333', fontSize: 13, fontWeight: 600, cursor: 'pointer',
+                  padding: '9px 18px', borderRadius: 8, border: '1px solid var(--border)',
+                  background: 'var(--bg-surface)', color: 'var(--text-primary)', fontSize: 13, fontWeight: 600, cursor: 'pointer',
                 }}
               >
                 Keep order
@@ -243,7 +243,7 @@ export default function LabTestOrderDetailPage() {
                 onClick={confirmCancelOrder}
                 style={{
                   padding: '9px 18px', borderRadius: 8, border: 'none',
-                  background: '#a32d2d', color: '#fff', fontSize: 13, fontWeight: 600, cursor: 'pointer',
+                  background: 'var(--red)', color: 'var(--text-on-brand-dark)', fontSize: 13, fontWeight: 600, cursor: 'pointer',
                 }}
               >
                 Cancel order
@@ -333,7 +333,7 @@ export default function LabTestOrderDetailPage() {
                 <button
                   type="button"
                   className="btn btn-secondary btn-sm"
-                  style={{ borderColor: '#e24b4a', color: '#a32d2d' }}
+                  style={{ borderColor: 'var(--red)', color: 'var(--red)' }}
                   disabled={cancelling}
                   onClick={handleCancelOrder}
                 >
@@ -513,13 +513,13 @@ export default function LabTestOrderDetailPage() {
                               )}
                             </li>
                             {isCancelled && i === lastReachedIndex && (
-                              <li style={{ borderLeftColor: '#a32d2d' }}>
+                              <li style={{ borderLeftColor: 'var(--red)' }}>
                                 <span
                                   className="lab-order-tracking-dot"
                                   aria-hidden
-                                  style={{ background: '#a32d2d', borderColor: '#a32d2d' }}
+                                  style={{ background: 'var(--red)', borderColor: 'var(--red)' }}
                                 />
-                                <div className="lab-order-tracking-title" style={{ color: '#a32d2d' }}>
+                                <div className="lab-order-tracking-title" style={{ color: 'var(--red)' }}>
                                   CANCELLED
                                 </div>
                                 <div className="lab-order-tracking-desc">
@@ -532,13 +532,13 @@ export default function LabTestOrderDetailPage() {
                         );
                       })}
                       {isCancelled && lastReachedIndex === -1 && (
-                        <li style={{ borderLeftColor: '#a32d2d' }}>
+                        <li style={{ borderLeftColor: 'var(--red)' }}>
                           <span
                             className="lab-order-tracking-dot"
                             aria-hidden
-                            style={{ background: '#a32d2d', borderColor: '#a32d2d' }}
+                            style={{ background: 'var(--red)', borderColor: 'var(--red)' }}
                           />
-                          <div className="lab-order-tracking-title" style={{ color: '#a32d2d' }}>
+                          <div className="lab-order-tracking-title" style={{ color: 'var(--red)' }}>
                             CANCELLED
                           </div>
                         </li>
