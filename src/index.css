@@ -3988,6 +3988,91 @@ tr.row-link:focus-visible { outline: 2px solid var(--teal); outline-offset: -2px
 .picker-row__name { font-size: 13.5px; font-weight: 600; color: var(--text-primary); }
 .picker-muted { font-size: 11.5px; color: var(--text-muted); }
 
+/* ─── Selectable card ────────────────────────────────────────────────────────
+   One option in a pick-one list (the patient's Order a Lab Test plans). Pair
+   with role="button" + aria-pressed, or role="radio" + aria-checked inside a
+   radiogroup. Selected is shown by a corner check as well as colour, so it
+   never depends on colour alone. The right padding is reserved on every card,
+   selected or not, so the check never covers content and nothing shifts when
+   it appears; the thicker selected edge is an inset shadow for the same
+   reason. */
+.select-card {
+  position: relative;
+  padding: 14px 40px 14px 16px;
+  background: var(--bg-surface);
+  border: 1.5px solid var(--border);
+  border-radius: var(--radius-md);
+  color: var(--text-primary);
+  font-family: var(--font-body);
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s, box-shadow 0.15s;
+}
+.select-card:not(.select-card--selected):hover {
+  border-color: var(--text-muted);
+  background: var(--bg-hover);
+}
+.select-card:focus-visible {
+  outline: 2px solid var(--focus-border);
+  outline-offset: 2px;
+}
+.select-card--selected {
+  background: var(--brand-light);
+  border-color: var(--brand-accent);
+  box-shadow: inset 0 0 0 0.5px var(--brand-accent);
+}
+.select-card--selected::before {
+  content: '';
+  position: absolute;
+  top: 14px;
+  right: 12px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--brand-accent);
+}
+.select-card--selected::after {
+  content: '';
+  position: absolute;
+  top: 18px;
+  right: 18px;
+  width: 5px;
+  height: 9px;
+  border: solid var(--text-on-brand-dark);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+.select-card__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+.select-card__title {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-primary);
+  margin-bottom: 3px;
+}
+.select-card__meta { font-size: 12px; color: var(--text-secondary); }
+.select-card__action {
+  flex-shrink: 0;
+  padding: 0;
+  background: none;
+  border: none;
+  color: var(--teal);
+  font-family: var(--font-body);
+  font-size: 12.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.select-card__action:hover { text-decoration: underline; }
+.select-card__action:focus-visible {
+  outline: 2px solid var(--focus-border);
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
 /* ─── Escalation queue ───────────────────────────────────────────────────────
    Shared by the doctor Dashboard and the navigator Dashboard
    (components/EscalationQueue.jsx). */
