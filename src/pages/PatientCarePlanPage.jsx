@@ -102,7 +102,7 @@ function AuthorBadge({ authorRole }) {
 function CreatedDate({ date }) {
   if (!date) return null;
   return (
-    <span style={{
+    <span className="careplan-card__date" style={{
       display: 'inline-flex', alignItems: 'center', gap: 4,
       fontSize: 12, fontFamily: 'var(--font-body)', color: 'var(--text-muted)',
     }}>
@@ -147,7 +147,7 @@ function DueDate({ date }) {
   // everything else muted — an emoji stayed its own colour and fought the state
   // it was supposed to be signalling.
   return (
-    <span style={{
+    <span className="careplan-card__date" style={{
       display: 'inline-flex', alignItems: 'center', gap: 4,
       fontSize: 12, fontFamily: 'var(--font-body)',
       color: overdue ? 'var(--red)' : soon ? 'var(--amber-text)' : 'var(--text-muted)',
@@ -170,18 +170,18 @@ function ActionItemCard({ item }) {
   const summary = hasMultiple ? `${shortFinding(findings[0])} +${additionalCount}` : item.description;
 
   return (
-    <div style={{
+    // .careplan-card (index.css): on desktop, height: 100% + its own scroll —
+    // fills the carousel's fixed-height slot instead of sitting at natural
+    // (often much shorter) content height inside it, and a long description
+    // scrolls within its own card instead of dwarfing the other two in the
+    // row. On phones the card grows to fit and never scrolls.
+    <div className="careplan-card" style={{
       background: 'var(--bg-surface)',
       border: `1px solid ${item.completed ? 'var(--border)' : cfg.bg}`,
       borderLeft: `4px solid ${item.completed ? 'var(--border)' : cfg.color}`,
       borderRadius: 10, padding: '16px 18px',
       opacity: item.completed ? 0.7 : 1,
       transition: 'opacity 0.2s',
-      // height: 100% + its own scroll — fills the carousel's fixed-height
-      // slot instead of sitting at natural (often much shorter) content
-      // height inside it, and a long description scrolls within its own
-      // card instead of dwarfing the other two in the row.
-      height: '100%', boxSizing: 'border-box', overflowY: 'auto',
     }}>
       <div style={{ display: 'flex', alignItems: 'flex-start', gap: 12, marginBottom: 10 }}>
         {/* Completion indicator */}
@@ -241,7 +241,7 @@ function ActionItemCard({ item }) {
 
           {/* A doctor's lab-test suggestion: one tap to the order flow. */}
           {isSuggestion && !item.completed && (
-            <button type="button" className="btn btn-accent btn-sm" style={{ margin: '0 0 10px' }}
+            <button type="button" className="btn btn-accent btn-sm careplan-card__order" style={{ margin: '0 0 10px' }}
               onClick={() => navigate(LAB_TEST_ORDER_PATH)}>
               Order these tests
             </button>
@@ -281,28 +281,25 @@ function ActionItemCard({ item }) {
  * would repeat (an old unscoped substring-matching mobile rule elsewhere
  * in index.css). 2-up matches the Chapters row's already-legible width one
  * section up on this same screen family (PatientTodayView's ChapterCard).
+ *
+ * That is desktop only now. 2-up on a 390px phone still left each card ~99px
+ * of text width, so at max-width: 768px the strip becomes a single column of
+ * full-width cards that grow to fit — no sideways scrolling, no scrolling
+ * inside a card. The layout lives in index.css (.careplan-carousel*), where
+ * a breakpoint can change it.
  */
 function ActionItemsCarousel({ items }) {
   return (
-    <div
-      style={{
-        display: 'flex', gap: 10, overflowX: 'auto', scrollSnapType: 'x mandatory',
-      }}
-    >
-      <style>{`
-        .careplan-carousel-item { flex: 0 0 calc((100% - 20px) / 3); }
-        @media (max-width: 768px) {
-          .careplan-carousel-item { flex: 0 0 calc((100% - 10px) / 2); }
-        }
-      `}</style>
+    <div className="careplan-carousel">
       {items.map(item => (
-        // A fixed height here (ActionItemCard fills it and scrolls its own
-        // overflow) is load-bearing: without it, a merged multi-finding
-        // description next to a one-line "Schedule a follow-up" left the
-        // row towering over a short card that sat, tiny, at the top of its
-        // own much-taller flex-stretched slot — a huge dead gap under
-        // anything short.
-        <div key={item.id} className="careplan-carousel-item" style={{ minWidth: 0, scrollSnapAlign: 'start', height: 260 }}>
+        // On desktop the slot's fixed height (ActionItemCard fills it and
+        // scrolls its own overflow) is load-bearing: without it, a merged
+        // multi-finding description next to a one-line "Schedule a
+        // follow-up" left the row towering over a short card that sat, tiny,
+        // at the top of its own much-taller flex-stretched slot — a huge dead
+        // gap under anything short. Stacked on phones there is no row to
+        // match, so the height is dropped there.
+        <div key={item.id} className="careplan-carousel-item">
           <ActionItemCard item={item} />
         </div>
       ))}
@@ -515,16 +512,11 @@ export default function PatientCarePlanPage() {
 
         {/* Chat CTA at bottom */}
         {!loading && !error && items.length > 0 && (
-          <div style={{
-            marginTop: 28, padding: '16px 18px', borderRadius: 12,
-            background: 'var(--bg-subtle)',
-            border: '1px solid var(--border)',
-            display: 'flex', alignItems: 'center', gap: 14,
-          }}>
+          <div className="careplan-ask">
             <div style={{ flexShrink: 0, color: 'var(--brand-accent)', display: 'flex' }}>
           <Icon name="chat" size={22} />
         </div>
-            <div style={{ flex: 1 }}>
+            <div className="careplan-ask__text">
               <div style={{
                 fontWeight: 600, fontSize: 13, color: 'var(--text-primary)',
                 fontFamily: 'var(--font-body)', marginBottom: 3,
@@ -537,16 +529,7 @@ export default function PatientCarePlanPage() {
                 Ask Previu to explain any item or help you take the next step.
               </div>
             </div>
-            <a
-              href="/patient/chat"
-              style={{
-                display: 'inline-flex', alignItems: 'center', gap: 6,
-                padding: '10px 18px', borderRadius: 999, textDecoration: 'none',
-                fontSize: 13, fontWeight: 700, color: 'var(--text-inverse)',
-                background: 'var(--brand-accent)', fontFamily: 'var(--font-body)',
-                flexShrink: 0,
-              }}
-            >
+            <a href="/patient/chat" className="careplan-ask__link">
               💬 Ask Previu
             </a>
           </div>
