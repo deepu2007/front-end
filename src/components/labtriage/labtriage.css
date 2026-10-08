@@ -8,7 +8,7 @@
 .lt-mode-tabs {
   display: flex;
   gap: 0;
-  border: 1px solid #ddd5c8;
+  border: 1px solid var(--border);
   border-radius: 8px;
   overflow: hidden;
   margin-bottom: 20px;
@@ -18,48 +18,48 @@
 .lt-mode-tab {
   padding: 8px 20px;
   border: none;
-  background: var(--bg-surface, #fff);
-  color: #7a6e62;
+  background: var(--bg-surface);
+  color: var(--text-muted);
   font-family: 'DM Sans', sans-serif;
   font-size: 13px;
   font-weight: 500;
   cursor: pointer;
   transition: all 0.18s;
-  border-right: 1px solid #ddd5c8;
+  border-right: 1px solid var(--border);
 }
 
 .lt-mode-tab:last-child { border-right: none; }
 
 .lt-mode-tab.active {
-  background: var(--brand-dark, #0d1e35);
-  color: #fff;
+  background: var(--brand-dark);
+  color: var(--text-on-brand-dark);
 }
 
 .lt-mode-tab:hover:not(.active) {
-  background: #f0ece4;
-  color: var(--brand-dark, #0d1e35);
+  background: var(--bg-canvas);
+  color: var(--text-primary);
 }
 
 /* ---- Textarea ---- */
 .lt-textarea {
   width: 100%;
   min-height: 160px;
-  border: 1px solid #ddd5c8;
+  border: 1px solid var(--border);
   border-radius: 8px;
   padding: 14px;
   font-family: 'DM Mono', 'Courier New', monospace;
   font-size: 12.5px;
   line-height: 1.65;
-  color: var(--brand-dark, #0d1e35);
-  background: #faf8f5;
+  color: var(--text-primary);
+  background: var(--bg-subtle);
   resize: vertical;
   transition: border-color 0.18s;
 }
 
 .lt-textarea:focus {
   outline: none;
-  border-color: var(--brand-accent, #b8843a);
-  background: #fff;
+  border-color: var(--brand-accent);
+  background: var(--bg-surface);
 }
 
 .lt-textarea::placeholder { color: var(--text-muted); }
@@ -85,52 +85,52 @@
 .lt-field-label {
   font-size: 11px;
   font-weight: 600;
-  color: #7a6e62;
+  color: var(--text-muted);
   text-transform: uppercase;
   letter-spacing: 0.8px;
   font-family: 'DM Sans', sans-serif;
 }
 
 .lt-field-input {
-  border: 1px solid #ddd5c8;
+  border: 1px solid var(--border);
   border-radius: 7px;
   padding: 8px 12px;
   font-size: 13px;
   font-family: 'DM Mono', monospace;
-  color: var(--brand-dark, #0d1e35);
-  background: #faf8f5;
+  color: var(--text-primary);
+  background: var(--bg-subtle);
   transition: border-color 0.18s;
   width: 100%;
 }
 
 .lt-field-input:focus {
   outline: none;
-  border-color: var(--brand-accent, #b8843a);
-  background: #fff;
+  border-color: var(--brand-accent);
+  background: var(--bg-surface);
 }
 
 .lt-field-input::placeholder { color: var(--text-muted); }
 
 /* ---- Upload zone ---- */
 .lt-upload-zone {
-  border: 2px dashed #ddd5c8;
+  border: 2px dashed var(--border);
   border-radius: 10px;
   padding: 32px;
   text-align: center;
   cursor: pointer;
   transition: all 0.18s;
-  background: #faf8f5;
+  background: var(--bg-subtle);
 }
 
 .lt-upload-zone:hover,
 .lt-upload-zone.dragover {
-  border-color: var(--brand-accent, #b8843a);
-  background: #fdf6ec;
+  border-color: var(--brand-accent);
+  background: var(--amber-bg);
 }
 
 .lt-upload-icon { font-size: 28px; margin-bottom: 8px; }
-.lt-upload-text { font-size: 13px; color: #7a6e62; }
-.lt-upload-text strong { color: var(--brand-dark, #0d1e35); }
+.lt-upload-text { font-size: 13px; color: var(--text-muted); }
+.lt-upload-text strong { color: var(--text-primary); }
 
 .lt-file-chip {
   display: inline-flex;
@@ -138,19 +138,19 @@
   gap: 6px;
   margin-top: 10px;
   padding: 5px 12px;
-  background: #f0ece4;
+  background: var(--bg-canvas);
   border-radius: 100px;
   font-size: 12px;
   font-family: 'DM Mono', monospace;
-  color: var(--brand-dark, #0d1e35);
+  color: var(--text-primary);
 }
 
 /* ---- Run button ---- */
 .lt-run-btn {
   width: 100%;
   padding: 13px;
-  background: var(--brand-dark, #0d1e35);
-  color: #fff;
+  background: var(--brand-dark);
+  color: var(--text-on-brand-dark);
   border: none;
   border-radius: 8px;
   font-size: 14px;
@@ -166,7 +166,7 @@
 }
 
 .lt-run-btn:hover:not(:disabled) {
-  background: #162e50;
+  background: var(--brand-navy);
   transform: translateY(-1px);
   box-shadow: 0 4px 16px rgba(13,30,53,0.18);
 }
@@ -184,7 +184,7 @@
   align-items: center;
   justify-content: center;
   padding: 48px 24px;
-  color: #b8a898;
+  color: var(--text-muted);
   gap: 10px;
   text-align: center;
 }
@@ -205,13 +205,13 @@
 .lt-risk-title {
   font-family: 'Playfair Display', serif;
   font-size: 20px;
-  color: var(--brand-dark, #0d1e35);
+  color: var(--text-primary);
   margin-bottom: 2px;
 }
 
 .lt-risk-sub {
   font-size: 12px;
-  color: #7a6e62;
+  color: var(--text-muted);
   font-family: 'DM Mono', monospace;
 }
 
@@ -229,27 +229,27 @@
 }
 
 .lt-risk-badge.low {
-  background: #e8f7ef;
-  color: #1a6b3a;
-  border: 1px solid #a8dfc0;
+  background: var(--green-bg);
+  color: var(--green);
+  border: 1px solid var(--green);
 }
 
 .lt-risk-badge.moderate {
-  background: #fef8ec;
-  color: #92600a;
-  border: 1px solid #f0d090;
+  background: var(--amber-bg);
+  color: var(--amber-text);
+  border: 1px solid var(--amber);
 }
 
 .lt-risk-badge.high {
-  background: #fef0f0;
-  color: #b22020;
-  border: 1px solid #f0b0b0;
+  background: var(--red-bg);
+  color: var(--red);
+  border: 1px solid var(--red);
 }
 
 /* ---- Risk score bar ---- */
 .lt-score-track {
   height: 8px;
-  background: #f0ece4;
+  background: var(--bg-canvas);
   border-radius: 100px;
   overflow: hidden;
   margin: 8px 0 4px;
@@ -261,9 +261,9 @@
   transition: width 1s cubic-bezier(.16,1,.3,1);
 }
 
-.lt-score-fill.low { background: linear-gradient(90deg, #3ebb7a, #5ed99a); }
-.lt-score-fill.moderate { background: linear-gradient(90deg, #e6a020, #f0c050); }
-.lt-score-fill.high { background: linear-gradient(90deg, #d03030, #e86060); }
+.lt-score-fill.low { background: var(--green); }
+.lt-score-fill.moderate { background: var(--amber); }
+.lt-score-fill.high { background: var(--red); }
 
 /* ---- Markers table ---- */
 .lt-markers-table {
@@ -280,19 +280,19 @@
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 1px;
-  color: #7a6e62;
+  color: var(--text-muted);
   font-family: 'DM Sans', sans-serif;
-  border-bottom: 2px solid #f0ece4;
+  border-bottom: 2px solid var(--border);
 }
 
 .lt-markers-table td {
   padding: 10px 12px;
-  border-bottom: 1px solid #f5f0ea;
+  border-bottom: 1px solid var(--border);
   vertical-align: middle;
-  color: var(--brand-dark, #0d1e35);
+  color: var(--text-primary);
 }
 
-.lt-markers-table tr:hover td { background: #faf8f5; }
+.lt-markers-table tr:hover td { background: var(--bg-subtle); }
 
 .lt-marker-val {
   font-family: 'DM Mono', monospace;
@@ -303,7 +303,7 @@
 .lt-marker-ref {
   font-family: 'DM Mono', monospace;
   font-size: 11.5px;
-  color: #9a8e80;
+  color: var(--text-muted);
 }
 
 /* ---- Status chips ---- */
@@ -321,15 +321,15 @@
   white-space: nowrap;
 }
 
-.lt-status.normal   { background: #e8f7ef; color: #1a6b3a; }
-.lt-status.elevated { background: #fef8ec; color: #92600a; }
-.lt-status.critical { background: #fef0f0; color: #b22020; }
-.lt-status.low      { background: #eef5ff; color: #2255aa; }
+.lt-status.normal   { background: var(--green-bg); color: var(--green); }
+.lt-status.elevated { background: var(--amber-bg); color: var(--amber-text); }
+.lt-status.critical { background: var(--red-bg); color: var(--red); }
+.lt-status.low      { background: var(--blue-bg); color: var(--blue); }
 
 /* ---- Findings block ---- */
 .lt-findings {
-  background: #faf8f5;
-  border: 1px solid #ede7dc;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border);
   border-radius: 10px;
   padding: 16px 18px;
   margin-bottom: 14px;
@@ -340,7 +340,7 @@
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 1px;
-  color: #7a6e62;
+  color: var(--text-muted);
   margin-bottom: 6px;
   font-family: 'DM Sans', sans-serif;
 }
@@ -348,13 +348,13 @@
 .lt-findings-text {
   font-size: 13.5px;
   line-height: 1.65;
-  color: var(--brand-dark, #0d1e35);
+  color: var(--text-primary);
 }
 
 /* ---- Recommendation block ---- */
 .lt-recommendation {
-  border-left: 3px solid var(--brand-accent, #b8843a);
-  background: #fdf6ec;
+  border-left: 3px solid var(--brand-accent);
+  background: var(--amber-bg);
   padding: 12px 16px;
   border-radius: 0 8px 8px 0;
   margin-bottom: 14px;
@@ -365,7 +365,7 @@
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 1px;
-  color: var(--brand-accent, #b8843a);
+  color: var(--brand-accent);
   margin-bottom: 4px;
   font-family: 'DM Sans', sans-serif;
 }
@@ -373,7 +373,7 @@
 .lt-recommendation-text {
   font-size: 13.5px;
   line-height: 1.6;
-  color: var(--brand-dark, #0d1e35);
+  color: var(--text-primary);
 }
 
 /* ---- Missing markers ---- */
@@ -381,12 +381,12 @@
   display: flex;
   align-items: flex-start;
   gap: 8px;
-  background: #fff8ec;
-  border: 1px solid #f0d890;
+  background: var(--amber-bg);
+  border: 1px solid var(--amber);
   border-radius: 8px;
   padding: 10px 14px;
   font-size: 12.5px;
-  color: #7a5a10;
+  color: var(--amber-text);
 }
 
 /* ---- Loading ---- */
@@ -407,13 +407,13 @@
 .lt-dot {
   width: 9px;
   height: 9px;
-  background: var(--brand-accent, #b8843a);
+  background: var(--brand-accent);
   border-radius: 50%;
   animation: lt-bounce 0.9s infinite;
 }
 
-.lt-dot:nth-child(2) { animation-delay: 0.15s; background: var(--brand-dark, #0d1e35); }
-.lt-dot:nth-child(3) { animation-delay: 0.3s; background: var(--brand-green, #2d7a4f); }
+.lt-dot:nth-child(2) { animation-delay: 0.15s; background: var(--brand-dark); }
+.lt-dot:nth-child(3) { animation-delay: 0.3s; background: var(--brand-green); }
 
 @keyframes lt-bounce {
   0%, 100% { transform: translateY(0); opacity: 0.4; }
@@ -422,21 +422,21 @@
 
 .lt-loading-text {
   font-size: 13px;
-  color: #7a6e62;
+  color: var(--text-muted);
   font-family: 'DM Sans', sans-serif;
 }
 
 /* ---- Disclaimer ---- */
 .lt-disclaimer {
   font-size: 11.5px;
-  color: #b8a898;
+  color: var(--text-muted);
   padding: 12px 0 0;
-  border-top: 1px solid #f0ece4;
+  border-top: 1px solid var(--border);
   margin-top: 8px;
   line-height: 1.5;
 }
 
-.lt-disclaimer strong { color: #92600a; }
+.lt-disclaimer strong { color: var(--amber-text); }
 
 /* ---- Reference table (sidebar) ---- */
 .lt-ref-table {
@@ -452,21 +452,21 @@
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 1px;
-  color: #7a6e62;
-  border-bottom: 2px solid #f0ece4;
+  color: var(--text-muted);
+  border-bottom: 2px solid var(--border);
 }
 
 .lt-ref-table td {
   padding: 8px 10px;
-  border-bottom: 1px solid #f5f0ea;
-  color: var(--brand-dark, #0d1e35);
+  border-bottom: 1px solid var(--border);
+  color: var(--text-primary);
   vertical-align: middle;
 }
 
 .lt-ref-range {
   font-family: 'DM Mono', monospace;
   font-size: 11.5px;
-  color: #5a5248;
+  color: var(--text-secondary);
 }
 
 /* ---- Page-level layout ---- */
@@ -482,8 +482,8 @@
 }
 
 .lt-card {
-  background: var(--bg-surface, #fff);
-  border: 1px solid #ede7dc;
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
   border-radius: 12px;
   padding: 24px;
   margin-bottom: 20px;
@@ -492,7 +492,7 @@
 .lt-card-title {
   font-family: 'Playfair Display', serif;
   font-size: 17px;
-  color: var(--brand-dark, #0d1e35);
+  color: var(--text-primary);
   margin-bottom: 4px;
 }
 
@@ -501,7 +501,7 @@
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 1.2px;
-  color: var(--brand-accent, #b8843a);
+  color: var(--brand-accent);
   margin-bottom: 10px;
   font-family: 'DM Sans', sans-serif;
 }
@@ -514,13 +514,13 @@
 .lt-page-header h1 {
   font-family: 'Playfair Display', serif;
   font-size: 26px;
-  color: var(--brand-dark, #0d1e35);
+  color: var(--text-primary);
   margin-bottom: 4px;
 }
 
 .lt-page-header p {
   font-size: 14px;
-  color: #7a6e62;
+  color: var(--text-muted);
 }
 
 /* ---- Patient context banner ---- */
@@ -528,8 +528,8 @@
   display: flex;
   align-items: center;
   gap: 14px;
-  background: linear-gradient(135deg, #f5f0e8, #fdf8f0);
-  border: 1px solid #e8ddc8;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border);
   border-radius: 10px;
   padding: 14px 18px;
   margin-bottom: 20px;
@@ -538,8 +538,8 @@
 .lt-patient-avatar {
   width: 40px;
   height: 40px;
-  background: var(--brand-dark, #0d1e35);
-  color: #fff;
+  background: var(--brand-dark);
+  color: var(--text-on-brand-dark);
   border-radius: 50%;
   display: flex;
   align-items: center;
@@ -553,11 +553,11 @@
 .lt-patient-name {
   font-weight: 600;
   font-size: 14px;
-  color: var(--brand-dark, #0d1e35);
+  color: var(--text-primary);
 }
 
 .lt-patient-meta {
   font-size: 12px;
-  color: #7a6e62;
+  color: var(--text-muted);
   margin-top: 2px;
 }

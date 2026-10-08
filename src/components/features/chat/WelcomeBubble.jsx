@@ -36,12 +36,12 @@ import Icon from '../../Icon';
 
 // ─── Teal tokens (CSS var with fallback until index.css updated) ─────────────
 const T = {
-  teal:     'var(--teal, #0d9488)',
-  tealDark: 'var(--teal-dark, #134e4a)',
-  tealBg:   'var(--teal-bg, #f0fdfa)',
-  tealMid:  '#0f766e',
-  yellowBg: 'var(--yellow-bg, #fef9c3)',
-  yellowLabel: '#a16207',
+  teal:     'var(--teal)',
+  tealDark: 'var(--teal-dark)',
+  tealBg:   'var(--teal-bg)',
+  tealMid:  'var(--teal-mid)',
+  yellowBg: 'var(--yellow-bg, var(--amber-bg))',
+  yellowLabel: 'var(--amber-text)',
 };
 
 // ─── SVG Icons ───────────────────────────────────────────────────────────────
@@ -103,9 +103,9 @@ function getDailyTip() {
 // ─── Risk display ────────────────────────────────────────────────────────────
 const RISK_DISPLAY = {
   LOW:      { label: 'Results look good',     color: T.teal },
-  MODERATE: { label: 'A few things to check', color: 'var(--amber, #b8843a)' },
-  HIGH:     { label: 'Needs attention',        color: 'var(--red, #c0392b)' },
-  UNKNOWN:  { label: 'Review in progress',     color: 'var(--amber, #b8843a)' },
+  MODERATE: { label: 'A few things to check', color: 'var(--amber)' },
+  HIGH:     { label: 'Needs attention',        color: 'var(--red)' },
+  UNKNOWN:  { label: 'Review in progress',     color: 'var(--amber)' },
 };
 
 function getRiskDisplay(level) {
@@ -144,8 +144,8 @@ function ResultCard({ result, onNavigate }) {
       aria-label="View your last lab results"
       style={{
         display: 'flex', flexDirection: 'column', gap: 10,
-        background: 'var(--bg-surface, #fff)',
-        border: '1px solid var(--bg-hover, #ede8df)',
+        background: 'var(--bg-surface)',
+        border: '1px solid var(--bg-hover)',
         borderRadius: 12, padding: '14px 16px', width: '100%',
         cursor: 'pointer', textAlign: 'left', transition: 'box-shadow 0.15s',
       }}
@@ -212,8 +212,8 @@ function StatWidget({ icon, label, value, subValue, valueColor, onClick }) {
       className="wb-stat"
       style={{
         display: 'flex', flexDirection: 'column', gap: 4,
-        background: 'var(--bg-surface, #fff)',
-        border: '1px solid var(--bg-hover, #ede8df)',
+        background: 'var(--bg-surface)',
+        border: '1px solid var(--bg-hover)',
         borderRadius: 12, padding: '14px 16px',
         flex: '1 1 0', minWidth: 0, minHeight: 44,
         cursor: 'pointer', textAlign: 'left', transition: 'box-shadow 0.15s',
@@ -288,7 +288,7 @@ function LightWelcomeMessage({ patient }) {
         </span>
       </div>
       <div style={{
-        background: 'var(--bg-surface, #fff)', border: '1px solid var(--bg-hover, #ede8df)',
+        background: 'var(--bg-surface)', border: '1px solid var(--bg-hover)',
         borderRadius: 14, padding: '14px 16px',
       }}>
         <p style={{ margin: '0 0 10px', fontFamily: 'var(--font-body)', fontSize: 14, lineHeight: 1.6, color: 'var(--text-primary)' }}>
@@ -319,7 +319,7 @@ function WelcomeSkeleton() {
         ))}
       </div>
       <div style={{ display: 'flex', gap: 10 }}>
-        {[1, 2].map(i => <div key={i} style={{ flex: 1, height: 80, background: 'var(--bg-hover, #ede8df)', borderRadius: 12, animation: 'wb-pulse 1.4s ease-in-out infinite' }} />)}
+        {[1, 2].map(i => <div key={i} style={{ flex: 1, height: 80, background: 'var(--bg-hover)', borderRadius: 12, animation: 'wb-pulse 1.4s ease-in-out infinite' }} />)}
       </div>
     </div>
   );
@@ -373,7 +373,7 @@ export default function WelcomeBubble({ patient, summaryData, onNavigate, isLigh
       }}>
         {/* Sparkle decoration */}
         <div style={{ position: 'absolute', top: 10, left: 14, opacity: 0.3 }}>
-          <SparkleIcon size={16} color="#fff" />
+          <SparkleIcon size={16} color="var(--text-on-brand-dark)" />
         </div>
 
         <div style={{
@@ -385,7 +385,7 @@ export default function WelcomeBubble({ patient, summaryData, onNavigate, isLigh
         </div>
         <div className="wb-banner-heading" style={{
           fontFamily: 'var(--font-display)', fontSize: 22, fontWeight: 600,
-          color: '#fff', lineHeight: 1.3, marginBottom: 8,
+          color: 'var(--text-on-brand-dark)', lineHeight: 1.3, marginBottom: 8,
         }}>
           Hello, {firstName} 👋
         </div>
@@ -431,7 +431,7 @@ export default function WelcomeBubble({ patient, summaryData, onNavigate, isLigh
               openActionItems > 0
                 ? T.teal
                 : totalActionItems > 0
-                  ? 'var(--green, #2d7a4f)'
+                  ? 'var(--green)'
                   : 'var(--text-muted)'
             }
             onClick={() => onNavigate('/patient/care-plan')}
