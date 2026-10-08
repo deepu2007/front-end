@@ -175,7 +175,7 @@ export default function PlanCatalogStep({
                       }}>
                         {groups.map(g => (
                           <div key={g.groupName} style={{
-                            background: 'var(--bg-subtle, #fafafa)',
+                            background: 'var(--bg-subtle)',
                             border: '1px solid var(--border)',
                             borderRadius: 'var(--radius-sm, 6px)',
                             padding: '10px 12px',

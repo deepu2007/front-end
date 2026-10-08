@@ -36,7 +36,7 @@ export default function ChatWidget() {
         }}>
           {error && (
             <div style={{
-              padding: '7px 14px', background: '#fee2e2', color: '#c0392b',
+              padding: '7px 14px', background: 'var(--red-bg)', color: 'var(--red)',
               fontSize: 12, textAlign: 'center', flexShrink: 0,
             }}>
               {error} — please try again.
@@ -62,23 +62,23 @@ export default function ChatWidget() {
           position: 'fixed', bottom: 24, right: 24,
           width: 56, height: 56, borderRadius: '50%', border: 'none',
           background: open
-            ? '#071428'
-            : 'linear-gradient(135deg, #0d1e35 0%, #071428 100%)',
-          color: '#fff',
+            ? 'var(--brand-dark)'
+            : 'linear-gradient(135deg, var(--brand-navy) 0%, var(--brand-dark) 100%)',
+          color: 'var(--text-on-brand-dark)',
           cursor: 'pointer',
           display: 'flex', alignItems: 'center', justifyContent: 'center',
           // Gold ring — matches brand-accent
-          boxShadow: '0 4px 16px rgba(13,30,53,0.4), 0 0 0 2px #b8843a',
+          boxShadow: '0 4px 16px rgba(13,30,53,0.4), 0 0 0 2px var(--brand-accent)',
           zIndex: 10000,
           transition: 'transform 0.18s ease, box-shadow 0.18s ease',
         }}
         onMouseEnter={e => {
           e.currentTarget.style.transform  = 'scale(1.08)';
-          e.currentTarget.style.boxShadow  = '0 6px 24px rgba(13,30,53,0.5), 0 0 0 2px #b8843a';
+          e.currentTarget.style.boxShadow  = '0 6px 24px rgba(13,30,53,0.5), 0 0 0 2px var(--brand-accent)';
         }}
         onMouseLeave={e => {
           e.currentTarget.style.transform  = 'scale(1)';
-          e.currentTarget.style.boxShadow  = '0 4px 16px rgba(13,30,53,0.4), 0 0 0 2px #b8843a';
+          e.currentTarget.style.boxShadow  = '0 4px 16px rgba(13,30,53,0.4), 0 0 0 2px var(--brand-accent)';
         }}
       >
         {open
@@ -99,8 +99,8 @@ export default function ChatWidget() {
         <div style={{
           position: 'fixed', bottom: 70, right: 20,
           width: 10, height: 10, borderRadius: '50%',
-          background: '#b8843a',   // gold dot — brand-accent
-          border: '2px solid #fff',
+          background: 'var(--brand-accent)',   // gold dot — brand-accent
+          border: '2px solid var(--bg-surface)',
           zIndex: 10001,
         }} />
       )}

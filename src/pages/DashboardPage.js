@@ -127,7 +127,7 @@ export default function DashboardPage() {
         <div style={{ position: 'absolute', right: 80, bottom: -50, width: 130,
           height: 130, borderRadius: '50%', background: 'rgba(184,132,58,0.06)' }} />
         <div style={{ fontFamily: 'var(--font-display)', fontSize: 26, fontWeight: 700,
-          color: '#fff', marginBottom: 6, position: 'relative' }}>
+          color: 'var(--text-on-brand-dark)', marginBottom: 6, position: 'relative' }}>
           {greeting}, {user?.name?.split(' ')[0] || roleFallback}
         </div>
         <div style={{ fontSize: 14, color: 'rgba(255,255,255,0.6)', position: 'relative' }}>

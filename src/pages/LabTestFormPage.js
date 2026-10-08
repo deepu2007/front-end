@@ -72,12 +72,12 @@ export default function LabTestFormPage() {
         {/* Saving spinner */}
         {orderPhase === 'saving' && (
           <div className="alert fade-in-up" style={{
-            background: 'var(--blue-bg, #e8f4fd)',
-            border: '1.5px solid var(--brand-blue, #1a7a9a)',
-            color: 'var(--brand-blue, #1a7a9a)',
+            background: 'var(--blue-bg)',
+            border: '1.5px solid var(--brand-blue)',
+            color: 'var(--brand-blue)',
             display: 'flex', alignItems: 'center', gap: 12,
           }}>
-            <div className="spinner" style={{ width: 16, height: 16, borderWidth: 2, borderColor: 'var(--brand-blue, #1a7a9a)', borderTopColor: 'transparent' }} />
+            <div className="spinner" style={{ width: 16, height: 16, borderWidth: 2, borderColor: 'var(--brand-blue)', borderTopColor: 'transparent' }} />
             {orderAttempt === 0 ? 'Payment successful! Saving your order…' : `Retrying… (attempt ${orderAttempt + 1}/3)`}
           </div>
         )}
@@ -86,7 +86,7 @@ export default function LabTestFormPage() {
         {orderPhase === 'refund' && (
           <div className="fade-in-up" style={{
             background: 'var(--bg-surface)',
-            border: '2px solid #e74c3c',
+            border: '2px solid var(--red)',
             borderRadius: 'var(--radius-md)',
             padding: '20px 24px',
             marginBottom: 16,
@@ -110,7 +110,7 @@ export default function LabTestFormPage() {
               All save attempts failed. Click <strong>Request Refund</strong> to initiate a refund —
               you will be redirected once the request is submitted.
               <br />
-              <strong style={{ color: '#c0392b' }}>Do not navigate away before clicking the button below.</strong>
+              <strong style={{ color: 'var(--red)' }}>Do not navigate away before clicking the button below.</strong>
             </p>
             {refundResult && (
               <div className="alert alert-error" style={{ marginBottom: 12 }}>
@@ -122,7 +122,7 @@ export default function LabTestFormPage() {
               className="btn btn-primary"
               onClick={handleRequestRefund}
               disabled={refundRequesting}
-              style={{ background: '#e74c3c', borderColor: '#e74c3c', minWidth: 160 }}
+              style={{ background: 'var(--red)', borderColor: 'var(--red)', minWidth: 160 }}
             >
               {refundRequesting
                 ? <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -286,7 +286,7 @@ export default function LabTestFormPage() {
                             : 'Select an appointment slot'} to continue
                     </div>
                   ) : insufficientWalletBalance ? (
-                    <div style={{ fontSize: 12, color: '#c0392b', alignSelf: 'center', fontWeight: 600 }}>
+                    <div style={{ fontSize: 12, color: 'var(--red)', alignSelf: 'center', fontWeight: 600 }}>
                       ⚠️ Patient's wallet balance (₹{(walletBalanceMinorUnits / 100).toLocaleString('en-IN')}) is too low.
                       Ask them to top up first.
                     </div>

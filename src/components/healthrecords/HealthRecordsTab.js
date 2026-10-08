@@ -110,7 +110,7 @@ function TriageProgressBanner({ recordId, stage, triageError }) {
             <div style={{
               height: '100%', borderRadius: 100,
               width: `${(info.step / 6) * 100}%`,
-              background: 'var(--brand-accent, #b8843a)',
+              background: 'var(--brand-accent)',
               transition: 'width 0.4s ease',
             }} />
           </div>

@@ -20,7 +20,7 @@ import React from 'react';
 /** The sparkle glyph on its own — kept for HEAVY mode's decorative uses
     (WelcomeBubble's banner, ChatWindow's empty state) that predate the
     chat-bubble mark below and have no Figma reference calling for a change. */
-export function SparkleIcon({ size = 20, color = '#fff' }) {
+export function SparkleIcon({ size = 20, color = 'var(--text-on-brand-dark)' }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill={color} aria-hidden="true">
       <path d="M12 2l2.4 7.2L22 12l-7.6 2.8L12 22l-2.4-7.2L2 12l7.6-2.8L12 2z" />
@@ -29,7 +29,7 @@ export function SparkleIcon({ size = 20, color = '#fff' }) {
 }
 
 /** The chat-bubble glyph on its own — same path as Icon.jsx's "chat" icon. */
-function ChatBubbleIcon({ size = 20, color = '#fff' }) {
+function ChatBubbleIcon({ size = 20, color = 'var(--text-on-brand-dark)' }) {
   return (
     <svg width={size} height={size} viewBox="0 0 20 20" fill="none" stroke={color}
       strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -57,7 +57,7 @@ export default function AssistantMark({ size = 32, solid = false }) {
     }}>
       {/* solid=true (header/welcome label) is always on --teal, which is
           bright in both themes — --text-on-brand-dark (always white) stays
-          readable rather than a raw '#fff' that happens to work today only
+          readable rather than a raw white hex that happens to work today only
           because it was never tested elsewhere. Tinted (message avatars)
           uses --teal itself, matching the ring around it. */}
       <ChatBubbleIcon size={Math.round(size * 0.55)} color={solid ? 'var(--text-on-brand-dark)' : 'var(--teal)'} />

@@ -384,7 +384,7 @@ export default function PatientTriageResultPage() {
                   onClick={handleViewFullReport}
                   disabled={reportLoading}
                   style={{
-                    flex: 1, border: '1.5px solid var(--border, #ddd8cf)',
+                    flex: 1, border: '1.5px solid var(--border)',
                     borderRadius: 10, padding: '11px 16px',
                     fontSize: 13, fontWeight: 600,
                     cursor: reportLoading ? 'not-allowed' : 'pointer',
@@ -400,7 +400,7 @@ export default function PatientTriageResultPage() {
                   onClick={handleDownloadOriginal}
                   disabled={downloading}
                   style={{
-                    flex: 1, border: '1.5px solid var(--border, #ddd8cf)',
+                    flex: 1, border: '1.5px solid var(--border)',
                     borderRadius: 10, padding: '11px 16px',
                     fontSize: 13, fontWeight: 600,
                     cursor: downloading ? 'not-allowed' : 'pointer',
@@ -428,7 +428,7 @@ export default function PatientTriageResultPage() {
             type="button"
             onClick={() => navigate('/patient/timeline')}
             style={{
-              flex: 1, border: '1.5px solid var(--border, #ddd8cf)',
+              flex: 1, border: '1.5px solid var(--border)',
               borderRadius: 10, padding: '11px 16px',
               fontSize: 13, fontWeight: 600, cursor: 'pointer',
               color: 'var(--text-primary)', background: 'var(--bg-surface)',
@@ -441,7 +441,7 @@ export default function PatientTriageResultPage() {
             type="button"
             onClick={() => navigate('/patient/care-plan')}
             style={{
-              flex: 1, border: '1.5px solid var(--border, #ddd8cf)',
+              flex: 1, border: '1.5px solid var(--border)',
               borderRadius: 10, padding: '11px 16px',
               fontSize: 13, fontWeight: 600, cursor: 'pointer',
               color: 'var(--text-primary)', background: 'var(--bg-surface)',
