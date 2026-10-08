@@ -20,17 +20,17 @@ import { walletAPI } from '../../../services/api';
 import Icon from '../../Icon';
 
 const C = {
-  navy:       '#0d1e35',
-  gold:       '#b8843a',
-  goldLight:  '#f5ede0',
-  goldBorder: '#e8d0aa',
-  white:      '#ffffff',
-  textPrimary:'#1a1a2e',
-  textMuted:  '#9c9488',
-  good:       '#1a7a4a',
-  goodTint:   '#e8f5ee',
-  bad:        '#9b2c2c',
-  badTint:    '#eccfc5',
+  navy:       'var(--brand-dark)',
+  gold:       'var(--amber-text)',
+  goldLight:  'var(--amber-bg)',
+  goldBorder: 'var(--amber)',
+  white:      'var(--bg-surface)',
+  textPrimary:'var(--text-primary)',
+  textMuted:  'var(--text-muted)',
+  good:       'var(--green)',
+  goodTint:   'var(--green-bg)',
+  bad:        'var(--red)',
+  badTint:    'var(--red-bg)',
 };
 
 function formatRupees(paise) {

@@ -128,8 +128,8 @@ export default function MessageBubble({ message, timestamp, compact, onConfirmUp
         <AssistantAvatar size={compact ? 28 : 32} />
         <div style={{
           maxWidth: 280, minWidth: 0, padding: '12px 16px', borderRadius: '4px 16px 16px 16px',
-          background: isFailed ? 'var(--red-bg, #fdecea)' : 'var(--amber-bg)',
-          border: `1.5px solid ${isFailed ? 'var(--red, #c0392b)' : 'var(--amber)'}`,
+          background: isFailed ? 'var(--red-bg)' : 'var(--amber-bg)',
+          border: `1.5px solid ${isFailed ? 'var(--red)' : 'var(--amber)'}`,
         }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}>
             <span style={{ fontSize: 14 }}>{isFailed ? '⚠' : isDone ? '✅' : '📎'}</span>
@@ -137,7 +137,7 @@ export default function MessageBubble({ message, timestamp, compact, onConfirmUp
               {message.fileName || 'Your report'}
             </span>
           </div>
-          <div style={{ fontSize: 12, color: isFailed ? 'var(--red, #c0392b)' : 'var(--text-muted)' }}>
+          <div style={{ fontSize: 12, color: isFailed ? 'var(--red)' : 'var(--text-muted)' }}>
             {isFailed ? (message.errorText || 'Something went wrong — please try again.') : label}
           </div>
           {!isFailed && !isDone && !isSkipped && (

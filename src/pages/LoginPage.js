@@ -127,7 +127,7 @@ export default function LoginPage() {
                 flex: 1, padding: '9px 4px', fontSize: 12, fontWeight: 600,
                 border: 'none', cursor: 'pointer', transition: 'all 0.15s',
                 background: activeTab === tab.id ? 'var(--brand-dark)' : 'var(--bg-canvas)',
-                color: activeTab === tab.id ? '#fff' : 'var(--text-secondary)',
+                color: activeTab === tab.id ? 'var(--text-on-brand-dark)' : 'var(--text-secondary)',
               }}
             >
               {tab.label}

@@ -62,13 +62,13 @@
 .lab-stepper-item.is-complete .lab-stepper-node {
   background: var(--green);
   border-color: var(--green);
-  color: #fff;
+  color: var(--text-on-brand-dark);
 }
 
 .lab-stepper-item.is-active .lab-stepper-node {
   background: var(--brand-dark);
   border-color: var(--brand-dark);
-  color: #fff;
+  color: var(--text-on-brand-dark);
   box-shadow: 0 0 0 4px var(--blue-bg);
 }
 
@@ -139,7 +139,7 @@
   height: 22px;
   border-radius: 50%;
   background: var(--brand-dark);
-  color: #fff;
+  color: var(--text-on-brand-dark);
   font-size: 11px;
   font-weight: 800;
   margin-right: 4px;
@@ -170,7 +170,7 @@
   justify-content: center;
   font-size: 18px;
   font-weight: 700;
-  color: #fff;
+  color: var(--text-on-brand-dark);
   flex-shrink: 0;
 }
 
@@ -267,7 +267,7 @@
   height: 24px;
   border-radius: 50%;
   background: var(--brand-dark);
-  color: #fff;
+  color: var(--text-on-brand-dark);
   font-size: 12px;
   display: flex;
   align-items: center;
@@ -317,7 +317,7 @@
 .lab-slot-btn.is-selected {
   border-color: var(--brand-dark);
   background: var(--brand-dark);
-  color: #fff;
+  color: var(--text-on-brand-dark);
 }
 
 .lab-slot-btn:disabled {
@@ -358,7 +358,7 @@
 .lab-summary-header {
   padding: 16px 18px;
   background: var(--brand-dark);
-  color: #fff;
+  color: var(--text-on-brand-dark);
 }
 
 .lab-summary-header h3 {

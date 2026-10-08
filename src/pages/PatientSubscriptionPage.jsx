@@ -90,7 +90,7 @@ export default function PatientSubscriptionPage() {
           name: `${patient.firstName || ''} ${patient.lastName || ''}`.trim(),
           contact: patient.phone,
         },
-        themeColor: '#0d1e35',
+        themeColor: 'var(--text-primary)',
       });
       if (!response) { setSubmitting(null); return; } // user dismissed checkout
 

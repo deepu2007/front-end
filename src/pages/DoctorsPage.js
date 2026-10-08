@@ -256,7 +256,7 @@ export default function DoctorsPage() {
                       width: 52, height: 52, borderRadius: '50%',
                       background: 'linear-gradient(135deg, var(--brand-blue), var(--brand-accent))',
                       display: 'flex', alignItems: 'center', justifyContent: 'center',
-                      fontSize: 18, fontWeight: 700, color: '#fff', flexShrink: 0,
+                      fontSize: 18, fontWeight: 700, color: 'var(--text-on-brand-dark)', flexShrink: 0,
                     }}>{initials(doc)}</div>
                     <div style={{ flex: 1, minWidth: 0 }}>
                       <div style={{ fontWeight: 700, fontSize: 15, color: 'var(--text-primary)' }}>

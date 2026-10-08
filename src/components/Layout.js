@@ -165,15 +165,15 @@ export function Sidebar({ isOpen, onClose }) {
         }}>
           <div style={{
             width: 36, height: 36, borderRadius: '50%',
-            background: 'linear-gradient(135deg, #1a9e75, #0d6efd)',
+            background: 'linear-gradient(135deg, var(--teal), var(--brand-navy))',
             display: 'flex', alignItems: 'center', justifyContent: 'center',
-            fontSize: 13, fontWeight: 600, color: '#fff', flexShrink: 0,
+            fontSize: 13, fontWeight: 600, color: 'var(--text-on-brand-dark)', flexShrink: 0,
           }}>
             {(user?.name || user?.email || 'U').charAt(0).toUpperCase()}
           </div>
           <div style={{ minWidth: 0 }}>
             <div style={{
-              fontSize: 13, fontWeight: 500, color: '#fff',
+              fontSize: 13, fontWeight: 500, color: 'var(--text-on-brand-dark)',
               overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
             }}>
               {user?.name || user?.email || 'User'}

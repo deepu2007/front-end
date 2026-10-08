@@ -61,7 +61,7 @@ export default function TestDetailsModal({
     >
       <div
         style={{
-          background: 'var(--bg-surface, #fff)',
+          background: 'var(--bg-surface)',
           borderRadius: 14,
           width: '100%',
           maxWidth: 560,
@@ -167,7 +167,7 @@ export default function TestDetailsModal({
                     aria-expanded={open}
                     style={{
                       width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-                      background: open ? 'var(--bg-hover, #eef2ff)' : 'var(--bg-subtle, #fafafa)',
+                      background: open ? 'var(--bg-hover)' : 'var(--bg-subtle)',
                       border: '1px solid var(--border)', borderRadius: 8,
                       padding: '10px 12px', cursor: 'pointer', textAlign: 'left',
                     }}
@@ -197,7 +197,7 @@ export default function TestDetailsModal({
                           style={{
                             display: 'flex', alignItems: 'center', gap: 10,
                             padding: '7px 8px', fontSize: 13.5,
-                            borderBottom: '1px solid var(--bg-canvas, #f2f2f2)',
+                            borderBottom: '1px solid var(--bg-canvas)',
                           }}
                         >
                           <input
@@ -205,7 +205,7 @@ export default function TestDetailsModal({
                             checked
                             disabled
                             aria-label={`${t.name} included`}
-                            style={{ accentColor: 'var(--green, #1a9e75)', cursor: 'default' }}
+                            style={{ accentColor: 'var(--green)', cursor: 'default' }}
                           />
                           <span style={{ flex: 1, color: 'var(--text-primary)' }}>{t.name}</span>
                           <span className="mono" style={{ fontSize: 11, color: 'var(--text-muted)' }}>

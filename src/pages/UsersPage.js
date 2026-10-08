@@ -228,7 +228,7 @@ export default function UsersPage() {
                             ? 'linear-gradient(135deg, var(--brand-dark), var(--brand-accent))'
                             : 'var(--border)',
                           display: 'flex', alignItems: 'center', justifyContent: 'center',
-                          fontSize: 13, fontWeight: 700, color: '#fff',
+                          fontSize: 13, fontWeight: 700, color: 'var(--text-on-brand-dark)',
                         }}>{initials(u)}</div>
                         <div>
                           <div style={{ fontWeight: 700 }}>{u.firstName} {u.lastName}</div>

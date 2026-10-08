@@ -35,14 +35,20 @@ misleading people (it claimed cards were `8px`, badges `4–6px` and inputs
 
 1. **Repo-wide:** no private token namespaces (`--dp-*`). This is the
    regression it exists to prevent — see the retired-namespace note below.
-2. **`CLEAN_GLOBS` only:** no hardcoded hex, no inline font names
-   (`Playfair Display` / `DM Sans` / `DM Mono` as literals).
-3. **`CLEAN_GLOBS` only:** no page-level `.css` imports.
+2. **Repo-wide (since the Oct 2026 hex passes):** no hardcoded hex anywhere
+   under `src/` except the small `HEX_EXCEPTIONS` list in
+   `scripts/check-design-system.js`, each entry with a stated reason: the
+   token definitions in `index.css`; the clinical report and its print/PDF
+   window (a fixed light "paper" document with its own `--rpt-*` palette that
+   must match the PDF and not flip with the app theme); Razorpay's checkout
+   SDK (takes a literal hex); and WhatsApp's own brand green.
+3. **`CLEAN_GLOBS` only:** no inline font names (`Playfair Display` /
+   `DM Sans` / `DM Mono` as literals) and no page-level `.css` imports.
+   `CLEAN_GLOBS` is the converged set for those two rules and is **meant to
+   grow**.
 
-Rules 2 and 3 are scoped because the rest of `src/` still carries roughly a
-thousand pre-existing hex values; failing on those would make the check
-permanently red and therefore ignored. `CLEAN_GLOBS` is the converged set and
-is **meant to grow** — clean up an area, then add it to the list.
+Do not add to `HEX_EXCEPTIONS` to make a PR green; the answer is a
+`var(--token)`, or a new token in `index.css`.
 
 Three page-level stylesheets survive outside the system and are legal only
 because their files are not in `CLEAN_GLOBS`; rule 3 would reject them the

@@ -320,7 +320,7 @@ export default function PatientOrderLabTestPage() {
           style={{
             padding: '10px 24px', borderRadius: 'var(--radius-md)',
             background: 'var(--brand-accent)', border: 'none',
-            color: '#fff', fontWeight: 600, fontSize: 14,
+            color: 'var(--text-on-brand-dark)', fontWeight: 600, fontSize: 14,
             cursor: 'pointer', fontFamily: 'inherit',
           }}
         >
@@ -356,8 +356,8 @@ export default function PatientOrderLabTestPage() {
         </div>
 
         {error && (
-          <div style={{ padding: '10px 14px', background: '#fee2e2', borderRadius: 8,
-            color: '#c0392b', fontSize: 13, marginBottom: 20 }}>
+          <div style={{ padding: '10px 14px', background: 'var(--red-bg)', borderRadius: 8,
+            color: 'var(--red)', fontSize: 13, marginBottom: 20 }}>
             {error}
           </div>
         )}
@@ -442,7 +442,7 @@ export default function PatientOrderLabTestPage() {
                   style={{
                     padding: '11px 24px', borderRadius: 'var(--radius-md)',
                     background: !pincode || loadingSlots ? 'var(--text-muted)' : 'var(--brand-accent)',
-                    border: 'none', color: '#fff', fontWeight: 600, fontSize: 14,
+                    border: 'none', color: 'var(--text-on-brand-dark)', fontWeight: 600, fontSize: 14,
                     cursor: !pincode || loadingSlots ? 'not-allowed' : 'pointer',
                     fontFamily: 'inherit',
                   }}>
@@ -491,7 +491,7 @@ export default function PatientOrderLabTestPage() {
                           border: selectedSlot === label
                             ? '2px solid var(--brand-accent)' : '1.5px solid var(--border)',
                           background: selectedSlot === label ? 'var(--brand-accent)' : 'var(--bg-surface)',
-                          color: selectedSlot === label ? '#fff' : 'var(--text-primary)',
+                          color: selectedSlot === label ? 'var(--text-on-brand-dark)' : 'var(--text-primary)',
                         }}>
                         {label}
                       </button>
@@ -532,7 +532,7 @@ export default function PatientOrderLabTestPage() {
                   style={{
                     padding: '11px 24px', borderRadius: 'var(--radius-md)',
                     background: !selectedSlot ? 'var(--text-muted)' : 'var(--brand-accent)',
-                    border: 'none', color: '#fff', fontWeight: 600, fontSize: 14,
+                    border: 'none', color: 'var(--text-on-brand-dark)', fontWeight: 600, fontSize: 14,
                     cursor: !selectedSlot ? 'not-allowed' : 'pointer', fontFamily: 'inherit',
                   }}>
                   Continue to Confirm →
@@ -573,7 +573,7 @@ export default function PatientOrderLabTestPage() {
               style={{
                 padding: '12px 28px', borderRadius: 'var(--radius-md)',
                 background: submitting ? 'var(--text-muted)' : 'var(--brand-accent)',
-                border: 'none', color: '#fff', fontWeight: 600, fontSize: 15,
+                border: 'none', color: 'var(--text-on-brand-dark)', fontWeight: 600, fontSize: 15,
                 cursor: submitting ? 'not-allowed' : 'pointer', fontFamily: 'inherit',
               }}>
               {submitting ? 'Processing…' : 'Pay & Place Order'}

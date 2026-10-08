@@ -295,7 +295,7 @@ export default function ChatWindow({
             style={{
               background: clearPending ? 'rgba(192,57,43,0.25)' : 'transparent',
               border: 'none',
-              color: clearPending ? '#fca5a5' : 'rgba(255,255,255,0.7)',
+              color: clearPending ? 'var(--red)' : 'rgba(255,255,255,0.7)',
               cursor: 'pointer', fontSize: 13, fontWeight: 500,
               padding: '4px 10px', borderRadius: 6, fontFamily: 'inherit',
               transition: 'all 0.15s', minHeight: 28,
@@ -417,11 +417,11 @@ export default function ChatWindow({
       {/* ── Inline upload validation notice (no window.alert per checklist) ── */}
       {uploadNotice && (
         <div style={{
-          padding: '8px 16px', background: 'var(--red-bg, #fdecea)',
+          padding: '8px 16px', background: 'var(--red-bg)',
           borderTop: `1px solid var(--border)`, flexShrink: 0,
         }}>
           <p style={{
-            fontFamily: 'inherit', fontSize: 12, color: 'var(--red, #c0392b)',
+            fontFamily: 'inherit', fontSize: 12, color: 'var(--red)',
             margin: 0, textAlign: 'center',
           }}>
             ⚠ {uploadNotice}
