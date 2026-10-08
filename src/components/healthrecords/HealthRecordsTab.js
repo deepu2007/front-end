@@ -426,8 +426,9 @@ function RecordRow({ record, onDownload, onDelete, onShowReport, onRerunTriage, 
         )}
       </div>
 
-      {/* Actions — FIX: never wrap, always on same line */}
-      <div style={{ display: 'flex', gap: 6, flexShrink: 0, marginLeft: 'auto' }}>
+      {/* Actions — never wrap on desktop, always on one line; on phones
+           .doc-actions moves them to their own full-width line and wraps */}
+      <div className="doc-actions" style={{ gap: 6, flexShrink: 0 }}>
         {record.latestTriage && (
           <button type="button" onClick={() => onShowReport(record)} style={{
             padding: '6px 10px', border: '1px solid var(--brand-accent)',
@@ -527,15 +528,18 @@ function RecordRow({ record, onDownload, onDelete, onShowReport, onRerunTriage, 
         </button>
         <button type="button" onClick={() => setEditing(e => !e)}
           title="Edit draw date or lab name"
+          aria-label="Edit record"
           style={{
             padding: '6px 10px', border: '1px solid var(--border)',
             borderRadius: 7, background: editing ? 'var(--bg-canvas)' : 'var(--bg-surface)',
             cursor: 'pointer', fontSize: 12, fontWeight: 600, color: 'var(--text-secondary)',
+            whiteSpace: 'nowrap',
           }}>✎ Edit</button>
-        <button type="button" onClick={() => onDelete(record)} title="Delete" style={{
+        <button type="button" onClick={() => onDelete(record)} title="Delete"
+          aria-label="Delete record" style={{
           padding: '6px 8px', border: '1px solid var(--red)',
           borderRadius: 7, background: 'var(--bg-surface)', cursor: 'pointer',
-          fontSize: 12, color: 'var(--red)',
+          fontSize: 12, color: 'var(--red)', whiteSpace: 'nowrap',
         }}>🗑</button>
       </div>
 
