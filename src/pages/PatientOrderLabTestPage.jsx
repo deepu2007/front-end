@@ -373,46 +373,47 @@ export default function PatientOrderLabTestPage() {
             {loading ? (
               <div style={{ color: 'var(--text-muted)', fontSize: 14 }}>Loading catalog…</div>
             ) : (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 10, maxHeight: 360, overflowY: 'auto' }}>
-                {filteredCatalog.map(test => (
-                  <div
-                    key={test.id}
-                    onClick={() => setSelectedTest(test)}
-                    style={{
-                      padding: '14px 16px', borderRadius: 'var(--radius-md)',
-                      border: selectedTest?.id === test.id
-                        ? '2px solid var(--brand-accent)'
-                        : '1.5px solid var(--border)',
-                      background: selectedTest?.id === test.id
-                        ? '#f5ede0' : 'var(--bg-surface)',
-                      cursor: 'pointer', transition: 'all 0.15s',
-                    }}
-                  >
-                    <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 10 }}>
-                      <div style={{ fontWeight: 600, fontSize: 14,
-                        color: 'var(--text-primary)', marginBottom: 3 }}>
-                        {test.name}
+              // 4px padding keeps the cards' focus outline inside this
+              // scroll container instead of clipped by it.
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 10, maxHeight: 360, overflowY: 'auto', padding: 4 }}>
+                {filteredCatalog.map(test => {
+                  const isSelected = selectedTest?.id === test.id;
+                  return (
+                    <div
+                      key={test.id}
+                      role="button"
+                      tabIndex={0}
+                      aria-pressed={isSelected}
+                      className={`select-card${isSelected ? ' select-card--selected' : ''}`}
+                      onClick={() => setSelectedTest(test)}
+                      onKeyDown={(e) => {
+                        // Only keys pressed on the card itself — Enter/Space on
+                        // the nested "View tests" button bubble up here too.
+                        if (e.target !== e.currentTarget) return;
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          setSelectedTest(test);
+                        }
+                      }}
+                    >
+                      <div className="select-card__head">
+                        <div className="select-card__title">{test.name}</div>
+                        <button
+                          type="button"
+                          className="select-card__action"
+                          onClick={(e) => openTestDetails(e, test)}
+                        >
+                          View tests →
+                        </button>
                       </div>
-                      <button
-                        type="button"
-                        onClick={(e) => openTestDetails(e, test)}
-                        style={{
-                          background: 'none', border: 'none', padding: 0,
-                          color: 'var(--brand-blue)', fontSize: 12.5, fontWeight: 600,
-                          cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap',
-                          flexShrink: 0,
-                        }}
-                      >
-                        View tests →
-                      </button>
+                      <div className="select-card__meta">
+                        {test.noOfTestsIncluded} tests ·{' '}
+                        ₹{test.rate?.sellingPrice ?? test.rate?.listingPrice}
+                        {test.flags?.isFastingRequired ? ' · Fasting required' : ''}
+                      </div>
                     </div>
-                    <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-                      {test.noOfTestsIncluded} tests ·{' '}
-                      ₹{test.rate?.sellingPrice ?? test.rate?.listingPrice}
-                      {test.flags?.isFastingRequired ? ' · Fasting required' : ''}
-                    </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             )}
 
@@ -456,8 +457,8 @@ export default function PatientOrderLabTestPage() {
         {step === 1 && (
           <div>
             <div style={{ marginBottom: 16, padding: '12px 16px',
-              background: '#f5ede0', borderRadius: 8,
-              fontSize: 13, color: '#7a5520' }}>
+              background: 'var(--brand-light)', borderRadius: 8,
+              fontSize: 13, color: 'var(--amber-text)' }}>
               <strong>{selectedTest?.name}</strong> · ₹{selectedTest?.rate?.sellingPrice}
               {' · '}{date}
             </div>
