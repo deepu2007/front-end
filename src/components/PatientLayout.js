@@ -30,8 +30,16 @@ function personInitials(name) {
 function NavigatorCard({ careTeam, careNavigator, onClose }) {
   if (careTeam === null) return null;
 
+  // ?navigator=1 tells PatientCareTeamPage to open the navigator's thread
+  // rather than its default of the most recently active conversation — the
+  // card says "Message →", so it should land on the navigator. With nobody
+  // assigned there is no thread to open, so it stays a plain link.
   return (
-    <NavLink to="/patient/care-team" onClick={onClose} className="sidebar-person-card">
+    <NavLink
+      to={careNavigator ? '/patient/care-team?navigator=1' : '/patient/care-team'}
+      onClick={onClose}
+      className="sidebar-person-card"
+    >
       <div className="sidebar-person-card-label">Your navigator</div>
       {careNavigator ? (
         <div className="sidebar-person-card-row">
