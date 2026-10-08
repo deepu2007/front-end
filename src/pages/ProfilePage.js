@@ -164,7 +164,7 @@ export default function ProfilePage() {
 
       {/* Hero card */}
       <div className="fade-in-up delay-1" style={{
-        background: 'linear-gradient(135deg, var(--brand-dark) 0%, #1a3050 100%)',
+        background: 'linear-gradient(135deg, var(--brand-dark) 0%, var(--brand-navy) 100%)',
         borderRadius: 'var(--radius-lg)', padding: '28px 32px',
         marginBottom: 24, display: 'flex', alignItems: 'center', gap: 22,
         position: 'relative', overflow: 'hidden',
@@ -173,14 +173,14 @@ export default function ProfilePage() {
           height: 160, borderRadius: '50%', background: 'rgba(184,132,58,0.1)' }} />
         <div style={{
           width: 72, height: 72, borderRadius: '50%', flexShrink: 0,
-          background: 'linear-gradient(135deg, var(--brand-accent), #8a6020)',
+          background: 'linear-gradient(135deg, var(--brand-accent), var(--amber-text))',
           display: 'flex', alignItems: 'center', justifyContent: 'center',
-          fontSize: 26, fontWeight: 800, color: '#fff',
+          fontSize: 26, fontWeight: 800, color: 'var(--text-on-brand-dark)',
           boxShadow: '0 0 0 3px rgba(184,132,58,0.3)',
         }}>{initials}</div>
         <div>
           <div style={{ fontFamily: 'var(--font-display)', fontSize: 24,
-            fontWeight: 700, color: '#fff', marginBottom: 4 }}>
+            fontWeight: 700, color: 'var(--text-on-brand-dark)', marginBottom: 4 }}>
             {user?.name}
           </div>
           <div style={{ fontSize: 13, color: 'rgba(255,255,255,0.6)', marginBottom: 8 }}>

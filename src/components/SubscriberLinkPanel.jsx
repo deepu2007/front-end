@@ -78,7 +78,7 @@ export default function SubscriberLinkPanel({ patientId, currentSubscriberId }) 
         </div>
       ) : (
         <button type="button" disabled={submitting} onClick={() => setPickerOpen(true)} style={{
-          background: 'var(--brand-accent)', color: '#fff', border: 'none',
+          background: 'var(--brand-accent)', color: 'var(--text-on-brand-dark)', border: 'none',
           borderRadius: 6, padding: '8px 14px', fontSize: 13, cursor: submitting ? 'not-allowed' : 'pointer',
         }}>
           {submitting ? 'Linking…' : 'Link to a subscriber'}

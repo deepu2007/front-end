@@ -598,9 +598,9 @@ export default function PatientAppointmentsPage({ only } = {}) {
                 onClick={confirmCancel}
                 style={{
                   flex: 1, padding: '11px 0', borderRadius: 'var(--radius-md)',
-                  border: 'none', background: 'var(--red, #c0392b)',
+                  border: 'none', background: 'var(--red)',
                   fontSize: 14, fontWeight: 600, cursor: 'pointer',
-                  fontFamily: 'var(--font-body)', color: '#fff',
+                  fontFamily: 'var(--font-body)', color: 'var(--text-on-brand-dark)',
                 }}
               >
                 Yes, cancel

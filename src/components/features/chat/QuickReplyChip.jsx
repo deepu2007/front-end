@@ -31,9 +31,9 @@ export default function QuickReplyChip({ onSelect, disabled, compact }) {
           style={{
             padding: compact ? '7px 12px' : '8px 14px',
             borderRadius: 20,
-            border: '1.5px solid #e8d0aa',
-            background: disabled ? '#f5f3ef' : '#f5ede0',
-            color: disabled ? '#9c9488' : '#7a5520',
+            border: '1.5px solid var(--amber)',
+            background: disabled ? 'var(--bg-subtle)' : 'var(--brand-light)',
+            color: disabled ? 'var(--text-muted)' : 'var(--amber-text)',
             fontSize: compact ? 12 : 13,
             fontWeight: 500,
             cursor: disabled ? 'not-allowed' : 'pointer',
@@ -44,16 +44,16 @@ export default function QuickReplyChip({ onSelect, disabled, compact }) {
           }}
           onMouseEnter={e => {
             if (!disabled) {
-              e.currentTarget.style.background  = '#eddbb8';
-              e.currentTarget.style.borderColor = '#b8843a';
-              e.currentTarget.style.color       = '#5a3d10';
+              e.currentTarget.style.background  = 'var(--amber-bg)';
+              e.currentTarget.style.borderColor = 'var(--amber)';
+              e.currentTarget.style.color       = 'var(--amber-text)';
             }
           }}
           onMouseLeave={e => {
             if (!disabled) {
-              e.currentTarget.style.background  = '#f5ede0';
-              e.currentTarget.style.borderColor = '#e8d0aa';
-              e.currentTarget.style.color       = '#7a5520';
+              e.currentTarget.style.background  = 'var(--brand-light)';
+              e.currentTarget.style.borderColor = 'var(--amber)';
+              e.currentTarget.style.color       = 'var(--amber-text)';
             }
           }}
         >

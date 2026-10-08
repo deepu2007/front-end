@@ -402,7 +402,7 @@ export default function PatientLoginPage() {
   return (
     <div style={{
       minHeight: '100vh',
-      background: 'linear-gradient(135deg, var(--brand-dark) 0%, #0a1a2e 60%, #152844 100%)',
+      background: 'linear-gradient(135deg, var(--brand-dark) 0%, var(--brand-navy) 100%)',
       display: 'flex', alignItems: 'center', justifyContent: 'center',
       padding: '24px 16px', fontFamily: 'var(--font-body)',
     }}>
