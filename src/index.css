@@ -2714,7 +2714,11 @@ tr.row-link:focus-visible { outline: 2px solid var(--teal); outline-offset: -2px
 /* ─── Doc rows ───────────────────────────────────────────────────────────── */
 @media (max-width: 768px) {
   .doc-row { flex-wrap: wrap; }
-  .doc-actions { width: 100%; margin-left: 0; margin-top: 8px; }
+  /* Wrap the action buttons onto further lines rather than running past the
+     card edge. !important on gap because HealthRecordsTab's RecordRow keeps
+     its desktop 6px gap inline. */
+  .doc-actions { width: 100%; margin-left: 0; margin-top: 8px; flex-wrap: wrap; gap: 8px !important; }
+  .doc-actions > button { min-height: 40px; }
 }
 
 /* ─── Address cards ──────────────────────────────────────────────────────── */
