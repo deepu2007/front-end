@@ -347,8 +347,8 @@ function HealthScoreChart({ journey }) {
           // next point's label reads as "scroll for more" instead of as text
           // cut off mid-word ("Fo…").
           ...(canScrollRight ? {
-            WebkitMaskImage: 'linear-gradient(to right, #000 calc(100% - 36px), transparent)',
-            maskImage: 'linear-gradient(to right, #000 calc(100% - 36px), transparent)',
+            WebkitMaskImage: 'linear-gradient(to right, black calc(100% - 36px), transparent)',
+            maskImage: 'linear-gradient(to right, black calc(100% - 36px), transparent)',
           } : null),
         }}
       >
@@ -814,7 +814,7 @@ export default function PatientTodayView({ patient, summary, journey, labReminde
         <div className="today-chapters-row">
           {journey.latestMilestone && (
             <ChapterCard
-              accent="var(--red, #c0392b)"
+              accent="var(--red)"
               accentBg="var(--red-bg)"
               accentText="var(--red)"
               eyebrow="Latest milestone"

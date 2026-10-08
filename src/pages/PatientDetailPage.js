@@ -305,19 +305,19 @@ export default function PatientDetailPage() {
           </div>
         </div>
         <div className="patient-hero-actions">
-          <button className="btn btn-ghost" style={{ color: '#fff', borderColor: 'rgba(255,255,255,0.3)' }}
+          <button className="btn btn-ghost" style={{ color: 'var(--text-on-brand-dark)', borderColor: 'rgba(255,255,255,0.3)' }}
             onClick={() => navigate(`/patients/${id}/edit`)}>
             ✏ Edit
           </button>
-          <button className="btn btn-ghost" style={{ color: '#fff', borderColor: 'rgba(255,255,255,0.3)' }}
+          <button className="btn btn-ghost" style={{ color: 'var(--text-on-brand-dark)', borderColor: 'rgba(255,255,255,0.3)' }}
             onClick={() => navigate(`/patients/${id}/pre-call-briefing`)}>
             📋 View Call Brief
           </button>
-          <button className="btn btn-ghost" style={{ color: '#fff', borderColor: 'rgba(255,255,255,0.3)' }}
+          <button className="btn btn-ghost" style={{ color: 'var(--text-on-brand-dark)', borderColor: 'rgba(255,255,255,0.3)' }}
             onClick={() => navigate(`/patients/${id}/chat`)}>
             💬 Chat
           </button>
-          <button className="btn btn-ghost" style={{ color: '#fff', borderColor: 'rgba(255,255,255,0.3)' }}
+          <button className="btn btn-ghost" style={{ color: 'var(--text-on-brand-dark)', borderColor: 'rgba(255,255,255,0.3)' }}
             onClick={() => navigate(`/patients/${id}/wallet`)}>
             👛 Wallet Ledger
           </button>

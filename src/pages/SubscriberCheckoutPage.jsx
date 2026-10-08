@@ -121,7 +121,7 @@ function RazorpayCheckout({ order, plan, subscriber, onVerified, onError }) {
           name: `${subscriber?.firstName || ''} ${subscriber?.lastName || ''}`.trim(),
           email: subscriber?.email,
         },
-        themeColor: '#0d1e35',
+        themeColor: 'var(--text-primary)',
       });
       if (!response) { setOpened(false); return; } // user dismissed
       await onVerified({

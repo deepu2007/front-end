@@ -140,7 +140,7 @@ export default function ConsentCapture({ onConsentComplete }) {
                   ? 'var(--red)'
                   : isChecked
                     ? 'var(--green)'
-                    : 'var(--border, #ddd8cf)'}`,
+                    : 'var(--border)'}`,
                 background: isChecked
                   ? 'var(--green-bg)'
                   : hasError
@@ -172,7 +172,7 @@ export default function ConsentCapture({ onConsentComplete }) {
                   aria-label={`${layer.heading} consent`}
                   style={{
                     width: 20, height: 20, borderRadius: 5, flexShrink: 0, marginTop: 1,
-                    border: `2px solid ${isChecked ? 'var(--green)' : 'var(--border, #ddd8cf)'}`,
+                    border: `2px solid ${isChecked ? 'var(--green)' : 'var(--border)'}`,
                     background: isChecked ? 'var(--green)' : 'var(--bg-surface)',
                     display: 'flex', alignItems: 'center', justifyContent: 'center',
                     cursor: 'pointer', transition: 'all 0.15s',
@@ -223,7 +223,7 @@ export default function ConsentCapture({ onConsentComplete }) {
               {isExpanded && (
                 <div style={{
                   padding: '0 16px 14px 48px',
-                  borderTop: '1px solid var(--border, #ddd8cf)',
+                  borderTop: '1px solid var(--border)',
                   marginTop: 0,
                 }}>
                   <p style={{
@@ -235,7 +235,7 @@ export default function ConsentCapture({ onConsentComplete }) {
                   <p style={{
                     fontSize: 12, color: 'var(--text-muted)', lineHeight: 1.5,
                     fontFamily: 'var(--font-body)', margin: 0,
-                    borderLeft: '2px solid var(--border, #ddd8cf)',
+                    borderLeft: '2px solid var(--border)',
                     paddingLeft: 10,
                   }}>
                     {layer.note}

@@ -37,10 +37,10 @@ export default function ReviewPayStep({
         <div style={{
           marginTop: 10, marginBottom: 4, padding: '10px 14px',
           borderRadius: 'var(--radius-sm)',
-          background: insufficientWalletBalance ? '#fdecea' : 'var(--blue-bg, #e8f4fd)',
-          border: `1px solid ${insufficientWalletBalance ? '#e74c3c' : 'var(--brand-blue, #1a7a9a)'}`,
+          background: insufficientWalletBalance ? 'var(--red-bg)' : 'var(--blue-bg)',
+          border: `1px solid ${insufficientWalletBalance ? 'var(--red)' : 'var(--brand-blue)'}`,
           fontSize: 13, fontWeight: 600,
-          color: insufficientWalletBalance ? '#c0392b' : 'var(--brand-blue, #1a7a9a)',
+          color: insufficientWalletBalance ? 'var(--red)' : 'var(--brand-blue)',
         }}>
           👛 Patient wallet balance: ₹{balanceRupees.toLocaleString('en-IN')}
           {insufficientWalletBalance && (

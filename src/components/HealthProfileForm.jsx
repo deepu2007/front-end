@@ -83,7 +83,7 @@ function buildMedHistory(conditions, familyHistory) {
 const chipStyle = (active) => ({
   padding: '7px 14px', borderRadius: 20, cursor: 'pointer',
   fontSize: 13, fontFamily: 'var(--font-body)', fontWeight: active ? 600 : 400,
-  border: `1.5px solid ${active ? 'var(--brand-dark)' : 'var(--border, #ddd8cf)'}`,
+  border: `1.5px solid ${active ? 'var(--brand-dark)' : 'var(--border)'}`,
   background: active ? 'var(--brand-dark)' : 'var(--bg-surface)',
   color: active ? 'var(--text-on-brand-dark)' : 'var(--text-primary)',
   transition: 'all 0.15s',
@@ -192,7 +192,7 @@ export default function HealthProfileForm({
 
   const textareaStyle = {
     width: '100%', boxSizing: 'border-box',
-    border: '1px solid var(--border, #ddd8cf)',
+    border: '1px solid var(--border)',
     borderRadius: 8, padding: '10px 12px',
     fontSize: 13, color: 'var(--text-primary)',
     fontFamily: 'var(--font-body)', resize: 'vertical',
@@ -308,7 +308,7 @@ export default function HealthProfileForm({
         <div style={{ display: 'flex', gap: 10 }}>
           {onBack && (
             <button type="button" onClick={onBack} style={{
-              flex: 1, border: '1.5px solid var(--border, #ddd8cf)', borderRadius: 10,
+              flex: 1, border: '1.5px solid var(--border)', borderRadius: 10,
               padding: '12px 18px', fontSize: 14, fontWeight: 600,
               color: 'var(--text-primary)', background: 'var(--bg-surface)',
               cursor: 'pointer', fontFamily: 'var(--font-body)',

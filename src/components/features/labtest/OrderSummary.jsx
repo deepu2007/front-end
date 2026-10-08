@@ -100,7 +100,7 @@ export default function OrderSummary({
           <div
             className="lab-summary-row"
             style={{
-              background: insufficientWalletBalance ? '#fdecea' : 'transparent',
+              background: insufficientWalletBalance ? 'var(--red-bg)' : 'transparent',
               borderRadius: 'var(--radius-sm)',
               padding: insufficientWalletBalance ? '8px 10px' : 0,
               marginTop: insufficientWalletBalance ? 8 : 0,
@@ -111,12 +111,12 @@ export default function OrderSummary({
               <div className="lab-summary-label">Patient wallet balance</div>
               <div
                 className="lab-summary-value"
-                style={{ color: insufficientWalletBalance ? '#c0392b' : undefined, fontWeight: 700 }}
+                style={{ color: insufficientWalletBalance ? 'var(--red)' : undefined, fontWeight: 700 }}
               >
                 ₹{(walletBalanceMinorUnits / 100).toLocaleString('en-IN')}
               </div>
               {insufficientWalletBalance && (
-                <div style={{ fontSize: 11, color: '#c0392b', marginTop: 2, lineHeight: 1.4 }}>
+                <div style={{ fontSize: 11, color: 'var(--red)', marginTop: 2, lineHeight: 1.4 }}>
                   ⚠️ Not enough to cover this order. Ask the patient to top up first.
                 </div>
               )}

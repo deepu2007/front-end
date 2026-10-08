@@ -72,7 +72,7 @@ function WelcomeStep({ onNext }) {
           display: 'flex', gap: 14, alignItems: 'flex-start',
           padding: '16px', borderRadius: 12,
           background: 'var(--bg-surface)',
-          border: '1px solid var(--border, #ddd8cf)',
+          border: '1px solid var(--border)',
         }}>
           <div style={{ fontSize: 24, flexShrink: 0 }}>{item.icon}</div>
           <div>
@@ -171,7 +171,7 @@ function FirstActionStep({ onComplete }) {
         <div
           key={item.title}
           style={{
-            border: `1.5px solid ${item.accent ? 'var(--brand-accent)' : 'var(--border, #ddd8cf)'}`,
+            border: `1.5px solid ${item.accent ? 'var(--brand-accent)' : 'var(--border)'}`,
             borderRadius: 12, padding: '18px 20px',
             background: item.accent ? 'rgba(184,132,58,0.06)' : 'var(--bg-surface)',
           }}
@@ -197,7 +197,7 @@ function FirstActionStep({ onComplete }) {
             type="button"
             onClick={() => finish(item.path)}
             style={{
-              width: '100%', border: item.accent ? 'none' : '1.5px solid var(--border, #ddd8cf)',
+              width: '100%', border: item.accent ? 'none' : '1.5px solid var(--border)',
               borderRadius: 8, padding: '10px 16px', fontSize: 13, fontWeight: 600,
               color: item.accent ? 'var(--text-on-brand-dark)' : 'var(--text-primary)',
               background: item.accent ? 'var(--brand-dark)' : 'var(--bg-surface)',
@@ -322,7 +322,7 @@ const primaryBtn = {
 };
 
 const outlineBtn = {
-  flex: 1, border: '1.5px solid var(--border, #ddd8cf)', borderRadius: 10,
+  flex: 1, border: '1.5px solid var(--border)', borderRadius: 10,
   padding: '12px 18px', fontSize: 14, fontWeight: 600,
   color: 'var(--text-primary)', background: 'var(--bg-surface)',
   cursor: 'pointer', fontFamily: 'var(--font-body)',

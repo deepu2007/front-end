@@ -153,6 +153,43 @@ for (const file of allFiles) {
 const HEX = /#[0-9a-fA-F]{3,8}\b/;
 const INLINE_FONT = /(Playfair Display|DM Sans|DM Mono)/;
 
+// ── Rule 2a (repo-wide, since the Oct 2026 hex passes): no hardcoded hex ────
+// Every file under src/ is held to the no-hex rule EXCEPT these, each of which
+// needs a literal colour for a reason a CSS variable cannot serve:
+//   index.css                 defines the tokens themselves
+//   TriageReportModal.js      the clinical report is a fixed light "paper"
+//   triageReportPrint.js      document with its own --rpt-* palette, mirrored by
+//   triageUtils.js            the standalone print/PDF window (a separate
+//                             document where :root tokens don't exist) — it must
+//                             not flip with the app theme or it would stop
+//                             matching the PDF
+//   razorpay.js, labTestPayment.js, appointmentPayment.js
+//                             Razorpay's checkout SDK takes a literal hex
+//   LoginPage.js              WhatsApp's own brand green (third-party brand)
+// Add to this list only with a reason; the default answer is a var(--token).
+const HEX_EXCEPTIONS = new Set([
+  'index.css',
+  'components/healthrecords/TriageReportModal.js',
+  'utils/triageReportPrint.js',
+  'utils/triageUtils.js',
+  'services/razorpay.js',
+  'utils/labTestPayment.js',
+  'utils/appointmentPayment.js',
+  'pages/LoginPage.js',
+]);
+
+for (const file of allFiles) {
+  if (!/\.(js|jsx|css)$/.test(file)) continue;
+  const r = rel(file);
+  if (HEX_EXCEPTIONS.has(r) || CLEAN_GLOBS.includes(r)) continue; // CLEAN_GLOBS reports below
+  lines(file).forEach((line, i) => {
+    if (isComment(line)) return;
+    if (HEX.test(line)) {
+      failures.push(`${r}:${i + 1}  hardcoded hex — use a var(--token)\n    ${line.trim()}`);
+    }
+  });
+}
+
 for (const target of CLEAN_GLOBS) {
   const file = path.join(SRC, target);
   if (!fs.existsSync(file)) {

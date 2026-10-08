@@ -207,9 +207,9 @@ function ScoreBar({ score, level }) {
         <div style={{
           height: '100%', borderRadius: 100,
           width: `${score ?? 0}%`,
-          background: level === 'high'     ? 'linear-gradient(90deg,var(--red),#e86060)'
-                    : level === 'moderate' ? 'linear-gradient(90deg,var(--amber),#f0c050)'
-                    :                        'linear-gradient(90deg,var(--green),#5ed99a)',
+          background: level === 'high'     ? 'var(--red)'
+                    : level === 'moderate' ? 'var(--amber)'
+                    :                        'var(--green)',
           transition: 'width 1s cubic-bezier(.16,1,.3,1)',
         }} />
       </div>
@@ -739,7 +739,7 @@ export default function LabTriageEngine({ patient }) {
         <div style={{
           display: 'flex', alignItems: 'center', justifyContent: 'space-between',
           padding: '8px 12px', marginBottom: 8,
-          background: 'var(--green-bg)', border: '1px solid #a8dfc0', borderRadius: 7,
+          background: 'var(--green-bg)', border: '1px solid var(--green)', borderRadius: 7,
           fontSize: 12, color: 'var(--green)',
         }}>
           <span>Previous session restored — your data is ready. Just click Run Analysis.</span>

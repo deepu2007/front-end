@@ -89,7 +89,7 @@ function TodaySkeleton() {
       <style>{`@keyframes today-pulse{0%,100%{opacity:.55}50%{opacity:1}}`}</style>
       {[28, 180, 220].map((h, i) => (
         <div key={i} style={{
-          height: h, background: 'var(--bg-hover, #ede8df)', borderRadius: 12,
+          height: h, background: 'var(--bg-hover)', borderRadius: 12,
           marginBottom: 14, animation: 'today-pulse 1.4s ease-in-out infinite',
         }} />
       ))}

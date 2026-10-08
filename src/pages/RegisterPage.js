@@ -39,7 +39,7 @@ function Field({ label, required, htmlFor, children }) {
 
 const inputBase = {
   padding: '9px 12px', borderRadius: 8,
-  border: '1px solid var(--border, #ddd8cf)',
+  border: '1px solid var(--border)',
   background: 'var(--bg-subtle)', fontSize: 14,
   color: 'var(--text-primary)', fontFamily: 'var(--font-body)',
   outline: 'none', transition: 'border-color 0.15s, box-shadow 0.15s',
@@ -55,7 +55,7 @@ function Input({ id, value, onChange, type = 'text', placeholder, required, read
       autoComplete={autoComplete} max={max} min={min}
       style={{
         ...inputBase,
-        borderColor:  focused ? 'var(--brand-accent)' : 'var(--border, #ddd8cf)',
+        borderColor:  focused ? 'var(--brand-accent)' : 'var(--border)',
         boxShadow:    focused ? '0 0 0 3px rgba(184,132,58,0.12)' : 'none',
         background:   readOnly ? 'var(--bg-hover)' : 'var(--bg-subtle)',
       }}
@@ -72,7 +72,7 @@ function Select({ id, value, onChange, children, required }) {
       id={id} value={value} onChange={onChange} required={required}
       style={{
         ...inputBase,
-        borderColor: focused ? 'var(--brand-accent)' : 'var(--border, #ddd8cf)',
+        borderColor: focused ? 'var(--brand-accent)' : 'var(--border)',
         boxShadow:   focused ? '0 0 0 3px rgba(184,132,58,0.12)' : 'none',
         cursor: 'pointer', appearance: 'none',
       }}
@@ -117,7 +117,7 @@ function StepIndicator({ step }) {
             </div>
             {i < steps.length - 1 && (
               <div style={{
-                flex: 1, height: 1, background: 'var(--border, #ddd8cf)',
+                flex: 1, height: 1, background: 'var(--border)',
                 margin: '0 10px',
               }} />
             )}
@@ -390,7 +390,7 @@ export default function RegisterPage() {
                 type="button"
                 onClick={() => setStep(1)}
                 style={{
-                  flex: 1, border: '1.5px solid var(--border, #ddd8cf)',
+                  flex: 1, border: '1.5px solid var(--border)',
                   borderRadius: 10, padding: '12px 18px', fontSize: 14,
                   fontWeight: 600, color: 'var(--text-primary)',
                   background: 'var(--bg-surface)', cursor: 'pointer',
@@ -422,7 +422,7 @@ export default function RegisterPage() {
 
 const pageStyle = {
   minHeight: '100vh',
-  background: 'linear-gradient(135deg, var(--brand-dark) 0%, #0a1a2e 60%, #152844 100%)',
+  background: 'linear-gradient(135deg, var(--brand-dark) 0%, var(--brand-navy) 100%)',
   display: 'flex', alignItems: 'flex-start',
   justifyContent: 'center',
   padding: '40px 16px 60px',
