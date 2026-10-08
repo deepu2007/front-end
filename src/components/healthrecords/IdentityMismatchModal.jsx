@@ -45,45 +45,45 @@ export default function IdentityMismatchModal({
     >
       <div
         style={{
-          width: 'min(440px, 92vw)', background: 'var(--bg-surface, #fff)',
+          width: 'min(440px, 92vw)', background: 'var(--bg-surface)',
           borderRadius: 14, boxShadow: '0 12px 40px rgba(0,0,0,0.25)',
           padding: '22px 24px',
         }}
       >
         <div style={{ display: 'flex', gap: 10, alignItems: 'flex-start', marginBottom: 14 }}>
           <div className="empty-icon empty-icon--badge" aria-hidden="true"><Icon name="alert" size={24} /></div>
-          <div style={{ fontFamily: 'var(--font-display, serif)', fontSize: 17, color: 'var(--text-primary, #1a1a2e)' }}>
+          <div style={{ fontFamily: 'var(--font-display, serif)', fontSize: 17, color: 'var(--text-primary)' }}>
             {title}
           </div>
         </div>
 
-        <p style={{ fontSize: 13.5, color: 'var(--text-secondary, #4a4a5e)', lineHeight: 1.6, margin: '0 0 16px' }}>
+        <p style={{ fontSize: 13.5, color: 'var(--text-secondary)', lineHeight: 1.6, margin: '0 0 16px' }}>
           {description}
         </p>
 
         <div style={{
           display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12,
-          background: 'var(--bg-subtle, #f7f5f0)', borderRadius: 10, padding: '12px 14px', marginBottom: 16,
+          background: 'var(--bg-subtle)', borderRadius: 10, padding: '12px 14px', marginBottom: 16,
         }}>
           <div>
-            <div style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em', color: 'var(--text-muted, #9c9488)', marginBottom: 4 }}>
+            <div style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em', color: 'var(--text-muted)', marginBottom: 4 }}>
               On the report
             </div>
-            <div style={{ fontSize: 13.5, color: 'var(--text-primary, #1a1a2e)' }}>
+            <div style={{ fontSize: 13.5, color: 'var(--text-primary)' }}>
               {extractedName || '—'}{extractedAge != null ? `, age ${extractedAge}` : ''}
             </div>
           </div>
           <div>
-            <div style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em', color: 'var(--text-muted, #9c9488)', marginBottom: 4 }}>
+            <div style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em', color: 'var(--text-muted)', marginBottom: 4 }}>
               Your profile
             </div>
-            <div style={{ fontSize: 13.5, color: 'var(--text-primary, #1a1a2e)' }}>
+            <div style={{ fontSize: 13.5, color: 'var(--text-primary)' }}>
               {profileName || '—'}{profileAge != null ? `, age ${profileAge}` : ''}
             </div>
           </div>
         </div>
 
-        <label style={{ fontSize: 12.5, fontWeight: 500, color: 'var(--text-secondary, #4a4a5e)', display: 'block', marginBottom: 6 }}>
+        <label style={{ fontSize: 12.5, fontWeight: 500, color: 'var(--text-secondary)', display: 'block', marginBottom: 6 }}>
           Anything you'd like to add? (optional)
         </label>
         <textarea
@@ -92,7 +92,7 @@ export default function IdentityMismatchModal({
           placeholder="e.g. This is my mother's report — I'm uploading it on her behalf."
           rows={2}
           style={{
-            width: '100%', boxSizing: 'border-box', border: '1.5px solid var(--border, #ddd8cf)',
+            width: '100%', boxSizing: 'border-box', border: '1.5px solid var(--border)',
             borderRadius: 8, padding: '9px 12px', fontSize: 13, fontFamily: 'inherit',
             resize: 'vertical', marginBottom: 18,
           }}
@@ -105,8 +105,8 @@ export default function IdentityMismatchModal({
             disabled={submitting}
             style={{
               flex: 1, padding: '11px 16px', borderRadius: 10,
-              border: '1.5px solid var(--border, #ddd8cf)', background: 'var(--bg-surface, #fff)',
-              color: 'var(--text-primary, #1a1a2e)', fontWeight: 600, fontSize: 13.5,
+              border: '1.5px solid var(--border)', background: 'var(--bg-surface)',
+              color: 'var(--text-primary)', fontWeight: 600, fontSize: 13.5,
               cursor: submitting ? 'not-allowed' : 'pointer', fontFamily: 'inherit',
             }}
           >
@@ -118,7 +118,7 @@ export default function IdentityMismatchModal({
             disabled={submitting}
             style={{
               flex: 1, padding: '11px 16px', borderRadius: 10, border: 'none',
-              background: 'var(--brand-dark, #0d1e35)', color: '#fff', fontWeight: 600, fontSize: 13.5,
+              background: 'var(--brand-dark)', color: 'var(--text-on-brand-dark)', fontWeight: 600, fontSize: 13.5,
               cursor: submitting ? 'not-allowed' : 'pointer', fontFamily: 'inherit',
             }}
           >

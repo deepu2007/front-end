@@ -20,14 +20,14 @@ import { walletAPI, patientAPI } from '../services/api';
 const PAGE_SIZE = 50;
 
 const TYPE_META = {
-  WALLET_CREDIT_TOPUP:      { label: 'Top-up',                 sign: '+', color: '#1a7a4a' },
-  WALLET_CREDIT_REFUND:     { label: 'Refund',                  sign: '+', color: '#1a7a4a' },
-  WALLET_CREDIT_ADJUSTMENT: { label: 'Adjustment credit',       sign: '+', color: '#1a7a4a' },
-  WALLET_DEBIT_LAB_ORDER:   { label: 'Lab order (wallet)',      sign: '−', color: '#a32d2d' },
-  WALLET_DEBIT_APPOINTMENT: { label: 'Appointment (wallet)',    sign: '−', color: '#a32d2d' },
-  WALLET_DEBIT_ADJUSTMENT:  { label: 'Adjustment debit',        sign: '−', color: '#a32d2d' },
-  RAZORPAY_LAB_ORDER:       { label: 'Lab order (Razorpay)',    sign: '−', color: '#a32d2d' },
-  RAZORPAY_APPOINTMENT:     { label: 'Appointment (Razorpay)',  sign: '−', color: '#a32d2d' },
+  WALLET_CREDIT_TOPUP:      { label: 'Top-up',                 sign: '+', color: 'var(--green)' },
+  WALLET_CREDIT_REFUND:     { label: 'Refund',                  sign: '+', color: 'var(--green)' },
+  WALLET_CREDIT_ADJUSTMENT: { label: 'Adjustment credit',       sign: '+', color: 'var(--green)' },
+  WALLET_DEBIT_LAB_ORDER:   { label: 'Lab order (wallet)',      sign: '−', color: 'var(--red)' },
+  WALLET_DEBIT_APPOINTMENT: { label: 'Appointment (wallet)',    sign: '−', color: 'var(--red)' },
+  WALLET_DEBIT_ADJUSTMENT:  { label: 'Adjustment debit',        sign: '−', color: 'var(--red)' },
+  RAZORPAY_LAB_ORDER:       { label: 'Lab order (Razorpay)',    sign: '−', color: 'var(--red)' },
+  RAZORPAY_APPOINTMENT:     { label: 'Appointment (Razorpay)',  sign: '−', color: 'var(--red)' },
 };
 
 const TYPE_FILTER_OPTIONS = [
@@ -139,7 +139,7 @@ export default function WalletLedgerPage() {
 
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', marginTop: 12, marginBottom: 20 }}>
           <div>
-            <div style={{ fontSize: 12, color: 'var(--text-muted, #888)', textTransform: 'uppercase', letterSpacing: '.05em' }}>
+            <div style={{ fontSize: 12, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '.05em' }}>
               Wallet Ledger
             </div>
             <div style={{ fontSize: 22, fontWeight: 700 }}>
@@ -147,27 +147,27 @@ export default function WalletLedgerPage() {
             </div>
           </div>
           <div style={{ textAlign: 'right' }}>
-            <div style={{ fontSize: 11, color: 'var(--text-muted, #888)' }}>Current balance</div>
+            <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>Current balance</div>
             <div style={{ fontSize: 28, fontWeight: 700 }}>{formatRupees(balanceMinorUnits)}</div>
           </div>
         </div>
 
         {error && (
-          <div style={{ background: '#fdecea', border: '1px solid #e74c3c', borderRadius: 8, padding: '12px 16px', marginBottom: 16, color: '#a32d2d', fontSize: 13 }}>
+          <div style={{ background: 'var(--red-bg)', border: '1px solid var(--red)', borderRadius: 8, padding: '12px 16px', marginBottom: 16, color: 'var(--red)', fontSize: 13 }}>
             ⚠️ {error}
           </div>
         )}
 
         {loading ? (
-          <div style={{ padding: '40px 0', textAlign: 'center', color: 'var(--text-muted, #888)' }}>Loading ledger…</div>
+          <div style={{ padding: '40px 0', textAlign: 'center', color: 'var(--text-muted)' }}>Loading ledger…</div>
         ) : (
           <>
             {reconciliation && (
               <div style={{
                 display: 'inline-flex', alignItems: 'center', gap: 6, marginBottom: 16,
                 padding: '6px 12px', borderRadius: 999, fontSize: 12, fontWeight: 600,
-                background: reconciliation.matches ? '#e8f5ee' : '#fdecea',
-                color: reconciliation.matches ? '#1a7a4a' : '#a32d2d',
+                background: reconciliation.matches ? 'var(--green-bg)' : 'var(--red-bg)',
+                color: reconciliation.matches ? 'var(--green)' : 'var(--red)',
               }}>
                 {reconciliation.matches
                   ? '✓ Reconciled — ledger matches stored balance'
@@ -175,7 +175,7 @@ export default function WalletLedgerPage() {
               </div>
             )}
             {page + 1 < totalPages && (
-              <div style={{ fontSize: 11, color: 'var(--text-muted, #888)', marginBottom: 16 }}>
+              <div style={{ fontSize: 11, color: 'var(--text-muted)', marginBottom: 16 }}>
                 Load the full history (below) to see the reconciliation check.
               </div>
             )}
@@ -188,9 +188,9 @@ export default function WalletLedgerPage() {
                   onClick={() => setTypeFilter(opt.value)}
                   style={{
                     padding: '6px 14px', borderRadius: 999, fontSize: 12, fontWeight: 500,
-                    border: `1px solid ${typeFilter === opt.value ? '#0d1e35' : '#ddd'}`,
-                    background: typeFilter === opt.value ? '#0d1e35' : '#fff',
-                    color: typeFilter === opt.value ? '#fff' : '#333',
+                    border: `1px solid ${typeFilter === opt.value ? 'var(--brand-dark)' : 'var(--border)'}`,
+                    background: typeFilter === opt.value ? 'var(--brand-dark)' : 'var(--bg-surface)',
+                    color: typeFilter === opt.value ? 'var(--text-on-brand-dark)' : 'var(--text-primary)',
                     cursor: 'pointer',
                   }}
                 >
@@ -199,57 +199,57 @@ export default function WalletLedgerPage() {
               ))}
             </div>
 
-            <div style={{ border: '1px solid #ccc', borderRadius: 10, overflow: 'hidden' }}>
+            <div style={{ border: '1px solid var(--border)', borderRadius: 10, overflow: 'hidden' }}>
               <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
                 <thead>
-                  <tr style={{ background: '#f0ece4', textAlign: 'left', borderBottom: '2px solid #ccc' }}>
-                    <th style={{ padding: '10px 14px', borderRight: '1px solid #ddd' }}>Date</th>
-                    <th style={{ padding: '10px 14px', borderRight: '1px solid #ddd' }}>Type</th>
-                    <th style={{ padding: '10px 14px', borderRight: '1px solid #ddd' }}>Description</th>
-                    <th style={{ padding: '10px 14px', borderRight: '1px solid #ddd' }}>Reference</th>
-                    <th style={{ padding: '10px 14px', borderRight: '1px solid #ddd' }}>Gateway</th>
-                    <th style={{ padding: '10px 14px', textAlign: 'right', borderRight: '1px solid #ddd' }}>Amount</th>
+                  <tr style={{ background: 'var(--bg-canvas)', textAlign: 'left', borderBottom: '2px solid var(--border)' }}>
+                    <th style={{ padding: '10px 14px', borderRight: '1px solid var(--border)' }}>Date</th>
+                    <th style={{ padding: '10px 14px', borderRight: '1px solid var(--border)' }}>Type</th>
+                    <th style={{ padding: '10px 14px', borderRight: '1px solid var(--border)' }}>Description</th>
+                    <th style={{ padding: '10px 14px', borderRight: '1px solid var(--border)' }}>Reference</th>
+                    <th style={{ padding: '10px 14px', borderRight: '1px solid var(--border)' }}>Gateway</th>
+                    <th style={{ padding: '10px 14px', textAlign: 'right', borderRight: '1px solid var(--border)' }}>Amount</th>
                     <th style={{ padding: '10px 14px', textAlign: 'right' }}>Balance after</th>
                   </tr>
                 </thead>
                 <tbody>
                   {filteredEntries.length === 0 && (
-                    <tr><td colSpan={7} style={{ padding: '20px', textAlign: 'center', color: '#888' }}>
+                    <tr><td colSpan={7} style={{ padding: '20px', textAlign: 'center', color: 'var(--text-muted)' }}>
                       No transactions match this filter.
                     </td></tr>
                   )}
                   {filteredEntries.map((entry) => {
-                    const meta = TYPE_META[entry.type] || { label: entry.type, sign: '', color: '#333' };
+                    const meta = TYPE_META[entry.type] || { label: entry.type, sign: '', color: 'var(--text-primary)' };
                     return (
-                      <tr key={entry.id} style={{ borderTop: '1px solid #ddd' }}>
-                        <td style={{ padding: '10px 14px', whiteSpace: 'nowrap', color: '#666', borderRight: '1px solid #eee' }}>
+                      <tr key={entry.id} style={{ borderTop: '1px solid var(--border)' }}>
+                        <td style={{ padding: '10px 14px', whiteSpace: 'nowrap', color: 'var(--text-secondary)', borderRight: '1px solid var(--border)' }}>
                           {formatDateTime(entry.createdAt)}
                         </td>
-                        <td style={{ padding: '10px 14px', fontWeight: 500, borderRight: '1px solid #eee' }}>{meta.label}</td>
-                        <td style={{ padding: '10px 14px', color: '#666', maxWidth: 260, borderRight: '1px solid #eee' }}>
+                        <td style={{ padding: '10px 14px', fontWeight: 500, borderRight: '1px solid var(--border)' }}>{meta.label}</td>
+                        <td style={{ padding: '10px 14px', color: 'var(--text-secondary)', maxWidth: 260, borderRight: '1px solid var(--border)' }}>
                           {entry.description}
                         </td>
-                        <td style={{ padding: '10px 14px', borderRight: '1px solid #eee' }}>
+                        <td style={{ padding: '10px 14px', borderRight: '1px solid var(--border)' }}>
                           {entry.referenceId ? (
                             <span
                               onClick={() => goToReference(entry)}
-                              style={{ color: '#1a5a9a', cursor: 'pointer', textDecoration: 'underline', fontSize: 12 }}
+                              style={{ color: 'var(--blue)', cursor: 'pointer', textDecoration: 'underline', fontSize: 12 }}
                             >
                               {entry.referenceType} →
                             </span>
                           ) : '—'}
                         </td>
-                        <td style={{ padding: '10px 14px', fontSize: 11, color: '#888', borderRight: '1px solid #eee' }}>
+                        <td style={{ padding: '10px 14px', fontSize: 11, color: 'var(--text-muted)', borderRight: '1px solid var(--border)' }}>
                           {entry.gatewayPaymentId ? (
                             <span title={`Order: ${entry.gatewayOrderId || '—'}`}>
                               {entry.gatewayProvider || 'Razorpay'} · {entry.gatewayPaymentId}
                             </span>
                           ) : '—'}
                         </td>
-                        <td style={{ padding: '10px 14px', textAlign: 'right', fontWeight: 600, color: meta.color, whiteSpace: 'nowrap', borderRight: '1px solid #eee' }}>
+                        <td style={{ padding: '10px 14px', textAlign: 'right', fontWeight: 600, color: meta.color, whiteSpace: 'nowrap', borderRight: '1px solid var(--border)' }}>
                           {meta.sign}{formatRupees(entry.amountMinorUnits)}
                         </td>
-                        <td style={{ padding: '10px 14px', textAlign: 'right', color: '#666', whiteSpace: 'nowrap' }}>
+                        <td style={{ padding: '10px 14px', textAlign: 'right', color: 'var(--text-secondary)', whiteSpace: 'nowrap' }}>
                           {formatRupees(entry.balanceAfterMinorUnits)}
                         </td>
                       </tr>
@@ -266,7 +266,7 @@ export default function WalletLedgerPage() {
                 disabled={loadingMore}
                 style={{
                   marginTop: 16, width: '100%', padding: '10px', borderRadius: 8,
-                  border: '1px solid #ddd', background: '#faf9f6', fontSize: 13, fontWeight: 500,
+                  border: '1px solid var(--border)', background: 'var(--bg-subtle)', fontSize: 13, fontWeight: 500,
                   cursor: loadingMore ? 'default' : 'pointer', opacity: loadingMore ? 0.6 : 1,
                 }}
               >

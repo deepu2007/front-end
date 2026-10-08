@@ -184,9 +184,9 @@ const CATEGORY_LABELS = {
 };
 
 const SEVERITY_STYLE = {
-  NONE:    { icon: '✓', color: '#1a7a4a', bg: '#eafaf0' },
-  MONITOR: { icon: '~', color: '#a06a1a', bg: '#fff8ea' },
-  FLAG:    { icon: '!', color: '#c0392b', bg: '#fdecea' },
+  NONE:    { icon: '✓', color: 'var(--green)', bg: 'var(--green-bg)' },
+  MONITOR: { icon: '~', color: 'var(--amber-text)', bg: 'var(--amber-bg)' },
+  FLAG:    { icon: '!', color: 'var(--red)', bg: 'var(--red-bg)' },
 };
 
 export default function SymptomLogSection({ patient }) {
@@ -277,17 +277,17 @@ export default function SymptomLogSection({ patient }) {
       </div>
 
       {criticalFlag.active && (
-        <div style={{ background: '#fdecea', border: '1px solid #f0b4ab', borderRadius: 'var(--radius-md)',
-          padding: '14px 16px', marginBottom: 20, fontSize: 13, color: '#7a2318', lineHeight: 1.5 }}>
+        <div style={{ background: 'var(--red-bg)', border: '1px solid var(--red)', borderRadius: 'var(--radius-md)',
+          padding: '14px 16px', marginBottom: 20, fontSize: 13, color: 'var(--red)', lineHeight: 1.5 }}>
           <strong>A navigator will be reaching out to you.</strong> {criticalFlag.reason}
-          <div style={{ marginTop: 6, fontSize: 12, color: '#a04030' }}>
+          <div style={{ marginTop: 6, fontSize: 12, color: 'var(--red)' }}>
             This can't be cleared from here — a member of our clinical team will follow up directly.
           </div>
         </div>
       )}
 
       {msg.text && (
-        <div style={{ fontSize: 13, marginBottom: 16, color: msg.type === 'error' ? '#c0392b' : '#1a7a4a' }}>
+        <div style={{ fontSize: 13, marginBottom: 16, color: msg.type === 'error' ? 'var(--red)' : 'var(--green)' }}>
           {msg.text}
         </div>
       )}
@@ -337,7 +337,7 @@ export default function SymptomLogSection({ patient }) {
 
                 {!isEditing && !answered && (
                   <button onClick={() => setEditingCode(q.code)}
-                    style={{ fontSize: 12, color: 'var(--brand-primary, #0d1e35)', background: 'none',
+                    style={{ fontSize: 12, color: 'var(--brand-primary, var(--text-primary))', background: 'none',
                       border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)',
                       padding: '6px 12px', cursor: 'pointer' }}>
                     Answer this question
@@ -356,7 +356,7 @@ export default function SymptomLogSection({ patient }) {
                         }}
                         style={{ textAlign: 'left', fontSize: 13, padding: '8px 12px',
                           border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)',
-                          background: opt.critical ? '#fdecea' : 'var(--bg-subtle)',
+                          background: opt.critical ? 'var(--red-bg)' : 'var(--bg-subtle)',
                           cursor: saving ? 'default' : 'pointer' }}>
                         {opt.text}
                       </button>

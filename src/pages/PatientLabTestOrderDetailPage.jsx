@@ -10,19 +10,19 @@ import { labTestOrderAPI } from '../services/api';
 
 // ── Status colours (matches PatientLabTestsPage) ──────────────────────────
 const STATUS_COLORS = {
-  ORDERED:          { bg: '#fef9c3', color: '#713f12' },
-  CONFIRMED:        { bg: '#e8f5ec', color: '#166534' },
-  PENDING:          { bg: '#fef9c3', color: '#713f12' },
-  COMPLETED:        { bg: '#f0f4ff', color: '#3730a3' },
-  CANCELLED:        { bg: '#fee2e2', color: '#c0392b' },
-  FAILED:           { bg: '#fee2e2', color: '#c0392b' },
-  SAMPLE_COLLECTED: { bg: '#e8f5ec', color: '#166534' },
-  REFUND_REQUESTED: { bg: '#fff7ed', color: '#9a3412' },
-  REFUNDED:         { bg: '#f1f5f9', color: '#475569' },
+  ORDERED:          { bg: 'var(--amber-bg)', color: 'var(--amber-text)' },
+  CONFIRMED:        { bg: 'var(--green-bg)', color: 'var(--green)' },
+  PENDING:          { bg: 'var(--amber-bg)', color: 'var(--amber-text)' },
+  COMPLETED:        { bg: 'var(--blue-bg)', color: 'var(--purple)' },
+  CANCELLED:        { bg: 'var(--red-bg)', color: 'var(--red)' },
+  FAILED:           { bg: 'var(--red-bg)', color: 'var(--red)' },
+  SAMPLE_COLLECTED: { bg: 'var(--green-bg)', color: 'var(--green)' },
+  REFUND_REQUESTED: { bg: 'var(--amber-bg)', color: 'var(--amber-text)' },
+  REFUNDED:         { bg: 'var(--bg-subtle)', color: 'var(--blue)' },
 };
 
 function statusStyle(status) {
-  return STATUS_COLORS[status?.toUpperCase()] ?? { bg: '#f1f5f9', color: '#475569' };
+  return STATUS_COLORS[status?.toUpperCase()] ?? { bg: 'var(--bg-subtle)', color: 'var(--blue)' };
 }
 
 // ── Small helpers ─────────────────────────────────────────────────────────
@@ -175,7 +175,7 @@ function StatusTimeline({ currentStatus }) {
               }}>
                 {done && (
                   <svg width="12" height="12" viewBox="0 0 12 12" fill="none">
-                    <path d="M2 6l3 3 5-5" stroke="#fff" strokeWidth="2"
+                    <path d="M2 6l3 3 5-5" stroke="var(--bg-surface)" strokeWidth="2"
                       strokeLinecap="round" strokeLinejoin="round"/>
                   </svg>
                 )}
@@ -263,11 +263,11 @@ export default function PatientLabTestOrderDetailPage() {
       )}
 
       {error && (
-        <div style={{ padding: 16, background: '#fee2e2', borderRadius: 8,
-          color: '#c0392b', fontSize: 14, marginBottom: 20 }}>
+        <div style={{ padding: 16, background: 'var(--red-bg)', borderRadius: 8,
+          color: 'var(--red)', fontSize: 14, marginBottom: 20 }}>
           {error}
           <button onClick={fetchOrder} style={{ marginLeft: 12, background: 'none',
-            border: 'none', color: '#c0392b', cursor: 'pointer', fontWeight: 600,
+            border: 'none', color: 'var(--red)', cursor: 'pointer', fontWeight: 600,
             textDecoration: 'underline' }}>
             Retry
           </button>
