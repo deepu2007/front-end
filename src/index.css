@@ -1191,6 +1191,10 @@ body {
 
 /* Browser default placeholder colour is not tied to the theme; pin it to a
    token that passes AA on every surface in both themes. */
+/* Links inside alerts took the browser's default blue/purple — unreadable on
+   the dark theme's info alert. Inherit the alert's own text colour. */
+.alert a { color: inherit; }
+
 input::placeholder, textarea::placeholder { color: var(--text-muted); opacity: 1; }
 
 .btn:disabled { opacity: 0.5; cursor: not-allowed; }

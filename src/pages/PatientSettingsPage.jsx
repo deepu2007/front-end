@@ -564,15 +564,15 @@ export default function PatientSettingsPage() {
       <div style={{
         display: 'flex', alignItems: 'center', gap: 16,
         marginBottom: avatarMsg.text ? 8 : 28,
-        background: 'linear-gradient(135deg, var(--brand-dark) 0%, #1a3050 100%)',
+        background: 'linear-gradient(135deg, var(--brand-dark) 0%, var(--brand-navy) 100%)',
         borderRadius: 'var(--radius-lg)', padding: '22px 28px',
       }}>
         <div style={{ position: 'relative', flexShrink: 0 }}>
           <div style={{
             width: 56, height: 56, borderRadius: '50%', overflow: 'hidden',
-            background: avatarUrl ? 'transparent' : 'linear-gradient(135deg, var(--brand-accent), #8a6020)',
+            background: avatarUrl ? 'transparent' : 'linear-gradient(135deg, var(--brand-accent), var(--amber-text))',
             display: 'flex', alignItems: 'center', justifyContent: 'center',
-            fontSize: 22, fontWeight: 800, color: '#fff',
+            fontSize: 22, fontWeight: 800, color: 'var(--text-on-brand-dark)',
             boxShadow: '0 0 0 3px rgba(184,132,58,0.3)',
           }}>
             {avatarUrl
@@ -594,7 +594,7 @@ export default function PatientSettingsPage() {
               opacity: avatarSaving ? 0.6 : 1,
             }}
           >
-            <span aria-hidden="true" style={{ fontSize: 11, color: '#fff' }}>📷</span>
+            <span aria-hidden="true" style={{ fontSize: 11, color: 'var(--text-on-brand-dark)' }}>📷</span>
           </button>
           <input
             ref={avatarInputRef}
@@ -606,7 +606,7 @@ export default function PatientSettingsPage() {
         </div>
         <div>
           <div style={{ fontFamily: 'var(--font-display)', fontSize: 20,
-            fontWeight: 700, color: '#fff', marginBottom: 3 }}>
+            fontWeight: 700, color: 'var(--text-on-brand-dark)', marginBottom: 3 }}>
             {patient?.firstName} {patient?.lastName}
           </div>
           <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.6)' }}>
@@ -631,9 +631,9 @@ export default function PatientSettingsPage() {
       {avatarMsg.text && (
         <div style={{
           padding: '8px 14px', borderRadius: 8, fontSize: 12.5, marginBottom: 20,
-          background: avatarMsg.type === 'success' ? '#f0fdf4' : '#fee2e2',
-          color:      avatarMsg.type === 'success' ? '#166534' : '#c0392b',
-          border:     `1px solid ${avatarMsg.type === 'success' ? '#86efac' : '#fca5a5'}`,
+          background: avatarMsg.type === 'success' ? 'var(--green-bg)' : 'var(--red-bg)',
+          color:      avatarMsg.type === 'success' ? 'var(--green)' : 'var(--red)',
+          border:     `1px solid ${avatarMsg.type === 'success' ? 'var(--green)' : 'var(--red)'}`,
         }}>
           {avatarMsg.type === 'success' ? '✓ ' : '⚠️ '}{avatarMsg.text}
         </div>
@@ -673,9 +673,9 @@ export default function PatientSettingsPage() {
         {profileMsg.text && (
           <div style={{
             padding: '10px 14px', borderRadius: 8, fontSize: 13, marginBottom: 16,
-            background: profileMsg.type === 'success' ? '#f0fdf4' : '#fee2e2',
-            color:      profileMsg.type === 'success' ? '#166534' : '#c0392b',
-            border:     `1px solid ${profileMsg.type === 'success' ? '#86efac' : '#fca5a5'}`,
+            background: profileMsg.type === 'success' ? 'var(--green-bg)' : 'var(--red-bg)',
+            color:      profileMsg.type === 'success' ? 'var(--green)' : 'var(--red)',
+            border:     `1px solid ${profileMsg.type === 'success' ? 'var(--green)' : 'var(--red)'}`,
           }}>
             {profileMsg.type === 'success' ? '✓ ' : '⚠️ '}{profileMsg.text}
           </div>
@@ -683,7 +683,7 @@ export default function PatientSettingsPage() {
         <form onSubmit={handleUpdateProfile}>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14, marginBottom: 14 }}>
             <div>
-              <label style={labelStyle}>First Name <span style={{ color: '#c0392b' }}>*</span></label>
+              <label style={labelStyle}>First Name <span style={{ color: 'var(--red)' }}>*</span></label>
               <input
                 style={inputStyle()}
                 type="text" value={profileForm.firstName}
@@ -694,7 +694,7 @@ export default function PatientSettingsPage() {
               />
             </div>
             <div>
-              <label style={labelStyle}>Last Name <span style={{ color: '#c0392b' }}>*</span></label>
+              <label style={labelStyle}>Last Name <span style={{ color: 'var(--red)' }}>*</span></label>
               <input
                 style={inputStyle()}
                 type="text" value={profileForm.lastName}
@@ -717,7 +717,7 @@ export default function PatientSettingsPage() {
             />
           </div>
           <div style={{ marginBottom: 20 }}>
-            <label style={labelStyle}>Gender <span style={{ color: '#c0392b' }}>*</span></label>
+            <label style={labelStyle}>Gender <span style={{ color: 'var(--red)' }}>*</span></label>
             <select
               className="form-select"
               style={inputStyle()}
@@ -733,7 +733,7 @@ export default function PatientSettingsPage() {
               <option value="OTHER">Other</option>
             </select>
             {!profile?.gender && (
-              <div style={{ fontSize: 11, color: '#c0392b', marginTop: 4 }}>
+              <div style={{ fontSize: 11, color: 'var(--red)', marginTop: 4 }}>
                 Missing from your profile — some health assessments rely on this. Please set it.
               </div>
             )}
@@ -755,7 +755,7 @@ export default function PatientSettingsPage() {
             style={{
               padding: '11px 24px', borderRadius: 'var(--radius-md)',
               background: profileSaving ? 'var(--text-muted)' : 'var(--brand-accent)',
-              border: 'none', color: '#fff', fontWeight: 600, fontSize: 14,
+              border: 'none', color: 'var(--text-on-brand-dark)', fontWeight: 600, fontSize: 14,
               cursor: profileSaving ? 'not-allowed' : 'pointer', fontFamily: 'inherit',
             }}
           >
@@ -771,9 +771,9 @@ export default function PatientSettingsPage() {
         {assistantMsg.text && (
           <div style={{
             padding: '10px 14px', borderRadius: 8, fontSize: 13, marginBottom: 16,
-            background: assistantMsg.type === 'success' ? '#f0fdf4' : '#fee2e2',
-            color:      assistantMsg.type === 'success' ? '#166534' : '#c0392b',
-            border:     `1px solid ${assistantMsg.type === 'success' ? '#86efac' : '#fca5a5'}`,
+            background: assistantMsg.type === 'success' ? 'var(--green-bg)' : 'var(--red-bg)',
+            color:      assistantMsg.type === 'success' ? 'var(--green)' : 'var(--red)',
+            border:     `1px solid ${assistantMsg.type === 'success' ? 'var(--green)' : 'var(--red)'}`,
           }}>
             {assistantMsg.type === 'success' ? '✓ ' : '⚠️ '}{assistantMsg.text}
           </div>
@@ -866,9 +866,9 @@ export default function PatientSettingsPage() {
         {themeMsg.text && (
           <div style={{
             padding: '10px 14px', borderRadius: 8, fontSize: 13, marginBottom: 16,
-            background: themeMsg.type === 'success' ? '#f0fdf4' : '#fee2e2',
-            color:      themeMsg.type === 'success' ? '#166534' : '#c0392b',
-            border:     `1px solid ${themeMsg.type === 'success' ? '#86efac' : '#fca5a5'}`,
+            background: themeMsg.type === 'success' ? 'var(--green-bg)' : 'var(--red-bg)',
+            color:      themeMsg.type === 'success' ? 'var(--green)' : 'var(--red)',
+            border:     `1px solid ${themeMsg.type === 'success' ? 'var(--green)' : 'var(--red)'}`,
           }}>
             {themeMsg.type === 'success' ? '✓ ' : '⚠️ '}{themeMsg.text}
           </div>
@@ -935,9 +935,9 @@ export default function PatientSettingsPage() {
         {pwMsg.text && (
           <div style={{
             padding: '10px 14px', borderRadius: 8, fontSize: 13, marginBottom: 16,
-            background: pwMsg.type === 'success' ? '#f0fdf4' : '#fee2e2',
-            color:      pwMsg.type === 'success' ? '#166534' : '#c0392b',
-            border:     `1px solid ${pwMsg.type === 'success' ? '#86efac' : '#fca5a5'}`,
+            background: pwMsg.type === 'success' ? 'var(--green-bg)' : 'var(--red-bg)',
+            color:      pwMsg.type === 'success' ? 'var(--green)' : 'var(--red)',
+            border:     `1px solid ${pwMsg.type === 'success' ? 'var(--green)' : 'var(--red)'}`,
           }}>
             {pwMsg.type === 'success' ? '✓ ' : '⚠️ '}{pwMsg.text}
           </div>
@@ -967,7 +967,7 @@ export default function PatientSettingsPage() {
         </div>
         <form onSubmit={handleChangePassword} style={{ maxWidth: 380 }}>
           <div style={{ marginBottom: 14 }}>
-            <label style={labelStyle}>New Password <span style={{ color: '#c0392b' }}>*</span></label>
+            <label style={labelStyle}>New Password <span style={{ color: 'var(--red)' }}>*</span></label>
             <div style={{ position: 'relative' }}>
               <input
                 style={inputStyle({ paddingRight: 56 })}
@@ -990,7 +990,7 @@ export default function PatientSettingsPage() {
             </div>
           </div>
           <div style={{ marginBottom: 20 }}>
-            <label style={labelStyle}>Confirm Password <span style={{ color: '#c0392b' }}>*</span></label>
+            <label style={labelStyle}>Confirm Password <span style={{ color: 'var(--red)' }}>*</span></label>
             <input
               style={inputStyle()}
               type={showPw ? 'text' : 'password'}
@@ -1001,7 +1001,7 @@ export default function PatientSettingsPage() {
               onBlur={e  => (e.target.style.borderColor = 'var(--border)')}
             />
             {pwForm.confirmPassword && pwForm.newPassword !== pwForm.confirmPassword && (
-              <div style={{ fontSize: 12, color: '#c0392b', marginTop: 4 }}>
+              <div style={{ fontSize: 12, color: 'var(--red)', marginTop: 4 }}>
                 Passwords do not match
               </div>
             )}
@@ -1012,7 +1012,7 @@ export default function PatientSettingsPage() {
             style={{
               padding: '11px 24px', borderRadius: 'var(--radius-md)',
               background: pwSaving ? 'var(--text-muted)' : 'var(--brand-dark)',
-              border: 'none', color: '#fff', fontWeight: 600, fontSize: 14,
+              border: 'none', color: 'var(--text-on-brand-dark)', fontWeight: 600, fontSize: 14,
               cursor: pwSaving ? 'not-allowed' : 'pointer', fontFamily: 'inherit',
             }}
           >
