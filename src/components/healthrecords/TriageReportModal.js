@@ -604,7 +604,7 @@ function ScoreBar({ score, level }) {
 }
 
 // Biomarker hero card — matches template .bm-card design
-function BmCard({ m }) {
+function BmCard({ m, readOnly = false }) {
   const badgeCls = statusCls(m.status);
   const trendColor = m.status === 'bad' ? 'var(--rpt-bad)' : m.status === 'warn' ? 'var(--rpt-gold)' : 'var(--rpt-good)';
   return (
@@ -618,8 +618,8 @@ function BmCard({ m }) {
         {m.unit && <span className="rpt-bm-unit">{m.unit}</span>}
       </div>
       <div className="rpt-bm-foot">
-        <span className="rpt-bm-range">{m.range}</span>
-        <span className={`rpt-badge ${badgeCls}`} style={{ fontSize:9.5, padding:'1px 7px' }}>
+        {!readOnly && <span className="rpt-bm-range">{m.range}</span>}
+        <span className={`rpt-badge ${badgeCls}`} style={{ fontSize:9.5, padding:'1px 7px', marginLeft: readOnly ? 'auto' : undefined }}>
           {m.status === 'bad' ? 'OUT OF RANGE' : m.status === 'warn' ? 'BORDERLINE' : 'OPTIMAL'}
         </span>
       </div>
@@ -707,11 +707,11 @@ function OverviewTab({ triage, markers, missing, hideAcuteAlert = false, readOnl
       {heroMarkers.length > 0 && (
         <div>
           <div className="rpt-sh">
-            <div className="rpt-st">Key Biomarkers <span className="a">· Tier 01</span></div>
+            <div className="rpt-st">Key Biomarkers{!readOnly && <span className="a"> · Tier 01</span>}</div>
             <div className="rpt-ss">{heroMarkers.length} of {markers.length} markers · prioritised by clinical signal</div>
           </div>
           <div className="rpt-bm-grid">
-            {heroMarkers.map((m, i) => <BmCard key={i} m={m} />)}
+            {heroMarkers.map((m, i) => <BmCard key={i} m={m} readOnly={readOnly} />)}
           </div>
         </div>
       )}
@@ -1522,7 +1522,7 @@ function TrajChart({ markerName, unit, points, xPositions, drawDates, currentDra
 
 // ── Tab 04 — Trajectory ───────────────────────────────────────────────────────
 
-function TrajectoryTab({ triage, markers, history, healthRecord, patient }) {
+function TrajectoryTab({ triage, markers, history, healthRecord, patient, readOnly = false }) {
   const score = triage.consensusRiskScore ?? 0;
   const hasHistory = history && history.length > 0;
 
@@ -1678,7 +1678,7 @@ function TrajectoryTab({ triage, markers, history, healthRecord, patient }) {
       {/* Editorial header */}
       <div style={{ marginBottom:24 }}>
         <div style={{ fontSize:10, textTransform:'uppercase', letterSpacing:'.16em', color:'var(--rpt-gold)', fontWeight:600, marginBottom:10, fontFamily:'var(--rpt-fs)' }}>
-          Tier 01 | Trajectory Intelligence
+          {readOnly ? 'Trajectory Intelligence' : 'Tier 01 | Trajectory Intelligence'}
         </div>
         <div style={{ fontFamily:'var(--rpt-ff)', fontSize:32, fontWeight:500, color:'var(--rpt-navy)', lineHeight:1.1, marginBottom:8 }}>
           A single result is a snapshot.
@@ -2919,7 +2919,7 @@ export default function TriageReportModal({
             {tab === 'overview'    && <OverviewTab    triage={triageResult} markers={markers} missing={allMissing} readOnly={readOnly} />}
             {tab === 'deterministic' && <DeterministicMarkersTab m3={m3Evidence} triage={triageResult} readOnly={readOnly} />}
             {tab === 'risk' && !readOnly && <RiskErrorBoundary><RiskTab triage={triageResult} markers={markers} /></RiskErrorBoundary>}
-            {tab === 'trajectory'  && <TrajectoryTab  triage={triageResult} markers={markers} history={triageHistory} healthRecord={healthRecord} patient={patient} />}
+            {tab === 'trajectory'  && <TrajectoryTab  triage={triageResult} markers={markers} history={triageHistory} healthRecord={healthRecord} patient={patient} readOnly={readOnly} />}
             {tab === 'convergence' && !readOnly && <ConvergenceTab triage={triageResult} markers={markers} />}
             {tab === 'actions'     && <ActionPlanTab  triage={triageResult} missing={allMissing} patientId={patient?.id} recordId={healthRecord?.id} navigatorId={navigatorId} patient={patient} drawDate={healthRecord?.drawDate} readOnly={readOnly} />}
             {tab === 'careplan' && !readOnly && <CarePlanTab triage={triageResult} />}
