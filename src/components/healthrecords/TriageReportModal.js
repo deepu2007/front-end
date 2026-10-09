@@ -1550,8 +1550,8 @@ function TrajectoryTab({ triage, markers, history, healthRecord, patient }) {
 
     // Compute x positions as REAL month offsets from the current draw (x=0)
     // e.g. a draw 8 months ago → x = -8
-    const monthDiff = (d1, d2) =>
-      (d1.getFullYear() - d2.getFullYear()) * 12 + (d1.getMonth() - d2.getMonth());
+    // Fractional months so same-month draws don't collapse onto one x.
+    const monthDiff = (d1, d2) => (d1 - d2) / (30.4375 * 24 * 3600 * 1000);
 
     const xPositions = allDates.map(d => monthDiff(d, currentDrawDate));
     // xPositions last element is always 0 (current draw)
@@ -1567,7 +1567,7 @@ function TrajectoryTab({ triage, markers, history, healthRecord, patient }) {
     if (allDates.length > 1) {
       const d1 = allDates[allDates.length - 2];
       const d2 = allDates[allDates.length - 1];
-      const mo = (d2.getFullYear() - d1.getFullYear()) * 12 + (d2.getMonth() - d1.getMonth());
+      const mo = monthDiff(d2, d1);
       estSlope = mo > 0 ? (allPoints[allPoints.length-1] - allPoints[allPoints.length-2]) / mo : 0;
     }
     const cappedEst = Math.max(-Math.abs(currVal)*0.025, Math.min(Math.abs(currVal)*0.025, estSlope));
