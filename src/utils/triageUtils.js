@@ -512,8 +512,9 @@ export function buildMarkerChartData(markerName, markers, history, currentDrawDa
   const currVal = parseFloat(current.value);
   if (isNaN(currVal)) return null;
 
-  const monthDiff = (d1, d2) =>
-    (d1.getFullYear() - d2.getFullYear()) * 12 + (d1.getMonth() - d2.getMonth());
+  // Fractional months, not calendar-month buckets: two draws in the same month
+  // (13 Aug / 21 Aug) must not collapse onto the same x and hide one point.
+  const monthDiff = (d1, d2) => (d1 - d2) / (30.4375 * 24 * 3600 * 1000);
 
   const historicalPts = (history || []).map(h => {
     const hMarkers = parseHistoryMarkers ? parseHistoryMarkers(h) : [];

@@ -629,7 +629,7 @@ function BmCard({ m }) {
 
 // ── Tab 01 — Overview ─────────────────────────────────────────────────────────
 
-function OverviewTab({ triage, markers, missing, hideAcuteAlert = false }) {
+function OverviewTab({ triage, markers, missing, hideAcuteAlert = false, readOnly = false }) {
   const level = rl(triage.deterministicRiskLevel);
   const score = headlineScore(triage);
   // Show top 8 markers as hero cards (worst status first)
@@ -674,18 +674,6 @@ function OverviewTab({ triage, markers, missing, hideAcuteAlert = false }) {
         </div>
       </div>
 
-      {/* AI insight box */}
-      {triage.claudeKeyFindings && (
-        <div className="rpt-ai">
-          <div className="rpt-ai-glyph">🧠</div>
-          <div>
-            <div className="rpt-ai-lbl">Claude · Clinical Intelligence</div>
-            <div className="rpt-ai-title">Key Findings</div>
-            <div className="rpt-ai-body">{triage.claudeKeyFindings}</div>
-          </div>
-        </div>
-      )}
-
       {/* Key biomarker hero cards */}
       {heroMarkers.length > 0 && (
         <div>
@@ -709,7 +697,7 @@ function OverviewTab({ triage, markers, missing, hideAcuteAlert = false }) {
         </div>
       )}
 
-      {missing.length > 0 && (
+      {!readOnly && missing.length > 0 && (
         <div className="rpt-missing">
           <span>⚠</span>
           <div>
@@ -859,7 +847,7 @@ function DeterministicMarkersTab({ m3, triage, readOnly = false }) {
       {/* Shown, not scored. "We don't recognise this" and "policy forbids
           this from scoring" are different statements to a clinician, and
           the outgoing model made them indistinguishable. */}
-      {m3.unscored.length > 0 && (
+      {!readOnly && m3.unscored.length > 0 && (
         <div className="rpt-panel" style={{ marginTop:10, opacity:.85 }}>
           <div className="rpt-panel-head">
             <div className="rpt-panel-title" style={{ color:'var(--rpt-ink-4)' }}>Shown but Not Scored</div>
@@ -1562,8 +1550,8 @@ function TrajectoryTab({ triage, markers, history, healthRecord, patient }) {
 
     // Compute x positions as REAL month offsets from the current draw (x=0)
     // e.g. a draw 8 months ago → x = -8
-    const monthDiff = (d1, d2) =>
-      (d1.getFullYear() - d2.getFullYear()) * 12 + (d1.getMonth() - d2.getMonth());
+    // Fractional months so same-month draws don't collapse onto one x.
+    const monthDiff = (d1, d2) => (d1 - d2) / (30.4375 * 24 * 3600 * 1000);
 
     const xPositions = allDates.map(d => monthDiff(d, currentDrawDate));
     // xPositions last element is always 0 (current draw)
@@ -1579,7 +1567,7 @@ function TrajectoryTab({ triage, markers, history, healthRecord, patient }) {
     if (allDates.length > 1) {
       const d1 = allDates[allDates.length - 2];
       const d2 = allDates[allDates.length - 1];
-      const mo = (d2.getFullYear() - d1.getFullYear()) * 12 + (d2.getMonth() - d1.getMonth());
+      const mo = monthDiff(d2, d1);
       estSlope = mo > 0 ? (allPoints[allPoints.length-1] - allPoints[allPoints.length-2]) / mo : 0;
     }
     const cappedEst = Math.max(-Math.abs(currVal)*0.025, Math.min(Math.abs(currVal)*0.025, estSlope));
@@ -2718,10 +2706,17 @@ function LifestyleTab({ triage, patientId, recordId, audience = 'staff' }) {
 }
 
 export default function TriageReportModal({
-  triageResult, healthRecord, patient, triageHistory = [], onClose, readOnly = false,
+  triageResult, healthRecord, patient, triageHistory = [], onClose, readOnly: readOnlyProp = false,
   onReevaluated,
 }) {
   const [tab, setTab] = useState('overview');
+  // Staff (navigator/doctor) can preview the report exactly as the patient sees
+  // it. The patient login passes readOnly itself and gets no toggle. Everything
+  // downstream keys off the derived `readOnly`, so the preview is the real
+  // patient render, not a lookalike.
+  const [viewAsPatient, setViewAsPatient] = useState(false);
+  const readOnly = readOnlyProp || viewAsPatient;
+  const switchView = (asPatient) => { setViewAsPatient(asPatient); setTab('overview'); };
   // Read navigatorId here at modal level — always mounted, always inside AuthProvider context.
   // Passed down as prop to ActionPlanTab so it doesn't need its own useAuth() call.
   const { user } = useAuth();
@@ -2855,6 +2850,12 @@ export default function TriageReportModal({
             <span>Generated <strong>{fmtLong(triageResult.createdAt)}</strong></span>
           </div>
           <div className="rpt-chrome-actions">
+            {!readOnlyProp && (
+              <div role="group" aria-label="Report view" style={{ display:'inline-flex', gap:4, marginRight:6 }}>
+                <button type="button" className={`rpt-btn ${viewAsPatient ? '' : 'primary'}`} aria-pressed={!viewAsPatient} onClick={() => switchView(false)}>Staff view</button>
+                <button type="button" className={`rpt-btn ${viewAsPatient ? 'primary' : ''}`} aria-pressed={viewAsPatient} onClick={() => switchView(true)}>Patient view</button>
+              </div>
+            )}
             <button type="button" className="rpt-btn primary" onClick={handleDownload}>⬇ Download PDF</button>
             <button type="button" className="rpt-btn ghost" onClick={onClose} title="Close (Esc)">✕</button>
           </div>
@@ -2914,7 +2915,7 @@ export default function TriageReportModal({
 
           {/* Tab panels */}
           <div className="rpt-tab-panel">
-            {tab === 'overview'    && <OverviewTab    triage={triageResult} markers={markers} missing={allMissing} />}
+            {tab === 'overview'    && <OverviewTab    triage={triageResult} markers={markers} missing={allMissing} readOnly={readOnly} />}
             {tab === 'deterministic' && <DeterministicMarkersTab m3={m3Evidence} triage={triageResult} readOnly={readOnly} />}
             {tab === 'risk' && !readOnly && <RiskErrorBoundary><RiskTab triage={triageResult} markers={markers} /></RiskErrorBoundary>}
             {tab === 'trajectory'  && <TrajectoryTab  triage={triageResult} markers={markers} history={triageHistory} healthRecord={healthRecord} patient={patient} />}

@@ -283,7 +283,7 @@ export const buildPrintHtml = (reportId, patient, triage, markers, missing, heal
   const sevPill = (sev) => `<span style="font-size:10px;font-weight:600;padding:2px 8px;border-radius:99px;background:${statusBg(sevTone(sev))};color:${statusColor(sevTone(sev))};text-transform:uppercase;letter-spacing:.04em">${esc(sev || '—')}</span>`;
   const mkCell = (content) => `<td style="padding:9px 8px;border-bottom:1px solid #EDE4CF">${content}</td>`;
 
-  const missingHtml = missing.length > 0 ? `
+  const missingHtml = !readOnly && missing.length > 0 ? `
     <div style="background:#F4EBCF;border:1px solid #EFE3C0;border-radius:8px;padding:10px 14px;margin:16px 0;font-size:12px;color:#7a5a10">
       ⚠ <strong>Missing markers:</strong> ${missing.join(', ')}
     </div>` : '';
@@ -534,16 +534,6 @@ ${triage.consensusRiskScore != null ? `
   }</span>` : ''}
 </div>` : ''}
 
-${triage.claudeKeyFindings ? `
-<div class="ai-box">
-  <div class="ai-glyph">🧠</div>
-  <div>
-    <div class="ai-lbl">Claude · Clinical Intelligence</div>
-    <div class="ai-title">Key Findings</div>
-    <div class="ai-body">${triage.claudeKeyFindings}</div>
-  </div>
-</div>` : ''}
-
 ${markers.length > 0 ? `
 <div class="section-title">Key Biomarkers</div>
 <div class="bm-grid">
@@ -580,7 +570,7 @@ ${m3.scored.length > 0 ? `
 ${m3.scored.map(m =>
   `<tr>${mkCell(`${esc((m.name || m.code || '—').toUpperCase())}${m.code ? `<br><span style="font-family:monospace;font-size:10px;color:#8A8F9D">${esc(m.code)}</span>` : ''}`)}${mkCell(`${esc(m.value ?? '—')} <span style="font-size:10px;color:#8A8F9D">${esc(m.unit || '')}</span>`)}${mkCell(`<span style="font-family:monospace;font-size:11px;color:#8A8F9D">${esc(m.range || (m.system ? m.system.charAt(0) + m.system.slice(1).toLowerCase() : '—'))}</span>`)}${mkCell(sevPill(m.severity))}</tr>`).join('')}
 </tbody></table>` : ''}
-${m3.unscored.length > 0 ? `
+${!readOnly && m3.unscored.length > 0 ? `
 <div class="note keep" style="margin-top:8px">Shown but not scored — listed because "not recognised" and "excluded by rule" are different findings.</div>
 <table class="mk-table" style="margin-top:6px"><thead><tr><th>Marker</th><th>Value</th><th>Why not counted</th></tr></thead><tbody>
 ${m3.unscored.map(m =>
