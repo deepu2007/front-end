@@ -130,17 +130,41 @@ const headlineScore = (t) =>
  * a verdict but no evidence (evaluated before V95), which renders as the
  * score with no marker list rather than as an error.
  */
-const parseModel3Evidence = (raw) => {
+const parseModel3Evidence = (raw, claudeRaw) => {
   const empty = { scored: [], unscored: [], systems: {} };
   if (!raw) return empty;
   try {
     const doc = typeof raw === 'string' ? JSON.parse(raw) : raw;
+    const scored   = Array.isArray(doc?.scored)   ? doc.scored   : [];
+    const unscored = Array.isArray(doc?.unscored) ? doc.unscored : [];
     return {
-      scored:   Array.isArray(doc?.scored)   ? doc.scored   : [],
-      unscored: Array.isArray(doc?.unscored) ? doc.unscored : [],
+      scored:   fillMissingValues(scored, claudeRaw),
+      unscored: fillMissingValues(unscored, claudeRaw),
       systems:  doc?.systems && typeof doc.systems === 'object' ? doc.systems : {},
     };
   } catch { return empty; }
+};
+
+/**
+ * Evidence rows saved before the value/unit fields were added (early Sep 2026
+ * evaluations) have a code and severity but no reading. Fill them from the SAME
+ * triage's own extracted markers, joined on canonical_code, so a row never shows
+ * another draw's number. Only an unambiguous join is used: if two extracted
+ * markers share a code (e.g. a ratio mis-tagged with a component's code) the
+ * row stays blank rather than guessing.
+ */
+const fillMissingValues = (rows, claudeRaw) => {
+  if (!rows.some(r => r && r.value == null && r.code)) return rows;
+  const markers = parseJson(claudeRaw)?.markers;
+  if (!Array.isArray(markers)) return rows;
+  const byCode = {};
+  markers.forEach(m => { if (m?.canonical_code) (byCode[m.canonical_code] ||= []).push(m); });
+  return rows.map(r => {
+    if (!r || r.value != null || !r.code) return r;
+    const hits = byCode[r.code];
+    if (!hits || hits.length !== 1 || hits[0].value == null) return r;
+    return { ...r, value: hits[0].value, unit: r.unit ?? hits[0].unit ?? null };
+  });
 };
 
 /** Why a marker could not be scored, in words a clinician reads rather than an enum. */
@@ -2805,7 +2829,7 @@ export default function TriageReportModal({
   // Model 3's evidence (V95). Shape differs from rfFeatureFlags: an object
   // with scored/unscored/systems rather than a flat array, because a marker
   // that could NOT count is as informative to a reviewer as one that did.
-  const m3Evidence   = parseModel3Evidence(triageResult.deterministicFeatureFlags);
+  const m3Evidence   = parseModel3Evidence(triageResult.deterministicFeatureFlags, triageResult.claudeRawResponse);
   const missingC     = parseList(triageResult.claudeMissingMarkers);
   const missingRf    = parseList(triageResult.rfMissingKeys);
   // Deduplicate missing markers case-insensitively (e.g. "Troponin I" and "troponin" are the same)
