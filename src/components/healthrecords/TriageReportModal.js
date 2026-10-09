@@ -130,17 +130,41 @@ const headlineScore = (t) =>
  * a verdict but no evidence (evaluated before V95), which renders as the
  * score with no marker list rather than as an error.
  */
-const parseModel3Evidence = (raw) => {
+const parseModel3Evidence = (raw, claudeRaw) => {
   const empty = { scored: [], unscored: [], systems: {} };
   if (!raw) return empty;
   try {
     const doc = typeof raw === 'string' ? JSON.parse(raw) : raw;
+    const scored   = Array.isArray(doc?.scored)   ? doc.scored   : [];
+    const unscored = Array.isArray(doc?.unscored) ? doc.unscored : [];
     return {
-      scored:   Array.isArray(doc?.scored)   ? doc.scored   : [],
-      unscored: Array.isArray(doc?.unscored) ? doc.unscored : [],
+      scored:   fillMissingValues(scored, claudeRaw),
+      unscored: fillMissingValues(unscored, claudeRaw),
       systems:  doc?.systems && typeof doc.systems === 'object' ? doc.systems : {},
     };
   } catch { return empty; }
+};
+
+/**
+ * Evidence rows saved before the value/unit fields were added (early Sep 2026
+ * evaluations) have a code and severity but no reading. Fill them from the SAME
+ * triage's own extracted markers, joined on canonical_code, so a row never shows
+ * another draw's number. Only an unambiguous join is used: if two extracted
+ * markers share a code (e.g. a ratio mis-tagged with a component's code) the
+ * row stays blank rather than guessing.
+ */
+const fillMissingValues = (rows, claudeRaw) => {
+  if (!rows.some(r => r && r.value == null && r.code)) return rows;
+  const markers = parseJson(claudeRaw)?.markers;
+  if (!Array.isArray(markers)) return rows;
+  const byCode = {};
+  markers.forEach(m => { if (m?.canonical_code) (byCode[m.canonical_code] ||= []).push(m); });
+  return rows.map(r => {
+    if (!r || r.value != null || !r.code) return r;
+    const hits = byCode[r.code];
+    if (!hits || hits.length !== 1 || hits[0].value == null) return r;
+    return { ...r, value: hits[0].value, unit: r.unit ?? hits[0].unit ?? null };
+  });
 };
 
 /** Why a marker could not be scored, in words a clinician reads rather than an enum. */
@@ -604,7 +628,7 @@ function ScoreBar({ score, level }) {
 }
 
 // Biomarker hero card — matches template .bm-card design
-function BmCard({ m }) {
+function BmCard({ m, readOnly = false }) {
   const badgeCls = statusCls(m.status);
   const trendColor = m.status === 'bad' ? 'var(--rpt-bad)' : m.status === 'warn' ? 'var(--rpt-gold)' : 'var(--rpt-good)';
   return (
@@ -618,8 +642,8 @@ function BmCard({ m }) {
         {m.unit && <span className="rpt-bm-unit">{m.unit}</span>}
       </div>
       <div className="rpt-bm-foot">
-        <span className="rpt-bm-range">{m.range}</span>
-        <span className={`rpt-badge ${badgeCls}`} style={{ fontSize:9.5, padding:'1px 7px' }}>
+        {!readOnly && <span className="rpt-bm-range">{m.range}</span>}
+        <span className={`rpt-badge ${badgeCls}`} style={{ fontSize:9.5, padding:'1px 7px', marginLeft: readOnly ? 'auto' : undefined }}>
           {m.status === 'bad' ? 'OUT OF RANGE' : m.status === 'warn' ? 'BORDERLINE' : 'OPTIMAL'}
         </span>
       </div>
@@ -707,11 +731,11 @@ function OverviewTab({ triage, markers, missing, hideAcuteAlert = false, readOnl
       {heroMarkers.length > 0 && (
         <div>
           <div className="rpt-sh">
-            <div className="rpt-st">Key Biomarkers <span className="a">· Tier 01</span></div>
+            <div className="rpt-st">Key Biomarkers{!readOnly && <span className="a"> · Tier 01</span>}</div>
             <div className="rpt-ss">{heroMarkers.length} of {markers.length} markers · prioritised by clinical signal</div>
           </div>
           <div className="rpt-bm-grid">
-            {heroMarkers.map((m, i) => <BmCard key={i} m={m} />)}
+            {heroMarkers.map((m, i) => <BmCard key={i} m={m} readOnly={readOnly} />)}
           </div>
         </div>
       )}
@@ -1522,7 +1546,7 @@ function TrajChart({ markerName, unit, points, xPositions, drawDates, currentDra
 
 // ── Tab 04 — Trajectory ───────────────────────────────────────────────────────
 
-function TrajectoryTab({ triage, markers, history, healthRecord, patient }) {
+function TrajectoryTab({ triage, markers, history, healthRecord, patient, readOnly = false }) {
   const score = triage.consensusRiskScore ?? 0;
   const hasHistory = history && history.length > 0;
 
@@ -1678,7 +1702,7 @@ function TrajectoryTab({ triage, markers, history, healthRecord, patient }) {
       {/* Editorial header */}
       <div style={{ marginBottom:24 }}>
         <div style={{ fontSize:10, textTransform:'uppercase', letterSpacing:'.16em', color:'var(--rpt-gold)', fontWeight:600, marginBottom:10, fontFamily:'var(--rpt-fs)' }}>
-          Tier 01 | Trajectory Intelligence
+          {readOnly ? 'Trajectory Intelligence' : 'Tier 01 | Trajectory Intelligence'}
         </div>
         <div style={{ fontFamily:'var(--rpt-ff)', fontSize:32, fontWeight:500, color:'var(--rpt-navy)', lineHeight:1.1, marginBottom:8 }}>
           A single result is a snapshot.
@@ -2805,7 +2829,7 @@ export default function TriageReportModal({
   // Model 3's evidence (V95). Shape differs from rfFeatureFlags: an object
   // with scored/unscored/systems rather than a flat array, because a marker
   // that could NOT count is as informative to a reviewer as one that did.
-  const m3Evidence   = parseModel3Evidence(triageResult.deterministicFeatureFlags);
+  const m3Evidence   = parseModel3Evidence(triageResult.deterministicFeatureFlags, triageResult.claudeRawResponse);
   const missingC     = parseList(triageResult.claudeMissingMarkers);
   const missingRf    = parseList(triageResult.rfMissingKeys);
   // Deduplicate missing markers case-insensitively (e.g. "Troponin I" and "troponin" are the same)
@@ -2919,7 +2943,7 @@ export default function TriageReportModal({
             {tab === 'overview'    && <OverviewTab    triage={triageResult} markers={markers} missing={allMissing} readOnly={readOnly} />}
             {tab === 'deterministic' && <DeterministicMarkersTab m3={m3Evidence} triage={triageResult} readOnly={readOnly} />}
             {tab === 'risk' && !readOnly && <RiskErrorBoundary><RiskTab triage={triageResult} markers={markers} /></RiskErrorBoundary>}
-            {tab === 'trajectory'  && <TrajectoryTab  triage={triageResult} markers={markers} history={triageHistory} healthRecord={healthRecord} patient={patient} />}
+            {tab === 'trajectory'  && <TrajectoryTab  triage={triageResult} markers={markers} history={triageHistory} healthRecord={healthRecord} patient={patient} readOnly={readOnly} />}
             {tab === 'convergence' && !readOnly && <ConvergenceTab triage={triageResult} markers={markers} />}
             {tab === 'actions'     && <ActionPlanTab  triage={triageResult} missing={allMissing} patientId={patient?.id} recordId={healthRecord?.id} navigatorId={navigatorId} patient={patient} drawDate={healthRecord?.drawDate} readOnly={readOnly} />}
             {tab === 'careplan' && !readOnly && <CarePlanTab triage={triageResult} />}
