@@ -171,12 +171,12 @@ export default function UsersPage() {
       {/* Stats */}
       <div className="stats-row fade-in-up delay-1" style={{ gridTemplateColumns: 'repeat(4,1fr)' }}>
         <div className="stat-card"><div className="stat-label">Total Users</div><div className="stat-value">{users.length}</div></div>
-        <div className="stat-card"><div className="stat-label">Active</div><div className="stat-value" style={{ color: 'var(--green)' }}>{users.filter(u => u.isActive).length}</div></div>
-        <div className="stat-card"><div className="stat-label">Navigators</div><div className="stat-value" style={{ color: 'var(--brand-accent)' }}>{users.filter(u => u.role === 'HEALTH_NAVIGATOR').length}</div></div>
-        <div className="stat-card"><div className="stat-label">Admins</div><div className="stat-value" style={{ color: 'var(--purple)' }}>{users.filter(u => u.role === 'ADMIN').length}</div></div>
+        <div className="stat-card"><div className="stat-label">Active</div><div className="stat-value">{users.filter(u => u.isActive).length}</div></div>
+        <div className="stat-card"><div className="stat-label">Navigators</div><div className="stat-value">{users.filter(u => u.role === 'HEALTH_NAVIGATOR').length}</div></div>
+        <div className="stat-card"><div className="stat-label">Admins</div><div className="stat-value">{users.filter(u => u.role === 'ADMIN').length}</div></div>
       </div>
 
-      {error   && <div className="alert alert-error">⚠️ {error}</div>}
+      {error   && <div className="alert alert-error"><Icon name="alert" size={14} /> {error}</div>}
       {success && <div className="alert alert-success">✓ {success}</div>}
       {tempPassword && (
         <div className="alert alert-warning" style={{ display: 'flex', alignItems: 'center',
@@ -255,7 +255,7 @@ export default function UsersPage() {
                             ? 'Patients can start a chat with this user'
                             : 'Hidden from the patient’s “Message a navigator” list'}
                         >
-                          {u.patientMessageable ? '💬 Patient chat' : '🚫 No patient chat'}
+                          {u.patientMessageable ? 'Patient chat' : 'No patient chat'}
                         </span>
                       )}
                     </td>
@@ -270,7 +270,7 @@ export default function UsersPage() {
                     <td>
                       <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                         <button className="btn btn-secondary btn-sm" onClick={() => openEdit(u)}>✏ Edit</button>
-                        <button className="btn btn-ghost btn-sm" onClick={() => { setShowPwForm(u.id); setError(''); }}>🔑 Reset Password</button>
+                        <button className="btn btn-ghost btn-sm" onClick={() => { setShowPwForm(u.id); setError(''); }}>Reset Password</button>
                         {u.id !== currentUser?.id && (
                           <button
                             className={`btn btn-sm ${u.isActive ? 'btn-danger' : 'btn-ghost'}`}
@@ -303,12 +303,12 @@ export default function UsersPage() {
             padding: 32, width: 420, boxShadow: 'var(--shadow-xl)',
           }}>
             <div style={{ fontFamily: 'var(--font-display)', fontSize: 20, fontWeight: 700, marginBottom: 6 }}>
-              🔑 Reset Password
+              Reset Password
             </div>
             <div style={{ fontSize: 13, color: 'var(--text-muted)', marginBottom: 20 }}>
               {users.find(u => u.id === showPwForm)?.firstName} {users.find(u => u.id === showPwForm)?.lastName}
             </div>
-            {error && <div className="alert alert-error" style={{ marginBottom: 16 }}>⚠️ {error}</div>}
+            {error && <div className="alert alert-error" style={{ marginBottom: 16 }}><Icon name="alert" size={14} /> {error}</div>}
             <form onSubmit={handleResetPassword}>
               <div style={{ fontSize: 13, color: 'var(--text-secondary)', marginBottom: 20, lineHeight: 1.6 }}>
                 A new one-time password will be generated and sent to this user on
@@ -333,7 +333,7 @@ export default function UsersPage() {
       {showForm && (
         <div className="form-section fade-in-up" id="user-form" style={{ marginTop: 28 }}>
           <div className="form-section-title">
-            {editId ? '✏️ Edit User' : '➕ Add New User'}
+            {editId ? 'Edit User' : 'Add New User'}
           </div>
           {/* Adding a user means typing SOMEONE ELSE's details, so browser
               autofill only ever offered the admin's own name and email here.

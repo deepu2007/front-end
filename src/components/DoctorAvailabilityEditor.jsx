@@ -17,6 +17,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { doctorAvailabilityAPI, navigatorAvailabilityAPI } from '../services/api';
 
+import Icon from './Icon';
 const DAY_LABELS = {
   1: 'Monday', 2: 'Tuesday', 3: 'Wednesday', 4: 'Thursday',
   5: 'Friday', 6: 'Saturday', 7: 'Sunday',
@@ -24,9 +25,9 @@ const DAY_LABELS = {
 const DAY_ORDER = [1, 2, 3, 4, 5, 6, 7];
 
 const EVENT_META = {
-  WEEKLY_SCHEDULE_UPDATED: { icon: '📅', label: 'Weekly schedule updated' },
-  OVERRIDE_SET:            { icon: '🚫', label: 'Date override set' },
-  OVERRIDE_CLEARED:        { icon: '↩️', label: 'Date override cleared' },
+  WEEKLY_SCHEDULE_UPDATED: { icon: 'calendar', label: 'Weekly schedule updated' },
+  OVERRIDE_SET:            { icon: 'ban', label: 'Date override set' },
+  OVERRIDE_CLEARED:        { icon: 'clock', label: 'Date override cleared' },
 };
 
 function formatWhen(iso) {
@@ -183,7 +184,7 @@ export default function DoctorAvailabilityEditor({ mode, doctorId, kind = 'docto
     <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
       {/* ── Weekly schedule ── */}
       <div className="card">
-        <div className="card-title">📅 Weekly schedule</div>
+        <div className="card-title">Weekly schedule</div>
         {weeklyLoading ? (
           <div className="skeleton" style={{ height: 200, borderRadius: 'var(--radius-sm)' }} />
         ) : (
@@ -232,7 +233,7 @@ export default function DoctorAvailabilityEditor({ mode, doctorId, kind = 'docto
 
       {/* ── Overrides ── */}
       <div className="card">
-        <div className="card-title">🚫 Days off &amp; custom hours</div>
+        <div className="card-title">Days off &amp; custom hours</div>
         <form onSubmit={saveOverride} className="form-grid" style={{ marginBottom: 16 }}>
           <div className="form-group">
             <label className="form-label">Date</label>
@@ -307,7 +308,7 @@ export default function DoctorAvailabilityEditor({ mode, doctorId, kind = 'docto
         <button type="button" onClick={toggleHistory}
           style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 0, width: '100%', textAlign: 'left' }}>
           <div className="card-title" style={{ marginBottom: historyOpen ? 16 : 0 }}>
-            🕓 Change history {historyOpen ? '▾' : '▸'}
+            Change history {historyOpen ? '▾' : '▸'}
           </div>
         </button>
         {historyOpen && (
@@ -324,7 +325,7 @@ export default function DoctorAvailabilityEditor({ mode, doctorId, kind = 'docto
                     display: 'flex', gap: 10, padding: '10px 12px',
                     borderRadius: 'var(--radius-sm)', background: 'var(--bg-subtle)',
                   }}>
-                    <div style={{ fontSize: 16 }} aria-hidden="true">{meta.icon}</div>
+                    <div style={{ fontSize: 16 }} aria-hidden="true"><Icon name={meta.icon} size={16} /></div>
                     <div style={{ flex: 1, minWidth: 0 }}>
                       <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}>
                         <span style={{ fontSize: 13, fontWeight: 600 }}>{meta.label}</span>

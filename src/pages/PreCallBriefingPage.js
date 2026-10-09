@@ -78,7 +78,7 @@ export default function PreCallBriefingPage() {
   if (error) return (
     <AppShell breadcrumbs={breadcrumbs}>
       <div className="pcb-error">
-        <p>⚠️ {error}</p>
+        <p><Icon name="alert" size={14} /> {error}</p>
         <button type="button" onClick={() => navigate(-1)} className="pcb-back-btn">Go back</button>
       </div>
     </AppShell>
