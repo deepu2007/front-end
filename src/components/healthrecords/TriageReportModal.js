@@ -2897,7 +2897,7 @@ export default function TriageReportModal({
                   {patient?.gender && <span>{patient.gender}</span>}
                   {patient?.bloodType && <><span className="rpt-dot" /><span>Blood {patient.bloodType}</span></>}
                   <span className="rpt-dot" />
-                  <span>{healthRecord?.labName || 'Lab Report'}</span>
+                  <span>{/thyrocare/i.test(healthRecord?.labName || '') ? 'Lab Report' : (healthRecord?.labName || 'Lab Report')}</span>
                 </div>
               </div>
             </div>
@@ -2923,7 +2923,7 @@ export default function TriageReportModal({
             {tab === 'convergence' && !readOnly && <ConvergenceTab triage={triageResult} markers={markers} />}
             {tab === 'actions'     && <ActionPlanTab  triage={triageResult} missing={allMissing} patientId={patient?.id} recordId={healthRecord?.id} navigatorId={navigatorId} patient={patient} drawDate={healthRecord?.drawDate} readOnly={readOnly} />}
             {tab === 'careplan' && !readOnly && <CarePlanTab triage={triageResult} />}
-            {tab === 'lifestyle'   && <LifestyleTab   triage={triageResult} patientId={patient?.id} recordId={healthRecord?.id} />}
+            {tab === 'lifestyle'   && <LifestyleTab   triage={triageResult} patientId={patient?.id} recordId={healthRecord?.id} audience={readOnly ? 'patient' : 'staff'} />}
             {tab === 'confounds' && !readOnly && (
               <PatientConfoundsTab
                 patient={patient}

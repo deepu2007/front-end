@@ -492,7 +492,7 @@ body{font-family:"Inter Tight",sans-serif;background:#F4EEE3;color:#1A2841;font-
     <div class="avatar">${initials}</div>
     <div>
       <div class="pname">${fullName}</div>
-      <div class="pmeta">${[patient?.age ? `${patient.age}y` : '', patient?.gender || '', patient?.bloodType ? `Blood ${patient.bloodType}` : '', healthRecord?.labName || '', healthRecord?.fileName || ''].filter(Boolean).join(' · ')}</div>
+      <div class="pmeta">${[patient?.age ? `${patient.age}y` : '', patient?.gender || '', patient?.bloodType ? `Blood ${patient.bloodType}` : '', healthRecord?.labName || '', healthRecord?.fileName || ''].filter(x => x && !/thyrocare/i.test(x)).join(' · ')}</div>
     </div>
   </div>
   <div class="ph-r">
