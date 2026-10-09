@@ -137,13 +137,22 @@ const MARKER_PILL_COLORS = {
 // not a separate page or modal) — same Sparkline component and layout the
 // Current Markers tab's PatientMarkerCard uses for this, just triggered from
 // the results screen's "Key findings" list instead.
+// Hover text for a trend dot: draw date + value.
+const drawLabel = (p) => {
+  const d = p.date ? new Date(p.date) : null;
+  const when = d && !Number.isNaN(d.getTime())
+    ? d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })
+    : 'Draw date unknown';
+  return `${when} · ${p.val} ${p.unit || ''}`.trim();
+};
+
 function MarkerTrend({ points, uid }) {
   const vals = points.map(p => p.val);
   const latest = points[points.length - 1];
   const cfg = MARKER_PILL_COLORS[latest.status?.toLowerCase()] || MARKER_PILL_COLORS.normal;
   return (
     <div style={{ marginTop: 8, paddingTop: 10, borderTop: '1px solid var(--border)' }}>
-      <Sparkline points={vals} color={cfg.color} width={260} height={40} uid={uid} />
+      <Sparkline points={vals} color={cfg.color} width={260} height={40} uid={uid} labels={points.map(drawLabel)} />
       <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 6, fontSize: 11, color: 'var(--text-muted)' }}>
         <span>{points[0].val} {points[0].unit}</span>
         <span style={{ color: cfg.color, fontWeight: 500 }}>→ {latest.val} {latest.unit}</span>

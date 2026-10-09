@@ -162,6 +162,15 @@ function PatientRecommendationCard({ rec }) {
 // LATEST draw's own status (from markerHistory, not the effective-panel
 // status badge above it) so it reads the same as the old Health Story
 // "Marker trends" section this replaced.
+// Hover text for a trend dot: draw date + value.
+const drawLabel = (p) => {
+  const d = p.date ? new Date(p.date) : null;
+  const when = d && !Number.isNaN(d.getTime())
+    ? d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })
+    : 'Draw date unknown';
+  return `${when} · ${p.val} ${p.unit || ''}`.trim();
+};
+
 function MarkerTrendPanel({ points, uid }) {
   const vals   = points.map(p => p.val);
   const latest = points[points.length - 1];
@@ -170,7 +179,7 @@ function MarkerTrendPanel({ points, uid }) {
     : 'var(--green)';
   return (
     <div style={{ marginTop: 10, paddingTop: 10, borderTop: '1px solid var(--border)' }}>
-      <Sparkline points={vals} color={color} width={260} height={40} uid={uid} />
+      <Sparkline points={vals} color={color} width={260} height={40} uid={uid} labels={points.map(drawLabel)} />
       <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 6, fontSize: 11, color: 'var(--text-muted)' }}>
         <span>{points[0].val} {points[0].unit}</span>
         <span style={{ color, fontWeight: 500 }}>→ {latest.val} {latest.unit}</span>
