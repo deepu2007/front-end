@@ -541,7 +541,7 @@ ${markers.slice(0,8).map(m => `
   <div class="bm">
     <div class="bm-name">${m.name}</div>
     <div class="bm-val">${m.value??'—'} <span class="bm-unit">${m.unit}</span></div>
-    <div class="bm-foot"><span class="bm-range">ref ${m.range}</span>
+    <div class="bm-foot">${readOnly ? '<span></span>' : `<span class="bm-range">ref ${m.range}</span>`}
       <span style="font-size:9px;font-weight:600;padding:1px 6px;border-radius:99px;background:${statusBg(m.status)};color:${statusColor(m.status)}">${statusLabel(m.status)}</span>
     </div>
   </div>`).join('')}
@@ -651,7 +651,7 @@ ${readOnly ? '' : (()=>{
 
 ${tabHead(trajNum,'Trajectory', PAGE_BREAK)}
 <div class="keep">
-  <div class="kicker">Tier 01 | Trajectory Intelligence</div>
+  <div class="kicker">${readOnly ? 'Trajectory Intelligence' : 'Tier 01 | Trajectory Intelligence'}</div>
   <div class="headline">A single result is a snapshot.<em>A trajectory shows where you're heading.</em></div>
   <div class="rule"></div>
   <div class="lede">${history.length > 0
