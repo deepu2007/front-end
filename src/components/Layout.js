@@ -18,6 +18,9 @@ const NAV = [
   { to: '/lab-tests',       icon: 'vial', label: 'Lab Tests',       section: null,         hideForDoctor: true },
   { to: '/doctors',         icon: 'hospital', label: 'Doctors',         section: 'Management', hideForDoctor: true },
   { to: '/users',           icon: 'person', label: 'Users',           section: null,         adminOnly: true },
+  // ADMIN / HEALTH_NAVIGATOR only, to match the backend rule — SUPPORT_STAFF would 403,
+  // and the axios interceptor treats a 403 as an expired session and logs them out.
+  { to: '/organizations',   icon: 'people', label: 'Organisations',   section: 'Management', navigatorOrAdminOnly: true },
 
   // ── Navigator only (not Admin/SUPPORT_STAFF — this is a personal
   //    schedule, like the doctor-only "My Availability" item below) ────────
