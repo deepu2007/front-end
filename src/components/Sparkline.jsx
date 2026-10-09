@@ -10,7 +10,9 @@
 // one's fill.
 import React from 'react';
 
-export default function Sparkline({ points, color, width = 200, height = 48, uid }) {
+// `labels` (optional, one string per point) shows as a hover tooltip on each
+// dot — callers pass the draw date + value so a trend can be read per draw.
+export default function Sparkline({ points, color, width = 200, height = 48, uid, labels }) {
   if (!points || points.length < 2) return null;
   const min = Math.min(...points);
   const max = Math.max(...points);
@@ -55,10 +57,20 @@ export default function Sparkline({ points, color, width = 200, height = 48, uid
       <path d={linePathD} fill="none" stroke={color} strokeWidth="2.5"
         strokeLinecap="round" strokeLinejoin="round" />
       {coords.slice(0, -1).map((p, i) => (
-        <circle key={i} cx={p.x} cy={p.y} r="4.5" fill="var(--bg-surface)" stroke={color} strokeWidth="2" />
+        <g key={i}>
+          <circle cx={p.x} cy={p.y} r="4.5" fill="var(--bg-surface)" stroke={color} strokeWidth="2" />
+          {labels?.[i] && (
+            // Larger transparent target so the small dot is easy to hover.
+            <circle cx={p.x} cy={p.y} r="10" fill="transparent" style={{ cursor: 'default' }}>
+              <title>{labels[i]}</title>
+            </circle>
+          )}
+        </g>
       ))}
-      <circle cx={last.x} cy={last.y} r={7 * 3.4} fill={`url(#${glowId})`} />
-      <circle cx={last.x} cy={last.y} r="7" fill={color} />
+      <circle cx={last.x} cy={last.y} r={7 * 3.4} fill={`url(#${glowId})`} pointerEvents="none" />
+      <circle cx={last.x} cy={last.y} r="7" fill={color}>
+        {labels?.[labels.length - 1] && <title>{labels[labels.length - 1]}</title>}
+      </circle>
     </svg>
   );
 }
