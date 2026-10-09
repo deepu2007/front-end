@@ -335,22 +335,31 @@ export default function UsersPage() {
           <div className="form-section-title">
             {editId ? '✏️ Edit User' : '➕ Add New User'}
           </div>
-          <form onSubmit={handleSubmit}>
+          {/* Adding a user means typing SOMEONE ELSE's details, so browser
+              autofill only ever offered the admin's own name and email here.
+              Edit mode keeps the browser's default behaviour. */}
+          <form onSubmit={handleSubmit} autoComplete={editId ? undefined : 'off'}>
             <div className="form-grid">
               <div className="form-group">
                 <label className="form-label">First Name <span className="required">*</span></label>
                 <input className="form-input" value={form.firstName} onChange={set('firstName')}
-                  placeholder="First name" required />
+                  placeholder="First name" required
+                  name={editId ? undefined : 'new-user-first-name'}
+                  autoComplete={editId ? undefined : 'off'} />
               </div>
               <div className="form-group">
                 <label className="form-label">Last Name <span className="required">*</span></label>
                 <input className="form-input" value={form.lastName} onChange={set('lastName')}
-                  placeholder="Last name" required />
+                  placeholder="Last name" required
+                  name={editId ? undefined : 'new-user-last-name'}
+                  autoComplete={editId ? undefined : 'off'} />
               </div>
               <div className="form-group">
                 <label className="form-label">Email <span className="required">*</span></label>
                 <input className="form-input" type="email" value={form.email} onChange={set('email')}
                   placeholder="user@previu.com" required disabled={!!editId}
+                  name={editId ? undefined : 'new-user-email'}
+                  autoComplete={editId ? undefined : 'off'}
                   style={editId ? { background: 'var(--bg-subtle)', color: 'var(--text-muted)' } : {}} />
               </div>
               <div className="form-group">
@@ -401,7 +410,9 @@ export default function UsersPage() {
               <div className="form-group">
                 <label className="form-label">WhatsApp Number</label>
                 <input className="form-input" type="tel" value={form.phone} onChange={set('phone')}
-                  placeholder="e.g. 9876543210" autoComplete="tel" />
+                  placeholder="e.g. 9876543210"
+                  name={editId ? undefined : 'new-user-whatsapp'}
+                  autoComplete={editId ? 'tel' : 'off'} />
                 <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 4 }}>
                   Used for WhatsApp OTP login
                 </div>
