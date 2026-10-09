@@ -629,9 +629,47 @@ function BmCard({ m }) {
 
 // ── Tab 01 — Overview ─────────────────────────────────────────────────────────
 
+/** Ring + score + band + Markers count. Shared by the report header and the
+ *  Overview tab. showScore=false (patient view) drops the ring and the number
+ *  and leaves only the Markers count. */
+function RiskSummary({ triage, markers, showScore = true }) {
+  const headScore = headlineScore(triage);
+  const score  = headScore ?? 0;
+  const rs = 7, ringSize = 86;
+  const r2 = (ringSize - rs) / 2;
+  const C2 = 2 * Math.PI * r2;
+  const offset = C2 * (1 - score / 100);
+  const rColor = score >= 70 ? 'var(--rpt-bad)' : score >= 40 ? 'var(--rpt-warn)' : 'var(--rpt-good)';
+  const nBad = markers.filter(m => m.status === 'bad').length;
+  const nWarn = markers.filter(m => m.status === 'warn').length;
+  return (
+    <div className="rpt-ph-right">
+      {showScore && (
+        <div className="rpt-ring">
+          <svg width={ringSize} height={ringSize}>
+            <circle cx={ringSize/2} cy={ringSize/2} r={r2} fill="none" stroke="var(--rpt-line)" strokeWidth={rs} />
+            <circle cx={ringSize/2} cy={ringSize/2} r={r2} fill="none" stroke={rColor} strokeWidth={rs}
+              strokeDasharray={C2} strokeDashoffset={offset} strokeLinecap="round"
+              transform={`rotate(-90 ${ringSize/2} ${ringSize/2})`} />
+          </svg>
+          <div>
+            <div className="rpt-ring-score">{headScore ?? '—'}<sup>/100</sup></div>
+            <div className="rpt-ring-label">Risk Score</div>
+            <div className="rpt-ring-band" style={{ color:riskColor(triage.deterministicRiskLevel) }}>
+              {headScore != null ? String(triage.deterministicRiskLevel||'—').toUpperCase() : '—'}
+            </div>
+          </div>
+        </div>
+      )}
+      <div className="rpt-sum-stats">
+        {/* Random Forest tile removed (Sep 2026, RF disabled). */}
+        <div><div className="rpt-ss-l">Markers</div><div className={`rpt-ss-v ${nBad > 0 ? 'bad' : nWarn > 0 ? 'warn' : 'good'}`}>{markers.length}</div></div>
+      </div>
+    </div>
+  );
+}
+
 function OverviewTab({ triage, markers, missing, hideAcuteAlert = false, readOnly = false }) {
-  const level = rl(triage.deterministicRiskLevel);
-  const score = headlineScore(triage);
   // Show top 8 markers as hero cards (worst status first)
   const sorted = [...markers].sort((a,b) => {
     const w = { bad:0, warn:1, good:2 };
@@ -657,22 +695,13 @@ function OverviewTab({ triage, markers, missing, hideAcuteAlert = false, readOnl
         </div>
       )}
 
-      {/* Consensus strip */}
-      <div className="rpt-consensus">
-        <div>
-          <div style={{ fontSize:10, textTransform:'uppercase', letterSpacing:'.16em', color:'var(--rpt-ink-4)', marginBottom:5, fontFamily:'var(--rpt-fs)' }}>Risk Score</div>
-          <div style={{ display:'flex', alignItems:'baseline', gap:10 }}>
-            <div className="rpt-consensus-score" style={{ color:riskColor(triage.deterministicRiskLevel) }}>
-              {score ?? '—'}<sup style={{ fontSize:14, color:'var(--rpt-ink-4)', fontFamily:'var(--rpt-fs)' }}>/100</sup>
-            </div>
-            {score != null && <Badge level={level} label={`${String(triage.deterministicRiskLevel||'').toUpperCase()} RISK`} />}
-          </div>
-          <ScoreBar score={score ?? 0} level={level} />
-          <div style={{ fontSize:10.5, color:'var(--rpt-ink-4)', marginTop:3, fontFamily:'var(--rpt-fs)' }}>
-            {triage.triggeredBy === 'AUTO_UPLOAD' ? 'Auto-triggered on upload' : 'Manually triggered'}
-          </div>
+      {/* Same graphic as the report header; patients get no score, so nothing
+          extra here (their header already shows the Markers count). */}
+      {!readOnly && (
+        <div style={{ marginBottom:20 }}>
+          <RiskSummary triage={triage} markers={markers} />
         </div>
-      </div>
+      )}
 
       {/* Key biomarker hero cards */}
       {heroMarkers.length > 0 && (
@@ -785,7 +814,7 @@ function DeterministicMarkersTab({ m3, triage, readOnly = false }) {
         <div className="rpt-panel" style={{ marginBottom:10 }}>
           <div className="rpt-panel-head">
             <div className="rpt-panel-title">Organ Systems</div>
-            <Badge level={rl(triage.deterministicRiskLevel)} label={`Score ${triage.deterministicRiskScore ?? '—'}`} />
+            {!readOnly && <Badge level={rl(triage.deterministicRiskLevel)} label={`Score ${triage.deterministicRiskScore ?? '—'}`} />}
           </div>
           {Object.entries(m3.systems).map(([sys, sev]) => (
             <div key={sys} className="rpt-mrow">
@@ -2789,14 +2818,6 @@ export default function TriageReportModal({
   });
 
   const level  = rl(triageResult.deterministicRiskLevel);
-  const headScore = headlineScore(triageResult);
-  const score  = headScore ?? 0;
-  const rs     = 7, ringSize = 86;
-  const r2     = (ringSize - rs) / 2;
-  const C2     = 2 * Math.PI * r2;
-  const offset = C2 * (1 - score / 100);
-  const rColor = score >= 70 ? 'var(--rpt-bad)' : score >= 40 ? 'var(--rpt-warn)' : 'var(--rpt-good)';
-
   const initials = `${patient?.firstName?.[0]||''}${patient?.lastName?.[0]||''}`.toUpperCase();
   const fullName = `${patient?.firstName||''} ${patient?.lastName||''}`.trim() || 'Patient';
   const reportId = `PRV-${String(patient?.id||'').slice(0,8).toUpperCase()}-${new Date(triageResult.createdAt||Date.now()).toISOString().slice(0,10).replace(/-/g,'')}`;
@@ -2880,27 +2901,7 @@ export default function TriageReportModal({
                 </div>
               </div>
             </div>
-            <div className="rpt-ph-right">
-              <div className="rpt-ring">
-                <svg width={ringSize} height={ringSize}>
-                  <circle cx={ringSize/2} cy={ringSize/2} r={r2} fill="none" stroke="var(--rpt-line)" strokeWidth={rs} />
-                  <circle cx={ringSize/2} cy={ringSize/2} r={r2} fill="none" stroke={rColor} strokeWidth={rs}
-                    strokeDasharray={C2} strokeDashoffset={offset} strokeLinecap="round"
-                    transform={`rotate(-90 ${ringSize/2} ${ringSize/2})`} />
-                </svg>
-                <div>
-                  <div className="rpt-ring-score">{headScore ?? '—'}<sup>/100</sup></div>
-                  <div className="rpt-ring-label">Risk Score</div>
-                  <div className="rpt-ring-band" style={{ color:riskColor(triageResult.deterministicRiskLevel) }}>
-                    {headScore != null ? String(triageResult.deterministicRiskLevel||'—').toUpperCase() : '—'}
-                  </div>
-                </div>
-              </div>
-              <div className="rpt-sum-stats">
-                {/* Random Forest tile removed (Sep 2026, RF disabled). */}
-                <div><div className="rpt-ss-l">Markers</div><div className={`rpt-ss-v ${markers.filter(m=>m.status==='bad').length > 0 ? 'bad' : markers.filter(m=>m.status==='warn').length > 0 ? 'warn' : 'good'}`}>{markers.length}</div></div>
-              </div>
-            </div>
+            <RiskSummary triage={triageResult} markers={markers} showScore={!readOnly} />
           </div>
 
           {/* Tabs */}
