@@ -92,7 +92,7 @@ function ErrorMsg({ msg }) {
  *          an `http`-prefixed result to `window.location.href`, not
  *          `navigate()` — it is a different origin, outside this app's router.
  */
-async function resolvePostLoginRoute(patientId) {
+export async function resolvePostLoginRoute(patientId) {
   if (!patientId) return '/patient/onboarding';
 
   try {
@@ -119,7 +119,7 @@ async function resolvePostLoginRoute(patientId) {
 // A patient route is a same-origin path this app's router handles; anything
 // else (HEAVY_CHAT_URL today) is a different origin that needs a real
 // navigation, not react-router's navigate().
-function goToPostLoginRoute(navigate, route) {
+export function goToPostLoginRoute(navigate, route) {
   if (/^https?:\/\//.test(route)) {
     window.location.href = route;
   } else {

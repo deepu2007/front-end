@@ -78,6 +78,10 @@ const CLEAN_GLOBS = [
   'pages/CtcScreeningFormPage.js',
   'pages/CtcScreeningDetailPage.js',
   'pages/ImportScreeningsPage.jsx',
+  // Corporate onboarding — new in Oct 2026, held to the strict rules from the first commit.
+  'pages/OrganizationsPage.jsx',
+  'pages/OrganizationRosterPage.jsx',
+  'pages/InvitePage.jsx',
   // Type-ahead chat pickers — converged when their dark-theme bug was fixed
   // (the patient picker's card was hardcoded #fff). NewConversationPicker is
   // NOT here yet: it was deliberately left out of that change.
