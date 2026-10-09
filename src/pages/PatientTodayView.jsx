@@ -69,6 +69,9 @@ const VISIBLE_COUNT_MOBILE = 3;
 const VISIBLE_COUNT_DESKTOP = 4;
 const LABEL_W = 130;
 
+// Where the tentative follow-up is booked — with the patient's Navigator.
+const NAVIGATOR_BOOKING_PATH = '/patient/appointments/navigator';
+
 function toHealthScore(riskScore) {
   return riskScore == null ? null : Math.max(0, Math.min(100, 100 - riskScore));
 }
@@ -671,12 +674,15 @@ export default function PatientTodayView({ patient, summary, journey, labReminde
     ...(followUpBooked ? [] : [{
       key: 'follow-up',
       icon: 'calendar',
-      title: 'Book your follow-up',
+      // A follow-up is a check-in with the patient's own Navigator, not a
+      // doctor visit — send them to the Navigator booking card, not the
+      // general doctor-booking flow.
+      title: 'Book an appointment with your Navigator',
       meta: journey.nextMilestone
         ? `Tentative · ${formatShortDate(journey.nextMilestone.date)}`
         : 'Nothing scheduled yet',
       cta: 'Book',
-      to: '/patient/appointments/book',
+      to: NAVIGATOR_BOOKING_PATH,
     }]),
   ];
   // Care-plan items reach us only as a count when no list came back; keep the
@@ -836,7 +842,7 @@ export default function PatientTodayView({ patient, summary, journey, labReminde
               title={formatMarkerText(journey.nextMilestone.label)}
               note={journey.nextMilestone.tentative ? 'Tentative — book to confirm' : formatMarkerText(journey.nextMilestone.detail)}
               noteAction={journey.nextMilestone.tentative ? 'Book' : null}
-              onClick={() => navigate('/patient/appointments/book')}
+              onClick={() => navigate(journey.nextMilestone.tentative ? NAVIGATOR_BOOKING_PATH : '/patient/appointments')}
             />
           )}
         </div>
