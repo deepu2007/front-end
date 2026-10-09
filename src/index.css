@@ -128,6 +128,11 @@
      to teal under the dark theme below so the bottom tab bar's active tab
      matches its mockup without a separate per-theme CSS rule. */
   --nav-active: var(--brand-accent);
+
+  /* Tells the browser which palette to draw its own widgets in — autofill,
+     native select arrows, checkboxes, date pickers. The dark block below
+     flips it with the rest of the theme. */
+  color-scheme: light;
 }
 
 /* ─── Dark theme (patient portal + navigator/admin/support-staff portal,
@@ -198,15 +203,15 @@
   --shadow-lg: 0 12px 32px rgba(0,0,0,0.5), 0 4px 8px rgba(0,0,0,0.3);
   --shadow-xl: 0 24px 64px rgba(0,0,0,0.55);
 
-  /* A native <input type="date">'s calendar-picker icon is drawn near-black
-     by the browser, with no CSS var to hook. Every dark-themed date field
-     (upload's "Date of test", appointment booking, lab test ordering, …)
-     had it silently blending into the dark input it sits inside — the same
-     invisible-on-dark-background class of bug as the care-plan chat button,
-     just from a UA-drawn icon instead of a token collision. invert(1) turns
-     it near-white, which reads correctly against every dark --bg-subtle
-     field in this theme. */
-  --date-picker-indicator-filter: invert(1);
+  /* A native <input type="date">'s calendar-picker icon is drawn by the
+     browser, with no CSS var to hook. Under the light color-scheme it was
+     near-black, blending into every dark-themed date field (upload's "Date
+     of test", appointment booking, lab test ordering, …), so this used to be
+     invert(1). color-scheme: dark below now makes the browser draw it light
+     itself — inverting on top of that would turn it dark again. */
+  --date-picker-indicator-filter: none;
+
+  color-scheme: dark;
 
   --focus-border: var(--teal);
   --focus-ring:   var(--teal-bg);
@@ -1633,6 +1638,53 @@ tbody tr:hover td { background: var(--bg-hover); }
 
 .form-textarea { resize: vertical; min-height: 88px; }
 .form-select { cursor: pointer; }
+
+/* Browser autofill paints its own pale background and dark text over the
+   field, ignoring the rules above — in the dark theme that left the filled
+   fields (Users' first name and email) as light boxes among dark ones. That
+   background can't be overridden directly, so an inset shadow covers it with
+   the theme surface and the long transition stops it ever fading in. The
+   :focus variant re-adds the focus ring, which this shadow would otherwise
+   replace. :-webkit-autofill and :autofill sit in separate rules: a browser
+   that doesn't know one of them drops the whole rule it appears in. */
+.form-input:-webkit-autofill,
+.form-input:-webkit-autofill:hover,
+.form-input:-webkit-autofill:active,
+.form-select:-webkit-autofill,
+.form-textarea:-webkit-autofill,
+.search-input:-webkit-autofill,
+.search-input:-webkit-autofill:hover,
+.search-input:-webkit-autofill:active {
+  -webkit-box-shadow: 0 0 0 1000px var(--bg-surface) inset;
+  box-shadow: 0 0 0 1000px var(--bg-surface) inset;
+  -webkit-text-fill-color: var(--text-primary);
+  caret-color: var(--text-primary);
+  transition: background-color 9999s ease-in-out 0s;
+}
+.form-input:-webkit-autofill:focus,
+.form-select:-webkit-autofill:focus,
+.form-textarea:-webkit-autofill:focus,
+.search-input:-webkit-autofill:focus {
+  -webkit-box-shadow: 0 0 0 1000px var(--bg-surface) inset, 0 0 0 3px var(--focus-ring);
+  box-shadow: 0 0 0 1000px var(--bg-surface) inset, 0 0 0 3px var(--focus-ring);
+  -webkit-text-fill-color: var(--text-primary);
+  caret-color: var(--text-primary);
+}
+.form-input:autofill,
+.form-select:autofill,
+.form-textarea:autofill,
+.search-input:autofill {
+  box-shadow: 0 0 0 1000px var(--bg-surface) inset;
+  -webkit-text-fill-color: var(--text-primary);
+  caret-color: var(--text-primary);
+  transition: background-color 9999s ease-in-out 0s;
+}
+.form-input:autofill:focus,
+.form-select:autofill:focus,
+.form-textarea:autofill:focus,
+.search-input:autofill:focus {
+  box-shadow: 0 0 0 1000px var(--bg-surface) inset, 0 0 0 3px var(--focus-ring);
+}
 
 /* iOS Safari zooms the page when a focused field's font-size is under 16px,
    and never zooms back out — which pushed the chat composer's send button off
