@@ -674,18 +674,6 @@ function OverviewTab({ triage, markers, missing, hideAcuteAlert = false }) {
         </div>
       </div>
 
-      {/* AI insight box */}
-      {triage.claudeKeyFindings && (
-        <div className="rpt-ai">
-          <div className="rpt-ai-glyph">🧠</div>
-          <div>
-            <div className="rpt-ai-lbl">Claude · Clinical Intelligence</div>
-            <div className="rpt-ai-title">Key Findings</div>
-            <div className="rpt-ai-body">{triage.claudeKeyFindings}</div>
-          </div>
-        </div>
-      )}
-
       {/* Key biomarker hero cards */}
       {heroMarkers.length > 0 && (
         <div>
