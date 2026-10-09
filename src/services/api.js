@@ -81,6 +81,58 @@ export const consentAPI = {
 export const isConsentWithdrawn = (err) =>
   err?.response?.status === 423 && err?.response?.data?.error === 'CONSENT_WITHDRAWN';
 
+// The processing gate fails closed: a patient with no consent on file (and no
+// legacy exemption) gets 423 { error: 'CONSENT_REQUIRED' } on the same paths.
+// Distinct from withdrawn — they never gave it, so the way forward is the
+// consent/invitation screen, not Settings > Privacy & consent.
+export const isConsentRequired = (err) =>
+  err?.response?.status === 423 && err?.response?.data?.error === 'CONSENT_REQUIRED';
+
+// ─── Corporate onboarding (staff) ─────────────────────────────────────────
+// ADMIN / HEALTH_NAVIGATOR only. A roster upload creates INVITATIONS, never
+// patients — nobody is a patient until they accept the consent themselves.
+//   importRoster → { created, skipped, invites: [{ row, firstName, lastName,
+//                    employeeRef, claimUrl, expiresAt }], issues: [{ row, message }] }
+//                  claimUrl is returned ONCE; only its hash is stored.
+//   overview     → { organizationId, organizationName, counts: { PENDING, ACCEPTED,
+//                    DECLINED, EXPIRED, REVOKED }, invites: [{ id, status, firstName,
+//                    lastName, maskedPhone, employeeRef, invitedAt, expiresAt }] }
+export const organizationAPI = {
+  list:   () => api.get('/organizations'),
+  create: (name) => api.post('/organizations', { name }),
+  overview: (id) => api.get(`/organizations/${id}/invites`),
+  importRoster: (id, file) => {
+    const form = new FormData();
+    form.append('file', file);
+    return api.post(`/organizations/${id}/invites/import`, form, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    });
+  },
+  revoke: (id, inviteId) => api.post(`/organizations/${id}/invites/${inviteId}/revoke`),
+};
+
+// ─── Corporate onboarding (the invitee) ───────────────────────────────────
+// Public: the link token is the credential, so these must NOT go through the
+// shared `api` instance — its interceptors would attach whatever session happens
+// to be in localStorage and treat a 401/403 as an expired login.
+const publicApi = axios.create({
+  baseURL: API_BASE,
+  headers: { 'Content-Type': 'application/json' },
+});
+
+//   view   → { status, organisationName, firstName, maskedPhone, consentText,
+//              consentVersion, expiresAt }; status other than PENDING means the
+//              invite has ended and every other field is null
+//   accept → the same payload as an OTP login ({ token, patientId, name, ... })
+//   Errors: 404 bad link · 410 ended · 422 wrong code / consent not given ·
+//           429 { error: COOLDOWN | LIMIT_REACHED } · 502 { error: DELIVERY_FAILED }
+export const inviteAPI = {
+  view:    (token) => publicApi.get(`/public/invites/${token}`),
+  sendOtp: (token) => publicApi.post(`/public/invites/${token}/otp`),
+  accept:  (token, body) => publicApi.post(`/public/invites/${token}/accept`, body),
+  decline: (token, otp) => publicApi.post(`/public/invites/${token}/decline`, { otp }),
+};
+
 // ─── Patients ─────────────────────────────────────────────────────────────
 export const patientAPI = {
   list: (params) => {

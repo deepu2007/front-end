@@ -27,6 +27,9 @@ import DoctorsPage          from './pages/DoctorsPage';
 import DoctorAvailabilityPage from './pages/DoctorAvailabilityPage';
 import UsersPage            from './pages/UsersPage';
 import ImportPatientsPage   from './pages/ImportPatientsPage';
+import OrganizationsPage    from './pages/OrganizationsPage';
+import OrganizationRosterPage from './pages/OrganizationRosterPage';
+import InvitePage           from './pages/InvitePage';
 import CtcScreeningListPage from './pages/CtcScreeningListPage';
 import CtcScreeningFormPage from './pages/CtcScreeningFormPage';
 import CtcScreeningDetailPage from './pages/CtcScreeningDetailPage';
@@ -201,6 +204,10 @@ function AppRoutes() {
       <Route path="/patients/:id/edit" element={<PrivateRoute><PatientFormPage /></PrivateRoute>} />
       <Route path="/patients/:id/addresses" element={<PrivateRoute><AddressPage /></PrivateRoute>} />
       <Route path="/patients/import" element={<PrivateRoute><ImportPatientsPage /></PrivateRoute>} />
+      {/* Corporate onboarding — staff manage rosters; the invitee's page is public. */}
+      <Route path="/organizations" element={<PrivateRoute><OrganizationsPage /></PrivateRoute>} />
+      <Route path="/organizations/:id" element={<PrivateRoute><OrganizationRosterPage /></PrivateRoute>} />
+      <Route path="/invite/:token" element={<InvitePage />} />
       <Route path="/ctc-screenings" element={<PrivateRoute><CtcScreeningListPage /></PrivateRoute>} />
       <Route path="/ctc-screenings/import" element={<PrivateRoute><ImportScreeningsPage /></PrivateRoute>} />
       <Route path="/ctc-screenings/new" element={<PrivateRoute><CtcScreeningFormPage /></PrivateRoute>} />
