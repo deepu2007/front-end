@@ -19,7 +19,7 @@
 // patientAdapted directly rather than any triage-result-shaped data.
 
 import React, { useState, useEffect, useCallback } from 'react';
-import {
+import TriageReportModal, {
   OverviewTab, DeterministicMarkersTab, RiskTab, TrajectoryTab,
   ConvergenceTab, ActionPlanTab, CarePlanTab,
   injectCss, buildMarkers, buildPrintHtml, parseJson, parseList,
@@ -95,7 +95,7 @@ const adaptPatient = (patient) => ({
 
 // ── Report header ─────────────────────────────────────────────────────────────
 
-function ReportHeader({ report, patient, onDownload }) {
+function ReportHeader({ report, patient, onDownload, onPatientView }) {
   const score    = report.consensusRiskScore ?? 0;
   const rs       = 7, ringSize = 72;
   const r2       = (ringSize - rs) / 2;
@@ -182,6 +182,21 @@ function ReportHeader({ report, patient, onDownload }) {
       </div>
 
       <div className="rpt-dr-stats-col" style={{ display:'flex', gap:18, paddingLeft:18, borderLeft:'1px solid var(--rpt-line)', alignItems:'center', flexWrap:'wrap' }}>
+        {onPatientView && (
+          <button
+            onClick={onPatientView}
+            title="See this report exactly as the patient sees it"
+            style={{
+              marginLeft: 8,
+              background: 'transparent', color: 'var(--brand-dark)',
+              border: '1px solid var(--rpt-line)', borderRadius: 7,
+              padding: '7px 13px', fontSize: 12, fontWeight: 600,
+              cursor: 'pointer', fontFamily: 'var(--rpt-fs)', flexShrink: 0,
+            }}
+          >
+            Patient view
+          </button>
+        )}
         {onDownload && (
           <button
             onClick={onDownload}
@@ -1159,6 +1174,7 @@ export default function DoctorTriageView({
   // Previu Age folded into Overview rather than given its own tab — it's a
   // single number + trend, not enough content to justify a whole tab.
   const [tab, setTab] = useState('overview');
+  const [showPatientView, setShowPatientView] = useState(false);
 
   const TABS = [
     { id: 'overview',      n: '01', label: 'Overview' },
@@ -1258,7 +1274,18 @@ export default function DoctorTriageView({
   return (
     <div style={{ background:'var(--rpt-bg)', borderRadius:12, padding:'20px 24px' }}>
 
-      <ReportHeader report={report} patient={patientAdapted} onDownload={handleDownload} />
+      <ReportHeader report={report} patient={patientAdapted} onDownload={handleDownload} onPatientView={() => setShowPatientView(true)} />
+
+      {showPatientView && (
+        <TriageReportModal
+          triageResult={triageResult}
+          healthRecord={healthRecord}
+          patient={patientAdapted}
+          triageHistory={triageHistory}
+          onClose={() => setShowPatientView(false)}
+          readOnly
+        />
+      )}
 
       {onSetHighlightedMarkers && (
         <HighlightedMarkersPicker

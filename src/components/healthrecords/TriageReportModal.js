@@ -2706,10 +2706,17 @@ function LifestyleTab({ triage, patientId, recordId, audience = 'staff' }) {
 }
 
 export default function TriageReportModal({
-  triageResult, healthRecord, patient, triageHistory = [], onClose, readOnly = false,
+  triageResult, healthRecord, patient, triageHistory = [], onClose, readOnly: readOnlyProp = false,
   onReevaluated,
 }) {
   const [tab, setTab] = useState('overview');
+  // Staff (navigator/doctor) can preview the report exactly as the patient sees
+  // it. The patient login passes readOnly itself and gets no toggle. Everything
+  // downstream keys off the derived `readOnly`, so the preview is the real
+  // patient render, not a lookalike.
+  const [viewAsPatient, setViewAsPatient] = useState(false);
+  const readOnly = readOnlyProp || viewAsPatient;
+  const switchView = (asPatient) => { setViewAsPatient(asPatient); setTab('overview'); };
   // Read navigatorId here at modal level — always mounted, always inside AuthProvider context.
   // Passed down as prop to ActionPlanTab so it doesn't need its own useAuth() call.
   const { user } = useAuth();
@@ -2843,6 +2850,12 @@ export default function TriageReportModal({
             <span>Generated <strong>{fmtLong(triageResult.createdAt)}</strong></span>
           </div>
           <div className="rpt-chrome-actions">
+            {!readOnlyProp && (
+              <div role="group" aria-label="Report view" style={{ display:'inline-flex', gap:4, marginRight:6 }}>
+                <button type="button" className={`rpt-btn ${viewAsPatient ? '' : 'primary'}`} aria-pressed={!viewAsPatient} onClick={() => switchView(false)}>Staff view</button>
+                <button type="button" className={`rpt-btn ${viewAsPatient ? 'primary' : ''}`} aria-pressed={viewAsPatient} onClick={() => switchView(true)}>Patient view</button>
+              </div>
+            )}
             <button type="button" className="rpt-btn primary" onClick={handleDownload}>⬇ Download PDF</button>
             <button type="button" className="rpt-btn ghost" onClick={onClose} title="Close (Esc)">✕</button>
           </div>
