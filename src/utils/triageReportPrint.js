@@ -570,7 +570,7 @@ ${m3.scored.length > 0 ? `
 ${m3.scored.map(m =>
   `<tr>${mkCell(`${esc((m.name || m.code || '—').toUpperCase())}${m.code ? `<br><span style="font-family:monospace;font-size:10px;color:#8A8F9D">${esc(m.code)}</span>` : ''}`)}${mkCell(`${esc(m.value ?? '—')} <span style="font-size:10px;color:#8A8F9D">${esc(m.unit || '')}</span>`)}${mkCell(`<span style="font-family:monospace;font-size:11px;color:#8A8F9D">${esc(m.range || (m.system ? m.system.charAt(0) + m.system.slice(1).toLowerCase() : '—'))}</span>`)}${mkCell(sevPill(m.severity))}</tr>`).join('')}
 </tbody></table>` : ''}
-${m3.unscored.length > 0 ? `
+${!readOnly && m3.unscored.length > 0 ? `
 <div class="note keep" style="margin-top:8px">Shown but not scored — listed because "not recognised" and "excluded by rule" are different findings.</div>
 <table class="mk-table" style="margin-top:6px"><thead><tr><th>Marker</th><th>Value</th><th>Why not counted</th></tr></thead><tbody>
 ${m3.unscored.map(m =>
