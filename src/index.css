@@ -4550,5 +4550,8 @@ tr.row-link:focus-visible { outline: 2px solid var(--teal); outline-offset: -2px
   cursor: pointer;
 }
 .invite-check input { margin-top: 3px; flex-shrink: 0; }
+/* .form-group carries no bottom margin of its own; stacked in the narrow login card the
+   labels otherwise sit hard against the input above them. */
+.login-card .form-group { margin-bottom: 14px; }
 .invite-actions { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-top: 8px; }
 .invite-actions .login-btn { flex: 1 1 100%; margin-top: 12px; }

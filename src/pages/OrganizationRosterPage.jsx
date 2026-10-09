@@ -174,10 +174,14 @@ export default function OrganizationRosterPage() {
           {result.invites.length > 0 && (
             <div className="card" style={{ marginTop: 12 }}>
               <div className="card-title">Invitation links</div>
+              {/* One child: .alert is a flex container, so loose text beside <strong> would
+                  be laid out as separate items with gaps between them. */}
               <div className="alert alert-warning">
-                These links are shown <strong>once</strong> — only a hash is stored. Share each with its own
-                person. A link on its own does nothing: they must also enter a code sent to their own
-                WhatsApp, so no one else can accept or decline for them.
+                <span>
+                  These links are shown <strong>once</strong> — only a hash is stored. Share each with its own
+                  person. A link on its own does nothing: they must also enter a code sent to their own
+                  WhatsApp, so no one else can accept or decline for them.
+                </span>
               </div>
               <div className="page-actions" style={{ margin: '0 0 12px' }}>
                 <button type="button" className="btn btn-secondary btn-sm"
