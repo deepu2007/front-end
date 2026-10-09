@@ -8,11 +8,21 @@
 // `uid` since several sparklines can render on the same page at once —
 // unqualified ids would collide and every card would pick up the first
 // one's fill.
-import React from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 
 // `labels` (optional, one string per point) shows as a hover tooltip on each
 // dot — callers pass the draw date + value so a trend can be read per draw.
 export default function Sparkline({ points, color, width = 200, height = 48, uid, labels }) {
+  // Hover shows a dot's label on desktop; tap/click pins it for touch screens
+  // (which have no hover). Tapping anywhere outside the chart clears it.
+  const [active, setActive] = useState(null);
+  const svgRef = useRef(null);
+  useEffect(() => {
+    if (active == null) return undefined;
+    const away = (e) => { if (!svgRef.current?.contains(e.target)) setActive(null); };
+    document.addEventListener('pointerdown', away);
+    return () => document.removeEventListener('pointerdown', away);
+  }, [active]);
   if (!points || points.length < 2) return null;
   const min = Math.min(...points);
   const max = Math.max(...points);
@@ -39,7 +49,7 @@ export default function Sparkline({ points, color, width = 200, height = 48, uid
     // the excess render outside the card border instead of clipping it.
     // Where a container already has room (e.g. the Current Markers tab),
     // max-width:100% never engages and nothing changes.
-    <svg viewBox={`0 0 ${width} ${height}`} width={width} height={height}
+    <svg ref={svgRef} viewBox={`0 0 ${width} ${height}`} width={width} height={height}
       style={{ maxWidth: '100%', height: 'auto', overflow: 'visible' }}>
       <defs>
         <linearGradient id={fillId} x1="0" y1="0" x2="0" y2="1">
@@ -60,17 +70,33 @@ export default function Sparkline({ points, color, width = 200, height = 48, uid
         <g key={i}>
           <circle cx={p.x} cy={p.y} r="4.5" fill="var(--bg-surface)" stroke={color} strokeWidth="2" />
           {labels?.[i] && (
-            // Larger transparent target so the small dot is easy to hover.
-            <circle cx={p.x} cy={p.y} r="10" fill="transparent" style={{ cursor: 'default' }}>
-              <title>{labels[i]}</title>
-            </circle>
+            // Larger transparent target so the small dot is easy to hover or tap.
+            <circle cx={p.x} cy={p.y} r="11" fill="transparent" style={{ cursor: 'pointer' }}
+              onMouseEnter={() => setActive(i)} onMouseLeave={() => setActive(null)}
+              onClick={() => setActive(i)} />
           )}
         </g>
       ))}
       <circle cx={last.x} cy={last.y} r={7 * 3.4} fill={`url(#${glowId})`} pointerEvents="none" />
-      <circle cx={last.x} cy={last.y} r="7" fill={color}>
-        {labels?.[labels.length - 1] && <title>{labels[labels.length - 1]}</title>}
-      </circle>
+      <circle cx={last.x} cy={last.y} r="7" fill={color} style={{ cursor: labels ? 'pointer' : undefined }}
+        onMouseEnter={() => labels && setActive(coords.length - 1)} onMouseLeave={() => setActive(null)}
+        onClick={() => labels && setActive(coords.length - 1)} />
+      {active != null && labels?.[active] && (() => {
+        const p = coords[active];
+        const text = labels[active];
+        const w = text.length * 5.6 + 14;
+        const x = Math.min(Math.max(p.x - w / 2, 0), Math.max(width - w, 0));
+        const above = p.y - 30 >= -8;
+        const y = above ? p.y - 30 : p.y + 14;
+        return (
+          <g pointerEvents="none">
+            <rect x={x} y={y} width={w} height="20" rx="5"
+              fill="var(--bg-surface)" stroke="var(--border)" />
+            <text x={x + w / 2} y={y + 13.5} textAnchor="middle" fontSize="10"
+              fill="var(--text-primary)" style={{ fontFamily: 'var(--font-body)' }}>{text}</text>
+          </g>
+        );
+      })()}
     </svg>
   );
 }
