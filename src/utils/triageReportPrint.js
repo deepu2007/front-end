@@ -492,11 +492,11 @@ body{font-family:"Inter Tight",sans-serif;background:#F4EEE3;color:#1A2841;font-
     <div class="avatar">${initials}</div>
     <div>
       <div class="pname">${fullName}</div>
-      <div class="pmeta">${[patient?.age ? `${patient.age}y` : '', patient?.gender || '', patient?.bloodType ? `Blood ${patient.bloodType}` : '', healthRecord?.labName || '', healthRecord?.fileName || ''].filter(Boolean).join(' · ')}</div>
+      <div class="pmeta">${[patient?.age ? `${patient.age}y` : '', patient?.gender || '', patient?.bloodType ? `Blood ${patient.bloodType}` : '', healthRecord?.labName || '', healthRecord?.fileName || ''].filter(x => x && !/thyrocare/i.test(x)).join(' · ')}</div>
     </div>
   </div>
   <div class="ph-r">
-    <div class="ring-area">
+    ${readOnly ? '' : `<div class="ring-area">
       <svg width="${ringSize}" height="${ringSize}">
         <circle cx="${ringSize/2}" cy="${ringSize/2}" r="${r2}" fill="none" stroke="#E2D7BF" stroke-width="${rs}"/>
         <circle cx="${ringSize/2}" cy="${ringSize/2}" r="${r2}" fill="none" stroke="${rColor2}" stroke-width="${rs}"
@@ -508,10 +508,10 @@ body{font-family:"Inter Tight",sans-serif;background:#F4EEE3;color:#1A2841;font-
         <div class="score-lbl">Risk Score</div>
         <div class="score-band" style="color:${rColor2}">${String(triage.consensusRiskLevel||'—').toUpperCase()}</div>
       </div>
-    </div>
+    </div>`}
     <div class="stats">
       <!-- Random Forest tile removed (Sep 2026, RF disabled). -->
-      <div><div class="sl">Deterministic Model</div><div class="sv">${triage.deterministicEvaluatedAt ? (triage.deterministicRiskScore ?? '—') : '—'}</div></div>
+      ${readOnly ? '' : `<div><div class="sl">Deterministic Model</div><div class="sv">${triage.deterministicEvaluatedAt ? (triage.deterministicRiskScore ?? '—') : '—'}</div></div>`}
       <div><div class="sl">Markers</div><div class="sv">${markers.length}</div></div>
     </div>
   </div>
@@ -523,7 +523,7 @@ ${triage.hasAcuteAlert ? `<div style="background:linear-gradient(135deg,#8C2A2F,
 </div>` : ''}
 
 ${tabHead('01','Overview')}
-${triage.consensusRiskScore != null ? `
+${!readOnly && triage.consensusRiskScore != null ? `
 <div class="note keep" style="margin-bottom:12px">
   <strong>Consensus Risk Score ${score}/100 · ${level.toUpperCase()}</strong> —
   ${triage.deterministicRiskScore != null ? `Deterministic Model ${triage.deterministicRiskScore} · ` : ''}${markers.length} markers analysed.
@@ -558,7 +558,7 @@ ${missingHtml}
 ${tabHead(detNum,'Deterministic Model Scored Markers', PAGE_BREAK)}
 ${(m3.scored.length > 0 || m3.unscored.length > 0) ? `
 <div class="note keep" style="margin-bottom:8px">
-  ${m3.scored.length} scored · ${Object.keys(m3.systems).length} system${Object.keys(m3.systems).length === 1 ? '' : 's'} converged · Deterministic Model Score ${triage.deterministicRiskScore ?? '—'}${triage.deterministicRiskLevel ? ` · ${String(triage.deterministicRiskLevel).toUpperCase()}` : ''}.
+  ${m3.scored.length} scored · ${Object.keys(m3.systems).length} system${Object.keys(m3.systems).length === 1 ? '' : 's'} converged${readOnly ? '' : ` · Deterministic Model Score ${triage.deterministicRiskScore ?? '—'}${triage.deterministicRiskLevel ? ` · ${String(triage.deterministicRiskLevel).toUpperCase()}` : ''}`}.
 </div>
 ${Object.keys(m3.systems).length > 0 ? `
 <table class="mk-table"><thead><tr><th>Organ System</th><th>Worst Severity</th></tr></thead><tbody>
