@@ -283,7 +283,7 @@ export const buildPrintHtml = (reportId, patient, triage, markers, missing, heal
   const sevPill = (sev) => `<span style="font-size:10px;font-weight:600;padding:2px 8px;border-radius:99px;background:${statusBg(sevTone(sev))};color:${statusColor(sevTone(sev))};text-transform:uppercase;letter-spacing:.04em">${esc(sev || '—')}</span>`;
   const mkCell = (content) => `<td style="padding:9px 8px;border-bottom:1px solid #EDE4CF">${content}</td>`;
 
-  const missingHtml = missing.length > 0 ? `
+  const missingHtml = !readOnly && missing.length > 0 ? `
     <div style="background:#F4EBCF;border:1px solid #EFE3C0;border-radius:8px;padding:10px 14px;margin:16px 0;font-size:12px;color:#7a5a10">
       ⚠ <strong>Missing markers:</strong> ${missing.join(', ')}
     </div>` : '';
