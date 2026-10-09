@@ -629,7 +629,7 @@ function BmCard({ m }) {
 
 // ── Tab 01 — Overview ─────────────────────────────────────────────────────────
 
-function OverviewTab({ triage, markers, missing, hideAcuteAlert = false }) {
+function OverviewTab({ triage, markers, missing, hideAcuteAlert = false, readOnly = false }) {
   const level = rl(triage.deterministicRiskLevel);
   const score = headlineScore(triage);
   // Show top 8 markers as hero cards (worst status first)
@@ -697,7 +697,7 @@ function OverviewTab({ triage, markers, missing, hideAcuteAlert = false }) {
         </div>
       )}
 
-      {missing.length > 0 && (
+      {!readOnly && missing.length > 0 && (
         <div className="rpt-missing">
           <span>⚠</span>
           <div>
@@ -2902,7 +2902,7 @@ export default function TriageReportModal({
 
           {/* Tab panels */}
           <div className="rpt-tab-panel">
-            {tab === 'overview'    && <OverviewTab    triage={triageResult} markers={markers} missing={allMissing} />}
+            {tab === 'overview'    && <OverviewTab    triage={triageResult} markers={markers} missing={allMissing} readOnly={readOnly} />}
             {tab === 'deterministic' && <DeterministicMarkersTab m3={m3Evidence} triage={triageResult} readOnly={readOnly} />}
             {tab === 'risk' && !readOnly && <RiskErrorBoundary><RiskTab triage={triageResult} markers={markers} /></RiskErrorBoundary>}
             {tab === 'trajectory'  && <TrajectoryTab  triage={triageResult} markers={markers} history={triageHistory} healthRecord={healthRecord} patient={patient} />}
