@@ -529,7 +529,7 @@ export default function EffectivePanelTab({ patient, patientView = false, marker
       {(!patientView || activeTab === 'Recommended') && (
         panel.recommendations?.length > 0 ? (
           <div className="card" style={{ marginBottom: 18 }}>
-            {!patientView && <div className="card-title">🔁 Recommended Retests ({panel.recommendations.length})</div>}
+            {!patientView && <div className="card-title">Recommended Retests ({panel.recommendations.length})</div>}
             <div style={{ fontSize: 12.5, color: 'var(--text-muted)', marginBottom: 12 }}>
               {patientView
                 ? 'Worth ordering on your next visit — either aged out of their retest window, or never drawn for you before.'
@@ -558,7 +558,7 @@ export default function EffectivePanelTab({ patient, patientView = false, marker
       {(!patientView || activeTab === 'Current') && (
         panel.fresh.length > 0 ? (
           <div className="card" style={{ marginBottom: 18 }}>
-            {!patientView && <div className="card-title">✅ Current ({panel.fresh.length})</div>}
+            {!patientView && <div className="card-title"><Icon name="check" size={14} /> Current ({panel.fresh.length})</div>}
             <table className="stack-table">
               <thead><tr><th>Marker</th><th>Value</th><th>Status</th><th>Drawn</th></tr></thead>
               <tbody>
@@ -579,7 +579,7 @@ export default function EffectivePanelTab({ patient, patientView = false, marker
 
       {!patientView && panel.stale.length > 0 && (
         <div className="card" style={{ marginBottom: 18 }}>
-          <div className="card-title">⏳ Stale — on file, but aged out ({panel.stale.length})</div>
+          <div className="card-title">Stale — on file, but aged out ({panel.stale.length})</div>
           <div style={{ fontSize: 12.5, color: 'var(--text-muted)', marginBottom: 12 }}>
             A real value exists for these — it's just old enough that it may no longer reflect
             the patient's current state. Shown here rather than hidden, so "no current data" and

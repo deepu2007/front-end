@@ -12,6 +12,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { consentAPI } from '../services/api';
 
+import Icon from './Icon';
 const PURPOSE_LABELS = {
   CORE_SERVICE: {
     title: 'Health data processing',
@@ -119,7 +120,7 @@ export default function PrivacyConsentSection({ patientId }) {
         health data. You can withdraw a consent at any time; withdrawing is as easy as giving it.
       </p>
 
-      {error  && <div className="alert alert-error" role="alert">⚠️ {error}</div>}
+      {error  && <div className="alert alert-error" role="alert"><Icon name="alert" size={14} /> {error}</div>}
       {notice && <div className="alert alert-success" role="status">{notice}</div>}
 
       {status === 'WITHDRAWN' && (

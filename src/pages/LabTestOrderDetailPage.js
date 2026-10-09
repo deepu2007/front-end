@@ -5,6 +5,7 @@ import { labTestAPI, labTestOrderAPI } from '../services/api';
 import { formatApiError, formatMoney, formatDateTime, statusBadgeClass } from '../utils/labTestUtils';
 import './LabTestOrderDetailPage.css';
 
+import Icon from '../components/Icon';
 // "SAMPLE_COLLECTED" -> "Sample Collected". Only used for order.previuStatus
 // (our own OrderStatus enum) — Thyrocare's own tracking steps already carry
 // their own statusText/label from the partner API, formatted upstream.
@@ -265,7 +266,7 @@ export default function LabTestOrderDetailPage() {
           </div>
         ) : error ? (
           <div className="fade-in-up">
-            <div className="alert alert-error" style={{ marginBottom: 16 }}>⚠️ {error}</div>
+            <div className="alert alert-error" style={{ marginBottom: 16 }}><Icon name="alert" size={14} /> {error}</div>
             <button type="button" className="btn btn-secondary" onClick={() => fetchOrder(false)}>
               Retry
             </button>
@@ -349,7 +350,7 @@ export default function LabTestOrderDetailPage() {
                 className="btn btn-ghost btn-sm"
                 onClick={() => setShowRefundForm(v => !v)}
               >
-                {showRefundForm ? 'Hide refund form' : '👛 Request refund'}
+                {showRefundForm ? 'Hide refund form' : 'Request refund'}
               </button>
               {/* Pull report — for cases where the partner webhook hasn't (yet)
                   marked the order report-ready but the report already exists
@@ -368,18 +369,18 @@ export default function LabTestOrderDetailPage() {
 
             {cancelError && (
               <div className="alert alert-error fade-in-up" style={{ marginBottom: 16 }}>
-                ⚠️ {cancelError}
+                <Icon name="alert" size={14} /> {cancelError}
               </div>
             )}
 
             {pullReportError && (
               <div className="alert alert-error fade-in-up" style={{ marginBottom: 16 }}>
-                ⚠️ {pullReportError}
+                <Icon name="alert" size={14} /> {pullReportError}
               </div>
             )}
             {pullReportSuccess && (
               <div className="alert alert-success fade-in-up" style={{ marginBottom: 16 }}>
-                ✅ {pullReportSuccess}
+                <Icon name="check" size={14} /> {pullReportSuccess}
               </div>
             )}
 
@@ -421,10 +422,10 @@ export default function LabTestOrderDetailPage() {
                   </div>
                 </div>
                 {refundError && (
-                  <div className="alert alert-error" style={{ marginBottom: 12 }}>⚠️ {refundError}</div>
+                  <div className="alert alert-error" style={{ marginBottom: 12 }}><Icon name="alert" size={14} /> {refundError}</div>
                 )}
                 {refundSuccess && (
-                  <div className="alert alert-success" style={{ marginBottom: 12 }}>✅ {refundSuccess}</div>
+                  <div className="alert alert-success" style={{ marginBottom: 12 }}><Icon name="check" size={14} /> {refundSuccess}</div>
                 )}
                 <button type="submit" className="btn btn-primary btn-sm" disabled={refundSubmitting}>
                   {refundSubmitting ? 'Submitting…' : 'Submit refund'}

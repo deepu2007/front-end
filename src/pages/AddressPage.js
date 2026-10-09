@@ -4,6 +4,7 @@ import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { AppShell } from '../components/Layout';
 import { patientAPI, addressAPI } from '../services/api';
 
+import Icon from '../components/Icon';
 const EMPTY_ADDR = {
   addressType: 'HOME', street: '', city: '',
   state: 'Karnataka', zipCode: '', country: 'India',
@@ -143,7 +144,7 @@ export default function AddressPage() {
         </div>
       </div>
 
-      {error   && <div className="alert alert-error">⚠️ {error}</div>}
+      {error   && <div className="alert alert-error"><Icon name="alert" size={14} /> {error}</div>}
       {success && <div className="alert alert-success">✓ {success}</div>}
 
       {/* Existing addresses */}
@@ -175,7 +176,7 @@ export default function AddressPage() {
                 letterSpacing: '0.6px', marginBottom: 10,
                 paddingRight: (addr.isDefault || editId === addr.id) ? 76 : 0,
                 whiteSpace: 'nowrap' }}>
-                🏠 {addressTypeLabel(addr.addressType)}
+                {addressTypeLabel(addr.addressType)}
               </div>
               <div style={{ fontSize: 14, lineHeight: 1.8, color: 'var(--text-primary)' }}>
                 <strong>{addr.street}</strong><br />
@@ -194,7 +195,7 @@ export default function AddressPage() {
                   </button>
                 )}
                 <button className="btn btn-danger btn-sm" onClick={() => handleDelete(addr.id)}>
-                  🗑 Remove
+                  Remove
                 </button>
               </div>
             </div>
@@ -205,7 +206,7 @@ export default function AddressPage() {
       {/* Add / Edit form */}
       <div className="form-section fade-in-up delay-2" id="addr-form">
         <div className="form-section-title">
-          {editId ? '✏️ Edit Address' : '➕ Add New Address'}
+          {editId ? 'Edit Address' : 'Add New Address'}
         </div>
         <form onSubmit={handleSave}>
           <div className="form-grid three-col">

@@ -123,12 +123,12 @@ export default function LabTestListPage() {
         </div>
         <div className="stat-card">
           <div className="stat-label">Ordered</div>
-          <div className="stat-value" style={{ color: 'var(--amber)' }}>{stats.ordered}</div>
+          <div className="stat-value" style={stats.ordered > 0 ? { color: 'var(--amber-text)' } : undefined}>{stats.ordered}</div>
           <div className="stat-change">awaiting collection</div>
         </div>
         <div className="stat-card">
           <div className="stat-label">Completed</div>
-          <div className="stat-value" style={{ color: 'var(--green)' }}>{stats.completed}</div>
+          <div className="stat-value">{stats.completed}</div>
           <div className="stat-change">results available</div>
         </div>
         <div className="stat-card">
@@ -140,13 +140,13 @@ export default function LabTestListPage() {
 
       {listError && (
         <div className="alert alert-error fade-in-up delay-1" style={{ marginBottom: 16 }}>
-          ⚠️ {listError}
+          <Icon name="alert" size={14} /> {listError}
         </div>
       )}
 
       {syncError && (
         <div className="alert alert-error fade-in-up delay-1" style={{ marginBottom: 16 }}>
-          ⚠️ {syncError}
+          <Icon name="alert" size={14} /> {syncError}
         </div>
       )}
 
@@ -266,7 +266,7 @@ export default function LabTestListPage() {
                           title={locked ? `Thyrocare is processing this order. Try again in ~${minsLeft} min.` : undefined}
                           style={locked ? { opacity: 0.5, cursor: 'not-allowed' } : undefined}
                         >
-                          {locked ? `⏳ ~${minsLeft}m` : 'View order →'}
+                          {locked ? `~${minsLeft}m` : 'View order →'}
                         </button>
                       );
                     })()}
@@ -278,7 +278,7 @@ export default function LabTestListPage() {
                         disabled={syncingId === (t.testCode || t.id)}
                         title="No Thyrocare order was created for this booking yet — retry pushing it to Thyrocare"
                       >
-                        {syncingId === (t.testCode || t.id) ? 'Syncing…' : '🔄 Sync to Thyrocare'}
+                        {syncingId === (t.testCode || t.id) ? 'Syncing…' : 'Sync to Thyrocare'}
                       </button>
                     )}
                     {t.patientId && (

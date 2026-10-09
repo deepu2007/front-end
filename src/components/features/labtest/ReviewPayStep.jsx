@@ -42,7 +42,7 @@ export default function ReviewPayStep({
           fontSize: 13, fontWeight: 600,
           color: insufficientWalletBalance ? 'var(--red)' : 'var(--brand-blue)',
         }}>
-          👛 Patient wallet balance: ₹{balanceRupees.toLocaleString('en-IN')}
+          Patient wallet balance: ₹{balanceRupees.toLocaleString('en-IN')}
           {insufficientWalletBalance && (
             <> — insufficient for this ₹{priceRupees.toLocaleString('en-IN')} order.
               Ask the patient to add money to their wallet before proceeding.</>

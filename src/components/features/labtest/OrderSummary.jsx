@@ -117,7 +117,7 @@ export default function OrderSummary({
               </div>
               {insufficientWalletBalance && (
                 <div style={{ fontSize: 11, color: 'var(--red)', marginTop: 2, lineHeight: 1.4 }}>
-                  ⚠️ Not enough to cover this order. Ask the patient to top up first.
+                  <Icon name="alert" size={14} /> Not enough to cover this order. Ask the patient to top up first.
                 </div>
               )}
             </div>

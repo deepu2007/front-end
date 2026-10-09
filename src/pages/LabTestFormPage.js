@@ -11,6 +11,7 @@ import ReviewPayStep    from '../components/features/labtest/ReviewPayStep';
 import { formatPrice }  from '../utils/labTestUtils';
 import './LabTestFormPage.css';
 
+import Icon from '../components/Icon';
 const BREADCRUMBS = [
   { label: 'Lab Tests', to: '/lab-tests' },
   { label: 'Create Lab Test' },
@@ -61,13 +62,13 @@ export default function LabTestFormPage() {
             filling out the whole multi-step form. */}
         {razorpayEnabledForNavigator && (
           <div className="alert alert-error fade-in-up">
-            ⚠️ Razorpay-based navigator booking is enabled in configuration, but not yet built.
+            <Icon name="alert" size={14} /> Razorpay-based navigator booking is enabled in configuration, but not yet built.
             Please contact engineering before attempting to book — wallet-only booking below
             may not behave as expected until this is resolved.
           </div>
         )}
 
-        {error && <div className="alert alert-error fade-in-up">⚠️ {error}</div>}
+        {error && <div className="alert alert-error fade-in-up"><Icon name="alert" size={14} /> {error}</div>}
 
         {/* Saving spinner */}
         {orderPhase === 'saving' && (
@@ -92,7 +93,7 @@ export default function LabTestFormPage() {
             marginBottom: 16,
           }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 12 }}>
-              <span style={{ fontSize: 22 }}>{paidViaWallet ? '👛' : '💳'}</span>
+              <span style={{ fontSize: 22 }}><Icon name={paidViaWallet ? 'wallet' : 'card'} size={22} /></span>
               <div>
                 <div style={{ fontWeight: 700, fontSize: 15, color: 'var(--text-primary)' }}>
                   {paidViaWallet ? 'Wallet charged — order save failed' : 'Payment received — order save failed'}
@@ -114,7 +115,7 @@ export default function LabTestFormPage() {
             </p>
             {refundResult && (
               <div className="alert alert-error" style={{ marginBottom: 12 }}>
-                ⚠️ {refundResult.message}
+                <Icon name="alert" size={14} /> {refundResult.message}
               </div>
             )}
             <button
@@ -263,10 +264,10 @@ export default function LabTestFormPage() {
                         : orderPhase === 'refund'
                           ? 'Order failed — use refund above'
                           : insufficientWalletBalance
-                            ? '👛 Insufficient Wallet Balance'
+                            ? 'Insufficient Wallet Balance'
                             : selectedSku
-                              ? `👛 Charge ${formatPrice(selectedSku.rate)} to Patient Wallet`
-                              : '👛 Charge Patient Wallet'}
+                              ? `Charge ${formatPrice(selectedSku.rate)} to Patient Wallet`
+                              : 'Charge Patient Wallet'}
                   </button>
                   <button className="btn btn-ghost" type="button" onClick={() => navigate('/lab-tests')}>
                     Cancel
@@ -287,7 +288,7 @@ export default function LabTestFormPage() {
                     </div>
                   ) : insufficientWalletBalance ? (
                     <div style={{ fontSize: 12, color: 'var(--red)', alignSelf: 'center', fontWeight: 600 }}>
-                      ⚠️ Patient's wallet balance (₹{(walletBalanceMinorUnits / 100).toLocaleString('en-IN')}) is too low.
+                      <Icon name="alert" size={14} /> Patient's wallet balance (₹{(walletBalanceMinorUnits / 100).toLocaleString('en-IN')}) is too low.
                       Ask them to top up first.
                     </div>
                   ) : null}
