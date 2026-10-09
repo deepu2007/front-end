@@ -534,16 +534,6 @@ ${triage.consensusRiskScore != null ? `
   }</span>` : ''}
 </div>` : ''}
 
-${triage.claudeKeyFindings ? `
-<div class="ai-box">
-  <div class="ai-glyph">🧠</div>
-  <div>
-    <div class="ai-lbl">Claude · Clinical Intelligence</div>
-    <div class="ai-title">Key Findings</div>
-    <div class="ai-body">${triage.claudeKeyFindings}</div>
-  </div>
-</div>` : ''}
-
 ${markers.length > 0 ? `
 <div class="section-title">Key Biomarkers</div>
 <div class="bm-grid">
