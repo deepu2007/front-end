@@ -847,7 +847,7 @@ function DeterministicMarkersTab({ m3, triage, readOnly = false }) {
       {/* Shown, not scored. "We don't recognise this" and "policy forbids
           this from scoring" are different statements to a clinician, and
           the outgoing model made them indistinguishable. */}
-      {m3.unscored.length > 0 && (
+      {!readOnly && m3.unscored.length > 0 && (
         <div className="rpt-panel" style={{ marginTop:10, opacity:.85 }}>
           <div className="rpt-panel-head">
             <div className="rpt-panel-title" style={{ color:'var(--rpt-ink-4)' }}>Shown but Not Scored</div>
