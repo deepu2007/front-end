@@ -4431,3 +4431,93 @@ tr.row-link:focus-visible { outline: 2px solid var(--teal); outline-offset: -2px
 @media (hover: none) and (pointer: coarse) {
   .scroll-nav { display: none; }
 }
+
+/* ─── Care Plan action items (/patient/care-plan) ────────────────────────────
+   Desktop: a 3-across, horizontally scrolling strip of fixed-height (260px)
+   cards; a long card scrolls inside itself so it can't tower over the row.
+   Phones (≤768px): one full-width column of cards that grow to fit their
+   content — measured at 390px, the old 2-up strip left each card ~99px of
+   text width, so titles wrapped to four lines, dates broke mid-phrase, the
+   nowrap "Order these tests" button ran 13px past its card (scrollWidth 182
+   vs clientWidth 169) and each card scrolled internally.
+
+   These were inline styles plus an inline <style> tag in
+   PatientCarePlanPage.jsx; inline styles can't be changed at a breakpoint,
+   so the values moved here unchanged for desktop. */
+.careplan-carousel {
+  display: flex;
+  gap: 10px;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+}
+.careplan-carousel-item {
+  flex: 0 0 calc((100% - 20px) / 3);
+  min-width: 0;
+  scroll-snap-align: start;
+  height: 260px;
+}
+.careplan-card {
+  height: 100%;
+  box-sizing: border-box;
+  overflow-y: auto;
+}
+
+/* "Questions about your care plan?" banner under the list. */
+.careplan-ask {
+  margin-top: 28px;
+  padding: 16px 18px;
+  border-radius: 12px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.careplan-ask__text { flex: 1; }
+.careplan-ask__link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 18px;
+  border-radius: 999px;
+  text-decoration: none;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-inverse);
+  background: var(--brand-accent);
+  font-family: var(--font-body);
+  flex-shrink: 0;
+}
+
+@media (max-width: 768px) {
+  .careplan-carousel {
+    flex-direction: column;
+    overflow-x: visible;
+    scroll-snap-type: none;
+  }
+  .careplan-carousel-item {
+    flex: none;
+    height: auto;
+  }
+  .careplan-card {
+    height: auto;
+    overflow-y: visible;
+  }
+  /* Keep "Added 5 Oct 26" / "Due soon · 11 Oct 26" on one line; the badge
+     row itself still wraps between items. */
+  .careplan-card__date { white-space: nowrap; }
+  .careplan-card__order {
+    width: 100%;
+    min-height: 40px;
+  }
+
+  /* Icon + text on the first line, the button full width underneath. */
+  .careplan-ask { flex-wrap: wrap; }
+  .careplan-ask__text { min-width: 0; }
+  .careplan-ask__link {
+    flex: 1 0 100%;
+    justify-content: center;
+    min-height: 40px;
+    box-sizing: border-box;
+  }
+}
