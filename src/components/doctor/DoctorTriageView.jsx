@@ -1203,7 +1203,7 @@ export default function DoctorTriageView({
     const triageResult   = adaptReport(report);
     const claudeResult   = parseJson(report.claudeRawResponse);
     const markers        = buildMarkers(claudeResult);
-    const m3Evidence      = parseModel3Evidence(triageResult.deterministicFeatureFlags);
+    const m3Evidence      = parseModel3Evidence(triageResult.deterministicFeatureFlags, report.claudeRawResponse);
     const missingC        = parseList(triageResult.claudeMissingMarkers);
     const missingRf       = parseList(triageResult.rfMissingKeys);
     const seen            = new Set();
@@ -1246,7 +1246,7 @@ export default function DoctorTriageView({
 
   const claudeResult = parseJson(report.claudeRawResponse);
   const markers      = buildMarkers(claudeResult);
-  const m3Evidence   = parseModel3Evidence(triageResult.deterministicFeatureFlags);
+  const m3Evidence   = parseModel3Evidence(triageResult.deterministicFeatureFlags, report.claudeRawResponse);
   const missingC     = parseList(triageResult.claudeMissingMarkers);
   const missingRf    = parseList(triageResult.rfMissingKeys);
   const seen         = new Set();
