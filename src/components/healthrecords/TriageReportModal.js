@@ -731,7 +731,43 @@ function RiskSummary({ triage, markers, showScore = true }) {
   );
 }
 
-function OverviewTab({ triage, markers, missing, hideAcuteAlert = false, readOnly = false }) {
+/** "Flagged by (your/the) doctor": the markers the treating doctor flagged on
+ *  this report (triage.highlightedMarkers), shown on the Overview tab in place
+ *  of Key Biomarkers. Each is joined to its scored row (m3.scored, by canonical
+ *  code) for value / range / severity; a flagged marker the engine did not score
+ *  still appears, by name only. Renders nothing when none are flagged. */
+function FlaggedMarkersCard({ triage, m3, readOnly = false }) {
+  const flagged = (triage?.highlightedMarkers || []).map(h => ({
+    h,
+    row: (m3?.scored || []).find(m => h.canonicalCode && m.code === h.canonicalCode) || null,
+  }));
+  if (flagged.length === 0) return null;
+  return (
+    <div className="rpt-panel" style={{ marginBottom:10 }}>
+      <div className="rpt-panel-head">
+        <div className="rpt-panel-title" style={{ color:'var(--rpt-gold-deep)' }}>
+          {readOnly ? 'Flagged by your doctor' : 'Flagged by the doctor'}
+        </div>
+        <div className="rpt-panel-summary"><b>{flagged.length}</b> marker{flagged.length === 1 ? '' : 's'}</div>
+      </div>
+      {flagged.map(({ h, row }, i) => (
+        <MarkerRow
+          key={h.canonicalCode || h.markerName || i}
+          name={(h.markerName || row?.name || h.canonicalCode || '—').toUpperCase()}
+          value={row ? (row.value ?? '—') : ''}
+          unit={row ? row.unit : null}
+          refText={row ? (row.range || '—') : null}
+          badge={row ? <Badge level={sevBadgeLevel(row.severity)} label={row.severity || '—'} /> : null}
+        />
+      ))}
+    </div>
+  );
+}
+
+function OverviewTab({ triage, markers, missing, m3, hideAcuteAlert = false, readOnly = false }) {
+  // When the doctor has flagged markers, those replace the generic Key
+  // Biomarkers cards; otherwise the Key Biomarkers show as before.
+  const hasFlagged = (triage?.highlightedMarkers || []).length > 0;
   // Show top 8 markers as hero cards (worst status first)
   const sorted = [...markers].sort((a,b) => {
     const w = { bad:0, warn:1, good:2 };
@@ -765,8 +801,9 @@ function OverviewTab({ triage, markers, missing, hideAcuteAlert = false, readOnl
         </div>
       )}
 
-      {/* Key biomarker hero cards */}
-      {heroMarkers.length > 0 && (
+      {/* Doctor-flagged markers, or (when none are flagged) the key biomarker cards */}
+      {hasFlagged && <FlaggedMarkersCard triage={triage} m3={m3} readOnly={readOnly} />}
+      {!hasFlagged && heroMarkers.length > 0 && (
         <div>
           <div className="rpt-sh">
             <div className="rpt-st">Key Biomarkers{!readOnly && <span className="a"> · Tier 01</span>}</div>
@@ -823,35 +860,6 @@ function DeterministicMarkersTab({ m3, triage, readOnly = false }) {
   // the default is Out of Range when there is any, else Borderline, else
   // Optimal. A pick that stops existing (new data) falls back the same way.
   const [pickedGroup, setPickedGroup] = useState(null);
-
-  // Markers the treating doctor flagged on this report (triage.highlightedMarkers).
-  // The card only exists when there are some. Each is joined to its scored row
-  // by canonical code to show value / range / severity; a flagged marker the
-  // engine did not score still appears, by name only.
-  const flagged = (triage?.highlightedMarkers || []).map(h => ({
-    h,
-    row: m3.scored.find(m => h.canonicalCode && m.code === h.canonicalCode) || null,
-  }));
-  const flaggedCard = flagged.length === 0 ? null : (
-    <div className="rpt-panel" style={{ marginBottom:10 }}>
-      <div className="rpt-panel-head">
-        <div className="rpt-panel-title" style={{ color:'var(--rpt-gold-deep)' }}>
-          {readOnly ? 'Flagged by your doctor' : 'Flagged by the doctor'}
-        </div>
-        <div className="rpt-panel-summary"><b>{flagged.length}</b> marker{flagged.length === 1 ? '' : 's'}</div>
-      </div>
-      {flagged.map(({ h, row }, i) => (
-        <MarkerRow
-          key={h.canonicalCode || h.markerName || i}
-          name={(h.markerName || row?.name || h.canonicalCode || '—').toUpperCase()}
-          value={row ? (row.value ?? '—') : ''}
-          unit={row ? row.unit : null}
-          refText={row ? (row.range || '—') : null}
-          badge={row ? <Badge level={sevBadgeLevel(row.severity)} label={row.severity || '—'} /> : null}
-        />
-      ))}
-    </div>
-  );
   // The engine formerly labelled "Model 3". V105: shown for review always;
   // whether it also drives THIS triage's consensus depends on the
   // per-triage model selection — see resolvedRiskModel()/model3() above.
@@ -867,7 +875,6 @@ function DeterministicMarkersTab({ m3, triage, readOnly = false }) {
             {triage.deterministicEvaluatedAt ? 'evaluated before evidence capture' : 'not evaluated'}
           </div>
         </div>
-        {flaggedCard}
         <div className="rpt-panel" style={{ opacity:.85 }}>
           <div className="rpt-mrow">
             <div className="rpt-mn" style={{ color:'var(--rpt-ink-4)' }}>
@@ -897,8 +904,6 @@ function DeterministicMarkersTab({ m3, triage, readOnly = false }) {
           {m3.scored.length} scored · {Object.keys(m3.systems).length} system{Object.keys(m3.systems).length === 1 ? '' : 's'}
         </div>
       </div>
-
-      {flaggedCard}
 
       {/* Constitution §"Recalibration Framework" score bands — internal
           reference for interpreting the "Deterministic Model NN" badge
@@ -3042,7 +3047,7 @@ export default function TriageReportModal({
 
           {/* Tab panels */}
           <div className="rpt-tab-panel">
-            {tab === 'overview'    && <OverviewTab    triage={triageResult} markers={markers} missing={allMissing} readOnly={readOnly} />}
+            {tab === 'overview'    && <OverviewTab    triage={triageResult} markers={markers} missing={allMissing} m3={m3Evidence} readOnly={readOnly} />}
             {tab === 'deterministic' && <DeterministicMarkersTab m3={m3Evidence} triage={triageResult} readOnly={readOnly} />}
             {tab === 'risk' && !readOnly && <RiskErrorBoundary><RiskTab triage={triageResult} markers={markers} /></RiskErrorBoundary>}
             {tab === 'trajectory'  && <TrajectoryTab  triage={triageResult} markers={markers} history={triageHistory} healthRecord={healthRecord} patient={patient} readOnly={readOnly} />}
