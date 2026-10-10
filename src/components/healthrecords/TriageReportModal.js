@@ -789,6 +789,37 @@ function DeterministicMarkersTab({ m3, triage, readOnly = false }) {
   // the default is Out of Range when there is any, else Borderline, else
   // Optimal. A pick that stops existing (new data) falls back the same way.
   const [pickedGroup, setPickedGroup] = useState(null);
+
+  // Markers the treating doctor flagged on this report (triage.highlightedMarkers).
+  // The card only exists when there are some. Each is joined to its scored row
+  // by canonical code to show value / range / severity; a flagged marker the
+  // engine did not score still appears, by name only.
+  const flagged = (triage?.highlightedMarkers || []).map(h => ({
+    h,
+    row: m3.scored.find(m => h.canonicalCode && m.code === h.canonicalCode) || null,
+  }));
+  const flaggedCard = flagged.length === 0 ? null : (
+    <div className="rpt-panel" style={{ marginBottom:10 }}>
+      <div className="rpt-panel-head">
+        <div className="rpt-panel-title" style={{ color:'var(--rpt-gold-deep)' }}>
+          {readOnly ? 'Flagged by your doctor' : 'Flagged by the doctor'}
+        </div>
+        <div className="rpt-panel-summary"><b>{flagged.length}</b> marker{flagged.length === 1 ? '' : 's'}</div>
+      </div>
+      {flagged.map(({ h, row }, i) => (
+        <div key={h.canonicalCode || h.markerName || i} className="rpt-mrow">
+          <div className="rpt-mn">
+            {(h.markerName || row?.name || h.canonicalCode || '—').toUpperCase()}
+            {(h.canonicalCode || row?.code) && <small>{h.canonicalCode || row.code}</small>}
+          </div>
+          <div className="rpt-mv">{row ? <>{row.value ?? '—'}<small>{row.unit}</small></> : ''}</div>
+          {/* plain div when unmatched: .rpt-ref's ::before would print a bare "ref " */}
+          {row ? <div className="rpt-ref">{row.range || '—'}</div> : <div />}
+          {row ? <Badge level={sevBadgeLevel(row.severity)} label={row.severity || '—'} /> : <div />}
+        </div>
+      ))}
+    </div>
+  );
   // The engine formerly labelled "Model 3". V105: shown for review always;
   // whether it also drives THIS triage's consensus depends on the
   // per-triage model selection — see resolvedRiskModel()/model3() above.
@@ -799,11 +830,12 @@ function DeterministicMarkersTab({ m3, triage, readOnly = false }) {
     return (
       <div>
         <div className="rpt-sh" style={{ marginTop:0 }}>
-          <div className="rpt-st">Scored <span className="a">· Markers</span></div>
+          <div className="rpt-st">Markers</div>
           <div className="rpt-ss">
             {triage.deterministicEvaluatedAt ? 'evaluated before evidence capture' : 'not evaluated'}
           </div>
         </div>
+        {flaggedCard}
         <div className="rpt-panel" style={{ opacity:.85 }}>
           <div className="rpt-mrow">
             <div className="rpt-mn" style={{ color:'var(--rpt-ink-4)' }}>
@@ -828,11 +860,13 @@ function DeterministicMarkersTab({ m3, triage, readOnly = false }) {
   return (
     <div>
       <div className="rpt-sh" style={{ marginTop:0 }}>
-        <div className="rpt-st">Scored <span className="a">· Markers</span></div>
+        <div className="rpt-st">Markers</div>
         <div className="rpt-ss">
           {m3.scored.length} scored · {Object.keys(m3.systems).length} system{Object.keys(m3.systems).length === 1 ? '' : 's'}
         </div>
       </div>
+
+      {flaggedCard}
 
       {/* Constitution §"Recalibration Framework" score bands — internal
           reference for interpreting the "Deterministic Model NN" badge
@@ -2901,14 +2935,14 @@ export default function TriageReportModal({
   const TABS = readOnly
     ? [
         { id:'overview',      n:'01', label:'Overview' },
-        { id:'deterministic', n:'02', label:'Scored Markers' },
+        { id:'deterministic', n:'02', label:'Markers' },
         { id:'trajectory',    n:'03', label:'Trajectory' },
         { id:'actions',       n:'04', label:'Your Checklist' },
         { id:'lifestyle',     n:'05', label:'Lifestyle' },
       ]
     : [
         { id:'overview',      n:'01', label:'Overview' },
-        { id:'deterministic', n:'02', label:'Scored Markers' },
+        { id:'deterministic', n:'02', label:'Markers' },
         { id:'risk',          n:'03', label:'Disease Risk' },
         { id:'trajectory',    n:'04', label:'Trajectory' },
         { id:'convergence',   n:'05', label:'Convergence' },
