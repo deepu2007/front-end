@@ -571,8 +571,7 @@ ${(() => {
   if (flagged.length === 0) return '';
   const rows = flagged.map(h => {
     const row = m3.scored.find(m => h.canonicalCode && m.code === h.canonicalCode) || null;
-    const code = h.canonicalCode || row?.code;
-    return `<tr>${mkCell(`${esc((h.markerName || row?.name || h.canonicalCode || '—').toUpperCase())}${code ? `<br><span style="font-family:monospace;font-size:10px;color:#8A8F9D">${esc(code)}</span>` : ''}`)}${mkCell(row ? `${esc(row.value ?? '—')} <span style="font-size:10px;color:#8A8F9D">${esc(row.unit || '')}</span>` : '')}${mkCell(row ? `<span style="font-family:monospace;font-size:11px;color:#8A8F9D">${esc(row.range || '—')}</span>` : '')}${mkCell(row ? sevPill(row.severity) : '')}</tr>`;
+    return `<tr>${mkCell(`${esc((h.markerName || row?.name || h.canonicalCode || '—').toUpperCase())}`)}${mkCell(row ? `${esc(row.value ?? '—')} <span style="font-size:10px;color:#8A8F9D">${esc(row.unit || '')}</span>` : '')}${mkCell(row ? `<span style="font-family:monospace;font-size:11px;color:#8A8F9D">${esc(row.range || '—')}</span>` : '')}${mkCell(row ? sevPill(row.severity) : '')}</tr>`;
   }).join('');
   return `
 <div class="section-title keep" style="margin-top:6px;color:#8A6020">${readOnly ? 'Flagged by your doctor' : 'Flagged by the doctor'} <span style="color:#8A8F9D;font-weight:500;letter-spacing:.06em">· ${flagged.length} marker${flagged.length === 1 ? '' : 's'}</span></div>
@@ -595,7 +594,7 @@ ${(() => {
   // filter; a printed report can't filter, so every non-empty group is
   // printed in turn, in the same order.
   const markerRow = (m) =>
-    `<tr>${mkCell(`${esc((m.name || m.code || '—').toUpperCase())}${m.code ? `<br><span style="font-family:monospace;font-size:10px;color:#8A8F9D">${esc(m.code)}</span>` : ''}`)}${mkCell(`${esc(m.value ?? '—')} <span style="font-size:10px;color:#8A8F9D">${esc(m.unit || '')}</span>`)}${mkCell(`<span style="font-family:monospace;font-size:11px;color:#8A8F9D">${esc(m.range || (m.system ? m.system.charAt(0) + m.system.slice(1).toLowerCase() : '—'))}</span>`)}${mkCell(sevPill(m.severity))}</tr>`;
+    `<tr>${mkCell(`${esc((m.name || m.code || '—').toUpperCase())}`)}${mkCell(`${esc(m.value ?? '—')} <span style="font-size:10px;color:#8A8F9D">${esc(m.unit || '')}</span>`)}${mkCell(`<span style="font-family:monospace;font-size:11px;color:#8A8F9D">${esc(m.range || (m.system ? m.system.charAt(0) + m.system.slice(1).toLowerCase() : '—'))}</span>`)}${mkCell(sevPill(m.severity))}</tr>`;
   const groups = [
     { title: 'Out of Range', color: '#B0432C', items: m3.scored.filter(m => sevTone(m.severity) === 'bad') },
     { title: 'Borderline',   color: '#8A6020', items: m3.scored.filter(m => sevTone(m.severity) === 'warn') },
@@ -611,7 +610,7 @@ ${!readOnly && m3.unscored.length > 0 ? `
 <div class="note keep" style="margin-top:8px">Shown but not scored — listed because "not recognised" and "excluded by rule" are different findings.</div>
 <table class="mk-table" style="margin-top:6px"><thead><tr><th>Marker</th><th>Value</th><th>Why not counted</th></tr></thead><tbody>
 ${m3.unscored.map(m =>
-  `<tr>${mkCell(`${esc((m.name || m.code || '—').toUpperCase())}${m.code ? `<br><span style="font-family:monospace;font-size:10px;color:#8A8F9D">${esc(m.code)}</span>` : ''}`)}${mkCell(`${esc(m.value ?? '—')} <span style="font-size:10px;color:#8A8F9D">${esc(m.unit || '')}</span>`)}${mkCell(esc(M3_UNSCORED[m.reason] || m.reason || '—'))}</tr>`).join('')}
+  `<tr>${mkCell(`${esc((m.name || m.code || '—').toUpperCase())}`)}${mkCell(`${esc(m.value ?? '—')} <span style="font-size:10px;color:#8A8F9D">${esc(m.unit || '')}</span>`)}${mkCell(esc(M3_UNSCORED[m.reason] || m.reason || '—'))}</tr>`).join('')}
 </tbody></table>` : ''}` : `
 <div class="note keep" style="margin-bottom:8px">
   ${triage.deterministicEvaluatedAt
