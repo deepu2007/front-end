@@ -1,7 +1,7 @@
 // src/components/doctor/DoctorTriageView.jsx
 //
 // Inline triage report viewer for the doctor portal.
-// 9 sub-tabs: Overview · Deterministic Model Scored Markers · Disease Risk ·
+// 9 sub-tabs: Overview · Markers · Disease Risk ·
 //             Trajectory · Convergence · Your Checklist · Clinical Detail ·
 //             Lifestyle · Current Markers
 //
@@ -1178,7 +1178,7 @@ export default function DoctorTriageView({
 
   const TABS = [
     { id: 'overview',      n: '01', label: 'Overview' },
-    { id: 'deterministic', n: '02', label: 'Deterministic Model Scored Markers' },
+    { id: 'deterministic', n: '02', label: 'Markers' },
     { id: 'risk',          n: '03', label: 'Disease Risk' },
     { id: 'trajectory',    n: '04', label: 'Trajectory' },
     { id: 'convergence',   n: '05', label: 'Convergence' },
