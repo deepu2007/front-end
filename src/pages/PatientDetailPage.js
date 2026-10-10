@@ -160,13 +160,18 @@ export default function PatientDetailPage() {
   // now attributes the audit row to whichever staff member actually clicked
   // this (via StaffActorResolver), not the item's original author, so this
   // shows up correctly as the navigator's own action on the Activity tab.
-  async function completeActionItem(itemId) {
+  // Un-checking a completed item asks for confirmation first, since it
+  // reopens the task for the patient's care team.
+  async function toggleActionItem(item) {
+    const completed = !item.completed;
+    if (!completed && !window.confirm('Mark this item as not done? It will be reopened.')) return;
+    const itemId = item.id;
     setCompletingId(itemId);
     try {
-      const { data } = await doctorActionItemAPI.update(itemId, { completed: true });
+      const { data } = await doctorActionItemAPI.update(itemId, { completed });
       setActionItems(prev => prev.map(i => (i.id === itemId ? data : i)));
     } catch (err) {
-      alert(err?.response?.data?.message || 'Failed to mark item complete.');
+      alert(err?.response?.data?.message || 'Failed to update item.');
     } finally {
       setCompletingId(null);
     }
@@ -661,15 +666,15 @@ export default function PatientDetailPage() {
                       }}>
                         <button
                           type="button"
-                          aria-label={item.completed ? 'Completed' : 'Mark as done'}
-                          disabled={item.completed || completingId === item.id}
-                          onClick={() => completeActionItem(item.id)}
+                          aria-label={item.completed ? 'Completed — click to mark as not done' : 'Mark as done'}
+                          disabled={completingId === item.id}
+                          onClick={() => toggleActionItem(item)}
                           style={{
                             width: 22, height: 22, borderRadius: '50%', flexShrink: 0, marginTop: 1,
                             border: `2px solid ${item.completed ? 'var(--green)' : cfg.color}`,
                             background: item.completed ? 'var(--green-bg)' : 'var(--bg-surface)',
                             display: 'flex', alignItems: 'center', justifyContent: 'center',
-                            cursor: item.completed ? 'default' : 'pointer', padding: 0,
+                            cursor: 'pointer', padding: 0,
                           }}
                         >
                           {item.completed && (
