@@ -844,7 +844,9 @@ function DeterministicMarkersTab({ m3, triage, readOnly = false }) {
             <div key={sys} className="rpt-mrow">
               <div className="rpt-mn">{sys.charAt(0) + sys.slice(1).toLowerCase()}</div>
               <div className="rpt-mv" />
-              <div className="rpt-ref">worst marker in this system</div>
+              {/* Empty cell (not .rpt-ref, whose ::before adds a "ref " prefix):
+                  keeps the badge in the same grid column as the marker rows. */}
+              <div />
               <Badge level={sevLevel(sev)} label={sev} />
             </div>
           ))}
