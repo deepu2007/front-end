@@ -1795,42 +1795,9 @@ function TrajectoryTab({ triage, markers, history, healthRecord, patient, readOn
 
   return (
     <div>
-      {/* Editorial header */}
-      <div style={{ marginBottom:24 }}>
-        <div style={{ fontSize:10, textTransform:'uppercase', letterSpacing:'.16em', color:'var(--rpt-gold)', fontWeight:600, marginBottom:10, fontFamily:'var(--rpt-fs)' }}>
-          {readOnly ? 'Trajectory Intelligence' : 'Tier 01 | Trajectory Intelligence'}
-        </div>
-        <div style={{ fontFamily:'var(--rpt-ff)', fontSize:32, fontWeight:500, color:'var(--rpt-navy)', lineHeight:1.1, marginBottom:8 }}>
-          A single result is a snapshot.
-          <span style={{ display:'block', color:'var(--rpt-gold-deep)', fontStyle:'italic' }}>A trajectory shows where you're heading.</span>
-        </div>
-        <div style={{ width:48, height:2, background:'var(--rpt-gold)', marginBottom:12 }}/>
-        <div style={{ fontSize:13.5, color:'var(--rpt-ink-3)', lineHeight:1.6, maxWidth:520 }}>
-          {hasHistory
-            ? `We compared ${history.length + 1} draws to detect directional change. Each chart below shows your real historical values, and two possible 24-month trajectories — with and without intervention.`
-            : 'Upload prior blood test reports to unlock full longitudinal trajectory analysis. Charts below show current values with projected trajectories.'}
-        </div>
-      </div>
-
-      {/* Capability icons row */}
-      <div style={{ display:'grid', gridTemplateColumns:'repeat(4,1fr)', gap:14, marginBottom:24 }}>
-        {[
-          { icon:'📈', t:'Detects early changes', s:'before they become serious' },
-          { icon:'🎯', t:'Shows your direction', s:'not just your current number' },
-          { icon:'⏱', t:'Finds your window to act', s:'when change is still possible' },
-          { icon:'🛡', t:'Tracks impact of action', s:'and confirms improvement' },
-        ].map((c, i) => (
-          <div key={i} style={{ display:'flex', gap:10, alignItems:'flex-start' }}>
-            <div style={{ width:32, height:32, borderRadius:'50%', border:'1px solid var(--rpt-gold)', display:'grid', placeItems:'center', flexShrink:0, fontSize:14 }}>
-              {c.icon}
-            </div>
-            <div>
-              <div style={{ fontFamily:'var(--rpt-ff)', fontWeight:500, fontSize:15, color:'var(--rpt-navy)', lineHeight:1.15 }}>{c.t}</div>
-              <div style={{ fontSize:11.5, color:'var(--rpt-ink-4)', marginTop:2 }}>{c.s}</div>
-            </div>
-          </div>
-        ))}
-      </div>
+      {/* The editorial intro ("A single result is a snapshot…" + the four
+          capability icons) is PDF-only — see the Trajectory section in
+          triageReportPrint.js. The screen goes straight to the charts. */}
 
       {/* Trajectory charts */}
       {charts.length > 0
