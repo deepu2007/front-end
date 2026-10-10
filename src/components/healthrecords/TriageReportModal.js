@@ -477,6 +477,16 @@ const REPORT_CSS = `
 /* chips */
 .rpt-chip { font-size:10.5px; background:var(--rpt-bg-2); color:var(--rpt-ink-3); border-radius:999px; padding:2px 9px; display:inline-block; font-family:var(--rpt-fs); }
 .rpt-chips { display:flex; flex-wrap:wrap; gap:4px; margin-top:7px; }
+/* Scored Markers group filter — one marker card at a time */
+.rpt-filter { display:flex; flex-wrap:wrap; gap:8px; margin:0 0 12px; }
+.rpt-filter-btn {
+  appearance:none; cursor:pointer; display:inline-flex; align-items:center; gap:7px;
+  background:var(--rpt-surface); color:var(--rpt-ink-3); border:1px solid var(--rpt-line);
+  border-radius:999px; padding:7px 14px; font-family:var(--rpt-fs); font-size:12px; font-weight:500;
+}
+.rpt-filter-btn:hover { border-color:var(--rpt-line-strong); color:var(--rpt-ink); }
+.rpt-filter-btn.active { background:var(--rpt-navy); border-color:var(--rpt-navy); color:var(--rpt-surface); font-weight:600; }
+.rpt-filter-n { font-family:var(--rpt-fm); font-size:11px; opacity:.75; }
 /* acute alert */
 .rpt-acute { background:linear-gradient(135deg,#8C2A2F 0%,#B0432C 100%); color:#FBF7EE; border-radius:13px; padding:16px 20px; display:grid; grid-template-columns:auto 1fr; gap:14px; align-items:center; margin-bottom:18px; }
 .rpt-acute-icon { font-size:22px; }
@@ -654,9 +664,11 @@ function BmCard({ m, readOnly = false }) {
 // ── Tab 01 — Overview ─────────────────────────────────────────────────────────
 
 /** Ring + score + band + Markers count. Shared by the report header and the
- *  Overview tab. showScore=false (patient view) drops the ring and the number
- *  and leaves only the Markers count. */
+ *  Overview tab. showScore=false (patient view) shows nothing at all: the
+ *  ring and number are staff-only, and the Markers count alone was dropped
+ *  from the patient header. */
 function RiskSummary({ triage, markers, showScore = true }) {
+  if (!showScore) return null;
   const headScore = headlineScore(triage);
   const score  = headScore ?? 0;
   const rs = 7, ringSize = 86;
@@ -720,7 +732,7 @@ function OverviewTab({ triage, markers, missing, hideAcuteAlert = false, readOnl
       )}
 
       {/* Same graphic as the report header; patients get no score, so nothing
-          extra here (their header already shows the Markers count). */}
+          extra here (their header shows no summary either). */}
       {!readOnly && (
         <div style={{ marginBottom:20 }}>
           <RiskSummary triage={triage} markers={markers} />
@@ -769,6 +781,10 @@ function OverviewTab({ triage, markers, missing, hideAcuteAlert = false, readOnl
 //    list as, the Claude-scored markers above it) ─────────────────────────
 
 function DeterministicMarkersTab({ m3, triage, readOnly = false }) {
+  // Which marker group is showing. null = "first group that has markers", so
+  // the default is Out of Range when there is any, else Borderline, else
+  // Optimal. A pick that stops existing (new data) falls back the same way.
+  const [pickedGroup, setPickedGroup] = useState(null);
   // The engine formerly labelled "Model 3". V105: shown for review always;
   // whether it also drives THIS triage's consensus depends on the
   // per-triage model selection — see resolvedRiskModel()/model3() above.
@@ -853,15 +869,24 @@ function DeterministicMarkersTab({ m3, triage, readOnly = false }) {
         </div>
       )}
 
-      {m3.scored.length > 0 && (() => {
-        // Grouped the same way as the Claude tab (Out of Range / Borderline /
-        // Optimal) rather than one flat "Markers Behind the Score" list, so
-        // the two tabs read the same way at a glance. sevLevel() already maps
-        // the Deterministic Model's severity vocabulary onto the same
-        // high/moderate/low tiers Claude's own bad/warn/good status uses.
+      {(m3.scored.length > 0 || (!readOnly && m3.unscored.length > 0)) && (() => {
+        // Grouped Out of Range / Borderline / Optimal rather than one flat
+        // "Markers Behind the Score" list, and filtered so only one group's
+        // card shows at a time. sevLevel() maps the Deterministic Model's
+        // severity vocabulary onto the same high/moderate/low tiers Claude's
+        // own bad/warn/good status uses.
         const outOfRange = m3.scored.filter(m => sevLevel(m.severity) === 'high');
         const borderline = m3.scored.filter(m => sevLevel(m.severity) === 'moderate');
         const optimal    = m3.scored.filter(m => sevLevel(m.severity) === 'low');
+        const unscored   = readOnly ? [] : m3.unscored;
+
+        const groups = [
+          { key:'out',      title:'Out of Range',        items:outOfRange, color:'var(--rpt-bad)' },
+          { key:'border',   title:'Borderline',          items:borderline, color:'var(--rpt-gold-deep)' },
+          { key:'optimal',  title:'Optimal',             items:optimal,    color:'var(--rpt-good)' },
+          { key:'unscored', title:'Shown but Not Scored', label:'Not scored', items:unscored, color:'var(--rpt-ink-4)' },
+        ].filter(g => g.items.length > 0);
+        const active = groups.find(g => g.key === pickedGroup) || groups[0];
 
         const M3Row = ({ m }) => (
           <div className="rpt-mrow">
@@ -877,50 +902,50 @@ function DeterministicMarkersTab({ m3, triage, readOnly = false }) {
           </div>
         );
 
-        const M3Panel = ({ title, items, color }) => {
-          if (!items.length) return null;
-          return (
-            <div className="rpt-panel" style={{ marginBottom:10 }}>
-              <div className="rpt-panel-head">
-                <div className="rpt-panel-title" style={{ color }}>{title}</div>
-                <div className="rpt-panel-summary"><b>{items.length}</b> markers</div>
-              </div>
-              {items.map((m,i) => <M3Row key={i} m={m} />)}
+        // Shown, not scored. "We don't recognise this" and "policy forbids
+        // this from scoring" are different statements to a clinician, and
+        // the outgoing model made them indistinguishable.
+        const UnscoredRow = ({ m }) => (
+          <div className="rpt-mrow">
+            <div className="rpt-mn">
+              {(m.name || m.code || '—').toUpperCase()}
+              {m.code && <small>{m.code}</small>}
             </div>
-          );
-        };
+            <div className="rpt-mv">{m.value ?? '—'}<small>{m.unit}</small></div>
+            <div className="rpt-ref">{UNSCORED_REASON[m.reason] || m.reason || '—'}</div>
+            <div style={{ fontSize:10.5, color:'var(--rpt-ink-4)' }}>not counted</div>
+          </div>
+        );
 
+        if (!active) return null;
         return (
           <>
-            <M3Panel title="Out of Range" items={outOfRange} color="var(--rpt-bad)" />
-            <M3Panel title="Borderline" items={borderline} color="var(--rpt-gold-deep)" />
-            <M3Panel title="Optimal" items={optimal} color="var(--rpt-good)" />
+            <div className="rpt-filter" role="group" aria-label="Filter markers">
+              {groups.map(g => (
+                <button
+                  key={g.key}
+                  type="button"
+                  className={`rpt-filter-btn${g.key === active.key ? ' active' : ''}`}
+                  aria-pressed={g.key === active.key}
+                  onClick={() => setPickedGroup(g.key)}
+                >
+                  {g.label || g.title} <span className="rpt-filter-n">{g.items.length}</span>
+                </button>
+              ))}
+            </div>
+            <div className="rpt-panel" style={{ marginBottom:10, ...(active.key === 'unscored' ? { opacity:.85 } : null) }}>
+              <div className="rpt-panel-head">
+                <div className="rpt-panel-title" style={{ color:active.color }}>{active.title}</div>
+                <div className="rpt-panel-summary"><b>{active.items.length}</b> markers</div>
+              </div>
+              {active.key === 'unscored'
+                ? active.items.map((m,i) => <UnscoredRow key={i} m={m} />)
+                : active.items.map((m,i) => <M3Row key={i} m={m} />)}
+            </div>
           </>
         );
       })()}
 
-      {/* Shown, not scored. "We don't recognise this" and "policy forbids
-          this from scoring" are different statements to a clinician, and
-          the outgoing model made them indistinguishable. */}
-      {!readOnly && m3.unscored.length > 0 && (
-        <div className="rpt-panel" style={{ marginTop:10, opacity:.85 }}>
-          <div className="rpt-panel-head">
-            <div className="rpt-panel-title" style={{ color:'var(--rpt-ink-4)' }}>Shown but Not Scored</div>
-            <div className="rpt-panel-summary"><b>{m3.unscored.length}</b> markers</div>
-          </div>
-          {m3.unscored.map((m,i) => (
-            <div key={i} className="rpt-mrow">
-              <div className="rpt-mn">
-                {(m.name || m.code || '—').toUpperCase()}
-                {m.code && <small>{m.code}</small>}
-              </div>
-              <div className="rpt-mv">{m.value ?? '—'}<small>{m.unit}</small></div>
-              <div className="rpt-ref">{UNSCORED_REASON[m.reason] || m.reason || '—'}</div>
-              <div style={{ fontSize:10.5, color:'var(--rpt-ink-4)' }}>not counted</div>
-            </div>
-          ))}
-        </div>
-      )}
     </div>
   );
 }
@@ -2888,7 +2913,7 @@ export default function TriageReportModal({
             <div className="rpt-brand-mark">P</div>
             <div>
               <div className="rpt-brand-name">Previu</div>
-              <div className="rpt-brand-sub">Health AI Intelligence Report</div>
+              <div className="rpt-brand-sub">Health Intelligence Report</div>
             </div>
           </div>
           <div className="rpt-chrome-meta">
