@@ -708,15 +708,63 @@ export function summarizeHealthScore(journey) {
 }
 
 
+// The Health Score card: the score-over-time graph plus a footer with the
+// change since baseline. Shared by the Metric-oriented Today screen (footer
+// greets the patient) and the Health Story page (showGreeting={false}: the
+// footer names the score instead), so both always draw the same graph.
+export function HealthScoreHero({ patient, journey, showGreeting = true }) {
+  const hour = new Date().getHours();
+  const greeting = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
+  const { past, score, trendPct } = summarizeHealthScore(journey);
+
+  return (
+    <div className="card today-hero-card" style={{ margin: 0, position: 'relative' }}>
+      {/* Capped and centered so the line chart stays a readable "sparkline"
+         density instead of stretching paper-thin across a wide desktop
+         hero card — the surrounding score/greeting/trend text is free to
+         use the card's full width either way. */}
+      <div className="today-chart-wrap">
+        <HealthScoreChart journey={journey} />
+      </div>
+
+      <div className="today-hero-footer">
+        <div>
+          <div style={{ fontSize: 10, fontWeight: 700, letterSpacing: '0.1em', color: 'var(--text-muted)', textTransform: 'uppercase' }}>
+            {showGreeting ? greeting : 'Health score'}
+          </div>
+          <div className="today-greeting-name" style={{ fontFamily: 'var(--font-display)', fontStyle: showGreeting ? 'italic' : 'normal', fontSize: 26, fontWeight: 700, color: 'var(--text-primary)' }}>
+            {showGreeting ? `${patient?.firstName || 'there'}.` : (score != null ? Math.round(score) : '—')}
+          </div>
+        </div>
+        {trendPct != null && (
+          <div style={{ textAlign: 'right' }}>
+            <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>
+              {/* The chart above only plots the most recent MAX_CHART_POINTS
+                  reports, not full history — "Since" has to name that same
+                  baseline (past[0]'s own date), not registration date
+                  (journey.startedAt), or this line and the chart's own
+                  leftmost label would disagree. */}
+              Since {formatShortDate(past[0].date)}
+            </div>
+            <div className="today-trend" style={{
+              fontSize: 13, fontWeight: 700, color: trendPct >= 0 ? 'var(--teal)' : 'var(--amber-text)',
+            }}>
+              <span aria-hidden="true" style={{
+                width: 6, height: 6, borderRadius: '50%',
+                background: trendPct >= 0 ? 'var(--teal)' : 'var(--amber)',
+              }} />
+              {trendPct >= 0 ? `+${trendPct}% improved` : `${trendPct}% since baseline`}
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
 export default function PatientTodayView({ patient, summary, journey, labReminders = [] }) {
   const navigate = useNavigate();
   const [attentionOpen, setAttentionOpen] = useState(false);
-
-  const hour = new Date().getHours();
-  const greeting = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
-
-  const past = buildScoreNodes(journey.milestones, null);
-  const trendPct = computeTrendPct(past);
 
   const { attentionRows, pendingCount } = buildAttention({ summary, journey, labReminders });
   const MAX_ATTENTION_ROWS = 3;
@@ -725,48 +773,7 @@ export default function PatientTodayView({ patient, summary, journey, labReminde
 
   return (
     <div className="page-shell page-shell--wide today-page" style={{ display: 'flex', flexDirection: 'column' }}>
-      {/* ── Health Score hero ── */}
-      <div className="card today-hero-card" style={{ margin: 0, position: 'relative' }}>
-        {/* Capped and centered so the line chart stays a readable "sparkline"
-           density instead of stretching paper-thin across a wide desktop
-           hero card — the surrounding score/greeting/trend text is free to
-           use the card's full width either way. */}
-        <div className="today-chart-wrap">
-          <HealthScoreChart journey={journey} />
-        </div>
-
-        <div className="today-hero-footer">
-          <div>
-            <div style={{ fontSize: 10, fontWeight: 700, letterSpacing: '0.1em', color: 'var(--text-muted)', textTransform: 'uppercase' }}>
-              {greeting}
-            </div>
-            <div className="today-greeting-name" style={{ fontFamily: 'var(--font-display)', fontStyle: 'italic', fontSize: 26, fontWeight: 700, color: 'var(--text-primary)' }}>
-              {patient?.firstName || 'there'}.
-            </div>
-          </div>
-          {trendPct != null && (
-            <div style={{ textAlign: 'right' }}>
-              <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>
-                {/* The chart above only plots the most recent MAX_CHART_POINTS
-                    reports, not full history — "Since" has to name that same
-                    baseline (past[0]'s own date), not registration date
-                    (journey.startedAt), or this line and the chart's own
-                    leftmost label would disagree. */}
-                Since {formatShortDate(past[0].date)}
-              </div>
-              <div className="today-trend" style={{
-                fontSize: 13, fontWeight: 700, color: trendPct >= 0 ? 'var(--teal)' : 'var(--amber-text)',
-              }}>
-                <span aria-hidden="true" style={{
-                  width: 6, height: 6, borderRadius: '50%',
-                  background: trendPct >= 0 ? 'var(--teal)' : 'var(--amber)',
-                }} />
-                {trendPct >= 0 ? `+${trendPct}% improved` : `${trendPct}% since baseline`}
-              </div>
-            </div>
-          )}
-        </div>
-      </div>
+      <HealthScoreHero patient={patient} journey={journey} />
 
       {/* ── Attention card ── */}
       {/* A single headline number backed by one tappable row per item, so the
