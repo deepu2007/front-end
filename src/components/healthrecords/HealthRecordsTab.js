@@ -895,7 +895,18 @@ export default function HealthRecordsTab({ patient, autoOpenRecordId = null }) {
       // check (which only runs on a fresh extracted-text save) never fires
       // here — status is always DONE/FAILED/SKIPPED, never
       // AWAITING_IDENTITY_CONFIRMATION.
-      const { triageResult } = await runAutoTriage(record, null, patient, patientId, extractedText);
+      const { triageResult, status, error: rerunError } =
+        await runAutoTriage(record, null, patient, patientId, extractedText);
+
+      // runAutoTriage never throws: a failed re-run (the AI call erroring, e.g.
+      // the API account being out of credits, or the save failing) comes back
+      // as status FAILED. Without this the only trace was the progress banner,
+      // which is cleared after 3 seconds, so a re-run that changed nothing
+      // looked like one that had worked — and the report kept showing the old
+      // content (including its old lifestyle plan).
+      if (status === 'FAILED') {
+        setError(`Re-run failed: ${String(rerunError || 'unknown error').replace(/\.+$/, '')}. The existing report was not changed.`);
+      }
 
       if (triageResult) {
         setRecords(prev => prev.map(r =>
