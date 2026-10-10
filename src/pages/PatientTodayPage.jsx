@@ -35,6 +35,7 @@ import { healthJourneyAPI, labTestOrderAPI } from '../services/api';
 import { labOrdersFrom, labTestReminders } from '../utils/labTestReminders';
 import Icon from '../components/Icon';
 import PatientTodayView from './PatientTodayView';
+import PatientTodaySimpleView from './PatientTodaySimpleView';
 
 export function formatShortDate(dateStr) {
   if (!dateStr) return '';
@@ -142,12 +143,15 @@ export default function PatientTodayPage() {
   if (profile?.assistantMode === 'HEAVY') return null;
 
   const loading = summary === null || journey === null;
+  // Settings → Today screen. METRIC (the original screen) unless the patient
+  // chose SIMPLIFIED; an unknown/missing value falls back to METRIC.
+  const TodayView = profile?.todayView === 'SIMPLIFIED' ? PatientTodaySimpleView : PatientTodayView;
 
   return (
     <PatientAppShell>
       {loading
         ? <TodaySkeleton />
-        : <PatientTodayView patient={patient} summary={summary} journey={journey}
+        : <TodayView patient={patient} summary={summary} journey={journey}
             labReminders={labTestReminders(labOrders)} />}
     </PatientAppShell>
   );

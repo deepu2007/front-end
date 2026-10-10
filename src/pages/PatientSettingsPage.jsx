@@ -204,6 +204,14 @@ export default function PatientSettingsPage() {
   const [themeSaving, setThemeSaving] = useState(false);
   const [themeMsg,    setThemeMsg]    = useState({ type: '', text: '' });
 
+  // Today screen layout — METRIC (default, the original screen) or SIMPLIFIED.
+  const [todayView,       setTodayView]       = useState(profile?.todayView || 'METRIC');
+  const [todayViewSaving, setTodayViewSaving] = useState(false);
+  const [todayViewMsg,    setTodayViewMsg]    = useState({ type: '', text: '' });
+  useEffect(() => {
+    if (profile?.todayView) setTodayView(profile.todayView);
+  }, [profile?.todayView]);
+
   React.useEffect(() => {
     if (profile?.theme) setTheme(profile.theme);
   }, [profile?.theme]);
@@ -465,6 +473,21 @@ export default function PatientSettingsPage() {
       setThemeMsg({ type: 'error',
         text: err.response?.data?.message || 'Failed to update. Please try again.' });
     } finally { setThemeSaving(false); }
+  }
+
+  // ── Today screen layout ─────────────────────────────────────────────────
+  async function handleTodayViewChange(next) {
+    if (next === todayView || todayViewSaving) return;
+    setTodayViewSaving(true); setTodayViewMsg({ type: '', text: '' });
+    try {
+      await api.put(`/patients/${patient.id}`, { todayView: next });
+      setTodayView(next);
+      refreshProfile();
+      setTodayViewMsg({ type: 'success', text: 'Today screen updated.' });
+    } catch (err) {
+      setTodayViewMsg({ type: 'error',
+        text: err.response?.data?.message || 'Failed to update. Please try again.' });
+    } finally { setTodayViewSaving(false); }
   }
 
   // ── Notification channels ──────────────────────────────────────────────
@@ -904,6 +927,67 @@ export default function PatientSettingsPage() {
                   cursor: themeSaving ? 'not-allowed' : 'pointer',
                   border: `2px solid ${selected ? 'var(--brand-accent)' : 'var(--border)'}`,
                   opacity: themeSaving && !selected ? 0.6 : 1,
+                  transition: 'border-color 0.15s',
+                }}
+              >
+                <div style={{
+                  fontFamily: 'var(--font-display)', fontSize: 15, fontWeight: 700,
+                  color: 'var(--text-primary)', marginBottom: 6,
+                }}>
+                  {selected ? '✓ ' : ''}{opt.label}
+                </div>
+                <div style={{ fontSize: 12.5, color: 'var(--text-secondary)', lineHeight: 1.5 }}>
+                  {opt.desc}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </Section>
+
+      {/* ── Today screen layout ── */}
+      <Section title="📅 Today screen">
+        {todayViewMsg.text && (
+          <div style={{
+            padding: '10px 14px', borderRadius: 8, fontSize: 13, marginBottom: 16,
+            background: todayViewMsg.type === 'success' ? 'var(--green-bg)' : 'var(--red-bg)',
+            color:      todayViewMsg.type === 'success' ? 'var(--green)' : 'var(--red)',
+            border:     `1px solid ${todayViewMsg.type === 'success' ? 'var(--green)' : 'var(--red)'}`,
+          }}>
+            {todayViewMsg.type === 'success' ? '✓ ' : '⚠️ '}{todayViewMsg.text}
+          </div>
+        )}
+        <div style={{ fontSize: 13, color: 'var(--text-secondary)', marginBottom: 16, lineHeight: 1.6 }}>
+          Choose how much your Today screen shows.
+        </div>
+        <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap' }}>
+          {[
+            { value: 'METRIC', label: 'Metric-oriented',
+              desc: 'Your health score chart, everything that needs attention, and your health chapters — all in one view.' },
+            { value: 'SIMPLIFIED', label: 'Simplified',
+              desc: 'Just the one thing to do next, with your health score and care plan progress at a glance.' },
+          ].map(opt => {
+            const selected = todayView === opt.value;
+            return (
+              <div
+                key={opt.value}
+                className="card"
+                role="button"
+                tabIndex={0}
+                aria-pressed={selected}
+                aria-disabled={todayViewSaving}
+                onClick={() => handleTodayViewChange(opt.value)}
+                onKeyDown={e => {
+                  if (!todayViewSaving && (e.key === 'Enter' || e.key === ' ')) {
+                    e.preventDefault();
+                    handleTodayViewChange(opt.value);
+                  }
+                }}
+                style={{
+                  flex: '1 1 220px', marginBottom: 0,
+                  cursor: todayViewSaving ? 'not-allowed' : 'pointer',
+                  border: `2px solid ${selected ? 'var(--brand-accent)' : 'var(--border)'}`,
+                  opacity: todayViewSaving && !selected ? 0.6 : 1,
                   transition: 'border-color 0.15s',
                 }}
               >
