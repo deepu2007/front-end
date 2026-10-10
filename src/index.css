@@ -3528,6 +3528,13 @@ tr.row-link:focus-visible { outline: 2px solid var(--teal); outline-offset: -2px
 .detail-grid > .card { margin-bottom: 0; }
 
 .detail-grid-span { grid-column: 1 / 3; }
+/* Full width at every column count (3 on desktop, 2 under 1100px). */
+.detail-grid-full { grid-column: 1 / -1; }
+
+/* Rows stretch so cards sharing a row are the same height instead of leaving
+   ragged gaps under the shorter ones (patient Overview). Opt-in: the CTC
+   screening pages share .detail-grid and keep their top-aligned cards. */
+.detail-grid--aligned { align-items: stretch; }
 
 /* Two equal columns, rows stretch so paired cards line up. */
 .detail-grid--2 { grid-template-columns: 1fr 1fr; align-items: stretch; }
@@ -3545,7 +3552,7 @@ tr.row-link:focus-visible { outline: 2px solid var(--teal); outline-offset: -2px
 @media (max-width: 768px) {
   .detail-grid, .detail-grid--2 { grid-template-columns: 1fr; gap: 12px; }
   /* Must reset, or the span creates a phantom implicit second column. */
-  .detail-grid-span { grid-column: auto; }
+  .detail-grid-span, .detail-grid-full { grid-column: auto; }
 }
 
 /* Same phantom-column hazard for inline grid-column spans inside .form-grid,
