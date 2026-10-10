@@ -480,7 +480,17 @@ export default function PatientSettingsPage() {
     if (next === todayView || todayViewSaving) return;
     setTodayViewSaving(true); setTodayViewMsg({ type: '', text: '' });
     try {
-      await api.put(`/patients/${patient.id}`, { todayView: next });
+      const res = await api.put(`/patients/${patient.id}`, { todayView: next });
+      // The server answers with the saved patient. A backend that predates the
+      // field accepts the request but silently drops it, so only report success
+      // when the response confirms the value — otherwise the card would stay
+      // selected and "Today screen updated." would show for a change that was
+      // never stored (the choice would revert on the next profile load).
+      if (res.data?.todayView !== next) {
+        setTodayViewMsg({ type: 'error',
+          text: 'Your choice could not be saved. Please try again in a moment.' });
+        return;
+      }
       setTodayView(next);
       refreshProfile();
       setTodayViewMsg({ type: 'success', text: 'Today screen updated.' });
