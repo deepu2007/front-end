@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { AppShell } from '../components/Layout';
-import { patientAPI, appointmentAPI, addressAPI, doctorNoteAPI, effectivePanelAPI, healthRecordAPI } from '../services/api';
+import { patientAPI, appointmentAPI, addressAPI, doctorNoteAPI, effectivePanelAPI, healthRecordAPI, healthJourneyAPI } from '../services/api';
 import { doctorActionItemAPI } from '../services/doctorApi';
 import PatientActivityTrail from '../components/PatientActivityTrail';
 import HealthRecordsTab from '../components/healthrecords/HealthRecordsTab';
@@ -16,6 +16,7 @@ import { DoctorNotesTab } from '../components/doctor/DoctorTriageView';
 import SubscriberLinkPanel from '../components/SubscriberLinkPanel';
 import NavigatorReassignPanel from '../components/NavigatorReassignPanel';
 import PlanBadge from '../components/PlanBadge';
+import { HealthScoreHero } from './PatientTodayView';
 import Icon from '../components/Icon';
 import { useAuth } from '../context/AuthContext';
 import { resolveNavigatorId } from '../utils/currentNavigator';
@@ -71,6 +72,9 @@ export default function PatientDetailPage() {
   const [latestLifestyleTriage, setLatestLifestyleTriage] = useState(null);
   // Markers the treating doctor flagged as needing attention on the latest report.
   const [flaggedMarkers, setFlaggedMarkers] = useState([]);
+  // The patient's health-score timeline (same graph as their Today screen).
+  // null until loaded; stays null on failure, which just omits the graph.
+  const [journey, setJourney] = useState(null);
 
   // Reschedule modal state — kept local to this component, not in URL/global state
   const [rescheduleTarget, setRescheduleTarget] = useState(null); // appointment object or null
@@ -109,6 +113,16 @@ export default function PatientDetailPage() {
     };
     load();
   }, [id, navigate]);
+
+  // Health-score timeline for the Overview graph — same endpoint the
+  // patient's own Today screen uses (staff may read it). Independent of
+  // load() above: a failure here only means no graph, never a page error.
+  useEffect(() => {
+    if (!id) return;
+    healthJourneyAPI.get(id)
+      .then(res => setJourney(res.data || null))
+      .catch(() => setJourney(null));
+  }, [id]);
 
   // Independent of the load() above, same "fetch on its own, a failure here
   // is just no badge, never a page error" pattern EffectivePanelTab itself
@@ -349,10 +363,17 @@ export default function PatientDetailPage() {
 
       {/* ── OVERVIEW ──
           Three equal-height columns. Order fills every row: Flagged (when
-          present) across the top; Contact / Medical / Navigator; Guardian /
+          present) across the top, under the health-score graph; Contact / Medical / Navigator; Guardian /
           Notifications / Quick Stats; Appointments across the bottom. */}
       {activeTab === 'Overview' && (
         <div className="detail-grid detail-grid--aligned">
+          {/* The same health-score timeline graph the patient sees on their
+              Today screen. Only when at least one scored report exists. */}
+          {journey && (journey.milestones || []).some(m => m.score != null) && (
+            <div className="detail-grid-full">
+              <HealthScoreHero patient={patient} journey={journey} showGreeting={false} />
+            </div>
+          )}
           {flaggedMarkers.length > 0 && (
             <div className="card fade-in-up detail-grid-full">
               <div className="card-title"><span className="card-title-icon"><Icon name="alert" size={15} /></span>Flagged by the doctor</div>
