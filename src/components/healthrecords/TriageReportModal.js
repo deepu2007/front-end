@@ -445,6 +445,27 @@ const REPORT_CSS = `
 }
 .rpt-mrow:last-child { border-bottom:0; }
 .rpt-mrow:hover { background:var(--rpt-surface-2); }
+/* Marker row (Markers tab cards): two lines on a phone — name + badge, then
+   value + reference range — and the four-column table row on wide screens.
+   No marker codes (CARD.HCY etc.): they were noise to the reader. */
+.rpt-mk {
+  display:grid; grid-template-columns:minmax(0,1fr) auto;
+  grid-template-areas:"name badge" "value ref";
+  align-items:center; gap:5px 14px;
+  padding:13px 4px; border-bottom:1px solid var(--rpt-line-soft); font-size:12.5px;
+}
+.rpt-mk:last-child { border-bottom:0; }
+.rpt-mk:hover { background:var(--rpt-surface-2); }
+.rpt-mk-name  { grid-area:name; font-weight:500; color:var(--rpt-ink); font-family:var(--rpt-fs); font-size:13px; letter-spacing:.01em; }
+.rpt-mk-value { grid-area:value; font-family:var(--rpt-ff); font-weight:500; font-size:18px; letter-spacing:-.01em; color:var(--rpt-navy); }
+.rpt-mk-value small { font-family:var(--rpt-fs); font-weight:400; font-size:11px; color:var(--rpt-ink-4); margin-left:3px; letter-spacing:0; }
+.rpt-mk-ref   { grid-area:ref; justify-self:end; text-align:right; font-family:var(--rpt-fm); font-size:10.5px; color:var(--rpt-ink-4); }
+.rpt-mk-ref::before { content:"ref "; opacity:.5; }
+.rpt-mk-badge { grid-area:badge; justify-self:end; }
+@media (min-width:720px) {
+  .rpt-mk { grid-template-columns:1.8fr 1fr 1.2fr .8fr; grid-template-areas:"name value ref badge"; gap:10px; padding:11px 4px; }
+  .rpt-mk-ref { justify-self:start; text-align:left; }
+}
 .rpt-mn { font-weight:500; color:var(--rpt-ink); font-family:var(--rpt-fs); }
 .rpt-mn small { display:block; font-size:10.5px; color:var(--rpt-ink-4); font-weight:400; margin-top:1px; }
 .rpt-mv { font-family:var(--rpt-ff); font-weight:500; font-size:16px; letter-spacing:-.01em; color:var(--rpt-navy); }
@@ -779,6 +800,19 @@ function OverviewTab({ triage, markers, missing, hideAcuteAlert = false, readOnl
   );
 }
 
+/** One marker row in the Markers tab cards. `refText` of null/'' hides the
+ *  reference cell; `badge` is a ready-made node (severity Badge or a note). */
+function MarkerRow({ name, value, unit, refText, badge }) {
+  return (
+    <div className="rpt-mk">
+      <div className="rpt-mk-name">{name}</div>
+      <div className="rpt-mk-value">{value}{unit ? <small>{unit}</small> : null}</div>
+      {refText ? <div className="rpt-mk-ref">{refText}</div> : <div />}
+      <div className="rpt-mk-badge">{badge}</div>
+    </div>
+  );
+}
+
 // ── Tab 03 — Scored Markers (formerly folded into "All
 //    Markers"/Tab 02 as a bolted-on subsection — split out into its own tab
 //    so a reader isn't left guessing whether it's a subset of, or the same
@@ -807,16 +841,14 @@ function DeterministicMarkersTab({ m3, triage, readOnly = false }) {
         <div className="rpt-panel-summary"><b>{flagged.length}</b> marker{flagged.length === 1 ? '' : 's'}</div>
       </div>
       {flagged.map(({ h, row }, i) => (
-        <div key={h.canonicalCode || h.markerName || i} className="rpt-mrow">
-          <div className="rpt-mn">
-            {(h.markerName || row?.name || h.canonicalCode || '—').toUpperCase()}
-            {(h.canonicalCode || row?.code) && <small>{h.canonicalCode || row.code}</small>}
-          </div>
-          <div className="rpt-mv">{row ? <>{row.value ?? '—'}<small>{row.unit}</small></> : ''}</div>
-          {/* plain div when unmatched: .rpt-ref's ::before would print a bare "ref " */}
-          {row ? <div className="rpt-ref">{row.range || '—'}</div> : <div />}
-          {row ? <Badge level={sevBadgeLevel(row.severity)} label={row.severity || '—'} /> : <div />}
-        </div>
+        <MarkerRow
+          key={h.canonicalCode || h.markerName || i}
+          name={(h.markerName || row?.name || h.canonicalCode || '—').toUpperCase()}
+          value={row ? (row.value ?? '—') : ''}
+          unit={row ? row.unit : null}
+          refText={row ? (row.range || '—') : null}
+          badge={row ? <Badge level={sevBadgeLevel(row.severity)} label={row.severity || '—'} /> : null}
+        />
       ))}
     </div>
   );
@@ -927,32 +959,26 @@ function DeterministicMarkersTab({ m3, triage, readOnly = false }) {
         const active = groups.find(g => g.key === pickedGroup) || groups[0];
 
         const M3Row = ({ m }) => (
-          <div className="rpt-mrow">
-            <div className="rpt-mn">
-              {(m.name || m.code || '—').toUpperCase()}
-              {m.code && <small>{m.code}</small>}
-            </div>
-            <div className="rpt-mv">{m.value ?? '—'}<small>{m.unit}</small></div>
-            <div className="rpt-ref">
-              {m.range || (m.system ? m.system.charAt(0) + m.system.slice(1).toLowerCase() : '—')}
-            </div>
-            <Badge level={sevBadgeLevel(m.severity)} label={m.severity || '—'} />
-          </div>
+          <MarkerRow
+            name={(m.name || m.code || '—').toUpperCase()}
+            value={m.value ?? '—'}
+            unit={m.unit}
+            refText={m.range || (m.system ? m.system.charAt(0) + m.system.slice(1).toLowerCase() : '—')}
+            badge={<Badge level={sevBadgeLevel(m.severity)} label={m.severity || '—'} />}
+          />
         );
 
         // Shown, not scored. "We don't recognise this" and "policy forbids
         // this from scoring" are different statements to a clinician, and
         // the outgoing model made them indistinguishable.
         const UnscoredRow = ({ m }) => (
-          <div className="rpt-mrow">
-            <div className="rpt-mn">
-              {(m.name || m.code || '—').toUpperCase()}
-              {m.code && <small>{m.code}</small>}
-            </div>
-            <div className="rpt-mv">{m.value ?? '—'}<small>{m.unit}</small></div>
-            <div className="rpt-ref">{UNSCORED_REASON[m.reason] || m.reason || '—'}</div>
-            <div style={{ fontSize:10.5, color:'var(--rpt-ink-4)' }}>not counted</div>
-          </div>
+          <MarkerRow
+            name={(m.name || m.code || '—').toUpperCase()}
+            value={m.value ?? '—'}
+            unit={m.unit}
+            refText={UNSCORED_REASON[m.reason] || m.reason || '—'}
+            badge={<span style={{ fontSize:10.5, color:'var(--rpt-ink-4)' }}>not counted</span>}
+          />
         );
 
         if (!active) return null;
