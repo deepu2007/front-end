@@ -12,22 +12,31 @@ import api from '../../services/api';
 // RFModel.js and its Random Forest UI (AgreementBanner, FeatureImportanceBar,
 // FEATURE_IMPORTANCE) fully removed (Sep 2026, RF disabled — not performing well).
 // ── Session persistence ───────────────────────────────────────────────────────
-// Persists extracted text and marker values in sessionStorage keyed by patientId.
-// Survives page refresh within the same browser tab.
-// Cleared automatically when the session ends (tab close).
+// Only the input mode (text / markers / upload) is kept in sessionStorage, keyed
+// by patientId, so a refresh returns to the same tab. Report text, extracted PDF
+// text and typed marker values are deliberately NOT persisted: they carry patient
+// identifiers and health data, and anything in web storage is readable by any
+// script on the page (XSS) and lingers on shared devices until the tab closes.
 const SESSION_KEY = (patientId) => `previu_triage_${patientId}`;
 
 const loadSession = (patientId) => {
   if (!patientId) return null;
   try {
     const raw = sessionStorage.getItem(SESSION_KEY(patientId));
-    return raw ? JSON.parse(raw) : null;
+    if (!raw) return null;
+    const saved = JSON.parse(raw);
+    // Entries written before this change also hold report text / marker values:
+    // drop them on first read instead of leaving PII in storage until the tab closes.
+    if (saved && (saved.reportText || saved.extractedText || saved.markerValues)) {
+      sessionStorage.setItem(SESSION_KEY(patientId), JSON.stringify({ mode: saved.mode }));
+    }
+    return saved && saved.mode ? { mode: saved.mode } : null;
   } catch { return null; }
 };
 
 const saveSession = (patientId, data) => {
   if (!patientId) return;
-  try { sessionStorage.setItem(SESSION_KEY(patientId), JSON.stringify(data)); } catch { /* quota */ }
+  try { sessionStorage.setItem(SESSION_KEY(patientId), JSON.stringify({ mode: data.mode })); } catch { /* quota */ }
 };
 
 const clearSession = (patientId) => {
@@ -440,14 +449,14 @@ function extractRfFeatures(claudeMarkers, manualValues) {
 }
 
 export default function LabTriageEngine({ patient }) {
-  // Restore session on mount — survives page refresh within the same tab
+  // Restore the input mode on mount (report content is intentionally not restored)
   const savedSession = loadSession(patient?.id);
 
   const [mode,              setMode]              = useState(savedSession?.mode || 'text');
-  const [reportText,        setReportText]        = useState(savedSession?.reportText || '');
-  const [markerValues,      setMarkerValues]      = useState(savedSession?.markerValues || {});
+  const [reportText,        setReportText]        = useState('');
+  const [markerValues,      setMarkerValues]      = useState({});
   const [uploadedFile,      setUploadedFile]      = useState(null);  // files cannot be persisted
-  const [extractedText,     setExtractedText]     = useState(savedSession?.extractedText || '');
+  const [extractedText,     setExtractedText]     = useState('');
   const [extracting,        setExtracting]        = useState(false);
   const [dragOver,          setDragOver]          = useState(false);
   const [loading,           setLoading]           = useState(false);
@@ -458,15 +467,13 @@ export default function LabTriageEngine({ patient }) {
   const [error,             setError]             = useState(null);
   const fileInputRef = useRef();
 
-  // Persist triage session to sessionStorage on every relevant state change.
-  // This means if Anthropic 529s or the page refreshes, the navigator
-  // doesn't need to re-upload or re-type anything — just click Run Analysis.
-  // Note: uploadedFile (File object) cannot be persisted — only extractedText.
+  // Persist only the input mode (see saveSession) — never report text or marker values.
+  // After a refresh the navigator re-enters the report; that is the privacy trade-off.
   const patientId = patient?.id;
   React.useEffect(() => {
     if (!patientId) return;
-    saveSession(patientId, { mode, reportText, markerValues, extractedText });
-  }, [patientId, mode, reportText, markerValues, extractedText]);
+    saveSession(patientId, { mode });
+  }, [patientId, mode]);
 
   // Patient gender/age for registry classify call
   // patientId declared above in session persistence useEffect
