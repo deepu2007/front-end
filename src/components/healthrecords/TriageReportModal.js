@@ -182,6 +182,11 @@ const sevLevel = (sev) => {
   return 'low';
 };
 
+/** Badge tone for a severity word. Same as sevLevel() (so AMBER and WATCHFUL
+ *  still group together as Borderline) except WATCHFUL gets its own cool
+ *  'info' tone — the two gold pills were hard to tell apart. */
+const sevBadgeLevel = (sev) => (String(sev || '').toUpperCase() === 'WATCHFUL' ? 'info' : sevLevel(sev));
+
 const riskColor  = (l) => ({ high:'var(--rpt-bad)', moderate:'var(--rpt-warn)', low:'var(--rpt-good)', unknown:'var(--rpt-ink-4)' })[rl(l)] || 'var(--rpt-ink-4)';
 const riskTint   = (l) => ({ high:'var(--rpt-bad-tint)', moderate:'var(--rpt-warn-tint)', low:'var(--rpt-good-tint)', unknown:'var(--rpt-bg-2)' })[rl(l)] || 'var(--rpt-bg-2)';
 const statusCls  = (s) => s === 'bad' || s === 'critical' ? 'bad' : s === 'warn' || s === 'elevated' ? 'warn' : s === 'good' || s === 'normal' ? 'good' : 'info';
@@ -862,7 +867,7 @@ function DeterministicMarkersTab({ m3, triage, readOnly = false }) {
               {/* Empty cell (not .rpt-ref, whose ::before adds a "ref " prefix):
                   keeps the badge in the same grid column as the marker rows. */}
               <div />
-              <Badge level={sevLevel(sev)} label={sev} />
+              <Badge level={sevBadgeLevel(sev)} label={sev} />
             </div>
           ))}
         </div>
@@ -897,7 +902,7 @@ function DeterministicMarkersTab({ m3, triage, readOnly = false }) {
             <div className="rpt-ref">
               {m.range || (m.system ? m.system.charAt(0) + m.system.slice(1).toLowerCase() : '—')}
             </div>
-            <Badge level={sevLevel(m.severity)} label={m.severity || '—'} />
+            <Badge level={sevBadgeLevel(m.severity)} label={m.severity || '—'} />
           </div>
         );
 
@@ -2631,7 +2636,7 @@ function CarePlanTab({ triage }) {
 // note: ... share with the patient during the call", which is instructions
 // TO a navigator ABOUT the patient — showing that verbatim to the patient
 // themselves (PatientLifestylePage) would read as a leaked internal note.
-function LifestyleTab({ triage, patientId, recordId, audience = 'staff' }) {
+function LifestyleTab({ triage, patientId, recordId, audience = 'staff', onLoaded }) {
   const isPatient = audience === 'patient';
   const [liveItems, setLiveItems]   = useState(triage?.lifestyleItems || []);
   const [liveLegacy, setLiveLegacy] = useState(triage?.lifestyleRecommendation || null);
@@ -2665,6 +2670,12 @@ function LifestyleTab({ triage, patientId, recordId, audience = 'staff' }) {
           setLiveItems(items || []);
           setLiveLegacy(legacy || null);
           setLiveGenAt(res?.data?.lifestyleGeneratedAt || null);
+          // Lets the report's Download PDF include what this tab just fetched.
+          if (onLoaded) onLoaded({
+            lifestyleItems: items || [],
+            lifestyleRecommendation: legacy || null,
+            lifestyleGeneratedAt: res?.data?.lifestyleGeneratedAt || null,
+          });
           clearInterval(pollRef.current);
         }
       } catch {
@@ -2673,7 +2684,7 @@ function LifestyleTab({ triage, patientId, recordId, audience = 'staff' }) {
     }, 10_000); // poll every 10 seconds
 
     return () => clearInterval(pollRef.current);
-  }, [patientId, recordId, hasItems, hasLegacy]);
+  }, [patientId, recordId, hasItems, hasLegacy]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const generatedAt = liveGenAt;
 
@@ -2789,6 +2800,8 @@ export default function TriageReportModal({
   onReevaluated,
 }) {
   const [tab, setTab] = useState('overview');
+  // Lifestyle points the Lifestyle tab fetched after the report opened (see LifestyleTab's onLoaded).
+  const [lifestyleLive, setLifestyleLive] = useState(null);
   // Staff (navigator/doctor) can preview the report exactly as the patient sees
   // it. The patient login passes readOnly itself and gets no toggle. Everything
   // downstream keys off the derived `readOnly`, so the preview is the real
@@ -2839,14 +2852,17 @@ export default function TriageReportModal({
     // Open a dedicated print window — never print the main app page
     const win = window.open('', '_blank', 'width=1000,height=700');
     if (!win) { alert('Pop-up blocked. Please allow pop-ups for this site and try again.'); return; }
-    const html = buildPrintHtml(reportId, patient, triageResult, markers, allMissing,
+    // The Lifestyle tab polls for points that arrive after the report opens;
+    // fold in what it fetched so the PDF matches the screen.
+    const printTriage = lifestyleLive ? { ...triageResult, ...lifestyleLive } : triageResult;
+    const html = buildPrintHtml(reportId, patient, printTriage, markers, allMissing,
                                 healthRecord, triageHistory, m3Evidence, readOnly);
     win.document.open();
     win.document.write(html);
     win.document.close();
     // Wait for fonts to load then print
     win.onload = () => { setTimeout(() => { win.focus(); win.print(); }, 800); };
-  }, [triageResult, patient, healthRecord, readOnly]); // eslint-disable-line
+  }, [triageResult, lifestyleLive, patient, healthRecord, readOnly]); // eslint-disable-line
 
   if (!triageResult) return null;
 
@@ -2973,7 +2989,7 @@ export default function TriageReportModal({
             {tab === 'convergence' && !readOnly && <ConvergenceTab triage={triageResult} markers={markers} />}
             {tab === 'actions'     && <ActionPlanTab  triage={triageResult} missing={allMissing} patientId={patient?.id} recordId={healthRecord?.id} navigatorId={navigatorId} patient={patient} drawDate={healthRecord?.drawDate} readOnly={readOnly} />}
             {tab === 'careplan' && !readOnly && <CarePlanTab triage={triageResult} />}
-            {tab === 'lifestyle'   && <LifestyleTab   triage={triageResult} patientId={patient?.id} recordId={healthRecord?.id} audience={readOnly ? 'patient' : 'staff'} />}
+            {tab === 'lifestyle'   && <LifestyleTab   triage={triageResult} patientId={patient?.id} recordId={healthRecord?.id} audience={readOnly ? 'patient' : 'staff'} onLoaded={setLifestyleLive} />}
             {tab === 'confounds' && !readOnly && (
               <PatientConfoundsTab
                 patient={patient}

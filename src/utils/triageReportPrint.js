@@ -268,8 +268,8 @@ export const buildPrintHtml = (reportId, patient, triage, markers, missing, heal
   const fullName = `${patient?.firstName||''} ${patient?.lastName||''}`.trim() || 'Patient';
 
   const statusLabel = (s) => s === 'bad' ? 'OUT OF RANGE' : s === 'warn' ? 'BORDERLINE' : 'OPTIMAL';
-  const statusColor = (s) => s === 'bad' ? '#B0432C' : s === 'warn' ? '#B0892C' : '#3A7A4C';
-  const statusBg    = (s) => s === 'bad' ? '#ECCFC5' : s === 'warn' ? '#EFE3C0' : '#DAE7D8';
+  const statusColor = (s) => s === 'bad' ? '#B0432C' : s === 'warn' ? '#B0892C' : s === 'info' ? '#152844' : '#3A7A4C';
+  const statusBg    = (s) => s === 'bad' ? '#ECCFC5' : s === 'warn' ? '#EFE3C0' : s === 'info' ? '#DDE6F3' : '#DAE7D8';
 
   // Registry SeverityLevel (Deterministic Model) -> the same three badge tones
   // as `status` above, so its table can share statusColor/statusBg. Mirrors
@@ -280,7 +280,10 @@ export const buildPrintHtml = (reportId, patient, triage, markers, missing, heal
     if (v === 'AMBER' || v === 'FLAG' || v === 'WATCHFUL') return 'warn';
     return 'good';
   };
-  const sevPill = (sev) => `<span style="font-size:10px;font-weight:600;padding:2px 8px;border-radius:99px;background:${statusBg(sevTone(sev))};color:${statusColor(sevTone(sev))};text-transform:uppercase;letter-spacing:.04em">${esc(sev || '—')}</span>`;
+  // WATCHFUL gets its own cool tone (same as the screen) so it is not mistaken
+  // for AMBER; sevTone() itself stays 3-way because the marker groups use it.
+  const sevPillTone = (sev) => (String(sev || '').toUpperCase() === 'WATCHFUL' ? 'info' : sevTone(sev));
+  const sevPill = (sev) => `<span style="font-size:10px;font-weight:600;padding:2px 8px;border-radius:99px;background:${statusBg(sevPillTone(sev))};color:${statusColor(sevPillTone(sev))};text-transform:uppercase;letter-spacing:.04em">${esc(sev || '—')}</span>`;
   const mkCell = (content) => `<td style="padding:9px 8px;border-bottom:1px solid #EDE4CF">${content}</td>`;
 
   const missingHtml = !readOnly && missing.length > 0 ? `
@@ -398,6 +401,11 @@ body{font-family:"Inter Tight",sans-serif;background:#F4EEE3;color:#1A2841;font-
 .ls-card{background:#FBF7EE;border:1px solid #E2D7BF;border-radius:11px;padding:15px 18px;break-inside:avoid;page-break-inside:avoid}
 .ls-card p{font-size:12.5px;color:#3A4459;line-height:1.65;margin-bottom:9px}
 .ls-card p:last-child{margin-bottom:0}
+.ls-point{margin-bottom:13px;break-inside:avoid;page-break-inside:avoid}
+.ls-point:last-child{margin-bottom:0}
+.ls-point-label{font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:#8A8F9D;margin-bottom:3px}
+.ls-card .ls-point-main{font-size:12.5px;font-weight:600;color:#1A2841;margin-bottom:3px}
+.ls-card .ls-point-why{font-size:11.5px;color:#5A6478;margin-bottom:0}
 .ls-disc{font-size:10px;color:#8A8F9D;margin-top:9px;font-style:italic;line-height:1.5}
 .rf-row{display:grid;grid-template-columns:1fr auto 90px auto;gap:10px;align-items:center;padding:7px 0;border-bottom:1px solid #EDE4CF;font-size:11.5px;break-inside:avoid}
 .rf-bar{height:4px;background:#EDE4CF;border-radius:2px;overflow:hidden}
@@ -565,11 +573,24 @@ ${Object.keys(m3.systems).length > 0 ? `
 ${Object.entries(m3.systems).map(([sys, sev]) =>
   `<tr>${mkCell(esc(sys.charAt(0) + sys.slice(1).toLowerCase()))}${mkCell(sevPill(sev))}</tr>`).join('')}
 </tbody></table>` : ''}
-${m3.scored.length > 0 ? `
-<table class="mk-table" style="margin-top:8px"><thead><tr><th>Marker</th><th>Value</th><th>Reference Range</th><th>Severity</th></tr></thead><tbody>
-${m3.scored.map(m =>
-  `<tr>${mkCell(`${esc((m.name || m.code || '—').toUpperCase())}${m.code ? `<br><span style="font-family:monospace;font-size:10px;color:#8A8F9D">${esc(m.code)}</span>` : ''}`)}${mkCell(`${esc(m.value ?? '—')} <span style="font-size:10px;color:#8A8F9D">${esc(m.unit || '')}</span>`)}${mkCell(`<span style="font-family:monospace;font-size:11px;color:#8A8F9D">${esc(m.range || (m.system ? m.system.charAt(0) + m.system.slice(1).toLowerCase() : '—'))}</span>`)}${mkCell(sevPill(m.severity))}</tr>`).join('')}
-</tbody></table>` : ''}
+${(() => {
+  // Same three groups as the on-screen Scored Markers tab (Out of Range /
+  // Borderline / Optimal). The screen shows one group at a time behind a
+  // filter; a printed report can't filter, so every non-empty group is
+  // printed in turn, in the same order.
+  const markerRow = (m) =>
+    `<tr>${mkCell(`${esc((m.name || m.code || '—').toUpperCase())}${m.code ? `<br><span style="font-family:monospace;font-size:10px;color:#8A8F9D">${esc(m.code)}</span>` : ''}`)}${mkCell(`${esc(m.value ?? '—')} <span style="font-size:10px;color:#8A8F9D">${esc(m.unit || '')}</span>`)}${mkCell(`<span style="font-family:monospace;font-size:11px;color:#8A8F9D">${esc(m.range || (m.system ? m.system.charAt(0) + m.system.slice(1).toLowerCase() : '—'))}</span>`)}${mkCell(sevPill(m.severity))}</tr>`;
+  const groups = [
+    { title: 'Out of Range', color: '#B0432C', items: m3.scored.filter(m => sevTone(m.severity) === 'bad') },
+    { title: 'Borderline',   color: '#8A6020', items: m3.scored.filter(m => sevTone(m.severity) === 'warn') },
+    { title: 'Optimal',      color: '#3A7A4C', items: m3.scored.filter(m => sevTone(m.severity) === 'good') },
+  ].filter(g => g.items.length > 0);
+  return groups.map(g => `
+<div class="section-title" style="margin-top:16px;color:${g.color}">${g.title} <span style="color:#8A8F9D;font-weight:500;letter-spacing:.06em">· ${g.items.length} marker${g.items.length === 1 ? '' : 's'}</span></div>
+<table class="mk-table"><thead><tr><th>Marker</th><th>Value</th><th>Reference Range</th><th>Severity</th></tr></thead><tbody>
+${g.items.map(markerRow).join('')}
+</tbody></table>`).join('');
+})()}
 ${!readOnly && m3.unscored.length > 0 ? `
 <div class="note keep" style="margin-top:8px">Shown but not scored — listed because "not recognised" and "excluded by rule" are different findings.</div>
 <table class="mk-table" style="margin-top:6px"><thead><tr><th>Marker</th><th>Value</th><th>Why not counted</th></tr></thead><tbody>
@@ -1002,30 +1023,46 @@ ${(()=>{
   // reason to SAY so in the PDF, not to omit the section and leave a reader
   // unable to tell the difference between "no lifestyle plan" and "the export
   // does not include lifestyle plans".
+  // Mirrors the on-screen LifestyleTab: doctor-accepted structured points
+  // (triage.lifestyleItems) when there are any, else the legacy single
+  // paragraph that only pre-structured reports carry.
+  const items = Array.isArray(triage.lifestyleItems) ? triage.lifestyleItems : [];
   const rec = (triage.lifestyleRecommendation || '').trim();
-  if (!rec) {
+  if (items.length === 0 && !rec) {
     return `
 ${tabHead(lifestyleNum,'Lifestyle', PAGE_BREAK)}
 <div class="note">
-  No lifestyle recommendation had been generated when this report was exported.
-  The plan is produced by the AI lifestyle engine roughly 90 seconds after a
-  triage is saved — re-export the report to include it.
+  No lifestyle recommendation was available when this report was exported. It
+  may still be being prepared, or be waiting for doctor review — re-export the
+  report later to include it.
 </div>`;
   }
-  const paras = rec.split(/\n\n+/).map(x => x.trim()).filter(Boolean);
+  const generated = triage.lifestyleGeneratedAt ? `Generated ${fmtLong(triage.lifestyleGeneratedAt)}.` : '';
+  // Same wording as the screen: patients get the "reviewed by your doctor"
+  // note, staff get the navigator note.
+  const disclaimer = readOnly
+    ? `This plan is generated automatically from your recent blood test results and reviewed by your doctor before appearing here. It's a helpful starting point — always check with your care team before making a major change.`
+    : `Navigator note: These recommendations are AI-generated based on blood marker results and the v5.7 Intervention Prioritization protocol, and reviewed by your doctor before appearing here. Share with the patient during the navigator call. Clinical escalation decisions remain with the supervising physician.`;
+  const body = items.length > 0
+    ? items.map(it => `
+  <div class="ls-point">
+    <div class="ls-point-label">${esc(it.domain || '')}${it.timeWindow ? ` · ${esc(it.timeWindow)}` : ''}</div>
+    <p class="ls-point-main">${esc(it.habitChange)}</p>
+    ${it.rationale ? `<p class="ls-point-why">${esc(it.rationale)}</p>` : ''}
+  </div>`).join('')
+    : rec.split(/\n\n+/).map(x => x.trim()).filter(Boolean).map(x => `<p>${esc(x)}</p>`).join('');
   return `
 ${tabHead(lifestyleNum,'Lifestyle', PAGE_BREAK)}
 <div class="ls-badges">
-  <span class="ls-badge">Layer 3 · AI Lifestyle Engine</span>
-  <span class="ls-badge alt">v5.7 Protocol</span>
+  <span class="ls-badge">${items.length > 0 ? 'AI Generated · Doctor Reviewed' : 'AI Generated'}</span>
+  ${readOnly ? '' : '<span class="ls-badge alt">v5.7 Protocol</span>'}
 </div>
 <div class="ls-card">
-  ${paras.map(x => `<p>${esc(x)}</p>`).join('')}
+  ${body}
 </div>
 <div class="ls-disc">
-  AI-generated lifestyle guidance based on this report's biomarkers. It is not a
-  prescription and does not replace advice from a licensed clinician.
-  ${triage.lifestyleGeneratedAt ? `Generated ${fmtLong(triage.lifestyleGeneratedAt)}.` : ''}
+  ${esc(disclaimer)}
+  ${generated}
 </div>`;
 })()}
 
