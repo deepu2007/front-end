@@ -1387,7 +1387,7 @@ export default function DoctorTriageView({
       <div className="rpt-tab-panel">
         {tab === 'overview' && (
           <div>
-            <OverviewTab triage={triageResult} markers={markers} missing={allMissing} hideAcuteAlert />
+            <OverviewTab triage={triageResult} markers={markers} missing={allMissing} m3={m3Evidence} hideAcuteAlert />
             <div style={{ marginTop: 20 }}>
               <div style={{
                 fontSize: 10, fontWeight: 700, textTransform: 'uppercase',

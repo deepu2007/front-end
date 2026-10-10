@@ -731,7 +731,43 @@ function RiskSummary({ triage, markers, showScore = true }) {
   );
 }
 
-function OverviewTab({ triage, markers, missing, hideAcuteAlert = false, readOnly = false }) {
+/** "Flagged by (your/the) doctor": the markers the treating doctor flagged on
+ *  this report (triage.highlightedMarkers), shown on the Overview tab in place
+ *  of Key Biomarkers. Each is joined to its scored row (m3.scored, by canonical
+ *  code) for value / range / severity; a flagged marker the engine did not score
+ *  still appears, by name only. Renders nothing when none are flagged. */
+function FlaggedMarkersCard({ triage, m3, readOnly = false }) {
+  const flagged = (triage?.highlightedMarkers || []).map(h => ({
+    h,
+    row: (m3?.scored || []).find(m => h.canonicalCode && m.code === h.canonicalCode) || null,
+  }));
+  if (flagged.length === 0) return null;
+  return (
+    <div className="rpt-panel" style={{ marginBottom:10 }}>
+      <div className="rpt-panel-head">
+        <div className="rpt-panel-title" style={{ color:'var(--rpt-gold-deep)' }}>
+          {readOnly ? 'Flagged by your doctor' : 'Flagged by the doctor'}
+        </div>
+        <div className="rpt-panel-summary"><b>{flagged.length}</b> marker{flagged.length === 1 ? '' : 's'}</div>
+      </div>
+      {flagged.map(({ h, row }, i) => (
+        <MarkerRow
+          key={h.canonicalCode || h.markerName || i}
+          name={(h.markerName || row?.name || h.canonicalCode || '—').toUpperCase()}
+          value={row ? (row.value ?? '—') : ''}
+          unit={row ? row.unit : null}
+          refText={row ? (row.range || '—') : null}
+          badge={row ? <Badge level={sevBadgeLevel(row.severity)} label={row.severity || '—'} /> : null}
+        />
+      ))}
+    </div>
+  );
+}
+
+function OverviewTab({ triage, markers, missing, m3, hideAcuteAlert = false, readOnly = false }) {
+  // When the doctor has flagged markers, those replace the generic Key
+  // Biomarkers cards; otherwise the Key Biomarkers show as before.
+  const hasFlagged = (triage?.highlightedMarkers || []).length > 0;
   // Show top 8 markers as hero cards (worst status first)
   const sorted = [...markers].sort((a,b) => {
     const w = { bad:0, warn:1, good:2 };
@@ -765,8 +801,9 @@ function OverviewTab({ triage, markers, missing, hideAcuteAlert = false, readOnl
         </div>
       )}
 
-      {/* Key biomarker hero cards */}
-      {heroMarkers.length > 0 && (
+      {/* Doctor-flagged markers, or (when none are flagged) the key biomarker cards */}
+      {hasFlagged && <FlaggedMarkersCard triage={triage} m3={m3} readOnly={readOnly} />}
+      {!hasFlagged && heroMarkers.length > 0 && (
         <div>
           <div className="rpt-sh">
             <div className="rpt-st">Key Biomarkers{!readOnly && <span className="a"> · Tier 01</span>}</div>
@@ -823,35 +860,6 @@ function DeterministicMarkersTab({ m3, triage, readOnly = false }) {
   // the default is Out of Range when there is any, else Borderline, else
   // Optimal. A pick that stops existing (new data) falls back the same way.
   const [pickedGroup, setPickedGroup] = useState(null);
-
-  // Markers the treating doctor flagged on this report (triage.highlightedMarkers).
-  // The card only exists when there are some. Each is joined to its scored row
-  // by canonical code to show value / range / severity; a flagged marker the
-  // engine did not score still appears, by name only.
-  const flagged = (triage?.highlightedMarkers || []).map(h => ({
-    h,
-    row: m3.scored.find(m => h.canonicalCode && m.code === h.canonicalCode) || null,
-  }));
-  const flaggedCard = flagged.length === 0 ? null : (
-    <div className="rpt-panel" style={{ marginBottom:10 }}>
-      <div className="rpt-panel-head">
-        <div className="rpt-panel-title" style={{ color:'var(--rpt-gold-deep)' }}>
-          {readOnly ? 'Flagged by your doctor' : 'Flagged by the doctor'}
-        </div>
-        <div className="rpt-panel-summary"><b>{flagged.length}</b> marker{flagged.length === 1 ? '' : 's'}</div>
-      </div>
-      {flagged.map(({ h, row }, i) => (
-        <MarkerRow
-          key={h.canonicalCode || h.markerName || i}
-          name={(h.markerName || row?.name || h.canonicalCode || '—').toUpperCase()}
-          value={row ? (row.value ?? '—') : ''}
-          unit={row ? row.unit : null}
-          refText={row ? (row.range || '—') : null}
-          badge={row ? <Badge level={sevBadgeLevel(row.severity)} label={row.severity || '—'} /> : null}
-        />
-      ))}
-    </div>
-  );
   // The engine formerly labelled "Model 3". V105: shown for review always;
   // whether it also drives THIS triage's consensus depends on the
   // per-triage model selection — see resolvedRiskModel()/model3() above.
@@ -867,7 +875,6 @@ function DeterministicMarkersTab({ m3, triage, readOnly = false }) {
             {triage.deterministicEvaluatedAt ? 'evaluated before evidence capture' : 'not evaluated'}
           </div>
         </div>
-        {flaggedCard}
         <div className="rpt-panel" style={{ opacity:.85 }}>
           <div className="rpt-mrow">
             <div className="rpt-mn" style={{ color:'var(--rpt-ink-4)' }}>
@@ -897,8 +904,6 @@ function DeterministicMarkersTab({ m3, triage, readOnly = false }) {
           {m3.scored.length} scored · {Object.keys(m3.systems).length} system{Object.keys(m3.systems).length === 1 ? '' : 's'}
         </div>
       </div>
-
-      {flaggedCard}
 
       {/* Constitution §"Recalibration Framework" score bands — internal
           reference for interpreting the "Deterministic Model NN" badge
@@ -1790,42 +1795,9 @@ function TrajectoryTab({ triage, markers, history, healthRecord, patient, readOn
 
   return (
     <div>
-      {/* Editorial header */}
-      <div style={{ marginBottom:24 }}>
-        <div style={{ fontSize:10, textTransform:'uppercase', letterSpacing:'.16em', color:'var(--rpt-gold)', fontWeight:600, marginBottom:10, fontFamily:'var(--rpt-fs)' }}>
-          {readOnly ? 'Trajectory Intelligence' : 'Tier 01 | Trajectory Intelligence'}
-        </div>
-        <div style={{ fontFamily:'var(--rpt-ff)', fontSize:32, fontWeight:500, color:'var(--rpt-navy)', lineHeight:1.1, marginBottom:8 }}>
-          A single result is a snapshot.
-          <span style={{ display:'block', color:'var(--rpt-gold-deep)', fontStyle:'italic' }}>A trajectory shows where you're heading.</span>
-        </div>
-        <div style={{ width:48, height:2, background:'var(--rpt-gold)', marginBottom:12 }}/>
-        <div style={{ fontSize:13.5, color:'var(--rpt-ink-3)', lineHeight:1.6, maxWidth:520 }}>
-          {hasHistory
-            ? `We compared ${history.length + 1} draws to detect directional change. Each chart below shows your real historical values, and two possible 24-month trajectories — with and without intervention.`
-            : 'Upload prior blood test reports to unlock full longitudinal trajectory analysis. Charts below show current values with projected trajectories.'}
-        </div>
-      </div>
-
-      {/* Capability icons row */}
-      <div style={{ display:'grid', gridTemplateColumns:'repeat(4,1fr)', gap:14, marginBottom:24 }}>
-        {[
-          { icon:'📈', t:'Detects early changes', s:'before they become serious' },
-          { icon:'🎯', t:'Shows your direction', s:'not just your current number' },
-          { icon:'⏱', t:'Finds your window to act', s:'when change is still possible' },
-          { icon:'🛡', t:'Tracks impact of action', s:'and confirms improvement' },
-        ].map((c, i) => (
-          <div key={i} style={{ display:'flex', gap:10, alignItems:'flex-start' }}>
-            <div style={{ width:32, height:32, borderRadius:'50%', border:'1px solid var(--rpt-gold)', display:'grid', placeItems:'center', flexShrink:0, fontSize:14 }}>
-              {c.icon}
-            </div>
-            <div>
-              <div style={{ fontFamily:'var(--rpt-ff)', fontWeight:500, fontSize:15, color:'var(--rpt-navy)', lineHeight:1.15 }}>{c.t}</div>
-              <div style={{ fontSize:11.5, color:'var(--rpt-ink-4)', marginTop:2 }}>{c.s}</div>
-            </div>
-          </div>
-        ))}
-      </div>
+      {/* The editorial intro ("A single result is a snapshot…" + the four
+          capability icons) is PDF-only — see the Trajectory section in
+          triageReportPrint.js. The screen goes straight to the charts. */}
 
       {/* Trajectory charts */}
       {charts.length > 0
@@ -3042,7 +3014,7 @@ export default function TriageReportModal({
 
           {/* Tab panels */}
           <div className="rpt-tab-panel">
-            {tab === 'overview'    && <OverviewTab    triage={triageResult} markers={markers} missing={allMissing} readOnly={readOnly} />}
+            {tab === 'overview'    && <OverviewTab    triage={triageResult} markers={markers} missing={allMissing} m3={m3Evidence} readOnly={readOnly} />}
             {tab === 'deterministic' && <DeterministicMarkersTab m3={m3Evidence} triage={triageResult} readOnly={readOnly} />}
             {tab === 'risk' && !readOnly && <RiskErrorBoundary><RiskTab triage={triageResult} markers={markers} /></RiskErrorBoundary>}
             {tab === 'trajectory'  && <TrajectoryTab  triage={triageResult} markers={markers} history={triageHistory} healthRecord={healthRecord} patient={patient} readOnly={readOnly} />}
