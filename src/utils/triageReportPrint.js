@@ -286,6 +286,25 @@ export const buildPrintHtml = (reportId, patient, triage, markers, missing, heal
   const sevPill = (sev) => `<span style="font-size:10px;font-weight:600;padding:2px 8px;border-radius:99px;background:${statusBg(sevPillTone(sev))};color:${statusColor(sevPillTone(sev))};text-transform:uppercase;letter-spacing:.04em">${esc(sev || '—')}</span>`;
   const mkCell = (content) => `<td style="padding:9px 8px;border-bottom:1px solid #EDE4CF">${content}</td>`;
 
+  // "Flagged by the doctor" table: the markers the doctor flagged, joined to
+  // their scored row by canonical code for value / range / severity. Shown on
+  // the Overview (as on screen) in place of Key Biomarkers; '' when none.
+  const flaggedHtml = (() => {
+  // Same card as the screen: markers the doctor flagged, joined to their scored
+  // row by canonical code for value / range / severity. Omitted when none.
+  const flagged = Array.isArray(triage.highlightedMarkers) ? triage.highlightedMarkers : [];
+  if (flagged.length === 0) return '';
+  const rows = flagged.map(h => {
+    const row = m3.scored.find(m => h.canonicalCode && m.code === h.canonicalCode) || null;
+    return `<tr>${mkCell(`${esc((h.markerName || row?.name || h.canonicalCode || '—').toUpperCase())}`)}${mkCell(row ? `${esc(row.value ?? '—')} <span style="font-size:10px;color:#8A8F9D">${esc(row.unit || '')}</span>` : '')}${mkCell(row ? `<span style="font-family:monospace;font-size:11px;color:#8A8F9D">${esc(row.range || '—')}</span>` : '')}${mkCell(row ? sevPill(row.severity) : '')}</tr>`;
+  }).join('');
+  return `
+<div class="section-title keep" style="margin-top:6px;color:#8A6020">${readOnly ? 'Flagged by your doctor' : 'Flagged by the doctor'} <span style="color:#8A8F9D;font-weight:500;letter-spacing:.06em">· ${flagged.length} marker${flagged.length === 1 ? '' : 's'}</span></div>
+<table class="mk-table keep"><thead><tr><th>Marker</th><th>Value</th><th>Reference Range</th><th>Severity</th></tr></thead><tbody>
+${rows}
+</tbody></table>`;
+  })();
+
   const missingHtml = !readOnly && missing.length > 0 ? `
     <div style="background:#F4EBCF;border:1px solid #EFE3C0;border-radius:8px;padding:10px 14px;margin:16px 0;font-size:12px;color:#7a5a10">
       ⚠ <strong>Missing markers:</strong> ${missing.join(', ')}
@@ -542,7 +561,7 @@ ${!readOnly && triage.consensusRiskScore != null ? `
   }</span>` : ''}
 </div>` : ''}
 
-${markers.length > 0 ? `
+${flaggedHtml ? flaggedHtml : markers.length > 0 ? `
 <div class="section-title">Key Biomarkers</div>
 <div class="bm-grid">
 ${markers.slice(0,8).map(m => `
@@ -564,21 +583,6 @@ ${triage.claudeRecommendation ? `
 ${missingHtml}
 
 ${tabHead(detNum,'Markers', PAGE_BREAK)}
-${(() => {
-  // Same card as the screen: markers the doctor flagged, joined to their scored
-  // row by canonical code for value / range / severity. Omitted when none.
-  const flagged = Array.isArray(triage.highlightedMarkers) ? triage.highlightedMarkers : [];
-  if (flagged.length === 0) return '';
-  const rows = flagged.map(h => {
-    const row = m3.scored.find(m => h.canonicalCode && m.code === h.canonicalCode) || null;
-    return `<tr>${mkCell(`${esc((h.markerName || row?.name || h.canonicalCode || '—').toUpperCase())}`)}${mkCell(row ? `${esc(row.value ?? '—')} <span style="font-size:10px;color:#8A8F9D">${esc(row.unit || '')}</span>` : '')}${mkCell(row ? `<span style="font-family:monospace;font-size:11px;color:#8A8F9D">${esc(row.range || '—')}</span>` : '')}${mkCell(row ? sevPill(row.severity) : '')}</tr>`;
-  }).join('');
-  return `
-<div class="section-title keep" style="margin-top:6px;color:#8A6020">${readOnly ? 'Flagged by your doctor' : 'Flagged by the doctor'} <span style="color:#8A8F9D;font-weight:500;letter-spacing:.06em">· ${flagged.length} marker${flagged.length === 1 ? '' : 's'}</span></div>
-<table class="mk-table keep"><thead><tr><th>Marker</th><th>Value</th><th>Reference Range</th><th>Severity</th></tr></thead><tbody>
-${rows}
-</tbody></table>`;
-})()}
 ${(m3.scored.length > 0 || m3.unscored.length > 0) ? `
 <div class="note keep" style="margin-bottom:8px">
   ${m3.scored.length} scored · ${Object.keys(m3.systems).length} system${Object.keys(m3.systems).length === 1 ? '' : 's'} converged${readOnly ? '' : ` · Deterministic Model Score ${triage.deterministicRiskScore ?? '—'}${triage.deterministicRiskLevel ? ` · ${String(triage.deterministicRiskLevel).toUpperCase()}` : ''}`}.
