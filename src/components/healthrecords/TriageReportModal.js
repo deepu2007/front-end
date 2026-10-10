@@ -2888,7 +2888,7 @@ export default function TriageReportModal({
             <div className="rpt-brand-mark">P</div>
             <div>
               <div className="rpt-brand-name">Previu</div>
-              <div className="rpt-brand-sub">Health AI Intelligence Report</div>
+              <div className="rpt-brand-sub">Health Intelligence Report</div>
             </div>
           </div>
           <div className="rpt-chrome-meta">
