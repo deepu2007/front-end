@@ -436,9 +436,9 @@ export default function PatientDetailPage() {
             <InfoRow label="Addresses"      value={addresses.length || '0'} />
           </div>
           <div className="card fade-in-up delay-1 detail-grid-full">
-            <div className="card-title"><span className="card-title-icon"><Icon name="calendar" size={15} /></span>Upcoming Appointments</div>
+            <div className="card-title"><span className="card-title-icon"><Icon name="calendar" size={15} /></span>Upcoming / Recent Appointments</div>
             {upcoming.length === 0
-              ? <div style={{ color: 'var(--text-muted)', fontSize: 13 }}>No upcoming appointments</div>
+              ? <div style={{ color: 'var(--text-muted)', fontSize: 13 }}>No upcoming or recent appointments</div>
               /* .stack-table, not a bare table: four columns cannot fit a phone,
                  and .main-content clips horizontal overflow, so the Status cell
                  was cut to "SCH…" with no way to scroll to it. */
