@@ -1,0 +1,133 @@
+name: Security Tests
+
+# Runs the black-box/grey-box/static security suite in security-tests/ against
+# a disposable local instance of the backend — so these checks don't depend on
+# Anzen's VAPT engagement or a deployed QA/UAT environment. See
+# security-tests/README.md.
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  security:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: previu
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    steps:
+      - name: Checkout previu-frontend
+        uses: actions/checkout@v4
+        with:
+          path: previu-frontend
+
+      - name: Checkout PreviuAgenticPlatform
+        uses: actions/checkout@v4
+        with:
+          repository: Previu-Health/PreviuAgenticPlatform
+          # Needs cross-repo access — the PAT/App token used for checkout must
+          # have read access to this repo too (same org). Falls back to
+          # GITHUB_TOKEN, which only works if the repo is public or the
+          # workflow runs with an org-wide token that already has access.
+          token: ${{ secrets.PREVIU_BACKEND_CHECKOUT_TOKEN || secrets.GITHUB_TOKEN }}
+          path: PreviuAgenticPlatform
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: temurin
+          cache: maven
+          cache-dependency-path: PreviuAgenticPlatform/pom.xml
+
+      - name: Set up Node 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Build backend jar
+        working-directory: PreviuAgenticPlatform
+        run: ./mvnw -q -B -DskipTests package || mvn -q -B -DskipTests package
+
+      - name: Start backend against disposable Postgres
+        working-directory: PreviuAgenticPlatform
+        env:
+          DBHOST: localhost
+          DBPORT: 5432
+          DATABASE: previu
+          DBPASSWORD: postgres
+          JWT_SECRET: ci-only-secret-${{ github.run_id }}-not-used-anywhere-real
+          APP_ENCRYPTION_KEY: ${{ github.run_id }}aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+          ANTHROPIC_API_KEY: x
+          AWS_ACCESS_KEY_ID: x
+          AWS_ENDPOINT_URL: https://x.invalid
+          AWS_SECRET_ACCESS_KEY: x
+          GOOGLE_CLIENT_ID: x
+          LABTEST_THYROCARE_PARTNER_ID: x
+          LABTEST_THYROCARE_PASSWORD: x
+          LABTEST_THYROCARE_USERNAME: x
+          LABTEST_WEBHOOK_AUTHORIZATION: ci-webhook-secret
+          RAZORPAY_KEY_ID: x
+          RAZORPAY_KEY_SECRET: x
+          STRIPE_PUBLISHABLE_KEY: x
+          STRIPE_SECRET_KEY: x
+          WATI_API_ENDPOINT: https://x.invalid
+          WATI_API_TOKEN: x
+        run: |
+          nohup java -jar target/*.jar --server.port=8080 --springdoc.api-docs.enabled=true > app.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf http://localhost:8080/health && break; sleep 2; done
+          curl -sf http://localhost:8080/health || (cat app.log && exit 1)
+
+      - name: Seed grey-box test accounts
+        env:
+          PGPASSWORD: postgres
+        run: |
+          PGHOST=localhost PGPORT=5432 PGUSER=postgres PGDATABASE=previu \
+            previu-frontend/security-tests/seed/seed-local.sh
+
+      - name: Run security tests (black-box, grey-box, static)
+        working-directory: previu-frontend/security-tests
+        env:
+          API_URL: http://localhost:8080
+          BACKEND_DIR: ${{ github.workspace }}/PreviuAgenticPlatform
+          FRONTEND_DIR: ${{ github.workspace }}/previu-frontend
+          ALLOW_MUTATING: '1'          # disposable CI database only
+          RATE_LIMIT_TESTS: '1'
+          LLM_TESTS: '0'                # no real Claude calls in CI
+          ADMIN_EMAIL: sec-admin@test.previu.health
+          ADMIN_PASSWORD: SecTest-password-123
+          NAVIGATOR_EMAIL: sec-navigator@test.previu.health
+          NAVIGATOR_PASSWORD: SecTest-password-123
+          DOCTOR_EMAIL: sec-doctor@test.previu.health
+          DOCTOR_PASSWORD: SecTest-password-123
+          SUPPORT_EMAIL: sec-support@test.previu.health
+          SUPPORT_PASSWORD: SecTest-password-123
+          PATIENT_A_PHONE: '+919000000001'
+          PATIENT_A_PASSWORD: SecTest-password-123
+          PATIENT_B_PHONE: '+919000000002'
+          PATIENT_B_PASSWORD: SecTest-password-123
+        run: node run.js black grey static
+
+      - name: Upload report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: security-test-report
+          path: previu-frontend/security-tests/reports/
