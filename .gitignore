@@ -62,3 +62,6 @@ dist/
 build/asset-manifest.json
 build/index.html
 node_modules/.cache/.eslintcache
+# security-tests
+/security-tests/.env
+/security-tests/reports/
