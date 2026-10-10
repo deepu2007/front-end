@@ -468,7 +468,7 @@ body{font-family:"Inter Tight",sans-serif;background:#F4EEE3;color:#1A2841;font-
 <body>
 <table class="print-table"><thead><tr><td>
   <div class="rep-hdr">
-    <span><b>Previu</b> · Health AI Intelligence Report</span>
+    <span><b>Previu</b> · Health Intelligence Report</span>
     <span><b>${esc(fullName)}</b> &nbsp;·&nbsp; Report ${esc(reportId)}</span>
   </div>
 </td></tr></thead>
@@ -482,7 +482,7 @@ body{font-family:"Inter Tight",sans-serif;background:#F4EEE3;color:#1A2841;font-
 <div class="topbar">
   <div class="brand">
     <div class="brand-mark">P</div>
-    <div><div class="brand-name">Previu</div><div class="brand-sub">Health AI Intelligence Report</div></div>
+    <div><div class="brand-name">Previu</div><div class="brand-sub">Health Intelligence Report</div></div>
   </div>
   <div style="font-size:11px;color:#5A6478">Report <strong>${reportId}</strong> &nbsp;·&nbsp; Draw date <strong>${fmtDate(healthRecord?.drawDate)}</strong> &nbsp;·&nbsp; Generated <strong>${fmtDate(triage.createdAt)}</strong></div>
 </div>
@@ -509,11 +509,11 @@ body{font-family:"Inter Tight",sans-serif;background:#F4EEE3;color:#1A2841;font-
         <div class="score-band" style="color:${rColor2}">${String(triage.consensusRiskLevel||'—').toUpperCase()}</div>
       </div>
     </div>`}
-    <div class="stats">
+    ${readOnly ? '' : `<div class="stats">
       <!-- Random Forest tile removed (Sep 2026, RF disabled). -->
-      ${readOnly ? '' : `<div><div class="sl">Deterministic Model</div><div class="sv">${triage.deterministicEvaluatedAt ? (triage.deterministicRiskScore ?? '—') : '—'}</div></div>`}
+      <div><div class="sl">Deterministic Model</div><div class="sv">${triage.deterministicEvaluatedAt ? (triage.deterministicRiskScore ?? '—') : '—'}</div></div>
       <div><div class="sl">Markers</div><div class="sv">${markers.length}</div></div>
-    </div>
+    </div>`}
   </div>
 </div>
 
