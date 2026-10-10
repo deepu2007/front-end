@@ -744,7 +744,6 @@ function OverviewTab({ triage, markers, missing, hideAcuteAlert = false, readOnl
         <div>
           <div className="rpt-sh">
             <div className="rpt-st">Key Biomarkers{!readOnly && <span className="a"> · Tier 01</span>}</div>
-            <div className="rpt-ss">{heroMarkers.length} of {markers.length} markers · prioritised by clinical signal</div>
           </div>
           <div className="rpt-bm-grid">
             {heroMarkers.map((m, i) => <BmCard key={i} m={m} readOnly={readOnly} />)}
