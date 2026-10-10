@@ -50,7 +50,7 @@ export default function PlanCatalogStep({
 
       {catalogError && (
         <div className="alert alert-error" style={{ marginBottom: 14, display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-          <span style={{ flex: 1 }}>⚠️ {catalogError}</span>
+          <span style={{ flex: 1 }}><Icon name="alert" size={14} /> {catalogError}</span>
           {!catalogLoading && (
             <button type="button" className="btn btn-ghost btn-sm" onClick={() => fetchCatalog(1, false)}>
               ↺ Retry
@@ -98,10 +98,10 @@ export default function PlanCatalogStep({
                     <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
                       <div style={{ fontSize: 15, fontWeight: 700, color: 'var(--text-primary)' }}>{sku.name}</div>
                       {sku.flags?.isFastingRequired && (
-                        <span className="badge badge-pending" style={{ fontSize: 10 }}>🍽 Fasting Required</span>
+                        <span className="badge badge-pending" style={{ fontSize: 10 }}>Fasting Required</span>
                       )}
                       {sku.flags?.isHomeCollectible && (
-                        <span className="badge badge-confirmed" style={{ fontSize: 10 }}>🏠 Home Collection</span>
+                        <span className="badge badge-confirmed" style={{ fontSize: 10 }}>Home Collection</span>
                       )}
                     </div>
                     {/* DEF-005: this line used to append the partner's raw SKU id

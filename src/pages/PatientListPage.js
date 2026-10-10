@@ -117,7 +117,7 @@ export default function PatientListPage() {
         </div>
         <div className="stat-card">
           <div className="stat-label">Active</div>
-          <div className="stat-value" style={{ color: 'var(--green)' }}>
+          <div className="stat-value">
             {stats.totalActive ?? '—'}
           </div>
           <div className="stat-change">currently enrolled</div>

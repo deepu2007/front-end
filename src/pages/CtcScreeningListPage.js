@@ -86,17 +86,17 @@ export default function CtcScreeningListPage() {
         </div>
         <div className="stat-card">
           <div className="stat-label">Open Cases</div>
-          <div className="stat-value" style={{ color: 'var(--amber)' }}>{stats.openCases ?? '—'}</div>
+          <div className="stat-value" style={stats.openCases > 0 ? { color: 'var(--amber-text)' } : undefined}>{stats.openCases ?? '—'}</div>
           <div className="stat-change">follow-up needed</div>
         </div>
         <div className="stat-card">
           <div className="stat-label">In Treatment</div>
-          <div className="stat-value" style={{ color: 'var(--purple)' }}>{stats.inTreatment ?? '—'}</div>
+          <div className="stat-value">{stats.inTreatment ?? '—'}</div>
           <div className="stat-change">currently being treated</div>
         </div>
         <div className="stat-card">
           <div className="stat-label">Converted</div>
-          <div className="stat-value" style={{ color: 'var(--green)' }}>{stats.converted ?? '—'}</div>
+          <div className="stat-value">{stats.converted ?? '—'}</div>
           <div className="stat-change">now CTC patients</div>
         </div>
       </div>

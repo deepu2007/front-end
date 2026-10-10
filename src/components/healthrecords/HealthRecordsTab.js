@@ -72,7 +72,7 @@ function RiskBadge({ triage }) {
       fontSize: 11, fontWeight: 700, fontFamily: "'DM Sans', sans-serif",
       color: cfg.color, background: cfg.bg, border: `1px solid ${cfg.border}`,
     }}>
-      {triage.hasAcuteAlert ? '🚨' : '🫀'} {cfg.label}
+      <Icon name={triage.hasAcuteAlert ? 'alert' : 'heart'} size={13} /> {cfg.label}
     </span>
   );
 }
@@ -96,7 +96,7 @@ function TriageProgressBanner({ recordId, stage, triageError }) {
       borderRadius: 8, fontSize: 12.5, marginTop: 8,
     }}>
       <span style={{ fontSize: 16, flexShrink: 0 }}>
-        {isDone ? '✅' : isFailed ? '⚠️' : '⏳'}
+        <Icon name={isDone ? 'check' : isFailed ? 'alert' : 'clock'} size={16} />
       </span>
       <div style={{ flex: 1 }}>
         <span style={{ fontWeight: 600, color: isDone ? 'var(--green)' : isFailed ? 'var(--red)' : 'var(--amber-text)' }}>
@@ -332,7 +332,7 @@ function UploadModal({ patientId, patient, onClose, onUploaded }) {
               borderRadius: 8, cursor: uploading ? 'not-allowed' : 'pointer',
               fontSize: 13, fontWeight: 700, color: 'var(--text-on-brand-dark)', opacity: uploading ? 0.7 : 1,
             }}>
-              {uploading ? '⏳ Uploading…' : '⬆ Upload Document'}
+              {uploading ? 'Uploading…' : '⬆ Upload Document'}
             </button>
           </div>
         </div>
@@ -409,10 +409,10 @@ function RecordRow({ record, onDownload, onDelete, onShowReport, onRerunTriage, 
         </div>
         {/* FIX: meta row wraps properly on mobile */}
         <div style={{ fontSize: 12, color: 'var(--text-secondary)', display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-          <span>📅 {formatDate(record.drawDate)}</span>
-          {record.labName && <span>🏥 {record.labName}</span>}
-          {record.fileSizeBytes && <span>📦 {formatFileSize(record.fileSizeBytes)}</span>}
-          {record.uploadedByName && <span>👤 {record.uploadedByName}</span>}
+          <span>{formatDate(record.drawDate)}</span>
+          {record.labName && <span>{record.labName}</span>}
+          {record.fileSizeBytes && <span>{formatFileSize(record.fileSizeBytes)}</span>}
+          {record.uploadedByName && <span>{record.uploadedByName}</span>}
         </div>
         {record.notes && (
           <div style={{ fontSize: 11.5, color: 'var(--text-muted)', marginTop: 3, fontStyle: 'italic' }}>
@@ -436,7 +436,7 @@ function RecordRow({ record, onDownload, onDelete, onShowReport, onRerunTriage, 
             fontSize: 12, fontWeight: 600, color: 'var(--brand-accent)',
             whiteSpace: 'nowrap',
           }}>
-            📊 View Report
+            View Report
           </button>
         )}
         {/* ── Triage action buttons — blood tests only ──────────────────────
@@ -460,7 +460,7 @@ function RecordRow({ record, onDownload, onDelete, onShowReport, onRerunTriage, 
             <button type="button" onClick={() => onRerunTriage(record)} disabled={isRerunning}
               title={isTr ? 'Regenerate triage with updated clinical logic' : 'Run triage on this report'}
               style={btnStyle('var(--green)', 'var(--green-bg)')}>
-              {isRerunning ? '⏳ Running…' : isTr ? '🔄 Re-run' : '🔄 Run Triage'}
+              {isRerunning ? 'Running…' : isTr ? 'Re-run' : 'Run Triage'}
             </button>
           );
 
@@ -480,7 +480,7 @@ function RecordRow({ record, onDownload, onDelete, onShowReport, onRerunTriage, 
             <button type="button" onClick={() => onRetryTriage(record)} disabled={isRetrying}
               title="Retry server-side triage"
               style={btnStyle('var(--red)', 'var(--red-bg)', isRetrying)}>
-              {isRetrying ? '⏳ Retrying…' : '🔁 Retry'}
+              {isRetrying ? 'Retrying…' : 'Retry'}
             </button>
           );
 
@@ -497,7 +497,7 @@ function RecordRow({ record, onDownload, onDelete, onShowReport, onRerunTriage, 
             <button type="button" onClick={() => onRetryTriage(record)} disabled={isRetrying}
               title="Run triage now instead of waiting for the automatic retry"
               style={btnStyle('var(--amber)', 'var(--amber-bg)', isRetrying)}>
-              {isRetrying ? '⏳ Running…' : '▶ Run Triage'}
+              {isRetrying ? 'Running…' : '▶ Run Triage'}
             </button>
           );
 
@@ -512,7 +512,7 @@ function RecordRow({ record, onDownload, onDelete, onShowReport, onRerunTriage, 
             <button type="button" onClick={() => onResolveMismatch(record)} disabled={isResolvingMismatch}
               title="Review and confirm this report's identity"
               style={btnStyle('var(--red)', 'var(--red-bg)', isResolvingMismatch)}>
-              {isResolvingMismatch ? '⏳ Checking…' : '🪪 Resolve'}
+              {isResolvingMismatch ? 'Checking…' : 'Resolve'}
             </button>
           );
 
@@ -524,7 +524,7 @@ function RecordRow({ record, onDownload, onDelete, onShowReport, onRerunTriage, 
           fontSize: 12, fontWeight: 600, color: 'var(--text-primary)',
           opacity: downloading ? 0.6 : 1, whiteSpace: 'nowrap',
         }}>
-          {downloading ? '⏳' : '⬇ Download'}
+          {downloading ? 'Preparing…' : '⬇ Download'}
         </button>
         <button type="button" onClick={() => setEditing(e => !e)}
           title="Edit draw date or lab name"
@@ -540,7 +540,7 @@ function RecordRow({ record, onDownload, onDelete, onShowReport, onRerunTriage, 
           padding: '6px 8px', border: '1px solid var(--red)',
           borderRadius: 7, background: 'var(--bg-surface)', cursor: 'pointer',
           fontSize: 12, color: 'var(--red)', whiteSpace: 'nowrap',
-        }}>🗑</button>
+        }}>Delete</button>
       </div>
 
       {/* Inline edit panel — draw date + lab name */}
@@ -591,7 +591,7 @@ function RecordRow({ record, onDownload, onDelete, onShowReport, onRerunTriage, 
               borderRadius: 7, background: 'var(--brand-dark)', cursor: saving ? 'not-allowed' : 'pointer',
               fontSize: 12, fontWeight: 600, color: 'var(--text-on-brand-dark)', opacity: saving ? 0.7 : 1,
               fontFamily: 'var(--font-body)',
-            }}>{saving ? '⏳ Saving…' : '✓ Save'}</button>
+            }}>{saving ? 'Saving…' : '✓ Save'}</button>
           </div>
         </div>
       )}

@@ -9,6 +9,7 @@ import { useNavigatorProfile } from '../context/NavigatorContext';
 import { navigatorAPI } from '../services/api';
 import { fetchCurrentNavigator, resolveNavigatorId } from '../utils/currentNavigator';
 
+import Icon from '../components/Icon';
 const ROLE_LABELS = {
   ADMIN:            'Admin',
   HEALTH_NAVIGATOR: 'Health Navigator',
@@ -199,23 +200,23 @@ export default function ProfilePage() {
       {/* Tabs */}
       <div className="tabs-bar fade-in-up delay-2">
         <button className={`tab-btn ${tab === 'profile'  ? 'active' : ''}`} onClick={() => switchTab('profile')}>
-          👤 Profile Details
+          Profile Details
         </button>
         <button className={`tab-btn ${tab === 'edit'     ? 'active' : ''}`} onClick={() => switchTab('edit')}>
-          ✏️ Edit Profile
+          Edit Profile
         </button>
         <button className={`tab-btn ${tab === 'password' ? 'active' : ''}`} onClick={() => switchTab('password')}>
-          🔑 Change Password
+          Change Password
         </button>
         {(
           <button className={`tab-btn ${tab === 'appearance' ? 'active' : ''}`} onClick={() => switchTab('appearance')}>
-            🎨 Appearance
+            Appearance
           </button>
         )}
       </div>
 
       {/* Alerts */}
-      {error   && <div className="alert alert-error"   style={{ margin: '16px 0' }}>⚠️ {error}</div>}
+      {error   && <div className="alert alert-error"   style={{ margin: '16px 0' }}><Icon name="alert" size={14} /> {error}</div>}
       {success && <div className="alert alert-success" style={{ margin: '16px 0' }}>✓ {success}</div>}
 
       {/* ── Tab: Profile Details ── */}
@@ -223,7 +224,7 @@ export default function ProfilePage() {
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 18 }}
           className="fade-in-up">
           <div className="card">
-            <div className="card-title">👤 Personal Information</div>
+            <div className="card-title">Personal Information</div>
             <InfoRow label="First Name" value={user?.firstName} />
             <InfoRow label="Last Name"  value={user?.lastName} />
             <InfoRow label="Full Name"  value={user?.name} />
@@ -232,7 +233,7 @@ export default function ProfilePage() {
             <InfoRow label="Gender"     value={GENDER_LABELS[navigatorProfile?.gender] || navigatorProfile?.gender} />
           </div>
           <div className="card">
-            <div className="card-title">🔐 Account Details</div>
+            <div className="card-title">Account Details</div>
             <InfoRow label="Role"     value={ROLE_LABELS[user?.role] || user?.role} />
             <InfoRow label="Account"  value="Active" highlight />
             <InfoRow label="Platform" value="Previu Health Navigator" />
@@ -243,7 +244,7 @@ export default function ProfilePage() {
       {/* ── Tab: Edit Profile ── */}
       {tab === 'edit' && (
         <div className="form-section fade-in-up" style={{ maxWidth: 480 }}>
-          <div className="form-section-title">✏️ Edit Profile</div>
+          <div className="form-section-title">Edit Profile</div>
           <form onSubmit={handleUpdateProfile}>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
@@ -310,7 +311,7 @@ export default function ProfilePage() {
       {/* ── Tab: Change Password ── */}
       {tab === 'password' && (
         <div className="form-section fade-in-up" style={{ maxWidth: 480 }}>
-          <div className="form-section-title">🔑 Change Password</div>
+          <div className="form-section-title">Change Password</div>
           <form onSubmit={handleChangePassword}>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
               <div className="form-group">
@@ -323,8 +324,8 @@ export default function ProfilePage() {
                   <button type="button" onClick={() => setShowPw(p => !p)}
                     style={{ position: 'absolute', right: 10, top: '50%',
                       transform: 'translateY(-50%)', background: 'none',
-                      border: 'none', cursor: 'pointer', fontSize: 16 }}>
-                    {showPw ? '🙈' : '👁'}
+                      border: 'none', cursor: 'pointer', fontSize: 12, fontWeight: 600, color: 'var(--text-secondary)' }}>
+                    {showPw ? 'Hide' : 'Show'}
                   </button>
                 </div>
               </div>
@@ -365,7 +366,7 @@ export default function ProfilePage() {
       {/* ── Tab: Appearance ── */}
       {tab === 'appearance' && (
         <div className="form-section fade-in-up" style={{ maxWidth: 560 }}>
-          <div className="form-section-title">🎨 Appearance</div>
+          <div className="form-section-title">Appearance</div>
           <div style={{ fontSize: 13, color: 'var(--text-secondary)', marginBottom: 16, lineHeight: 1.6 }}>
             Choose how the Previu portal looks for you. Dark is the default.
           </div>

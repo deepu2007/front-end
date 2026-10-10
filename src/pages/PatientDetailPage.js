@@ -463,9 +463,9 @@ export default function PatientDetailPage() {
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 14, marginBottom: 20 }}>
             <div className="stat-card"><div className="stat-label">Total</div><div className="stat-value" style={{ fontSize: 24 }}>{appointments.length}</div></div>
-            <div className="stat-card"><div className="stat-label">Upcoming</div><div className="stat-value" style={{ fontSize: 24, color: 'var(--brand-accent)' }}>{upcoming.length}</div></div>
-            <div className="stat-card"><div className="stat-label">Completed</div><div className="stat-value" style={{ fontSize: 24, color: 'var(--brand-green)' }}>{past.filter(a => a.status?.toUpperCase() === 'COMPLETED').length}</div></div>
-            <div className="stat-card"><div className="stat-label">Cancelled</div><div className="stat-value" style={{ fontSize: 24, color: 'var(--red)' }}>{appointments.filter(a => ['CANCELLED','NO_SHOW'].includes(a.status?.toUpperCase())).length}</div></div>
+            <div className="stat-card"><div className="stat-label">Upcoming</div><div className="stat-value" style={{ fontSize: 24 }}>{upcoming.length}</div></div>
+            <div className="stat-card"><div className="stat-label">Completed</div><div className="stat-value" style={{ fontSize: 24 }}>{past.filter(a => a.status?.toUpperCase() === 'COMPLETED').length}</div></div>
+            <div className="stat-card"><div className="stat-label">Cancelled</div><div className="stat-value" style={{ fontSize: 24, color: appointments.some(a => ['CANCELLED','NO_SHOW'].includes(a.status?.toUpperCase())) ? 'var(--red)' : undefined }}>{appointments.filter(a => ['CANCELLED','NO_SHOW'].includes(a.status?.toUpperCase())).length}</div></div>
           </div>
           <div className="table-wrap">
             <table>

@@ -25,6 +25,7 @@ import { useState } from 'react';
 
 import { NONE_OF_THESE } from '../utils/patientProfileCompleteness';
 
+import Icon from './Icon';
 const API_BASE = process.env.REACT_APP_API_URL
   || 'https://previuagenticplatform-production.up.railway.app/api';
 
@@ -237,7 +238,7 @@ export default function HealthProfileForm({
           background: 'var(--red-bg)', color: 'var(--red)',
           border: '1px solid var(--red)',
         }} role="alert">
-          ⚠️ {error}
+          <Icon name="alert" size={14} /> {error}
         </div>
       )}
 
