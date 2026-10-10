@@ -41,7 +41,7 @@ import {
 // thing. The export used to carry a different, shorter set of headings than the
 // tabs it was exported from, which is how whole tabs went missing unnoticed.
 const TAB_SECTIONS = [
-  ['01', 'Overview'], ['02', 'Deterministic Model Scored Markers'],
+  ['01', 'Overview'], ['02', 'Markers'],
   ['03', 'Disease Risk'], ['04', 'Trajectory'], ['05', 'Convergence'],
   ['06', 'Your Checklist'], ['07', 'Clinical Detail'], ['08', 'Lifestyle'],
 ];
@@ -563,7 +563,23 @@ ${triage.claudeRecommendation ? `
 
 ${missingHtml}
 
-${tabHead(detNum,'Deterministic Model Scored Markers', PAGE_BREAK)}
+${tabHead(detNum,'Markers', PAGE_BREAK)}
+${(() => {
+  // Same card as the screen: markers the doctor flagged, joined to their scored
+  // row by canonical code for value / range / severity. Omitted when none.
+  const flagged = Array.isArray(triage.highlightedMarkers) ? triage.highlightedMarkers : [];
+  if (flagged.length === 0) return '';
+  const rows = flagged.map(h => {
+    const row = m3.scored.find(m => h.canonicalCode && m.code === h.canonicalCode) || null;
+    const code = h.canonicalCode || row?.code;
+    return `<tr>${mkCell(`${esc((h.markerName || row?.name || h.canonicalCode || '—').toUpperCase())}${code ? `<br><span style="font-family:monospace;font-size:10px;color:#8A8F9D">${esc(code)}</span>` : ''}`)}${mkCell(row ? `${esc(row.value ?? '—')} <span style="font-size:10px;color:#8A8F9D">${esc(row.unit || '')}</span>` : '')}${mkCell(row ? `<span style="font-family:monospace;font-size:11px;color:#8A8F9D">${esc(row.range || '—')}</span>` : '')}${mkCell(row ? sevPill(row.severity) : '')}</tr>`;
+  }).join('');
+  return `
+<div class="section-title keep" style="margin-top:6px;color:#8A6020">${readOnly ? 'Flagged by your doctor' : 'Flagged by the doctor'} <span style="color:#8A8F9D;font-weight:500;letter-spacing:.06em">· ${flagged.length} marker${flagged.length === 1 ? '' : 's'}</span></div>
+<table class="mk-table keep"><thead><tr><th>Marker</th><th>Value</th><th>Reference Range</th><th>Severity</th></tr></thead><tbody>
+${rows}
+</tbody></table>`;
+})()}
 ${(m3.scored.length > 0 || m3.unscored.length > 0) ? `
 <div class="note keep" style="margin-bottom:8px">
   ${m3.scored.length} scored · ${Object.keys(m3.systems).length} system${Object.keys(m3.systems).length === 1 ? '' : 's'} converged${readOnly ? '' : ` · Deterministic Model Score ${triage.deterministicRiskScore ?? '—'}${triage.deterministicRiskLevel ? ` · ${String(triage.deterministicRiskLevel).toUpperCase()}` : ''}`}.
