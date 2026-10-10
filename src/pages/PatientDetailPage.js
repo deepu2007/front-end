@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { AppShell } from '../components/Layout';
-import { patientAPI, appointmentAPI, addressAPI, doctorNoteAPI, effectivePanelAPI, healthRecordAPI } from '../services/api';
+import { patientAPI, appointmentAPI, addressAPI, doctorNoteAPI, effectivePanelAPI, healthRecordAPI, healthJourneyAPI } from '../services/api';
 import { doctorActionItemAPI } from '../services/doctorApi';
 import PatientActivityTrail from '../components/PatientActivityTrail';
 import HealthRecordsTab from '../components/healthrecords/HealthRecordsTab';
@@ -16,6 +16,7 @@ import { DoctorNotesTab } from '../components/doctor/DoctorTriageView';
 import SubscriberLinkPanel from '../components/SubscriberLinkPanel';
 import NavigatorReassignPanel from '../components/NavigatorReassignPanel';
 import PlanBadge from '../components/PlanBadge';
+import { HealthScoreHero } from './PatientTodayView';
 import Icon from '../components/Icon';
 import { useAuth } from '../context/AuthContext';
 import { resolveNavigatorId } from '../utils/currentNavigator';
@@ -71,6 +72,9 @@ export default function PatientDetailPage() {
   const [latestLifestyleTriage, setLatestLifestyleTriage] = useState(null);
   // Markers the treating doctor flagged as needing attention on the latest report.
   const [flaggedMarkers, setFlaggedMarkers] = useState([]);
+  // The patient's health-score timeline (same graph as their Today screen).
+  // null until loaded; stays null on failure, which just omits the graph.
+  const [journey, setJourney] = useState(null);
 
   // Reschedule modal state — kept local to this component, not in URL/global state
   const [rescheduleTarget, setRescheduleTarget] = useState(null); // appointment object or null
@@ -109,6 +113,16 @@ export default function PatientDetailPage() {
     };
     load();
   }, [id, navigate]);
+
+  // Health-score timeline for the Overview graph — same endpoint the
+  // patient's own Today screen uses (staff may read it). Independent of
+  // load() above: a failure here only means no graph, never a page error.
+  useEffect(() => {
+    if (!id) return;
+    healthJourneyAPI.get(id)
+      .then(res => setJourney(res.data || null))
+      .catch(() => setJourney(null));
+  }, [id]);
 
   // Independent of the load() above, same "fetch on its own, a failure here
   // is just no badge, never a page error" pattern EffectivePanelTab itself
@@ -236,6 +250,9 @@ export default function PatientDetailPage() {
 
   const initials = `${patient.firstName?.[0] || ''}${patient.lastName?.[0] || ''}`.toUpperCase();
   const fullName = `${patient.firstName} ${patient.lastName}`;
+  // Health-score graph shows only when there is a scored report. With flagged
+  // markers it takes two of the three columns and the Flagged card sits beside it.
+  const showScoreGraph = !!journey && (journey.milestones || []).some(m => m.score != null);
   const upcoming = appointments.filter(a => ['UPCOMING', 'CONFIRMED', 'PENDING', 'SCHEDULED'].includes(a.status?.toUpperCase()));
   const past     = appointments.filter(a => ['COMPLETED', 'CANCELLED', 'NO_SHOW'].includes(a.status?.toUpperCase()));
 
@@ -349,20 +366,30 @@ export default function PatientDetailPage() {
 
       {/* ── OVERVIEW ──
           Three equal-height columns. Order fills every row: Flagged (when
-          present) across the top; Contact / Medical / Navigator; Guardian /
+          present) beside the health-score graph on top (graph alone is full
+          width); Contact / Medical / Navigator; Guardian /
           Notifications / Quick Stats; Appointments across the bottom. */}
       {activeTab === 'Overview' && (
         <div className="detail-grid detail-grid--aligned">
+          {/* The same health-score timeline graph the patient sees on their
+              Today screen. Only when at least one scored report exists. */}
+          {showScoreGraph && (
+            <div className={flaggedMarkers.length > 0 ? 'detail-grid-span' : 'detail-grid-full'}>
+              <HealthScoreHero patient={patient} journey={journey} showGreeting={false} />
+            </div>
+          )}
           {flaggedMarkers.length > 0 && (
-            <div className="card fade-in-up detail-grid-full">
+            <div className={`card fade-in-up ${showScoreGraph ? 'detail-grid-beside' : 'detail-grid-full'}`}>
               <div className="card-title"><span className="card-title-icon"><Icon name="alert" size={15} /></span>Flagged by the doctor</div>
               <div className="field-text">
                 Markers the doctor picked as needing attention on the latest report.
                 A retest has been suggested for each, in the Care Plan.
               </div>
-              <div className="toolbar" style={{ marginTop: 10 }}>
+              {/* Wraps whole chips onto new lines: this card can be one narrow
+                  column beside the graph, where squeezed chips broke mid-word. */}
+              <div className="toolbar" style={{ marginTop: 10, flexWrap: 'wrap' }}>
                 {flaggedMarkers.map(m => (
-                  <span key={m.markerName} className="badge badge-moderate">{m.markerName}</span>
+                  <span key={m.markerName} className="badge badge-moderate" style={{ whiteSpace: 'nowrap' }}>{m.markerName}</span>
                 ))}
                 <button type="button" className="btn btn-ghost btn-sm" onClick={() => setActiveTab('Care Plan')}>
                   View care plan →
