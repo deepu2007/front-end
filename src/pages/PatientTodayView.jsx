@@ -621,16 +621,10 @@ function shortItemTitle(description) {
   return (dash > -1 ? first.slice(0, dash) : first).replace(/\.\s*$/, '').trim() || 'Care plan item';
 }
 
-export default function PatientTodayView({ patient, summary, journey, labReminders = [] }) {
-  const navigate = useNavigate();
-  const [attentionOpen, setAttentionOpen] = useState(false);
-
-  const hour = new Date().getHours();
-  const greeting = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
-
-  const past = buildScoreNodes(journey.milestones, null);
-  const trendPct = computeTrendPct(past);
-
+// Everything the patient has to do, as one row each, plus the headline count.
+// Shared by the Metric-oriented screen (below) and the Simplified one
+// (PatientTodaySimpleView), so both always agree on what needs attention.
+export function buildAttention({ summary, journey, labReminders = [] }) {
   // One row per thing the patient has to do, each linking to where it is
   // cleared. The headline count is the sum of the rows — every open care plan
   // item counts individually, plus one for an unbooked follow-up and one for
@@ -699,6 +693,32 @@ export default function PatientTodayView({ patient, summary, journey, labReminde
   const pendingCount = (summary.openItems || []).length
     ? attentionRows.length
     : openActionItems + attentionRows.filter(r => r.key !== 'care-count').length;
+  return { attentionRows, pendingCount, followUpBooked };
+}
+
+// Latest health score (0-100, higher is better) and its change since the
+// baseline report — null score when no scored report exists yet.
+export function summarizeHealthScore(journey) {
+  const past = buildScoreNodes(journey.milestones, null);
+  return {
+    past,
+    score: past.length ? past[past.length - 1].healthScore : null,
+    trendPct: computeTrendPct(past),
+  };
+}
+
+
+export default function PatientTodayView({ patient, summary, journey, labReminders = [] }) {
+  const navigate = useNavigate();
+  const [attentionOpen, setAttentionOpen] = useState(false);
+
+  const hour = new Date().getHours();
+  const greeting = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
+
+  const past = buildScoreNodes(journey.milestones, null);
+  const trendPct = computeTrendPct(past);
+
+  const { attentionRows, pendingCount } = buildAttention({ summary, journey, labReminders });
   const MAX_ATTENTION_ROWS = 3;
   const visibleRows = attentionRows.slice(0, MAX_ATTENTION_ROWS);
   const hiddenCount = pendingCount - visibleRows.length;
