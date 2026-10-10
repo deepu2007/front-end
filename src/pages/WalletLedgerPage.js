@@ -17,6 +17,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { AppShell } from '../components/Layout';
 import { walletAPI, patientAPI } from '../services/api';
 
+import Icon from '../components/Icon';
 const PAGE_SIZE = 50;
 
 const TYPE_META = {
@@ -154,7 +155,7 @@ export default function WalletLedgerPage() {
 
         {error && (
           <div style={{ background: 'var(--red-bg)', border: '1px solid var(--red)', borderRadius: 8, padding: '12px 16px', marginBottom: 16, color: 'var(--red)', fontSize: 13 }}>
-            ⚠️ {error}
+            <Icon name="alert" size={14} /> {error}
           </div>
         )}
 

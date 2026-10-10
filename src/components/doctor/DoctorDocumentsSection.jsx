@@ -243,7 +243,7 @@ export default function DoctorDocumentsSection({ patientId }) {
                   disabled={busyId === `${record.id}:download`}
                   style={{ fontSize: 12, padding: '6px 12px' }}
                 >
-                  {busyId === `${record.id}:download` ? '⏳ Preparing…' : '⬇ Download'}
+                  {busyId === `${record.id}:download` ? 'Preparing…' : '⬇ Download'}
                 </button>
               </div>
             </div>

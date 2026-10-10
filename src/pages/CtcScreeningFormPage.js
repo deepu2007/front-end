@@ -13,6 +13,7 @@ import { AppShell } from '../components/Layout';
 import { ctcScreeningAPI } from '../services/api';
 import { EDITABLE_STATUSES, CASE_FLAGS, statusMeta } from '../utils/ctcScreening';
 
+import Icon from '../components/Icon';
 const TEXT_FIELDS = [
   'firstName', 'lastName', 'phone', 'email', 'citizenNumber',
   'district', 'address', 'maritalStatus', 'emergencyContact', 'guardianName',
@@ -204,7 +205,7 @@ export default function CtcScreeningFormPage() {
         </div>
       </div>
 
-      {error && <div className="alert alert-error fade-in-up">⚠️ {error}</div>}
+      {error && <div className="alert alert-error fade-in-up"><Icon name="alert" size={14} /> {error}</div>}
 
       <form onSubmit={handleSubmit}>
         {/* Personal Information */}

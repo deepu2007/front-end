@@ -4,6 +4,7 @@ import { GoogleLogin } from '@react-oauth/google';
 import { useAuth } from '../context/AuthContext';
 import previuLogo from '../assets/previu-logo.jpeg';
 
+import Icon from '../components/Icon';
 const TABS = [
   { id: 'email',    label: 'Email & Password' },
   { id: 'otp',      label: 'WhatsApp' },
@@ -101,7 +102,7 @@ export default function LoginPage() {
           padding: '5px 14px', fontSize: 12, color: 'var(--brand-accent)',
           fontWeight: 700, marginBottom: 20,
         }}>
-          🧭 Navigator Portal
+          Navigator Portal
         </div> 
 
         <div className="login-title">Welcome back</div>
@@ -109,7 +110,7 @@ export default function LoginPage() {
 
         {error && (
           <div className="alert alert-error">
-            ⚠️ {error}
+            <Icon name="alert" size={14} /> {error}
           </div>
         )}
 

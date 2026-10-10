@@ -112,7 +112,7 @@ export default function ImportScreeningsPage() {
         </div>
       </div>
 
-      {error && <div className="alert alert-error">⚠️ {error}</div>}
+      {error && <div className="alert alert-error"><Icon name="alert" size={14} /> {error}</div>}
 
       <div className="card fade-in-up delay-1">
         <div
@@ -169,11 +169,11 @@ export default function ImportScreeningsPage() {
           <div className="stats-row" style={{ gridTemplateColumns: 'repeat(2,1fr)', marginTop: 20 }}>
             <div className="stat-card">
               <div className="stat-label">Created</div>
-              <div className="stat-value" style={{ color: 'var(--green)' }}>{result.created ?? 0}</div>
+              <div className="stat-value">{result.created ?? 0}</div>
             </div>
             <div className="stat-card">
               <div className="stat-label">Skipped</div>
-              <div className="stat-value" style={{ color: 'var(--red)' }}>{result.skipped ?? 0}</div>
+              <div className="stat-value" style={result.skipped > 0 ? { color: 'var(--red)' } : undefined}>{result.skipped ?? 0}</div>
               <div className="stat-change">errors and duplicates of existing records</div>
             </div>
           </div>

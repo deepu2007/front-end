@@ -29,6 +29,7 @@ import { useAuth } from '../context/AuthContext';
 import { navigatorAPI } from '../services/api';
 import { resolveNavigatorId } from '../utils/currentNavigator';
 
+import Icon from './Icon';
 export default function ForcePasswordChange() {
   const { user, logout, clearMustChangePassword } = useAuth();
 
@@ -71,12 +72,12 @@ export default function ForcePasswordChange() {
       background: 'var(--bg-canvas)', padding: '24px 16px',
     }}>
       <div className="card fade-in-up" style={{ maxWidth: 460, width: '100%' }}>
-        <div className="card-title">🔑 Choose a new password</div>
+        <div className="card-title">Choose a new password</div>
         <div className="alert alert-warning" style={{ margin: '12px 0 18px' }}>
           Your password was set by someone else. Please choose your own before continuing.
         </div>
 
-        {error && <div className="alert alert-error" style={{ marginBottom: 14 }}>⚠️ {error}</div>}
+        {error && <div className="alert alert-error" style={{ marginBottom: 14 }}><Icon name="alert" size={14} /> {error}</div>}
 
         <form onSubmit={handleSubmit}>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>

@@ -49,7 +49,7 @@ export default function AddressSlotStep({
         Where should the phlebotomist visit, and when should the sample be collected?
       </div>
       <div className="lab-hint-banner">
-        <span aria-hidden>💡</span>
+        <Icon name="help" size={14} />
         <span>
           <strong>Booking window:</strong> Appointments can be scheduled from tomorrow up to 7 days ahead.
           Slots load automatically when you pick a date and have a valid PIN code.
@@ -141,7 +141,7 @@ export default function AddressSlotStep({
                       (selectedSavedAddressId === addr.id ? 36 : 0),
                     whiteSpace: 'nowrap',
                   }}>
-                    🏠 {addressTypeLabel(addr.addressType)}
+                    {addressTypeLabel(addr.addressType)}
                   </div>
                   <div style={{ fontSize: 14, lineHeight: 1.75, color: 'var(--text-primary)' }}>
                     <strong>{addr.street || addr.addressLine1}</strong>
@@ -303,7 +303,7 @@ export default function AddressSlotStep({
         </>
       )}
 
-      {slotsError && <div className="alert alert-error" style={{ marginTop: 14 }}>⚠️ {slotsError}</div>}
+      {slotsError && <div className="alert alert-error" style={{ marginTop: 14 }}><Icon name="alert" size={14} /> {slotsError}</div>}
 
       <div className="lab-slots-panel">
         <div className="form-label" style={{ marginBottom: 10 }}>

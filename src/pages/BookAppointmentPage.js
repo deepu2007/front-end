@@ -264,7 +264,7 @@ export default function BookAppointmentPage() {
           filling out the whole form. */}
       {razorpayEnabledForNavigator && (
         <div className="alert alert-error" style={{ marginBottom: 16 }}>
-          ⚠️ Razorpay-based navigator booking is enabled in configuration, but not yet built.
+          <Icon name="alert" size={14} /> Razorpay-based navigator booking is enabled in configuration, but not yet built.
           Please contact engineering before attempting to book — wallet-only booking below
           may not behave as expected until this is resolved.
         </div>
@@ -281,7 +281,7 @@ export default function BookAppointmentPage() {
         </div>
       </div>
 
-      {error && <div className="alert alert-error">⚠️ {error}</div>}
+      {error && <div className="alert alert-error"><Icon name="alert" size={14} /> {error}</div>}
 
       <form onSubmit={handleSubmit}>
         <div className="form-split">
@@ -333,7 +333,7 @@ export default function BookAppointmentPage() {
                         fontSize: 12, marginTop: 4, fontWeight: 600,
                         color: walletBalanceMinorUnits > 0 ? 'var(--brand-blue)' : 'var(--red)',
                       }}>
-                        👛 Wallet balance: ₹{(walletBalanceMinorUnits / 100).toLocaleString('en-IN')}
+                        Wallet balance: ₹{(walletBalanceMinorUnits / 100).toLocaleString('en-IN')}
                         {walletBalanceMinorUnits === 0 && form.providerType === 'DOCTOR' && ' — patient needs to top up before booking'}
                       </div>
                     )}
@@ -516,10 +516,10 @@ export default function BookAppointmentPage() {
                   {saving
                     ? 'Booking…'
                     : insufficientWalletBalance
-                      ? '👛 Insufficient Wallet Balance'
+                      ? 'Insufficient Wallet Balance'
                       : form.providerType === 'NAVIGATOR'
                         ? 'Confirm Booking (free)'
-                        : '👛 Confirm Booking (charged to patient wallet)'}
+                        : 'Confirm Booking (charged to patient wallet)'}
                 </button>
                 <button className="btn btn-ghost" type="button" onClick={() => navigate(-1)}>Cancel</button>
               </div>
@@ -537,7 +537,7 @@ export default function BookAppointmentPage() {
                 </div>
               ) : insufficientWalletBalance ? (
                 <div style={{ fontSize: 12, color: 'var(--red)', marginTop: 8, fontWeight: 600 }}>
-                  ⚠️ Patient's wallet balance (₹{(walletBalanceMinorUnits / 100).toLocaleString('en-IN')}) is too low.
+                  <Icon name="alert" size={14} /> Patient's wallet balance (₹{(walletBalanceMinorUnits / 100).toLocaleString('en-IN')}) is too low.
                   Ask them to top up first.
                 </div>
               ) : null}
@@ -610,7 +610,7 @@ export default function BookAppointmentPage() {
                     </div>
                 }
                 <div style={{ marginTop: 10, display: 'flex', gap: 14, fontSize: 12, color: 'var(--text-muted)' }}>
-                  <span>🟦 Available</span>
+                  <span>Available</span>
                   <span style={{ opacity: 0.5 }}>⬜ Booked</span>
                   <span style={{ color: 'var(--brand-blue)' }}>✓ Selected</span>
                 </div>

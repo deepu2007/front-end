@@ -1110,7 +1110,9 @@ body {
 
 .stat-change {
   font-size: 12px;
-  color: var(--green);
+  /* Neutral by default: green used to mean nothing here ("awaiting collection"
+     in green). Direction/meaning comes from --up / --down. */
+  color: var(--text-secondary);
   margin-top: 6px;
   font-weight: 500;
   display: flex;
@@ -2428,9 +2430,9 @@ tr.row-link:focus-visible { outline: 2px solid var(--teal); outline-offset: -2px
   align-items: center;
   gap: 10px;
 }
-.alert-error   { background: var(--red-bg);   color: var(--red);   border: 1px solid #f5c6c3; }
-.alert-success { background: var(--green-bg); color: var(--green); border: 1px solid #b3e8d5; }
-.alert-info    { background: var(--blue-bg);  color: var(--blue);  border: 1px solid #bbd9f5; }
+.alert-error   { background: var(--red-bg);   color: var(--red);   border: 1px solid var(--red); }
+.alert-success { background: var(--green-bg); color: var(--green); border: 1px solid var(--green); }
+.alert-info    { background: var(--blue-bg);  color: var(--blue);  border: 1px solid var(--blue); }
 /* Warning variant — added for the forced password-rotation notice (V83) and the
    one-time temporary password shown on doctor creation. Uses --amber-text, not
    --amber: the latter is only 2.98:1 on --amber-bg and fails contrast, which is

@@ -177,13 +177,13 @@ export default function DoctorsPage() {
         </div>
         <div className="stat-card">
           <div className="stat-label">Available</div>
-          <div className="stat-value" style={{ color: 'var(--green)' }}>
+          <div className="stat-value">
             {doctors.filter(d => d.isAvailable).length}
           </div>
         </div>
         <div className="stat-card">
           <div className="stat-label">Unavailable</div>
-          <div className="stat-value" style={{ color: 'var(--red)' }}>
+          <div className="stat-value" style={doctors.some(d => !d.isAvailable) ? { color: 'var(--red)' } : undefined}>
             {doctors.filter(d => !d.isAvailable).length}
           </div>
         </div>
@@ -193,7 +193,7 @@ export default function DoctorsPage() {
         </div>
       </div>
 
-      {error   && <div className="alert alert-error">⚠️ {error}</div>}
+      {error   && <div className="alert alert-error"><Icon name="alert" size={14} /> {error}</div>}
       {success && <div className="alert alert-success">✓ {success}</div>}
       {tempPassword && (
         <div className="alert alert-warning" style={{ display: 'flex', alignItems: 'center',
@@ -296,7 +296,7 @@ export default function DoctorsPage() {
                   <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', borderTop: '1px solid var(--border)', paddingTop: 14 }}>
                     <button className="btn btn-secondary btn-sm" onClick={() => openEdit(doc)}>✏ Edit</button>
                     <button className="btn btn-secondary btn-sm" onClick={() => navigate(`/doctors/${doc.id}/availability`)}>
-                      📅 Availability
+                      Availability
                     </button>
                     <button
                       className={`btn btn-sm ${doc.isAvailable ? 'btn-ghost' : 'btn-ghost'}`}
@@ -313,7 +313,7 @@ export default function DoctorsPage() {
                     </button>
                     <button className="btn btn-danger btn-sm"
                       onClick={() => handleDelete(doc.id, `${doc.firstName} ${doc.lastName}`)}>
-                      🗑
+                      Delete
                     </button>
                   </div>
                 </div>
@@ -325,7 +325,7 @@ export default function DoctorsPage() {
       {showForm && (
         <div className="form-section fade-in-up" id="doctor-form" style={{ marginTop: 28 }}>
           <div className="form-section-title">
-            {editId ? '✏️ Edit Doctor' : '➕ Add New Doctor'}
+            {editId ? 'Edit Doctor' : 'Add New Doctor'}
           </div>
           <form onSubmit={handleSubmit}>
             <div className="form-grid">
