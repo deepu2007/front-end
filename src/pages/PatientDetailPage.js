@@ -347,11 +347,14 @@ export default function PatientDetailPage() {
         ))}
       </div>
 
-      {/* ── OVERVIEW ── */}
+      {/* ── OVERVIEW ──
+          Three equal-height columns. Order fills every row: Flagged (when
+          present) across the top; Contact / Medical / Navigator; Guardian /
+          Notifications / Quick Stats; Appointments across the bottom. */}
       {activeTab === 'Overview' && (
-        <div className="detail-grid">
+        <div className="detail-grid detail-grid--aligned">
           {flaggedMarkers.length > 0 && (
-            <div className="card fade-in-up detail-grid-span">
+            <div className="card fade-in-up detail-grid-full">
               <div className="card-title"><span className="card-title-icon"><Icon name="alert" size={15} /></span>Flagged by the doctor</div>
               <div className="field-text">
                 Markers the doctor picked as needing attention on the latest report.
@@ -425,7 +428,14 @@ export default function PatientDetailPage() {
             </div>
           )}
 
-          <div className="card fade-in-up delay-1 detail-grid-span">
+          <div className="card fade-in-up delay-2">
+            <div className="card-title"><span className="card-title-icon"><Icon name="trend" size={15} /></span>Quick Stats</div>
+            <InfoRow label="Total Appts"    value={appointments.length || '0'} />
+            <InfoRow label="Upcoming"       value={upcoming.length || '0'} />
+            <InfoRow label="Completed"      value={past.filter(a => a.status?.toUpperCase() === 'COMPLETED').length || '0'} />
+            <InfoRow label="Addresses"      value={addresses.length || '0'} />
+          </div>
+          <div className="card fade-in-up delay-1 detail-grid-full">
             <div className="card-title"><span className="card-title-icon"><Icon name="calendar" size={15} /></span>Upcoming Appointments</div>
             {upcoming.length === 0
               ? <div style={{ color: 'var(--text-muted)', fontSize: 13 }}>No upcoming appointments</div>
@@ -448,13 +458,6 @@ export default function PatientDetailPage() {
             }
           </div>
 
-          <div className="card fade-in-up delay-2">
-            <div className="card-title"><span className="card-title-icon"><Icon name="trend" size={15} /></span>Quick Stats</div>
-            <InfoRow label="Total Appts"    value={appointments.length || '0'} />
-            <InfoRow label="Upcoming"       value={upcoming.length || '0'} />
-            <InfoRow label="Completed"      value={past.filter(a => a.status?.toUpperCase() === 'COMPLETED').length || '0'} />
-            <InfoRow label="Addresses"      value={addresses.length || '0'} />
-          </div>
         </div>
       )}
 
