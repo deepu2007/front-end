@@ -654,9 +654,11 @@ function BmCard({ m, readOnly = false }) {
 // ── Tab 01 — Overview ─────────────────────────────────────────────────────────
 
 /** Ring + score + band + Markers count. Shared by the report header and the
- *  Overview tab. showScore=false (patient view) drops the ring and the number
- *  and leaves only the Markers count. */
+ *  Overview tab. showScore=false (patient view) shows nothing at all: the
+ *  ring and number are staff-only, and the Markers count alone was dropped
+ *  from the patient header. */
 function RiskSummary({ triage, markers, showScore = true }) {
+  if (!showScore) return null;
   const headScore = headlineScore(triage);
   const score  = headScore ?? 0;
   const rs = 7, ringSize = 86;
@@ -720,7 +722,7 @@ function OverviewTab({ triage, markers, missing, hideAcuteAlert = false, readOnl
       )}
 
       {/* Same graphic as the report header; patients get no score, so nothing
-          extra here (their header already shows the Markers count). */}
+          extra here (their header shows no summary either). */}
       {!readOnly && (
         <div style={{ marginBottom:20 }}>
           <RiskSummary triage={triage} markers={markers} />
