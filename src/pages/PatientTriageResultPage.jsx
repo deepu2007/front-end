@@ -84,11 +84,21 @@ export default function PatientTriageResultPage() {
         const history = await res.json();
 
         // Find the specific result by triageId, or use the most recent
-        const found = triageId
+        const requested = triageId
           ? history.find(r => r.id === triageId)
           : history[0];
 
-        if (!found) throw new Error('Result not found');
+        if (!requested) throw new Error('Result not found');
+
+        // A Re-run saves a NEW triage row for the same health record and leaves
+        // the old one in history. An old link (a bookmark, a notification)
+        // would otherwise keep showing the superseded row — including its
+        // stale lifestyle plan — so always show the newest row of that record.
+        const found = requested.healthRecordId
+          ? history
+              .filter(r => r.healthRecordId === requested.healthRecordId)
+              .reduce((a, b) => (new Date(b.createdAt) > new Date(a.createdAt) ? b : a), requested)
+          : requested;
         setResult(found);
         // Same shape buildMarkerHistoryMap expects (drawDate/createdAt +
         // claudeRawResponse) — the full triage-history response already
