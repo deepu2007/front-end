@@ -43,6 +43,8 @@ import PageHead from '../components/PageHead';
 import MyHealthTabs from '../components/MyHealthTabs';
 import CardLink from '../components/CardLink';
 import Icon from '../components/Icon';
+import { healthJourneyAPI } from '../services/api';
+import { HealthScoreHero } from './PatientTodayView';
 
 const API_BASE = process.env.REACT_APP_API_URL
   || 'https://previuagenticplatform-production.up.railway.app/api';
@@ -355,6 +357,10 @@ export default function PatientHealthTimeline() {
 
   const [ageHistory,   setAgeHistory]   = useState([]);
   const [reports,      setReports]      = useState([]);
+  // Health-score timeline graph (same data the Today screen's hero uses).
+  // null until loaded; stays null if the fetch fails — the graph is then
+  // simply omitted rather than blocking the report cards below it.
+  const [journey,      setJourney]      = useState(null);
   const [loading,      setLoading]      = useState(true);
   const [error,        setError]        = useState(null);
 
@@ -364,10 +370,13 @@ export default function PatientHealthTimeline() {
     setError(null);
 
     try {
-      const [ageRes, rptRes] = await Promise.allSettled([
+      const [ageRes, rptRes, journeyRes] = await Promise.allSettled([
         fetchJSON(`${API_BASE}/previu-age/${patient.id}/history`),
         fetchJSON(`${API_BASE}/patients/${patient.id}/triage-history`),
+        healthJourneyAPI.get(patient.id),
       ]);
+
+      if (journeyRes.status === 'fulfilled') setJourney(journeyRes.value?.data ?? null);
 
       if (ageRes.status === 'fulfilled' && ageRes.value) {
         // Deduplicate history by latestDrawDate — keep one row per distinct draw date
@@ -412,6 +421,7 @@ export default function PatientHealthTimeline() {
   }, [navigate]);
 
   const hasData = ageHistory.length > 0 || reports.length > 0;
+  const hasScoreGraph = !!journey && (journey.milestones || []).some(m => m.score != null);
 
   // breadcrumbs: every other patient page passes one, so this was the only
   // page whose topbar went blank.
@@ -450,6 +460,16 @@ export default function PatientHealthTimeline() {
             onUpload={() => navigate('/patient/upload')}
             onOrder={() => navigate('/patient/lab-tests/order')}
           />
+        )}
+
+        {/* The health-score timeline graph — baseline, started care, latest
+            report and the planned follow-up. Same card as the Today screen's
+            Metric-oriented hero, so Simplified-view patients (whose Today
+            screen has no graph) still have it here. */}
+        {!loading && hasScoreGraph && (
+          <div style={{ marginBottom: 24 }}>
+            <HealthScoreHero patient={patient} journey={journey} showGreeting={false} />
+          </div>
         )}
 
         {/* Health records — every consensus risk score, oldest to newest in
