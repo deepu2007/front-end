@@ -509,11 +509,11 @@ body{font-family:"Inter Tight",sans-serif;background:#F4EEE3;color:#1A2841;font-
         <div class="score-band" style="color:${rColor2}">${String(triage.consensusRiskLevel||'—').toUpperCase()}</div>
       </div>
     </div>`}
-    <div class="stats">
+    ${readOnly ? '' : `<div class="stats">
       <!-- Random Forest tile removed (Sep 2026, RF disabled). -->
-      ${readOnly ? '' : `<div><div class="sl">Deterministic Model</div><div class="sv">${triage.deterministicEvaluatedAt ? (triage.deterministicRiskScore ?? '—') : '—'}</div></div>`}
+      <div><div class="sl">Deterministic Model</div><div class="sv">${triage.deterministicEvaluatedAt ? (triage.deterministicRiskScore ?? '—') : '—'}</div></div>
       <div><div class="sl">Markers</div><div class="sv">${markers.length}</div></div>
-    </div>
+    </div>`}
   </div>
 </div>
 
