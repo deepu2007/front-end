@@ -38,16 +38,39 @@ jobs:
         with:
           path: previu-frontend
 
+      # actions/checkout fails with a bare "Error: Not Found -
+      # https://docs.github.com/rest/repos/repos#get-a-repository" when the
+      # token it's given can't see the repo — GitHub returns 404, not 403, for
+      # a repo a token has no access to, so a missing/wrong
+      # PREVIU_BACKEND_CHECKOUT_TOKEN looks identical to a typo'd repo name.
+      # This step fails fast with a message that actually says what's wrong,
+      # before the confusing one from the checkout action itself.
+      - name: Verify cross-repo checkout token is configured
+        run: |
+          if [ -z "$TOKEN" ]; then
+            echo "::error::PREVIU_BACKEND_CHECKOUT_TOKEN is not set as a repository secret on previu-frontend."
+            echo "::error::PreviuAgenticPlatform is a separate private repo — GITHUB_TOKEN (this workflow's default token) can only see the repo it runs in, so the next checkout step would fail with a plain 'Not Found', not a permissions error."
+            echo "::error::Fix: repo Settings -> Secrets and variables -> Actions -> New repository secret -> PREVIU_BACKEND_CHECKOUT_TOKEN, set to a PAT or GitHub App installation token with at least read access to Previu-Health/PreviuAgenticPlatform."
+            exit 1
+          fi
+        env:
+          TOKEN: ${{ secrets.PREVIU_BACKEND_CHECKOUT_TOKEN }}
+
       - name: Checkout PreviuAgenticPlatform
+        id: checkout_backend
         uses: actions/checkout@v4
         with:
           repository: Previu-Health/PreviuAgenticPlatform
-          # Needs cross-repo access — the PAT/App token used for checkout must
-          # have read access to this repo too (same org). Falls back to
-          # GITHUB_TOKEN, which only works if the repo is public or the
-          # workflow runs with an org-wide token that already has access.
-          token: ${{ secrets.PREVIU_BACKEND_CHECKOUT_TOKEN || secrets.GITHUB_TOKEN }}
+          token: ${{ secrets.PREVIU_BACKEND_CHECKOUT_TOKEN }}
           path: PreviuAgenticPlatform
+
+      - name: Explain checkout failure
+        if: failure() && steps.checkout_backend.outcome == 'failure'
+        run: |
+          echo "::error::Checkout of PreviuAgenticPlatform failed even though PREVIU_BACKEND_CHECKOUT_TOKEN is set."
+          echo "::error::Most likely cause: the token doesn't actually have read access to Previu-Health/PreviuAgenticPlatform — wrong scope, expired, revoked, or a fine-grained PAT that was never granted that specific repo."
+          echo "::error::Fix: regenerate/re-scope the token so it covers that repo, then update the PREVIU_BACKEND_CHECKOUT_TOKEN secret."
+          exit 1
 
       - name: Set up Java 17
         uses: actions/setup-java@v4
