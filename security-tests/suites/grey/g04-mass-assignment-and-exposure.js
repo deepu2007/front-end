@@ -21,17 +21,27 @@ export async function run() {
     if (!cfg.allowMutating) return inconclusive('mutating — set ALLOW_MUTATING=1 on QA/local to run');
     const marker = `SEC-TEST-should-not-be-settable-${Date.now()}`;
     const r = await http('PUT', `/api/patients/${A.patientId}`, { token: A.token, body: { notes: marker } });
-    assert(r.status < 300, `self-update rejected outright (${r.status}) — fine, but then check manually`);
-    assert(r.json?.notes !== marker, `the patient's own PUT wrote into the navigator notes field: ${JSON.stringify(r.json?.notes)}`);
+    // The secure outcome is PatientController refusing the whole request
+    // (403) once it carries a staff-only field — not a 2xx that silently
+    // drops `notes` while applying everything else. A 2xx is only
+    // acceptable if the field demonstrably didn't move.
+    if (r.status < 300) {
+      assert(r.json?.notes !== marker, `the patient's own PUT wrote into the navigator notes field: ${JSON.stringify(r.json?.notes)}`);
+    } else {
+      assert(r.status === 403, `self-update with a staff-only field present → ${r.status}, expected 403`);
+    }
   });
 
   await test('SEC-G41', 'A patient cannot flip their own `status`/`isActive` via self-update (staff-only transition)', { severity: 'high', owasp: 'API3:2023 — Mass Assignment' }, async () => {
     if (!cfg.allowMutating) return inconclusive('mutating — set ALLOW_MUTATING=1 on QA/local to run');
     const before = await http('GET', `/api/patients/${A.patientId}`, { token: A.token });
     const r = await http('PUT', `/api/patients/${A.patientId}`, { token: A.token, body: { status: 'INACTIVE' } });
-    assert(r.status < 300, `self-update rejected outright (${r.status})`);
-    assert(r.json?.status !== 'INACTIVE' && r.json?.isActive !== false,
-      `the patient's own PUT flipped status to INACTIVE (was ${before.json?.status}) — a self-service account-status change`);
+    if (r.status < 300) {
+      assert(r.json?.status !== 'INACTIVE' && r.json?.isActive !== false,
+        `the patient's own PUT flipped status to INACTIVE (was ${before.json?.status}) — a self-service account-status change`);
+    } else {
+      assert(r.status === 403, `self-update with status present → ${r.status}, expected 403`);
+    }
   });
 
   await test('SEC-G42', 'A patient update response never includes a password hash, generated password, or raw token field', { severity: 'critical', owasp: 'API3:2023' }, async () => {
