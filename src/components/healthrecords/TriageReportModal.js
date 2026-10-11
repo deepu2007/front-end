@@ -7,6 +7,7 @@
 import React, { useState, useEffect, useCallback, useRef, Component } from 'react';
 import { createPortal } from 'react-dom';
 import { healthRecordAPI } from '../../services/api';
+import Sparkline from '../Sparkline';
 import { useAuth } from '../../context/AuthContext';
 import { resolveNavigatorId } from '../../utils/currentNavigator';
 import PatientConfoundsTab from './PatientConfoundsTab';
@@ -503,6 +504,27 @@ const REPORT_CSS = `
 /* chips */
 .rpt-chip { font-size:10.5px; background:var(--rpt-bg-2); color:var(--rpt-ink-3); border-radius:999px; padding:2px 9px; display:inline-block; font-family:var(--rpt-fs); }
 .rpt-chips { display:flex; flex-wrap:wrap; gap:4px; margin-top:7px; }
+/* Trajectory tab — one compact card per marker (TrajectoryCard) */
+.rpt-traj { background:var(--rpt-surface); border:1px solid var(--rpt-line); border-radius:16px; padding:18px 20px; margin-bottom:12px; }
+.rpt-traj-head { display:flex; align-items:baseline; justify-content:space-between; gap:14px; }
+.rpt-traj-name { font-family:var(--rpt-ff); font-weight:500; font-size:19px; letter-spacing:-.01em; color:var(--rpt-navy); text-transform:capitalize; line-height:1.2; min-width:0; }
+.rpt-traj-now { font-family:var(--rpt-ff); font-weight:500; font-size:26px; line-height:1; white-space:nowrap; }
+.rpt-traj-now small { font-family:var(--rpt-fs); font-size:11px; font-weight:400; margin-left:4px; color:var(--rpt-ink-4); }
+.rpt-traj-sub { font-size:11px; color:var(--rpt-ink-4); margin-top:3px; font-family:var(--rpt-fs); }
+.rpt-traj-spark { margin:14px 0 4px; max-width:720px; }
+.rpt-traj-spark svg { display:block; width:100%; max-width:none; }
+.rpt-traj-span { max-width:720px; display:flex; justify-content:space-between; gap:10px; font-size:10.5px; color:var(--rpt-ink-4); font-family:var(--rpt-fs); margin-bottom:12px; }
+.rpt-traj-note { font-size:12px; color:var(--rpt-ink-3); background:var(--rpt-surface-2); border-radius:10px; padding:10px 12px; margin:12px 0; }
+.rpt-traj-stats { display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:10px; padding:12px 14px; background:var(--rpt-bg-2); border-radius:10px; }
+.rpt-traj-stat-l { font-size:9.5px; text-transform:uppercase; letter-spacing:.08em; color:var(--rpt-ink-4); margin-bottom:3px; font-family:var(--rpt-fs); line-height:1.3; }
+.rpt-traj-stat-v { font-family:var(--rpt-ff); font-size:17px; font-weight:500; line-height:1.15; }
+.rpt-traj-window { margin-top:10px; font-size:11.5px; color:var(--rpt-gold-deep); background:var(--rpt-gold-soft); border-radius:8px; padding:7px 11px; font-family:var(--rpt-fs); }
+@media (max-width:520px) {
+  .rpt-traj { padding:16px 14px; }
+  .rpt-traj-stats { grid-template-columns:1fr; gap:8px; }
+  .rpt-traj-stats > div { display:flex; justify-content:space-between; align-items:baseline; gap:12px; }
+  .rpt-traj-stat-l { margin:0; }
+}
 /* Scored Markers group filter — one marker card at a time */
 .rpt-filter { display:flex; flex-wrap:wrap; gap:8px; margin:0 0 12px; }
 .rpt-filter-btn {
@@ -1246,6 +1268,88 @@ function RiskTab({ triage, markers }) {
 
 // ── Tab 04 — Trajectory ───────────────────────────────────────────────────────
 
+// ── Trajectory card ───────────────────────────────────────────────────────────
+//
+// One card per prioritised marker: its current value, the SAME Sparkline the
+// Today screen / Current Markers use for the real history (hover or tap a dot
+// for its date and value), and a three-figure summary of where it is heading.
+// This replaced a 920px custom SVG with axes, shaded zones and a four-row
+// legend that was unreadable on a phone; the PDF still draws the full chart
+// (triageReportPrint.js). The projections come from triageUtils so the card,
+// the chart and the PDF quote the same numbers.
+function TrajectoryCard({ markerName, unit, points, drawDates, interventionDate, yMin, yMax, threshold, band, velocity, slope }) {
+  const n = points.length;
+  const last = points[n - 1];
+  const { higherIsBetter, sq24, int24 } =
+    buildTrajectoryProjection({ markerName, last, slope, threshold, yMin, yMax });
+  const decimals = yMax < 20 ? 1 : 0;
+  const fmtDate = (d) => (d instanceof Date ? d : new Date(d))
+    .toLocaleDateString('en-IN', { day:'numeric', month:'short', year:'numeric' });
+  const fmtMonth = (d) => d.toLocaleDateString('en-IN', { month:'short', year:'numeric' });
+
+  const worsening = higherIsBetter ? slope < 0 : slope > 0;
+  const lineColor = band === 'bad' ? 'var(--red)' : band === 'warn' ? 'var(--amber)' : 'var(--teal)';
+  const stats = [
+    { l:'Trend', v: velocity, c: worsening ? 'var(--rpt-bad)' : 'var(--rpt-good)' },
+    { l:'In 24 months without action', v: `${sq24.toFixed(decimals)} ${unit}`,
+      c: (higherIsBetter ? sq24 < last : sq24 > last) ? 'var(--rpt-bad)' : 'var(--rpt-good)' },
+    { l:'In 24 months with intervention', v: `${int24.toFixed(decimals)} ${unit}`,
+      c: (higherIsBetter ? int24 > last : int24 < last) ? 'var(--rpt-good)' : 'var(--rpt-bad)' },
+  ];
+
+  // The stored intervention date (V89) is the start of a 12-month "best time
+  // to act" window; null when no report qualifies, in which case none is shown.
+  const ivDate = interventionDate ? new Date(interventionDate) : null;
+  const hasIntervention = ivDate != null && !Number.isNaN(ivDate.getTime());
+  const ivEnd = hasIntervention ? new Date(ivDate.getFullYear() + 1, ivDate.getMonth(), 1) : null;
+
+  return (
+    <div className="rpt-traj">
+      <div className="rpt-traj-head">
+        <div className="rpt-traj-name">{markerName}</div>
+        <div className="rpt-traj-now" style={{ color: lineColor }}>
+          {last}{unit ? <small>{unit}</small> : null}
+        </div>
+      </div>
+      {threshold != null && <div className="rpt-traj-sub">Reference threshold: {threshold}{unit ? ` ${unit}` : ''}</div>}
+
+      {n >= 2 ? (
+        <>
+          <div className="rpt-traj-spark">
+            <Sparkline points={points} color={lineColor} width={560} height={84}
+              uid={`traj-${markerName.replace(/\W+/g, '_')}`}
+              labels={points.map((v, i) => `${fmtDate(drawDates[i])} · ${v}${unit ? ` ${unit}` : ''}`)} />
+          </div>
+          <div className="rpt-traj-span">
+            <span>{fmtDate(drawDates[0])} · {points[0]}{unit ? ` ${unit}` : ''}</span>
+            <span>{fmtDate(drawDates[n - 1])} · {last}{unit ? ` ${unit}` : ''}</span>
+          </div>
+        </>
+      ) : (
+        <div className="rpt-traj-note">First reading for this marker. Add another report to see how it is changing.</div>
+      )}
+
+      <div className="rpt-traj-stats">
+        {stats.map((st, i) => (
+          <div key={i}>
+            <div className="rpt-traj-stat-l">{st.l}</div>
+            <div className="rpt-traj-stat-v" style={{ color: st.c }}>{st.v}</div>
+          </div>
+        ))}
+      </div>
+
+      {hasIntervention && (
+        <div className="rpt-traj-window">
+          <b>Best time to act</b> · {fmtMonth(ivDate)} – {fmtMonth(ivEnd)}
+        </div>
+      )}
+    </div>
+  );
+}
+
+
+// ── Tab 04 — Trajectory ───────────────────────────────────────────────────────
+
 // ── SVG Trajectory Chart — matches template TrajChart exactly ─────────────────
 
 function TrajChart({ markerName, unit, points, xPositions, drawDates, currentDrawDate, interventionDate, yMin, yMax, threshold, band, velocity, slope }) {
@@ -1801,7 +1905,7 @@ function TrajectoryTab({ triage, markers, history, healthRecord, patient, readOn
 
       {/* Trajectory charts */}
       {charts.length > 0
-        ? charts.map((c, i) => <TrajChart key={i} {...c} />)
+        ? charts.map((c, i) => <TrajectoryCard key={i} {...c} />)
         : (
           <div style={{ background:'var(--rpt-surface-2)', border:'1px solid var(--rpt-line)', borderRadius:11, padding:'20px', fontSize:13, color:'var(--rpt-ink-3)', lineHeight:1.6, textAlign:'center' }}>
             No numeric marker values could be parsed for chart generation.
