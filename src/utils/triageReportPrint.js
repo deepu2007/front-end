@@ -43,7 +43,7 @@ import {
 const TAB_SECTIONS = [
   ['01', 'Overview'], ['02', 'Markers'],
   ['03', 'Disease Risk'], ['04', 'Trajectory'], ['05', 'Convergence'],
-  ['06', 'Your Checklist'], ['07', 'Clinical Detail'], ['08', 'Lifestyle'],
+  ['06', 'Your Action Items'], ['07', 'Clinical Detail'], ['08', 'Lifestyle'],
 ];
 const tabHead = (n, label, extra = '') => `
 <div class="tab-head" style="${extra}">
@@ -248,15 +248,20 @@ export const buildPrintHtml = (reportId, patient, triage, markers, missing, heal
   // hides the tab itself the same way, off the same flag). Section 08 is
   // simply skipped below when readOnly, and Lifestyle renumbers to fill the
   // gap rather than leaving "07, 09" with no 08 in a patient's PDF.
-  const lifestyleNum = readOnly ? '05' : '08';
-  // The patient's on-screen tab strip is Overview · Deterministic Model Scored
-  // Markers · Trajectory · Your Checklist · Lifestyle (TriageReportModal.js
-  // TABS, readOnly branch) — no Claude Model-Scored Markers, Disease Risk,
-  // Convergence or Clinical Detail. The patient's download mirrors that set
-  // and numbering exactly, so it is the same report they see on screen.
+  // Section numbers follow the on-screen tab strip, which has no Trajectory tab
+  // when there is no earlier draw to compare with (so no Trajectory section
+  // here either) and skips the staff-only sections for a patient. Numbered in
+  // order so a number is never skipped.
+  const hasTrajectory = Array.isArray(history) && history.length > 0;
+  let _n = 2; // 01 Overview and 02 Markers are always present
+  const nextNum = () => String(++_n).padStart(2, '0');
   const detNum   = '02';
-  const trajNum  = readOnly ? '03' : '04';
-  const checkNum = readOnly ? '04' : '06';
+  const riskNum  = readOnly ? null : nextNum();
+  const trajNum  = hasTrajectory ? nextNum() : null;
+  const convNum  = readOnly ? null : nextNum();
+  const checkNum = nextNum();
+  const clinNum  = readOnly ? null : nextNum();
+  const lifestyleNum = nextNum();
   // V105 introduced a per-triage resolved model (which of Claude/
   // Deterministic actually decided consensus for THIS triage), but the
   // report deliberately does not call that distinction out — governance
@@ -369,7 +374,7 @@ body{font-family:"Inter Tight",sans-serif;background:#F4EEE3;color:#1A2841;font-
 .section-title{break-after:avoid;page-break-after:avoid}
 /* Sections long enough to run multiple pages on their own (Claude Model-
    Scored Markers, Deterministic Model Scored Markers, Trajectory,
-   Convergence, Your Checklist, Clinical Detail) force a fresh page via
+   Convergence, Your Action Items, Clinical Detail) force a fresh page via
    the extra argument to tabHead() below, so a page never mixes the tail
    of one of those with the start of the next. Short sections (Overview,
    Disease Risk, Lifestyle) deliberately do NOT force a break — they're a
@@ -625,7 +630,7 @@ ${m3.unscored.map(m =>
       + 'markers to list.'}
 </div>`}
 
-${readOnly ? '' : tabHead('03','Disease Risk')}
+${readOnly ? '' : tabHead(riskNum,'Disease Risk')}
 ${readOnly ? '' : `<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:4px">
 ${(()=>{
   const risks=[];
@@ -689,7 +694,7 @@ ${readOnly ? '' : (()=>{
 </div>`;
 })()}
 
-${tabHead(trajNum,'Trajectory', PAGE_BREAK)}
+${hasTrajectory ? `${tabHead(trajNum,'Trajectory', PAGE_BREAK)}
 <div class="keep">
   <div class="kicker">${readOnly ? 'Trajectory Intelligence' : 'Tier 01 | Trajectory Intelligence'}</div>
   <div class="headline">A single result is a snapshot.<em>A trajectory shows where you're heading.</em></div>
@@ -762,9 +767,20 @@ ${(()=>{
   const parseHistoryMarkers = (h) => buildMarkers(parseJson(h.claudeRawResponse));
 
   const order = { bad:0, warn:1, good:2, info:3 };
-  const prioritised = [...markers]
-    .sort((a,b) => (order[a.status] ?? 1) - (order[b.status] ?? 1))
-    .slice(0,4);
+  // Markers the doctor flagged first (all), then the highest-signal markers up
+  // to 4 in total — same selection as the on-screen Trajectory tab.
+  const flaggedForTraj = [];
+  (triage.highlightedMarkers || []).forEach(h => {
+    const m = markers.find(x => matchesMarkerName(x.name, h.markerName));
+    if (m && !flaggedForTraj.includes(m)) flaggedForTraj.push(m);
+  });
+  const prioritised = [
+    ...flaggedForTraj,
+    ...[...markers]
+      .filter(m => !flaggedForTraj.includes(m))
+      .sort((a,b) => (order[a.status] ?? 1) - (order[b.status] ?? 1))
+      .slice(0, Math.max(0, 4 - flaggedForTraj.length)),
+  ];
 
   // One chart per prioritised marker — the export used to show only a
   // numeric projections table here, never the line chart the on-screen
@@ -817,6 +833,7 @@ ${charts}
   <span><svg width="22" height="8"><line x1="0" y1="4" x2="22" y2="4" stroke="#B0432C" stroke-width="2" stroke-dasharray="5 3"/></svg> Diagnostic threshold</span>
 </div>`;
 })()}
+` : ''}
 
 ${readOnly ? '' : (()=>{
   // ── 06 Convergence ────────────────────────────────────────────────────────
@@ -842,7 +859,7 @@ ${readOnly ? '' : (()=>{
     }).join('');
 
   return `
-${tabHead('05','Convergence', PAGE_BREAK)}
+${tabHead(convNum,'Convergence', PAGE_BREAK)}
 <div class="keep">
   <div class="kicker">Tier 02 | Convergence Intelligence</div>
   <div class="headline">Biomarkers don't move alone.<em>We read the pattern beneath.</em></div>
@@ -893,7 +910,7 @@ ${tabHead('05','Convergence', PAGE_BREAK)}
 </div>`;
 })()}
 
-${tabHead(checkNum,'Your Checklist', PAGE_BREAK)}
+${tabHead(checkNum,'Your Action Items', PAGE_BREAK)}
 ${(()=>{
   // The REAL action plan — the navigator's saved one where it exists, and
   // buildActionPlan's otherwise. This is exactly what Tab 06 renders.
@@ -959,7 +976,7 @@ ${readOnly ? '' : (()=>{
 
   if (!l11 || (!l11.intervention_plan && !l11.clinical_briefing && !l11.safety_flags && !l11.monitoring_protocol && !l11.memory_integration && !l11.communication_protocol)) {
     return `
-${tabHead('07','Clinical Detail', PAGE_BREAK)}
+${tabHead(clinNum,'Clinical Detail', PAGE_BREAK)}
 <div class="note">No clinical detail generated for this report — this triage predates the Layer 11-18 enrichment call, or that call failed.</div>`;
   }
 
@@ -980,7 +997,7 @@ ${tabHead('07','Clinical Detail', PAGE_BREAK)}
   const urgencyPb = { IMMEDIATE: 'p1', THIS_WEEK: 'p2' }[briefing.doctor_urgency] || null;
 
   return `
-${tabHead('07','Clinical Detail', PAGE_BREAK)}
+${tabHead(clinNum,'Clinical Detail', PAGE_BREAK)}
 <div class="kicker">Navigator Actions | Layer 11${intervention.follow_up_recommended_days != null ? ` — follow up in ${esc(intervention.follow_up_recommended_days)} day(s)` : ''}</div>
 ${actions.length > 0 ? actions.map(a => `
 <div class="action">
