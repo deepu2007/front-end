@@ -215,7 +215,10 @@ function RiskTimeline({ reports, onViewReport }) {
 
           return (
             <div key={r.id} style={{
-              minWidth: 320, maxWidth: 320, flexShrink: 0,
+              // 320px on wide screens, but never wider than the rail itself: on a
+              // ~360px phone the rail is ~290px, and a fixed 320px card was clipped
+              // on its left edge when the rail scrolled to the newest.
+              minWidth: 'min(320px, 100%)', maxWidth: 'min(320px, 100%)', flexShrink: 0,
               padding: '12px 14px',
               background: isLatest ? 'var(--bg-subtle)' : 'var(--bg-surface)',
               border: '1px solid var(--border)',
