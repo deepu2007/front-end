@@ -40,7 +40,9 @@ misleading people (it claimed cards were `8px`, badges `4–6px` and inputs
    `scripts/check-design-system.js`, each entry with a stated reason: the
    token definitions in `index.css`; the clinical report and its print/PDF
    window (a fixed light "paper" document with its own `--rpt-*` palette that
-   must match the PDF and not flip with the app theme); Razorpay's checkout
+   must match the PDF and not flip with the app theme), including the patient's
+   PDF builder `utils/patientReportPrint.js` (same reason: a standalone print
+   window with no `:root` tokens); Razorpay's checkout
    SDK (takes a literal hex); and WhatsApp's own brand green.
 3. **`CLEAN_GLOBS` only:** no inline font names (`Playfair Display` /
    `DM Sans` / `DM Mono` as literals) and no page-level `.css` imports.
