@@ -2,7 +2,7 @@
 //
 // Inline triage report viewer for the doctor portal.
 // 9 sub-tabs: Overview · Markers · Disease Risk ·
-//             Trajectory · Convergence · Your Checklist · Clinical Detail ·
+//             Trajectory · Convergence · Your Action Items · Clinical Detail ·
 //             Lifestyle · Current Markers
 //
 // Gap 2 addition: LOW confidence banner — shown when confidenceLevel === 'LOW'
@@ -1176,13 +1176,13 @@ export default function DoctorTriageView({
   const [tab, setTab] = useState('overview');
   const [showPatientView, setShowPatientView] = useState(false);
 
-  const TABS = [
+  const ALL_TABS = [
     { id: 'overview',      n: '01', label: 'Overview' },
     { id: 'deterministic', n: '02', label: 'Markers' },
     { id: 'risk',          n: '03', label: 'Disease Risk' },
     { id: 'trajectory',    n: '04', label: 'Trajectory' },
     { id: 'convergence',   n: '05', label: 'Convergence' },
-    { id: 'actions',       n: '06', label: 'Your Checklist' },
+    { id: 'actions',       n: '06', label: 'Your Action Items' },
     { id: 'careplan',      n: '07', label: 'Clinical Detail' },
     { id: 'lifestyle',     n: '08', label: 'Lifestyle' },
     { id: 'current',       n: '09', label: 'Current Markers' },
@@ -1261,6 +1261,12 @@ export default function DoctorTriageView({
       ...adaptReport(r),
       drawDate: r.drawDate || r.createdAt, // actual draw date for trajectory X-axis
     }));
+
+  // Trajectory compares this draw with earlier ones; hide the tab when there is
+  // no earlier draw, and renumber the rest so the strip never skips a number.
+  const TABS = ALL_TABS
+    .filter(t => t.id !== 'trajectory' || triageHistory.length > 0)
+    .map((t, idx) => ({ ...t, n: String(idx + 1).padStart(2, '0') }));
 
   const healthRecord = {
     id:       report.id,

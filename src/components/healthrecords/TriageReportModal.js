@@ -510,6 +510,7 @@ const REPORT_CSS = `
 .rpt-traj-name { font-family:var(--rpt-ff); font-weight:500; font-size:19px; letter-spacing:-.01em; color:var(--rpt-navy); text-transform:capitalize; line-height:1.2; min-width:0; }
 .rpt-traj-now { font-family:var(--rpt-ff); font-weight:500; font-size:26px; line-height:1; white-space:nowrap; }
 .rpt-traj-now small { font-family:var(--rpt-fs); font-size:11px; font-weight:400; margin-left:4px; color:var(--rpt-ink-4); }
+.rpt-traj-flag { display:inline-block; font-size:10px; font-weight:600; text-transform:uppercase; letter-spacing:.08em; color:var(--rpt-gold-deep); background:var(--rpt-gold-soft); border-radius:999px; padding:2px 9px; margin-top:6px; font-family:var(--rpt-fs); }
 .rpt-traj-sub { font-size:11px; color:var(--rpt-ink-4); margin-top:3px; font-family:var(--rpt-fs); }
 .rpt-traj-spark { margin:14px 0 4px; max-width:720px; }
 .rpt-traj-spark svg { display:block; width:100%; max-width:none; }
@@ -1277,7 +1278,7 @@ function RiskTab({ triage, markers }) {
 // legend that was unreadable on a phone; the PDF still draws the full chart
 // (triageReportPrint.js). The projections come from triageUtils so the card,
 // the chart and the PDF quote the same numbers.
-function TrajectoryCard({ markerName, unit, points, drawDates, interventionDate, yMin, yMax, threshold, band, velocity, slope }) {
+function TrajectoryCard({ markerName, unit, points, drawDates, interventionDate, yMin, yMax, threshold, band, velocity, slope, flagged = false, readOnly = false }) {
   const n = points.length;
   const last = points[n - 1];
   const { higherIsBetter, sq24, int24 } =
@@ -1311,6 +1312,7 @@ function TrajectoryCard({ markerName, unit, points, drawDates, interventionDate,
           {last}{unit ? <small>{unit}</small> : null}
         </div>
       </div>
+      {flagged && <div className="rpt-traj-flag">{readOnly ? 'Flagged by your doctor' : 'Flagged by the doctor'}</div>}
       {threshold != null && <div className="rpt-traj-sub">Reference threshold: {threshold}{unit ? ` ${unit}` : ''}</div>}
 
       {n >= 2 ? (
@@ -1887,15 +1889,25 @@ function TrajectoryTab({ triage, markers, history, healthRecord, patient, readOn
     };
   };
 
-  // Show charts for markers with clinical signal (bad/warn first, limit 4)
-  const prioritised = [...markers]
+  // Markers the doctor flagged come first (all of them), then the markers with
+  // the most clinical signal (bad/warn first) fill the list up to 4 in total.
+  const flaggedMarkers = [];
+  (triage.highlightedMarkers || []).forEach(h => {
+    const m = markers.find(x => matchesMarkerName(x.name, h.markerName));
+    if (m && !flaggedMarkers.includes(m)) flaggedMarkers.push(m);
+  });
+  const otherMarkers = [...markers]
+    .filter(m => !flaggedMarkers.includes(m))
     .sort((a, b) => {
       const w = { bad: 0, warn: 1, good: 2 };
       return (w[a.status] ?? 1) - (w[b.status] ?? 1);
     })
-    .slice(0, 4);
+    .slice(0, Math.max(0, 4 - flaggedMarkers.length));
 
-  const charts = prioritised.map(m => buildChartData(m.name)).filter(Boolean);
+  const charts = [
+    ...flaggedMarkers.map(m => ({ data: buildChartData(m.name), flagged: true })),
+    ...otherMarkers.map(m => ({ data: buildChartData(m.name), flagged: false })),
+  ].filter(c => c.data).map(c => ({ ...c.data, flagged: c.flagged }));
 
   return (
     <div>
@@ -1905,7 +1917,7 @@ function TrajectoryTab({ triage, markers, history, healthRecord, patient, readOn
 
       {/* Trajectory charts */}
       {charts.length > 0
-        ? charts.map((c, i) => <TrajectoryCard key={i} {...c} />)
+        ? charts.map((c, i) => <TrajectoryCard key={i} {...c} readOnly={readOnly} />)
         : (
           <div style={{ background:'var(--rpt-surface-2)', border:'1px solid var(--rpt-line)', borderRadius:11, padding:'20px', fontSize:13, color:'var(--rpt-ink-3)', lineHeight:1.6, textAlign:'center' }}>
             No numeric marker values could be parsed for chart generation.
@@ -2347,7 +2359,7 @@ function ConvergenceTab({ triage, markers }) {
 }
 
 
-// ── Tab 06 — Your Checklist (internal id: 'actions'; formerly "Action Plan" —
+// ── Tab 06 — Your Action Items (internal id: 'actions'; formerly "Action Plan" —
 //    renamed so it reads distinctly from the Clinical Detail tab below and
 //    from the separate patient-facing /patient/care-plan page, see
 //    PatientCarePlanPage.jsx) ──
@@ -2435,7 +2447,7 @@ function ActionPlanTab({ triage, missing, patientId, recordId, navigatorId, pati
   return (
     <div>
       <div className="rpt-sh" style={{ marginTop:0, marginBottom:14 }}>
-        <div className="rpt-st">Your Checklist <span className="a">· {actions.length} steps</span></div>
+        <div className="rpt-st">Your Action Items <span className="a">· {actions.length} steps</span></div>
         <div style={{ display:'flex', alignItems:'center', gap:10 }}>
           <div className="rpt-ss">{checkedCount} of {actions.length} completed</div>
           {!readOnly && (
@@ -3034,12 +3046,12 @@ export default function TriageReportModal({
   // SubscriberBeneficiaryDetailPage.jsx) should see. readOnly is set
   // exclusively by PatientTriageResultPage, so gating on it here covers both
   // audiences without touching the navigator/doctor tab set at all.
-  const TABS = readOnly
+  const ALL_TABS = readOnly
     ? [
         { id:'overview',      n:'01', label:'Overview' },
         { id:'deterministic', n:'02', label:'Markers' },
         { id:'trajectory',    n:'03', label:'Trajectory' },
-        { id:'actions',       n:'04', label:'Your Checklist' },
+        { id:'actions',       n:'04', label:'Your Action Items' },
         { id:'lifestyle',     n:'05', label:'Lifestyle' },
       ]
     : [
@@ -3048,11 +3060,18 @@ export default function TriageReportModal({
         { id:'risk',          n:'03', label:'Disease Risk' },
         { id:'trajectory',    n:'04', label:'Trajectory' },
         { id:'convergence',   n:'05', label:'Convergence' },
-        { id:'actions',       n:'06', label:'Your Checklist' },
+        { id:'actions',       n:'06', label:'Your Action Items' },
         { id:'careplan',      n:'07', label:'Clinical Detail' },
         { id:'lifestyle',     n:'08', label:'Lifestyle' },
         { id:'confounds',     n:'09', label:'Confounds' },
       ];
+  // The Trajectory tab compares this draw with earlier ones; with no earlier
+  // draw there is nothing to show, so it is hidden for every audience. The
+  // remaining tabs are renumbered so the strip never skips a number.
+  const hasPriorDraws = Array.isArray(triageHistory) && triageHistory.length > 0;
+  const TABS = ALL_TABS
+    .filter(t => t.id !== 'trajectory' || hasPriorDraws)
+    .map((t, idx) => ({ ...t, n: String(idx + 1).padStart(2, '0') }));
 
   const modal = (
     <div className="rpt-overlay">
