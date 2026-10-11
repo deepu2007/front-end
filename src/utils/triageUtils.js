@@ -302,6 +302,11 @@ export function buildConvergence(markers = []) {
 
 const HIGHER_IS_BETTER = ['hdl', 'vo2', 'egfr', 'vitamin d', 'testosterone', 'albumin'];
 
+/** True when a higher value of this marker is the healthy direction (HDL, vitamin D…). */
+export function isHigherBetter(markerName) {
+  return HIGHER_IS_BETTER.some(k => (markerName || '').toLowerCase().includes(k));
+}
+
 /**
  * The two 24-month projections a trajectory chart draws: where a marker lands
  * if nothing changes, and where it lands with timely intervention.
@@ -349,7 +354,15 @@ export function buildTrajectoryProjection({ markerName, last, slope, threshold, 
     ? (higherIsBetter ? Math.min(yMax, threshold * 1.1) : Math.max(yMin, threshold * 0.88))
     : (higherIsBetter ? Math.min(yMax, last + (yMax - last) * 0.4)
                       : Math.max(yMin, last - (last - yMin) * 0.4));
-  const int24 = +(Math.max(yMin, Math.min(yMax, targetY))).toFixed(2);
+  // "With intervention" must never be a worse outcome than leaving things
+  // alone: not worse than where the marker is now, and not worse than the
+  // no-action path. Without this, a marker that is already inside its range (or
+  // already improving on its own) was shown being steered AWAY from its best
+  // value — e.g. LDL 54 "with intervention" ending above "without".
+  const clampedTarget = Math.max(yMin, Math.min(yMax, targetY));
+  const int24 = +(higherIsBetter
+    ? Math.max(clampedTarget, last, sq24)
+    : Math.min(clampedTarget, last, sq24)).toFixed(2);
   const intPts = [
     { x: 0,  y: last },
     { x: 12, y: +(last + (int24 - last) * 0.55).toFixed(2) },
