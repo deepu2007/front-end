@@ -25,6 +25,7 @@ import TriageReportModal from '../components/healthrecords/TriageReportModal';
 import Icon from '../components/Icon';
 import { AskPreviuBar } from './PatientTodayPage';
 import { buildMarkerHistoryMap } from '../utils/markerHistory';
+import { priorDraws } from '../utils/triageUtils';
 import {
   RISK_CONFIG, WhatThisMeans, WhatToDoNext,
 } from '../components/PatientResultSections';
@@ -140,9 +141,12 @@ export default function PatientTriageResultPage() {
         healthRecordAPI.get(patient.id, result.healthRecordId),
         healthRecordAPI.getTriageHistory(patient.id).catch(() => ({ data: [] })),
       ]);
-      const history = (historyRes.data || [])
-        .filter(t => t.healthRecordId !== result.healthRecordId)
-        .slice(0, 2);
+      // The two draws just before THIS report (not the newest two overall:
+      // opening an older report must not pull in later ones).
+      const history = priorDraws(
+        (historyRes.data || []).filter(t => t.healthRecordId !== result.healthRecordId),
+        result, recordRes.data?.drawDate || result.drawDate || result.createdAt,
+      ).slice(0, 2);
       setFullReport({ healthRecord: recordRes.data, triageHistory: history });
     } catch {
       toast.error('Could not load the full report. Please try again.');

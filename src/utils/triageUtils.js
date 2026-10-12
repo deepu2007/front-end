@@ -601,8 +601,10 @@ export function buildMarkerChartData(markerName, markers, history, currentDrawDa
  * Earlier draws to compare the current report with. History comes from
  * /triage-history, which can include the report being viewed (or another row
  * for the same draw date, e.g. a re-uploaded file); comparing a result with
- * itself shows "no change" and a duplicate point. A draw counts as earlier
- * only if it is a different report AND was drawn on a different day.
+ * itself shows "no change" and a duplicate point; it also holds NEWER reports
+ * when an older one is opened, which would plot the trajectory backwards
+ * (21 Aug "before" 13 Aug). A draw counts as earlier only if it is a different
+ * report AND was drawn on an earlier day. Returned newest-first by draw date.
  */
 export function priorDraws(history, triage, currentDrawDate) {
   const day = (d) => {
@@ -615,6 +617,6 @@ export function priorDraws(history, triage, currentDrawDate) {
   return (Array.isArray(history) ? history : []).filter(h => {
     if (triage?.id && h.id === triage.id) return false;
     const hd = day(h.drawDate || h.createdAt);
-    return !(cur && hd && hd === cur);
-  });
+    return !(cur && hd && hd >= cur);
+  }).sort((a, b) => (day(b.drawDate || b.createdAt) || '').localeCompare(day(a.drawDate || a.createdAt) || ''));
 }
