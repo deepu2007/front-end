@@ -34,7 +34,9 @@ import {
   buildTrajectoryProjection,
   buildYScale,
   matchesMarkerName,
+  isHigherBetter,
 } from './triageUtils';
+import { buildPatientPrintHtml } from './patientReportPrint';
 
 // Section headings mirror the modal's tab strip, numbers included, so a reader
 // holding the PDF and a reader looking at the screen are talking about the same
@@ -43,7 +45,7 @@ import {
 const TAB_SECTIONS = [
   ['01', 'Overview'], ['02', 'Markers'],
   ['03', 'Disease Risk'], ['04', 'Trajectory'], ['05', 'Convergence'],
-  ['06', 'Your Checklist'], ['07', 'Clinical Detail'], ['08', 'Lifestyle'],
+  ['06', 'Your Action Items'], ['07', 'Clinical Detail'], ['08', 'Lifestyle'],
 ];
 const tabHead = (n, label, extra = '') => `
 <div class="tab-head" style="${extra}">
@@ -72,7 +74,8 @@ const riskTint   = (l) => ({ high:'var(--rpt-bad-tint)', moderate:'var(--rpt-war
 const statusCls  = (s) => s === 'bad' || s === 'critical' ? 'bad' : s === 'warn' || s === 'elevated' ? 'warn' : s === 'good' || s === 'normal' ? 'good' : 'info';
 
 const fmtDate = (d) => { if (!d) return '—'; return new Date(d).toLocaleDateString('en-IN', { day:'numeric', month:'short', year:'numeric' }); };
-const fmtLong = (d) => { if (!d) return '—'; return new Date(d).toLocaleDateString('en-IN', { day:'numeric', month:'long', year:'numeric' }); };
+// Same short format as fmtDate so one report never mixes "15 Sept" and "15 September".
+const fmtLong = (d) => { if (!d) return '—'; return new Date(d).toLocaleDateString('en-IN', { day:'numeric', month:'short', year:'numeric' }); };
 
 const parseJson = (raw) => {
   if (!raw) return null;
@@ -129,9 +132,9 @@ const M3_UNSCORED = {
  *        anchor an intervention window to — the window is then omitted
  *        entirely rather than drawn against a made-up date.
  */
-const buildTrajectoryChartSvg = (cd, pr, interventionDate) => {
-  const W = 780, H = 300;
-  const M = { top: 60, right: 168, bottom: 34, left: 54 };
+export const buildTrajectoryChartSvg = (cd, pr, interventionDate) => {
+  const W = 620, H = 300;
+  const M = { top: 58, right: 150, bottom: 38, left: 50 };
   const iw = W - M.left - M.right;
   const ih = H - M.top - M.bottom;
   const d = pr.decimals;
@@ -157,7 +160,7 @@ const buildTrajectoryChartSvg = (cd, pr, interventionDate) => {
   const nowDate = cd.currentDrawDate instanceof Date ? cd.currentDrawDate : new Date(cd.currentDrawDate || Date.now());
   const oldestDate = cd.drawDates?.[0] instanceof Date ? cd.drawDates[0] : new Date(cd.drawDates?.[0] || nowDate);
   const futureYear = new Date(nowDate.getFullYear(), nowDate.getMonth() + 24, 1).getFullYear();
-  const dateLabel = (dt) => dt.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
+  const dateLabel = (dt) => dt.toLocaleDateString('en-IN', { month: 'short', year: 'numeric' });
   const axisY = M.top + ih + 16;
 
   const ivDate = interventionDate
@@ -182,8 +185,13 @@ const buildTrajectoryChartSvg = (cd, pr, interventionDate) => {
   const intLabelY = overlap ? Math.max(sq24Y, int24Y) + 30 : int24Y - 5;
   const labelX = sq24X + 8;
 
-  const sqSubText = pr.sqIsBad ? 'Risk increases over time' : 'Maintains current trajectory';
-  const intSubText = 'Risk reduces and stays controlled';
+  // When the marker is already heading the right way on its own, both projections
+  // land on the same value: draw ONE path and label it as such rather than two
+  // overlapping lines and a doubled number.
+  const sameProjection = Math.abs(pr.sq24 - pr.int24) < 1e-6;
+  const sqTitle = sameProjection ? 'With or without action' : 'Without intervention';
+  const sqSubText = pr.sqIsBad ? 'Risk rises over time' : (sameProjection ? 'Already moving the right way' : 'Stays on current path');
+  const intSubText = pr.int24 === cd.last ? 'Holds current level' : 'Moves toward target';
 
   return `
 <svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block;overflow:visible">
@@ -192,50 +200,50 @@ const buildTrajectoryChartSvg = (cd, pr, interventionDate) => {
   <rect x="${zoneFutureX.toFixed(1)}" y="${M.top}" width="${zoneFutureW.toFixed(1)}" height="${ih}" fill="#F5F1E8" opacity="0.4" rx="2"/>
 
   ${showEarlyLabel ? `
-  <text x="${((M.left + xv(0)) / 2).toFixed(1)}" y="${M.top - 30}" text-anchor="middle" style="font-size:8px;letter-spacing:.1em;fill:#5A6478;font-weight:700">EARLY CHANGE</text>
-  <text x="${((M.left + xv(0)) / 2).toFixed(1)}" y="${M.top - 18}" text-anchor="middle" style="font-size:7.5px;fill:#8A8F9D">Subtle shifts begin</text>` : ''}
+  <text x="${((M.left + xv(0)) / 2).toFixed(1)}" y="${M.top - 30}" text-anchor="middle" style="font-size:9.5px;letter-spacing:.08em;fill:#5A6478;font-weight:700">EARLY CHANGE</text>
+  <text x="${((M.left + xv(0)) / 2).toFixed(1)}" y="${M.top - 18}" text-anchor="middle" style="font-size:9px;fill:#6B7280">Subtle shifts begin</text>` : ''}
   ${hasIntervention ? `
-  <text x="${((zoneIvX + zoneIvX + zoneIvW) / 2).toFixed(1)}" y="${M.top - 30}" text-anchor="middle" style="font-size:8px;letter-spacing:.1em;fill:#8A6A1F;font-weight:700">INTERVENTION WINDOW</text>
-  <text x="${((zoneIvX + zoneIvX + zoneIvW) / 2).toFixed(1)}" y="${M.top - 18}" text-anchor="middle" style="font-size:7.5px;fill:#B0892C">Best time to act</text>` : ''}
-  <text x="${((zoneFutureX + M.left + iw) / 2).toFixed(1)}" y="${M.top - 30}" text-anchor="middle" style="font-size:8px;letter-spacing:.1em;fill:#5A6478;font-weight:700">FUTURE TRAJECTORY</text>
-  <text x="${((zoneFutureX + M.left + iw) / 2).toFixed(1)}" y="${M.top - 18}" text-anchor="middle" style="font-size:7.5px;fill:#8A8F9D">Two possible paths</text>
+  <text x="${((zoneIvX + zoneIvX + zoneIvW) / 2).toFixed(1)}" y="${M.top - 30}" text-anchor="middle" style="font-size:9.5px;letter-spacing:.08em;fill:#8A6A1F;font-weight:700">INTERVENTION WINDOW</text>
+  <text x="${((zoneIvX + zoneIvX + zoneIvW) / 2).toFixed(1)}" y="${M.top - 18}" text-anchor="middle" style="font-size:9px;fill:#B0892C">Best time to act</text>` : ''}
+  <text x="${((zoneFutureX + M.left + iw) / 2).toFixed(1)}" y="${M.top - 30}" text-anchor="middle" style="font-size:9.5px;letter-spacing:.08em;fill:#5A6478;font-weight:700">FUTURE TRAJECTORY</text>
+  <text x="${((zoneFutureX + M.left + iw) / 2).toFixed(1)}" y="${M.top - 18}" text-anchor="middle" style="font-size:9px;fill:#6B7280">Two possible paths</text>
 
-  <text transform="translate(${M.left - 38}, ${(M.top + ih / 2).toFixed(1)}) rotate(-90)" text-anchor="middle" style="font-size:7.5px;fill:#5A6478;font-weight:600">${esc(cd.markerName)}${cd.unit ? esc(` (${cd.unit})`) : ''}</text>
+  <text transform="translate(${M.left - 36}, ${(M.top + ih / 2).toFixed(1)}) rotate(-90)" text-anchor="middle" style="font-size:9px;fill:#5A6478;font-weight:600">${esc(cd.markerName)}${cd.unit ? esc(` (${cd.unit})`) : ''}</text>
 
   ${yTicks.map((v, i) => `
   <line x1="${M.left}" x2="${(M.left + iw).toFixed(1)}" y1="${yv(v).toFixed(1)}" y2="${yv(v).toFixed(1)}" stroke="#E2D7BF" stroke-width="${i === 0 ? 1.25 : 0.75}" stroke-dasharray="${i === 0 ? '' : '3 4'}"/>
-  <text x="${M.left - 6}" y="${(yv(v) + 2.5).toFixed(1)}" text-anchor="end" style="font-size:7.5px;fill:#8A8F9D;font-family:'JetBrains Mono',monospace">${v.toFixed(d)}</text>`).join('')}
+  <text x="${M.left - 6}" y="${(yv(v) + 2.5).toFixed(1)}" text-anchor="end" style="font-size:9px;fill:#6B7280;font-family:'JetBrains Mono',monospace">${v.toFixed(d)}</text>`).join('')}
   ${(cd.threshold != null && cd.threshold >= cd.yMin && cd.threshold <= cd.yMax) ? `
   <line x1="${M.left}" x2="${(M.left + iw).toFixed(1)}" y1="${yv(cd.threshold).toFixed(1)}" y2="${yv(cd.threshold).toFixed(1)}" stroke="#B0432C" stroke-width="1.25" stroke-dasharray="4 3" opacity="0.6"/>
-  <text x="${M.left - 6}" y="${(yv(cd.threshold) + 2.5).toFixed(1)}" text-anchor="end" style="font-size:7.5px;fill:#B0432C;font-weight:700">${cd.threshold}</text>` : ''}
+  <text x="${M.left - 6}" y="${(yv(cd.threshold) + 2.5).toFixed(1)}" text-anchor="end" style="font-size:9px;fill:#B0432C;font-weight:700">${cd.threshold}</text>` : ''}
 
   <line x1="${M.left}" x2="${(M.left + iw).toFixed(1)}" y1="${(M.top + ih).toFixed(1)}" y2="${(M.top + ih).toFixed(1)}" stroke="#C9BC9C" stroke-width="1.25"/>
-  <text x="${M.left}" y="${axisY.toFixed(1)}" style="font-size:7.5px;fill:#8A8F9D">${esc(dateLabel(oldestDate))}</text>
+  <text x="${M.left}" y="${axisY.toFixed(1)}" style="font-size:9px;fill:#6B7280">${esc(dateLabel(oldestDate))}</text>
   <text x="${xv(0).toFixed(1)}" y="${axisY.toFixed(1)}" text-anchor="middle" style="font-size:8px;font-weight:700;fill:#1A2841">${esc(dateLabel(nowDate))}</text>
-  <text x="${(M.left + iw).toFixed(1)}" y="${axisY.toFixed(1)}" text-anchor="end" style="font-size:7.5px;fill:#8A8F9D">${futureYear}</text>
+  <text x="${(M.left + iw).toFixed(1)}" y="${axisY.toFixed(1)}" text-anchor="end" style="font-size:9px;fill:#6B7280">${futureYear}</text>
 
   ${hasIntervention ? `
   <line x1="${ivXPixel.toFixed(1)}" x2="${ivXPixel.toFixed(1)}" y1="${(yv(cd.last) + 10).toFixed(1)}" y2="${(M.top + ih - 22).toFixed(1)}" stroke="#B0892C" stroke-width="1.25" stroke-dasharray="3 2"/>
-  <rect x="${(ivXPixel - 46).toFixed(1)}" y="${(M.top + ih - 15).toFixed(1)}" width="92" height="15" rx="7.5" fill="#FBF7EE" stroke="#B0892C" stroke-width="1"/>
-  <text x="${ivXPixel.toFixed(1)}" y="${(M.top + ih - 4.5).toFixed(1)}" text-anchor="middle" style="font-size:6.5px;fill:#8A6A1F;font-weight:700;letter-spacing:.02em">Intervention starts here</text>` : ''}
+  <rect x="${(ivXPixel - 56).toFixed(1)}" y="${(M.top + ih - 17).toFixed(1)}" width="112" height="15" rx="7.5" fill="#FBF7EE" stroke="#B0892C" stroke-width="1"/>
+  <text x="${ivXPixel.toFixed(1)}" y="${(M.top + ih - 5.5).toFixed(1)}" text-anchor="middle" style="font-size:8px;fill:#8A6A1F;font-weight:700;letter-spacing:.02em">Intervention starts here</text>` : ''}
 
   <path d="${sqPath}" fill="none" stroke="#1A2841" stroke-width="1.75" stroke-dasharray="5 3.5" opacity="0.85"/>
-  <path d="${intPath}" fill="none" stroke="#3A7A4C" stroke-width="1.75" stroke-dasharray="5 3.5"/>
+  ${sameProjection ? '' : `<path d="${intPath}" fill="none" stroke="#3A7A4C" stroke-width="1.75" stroke-dasharray="5 3.5"/>`}
   <path d="${pastPath}" fill="none" stroke="#1A2841" stroke-width="2"/>
 
   ${pr.sqPts.slice(1).map((p) => `
   <circle cx="${xv(p.x).toFixed(1)}" cy="${yv(p.y).toFixed(1)}" r="3" fill="#1A2841" stroke="#FBF7EE" stroke-width="1"/>
-  <text x="${xv(p.x).toFixed(1)}" y="${(yv(p.y) - 6).toFixed(1)}" text-anchor="middle" style="font-size:7.5px;fill:#1A2841;font-weight:700">${p.y.toFixed(d)}</text>`).join('')}
-  ${pr.intPts.slice(1).map((p) => `
+  <text x="${xv(p.x).toFixed(1)}" y="${(yv(p.y) - 6).toFixed(1)}" text-anchor="middle" style="font-size:9px;fill:#1A2841;font-weight:700">${p.y.toFixed(d)}</text>`).join('')}
+  ${sameProjection ? '' : pr.intPts.slice(1).map((p) => `
   <circle cx="${xv(p.x).toFixed(1)}" cy="${yv(p.y).toFixed(1)}" r="3" fill="#3A7A4C" stroke="#FBF7EE" stroke-width="1"/>
-  <text x="${xv(p.x).toFixed(1)}" y="${(yv(p.y) - 6).toFixed(1)}" text-anchor="middle" style="font-size:7.5px;fill:#3A7A4C;font-weight:700">${p.y.toFixed(d)}</text>`).join('')}
+  <text x="${xv(p.x).toFixed(1)}" y="${(yv(p.y) - 6).toFixed(1)}" text-anchor="middle" style="font-size:9px;fill:#3A7A4C;font-weight:700">${p.y.toFixed(d)}</text>`).join('')}}
   ${xPts.map((x, i) => `
   <circle cx="${xv(x).toFixed(1)}" cy="${yv(cd.points[i]).toFixed(1)}" r="${i === n - 1 ? 4.5 : 3.5}" fill="${i === n - 1 ? '#FBF7EE' : '#1A2841'}" stroke="#1A2841" stroke-width="${i === n - 1 ? 1.75 : 0}"/>`).join('')}
 
-  <text x="${labelX.toFixed(1)}" y="${sqLabelY.toFixed(1)}" style="font-size:9.5px;font-weight:700;fill:#1A2841">Without intervention</text>
-  <text x="${labelX.toFixed(1)}" y="${(sqLabelY + 12).toFixed(1)}" style="font-size:7px;fill:#8A8F9D">${esc(sqSubText)}</text>
-  <text x="${labelX.toFixed(1)}" y="${intLabelY.toFixed(1)}" style="font-size:9.5px;font-weight:700;fill:#3A7A4C">With timely intervention</text>
-  <text x="${labelX.toFixed(1)}" y="${(intLabelY + 12).toFixed(1)}" style="font-size:7px;fill:#8A8F9D">${esc(intSubText)}</text>
+  <text x="${labelX.toFixed(1)}" y="${sqLabelY.toFixed(1)}" style="font-size:11px;font-weight:700;fill:#1A2841">${sqTitle}</text>
+  <text x="${labelX.toFixed(1)}" y="${(sqLabelY + 12).toFixed(1)}" style="font-size:8.5px;fill:#6B7280">${esc(sqSubText)}</text>
+  ${sameProjection ? '' : `<text x="${labelX.toFixed(1)}" y="${intLabelY.toFixed(1)}" style="font-size:11px;font-weight:700;fill:#3A7A4C">With timely intervention</text>
+  <text x="${labelX.toFixed(1)}" y="${(intLabelY + 12).toFixed(1)}" style="font-size:8.5px;fill:#6B7280">${esc(intSubText)}</text>`}
 </svg>`;
 };
 
@@ -248,15 +256,48 @@ export const buildPrintHtml = (reportId, patient, triage, markers, missing, heal
   // hides the tab itself the same way, off the same flag). Section 08 is
   // simply skipped below when readOnly, and Lifestyle renumbers to fill the
   // gap rather than leaving "07, 09" with no 08 in a patient's PDF.
-  const lifestyleNum = readOnly ? '05' : '08';
-  // The patient's on-screen tab strip is Overview · Deterministic Model Scored
-  // Markers · Trajectory · Your Checklist · Lifestyle (TriageReportModal.js
-  // TABS, readOnly branch) — no Claude Model-Scored Markers, Disease Risk,
-  // Convergence or Clinical Detail. The patient's download mirrors that set
-  // and numbering exactly, so it is the same report they see on screen.
+  // Section numbers follow the on-screen tab strip, which has no Trajectory tab
+  // when there is no earlier draw to compare with (so no Trajectory section
+  // here either) and skips the staff-only sections for a patient. Numbered in
+  // order so a number is never skipped.
+  const hasTrajectory = Array.isArray(history) && history.length > 0;
+  // Markers shown in the Trajectory section: the ones the doctor flagged first,
+  // then the highest-signal markers, up to `limit` in total (same rule as the
+  // on-screen Trajectory tab).
+  const pickTrajectoryMarkers = (limit) => {
+    const flagged = [];
+    (triage.highlightedMarkers || []).forEach(h => {
+      const m = markers.find(x => matchesMarkerName(x.name, h.markerName));
+      if (m && !flagged.includes(m)) flagged.push(m);
+    });
+    const rank = { bad: 0, warn: 1, good: 2 };
+    const rest = [...markers].filter(m => !flagged.includes(m))
+      .sort((a, b) => (rank[a.status] ?? 1) - (rank[b.status] ?? 1));
+    return [...flagged, ...rest].slice(0, Math.max(limit, flagged.length));
+  };
+
+  // The patient's download is its own document (cover, plain-language summary,
+  // severity key, About Previu page…), built in patientReportPrint.js. The
+  // layout below is the staff report.
+  if (readOnly) {
+    return buildPatientPrintHtml({
+      reportId, patient, triage, markers, missing, healthRecord, history, m3,
+      helpers: {
+        chartSvg: buildTrajectoryChartSvg,
+        parseHistoryMarkers: (h) => buildMarkers(parseJson(h.claudeRawResponse)),
+        pickTrajectoryMarkers,
+      },
+    });
+  }
+  let _n = 2; // 01 Overview and 02 Markers are always present
+  const nextNum = () => String(++_n).padStart(2, '0');
   const detNum   = '02';
-  const trajNum  = readOnly ? '03' : '04';
-  const checkNum = readOnly ? '04' : '06';
+  const riskNum  = readOnly ? null : nextNum();
+  const trajNum  = hasTrajectory ? nextNum() : null;
+  const convNum  = readOnly ? null : nextNum();
+  const checkNum = nextNum();
+  const clinNum  = readOnly ? null : nextNum();
+  const lifestyleNum = nextNum();
   // V105 introduced a per-triage resolved model (which of Claude/
   // Deterministic actually decided consensus for THIS triage), but the
   // report deliberately does not call that distinction out — governance
@@ -369,7 +410,7 @@ body{font-family:"Inter Tight",sans-serif;background:#F4EEE3;color:#1A2841;font-
 .section-title{break-after:avoid;page-break-after:avoid}
 /* Sections long enough to run multiple pages on their own (Claude Model-
    Scored Markers, Deterministic Model Scored Markers, Trajectory,
-   Convergence, Your Checklist, Clinical Detail) force a fresh page via
+   Convergence, Your Action Items, Clinical Detail) force a fresh page via
    the extra argument to tabHead() below, so a page never mixes the tail
    of one of those with the start of the next. Short sections (Overview,
    Disease Risk, Lifestyle) deliberately do NOT force a break — they're a
@@ -625,7 +666,7 @@ ${m3.unscored.map(m =>
       + 'markers to list.'}
 </div>`}
 
-${readOnly ? '' : tabHead('03','Disease Risk')}
+${readOnly ? '' : tabHead(riskNum,'Disease Risk')}
 ${readOnly ? '' : `<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:4px">
 ${(()=>{
   const risks=[];
@@ -689,7 +730,7 @@ ${readOnly ? '' : (()=>{
 </div>`;
 })()}
 
-${tabHead(trajNum,'Trajectory', PAGE_BREAK)}
+${hasTrajectory ? `${tabHead(trajNum,'Trajectory', PAGE_BREAK)}
 <div class="keep">
   <div class="kicker">${readOnly ? 'Trajectory Intelligence' : 'Tier 01 | Trajectory Intelligence'}</div>
   <div class="headline">A single result is a snapshot.<em>A trajectory shows where you're heading.</em></div>
@@ -712,12 +753,12 @@ ${history.length > 0 ? `
       <tr style="border-bottom:2px solid #E2D7BF">
         <th style="text-align:left;padding:5px 8px;font-size:9.5px;color:#8A8F9D;text-transform:uppercase;letter-spacing:.08em">Marker</th>
         <th style="text-align:left;padding:5px 8px;font-size:9.5px;color:#8A8F9D;text-transform:uppercase;letter-spacing:.08em">Current</th>
-        ${history.map((_,i)=>`<th style="text-align:left;padding:5px 8px;font-size:9.5px;color:#8A8F9D;text-transform:uppercase;letter-spacing:.08em">Draw -${i+1}</th>`).join('')}
+        ${history.map((_,i)=>`<th style="text-align:left;padding:5px 8px;font-size:9.5px;color:#6B7280;text-transform:uppercase;letter-spacing:.08em">${fmtDate(history[i]?.drawDate || history[i]?.createdAt)}</th>`).join('')}
         <th style="text-align:left;padding:5px 8px;font-size:9.5px;color:#8A8F9D;text-transform:uppercase;letter-spacing:.08em">Trend</th>
       </tr>
     </thead>
     <tbody>
-    ${markers.slice(0,8).map(m=>{
+    ${pickTrajectoryMarkers(8).map(m=>{
       const priorVals=history.map(h=>{
         try{
           const pr=JSON.parse((h.claudeRawResponse||'{}').replace(/```json|```/g,'').trim());
@@ -730,12 +771,16 @@ ${history.length > 0 ? `
       const pre=parseFloat(prev);
       const delta=!isNaN(curr)&&!isNaN(pre)?(curr-pre).toFixed(2):null;
       const arrow=delta===null?'—':parseFloat(delta)>0?'↑':parseFloat(delta)<0?'↓':'→';
-      const ac=delta===null?'#8A8F9D':parseFloat(delta)>0?(m.status==='bad'?'#B0432C':'#3A7A4C'):'#3A7A4C';
+      // Green only when the change is in the healthy direction FOR THIS MARKER
+      // (HDL falling is bad, uric acid falling is good); red when it is the
+      // wrong way; grey when unchanged or there is no prior reading.
+      const dnum=delta===null?0:parseFloat(delta);
+      const ac=delta===null||dnum===0?'#6B7280':((isHigherBetter(m.name)?dnum>0:dnum<0)?'#3A7A4C':'#B0432C');
       return `<tr style="border-bottom:1px solid #EDE4CF">
         <td style="padding:8px 8px;font-weight:500;color:#1A2841">${m.name}</td>
         <td style="padding:8px 8px;font-family:'Cormorant Garamond',serif;font-size:15px;color:#1A2841">${m.value??'—'} <span style="font-size:10px;color:#8A8F9D">${m.unit}</span></td>
         ${priorVals.map(v=>`<td style="padding:8px 8px;color:#8A8F9D;font-size:12px">${v??'—'}</td>`).join('')}
-        <td style="padding:8px 8px;font-weight:700;font-size:15px;color:${ac}">${arrow} ${delta??`<span style="font-size:10px;color:#8A8F9D">No prior</span>`}</td>
+        <td style="padding:8px 8px;font-weight:700;font-size:15px;color:${ac}">${arrow} ${delta??`<span style="font-size:10px;color:#6B7280">No prior</span>`}${delta!==null?` <span style="font-size:10px;font-weight:400;color:#6B7280">${esc(m.unit||'')}</span>`:''}</td>
       </tr>`;
     }).join('')}
     </tbody>
@@ -762,9 +807,7 @@ ${(()=>{
   const parseHistoryMarkers = (h) => buildMarkers(parseJson(h.claudeRawResponse));
 
   const order = { bad:0, warn:1, good:2, info:3 };
-  const prioritised = [...markers]
-    .sort((a,b) => (order[a.status] ?? 1) - (order[b.status] ?? 1))
-    .slice(0,4);
+  const prioritised = pickTrajectoryMarkers(4);
 
   // One chart per prioritised marker — the export used to show only a
   // numeric projections table here, never the line chart the on-screen
@@ -817,6 +860,7 @@ ${charts}
   <span><svg width="22" height="8"><line x1="0" y1="4" x2="22" y2="4" stroke="#B0432C" stroke-width="2" stroke-dasharray="5 3"/></svg> Diagnostic threshold</span>
 </div>`;
 })()}
+` : ''}
 
 ${readOnly ? '' : (()=>{
   // ── 06 Convergence ────────────────────────────────────────────────────────
@@ -842,7 +886,7 @@ ${readOnly ? '' : (()=>{
     }).join('');
 
   return `
-${tabHead('05','Convergence', PAGE_BREAK)}
+${tabHead(convNum,'Convergence', PAGE_BREAK)}
 <div class="keep">
   <div class="kicker">Tier 02 | Convergence Intelligence</div>
   <div class="headline">Biomarkers don't move alone.<em>We read the pattern beneath.</em></div>
@@ -893,7 +937,7 @@ ${tabHead('05','Convergence', PAGE_BREAK)}
 </div>`;
 })()}
 
-${tabHead(checkNum,'Your Checklist', PAGE_BREAK)}
+${tabHead(checkNum,'Your Action Items', PAGE_BREAK)}
 ${(()=>{
   // The REAL action plan — the navigator's saved one where it exists, and
   // buildActionPlan's otherwise. This is exactly what Tab 06 renders.
@@ -959,7 +1003,7 @@ ${readOnly ? '' : (()=>{
 
   if (!l11 || (!l11.intervention_plan && !l11.clinical_briefing && !l11.safety_flags && !l11.monitoring_protocol && !l11.memory_integration && !l11.communication_protocol)) {
     return `
-${tabHead('07','Clinical Detail', PAGE_BREAK)}
+${tabHead(clinNum,'Clinical Detail', PAGE_BREAK)}
 <div class="note">No clinical detail generated for this report — this triage predates the Layer 11-18 enrichment call, or that call failed.</div>`;
   }
 
@@ -980,7 +1024,7 @@ ${tabHead('07','Clinical Detail', PAGE_BREAK)}
   const urgencyPb = { IMMEDIATE: 'p1', THIS_WEEK: 'p2' }[briefing.doctor_urgency] || null;
 
   return `
-${tabHead('07','Clinical Detail', PAGE_BREAK)}
+${tabHead(clinNum,'Clinical Detail', PAGE_BREAK)}
 <div class="kicker">Navigator Actions | Layer 11${intervention.follow_up_recommended_days != null ? ` — follow up in ${esc(intervention.follow_up_recommended_days)} day(s)` : ''}</div>
 ${actions.length > 0 ? actions.map(a => `
 <div class="action">

@@ -163,6 +163,8 @@ const INLINE_FONT = /(Playfair Display|DM Sans|DM Mono)/;
 //   index.css                 defines the tokens themselves
 //   TriageReportModal.js      the clinical report is a fixed light "paper"
 //   triageReportPrint.js      document with its own --rpt-* palette, mirrored by
+//   patientReportPrint.js     (the patient's PDF: same reason — a standalone print
+//                             window with a fixed paper palette, no :root tokens)
 //   triageUtils.js            the standalone print/PDF window (a separate
 //                             document where :root tokens don't exist) — it must
 //                             not flip with the app theme or it would stop
@@ -175,6 +177,7 @@ const HEX_EXCEPTIONS = new Set([
   'index.css',
   'components/healthrecords/TriageReportModal.js',
   'utils/triageReportPrint.js',
+  'utils/patientReportPrint.js',
   'utils/triageUtils.js',
   'services/razorpay.js',
   'utils/labTestPayment.js',
