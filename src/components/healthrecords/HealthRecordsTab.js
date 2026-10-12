@@ -685,8 +685,7 @@ export default function HealthRecordsTab({ patient, autoOpenRecordId = null }) {
       setReportRecord(record);
       setReportTriage(triageRes.data);
       const history = (historyRes.data || [])
-        .filter(t => t.healthRecordId !== record.id)
-        .slice(0, 2);
+        .filter(t => t.healthRecordId !== record.id);
       setTriageHistory(history);
     }).catch((err) => {
       // Same reasoning as handleShowReport's catch — never render the
@@ -775,10 +774,9 @@ export default function HealthRecordsTab({ patient, autoOpenRecordId = null }) {
       ]);
       setReportRecord(record);
       setReportTriage(triageRes.data);
-      // Keep last 3 results sorted newest first, exclude current record
+      // Everything except the current record; the report keeps only the draws before it.
       const history = (historyRes.data || [])
-        .filter(t => t.healthRecordId !== record.id)
-        .slice(0, 2); // 2 prior + current = 3 total
+        .filter(t => t.healthRecordId !== record.id);
       setTriageHistory(history);
     } catch (err) {
       // Do NOT fall back to record.latestTriage here. That is the list-summary

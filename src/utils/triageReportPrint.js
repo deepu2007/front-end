@@ -36,6 +36,8 @@ import {
   matchesMarkerName,
   isHigherBetter,
   priorDraws,
+  buildHeadingInfo,
+  MIN_PROJECTION_GAP_MONTHS,
 } from './triageUtils';
 import { buildPatientPrintHtml } from './patientReportPrint';
 
@@ -823,6 +825,20 @@ ${(()=>{
       threshold: cd.threshold, yMin: cd.yMin, yMax: cd.yMax,
     });
     const d = pr.decimals;
+    const gate = buildHeadingInfo({
+      markerName: cd.markerName, drawDates: cd.drawDates, last: cd.last, slope: cd.slope,
+      threshold: cd.threshold, yMin: cd.yMin, yMax: cd.yMax, interventionDate: patient?.interventionStartDate,
+    });
+    if (!gate.canProject) {
+      return `
+<div class="keep" style="background:#fff;border:1px solid #E2D7BF;border-radius:10px;padding:12px 14px 10px;margin-bottom:12px">
+  <div style="display:flex;align-items:baseline;justify-content:space-between;margin-bottom:4px">
+    <div style="font-family:'Cormorant Garamond',serif;font-weight:500;font-size:16px;color:#1A2841">${esc(cd.markerName)}</div>
+    <div><span style="font-family:'Cormorant Garamond',serif;font-size:20px;color:#1A2841">${cd.last.toFixed(d)}</span> <span style="font-size:10px;color:#8A8F9D">${esc(cd.unit)}</span></div>
+  </div>
+  <div style="margin-top:6px;padding:9px 12px;background:#F5F1E8;border-radius:8px;font-size:10.5px;color:#4A5568">Not enough history to project yet: predictions appear once the first and last draws are at least ${MIN_PROJECTION_GAP_MONTHS} months apart.</div>
+</div>`;
+    }
     const velocityColor = Math.abs(cd.slope) < 0.001 ? '#8A8F9D' : (pr.sqIsBad ? '#B0432C' : '#3A7A4C');
     const sqColor  = pr.sqIsBad ? '#B0432C' : '#3A7A4C';
     const intColor = pr.intIsGood ? '#3A7A4C' : '#B0432C';

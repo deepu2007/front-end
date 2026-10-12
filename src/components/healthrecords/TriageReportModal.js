@@ -19,6 +19,7 @@ import {
   isHigherBetter,
   priorDraws,
   buildHeadingInfo,
+  buildMarkerChartData,
   MIN_PROJECTION_GAP_MONTHS,
   matchesMarkerName,
   buildActionPlan,
@@ -1326,7 +1327,7 @@ function HeadingBlock({ info, last, unit, yMin, yMax }) {
     const y = (v) => 14 + (1 - (v - lo) / (hi - lo)) * 78;
     const X = (m) => 26 + (m / 24) * 274;
     const x0 = X(0), xe = X(24) - 6;
-    const sx = X(Math.min(info.startOffset, 23)), wx = X(Math.min(24, info.startOffset + 12)) - sx;
+    const sx = X(info.startOffset), wx = Math.max(0, X(info.endOffset) - sx);
     const tx = X(info.todayOffset);
     const delta = (v) => { const d = v - last; return `${d > 0 ? '▲' : '▼'} ${Math.abs(d).toFixed(dec)} ${d > 0 ? 'higher' : 'lower'}`; };
     const year = (m) => new Date(info.lastDraw.getFullYear(), info.lastDraw.getMonth() + m, 1).getFullYear();
@@ -1334,12 +1335,12 @@ function HeadingBlock({ info, last, unit, yMin, yMax }) {
       <>
         <svg className="rpt-fc-svg" viewBox="0 0 320 128" role="img"
           aria-label={`Without action ${f(info.sq24)}${u}, with action ${f(info.int24)}${u} by ${mon(info.endDate)}`}>
-          {info.planStart && <>
+          {info.planStart && wx > 20 && <>
             <rect x={sx} y="6" width={wx} height="92" rx="8" fill="var(--rpt-gold-soft)" />
-            <text x={sx + wx / 2} y="17" fontSize="8.5" textAnchor="middle" fill="var(--rpt-gold-deep)" fontWeight="700" letterSpacing=".6">PLAN WINDOW · 12 MONTHS</text>
+            <text x={sx + wx / 2} y="17" fontSize="8.5" textAnchor="middle" fill="var(--rpt-gold-deep)" fontWeight="700" letterSpacing=".6">PLAN WINDOW</text>
           </>}
-          <line x1={tx} x2={tx} y1="22" y2="98" stroke="var(--rpt-ink)" strokeWidth="1" strokeDasharray="2 3" opacity=".5" />
-          <text x={tx + 4} y="30" fontSize="8.5" fontWeight="600" fill="var(--rpt-ink)">Today</text>
+          <line x1={tx} x2={tx} y1="22" y2="104" stroke="var(--rpt-ink)" strokeWidth="1" strokeDasharray="2 3" opacity=".5" />
+          <text x={tx + 4} y="100" fontSize="8.5" fontWeight="600" fill="var(--rpt-ink)">Today</text>
           <path d={`M${x0},${y(last)} L${X(12)},${y(last + (info.sq24 - last) / 2)} L${xe},${y(info.sq24)}`} stroke="var(--rpt-bad)" strokeWidth="2.4" strokeDasharray="6 4" fill="none" />
           <path d={`M${x0},${y(last)} L${X(12)},${y(last + (info.int24 - last) * 0.55)} L${xe},${y(info.int24)}`} stroke="var(--rpt-good)" strokeWidth="2.6" fill="none" strokeLinejoin="round" />
           <circle cx={x0} cy={y(last)} r="5.5" fill="var(--rpt-ink)" />
@@ -1856,128 +1857,23 @@ function TrajectoryTab({ triage, markers, history, healthRecord, patient, readOn
     );
   }
 
-  // Build chart data per marker using history + current draw.
-  // Uses actual draw dates (healthRecord.drawDate / h.drawDate) not triage creation dates.
-  // X axis positions are computed from real month differences between draws.
+  // Chart data per marker from history + the current draw, computed by the same
+  // function the PDFs use (triageUtils.buildMarkerChartData) so the trend, the
+  // projections and the dates cannot drift between screen and report.
+  // Draw dates are the real blood-draw dates (healthRecord.drawDate / h.drawDate),
+  // not triage creation dates.
+  const currentDrawDate = healthRecord?.drawDate
+    ? new Date(healthRecord.drawDate)
+    : new Date(triage.createdAt);
   const buildChartData = (markerName) => {
-    const current = markers.find(m => matchesMarkerName(m.name, markerName));
-    if (!current || current.value === undefined || current.value === null) return null;
-
-    const currVal = parseFloat(current.value);
-    if (isNaN(currVal)) return null;
-
-    // Current draw date — prefer healthRecord.drawDate, fall back to triage.createdAt
-    const currentDrawDate = healthRecord?.drawDate
-      ? new Date(healthRecord.drawDate)
-      : new Date(triage.createdAt);
-
-    // Collect prior draws oldest → newest.
-    // h.drawDate is now populated by HealthRecordService.toTriageResponse() from the
-    // health_records.draw_date column — this is the actual blood draw date, not triage date.
-    // h.claudeRawResponse contains the full Claude JSON to extract marker values from.
-    const historicalPts = history.map(h => {
-      // Parse marker values from Claude's raw response stored in triage_results table
-      const parsed = parseJson(h.claudeRawResponse);
-      const hMarkers = buildMarkers(parsed);
-      const found = hMarkers.find(m => matchesMarkerName(m.name, markerName));
-      if (!found) return null;
-      const val = parseFloat(found.value);
-      if (isNaN(val)) return null;
-      // Use drawDate (from health record) — populated by backend fix
-      // Fall back to createdAt if drawDate not present (old records)
-      const drawDate = h.drawDate
-        ? new Date(h.drawDate)
-        : new Date(h.createdAt);
-      return { val, drawDate };
-    }).filter(Boolean).reverse(); // oldest first (reverse since history is newest-first)
-
-    const allPoints  = [...historicalPts.map(p => p.val), currVal];
-    const allDates   = [...historicalPts.map(p => p.drawDate), currentDrawDate];
-
-    // Compute x positions as REAL month offsets from the current draw (x=0)
-    // e.g. a draw 8 months ago → x = -8
-    // Fractional months so same-month draws don't collapse onto one x.
-    const monthDiff = (d1, d2) => (d1 - d2) / (30.4375 * 24 * 3600 * 1000);
-
-    const xPositions = allDates.map(d => monthDiff(d, currentDrawDate));
-    // xPositions last element is always 0 (current draw)
-
-    // Auto-scale Y: must accommodate historical values AND projections AND threshold.
-    // We estimate the worst-case projection endpoint here to ensure it fits in the chart.
-    const minVal = Math.min(...allPoints);
-    const maxVal = Math.max(...allPoints);
-    const range  = maxVal - minVal || maxVal * 0.2 || 1;
-
-    // Estimate slope for projection (simplified — same logic as TrajChart)
-    let estSlope = 0;
-    if (allDates.length > 1) {
-      const d1 = allDates[allDates.length - 2];
-      const d2 = allDates[allDates.length - 1];
-      const mo = monthDiff(d2, d1);
-      estSlope = mo > 0 ? (allPoints[allPoints.length-1] - allPoints[allPoints.length-2]) / mo : 0;
-    }
-    const cappedEst = Math.max(-Math.abs(currVal)*0.025, Math.min(Math.abs(currVal)*0.025, estSlope));
-    const projMax = currVal + cappedEst * 24;   // worst-case status-quo at 24mo
-    const projMin = currVal - Math.abs(cappedEst) * 24; // worst-case intervention at 24mo
-
-    // Threshold might be outside historical range — include it
-    const thresholdVal = (() => {
-      if (!current.range) return null;
-      const m = current.range.match(/[\d.]+/);
-      return m ? parseFloat(m[0]) : null;
-    })();
-
-    const allVals = [...allPoints, projMax, projMin, thresholdVal].filter(v => v != null && !isNaN(v));
-    const trueMin = Math.min(...allVals);
-    const trueMax = Math.max(...allVals);
-    const trueRange = trueMax - trueMin || trueMax * 0.2 || 1;
-
-    // 20% padding above and below the full range (historical + projections + threshold)
-    const pad = Math.max(trueRange * 0.20, currVal * 0.05, 0.3);
-    const yMin = +(Math.max(0, trueMin - pad)).toFixed(1);
-    const yMax = +(trueMax + pad).toFixed(1);
-
-    // Extract threshold from range string e.g. "<5.7" → 5.7, ">60" → 60, "30-60" → 30
-    let threshold = null;
-    if (current.range) {
-      const m = current.range.match(/[\d.]+/);
-      if (m) threshold = parseFloat(m[0]);
-    }
-
-    // Slope per month using REAL date difference between last two draws
-    // Use allDates directly (Date objects) — more reliable than xPositions
-    let slope = 0;
-    if (allDates.length > 1) {
-      const d1 = allDates[allDates.length - 2];
-      const d2 = allDates[allDates.length - 1]; // current draw date
-      const monthsApart = (d2.getFullYear() - d1.getFullYear()) * 12
-                        + (d2.getMonth() - d1.getMonth());
-      const dy = allPoints[allPoints.length - 1] - allPoints[allPoints.length - 2];
-      slope = monthsApart > 0 ? dy / monthsApart : 0;
-    } else {
-      slope = currVal * 0.01; // ~1% per month if only one draw
-    }
-
-    const velocity = Math.abs(slope) < 0.001
-      ? 'Stable'
-      : `${slope > 0 ? '+' : ''}${(slope * 6).toFixed(2)} ${current.unit} / 6mo`;
-
-    return {
-      markerName: current.name,
-      unit: current.unit || '',
-      points: allPoints,
-      xPositions,          // real month offsets from current draw
-      drawDates: allDates, // actual Date objects for X axis labels
-      currentDrawDate,
-      // V89 — the stored intervention date, set once by the first report drawn
-      // since the patient registered and overridable by a navigator. Null when
-      // no report qualifies; the chart then draws no marker and no window.
-      interventionDate: patient?.interventionStartDate || null,
-      yMin, yMax, threshold,
-      band: current.status === 'bad' ? 'bad' : current.status === 'warn' ? 'warn' : 'good',
-      velocity,
-      slope,
-    };
+    const cd = buildMarkerChartData(
+      markerName, markers, history, currentDrawDate,
+      (h) => buildMarkers(parseJson(h.claudeRawResponse)),
+    );
+    if (!cd) return null;
+    // V89 — the stored intervention date, set once by the first report drawn since
+    // the patient registered and overridable by a navigator; null when none.
+    return { ...cd, interventionDate: patient?.interventionStartDate || null };
   };
 
   // Markers the doctor flagged come first (all of them), then the markers with
@@ -3040,7 +2936,7 @@ export default function TriageReportModal({
 }) {
   const [tab, setTab] = useState('overview');
   // Earlier draws only — never the report being viewed or another row for the same draw day.
-  const triageHistory = priorDraws(rawTriageHistory, triageResult, healthRecord?.drawDate || triageResult?.drawDate || triageResult?.createdAt);
+  const triageHistory = priorDraws(rawTriageHistory, triageResult, healthRecord?.drawDate || triageResult?.drawDate || triageResult?.createdAt).slice(0, 8);
   // Lifestyle points the Lifestyle tab fetched after the report opened (see LifestyleTab's onLoaded).
   const [lifestyleLive, setLifestyleLive] = useState(null);
   // Staff (navigator/doctor) can preview the report exactly as the patient sees

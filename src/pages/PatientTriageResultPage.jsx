@@ -141,12 +141,12 @@ export default function PatientTriageResultPage() {
         healthRecordAPI.get(patient.id, result.healthRecordId),
         healthRecordAPI.getTriageHistory(patient.id).catch(() => ({ data: [] })),
       ]);
-      // The two draws just before THIS report (not the newest two overall:
+      // The draws just before THIS report (not the newest overall:
       // opening an older report must not pull in later ones).
       const history = priorDraws(
         (historyRes.data || []).filter(t => t.healthRecordId !== result.healthRecordId),
         result, recordRes.data?.drawDate || result.drawDate || result.createdAt,
-      ).slice(0, 2);
+      ).slice(0, 8);
       setFullReport({ healthRecord: recordRes.data, triageHistory: history });
     } catch {
       toast.error('Could not load the full report. Please try again.');
