@@ -35,6 +35,7 @@ import {
   buildYScale,
   matchesMarkerName,
   isHigherBetter,
+  priorDraws,
 } from './triageUtils';
 import { buildPatientPrintHtml } from './patientReportPrint';
 
@@ -218,7 +219,7 @@ export const buildTrajectoryChartSvg = (cd, pr, interventionDate) => {
   <text x="${M.left - 6}" y="${(yv(cd.threshold) + 2.5).toFixed(1)}" text-anchor="end" style="font-size:9px;fill:#B0432C;font-weight:700">${cd.threshold}</text>` : ''}
 
   <line x1="${M.left}" x2="${(M.left + iw).toFixed(1)}" y1="${(M.top + ih).toFixed(1)}" y2="${(M.top + ih).toFixed(1)}" stroke="#C9BC9C" stroke-width="1.25"/>
-  <text x="${M.left}" y="${axisY.toFixed(1)}" style="font-size:9px;fill:#6B7280">${esc(dateLabel(oldestDate))}</text>
+  ${(xv(0) - M.left) > 90 ? `<text x="${M.left}" y="${axisY.toFixed(1)}" style="font-size:9px;fill:#6B7280">${esc(dateLabel(oldestDate))}</text>` : ''}
   <text x="${xv(0).toFixed(1)}" y="${axisY.toFixed(1)}" text-anchor="middle" style="font-size:8px;font-weight:700;fill:#1A2841">${esc(dateLabel(nowDate))}</text>
   <text x="${(M.left + iw).toFixed(1)}" y="${axisY.toFixed(1)}" text-anchor="end" style="font-size:9px;fill:#6B7280">${futureYear}</text>
 
@@ -247,7 +248,8 @@ export const buildTrajectoryChartSvg = (cd, pr, interventionDate) => {
 </svg>`;
 };
 
-export const buildPrintHtml = (reportId, patient, triage, markers, missing, healthRecord, history = [], m3 = { scored: [], unscored: [], systems: {} }, readOnly = false) => {
+export const buildPrintHtml = (reportId, patient, triage, markers, missing, healthRecord, rawHistory = [], m3 = { scored: [], unscored: [], systems: {} }, readOnly = false) => {
+  const history = priorDraws(rawHistory, triage, healthRecord?.drawDate || triage.drawDate || triage.createdAt);
   const level = rl(triage.consensusRiskLevel);
   const score = triage.consensusRiskScore ?? 0;
   // Clinical Detail (08, Layer 11 "Navigator Actions") is Nav/Doctor/Admin
@@ -283,7 +285,6 @@ export const buildPrintHtml = (reportId, patient, triage, markers, missing, heal
     return buildPatientPrintHtml({
       reportId, patient, triage, markers, missing, healthRecord, history, m3,
       helpers: {
-        chartSvg: buildTrajectoryChartSvg,
         parseHistoryMarkers: (h) => buildMarkers(parseJson(h.claudeRawResponse)),
         pickTrajectoryMarkers,
       },

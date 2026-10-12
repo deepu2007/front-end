@@ -16,6 +16,8 @@ import {
   buildConvergence,
   buildTrajectoryProjection,
   buildYScale,
+  isHigherBetter,
+  priorDraws,
   matchesMarkerName,
   buildActionPlan,
   deserializeActionPlan,
@@ -516,14 +518,13 @@ const REPORT_CSS = `
 .rpt-traj-spark svg { display:block; width:100%; max-width:none; }
 .rpt-traj-span { max-width:720px; display:flex; justify-content:space-between; gap:10px; font-size:10.5px; color:var(--rpt-ink-4); font-family:var(--rpt-fs); margin-bottom:12px; }
 .rpt-traj-note { font-size:12px; color:var(--rpt-ink-3); background:var(--rpt-surface-2); border-radius:10px; padding:10px 12px; margin:12px 0; }
-.rpt-traj-stats { display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:10px; padding:12px 14px; background:var(--rpt-bg-2); border-radius:10px; }
+.rpt-traj-stats { display:grid; grid-template-columns:1fr; gap:8px; padding:12px 14px; background:var(--rpt-bg-2); border-radius:10px; }
+.rpt-traj-stats > div { display:flex; justify-content:space-between; align-items:baseline; gap:12px; }
 .rpt-traj-stat-l { font-size:9.5px; text-transform:uppercase; letter-spacing:.08em; color:var(--rpt-ink-4); margin-bottom:3px; font-family:var(--rpt-fs); line-height:1.3; }
 .rpt-traj-stat-v { font-family:var(--rpt-ff); font-size:17px; font-weight:500; line-height:1.15; }
 .rpt-traj-window { margin-top:10px; font-size:11.5px; color:var(--rpt-gold-deep); background:var(--rpt-gold-soft); border-radius:8px; padding:7px 11px; font-family:var(--rpt-fs); }
 @media (max-width:520px) {
   .rpt-traj { padding:16px 14px; }
-  .rpt-traj-stats { grid-template-columns:1fr; gap:8px; }
-  .rpt-traj-stats > div { display:flex; justify-content:space-between; align-items:baseline; gap:12px; }
   .rpt-traj-stat-l { margin:0; }
 }
 /* Scored Markers group filter — one marker card at a time */
@@ -1281,9 +1282,7 @@ function RiskTab({ triage, markers }) {
 function TrajectoryCard({ markerName, unit, points, drawDates, interventionDate, yMin, yMax, threshold, band, velocity, slope, flagged = false, readOnly = false }) {
   const n = points.length;
   const last = points[n - 1];
-  const { higherIsBetter, sq24, int24 } =
-    buildTrajectoryProjection({ markerName, last, slope, threshold, yMin, yMax });
-  const decimals = yMax < 20 ? 1 : 0;
+  const higherIsBetter = isHigherBetter(markerName);
   const fmtDate = (d) => (d instanceof Date ? d : new Date(d))
     .toLocaleDateString('en-IN', { day:'numeric', month:'short', year:'numeric' });
   const fmtMonth = (d) => d.toLocaleDateString('en-IN', { month:'short', year:'numeric' });
@@ -1292,10 +1291,6 @@ function TrajectoryCard({ markerName, unit, points, drawDates, interventionDate,
   const lineColor = band === 'bad' ? 'var(--red)' : band === 'warn' ? 'var(--amber)' : 'var(--teal)';
   const stats = [
     { l:'Trend', v: velocity, c: worsening ? 'var(--rpt-bad)' : 'var(--rpt-good)' },
-    { l:'In 24 months without action', v: `${sq24.toFixed(decimals)} ${unit}`,
-      c: (higherIsBetter ? sq24 < last : sq24 > last) ? 'var(--rpt-bad)' : 'var(--rpt-good)' },
-    { l:'In 24 months with intervention', v: `${int24.toFixed(decimals)} ${unit}`,
-      c: (higherIsBetter ? int24 > last : int24 < last) ? 'var(--rpt-good)' : 'var(--rpt-bad)' },
   ];
 
   // The stored intervention date (V89) is the start of a 12-month "best time
@@ -2944,10 +2939,12 @@ function LifestyleTab({ triage, patientId, recordId, audience = 'staff', onLoade
 }
 
 export default function TriageReportModal({
-  triageResult, healthRecord, patient, triageHistory = [], onClose, readOnly: readOnlyProp = false,
+  triageResult, healthRecord, patient, triageHistory: rawTriageHistory = [], onClose, readOnly: readOnlyProp = false,
   onReevaluated,
 }) {
   const [tab, setTab] = useState('overview');
+  // Earlier draws only — never the report being viewed or another row for the same draw day.
+  const triageHistory = priorDraws(rawTriageHistory, triageResult, healthRecord?.drawDate || triageResult?.drawDate || triageResult?.createdAt);
   // Lifestyle points the Lifestyle tab fetched after the report opened (see LifestyleTab's onLoaded).
   const [lifestyleLive, setLifestyleLive] = useState(null);
   // Staff (navigator/doctor) can preview the report exactly as the patient sees
