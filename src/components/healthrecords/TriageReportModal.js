@@ -512,8 +512,7 @@ const REPORT_CSS = `
 .rpt-traj-name { font-family:var(--rpt-ff); font-weight:500; font-size:19px; letter-spacing:-.01em; color:var(--rpt-navy); text-transform:capitalize; line-height:1.2; min-width:0; }
 .rpt-traj-now { font-family:var(--rpt-ff); font-weight:500; font-size:26px; line-height:1; white-space:nowrap; }
 .rpt-traj-now small { font-family:var(--rpt-fs); font-size:11px; font-weight:400; margin-left:4px; color:var(--rpt-ink-4); }
-.rpt-traj-flag { display:inline-block; font-size:10px; font-weight:600; text-transform:uppercase; letter-spacing:.08em; color:var(--rpt-gold-deep); background:var(--rpt-gold-soft); border-radius:999px; padding:2px 9px; margin-top:6px; font-family:var(--rpt-fs); }
-.rpt-traj-sub { font-size:11px; color:var(--rpt-ink-4); margin-top:3px; font-family:var(--rpt-fs); }
+.rpt-traj-flag { display:inline-block; font-size:9px; font-weight:600; text-transform:uppercase; letter-spacing:.08em; color:var(--rpt-gold-deep); background:var(--rpt-gold-soft); border-radius:999px; padding:1px 8px; margin-top:6px; font-family:var(--rpt-fs); }
 .rpt-traj-spark { margin:14px 0 4px; max-width:720px; }
 .rpt-traj-spark svg { display:block; width:100%; max-width:none; }
 .rpt-traj-span { max-width:720px; display:flex; justify-content:space-between; gap:10px; font-size:10.5px; color:var(--rpt-ink-4); font-family:var(--rpt-fs); margin-bottom:12px; }
@@ -1307,8 +1306,7 @@ function TrajectoryCard({ markerName, unit, points, drawDates, interventionDate,
           {last}{unit ? <small>{unit}</small> : null}
         </div>
       </div>
-      {flagged && <div className="rpt-traj-flag">{readOnly ? 'Flagged by your doctor' : 'Flagged by the doctor'}</div>}
-      {threshold != null && <div className="rpt-traj-sub">Reference threshold: {threshold}{unit ? ` ${unit}` : ''}</div>}
+      {flagged && <div className="rpt-traj-flag">Flagged</div>}
 
       {n >= 2 ? (
         <>
