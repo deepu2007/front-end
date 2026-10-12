@@ -325,7 +325,7 @@ export function isHigherBetter(markerName) {
  * @param {object}  a
  * @param {string}  a.markerName
  * @param {number}  a.last       most recent value
- * @param {number}  a.slope      per-month change from the last two draws
+ * @param {number}  a.slope      per-month trend fitted across all draws
  * @param {?number} a.threshold  diagnostic threshold, when one was parsed
  * @param {number}  a.yMin       chart floor — clamps the intervention target
  * @param {number}  a.yMax       chart ceiling — same
@@ -640,7 +640,7 @@ const MONTH_MS = 30.4375 * 24 * 3600 * 1000;
  * Everything the "Where it's heading" block shows for one marker, shared by the
  * on-screen card and the PDF so both quote the same figures and dates.
  *
- *  canProject  false when the last two draws are < MIN_PROJECTION_GAP_MONTHS apart
+ *  canProject  false when the first and last draws are < MIN_PROJECTION_GAP_MONTHS apart
  *              (or there is only one draw) — then no predicted values are shown.
  *  planStart / planEnd   the stored intervention date and its 12-month window end;
  *              null when the patient has none.
