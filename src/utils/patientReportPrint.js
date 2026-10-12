@@ -154,7 +154,7 @@ const glossaryFor = (name) => {
 // dashed reference-threshold line.
 const sparkSvg = (cd, band) => {
   const W = 620, H = 150, L = 14, R = 14, T = 30, B = 44;
-  const col = band === 'bad' ? '#8C2A2F' : band === 'warn' ? '#B7791F' : '#1F6F6A';
+  const col = band === 'bad' ? '#8C2A2F' : band === 'warn' ? '#8A6A1F' : '#1F6F6A';
   const pts = cd.points.map((v, i) => ({ v, t: new Date(cd.drawDates[i]).getTime() }));
   const n = pts.length;
   const t0 = pts[0].t, t1 = pts[n - 1].t;
@@ -181,8 +181,8 @@ const sparkSvg = (cd, band) => {
     <path d="${area}" fill="${col}" fill-opacity=".10"/>${th}
     <path d="${line}" fill="none" stroke="${col}" stroke-width="2.2" stroke-linejoin="round"/>${dots}${vtxt}
     <line x1="${L}" x2="${W - R}" y1="${H - B + 6}" y2="${H - B + 6}" stroke="#D8D2C2"/>
-    <text x="${L}" y="${H - 12}" text-anchor="start" font-size="10" fill="#5A6478">${fmtD(t0)}</text>
-    <text x="${W - R}" y="${H - 12}" text-anchor="end" font-size="10" fill="#5A6478">${fmtD(t1)}</text>
+    <text x="${L}" y="${H - 12}" text-anchor="start" font-size="10" fill="#4A5568">${fmtD(t0)}</text>
+    <text x="${W - R}" y="${H - 12}" text-anchor="end" font-size="10" fill="#4A5568">${fmtD(t1)}</text>
   </svg>`;
 };
 
@@ -407,7 +407,7 @@ ${gloss.length ? `<div class="keep">
       const delta = !Number.isNaN(curr) && !Number.isNaN(pre) ? +(curr - pre).toFixed(2) : null;
       const arrow = delta === null ? '—' : delta > 0 ? '↑' : delta < 0 ? '↓' : '→';
       const good = delta === null || delta === 0 ? null : (isHigherBetter(m.name) ? delta > 0 : delta < 0);
-      const color = good === null ? '#5A6478' : good ? '#245A33' : '#8C2A2F';
+      const color = good === null ? '#4A5568' : good ? '#245A33' : '#8C2A2F';
       return `<tr>
         <td class="nm">${esc(friendlyName(m.name))}</td>
         ${[...prior].reverse().map(v => `<td class="rng">${esc(v ?? '—')}</td>`).join('')}
@@ -421,7 +421,7 @@ ${gloss.length ? `<div class="keep">
       if (!cd) return '';
       const d = cd.yMax < 20 ? 1 : 0;
       const worsening = isHigherBetter(cd.markerName) ? cd.slope < 0 : cd.slope > 0;
-      const velColor = Math.abs(cd.slope) < 0.001 ? '#5A6478' : (worsening ? '#8C2A2F' : '#245A33');
+      const velColor = Math.abs(cd.slope) < 0.001 ? '#4A5568' : (worsening ? '#8C2A2F' : '#245A33');
       const isFlagged = flaggedSetT.has(String(m.name).toLowerCase()) || flagged.some(f => matchesMarkerName(m.name, f.h.markerName));
       return `
 <div class="tcard keep">
@@ -547,16 +547,19 @@ ${lsItems.length ? `<div class="ls-badge">Reviewed by your doctor</div>
 <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600;700&family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500;1,600&display=swap" rel="stylesheet"/>
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
-/* @page margin stays 0: with any margin Chrome prints its own header/footer
-   (URL and date) into it. Breathing room comes from the body padding and the
-   repeating thead/tfoot table below. Same reasoning as the staff report. */
-@page{margin:0;size:A4}
+/* Page numbers live in the @page bottom margin box. Chrome prints its own
+   header/footer (URL, date) only on pages that have no margin boxes of their
+   own, so the numbered pages carry one; the cover is a separate zero-margin
+   named page (full bleed, no number). */
+@page{size:A4;margin:0 0 14mm 0;
+  @bottom-center{content:"Page " counter(page) " of " counter(pages);font-family:"Inter Tight",sans-serif;font-size:9px;color:#4A5568}}
+@page cover{margin:0;@bottom-center{content:none}}
 body{font-family:"Inter Tight",sans-serif;background:#fff;color:#1A2841;font-size:12px;line-height:1.5;padding:0 18mm;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 em{font-style:italic}
-.muted{color:#5A6478;font-weight:400}
+.muted{color:#4A5568;font-weight:400}
 
 /* cover (full bleed, outside the running-header table) */
-.cover{margin:0 -18mm;height:296mm;position:relative;overflow:hidden;color:#fff;display:flex;flex-direction:column;
+.cover{page:cover;margin:0 -18mm;height:296mm;position:relative;overflow:hidden;color:#fff;display:flex;flex-direction:column;
   background:linear-gradient(165deg,#0F1C30 0%,#1A2841 55%,#244068 100%);page-break-after:always;break-after:page}
 .cover-ring{position:absolute;right:-60mm;top:-40mm;width:150mm;height:150mm;border-radius:50%;border:1.5px solid rgba(176,137,44,.45)}
 .cover-ring::after{content:"";position:absolute;inset:14mm;border-radius:50%;border:1px solid rgba(176,137,44,.25)}
@@ -586,22 +589,22 @@ em{font-style:italic}
 /* running header / footer (repeating table rows: the one reliable way in print) */
 .print-table{width:100%;table-layout:fixed;border-collapse:collapse}
 .print-table>thead>tr>td,.print-table>tfoot>tr>td,.print-table>tbody>tr>td{padding:0}
-.rep-hdr{display:flex;justify-content:space-between;align-items:center;padding:12px 0 8px;margin-bottom:14px;border-bottom:1px solid #D9CFB8;font-size:9.5px;color:#5A6478}
+.rep-hdr{display:flex;justify-content:space-between;align-items:center;padding:12px 0 8px;margin-bottom:14px;border-bottom:1px solid #D9CFB8;font-size:9.5px;color:#4A5568}
 .rep-hdr b{color:#1A2841}
-.rep-ftr{padding:9px 0 12px;margin-top:14px;border-top:1px solid #D9CFB8;text-align:center;color:#5A6478}
+.rep-ftr{padding:9px 0 12px;margin-top:14px;border-top:1px solid #D9CFB8;text-align:center;color:#4A5568}
 .rep-ftr-top{display:flex;justify-content:center;gap:10px;font-size:8.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#1A2841}
 .rep-ftr-top i{font-style:normal;color:#B0892C}
 .rep-ftr-note{max-width:150mm;margin:4px auto 0;font-size:8px;line-height:1.45}
 
 /* type */
 .sec-head{display:flex;align-items:baseline;gap:10px;margin:26px 0 12px;padding-bottom:8px;border-bottom:2px solid #1A2841;break-after:avoid;page-break-after:avoid}
-.sec-num{font-family:"Inter Tight",sans-serif;font-size:11px;font-weight:600;color:#8A6A1F;letter-spacing:.1em}
+.sec-num{font-family:"Inter Tight",sans-serif;font-size:11px;font-weight:600;color:#7A5A10;letter-spacing:.1em}
 .sec-name{font-family:"Cormorant Garamond",serif;font-size:27px;font-weight:600;color:#1A2841}
 .h3{font-size:10.5px;text-transform:uppercase;letter-spacing:.14em;font-weight:700;color:#1A2841;margin:18px 0 7px;break-after:avoid;page-break-after:avoid}
 .body{font-size:12px;color:#2D3A52;line-height:1.6}
-.body.small{font-size:10.5px;color:#5A6478;margin:4px 0 8px}
+.body.small{font-size:10.5px;color:#4A5568;margin:4px 0 8px}
 .keep{break-inside:avoid;page-break-inside:avoid}
-.unit{font-size:10px;color:#5A6478}
+.unit{font-size:10px;color:#4A5568}
 .pill{display:inline-block;font-size:9.5px;font-weight:700;letter-spacing:.06em;padding:2px 9px;border-radius:99px;white-space:nowrap}
 .flag-tag{display:inline-block;font-size:8.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#6B4A08;background:#F2E4BE;border-radius:99px;padding:1px 7px;margin-left:6px;vertical-align:1px}
 .r{text-align:right}
@@ -615,7 +618,7 @@ em{font-style:italic}
 .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(70px,1fr));gap:8px;margin-bottom:6px;break-inside:avoid}
 .tile{border:1px solid #D9CFB8;border-radius:10px;padding:9px 10px;text-align:center}
 .tile-v{font-family:"Cormorant Garamond",serif;font-size:28px;font-weight:600;line-height:1}
-.tile-l{font-size:9.5px;letter-spacing:.08em;text-transform:uppercase;color:#5A6478;margin-top:3px}
+.tile-l{font-size:9.5px;letter-spacing:.08em;text-transform:uppercase;color:#4A5568;margin-top:3px}
 .tile-total{background:#FBF7EE}
 .steps{margin:0 0 4px 18px;font-size:12px}
 .steps li{margin-bottom:4px}
@@ -625,7 +628,7 @@ em{font-style:italic}
 
 /* tables */
 .mk{width:100%;border-collapse:collapse;margin-bottom:4px}
-.mk th{text-align:left;padding:5px 8px 5px 0;font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:#5A6478;border-bottom:1.5px solid #1A2841}
+.mk th{text-align:left;padding:5px 8px 5px 0;font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:#4A5568;border-bottom:1.5px solid #1A2841}
 .mk th.r{text-align:right}
 .mk td{padding:7px 8px 7px 0;border-bottom:1px solid #E8DFC9;vertical-align:middle;font-size:11.5px;break-inside:avoid}
 .mk td.nm{font-weight:600;color:#1A2841}
@@ -639,14 +642,14 @@ em{font-style:italic}
 .gloss dd{color:#2D3A52}
 
 /* trajectory */
-.kicker{font-size:9.5px;font-weight:700;text-transform:uppercase;letter-spacing:.16em;color:#8A6A1F;margin-bottom:6px}
+.kicker{font-size:9.5px;font-weight:700;text-transform:uppercase;letter-spacing:.16em;color:#7A5A10;margin-bottom:6px}
 .headline{font-family:"Cormorant Garamond",serif;font-size:23px;font-weight:500;line-height:1.12}
-.headline em{display:block;color:#8A6A1F}
+.headline em{display:block;color:#7A5A10}
 .rule{width:44px;height:2px;background:#B0892C;margin:9px 0 10px}
 .caps{display:grid;grid-template-columns:1fr 1fr;gap:6px 16px;margin:10px 0 4px}
 .caps div{border-left:2px solid #B0892C;padding-left:9px}
 .caps b{display:block;font-size:11.5px}
-.caps span{font-size:10px;color:#5A6478}
+.caps span{font-size:10px;color:#4A5568}
 .legend{display:flex;flex-wrap:wrap;gap:14px;font-size:10.5px;color:#2D3A52;margin:12px 0 4px;padding:8px 12px;background:#FBF7EE;border-radius:8px;break-inside:avoid}
 .legend span{display:flex;align-items:center;gap:6px}
 .lg{display:inline-block;width:22px;height:0;border-top:2px solid #1A2841}
@@ -656,7 +659,7 @@ em{font-style:italic}
 .tname{font-family:"Cormorant Garamond",serif;font-size:19px;font-weight:600;display:inline}
 .tnow{font-family:"Cormorant Garamond",serif;font-size:24px;font-weight:600}
 .tstats{display:grid;grid-template-columns:1fr;gap:10px;margin-top:6px;padding:9px 12px;background:#F6F1E4;border-radius:9px}
-.tl{font-size:9px;letter-spacing:.06em;text-transform:uppercase;color:#5A6478;line-height:1.3;margin-bottom:2px}
+.tl{font-size:9px;letter-spacing:.06em;text-transform:uppercase;color:#4A5568;line-height:1.3;margin-bottom:2px}
 .tv{font-family:"Cormorant Garamond",serif;font-size:16px;font-weight:600}
 
 /* action items */
@@ -666,13 +669,13 @@ em{font-style:italic}
 .at{font-family:"Cormorant Garamond",serif;font-size:16px;font-weight:600;line-height:1.2}
 .abody{font-size:11px;color:#4A5568;margin-top:3px}
 .aw{text-align:right;font-size:11.5px;font-weight:600;color:#1A2841;max-width:34mm}
-.aw span{display:block;font-size:8.5px;letter-spacing:.12em;text-transform:uppercase;color:#5A6478;font-weight:600}
+.aw span{display:block;font-size:8.5px;letter-spacing:.12em;text-transform:uppercase;color:#4A5568;font-weight:600}
 
 /* lifestyle */
 .ls-badge{display:inline-block;font-size:9px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;background:#DAE7D8;color:#245A33;border-radius:99px;padding:3px 10px;margin-bottom:9px}
 .ls{border:1px solid #D9CFB8;border-radius:12px;padding:12px 16px;background:#FBF7EE}
 .ls-pt{margin-bottom:11px;break-inside:avoid}.ls-pt:last-child{margin-bottom:0}
-.ls-l{font-size:9px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:#5A6478;margin-bottom:2px}
+.ls-l{font-size:9px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:#4A5568;margin-bottom:2px}
 .ls-m{font-size:12px;font-weight:600}
 .ls-w{font-size:11px;color:#4A5568;margin-top:2px}
 
@@ -687,7 +690,7 @@ em{font-style:italic}
 .panels{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .panel{border:1px solid #D9CFB8;border-top:3px solid #B0892C;border-radius:10px;padding:12px 14px;break-inside:avoid}
 .panel-t{font-family:"Cormorant Garamond",serif;font-size:18px;font-weight:600}
-.panel-s{font-size:11px;color:#8A6A1F;font-weight:600;margin:1px 0 4px;line-height:1.3}
+.panel-s{font-size:11px;color:#7A5A10;font-weight:600;margin:1px 0 4px;line-height:1.3}
 .panel-d{font-size:11px;color:#2D3A52;line-height:1.5}
 .diffs{display:grid;grid-template-columns:1fr 1fr;gap:14px 18px}
 .diff{display:flex;gap:9px;align-items:flex-start;break-inside:avoid}
@@ -697,7 +700,7 @@ em{font-style:italic}
 .cta{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:8mm;background:#FBF7EE;border:1px solid #D9CFB8;border-radius:12px;padding:10px 16px}
 .cta b{display:block;font-family:"Cormorant Garamond",serif;font-size:18px}
 .cta span{font-size:10.5px;color:#4A5568}
-.cta-url{font-weight:700;color:#8A6A1F;font-size:13px;letter-spacing:.04em}
+.cta-url{font-weight:700;color:#7A5A10;font-size:13px;letter-spacing:.04em}
 </style></head>
 <body>
 ${cover}
@@ -706,7 +709,7 @@ ${cover}
 </td></tr></thead>
 <tfoot><tr><td>
   <div class="rep-ftr">
-    <div class="rep-ftr-top"><span>Previu Health</span><i>·</i><span>Private &amp; confidential</span><i>·</i><span>previu.health</span></div>
+    <div class="rep-ftr-top"><span>Private &amp; confidential</span><i>·</i><span>previu.health</span></div>
     <div class="rep-ftr-note">For information only; not a diagnosis. Please discuss your results with your doctor or Previu care team. © ${year} Previu Health.</div>
   </div>
 </td></tr></tfoot>
