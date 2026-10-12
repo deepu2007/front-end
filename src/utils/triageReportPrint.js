@@ -31,14 +31,11 @@ import {
   deserializeCheckedState,
   buildConvergence,
   buildMarkerChartData,
-  buildTrajectoryProjection,
-  buildYScale,
   matchesMarkerName,
   isHigherBetter,
   priorDraws,
-  buildHeadingInfo,
-  MIN_PROJECTION_GAP_MONTHS,
 } from './triageUtils';
+import { headingHtml, timelineHtml, trajectoryCss } from './trajectoryPrintParts';
 import { buildPatientPrintHtml } from './patientReportPrint';
 
 // Section headings mirror the modal's tab strip, numbers included, so a reader
@@ -113,141 +110,6 @@ const M3_UNSCORED = {
   UNMAPPED_CODE:         'no canonical code',
   EXCLUDED_FROM_SCORING: 'excluded by rule',
   SEVERITY_UNRESOLVED:   'could not be classified',
-};
-
-/**
- * The trajectory SVG line chart, as a markup string — the PDF export used to
- * show only a numeric projections table here (Current/Velocity/Without
- * action/With intervention/Threshold), never the chart itself, so a reader
- * comparing the PDF to the on-screen report saw numbers where the screen
- * shows a picture. Same historical line + two projected paths + threshold
- * line + zone labelling + intervention-window callout as TrajChart in
- * TriageReportModal.js, same y-scale (buildYScale(), so a tight "without vs
- * with intervention" cluster stays readable here too), built from the
- * identical cd/pr inputs the table used — just rendered as an SVG string
- * instead of JSX. A faithful port of TrajChart's visual content, not a
- * pixel-for-pixel one (font sizes, spacing and a few label-collision rules
- * are simplified for a narrower, fixed-width print column).
- *
- * @param interventionDate  patient.interventionStartDate, or null/undefined.
- *        Same rule as TrajChart: null means no report has been drawn since
- *        the patient registered, so there is no measured trajectory to
- *        anchor an intervention window to — the window is then omitted
- *        entirely rather than drawn against a made-up date.
- */
-export const buildTrajectoryChartSvg = (cd, pr, interventionDate) => {
-  const W = 620, H = 300;
-  const M = { top: 58, right: 150, bottom: 38, left: 50 };
-  const iw = W - M.left - M.right;
-  const ih = H - M.top - M.bottom;
-  const d = pr.decimals;
-
-  const xPts = cd.xPositions;
-  const n = cd.points.length;
-  const xMin = Math.min(...xPts, -2);
-  const xMax = 24;
-  const xv = (v) => M.left + ((v - xMin) / (xMax - xMin)) * iw;
-  const yv = buildYScale({
-    yMin: cd.yMin, yMax: cd.yMax, last: cd.last,
-    sq24: pr.sq24, int24: pr.int24, threshold: cd.threshold,
-    top: M.top, height: ih,
-  });
-
-  const pastPath = xPts.map((x, i) => `${i ? 'L' : 'M'}${xv(x).toFixed(1)} ${yv(cd.points[i]).toFixed(1)}`).join(' ');
-  const buildLinePath = (pts) => pts.map((p, i) => `${i ? 'L' : 'M'}${xv(p.x).toFixed(1)} ${yv(p.y).toFixed(1)}`).join(' ');
-  const sqPath = buildLinePath(pr.sqPts);
-  const intPath = buildLinePath(pr.intPts);
-
-  const yTicks = Array.from({ length: 6 }, (_, i) => +(cd.yMin + (cd.yMax - cd.yMin) * i / 5).toFixed(2));
-
-  const nowDate = cd.currentDrawDate instanceof Date ? cd.currentDrawDate : new Date(cd.currentDrawDate || Date.now());
-  const oldestDate = cd.drawDates?.[0] instanceof Date ? cd.drawDates[0] : new Date(cd.drawDates?.[0] || nowDate);
-  const futureYear = new Date(nowDate.getFullYear(), nowDate.getMonth() + 24, 1).getFullYear();
-  const dateLabel = (dt) => dt.toLocaleDateString('en-IN', { month: 'short', year: 'numeric' });
-  const axisY = M.top + ih + 16;
-
-  const ivDate = interventionDate
-    ? (interventionDate instanceof Date ? interventionDate : new Date(interventionDate))
-    : null;
-  const hasIntervention = ivDate != null && !Number.isNaN(ivDate.getTime());
-  const ivX = hasIntervention
-    ? (ivDate.getFullYear() - nowDate.getFullYear()) * 12 + (ivDate.getMonth() - nowDate.getMonth())
-    : 0;
-  const ivXPixel = xv(ivX);
-
-  const zoneEarlyX = Math.max(0, xv(0) - M.left);
-  const zoneFutureX = xv(12);
-  const zoneFutureW = Math.max(0, M.left + iw - zoneFutureX);
-  const zoneIvX = hasIntervention ? xv(ivX) : 0;
-  const zoneIvW = hasIntervention ? Math.max(0, xv(ivX + 12) - xv(ivX)) : 0;
-  const showEarlyLabel = xv(0) > M.left + 45;
-
-  const sq24X = xv(24), sq24Y = yv(pr.sq24), int24Y = yv(pr.int24);
-  const overlap = Math.abs(sq24Y - int24Y) < 40;
-  const sqLabelY  = overlap ? Math.min(sq24Y, int24Y) - 7 : sq24Y - 5;
-  const intLabelY = overlap ? Math.max(sq24Y, int24Y) + 30 : int24Y - 5;
-  const labelX = sq24X + 8;
-
-  // When the marker is already heading the right way on its own, both projections
-  // land on the same value: draw ONE path and label it as such rather than two
-  // overlapping lines and a doubled number.
-  const sameProjection = Math.abs(pr.sq24 - pr.int24) < 1e-6;
-  const sqTitle = sameProjection ? 'With or without action' : 'Without intervention';
-  const sqSubText = pr.sqIsBad ? 'Risk rises over time' : (sameProjection ? 'Already moving the right way' : 'Stays on current path');
-  const intSubText = pr.int24 === cd.last ? 'Holds current level' : 'Moves toward target';
-
-  return `
-<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block;overflow:visible">
-  <rect x="${M.left}" y="${M.top}" width="${zoneEarlyX.toFixed(1)}" height="${ih}" fill="#EEEAE0" opacity="0.5" rx="2"/>
-  ${hasIntervention ? `<rect x="${zoneIvX.toFixed(1)}" y="${M.top}" width="${zoneIvW.toFixed(1)}" height="${ih}" fill="#EFE3C0" opacity="0.35" rx="2"/>` : ''}
-  <rect x="${zoneFutureX.toFixed(1)}" y="${M.top}" width="${zoneFutureW.toFixed(1)}" height="${ih}" fill="#F5F1E8" opacity="0.4" rx="2"/>
-
-  ${showEarlyLabel ? `
-  <text x="${((M.left + xv(0)) / 2).toFixed(1)}" y="${M.top - 30}" text-anchor="middle" style="font-size:9.5px;letter-spacing:.08em;fill:#5A6478;font-weight:700">EARLY CHANGE</text>
-  <text x="${((M.left + xv(0)) / 2).toFixed(1)}" y="${M.top - 18}" text-anchor="middle" style="font-size:9px;fill:#6B7280">Subtle shifts begin</text>` : ''}
-  ${hasIntervention ? `
-  <text x="${((zoneIvX + zoneIvX + zoneIvW) / 2).toFixed(1)}" y="${M.top - 30}" text-anchor="middle" style="font-size:9.5px;letter-spacing:.08em;fill:#8A6A1F;font-weight:700">INTERVENTION WINDOW</text>
-  <text x="${((zoneIvX + zoneIvX + zoneIvW) / 2).toFixed(1)}" y="${M.top - 18}" text-anchor="middle" style="font-size:9px;fill:#B0892C">Best time to act</text>` : ''}
-  <text x="${((zoneFutureX + M.left + iw) / 2).toFixed(1)}" y="${M.top - 30}" text-anchor="middle" style="font-size:9.5px;letter-spacing:.08em;fill:#5A6478;font-weight:700">FUTURE TRAJECTORY</text>
-  <text x="${((zoneFutureX + M.left + iw) / 2).toFixed(1)}" y="${M.top - 18}" text-anchor="middle" style="font-size:9px;fill:#6B7280">Two possible paths</text>
-
-  <text transform="translate(${M.left - 36}, ${(M.top + ih / 2).toFixed(1)}) rotate(-90)" text-anchor="middle" style="font-size:9px;fill:#5A6478;font-weight:600">${esc(cd.markerName)}${cd.unit ? esc(` (${cd.unit})`) : ''}</text>
-
-  ${yTicks.map((v, i) => `
-  <line x1="${M.left}" x2="${(M.left + iw).toFixed(1)}" y1="${yv(v).toFixed(1)}" y2="${yv(v).toFixed(1)}" stroke="#E2D7BF" stroke-width="${i === 0 ? 1.25 : 0.75}" stroke-dasharray="${i === 0 ? '' : '3 4'}"/>
-  <text x="${M.left - 6}" y="${(yv(v) + 2.5).toFixed(1)}" text-anchor="end" style="font-size:9px;fill:#6B7280;font-family:'JetBrains Mono',monospace">${v.toFixed(d)}</text>`).join('')}
-  ${(cd.threshold != null && cd.threshold >= cd.yMin && cd.threshold <= cd.yMax) ? `
-  <line x1="${M.left}" x2="${(M.left + iw).toFixed(1)}" y1="${yv(cd.threshold).toFixed(1)}" y2="${yv(cd.threshold).toFixed(1)}" stroke="#B0432C" stroke-width="1.25" stroke-dasharray="4 3" opacity="0.6"/>
-  <text x="${M.left - 6}" y="${(yv(cd.threshold) + 2.5).toFixed(1)}" text-anchor="end" style="font-size:9px;fill:#B0432C;font-weight:700">${cd.threshold}</text>` : ''}
-
-  <line x1="${M.left}" x2="${(M.left + iw).toFixed(1)}" y1="${(M.top + ih).toFixed(1)}" y2="${(M.top + ih).toFixed(1)}" stroke="#C9BC9C" stroke-width="1.25"/>
-  ${(xv(0) - M.left) > 90 ? `<text x="${M.left}" y="${axisY.toFixed(1)}" style="font-size:9px;fill:#6B7280">${esc(dateLabel(oldestDate))}</text>` : ''}
-  <text x="${xv(0).toFixed(1)}" y="${axisY.toFixed(1)}" text-anchor="middle" style="font-size:8px;font-weight:700;fill:#1A2841">${esc(dateLabel(nowDate))}</text>
-  <text x="${(M.left + iw).toFixed(1)}" y="${axisY.toFixed(1)}" text-anchor="end" style="font-size:9px;fill:#6B7280">${futureYear}</text>
-
-  ${hasIntervention ? `
-  <line x1="${ivXPixel.toFixed(1)}" x2="${ivXPixel.toFixed(1)}" y1="${(yv(cd.last) + 10).toFixed(1)}" y2="${(M.top + ih - 22).toFixed(1)}" stroke="#B0892C" stroke-width="1.25" stroke-dasharray="3 2"/>
-  <rect x="${(ivXPixel - 56).toFixed(1)}" y="${(M.top + ih - 17).toFixed(1)}" width="112" height="15" rx="7.5" fill="#FBF7EE" stroke="#B0892C" stroke-width="1"/>
-  <text x="${ivXPixel.toFixed(1)}" y="${(M.top + ih - 5.5).toFixed(1)}" text-anchor="middle" style="font-size:8px;fill:#8A6A1F;font-weight:700;letter-spacing:.02em">Intervention starts here</text>` : ''}
-
-  <path d="${sqPath}" fill="none" stroke="#1A2841" stroke-width="1.75" stroke-dasharray="5 3.5" opacity="0.85"/>
-  ${sameProjection ? '' : `<path d="${intPath}" fill="none" stroke="#3A7A4C" stroke-width="1.75" stroke-dasharray="5 3.5"/>`}
-  <path d="${pastPath}" fill="none" stroke="#1A2841" stroke-width="2"/>
-
-  ${pr.sqPts.slice(1).map((p) => `
-  <circle cx="${xv(p.x).toFixed(1)}" cy="${yv(p.y).toFixed(1)}" r="3" fill="#1A2841" stroke="#FBF7EE" stroke-width="1"/>
-  <text x="${xv(p.x).toFixed(1)}" y="${(yv(p.y) - 6).toFixed(1)}" text-anchor="middle" style="font-size:9px;fill:#1A2841;font-weight:700">${p.y.toFixed(d)}</text>`).join('')}
-  ${sameProjection ? '' : pr.intPts.slice(1).map((p) => `
-  <circle cx="${xv(p.x).toFixed(1)}" cy="${yv(p.y).toFixed(1)}" r="3" fill="#3A7A4C" stroke="#FBF7EE" stroke-width="1"/>
-  <text x="${xv(p.x).toFixed(1)}" y="${(yv(p.y) - 6).toFixed(1)}" text-anchor="middle" style="font-size:9px;fill:#3A7A4C;font-weight:700">${p.y.toFixed(d)}</text>`).join('')}}
-  ${xPts.map((x, i) => `
-  <circle cx="${xv(x).toFixed(1)}" cy="${yv(cd.points[i]).toFixed(1)}" r="${i === n - 1 ? 4.5 : 3.5}" fill="${i === n - 1 ? '#FBF7EE' : '#1A2841'}" stroke="#1A2841" stroke-width="${i === n - 1 ? 1.75 : 0}"/>`).join('')}
-
-  <text x="${labelX.toFixed(1)}" y="${sqLabelY.toFixed(1)}" style="font-size:11px;font-weight:700;fill:#1A2841">${sqTitle}</text>
-  <text x="${labelX.toFixed(1)}" y="${(sqLabelY + 12).toFixed(1)}" style="font-size:8.5px;fill:#6B7280">${esc(sqSubText)}</text>
-  ${sameProjection ? '' : `<text x="${labelX.toFixed(1)}" y="${intLabelY.toFixed(1)}" style="font-size:11px;font-weight:700;fill:#3A7A4C">With timely intervention</text>
-  <text x="${labelX.toFixed(1)}" y="${(intLabelY + 12).toFixed(1)}" style="font-size:8.5px;fill:#6B7280">${esc(intSubText)}</text>`}
-</svg>`;
 };
 
 export const buildPrintHtml = (reportId, patient, triage, markers, missing, healthRecord, rawHistory = [], m3 = { scored: [], unscored: [], systems: {} }, readOnly = false) => {
@@ -452,6 +314,7 @@ body{font-family:"Inter Tight",sans-serif;background:#F4EEE3;color:#1A2841;font-
 .phase{background:#FBF7EE;border:1px solid #E2D7BF;border-radius:8px;padding:10px 12px;break-inside:avoid}
 .phase-t{font-size:9.5px;font-weight:700;letter-spacing:.11em;text-transform:uppercase;margin-bottom:3px}
 .phase-s{font-size:10.5px;color:#8A8F9D}
+${trajectoryCss}
 .legend{display:flex;gap:16px;flex-wrap:wrap;font-size:10.5px;color:#5A6478;margin-top:9px}
 .legend span{display:flex;align-items:center;gap:5px}
 .ap-group{margin-bottom:14px;break-inside:avoid}
@@ -739,7 +602,7 @@ ${hasTrajectory ? `${tabHead(trajNum,'Trajectory', PAGE_BREAK)}
   <div class="headline">A single result is a snapshot.<em>A trajectory shows where you're heading.</em></div>
   <div class="rule"></div>
   <div class="lede">${history.length > 0
-    ? `We compared ${history.length + 1} draws to detect directional change. Each marker below shows real historical values and two possible 24-month trajectories — with and without intervention.`
+    ? `We compared ${history.length + 1} draws to detect directional change. Each chart below shows the real readings, then the forecast with and without intervention up to the end of the intervention window.`
     : 'Upload prior blood test reports to unlock full longitudinal trajectory analysis. Figures below show current values with projected trajectories.'}</div>
   <div class="cap-grid">
     <div class="cap"><div class="cap-i">📈</div><div><div class="cap-t">Detects early changes</div><div class="cap-s">before they become serious</div></div></div>
@@ -798,8 +661,8 @@ ${history.length > 0 ? `
   </div>
 </div>
 ${(()=>{
-  // Per-marker 24-month projections, from the SAME helpers the on-screen chart
-  // uses (buildMarkerChartData + buildTrajectoryProjection in triageUtils).
+  // Per-marker chart + forecast, from the SAME helpers the on-screen chart and the
+  // patient PDF use (buildMarkerChartData / buildHeadingInfo in triageUtils).
   // That shared derivation is the point: the export previously had no access to
   // the chart's math, so it could only omit these numbers or invent its own —
   // and a PDF quoting different projections than the chart it came from is a
@@ -812,57 +675,28 @@ ${(()=>{
   const order = { bad:0, warn:1, good:2, info:3 };
   const prioritised = pickTrajectoryMarkers(4);
 
-  // One chart per prioritised marker — the export used to show only a
-  // numeric projections table here, never the line chart the on-screen
-  // report is named after. Built from the identical cd/pr inputs the table
-  // used, on the identical y-scale (buildYScale), so the PDF's chart and the
-  // one it's exported from never disagree.
+  // One chart per prioritised marker, drawn by the same builder as the patient
+  // PDF and the on-screen Trajectory card (readings + forecast + plan window).
   const charts = prioritised.map(m => {
     const cd = buildMarkerChartData(m.name, markers, history, currentDrawDate, parseHistoryMarkers);
     if (!cd) return '';
-    const pr = buildTrajectoryProjection({
-      markerName: cd.markerName, last: cd.last, slope: cd.slope,
-      threshold: cd.threshold, yMin: cd.yMin, yMax: cd.yMax,
-    });
-    const d = pr.decimals;
-    const gate = buildHeadingInfo({
-      markerName: cd.markerName, drawDates: cd.drawDates, last: cd.last, slope: cd.slope,
-      threshold: cd.threshold, yMin: cd.yMin, yMax: cd.yMax, interventionDate: patient?.interventionStartDate,
-    });
-    if (!gate.canProject) {
-      return `
-<div class="keep" style="background:#fff;border:1px solid #E2D7BF;border-radius:10px;padding:12px 14px 10px;margin-bottom:12px">
-  <div style="display:flex;align-items:baseline;justify-content:space-between;margin-bottom:4px">
-    <div style="font-family:'Cormorant Garamond',serif;font-weight:500;font-size:16px;color:#1A2841">${esc(cd.markerName)}</div>
-    <div><span style="font-family:'Cormorant Garamond',serif;font-size:20px;color:#1A2841">${cd.last.toFixed(d)}</span> <span style="font-size:10px;color:#8A8F9D">${esc(cd.unit)}</span></div>
-  </div>
-  <div style="margin-top:6px;padding:9px 12px;background:#F5F1E8;border-radius:8px;font-size:10.5px;color:#4A5568">Not enough history to project yet: predictions appear once the first and last draws are at least ${MIN_PROJECTION_GAP_MONTHS} months apart.</div>
-</div>`;
-    }
-    const velocityColor = Math.abs(cd.slope) < 0.001 ? '#8A8F9D' : (pr.sqIsBad ? '#B0432C' : '#3A7A4C');
-    const sqColor  = pr.sqIsBad ? '#B0432C' : '#3A7A4C';
-    const intColor = pr.intIsGood ? '#3A7A4C' : '#B0432C';
+    const d = cd.yMax < 20 ? 1 : 0;
+    const worsening = isHigherBetter(cd.markerName) ? cd.slope < 0 : cd.slope > 0;
+    const velocityColor = Math.abs(cd.slope) < 0.001 ? '#4A5568' : (worsening ? '#8C2A2F' : '#245A33');
+    const flaggedTag = (triage.highlightedMarkers || []).some(f => matchesMarkerName(m.name, f.markerName))
+      ? ' <span style="font-size:8.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#6B4A08;background:#F2E4BE;border-radius:999px;padding:1px 8px;vertical-align:middle">Flagged</span>' : '';
     return `
 <div class="keep" style="background:#fff;border:1px solid #E2D7BF;border-radius:10px;padding:12px 14px 10px;margin-bottom:12px">
   <div style="display:flex;align-items:baseline;justify-content:space-between;margin-bottom:4px">
-    <div style="font-family:'Cormorant Garamond',serif;font-weight:500;font-size:16px;color:#1A2841">${esc(cd.markerName)}</div>
-    <div><span style="font-family:'Cormorant Garamond',serif;font-size:20px;color:#1A2841">${cd.last.toFixed(d)}</span> <span style="font-size:10px;color:#8A8F9D">${esc(cd.unit)}</span></div>
+    <div style="font-family:'Cormorant Garamond',serif;font-weight:500;font-size:16px;color:#1A2841">${esc(cd.markerName)}${flaggedTag}</div>
+    <div><span style="font-family:'Cormorant Garamond',serif;font-size:20px;color:#1A2841">${cd.last.toFixed(d)}</span> <span style="font-size:10px;color:#4A5568">${esc(cd.unit)}</span></div>
   </div>
-  ${buildTrajectoryChartSvg(cd, pr, patient?.interventionStartDate)}
-  <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:8px;padding:8px 10px;background:#F5F1E8;border-radius:8px">
-    <div>
-      <div style="font-size:7.5px;text-transform:uppercase;letter-spacing:.08em;color:#8A8F9D;margin-bottom:2px">Trajectory velocity</div>
-      <div style="font-family:'Cormorant Garamond',serif;font-size:13px;font-weight:600;color:${velocityColor}">${esc(cd.velocity)}</div>
-    </div>
-    <div>
-      <div style="font-size:7.5px;text-transform:uppercase;letter-spacing:.08em;color:#8A8F9D;margin-bottom:2px">Without action · 24mo</div>
-      <div style="font-family:'Cormorant Garamond',serif;font-size:13px;font-weight:600;color:${sqColor}">${pr.sq24.toFixed(d)} ${esc(cd.unit)}</div>
-    </div>
-    <div>
-      <div style="font-size:7.5px;text-transform:uppercase;letter-spacing:.08em;color:#8A8F9D;margin-bottom:2px">With intervention · 24mo</div>
-      <div style="font-family:'Cormorant Garamond',serif;font-size:13px;font-weight:600;color:${intColor}">${pr.int24.toFixed(d)} ${esc(cd.unit)}</div>
-    </div>
+  <div style="max-width:500px;margin:0 auto">${timelineHtml(cd, patient?.interventionStartDate)}</div>
+  <div style="margin-top:6px;padding:8px 10px;background:#F5F1E8;border-radius:8px;display:flex;justify-content:space-between;align-items:baseline">
+    <div style="font-size:7.5px;text-transform:uppercase;letter-spacing:.08em;color:#4A5568">Trend</div>
+    <div style="font-family:'Cormorant Garamond',serif;font-size:14px;font-weight:600;color:${velocityColor}">${esc(cd.velocity)}</div>
   </div>
+  ${headingHtml(cd, patient?.interventionStartDate)}
 </div>`;
   }).join('');
 
@@ -871,10 +705,10 @@ ${(()=>{
   return `
 ${charts}
 <div class="legend">
-  <span><svg width="22" height="8"><line x1="0" y1="4" x2="22" y2="4" stroke="#1A2841" stroke-width="2"/></svg> Historical data</span>
-  <span><svg width="22" height="8"><line x1="0" y1="4" x2="22" y2="4" stroke="#1A2841" stroke-width="2" stroke-dasharray="5 3"/></svg> Without intervention</span>
-  <span><svg width="22" height="8"><line x1="0" y1="4" x2="22" y2="4" stroke="#3A7A4C" stroke-width="2" stroke-dasharray="5 3"/></svg> With timely intervention</span>
-  <span><svg width="22" height="8"><line x1="0" y1="4" x2="22" y2="4" stroke="#B0432C" stroke-width="2" stroke-dasharray="5 3"/></svg> Diagnostic threshold</span>
+  <span><svg width="22" height="8"><line x1="0" y1="4" x2="22" y2="4" stroke="#8A6A1F" stroke-width="2"/></svg> Your readings</span>
+  <span><svg width="22" height="8"><line x1="0" y1="4" x2="22" y2="4" stroke="#8C2A2F" stroke-width="2" stroke-dasharray="5 3"/></svg> Without intervention</span>
+  <span><svg width="22" height="8"><line x1="0" y1="4" x2="22" y2="4" stroke="#245A33" stroke-width="2"/></svg> With intervention</span>
+  <span><svg width="22" height="8"><line x1="0" y1="4" x2="22" y2="4" stroke="#7A5A10" stroke-width="2" stroke-dasharray="4 3"/></svg> Plan start</span>
 </div>`;
 })()}
 ` : ''}
