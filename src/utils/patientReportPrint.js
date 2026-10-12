@@ -161,7 +161,7 @@ export const buildPatientPrintHtml = ({
 
   // Booking id when the report carries one (a lab order), otherwise a short
   // report reference so the cover always has an identifier to quote to support.
-  const bookingId = healthRecord?.bookingId || healthRecord?.partnerOrderId || null;
+  const bookingId = healthRecord?.bookingRef || healthRecord?.bookingId || healthRecord?.partnerOrderId || null;
   const shortRef = 'PRV-' + String(triage?.id || reportId || '').replace(/[^A-Za-z0-9]/g, '').slice(0, 8).toUpperCase();
   const idLabel = bookingId ? 'Booking ID' : 'Report ID';
   const idValue = bookingId || shortRef;
