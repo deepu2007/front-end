@@ -28,9 +28,9 @@ import {
   buildActionPlan,
   deserializeActionPlan,
   buildMarkerChartData,
-  buildTrajectoryProjection,
   matchesMarkerName,
   isHigherBetter,
+  priorDraws,
 } from './triageUtils';
 
 // ── small helpers ──────────────────────────────────────────────────────────
@@ -148,12 +148,51 @@ const glossaryFor = (name) => {
 
 // ── the document ───────────────────────────────────────────────────────────
 
+// Sparkline of the real draws only (no projections): dots at their dates, the
+// value above the first/last (or every dot when few), the first and last dates
+// anchored to the chart edges so labels can never run into each other, and a
+// dashed reference-threshold line.
+const sparkSvg = (cd, band) => {
+  const W = 620, H = 150, L = 14, R = 14, T = 30, B = 44;
+  const col = band === 'bad' ? '#8C2A2F' : band === 'warn' ? '#B7791F' : '#1F6F6A';
+  const pts = cd.points.map((v, i) => ({ v, t: new Date(cd.drawDates[i]).getTime() }));
+  const n = pts.length;
+  const t0 = pts[0].t, t1 = pts[n - 1].t;
+  const vals = pts.map(p => p.v).concat(cd.threshold != null ? [cd.threshold] : []);
+  let lo = Math.min(...vals), hi = Math.max(...vals);
+  if (hi === lo) { hi += 1; lo -= 1; }
+  const pad = (hi - lo) * 0.12; lo -= pad; hi += pad;
+  const x = (p, i) => L + (t1 === t0 ? (W - L - R) * (i / Math.max(1, n - 1)) : ((p.t - t0) / (t1 - t0)) * (W - L - R));
+  const y = v => T + (1 - (v - lo) / (hi - lo)) * (H - T - B);
+  const dec = cd.yMax < 20 ? 1 : 0;
+  const fmtD = t => new Date(t).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+  const line = pts.map((p, i) => `${i ? 'L' : 'M'}${x(p, i).toFixed(1)},${y(p.v).toFixed(1)}`).join(' ');
+  const area = `${line} L${x(pts[n - 1], n - 1).toFixed(1)},${H - B} L${x(pts[0], 0).toFixed(1)},${H - B} Z`;
+  const th = cd.threshold != null
+    ? `<line x1="${L}" x2="${W - R}" y1="${y(cd.threshold).toFixed(1)}" y2="${y(cd.threshold).toFixed(1)}" stroke="#8C2A2F" stroke-width="1" stroke-dasharray="4 3"/>
+       <text x="${W - R}" y="${(y(cd.threshold) - 4).toFixed(1)}" text-anchor="end" font-size="9" fill="#8C2A2F">Reference ${esc(String(cd.threshold))}</text>` : '';
+  const dots = pts.map((p, i) => `<circle cx="${x(p, i).toFixed(1)}" cy="${y(p.v).toFixed(1)}" r="${i === n - 1 ? 5 : 3.5}" fill="${col}"/>`).join('');
+  const vtxt = pts.map((p, i) => {
+    if (n > 6 && i !== 0 && i !== n - 1) return '';
+    const anchor = i === 0 ? 'start' : i === n - 1 ? 'end' : 'middle';
+    return `<text x="${x(p, i).toFixed(1)}" y="${(y(p.v) - 9).toFixed(1)}" text-anchor="${anchor}" font-size="11" font-weight="700" fill="#1B2A41">${p.v.toFixed(dec)}</text>`;
+  }).join('');
+  return `<svg viewBox="0 0 ${W} ${H}" width="100%" style="display:block;margin:4px 0 2px" xmlns="http://www.w3.org/2000/svg">
+    <path d="${area}" fill="${col}" fill-opacity=".10"/>${th}
+    <path d="${line}" fill="none" stroke="${col}" stroke-width="2.2" stroke-linejoin="round"/>${dots}${vtxt}
+    <line x1="${L}" x2="${W - R}" y1="${H - B + 6}" y2="${H - B + 6}" stroke="#D8D2C2"/>
+    <text x="${L}" y="${H - 12}" text-anchor="start" font-size="10" fill="#5A6478">${fmtD(t0)}</text>
+    <text x="${W - R}" y="${H - 12}" text-anchor="end" font-size="10" fill="#5A6478">${fmtD(t1)}</text>
+  </svg>`;
+};
+
 export const buildPatientPrintHtml = ({
-  reportId, patient, triage, markers, missing = [], healthRecord, history = [],
+  reportId, patient, triage, markers, missing = [], healthRecord, history: rawHistory = [],
   m3 = { scored: [], unscored: [], systems: {} },
   helpers,
 }) => {
-  const { chartSvg, parseHistoryMarkers, pickTrajectoryMarkers } = helpers;
+  const { parseHistoryMarkers, pickTrajectoryMarkers } = helpers;
+  const history = priorDraws(rawHistory, triage, healthRecord?.drawDate || triage?.drawDate || triage?.createdAt);
 
   const fullName = [patient?.firstName, patient?.lastName].filter(Boolean).join(' ').trim() || 'Patient';
   const initials = (fullName.split(/\s+/).map(w => w[0]).join('').slice(0, 2) || 'P').toUpperCase();
@@ -380,11 +419,9 @@ ${gloss.length ? `<div class="keep">
     const cards = picked.map(m => {
       const cd = buildMarkerChartData(m.name, markers, history, currentDrawDate, parseHistoryMarkers);
       if (!cd) return '';
-      const pr = buildTrajectoryProjection({ markerName: cd.markerName, last: cd.last, slope: cd.slope, threshold: cd.threshold, yMin: cd.yMin, yMax: cd.yMax });
-      const d = pr.decimals;
-      const sqColor = pr.sqIsBad ? '#8C2A2F' : '#245A33';
-      const intColor = pr.intIsGood || pr.int24 === cd.last ? '#245A33' : '#8C2A2F';
-      const velColor = Math.abs(cd.slope) < 0.001 ? '#5A6478' : (pr.sqIsBad ? '#8C2A2F' : '#245A33');
+      const d = cd.yMax < 20 ? 1 : 0;
+      const worsening = isHigherBetter(cd.markerName) ? cd.slope < 0 : cd.slope > 0;
+      const velColor = Math.abs(cd.slope) < 0.001 ? '#5A6478' : (worsening ? '#8C2A2F' : '#245A33');
       const isFlagged = flaggedSetT.has(String(m.name).toLowerCase()) || flagged.some(f => matchesMarkerName(m.name, f.h.markerName));
       return `
 <div class="tcard keep">
@@ -392,11 +429,9 @@ ${gloss.length ? `<div class="keep">
     <div><div class="tname">${esc(friendlyName(cd.markerName))}</div>${isFlagged ? '<span class="flag-tag">Flagged by your doctor</span>' : ''}</div>
     <div class="tnow">${cd.last.toFixed(d)} <span class="unit">${esc(friendlyUnit(cd.unit))}</span></div>
   </div>
-  ${chartSvg(cd, pr, patient?.interventionStartDate)}
+  ${sparkSvg(cd, cd.band)}
   <div class="tstats">
     <div><div class="tl">Trend</div><div class="tv" style="color:${velColor}">${esc(friendlyUnit(cd.velocity))}</div></div>
-    <div><div class="tl">In 24 months without action</div><div class="tv" style="color:${sqColor}">${pr.sq24.toFixed(d)} ${esc(friendlyUnit(cd.unit))}</div></div>
-    <div><div class="tl">In 24 months with action</div><div class="tv" style="color:${intColor}">${pr.int24.toFixed(d)} ${esc(friendlyUnit(cd.unit))}</div></div>
   </div>
 </div>`;
     }).join('');
@@ -407,7 +442,7 @@ ${secHead(sTraj, 'Trajectory')}
   <div class="kicker">Trajectory intelligence</div>
   <div class="headline">A single result is a snapshot.<em>A trajectory shows where you're heading.</em></div>
   <div class="rule"></div>
-  <p class="body">We compared ${history.length + 1} draws to detect directional change. Each chart below shows your real historical values and two possible 24-month paths, with and without action.</p>
+  <p class="body">We compared ${history.length + 1} draws to detect directional change. Each chart below shows how your real values have moved between draws.</p>
   <div class="caps">
     <div><b>Detects early changes</b><span>before they become serious</span></div>
     <div><b>Shows your direction</b><span>not just your current number</span></div>
@@ -417,8 +452,6 @@ ${secHead(sTraj, 'Trajectory')}
 </div>
 <div class="legend">
   <span><i class="lg solid"></i>Your history</span>
-  <span><i class="lg dash"></i>Without action</span>
-  <span><i class="lg dash green"></i>With timely action</span>
   <span><i class="lg dash red"></i>Healthy-range limit</span>
 </div>
 <div class="keep">
@@ -555,8 +588,10 @@ em{font-style:italic}
 .print-table>thead>tr>td,.print-table>tfoot>tr>td,.print-table>tbody>tr>td{padding:0}
 .rep-hdr{display:flex;justify-content:space-between;align-items:center;padding:12px 0 8px;margin-bottom:14px;border-bottom:1px solid #D9CFB8;font-size:9.5px;color:#5A6478}
 .rep-hdr b{color:#1A2841}
-.rep-ftr{display:flex;justify-content:space-between;gap:16px;padding:10px 0 12px;margin-top:14px;border-top:1px solid #D9CFB8;font-size:8.5px;color:#5A6478;line-height:1.4}
-.rep-ftr span:last-child{text-align:right;max-width:112mm}
+.rep-ftr{padding:9px 0 12px;margin-top:14px;border-top:1px solid #D9CFB8;text-align:center;color:#5A6478}
+.rep-ftr-top{display:flex;justify-content:center;gap:10px;font-size:8.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#1A2841}
+.rep-ftr-top i{font-style:normal;color:#B0892C}
+.rep-ftr-note{max-width:150mm;margin:4px auto 0;font-size:8px;line-height:1.45}
 
 /* type */
 .sec-head{display:flex;align-items:baseline;gap:10px;margin:26px 0 12px;padding-bottom:8px;border-bottom:2px solid #1A2841;break-after:avoid;page-break-after:avoid}
@@ -620,7 +655,7 @@ em{font-style:italic}
 .tcard-h{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:2px}
 .tname{font-family:"Cormorant Garamond",serif;font-size:19px;font-weight:600;display:inline}
 .tnow{font-family:"Cormorant Garamond",serif;font-size:24px;font-weight:600}
-.tstats{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-top:6px;padding:9px 12px;background:#F6F1E4;border-radius:9px}
+.tstats{display:grid;grid-template-columns:1fr;gap:10px;margin-top:6px;padding:9px 12px;background:#F6F1E4;border-radius:9px}
 .tl{font-size:9px;letter-spacing:.06em;text-transform:uppercase;color:#5A6478;line-height:1.3;margin-bottom:2px}
 .tv{font-family:"Cormorant Garamond",serif;font-size:16px;font-weight:600}
 
@@ -671,8 +706,8 @@ ${cover}
 </td></tr></thead>
 <tfoot><tr><td>
   <div class="rep-ftr">
-    <span>🔒 Your data is private and secure.</span>
-    <span>This report is for information only and is not a diagnosis. Please discuss your results with your doctor or Previu care team. © ${year} Previu Health.</span>
+    <div class="rep-ftr-top"><span>Previu Health</span><i>·</i><span>Private &amp; confidential</span><i>·</i><span>previu.health</span></div>
+    <div class="rep-ftr-note">For information only; not a diagnosis. Please discuss your results with your doctor or Previu care team. © ${year} Previu Health.</div>
   </div>
 </td></tr></tfoot>
 <tbody><tr><td>

@@ -596,3 +596,25 @@ export function buildMarkerChartData(markerName, markers, history, currentDrawDa
     draws: allPoints.length,
   };
 }
+
+/**
+ * Earlier draws to compare the current report with. History comes from
+ * /triage-history, which can include the report being viewed (or another row
+ * for the same draw date, e.g. a re-uploaded file); comparing a result with
+ * itself shows "no change" and a duplicate point. A draw counts as earlier
+ * only if it is a different report AND was drawn on a different day.
+ */
+export function priorDraws(history, triage, currentDrawDate) {
+  const day = (d) => {
+    if (!d) return null;
+    if (typeof d === 'string' && /^\d{4}-\d{2}-\d{2}/.test(d)) return d.slice(0, 10);
+    const t = new Date(d);
+    return Number.isNaN(t.getTime()) ? null : t.toISOString().slice(0, 10);
+  };
+  const cur = day(currentDrawDate);
+  return (Array.isArray(history) ? history : []).filter(h => {
+    if (triage?.id && h.id === triage.id) return false;
+    const hd = day(h.drawDate || h.createdAt);
+    return !(cur && hd && hd === cur);
+  });
+}
