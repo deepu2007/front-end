@@ -374,6 +374,7 @@ export function buildTrajectoryProjection({ markerName, last, slope, threshold, 
   return {
     higherIsBetter,
     cappedSlope,
+    clampedTarget,
     sq24,
     int24,
     sqPts,
@@ -662,12 +663,33 @@ export function buildHeadingInfo({ markerName, drawDates, last, slope, threshold
   const planStart = iv && !Number.isNaN(iv.getTime()) ? iv : null;
   const planEnd = planStart ? new Date(planStart.getFullYear() + 1, planStart.getMonth(), planStart.getDate()) : null;
   const off = (d) => (lastDraw && d ? Math.max(0, (d - lastDraw) / MONTH_MS) : 0);
-  const endDate = lastDraw ? new Date(lastDraw.getFullYear(), lastDraw.getMonth() + 24, lastDraw.getDate()) : null;
 
-  const base = { canProject, gapMonths, planStart, planEnd, endDate, lastDraw,
+  // Forecast horizon: the end of the plan window (plan start + 12 months) when it
+  // is still ahead of the latest reading, otherwise 24 months after it.
+  const planAhead = planEnd && lastDraw && planEnd - lastDraw >= MONTH_MS;
+  const endDate = !lastDraw ? null
+    : planAhead ? planEnd
+    : new Date(lastDraw.getFullYear(), lastDraw.getMonth() + 24, lastDraw.getDate());
+  const horizonMonths = lastDraw ? Math.min(24, off(endDate)) : 0;
+
+  const base = { canProject, gapMonths, planStart, planEnd, endDate, lastDraw, horizonMonths, planAhead: !!planAhead,
     startOffset: Math.min(24, off(planStart)), endOffset: Math.min(24, off(planEnd)), todayOffset: Math.min(24, off(today)) };
   if (!canProject) return base;
 
   const pr = buildTrajectoryProjection({ markerName, last, slope, threshold, yMin, yMax });
-  return { ...base, ...pr, same: pr.sq24 === pr.int24 };
+  // Values at the horizon h (months): no action continues the capped trend; with
+  // action moves toward the target along the same curve the 24-month path uses
+  // (55% of the way by month 12, all of it by 24), and is never worse than
+  // standing still or than no action.
+  const h = horizonMonths;
+  const frac = h <= 12 ? 0.55 * (h / 12) : 0.55 + 0.45 * ((h - 12) / 12);
+  const sqH = +(last + pr.cappedSlope * h).toFixed(2);
+  const rawInt = last + (pr.clampedTarget - last) * frac;
+  const intH = +(pr.higherIsBetter ? Math.max(rawInt, last, sqH) : Math.min(rawInt, last, sqH)).toFixed(2);
+  return {
+    ...base, ...pr, sqH, intH,
+    sqIsBad: pr.higherIsBetter ? sqH < last : sqH > last,
+    intIsGood: pr.higherIsBetter ? intH > last : intH < last,
+    same: sqH === intH,
+  };
 }

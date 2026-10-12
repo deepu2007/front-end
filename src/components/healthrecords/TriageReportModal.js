@@ -12,6 +12,7 @@ import { useAuth } from '../../context/AuthContext';
 import { resolveNavigatorId } from '../../utils/currentNavigator';
 import PatientConfoundsTab from './PatientConfoundsTab';
 import { buildPrintHtml } from '../../utils/triageReportPrint';
+import { buildTimelineSvg } from '../../utils/trajectoryTimeline';
 import {
   buildConvergence,
   buildTrajectoryProjection,
@@ -527,8 +528,6 @@ const REPORT_CSS = `
 .rpt-fc-k { font-size:9.5px; font-weight:700; letter-spacing:.12em; text-transform:uppercase; color:var(--rpt-ink-4); font-family:var(--rpt-fs); margin:16px 0 6px; }
 .rpt-fc-plan { display:inline-flex; align-items:center; gap:6px; font-size:11px; font-weight:600; color:var(--rpt-gold-deep); background:var(--rpt-gold-soft); border:1px solid var(--rpt-gold-tint); border-radius:999px; padding:3px 10px; font-family:var(--rpt-fs); }
 .rpt-fc-plan i { width:6px; height:6px; border-radius:50%; background:var(--rpt-gold); }
-.rpt-fc-svg { display:block; width:100%; margin-top:8px; }
-.rpt-fc-svg .ax { font-size:9px; fill:var(--rpt-ink-4); font-family:var(--rpt-fs); }
 .rpt-fc-tiles { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:6px; }
 .rpt-fc-tile { border-radius:12px; padding:10px 12px; border:1px solid transparent; min-width:0; }
 .rpt-fc-tile.bad { background:var(--rpt-bad-tint); border-color:var(--rpt-bad-line, var(--rpt-bad-tint)); }
@@ -1311,58 +1310,27 @@ function HeadingBlock({ info, last, unit, yMin, yMax }) {
       </div>
     );
   } else if (info.same) {
-    const improving = info.sq24 !== last;
+    const improving = info.sqH !== last;
     body = (
       <div className="rpt-fc-same">
-        <b>{f(info.sq24)}</b>
+        <b>{f(info.sqH)}</b>
         <span>{unit} by {mon(info.endDate)} — {improving ? 'already moving the right way; expected to keep going with or without action.' : 'expected to hold steady with or without action.'}</span>
       </div>
     );
   } else {
-    // y-scale fitted to now + both predictions, with room for labels.
-    const vals = [last, info.sq24, info.int24];
-    let lo = Math.min(...vals), hi = Math.max(...vals);
-    if (hi === lo) { hi += 1; lo -= 1; }
-    const pad = (hi - lo) * 0.18; lo -= pad; hi += pad;
-    const y = (v) => 14 + (1 - (v - lo) / (hi - lo)) * 78;
-    const X = (m) => 26 + (m / 24) * 274;
-    const x0 = X(0), xe = X(24) - 6;
-    const sx = X(info.startOffset), wx = Math.max(0, X(info.endOffset) - sx);
-    const tx = X(info.todayOffset);
     const delta = (v) => { const d = v - last; return `${d > 0 ? '▲' : '▼'} ${Math.abs(d).toFixed(dec)} ${d > 0 ? 'higher' : 'lower'}`; };
-    const year = (m) => new Date(info.lastDraw.getFullYear(), info.lastDraw.getMonth() + m, 1).getFullYear();
     body = (
       <>
-        <svg className="rpt-fc-svg" viewBox="0 0 320 128" role="img"
-          aria-label={`Without action ${f(info.sq24)}${u}, with action ${f(info.int24)}${u} by ${mon(info.endDate)}`}>
-          {info.planStart && wx > 20 && <>
-            <rect x={sx} y="6" width={wx} height="92" rx="8" fill="var(--rpt-gold-soft)" />
-            <text x={sx + wx / 2} y="17" fontSize="8.5" textAnchor="middle" fill="var(--rpt-gold-deep)" fontWeight="700" letterSpacing=".6">PLAN WINDOW</text>
-          </>}
-          <line x1={tx} x2={tx} y1="22" y2="104" stroke="var(--rpt-ink)" strokeWidth="1" strokeDasharray="2 3" opacity=".5" />
-          <text x={tx + 4} y="100" fontSize="8.5" fontWeight="600" fill="var(--rpt-ink)">Today</text>
-          <path d={`M${x0},${y(last)} L${X(12)},${y(last + (info.sq24 - last) / 2)} L${xe},${y(info.sq24)}`} stroke="var(--rpt-bad)" strokeWidth="2.4" strokeDasharray="6 4" fill="none" />
-          <path d={`M${x0},${y(last)} L${X(12)},${y(last + (info.int24 - last) * 0.55)} L${xe},${y(info.int24)}`} stroke="var(--rpt-good)" strokeWidth="2.6" fill="none" strokeLinejoin="round" />
-          <circle cx={x0} cy={y(last)} r="5.5" fill="var(--rpt-ink)" />
-          <circle cx={xe} cy={y(info.sq24)} r="5" fill="var(--rpt-bad)" />
-          <text x={xe - 8} y={y(info.sq24) + (info.sq24 > info.int24 ? -8 : 16)} fontSize="12" fontWeight="700" textAnchor="end" fill="var(--rpt-bad)">{f(info.sq24)}</text>
-          <circle cx={xe} cy={y(info.int24)} r="5" fill="var(--rpt-good)" />
-          <text x={xe - 8} y={y(info.int24) + (info.sq24 > info.int24 ? 16 : -8)} fontSize="12" fontWeight="700" textAnchor="end" fill="var(--rpt-good)">{f(info.int24)}</text>
-          <line x1="10" x2="310" y1="104" y2="104" stroke="var(--rpt-line)" />
-          <text className="ax" x={x0} y="118" textAnchor="start">{mon(info.lastDraw)}</text>
-          <text className="ax" x={X(12)} y="118" textAnchor="middle">{year(12)}</text>
-          <text className="ax" x="304" y="118" textAnchor="end">{mon(info.endDate)}</text>
-        </svg>
         <div className="rpt-fc-tiles">
           <div className="rpt-fc-tile bad">
             <div className="rpt-fc-tile-l">Without action</div>
-            <div className="rpt-fc-tile-v">{f(info.sq24)}<small>{unit}</small></div>
-            <div className="rpt-fc-tile-d">By {mon(info.endDate)} · {delta(info.sq24)}</div>
+            <div className="rpt-fc-tile-v">{f(info.sqH)}<small>{unit}</small></div>
+            <div className="rpt-fc-tile-d">By {mon(info.endDate)} · {delta(info.sqH)}</div>
           </div>
           <div className="rpt-fc-tile good">
             <div className="rpt-fc-tile-l">With action</div>
-            <div className="rpt-fc-tile-v">{f(info.int24)}<small>{unit}</small></div>
-            <div className="rpt-fc-tile-d">By {mon(info.endDate)} · {delta(info.int24)}</div>
+            <div className="rpt-fc-tile-v">{f(info.intH)}<small>{unit}</small></div>
+            <div className="rpt-fc-tile-d">By {mon(info.endDate)} · {delta(info.intH)}</div>
           </div>
         </div>
       </>
@@ -1370,7 +1338,7 @@ function HeadingBlock({ info, last, unit, yMin, yMax }) {
   }
   return (
     <>
-      <div className="rpt-fc-k">Where it's heading · 24 months</div>
+      <div className="rpt-fc-k">Where it's heading · by {info.endDate ? mon(info.endDate) : '24 months'}</div>
       {plan}
       {body}
     </>
@@ -1413,15 +1381,15 @@ function TrajectoryCard({ markerName, unit, points, drawDates, interventionDate,
 
       {n >= 2 ? (
         <>
-          <div className="rpt-traj-spark">
-            <Sparkline points={points} color={lineColor} width={560} height={84}
-              uid={`traj-${markerName.replace(/\W+/g, '_')}`}
-              labels={points.map((v, i) => `${fmtDate(drawDates[i])} · ${v}${unit ? ` ${unit}` : ''}`)} />
-          </div>
-          <div className="rpt-traj-span">
-            <span>{fmtDate(drawDates[0])} · {points[0]}{unit ? ` ${unit}` : ''}</span>
-            <span>{fmtDate(drawDates[n - 1])} · {last}{unit ? ` ${unit}` : ''}</span>
-          </div>
+          <div className="rpt-traj-spark" dangerouslySetInnerHTML={{ __html: buildTimelineSvg({
+            points, dates: drawDates, decimals: yMax < 20 ? 1 : 0, planStart: interventionDate,
+            forecast: info.canProject ? { sqH: info.sqH, intH: info.intH, endDate: info.endDate } : null,
+            palette: {
+              line: lineColor, area: 'var(--rpt-bg-2)', dot: lineColor, ring: 'var(--rpt-surface)',
+              ink: 'var(--rpt-ink)', muted: 'var(--rpt-ink-4)', plan: 'var(--rpt-gold-deep)', planSoft: 'var(--rpt-gold-soft)',
+              bad: 'var(--rpt-bad)', good: 'var(--rpt-good)', font: 'var(--rpt-fs)',
+            },
+          }) }} />
         </>
       ) : (
         <div className="rpt-traj-note">First reading for this marker. Add another report to see how it is changing.</div>
