@@ -620,3 +620,45 @@ export function priorDraws(history, triage, currentDrawDate) {
     return !(cur && hd && hd >= cur);
   }).sort((a, b) => (day(b.drawDate || b.createdAt) || '').localeCompare(day(a.drawDate || a.createdAt) || ''));
 }
+
+// Minimum gap between the last two draws before a 24-month prediction is shown.
+// The slope is taken from those two draws, so two draws days apart extrapolate
+// a trend from noise (8 days apart turned uric acid 4.8 -> 6.78 into "10.9").
+export const MIN_PROJECTION_GAP_MONTHS = 2;
+const MONTH_MS = 30.4375 * 24 * 3600 * 1000;
+
+/**
+ * Everything the "Where it's heading" block shows for one marker, shared by the
+ * on-screen card and the PDF so both quote the same figures and dates.
+ *
+ *  canProject  false when the last two draws are < MIN_PROJECTION_GAP_MONTHS apart
+ *              (or there is only one draw) — then no predicted values are shown.
+ *  planStart / planEnd   the stored intervention date and its 12-month window end;
+ *              null when the patient has none.
+ *  startOffset / todayOffset   months after the latest draw (clamped to >= 0), for
+ *              placing the plan window and "Today" on the chart's 0..24 axis.
+ *  sq24 / int24 / decimals / endDate   predicted values and the date they refer to
+ *              (latest draw + 24 months).
+ *  same        both paths end at the same value (the marker holds or improves
+ *              regardless), so one line is shown instead of two figures.
+ */
+export function buildHeadingInfo({ markerName, drawDates, last, slope, threshold, yMin, yMax, interventionDate, today = new Date() }) {
+  const dates = (drawDates || []).map(d => (d instanceof Date ? d : new Date(d)));
+  const n = dates.length;
+  const lastDraw = n ? dates[n - 1] : null;
+  const gapMonths = n > 1 ? (dates[n - 1] - dates[n - 2]) / MONTH_MS : 0;
+  const canProject = n > 1 && gapMonths >= MIN_PROJECTION_GAP_MONTHS;
+
+  const iv = interventionDate ? new Date(interventionDate) : null;
+  const planStart = iv && !Number.isNaN(iv.getTime()) ? iv : null;
+  const planEnd = planStart ? new Date(planStart.getFullYear() + 1, planStart.getMonth(), planStart.getDate()) : null;
+  const off = (d) => (lastDraw && d ? Math.max(0, (d - lastDraw) / MONTH_MS) : 0);
+  const endDate = lastDraw ? new Date(lastDraw.getFullYear(), lastDraw.getMonth() + 24, lastDraw.getDate()) : null;
+
+  const base = { canProject, gapMonths, planStart, planEnd, endDate, lastDraw,
+    startOffset: Math.min(24, off(planStart)), todayOffset: Math.min(24, off(today)) };
+  if (!canProject) return base;
+
+  const pr = buildTrajectoryProjection({ markerName, last, slope, threshold, yMin, yMax });
+  return { ...base, ...pr, same: pr.sq24 === pr.int24 };
+}

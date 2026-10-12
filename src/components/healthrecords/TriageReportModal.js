@@ -18,6 +18,8 @@ import {
   buildYScale,
   isHigherBetter,
   priorDraws,
+  buildHeadingInfo,
+  MIN_PROJECTION_GAP_MONTHS,
   matchesMarkerName,
   buildActionPlan,
   deserializeActionPlan,
@@ -521,7 +523,23 @@ const REPORT_CSS = `
 .rpt-traj-stats > div { display:flex; justify-content:space-between; align-items:baseline; gap:12px; }
 .rpt-traj-stat-l { font-size:9.5px; text-transform:uppercase; letter-spacing:.08em; color:var(--rpt-ink-4); margin-bottom:3px; font-family:var(--rpt-fs); line-height:1.3; }
 .rpt-traj-stat-v { font-family:var(--rpt-ff); font-size:17px; font-weight:500; line-height:1.15; }
-.rpt-traj-window { margin-top:10px; font-size:11.5px; color:var(--rpt-gold-deep); background:var(--rpt-gold-soft); border-radius:8px; padding:7px 11px; font-family:var(--rpt-fs); }
+.rpt-fc-k { font-size:9.5px; font-weight:700; letter-spacing:.12em; text-transform:uppercase; color:var(--rpt-ink-4); font-family:var(--rpt-fs); margin:16px 0 6px; }
+.rpt-fc-plan { display:inline-flex; align-items:center; gap:6px; font-size:11px; font-weight:600; color:var(--rpt-gold-deep); background:var(--rpt-gold-soft); border:1px solid var(--rpt-gold-tint); border-radius:999px; padding:3px 10px; font-family:var(--rpt-fs); }
+.rpt-fc-plan i { width:6px; height:6px; border-radius:50%; background:var(--rpt-gold); }
+.rpt-fc-svg { display:block; width:100%; margin-top:8px; }
+.rpt-fc-svg .ax { font-size:9px; fill:var(--rpt-ink-4); font-family:var(--rpt-fs); }
+.rpt-fc-tiles { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:6px; }
+.rpt-fc-tile { border-radius:12px; padding:10px 12px; border:1px solid transparent; min-width:0; }
+.rpt-fc-tile.bad { background:var(--rpt-bad-tint); border-color:var(--rpt-bad-line, var(--rpt-bad-tint)); }
+.rpt-fc-tile.good { background:var(--rpt-good-tint); border-color:var(--rpt-good-line, var(--rpt-good-tint)); }
+.rpt-fc-tile-l { font-size:9.5px; font-weight:700; letter-spacing:.08em; text-transform:uppercase; font-family:var(--rpt-fs); }
+.rpt-fc-tile.bad .rpt-fc-tile-l, .rpt-fc-tile.bad .rpt-fc-tile-d { color:var(--rpt-bad); }
+.rpt-fc-tile.good .rpt-fc-tile-l, .rpt-fc-tile.good .rpt-fc-tile-d { color:var(--rpt-good); }
+.rpt-fc-tile-v { font-family:var(--rpt-ff); font-size:24px; font-weight:500; line-height:1.1; margin:3px 0 1px; color:var(--rpt-ink); }
+.rpt-fc-tile-v small { font-family:var(--rpt-fs); font-size:11px; font-weight:400; color:var(--rpt-ink-4); margin-left:3px; }
+.rpt-fc-tile-d { font-size:11px; font-weight:600; font-family:var(--rpt-fs); }
+.rpt-fc-same { display:flex; gap:8px; align-items:center; background:var(--rpt-surface-2); border-radius:12px; padding:10px 12px; margin-top:8px; font-size:12px; color:var(--rpt-ink-3); font-family:var(--rpt-fs); }
+.rpt-fc-same b { font-family:var(--rpt-ff); font-size:20px; font-weight:500; color:var(--rpt-good); }
 @media (max-width:520px) {
   .rpt-traj { padding:16px 14px; }
   .rpt-traj-stat-l { margin:0; }
@@ -1269,6 +1287,95 @@ function RiskTab({ triage, markers }) {
 
 // ── Tab 04 — Trajectory ───────────────────────────────────────────────────────
 
+// "Where it's heading": the intervention date and the 24-month prediction with
+// and without action. Predictions need two draws at least MIN_PROJECTION_GAP_MONTHS
+// apart; otherwise only the plan start is shown. Numbers come from
+// buildHeadingInfo so the PDF quotes the same ones.
+function HeadingBlock({ info, last, unit, yMin, yMax }) {
+  const mon = (d) => d.toLocaleDateString('en-IN', { month:'short', year:'numeric' });
+  const day = (d) => d.toLocaleDateString('en-IN', { day:'numeric', month:'short', year:'numeric' });
+  const u = unit ? ` ${unit}` : '';
+  const dec = info.decimals ?? (yMax < 20 ? 1 : 0);
+  const f = (v) => Number(v).toFixed(dec);
+  if (!info.canProject && !info.planStart) return null;
+
+  const plan = info.planStart && (
+    <div className="rpt-fc-plan"><i />Plan started {day(info.planStart)} · review by {mon(info.planEnd)}</div>
+  );
+  let body = null;
+  if (!info.canProject) {
+    body = (
+      <div className="rpt-traj-note">
+        Not enough history to project yet. Predictions appear once your last two draws are at least {MIN_PROJECTION_GAP_MONTHS} months apart.
+      </div>
+    );
+  } else if (info.same) {
+    const improving = info.sq24 !== last;
+    body = (
+      <div className="rpt-fc-same">
+        <b>{f(info.sq24)}</b>
+        <span>{unit} by {mon(info.endDate)} — {improving ? 'already moving the right way; expected to keep going with or without action.' : 'expected to hold steady with or without action.'}</span>
+      </div>
+    );
+  } else {
+    // y-scale fitted to now + both predictions, with room for labels.
+    const vals = [last, info.sq24, info.int24];
+    let lo = Math.min(...vals), hi = Math.max(...vals);
+    if (hi === lo) { hi += 1; lo -= 1; }
+    const pad = (hi - lo) * 0.18; lo -= pad; hi += pad;
+    const y = (v) => 14 + (1 - (v - lo) / (hi - lo)) * 78;
+    const X = (m) => 26 + (m / 24) * 274;
+    const x0 = X(0), xe = X(24) - 6;
+    const sx = X(Math.min(info.startOffset, 23)), wx = X(Math.min(24, info.startOffset + 12)) - sx;
+    const tx = X(info.todayOffset);
+    const delta = (v) => { const d = v - last; return `${d > 0 ? '▲' : '▼'} ${Math.abs(d).toFixed(dec)} ${d > 0 ? 'higher' : 'lower'}`; };
+    const year = (m) => new Date(info.lastDraw.getFullYear(), info.lastDraw.getMonth() + m, 1).getFullYear();
+    body = (
+      <>
+        <svg className="rpt-fc-svg" viewBox="0 0 320 128" role="img"
+          aria-label={`Without action ${f(info.sq24)}${u}, with action ${f(info.int24)}${u} by ${mon(info.endDate)}`}>
+          {info.planStart && <>
+            <rect x={sx} y="6" width={wx} height="92" rx="8" fill="var(--rpt-gold-soft)" />
+            <text x={sx + wx / 2} y="17" fontSize="8.5" textAnchor="middle" fill="var(--rpt-gold-deep)" fontWeight="700" letterSpacing=".6">PLAN WINDOW · 12 MONTHS</text>
+          </>}
+          <line x1={tx} x2={tx} y1="22" y2="98" stroke="var(--rpt-ink)" strokeWidth="1" strokeDasharray="2 3" opacity=".5" />
+          <text x={tx + 4} y="30" fontSize="8.5" fontWeight="600" fill="var(--rpt-ink)">Today</text>
+          <path d={`M${x0},${y(last)} L${X(12)},${y(last + (info.sq24 - last) / 2)} L${xe},${y(info.sq24)}`} stroke="var(--rpt-bad)" strokeWidth="2.4" strokeDasharray="6 4" fill="none" />
+          <path d={`M${x0},${y(last)} L${X(12)},${y(last + (info.int24 - last) * 0.55)} L${xe},${y(info.int24)}`} stroke="var(--rpt-good)" strokeWidth="2.6" fill="none" strokeLinejoin="round" />
+          <circle cx={x0} cy={y(last)} r="5.5" fill="var(--rpt-ink)" />
+          <circle cx={xe} cy={y(info.sq24)} r="5" fill="var(--rpt-bad)" />
+          <text x={xe - 8} y={y(info.sq24) + (info.sq24 > info.int24 ? -8 : 16)} fontSize="12" fontWeight="700" textAnchor="end" fill="var(--rpt-bad)">{f(info.sq24)}</text>
+          <circle cx={xe} cy={y(info.int24)} r="5" fill="var(--rpt-good)" />
+          <text x={xe - 8} y={y(info.int24) + (info.sq24 > info.int24 ? 16 : -8)} fontSize="12" fontWeight="700" textAnchor="end" fill="var(--rpt-good)">{f(info.int24)}</text>
+          <line x1="10" x2="310" y1="104" y2="104" stroke="var(--rpt-line)" />
+          <text className="ax" x={x0} y="118" textAnchor="start">{mon(info.lastDraw)}</text>
+          <text className="ax" x={X(12)} y="118" textAnchor="middle">{year(12)}</text>
+          <text className="ax" x="304" y="118" textAnchor="end">{mon(info.endDate)}</text>
+        </svg>
+        <div className="rpt-fc-tiles">
+          <div className="rpt-fc-tile bad">
+            <div className="rpt-fc-tile-l">Without action</div>
+            <div className="rpt-fc-tile-v">{f(info.sq24)}<small>{unit}</small></div>
+            <div className="rpt-fc-tile-d">By {mon(info.endDate)} · {delta(info.sq24)}</div>
+          </div>
+          <div className="rpt-fc-tile good">
+            <div className="rpt-fc-tile-l">With action</div>
+            <div className="rpt-fc-tile-v">{f(info.int24)}<small>{unit}</small></div>
+            <div className="rpt-fc-tile-d">By {mon(info.endDate)} · {delta(info.int24)}</div>
+          </div>
+        </div>
+      </>
+    );
+  }
+  return (
+    <>
+      <div className="rpt-fc-k">Where it's heading · 24 months</div>
+      {plan}
+      {body}
+    </>
+  );
+}
+
 // ── Trajectory card ───────────────────────────────────────────────────────────
 //
 // One card per prioritised marker: its current value, the SAME Sparkline the
@@ -1284,7 +1391,6 @@ function TrajectoryCard({ markerName, unit, points, drawDates, interventionDate,
   const higherIsBetter = isHigherBetter(markerName);
   const fmtDate = (d) => (d instanceof Date ? d : new Date(d))
     .toLocaleDateString('en-IN', { day:'numeric', month:'short', year:'numeric' });
-  const fmtMonth = (d) => d.toLocaleDateString('en-IN', { month:'short', year:'numeric' });
 
   const worsening = higherIsBetter ? slope < 0 : slope > 0;
   const lineColor = band === 'bad' ? 'var(--red)' : band === 'warn' ? 'var(--amber)' : 'var(--teal)';
@@ -1292,11 +1398,7 @@ function TrajectoryCard({ markerName, unit, points, drawDates, interventionDate,
     { l:'Trend', v: velocity, c: worsening ? 'var(--rpt-bad)' : 'var(--rpt-good)' },
   ];
 
-  // The stored intervention date (V89) is the start of a 12-month "best time
-  // to act" window; null when no report qualifies, in which case none is shown.
-  const ivDate = interventionDate ? new Date(interventionDate) : null;
-  const hasIntervention = ivDate != null && !Number.isNaN(ivDate.getTime());
-  const ivEnd = hasIntervention ? new Date(ivDate.getFullYear() + 1, ivDate.getMonth(), 1) : null;
+  const info = buildHeadingInfo({ markerName, drawDates, last, slope, threshold, yMin, yMax, interventionDate });
 
   return (
     <div className="rpt-traj">
@@ -1333,11 +1435,7 @@ function TrajectoryCard({ markerName, unit, points, drawDates, interventionDate,
         ))}
       </div>
 
-      {hasIntervention && (
-        <div className="rpt-traj-window">
-          <b>Best time to act</b> · {fmtMonth(ivDate)} – {fmtMonth(ivEnd)}
-        </div>
-      )}
+      <HeadingBlock info={info} last={last} unit={unit} yMin={yMin} yMax={yMax} />
     </div>
   );
 }
