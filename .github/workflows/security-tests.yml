@@ -1,14 +1,25 @@
 name: Security Tests
 
-# Runs the black-box/grey-box/static security suite in security-tests/ against
-# a disposable local instance of the backend — so these checks don't depend on
-# Anzen's VAPT engagement or a deployed QA/UAT environment. See
-# security-tests/README.md.
+# Runs the black-box/grey-box/static security suite in security-tests/
+# against the live QA/UAT environment — so these checks don't depend on
+# Anzen's VAPT engagement, and don't need a cross-repo checkout of
+# PreviuAgenticPlatform (its own source-only checks moved into that repo,
+# see PreviuAgenticPlatform#260). See security-tests/README.md.
+#
+# Before this workflow can do anything useful, the sec-* test accounts need
+# bootstrapping once on the target environment — see
+# security-tests/seed/seed-via-api.mjs and the secrets list below.
 on:
   push:
     branches: [main]
   pull_request:
     branches: [main]
+  schedule:
+    # This now tests whatever is CURRENTLY DEPLOYED on QA/UAT, not the exact
+    # commit in a given push/PR (there's no backend build step any more) — so
+    # a periodic run has real value on top of push/PR, independent of frontend
+    # activity. Daily, off-peak UTC.
+    - cron: '17 3 * * *'
   workflow_dispatch:
 
 concurrency:
@@ -18,139 +29,49 @@ concurrency:
 jobs:
   security:
     runs-on: ubuntu-latest
-    services:
-      postgres:
-        image: postgres:16
-        env:
-          POSTGRES_USER: postgres
-          POSTGRES_PASSWORD: postgres
-          POSTGRES_DB: previu
-        ports: ['5432:5432']
-        options: >-
-          --health-cmd pg_isready
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 5
-
     steps:
-      - name: Checkout previu-frontend
-        uses: actions/checkout@v4
-        with:
-          path: previu-frontend
+      - uses: actions/checkout@v4
 
-      # actions/checkout fails with a bare "Error: Not Found -
-      # https://docs.github.com/rest/repos/repos#get-a-repository" when the
-      # token it's given can't see the repo — GitHub returns 404, not 403, for
-      # a repo a token has no access to, so a missing/wrong
-      # PREVIU_BACKEND_CHECKOUT_TOKEN looks identical to a typo'd repo name.
-      # This step fails fast with a message that actually says what's wrong,
-      # before the confusing one from the checkout action itself.
-      - name: Verify cross-repo checkout token is configured
-        run: |
-          if [ -z "$TOKEN" ]; then
-            echo "::error::PREVIU_BACKEND_CHECKOUT_TOKEN is not set as a repository secret on previu-frontend."
-            echo "::error::PreviuAgenticPlatform is a separate private repo — GITHUB_TOKEN (this workflow's default token) can only see the repo it runs in, so the next checkout step would fail with a plain 'Not Found', not a permissions error."
-            echo "::error::Fix: repo Settings -> Secrets and variables -> Actions -> New repository secret -> PREVIU_BACKEND_CHECKOUT_TOKEN, set to a PAT or GitHub App installation token with at least read access to Previu-Health/PreviuAgenticPlatform."
-            exit 1
-          fi
-        env:
-          TOKEN: ${{ secrets.PREVIU_BACKEND_CHECKOUT_TOKEN }}
-
-      - name: Checkout PreviuAgenticPlatform
-        id: checkout_backend
-        uses: actions/checkout@v4
-        with:
-          repository: Previu-Health/PreviuAgenticPlatform
-          token: ${{ secrets.PREVIU_BACKEND_CHECKOUT_TOKEN }}
-          path: PreviuAgenticPlatform
-
-      - name: Explain checkout failure
-        if: failure() && steps.checkout_backend.outcome == 'failure'
-        run: |
-          echo "::error::Checkout of PreviuAgenticPlatform failed even though PREVIU_BACKEND_CHECKOUT_TOKEN is set."
-          echo "::error::Most likely cause: the token doesn't actually have read access to Previu-Health/PreviuAgenticPlatform — wrong scope, expired, revoked, or a fine-grained PAT that was never granted that specific repo."
-          echo "::error::Fix: regenerate/re-scope the token so it covers that repo, then update the PREVIU_BACKEND_CHECKOUT_TOKEN secret."
-          exit 1
-
-      - name: Set up Java 17
-        uses: actions/setup-java@v4
-        with:
-          java-version: '17'
-          distribution: temurin
-          cache: maven
-          cache-dependency-path: PreviuAgenticPlatform/pom.xml
-
-      - name: Set up Node 20
-        uses: actions/setup-node@v4
+      - uses: actions/setup-node@v4
         with:
           node-version: '20'
 
-      - name: Build backend jar
-        working-directory: PreviuAgenticPlatform
-        run: ./mvnw -q -B -DskipTests package || mvn -q -B -DskipTests package
-
-      - name: Start backend against disposable Postgres
-        working-directory: PreviuAgenticPlatform
+      - name: Run security tests (black-box, grey-box, static) against QA/UAT
+        working-directory: security-tests
         env:
-          DBHOST: localhost
-          DBPORT: 5432
-          DATABASE: previu
-          DBPASSWORD: postgres
-          JWT_SECRET: ci-only-secret-${{ github.run_id }}-not-used-anywhere-real
-          APP_ENCRYPTION_KEY: ${{ github.run_id }}aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
-          ANTHROPIC_API_KEY: x
-          AWS_ACCESS_KEY_ID: x
-          AWS_ENDPOINT_URL: https://x.invalid
-          AWS_SECRET_ACCESS_KEY: x
-          GOOGLE_CLIENT_ID: x
-          LABTEST_THYROCARE_PARTNER_ID: x
-          LABTEST_THYROCARE_PASSWORD: x
-          LABTEST_THYROCARE_USERNAME: x
-          LABTEST_WEBHOOK_AUTHORIZATION: ci-webhook-secret
-          RAZORPAY_KEY_ID: x
-          RAZORPAY_KEY_SECRET: x
-          STRIPE_PUBLISHABLE_KEY: x
-          STRIPE_SECRET_KEY: x
-          WATI_API_ENDPOINT: https://x.invalid
-          WATI_API_TOKEN: x
-        run: |
-          nohup java -jar target/*.jar --server.port=8080 --springdoc.api-docs.enabled=true > app.log 2>&1 &
-          for i in $(seq 1 30); do curl -sf http://localhost:8080/health && break; sleep 2; done
-          curl -sf http://localhost:8080/health || (cat app.log && exit 1)
-
-      - name: Seed grey-box test accounts
-        env:
-          PGPASSWORD: postgres
-        run: |
-          PGHOST=localhost PGPORT=5432 PGUSER=postgres PGDATABASE=previu \
-            previu-frontend/security-tests/seed/seed-local.sh
-
-      - name: Run security tests (black-box, grey-box, static)
-        working-directory: previu-frontend/security-tests
-        env:
-          API_URL: http://localhost:8080
-          BACKEND_DIR: ${{ github.workspace }}/PreviuAgenticPlatform
-          FRONTEND_DIR: ${{ github.workspace }}/previu-frontend
-          ALLOW_MUTATING: '1'          # disposable CI database only
+          API_URL: ${{ secrets.SECURITY_TESTS_API_URL }}
+          FRONTEND_URL: ${{ secrets.SECURITY_TESTS_FRONTEND_URL }}
+          # Intentionally OFF by default: the target is a SHARED environment,
+          # not a disposable per-run instance, so writes here are writes other
+          # people's QA testing can see. Flip to '1' only for a deliberate,
+          # announced run (workflow_dispatch), never on routine push/PR.
+          ALLOW_MUTATING: '0'
           RATE_LIMIT_TESTS: '1'
-          LLM_TESTS: '0'                # no real Claude calls in CI
-          ADMIN_EMAIL: sec-admin@test.previu.health
-          ADMIN_PASSWORD: SecTest-password-123
-          NAVIGATOR_EMAIL: sec-navigator@test.previu.health
-          NAVIGATOR_PASSWORD: SecTest-password-123
-          DOCTOR_EMAIL: sec-doctor@test.previu.health
-          DOCTOR_PASSWORD: SecTest-password-123
-          SUPPORT_EMAIL: sec-support@test.previu.health
-          SUPPORT_PASSWORD: SecTest-password-123
-          PATIENT_A_PHONE: '+919000000001'
-          PATIENT_A_PASSWORD: SecTest-password-123
-          PATIENT_B_PHONE: '+919000000002'
-          PATIENT_B_PASSWORD: SecTest-password-123
-        run: node run.js black grey static
+          LLM_TESTS: '0'
+          ADMIN_EMAIL: ${{ secrets.SECURITY_TESTS_ADMIN_EMAIL }}
+          ADMIN_PASSWORD: ${{ secrets.SECURITY_TESTS_ADMIN_PASSWORD }}
+          NAVIGATOR_EMAIL: ${{ secrets.SECURITY_TESTS_NAVIGATOR_EMAIL }}
+          NAVIGATOR_PASSWORD: ${{ secrets.SECURITY_TESTS_NAVIGATOR_PASSWORD }}
+          DOCTOR_EMAIL: ${{ secrets.SECURITY_TESTS_DOCTOR_EMAIL }}
+          DOCTOR_PASSWORD: ${{ secrets.SECURITY_TESTS_DOCTOR_PASSWORD }}
+          SUPPORT_EMAIL: ${{ secrets.SECURITY_TESTS_SUPPORT_EMAIL }}
+          SUPPORT_PASSWORD: ${{ secrets.SECURITY_TESTS_SUPPORT_PASSWORD }}
+          PATIENT_A_PHONE: ${{ secrets.SECURITY_TESTS_PATIENT_A_PHONE }}
+          PATIENT_A_PASSWORD: ${{ secrets.SECURITY_TESTS_PATIENT_A_PASSWORD }}
+          PATIENT_B_PHONE: ${{ secrets.SECURITY_TESTS_PATIENT_B_PHONE }}
+          PATIENT_B_PASSWORD: ${{ secrets.SECURITY_TESTS_PATIENT_B_PASSWORD }}
+          THYROCARE_WEBHOOK_SECRET: ${{ secrets.SECURITY_TESTS_THYROCARE_WEBHOOK_SECRET }}
+        run: |
+          if [ -z "$API_URL" ]; then
+            echo "::error::SECURITY_TESTS_API_URL is not set as a repository secret."
+            echo "::error::Run security-tests/seed/seed-via-api.mjs once against your QA/UAT environment to bootstrap the sec-* test accounts, then add all the SECURITY_TESTS_* secrets this workflow reads (see security-tests/README.md)."
+            exit 1
+          fi
+          node run.js black grey static
 
       - name: Upload report
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: security-test-report
-          path: previu-frontend/security-tests/reports/
+          path: security-tests/reports/

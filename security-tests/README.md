@@ -12,27 +12,41 @@ A test tied to an audit finding is tagged `known:` — if the finding is actuall
 fixed, that test flips from **KNOWN** to **FIXED** automatically, which is the
 signal to close it in the audit doc.
 
-## Quick start (local)
+## Two ways to run this
+
+**A — against QA/UAT (how CI does it, and the easiest path day to day).**
+No backend build, no second repo checked out — just a target URL and
+credentials.
 
 ```bash
-# 1. Stand up a disposable Postgres + the Spring Boot app (see "Running the
-#    backend locally" below if you haven't done this before).
-
-# 2. Seed throwaway accounts — one per role, two patients. NEVER point this at
-#    a real database; it inserts well-known-password accounts.
-PGHOST=localhost PGPORT=5432 PGUSER=postgres PGDATABASE=previu \
-  security-tests/seed/seed-local.sh
-
-# 3. Configure the suite
 cd security-tests
-cp .env.example .env     # fill in API_URL and the seeded account values
+cp .env.example .env
+# fill in API_URL (the QA/UAT host) and the account credentials
 
-# 4. Run
+# First time only, against a NEW environment: bootstrap the sec-* test
+# accounts via the live API, using one existing real admin login.
+API_URL=https://your-qa-host ADMIN_EMAIL=<existing admin> ADMIN_PASSWORD=<...> \
+  node seed/seed-via-api.mjs
+# copy its printed output into .env (and into this repo's GitHub secrets, if
+# wiring up the security-tests.yml workflow — see that file's comments)
+
 node run.js               # everything: black-box, grey-box, static
 node run.js black         # no credentials needed
 node run.js grey          # needs the seeded accounts
 node run.js static        # no running server needed at all
 node run.js b04 g02        # individual suites
+```
+
+**B — against a disposable local backend built from source.** More setup,
+but tests the exact commit you're looking at rather than whatever's
+currently deployed to QA. See "Running the backend locally" below.
+
+```bash
+PGHOST=localhost PGPORT=5432 PGUSER=postgres PGDATABASE=previu \
+  security-tests/seed/seed-local.sh    # writes directly into that local DB
+cd security-tests
+cp .env.example .env     # API_URL=http://localhost:8080, same seeded values
+node run.js
 ```
 
 Exit code is 1 if anything genuinely **FAIL**s (CI-friendly). `KNOWN` (matches
@@ -55,11 +69,14 @@ Anzen's own cost breakdown prices these as two separate line items (Black Box
   patients and two subscribers. Cross-tenant IDOR, vertical privilege
   escalation, mass assignment, session lifecycle, business-logic abuse, file
   and LLM-adjacent checks.
-- **Static** (`suites/static/`) — reads the source directly, no running
-  server. A standing regression net: every new `@PathVariable` controller
-  method is checked for a visible ownership/role annotation, and the repo is
-  scanned for committed secrets, risky config, and known-open dependency/
-  header issues.
+- **Static** (`suites/static/`) — reads source directly, no running server.
+  This repo's own source only: committed secrets, header/CSP config,
+  dependency vulnerabilities, SRI on CDN scripts, client-side role gating.
+  The backend-source checks (controller authorization inventory, SSRF
+  regression) moved into `PreviuAgenticPlatform/security-checks/` — they only
+  ever needed that repo's own source, so running them from here meant
+  checking out a whole second repo just to grep it. See that repo's
+  `security-checks/` for those.
 
 This is not a substitute for Anzen's engagement — it has no fuzzer, no
 sustained load, no manual exploit chaining, and it only tests what we thought
@@ -69,12 +86,20 @@ what we didn't think of.
 
 ## Safety
 
-- `guardTarget()` refuses to run against anything that looks like production
-  (`app.previu.health`, `api.previu.health`, `-production.` in the URL)
-  unless `ALLOW_PROD=1` is explicitly set. **Never set that.** These suites
-  brute-force logins, forge tokens, and fuzz every public endpoint.
-- Tests that write data are marked `mutating` and need `ALLOW_MUTATING=1`
-  (only ever set this for a local/QA/disposable database).
+- `guardTarget()` refuses to run against the two real production hostnames
+  (`app.previu.health`, `api.previu.health` — AWS, Mumbai, per the DPDP
+  gap-assessment proposal) unless `ALLOW_PROD=1` is explicitly set. **Never
+  set that.** These suites brute-force logins, forge tokens, and fuzz every
+  public endpoint. Note this does NOT pattern-match on Railway hostnames
+  containing "production" — Railway only ever hosts QA/UAT, confirmed with
+  the team; a Railway service *named* `...-production...` is not actually
+  production. If that ever changes, update `PROD_HINTS` in `lib.js`.
+- Tests that write data are marked `mutating` and need `ALLOW_MUTATING=1`.
+  **Against a shared QA/UAT environment this matters more than it used to**:
+  a write here is visible to whoever else is using that environment, not just
+  a disposable database only this run touches. The CI workflow leaves this at
+  `0` by default for exactly that reason — only flip it on deliberately
+  (`workflow_dispatch`), never for routine push/PR runs.
 - `suites/black/b99-rate-limits.js` runs last on purpose — it deliberately
   trips this machine's per-IP/per-account limiter, which would make every
   other test noisy if it ran first. Its own tests use pinned spoofed source
@@ -86,7 +111,7 @@ what we didn't think of.
 - `g07`'s LLM prompt-injection probe is opt-in (`LLM_TESTS=1`) — it makes
   real Claude API calls (cost + latency).
 
-## Running the backend locally
+## Running the backend locally (option B above)
 
 ```bash
 cd PreviuAgenticPlatform
@@ -130,16 +155,19 @@ test-suite change required.
 | g05 | session/token lifecycle | staff + patient accounts |
 | g06 | business-logic / payment abuse | one patient, staff for g06 |
 | g07 | file upload abuse & LLM prompt injection | two patients; `LLM_TESTS=1` for the LLM test |
-| s01 | controller authorization inventory | backend source only |
-| s02 | secrets & risky config | backend + frontend source only |
-| s03 | frontend code checks | frontend source only |
+| s02 | secrets scan (this repo's own source) | nothing |
+| s03 | frontend code checks (headers, SRI, dependencies, role gating) | nothing |
+
+Backend-source checks (controller authorization inventory, SSRF regression)
+live in `PreviuAgenticPlatform/security-checks/` instead — see that repo.
 
 ## Extending this
 
-- New controller endpoint → `s01` catches a missing ownership check
-  automatically; add it to `g01`/`g02`'s route lists if it's patient- or
-  subscriber-scoped, so the *behavioural* IDOR test covers it too (the static
-  check only proves an annotation exists, not that it's correct).
+- New controller endpoint → `PreviuAgenticPlatform/security-checks/s01` (that
+  repo, not this one) catches a missing ownership check automatically; add it
+  to `g01`/`g02`'s route lists here too if it's patient- or subscriber-scoped,
+  so the *behavioural* IDOR test covers it (the static check only proves an
+  annotation exists, not that it's correct).
 - New audit finding gets fixed → if a test already exists with `known:` set
   to that finding, it will show **FIXED** on the next run — go close it in
   `SECURITY_AUDIT_2026-09.md`.

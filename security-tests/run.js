@@ -26,9 +26,10 @@ const SUITES = {
   g06: ['grey',   () => import('./suites/grey/g06-business-logic.js')],
   g07: ['grey',   () => import('./suites/grey/g07-files-and-llm.js')],
   b99: ['black',  () => import('./suites/black/b99-rate-limits.js')],   // last: trips limiters
-  s01: ['static', () => import('./suites/static/s01-authorization-inventory.js')],
+  // s01 (controller authorization inventory) and s04 (SSRF regression) moved
+  // into PreviuAgenticPlatform's own repo (security-checks/, see that repo's
+  // PR #260) — they only ever needed that repo's own source.
   s02: ['static', () => import('./suites/static/s02-secrets-and-config.js')],
-  s04: ['static', () => import('./suites/static/s04-ssrf-regression.js')],
   s03: ['static', () => import('./suites/static/s03-frontend-code.js')],
 };
 

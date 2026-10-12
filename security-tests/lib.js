@@ -29,7 +29,9 @@ const env = (k, d = '') => (process.env[k] ?? d).trim();
 export const cfg = {
   api: env('API_URL').replace(/\/+$/, ''),            // origin, NO /api suffix
   frontend: env('FRONTEND_URL').replace(/\/+$/, ''),
-  backendDir: resolve(__dir, env('BACKEND_DIR', resolve(__dir, '../../PreviuAgenticPlatform'))),
+  // No backendDir — the suites that read PreviuAgenticPlatform's source moved
+  // into that repo itself (security-checks/, see PreviuAgenticPlatform#260).
+  // This repo's static checks only ever need their own source now.
   frontendDir: resolve(__dir, env('FRONTEND_DIR', resolve(__dir, '..'))),
   allowedOrigin: env('ALLOWED_ORIGIN', 'http://localhost:3000'),
   allowMutating: env('ALLOW_MUTATING') === '1',
@@ -50,7 +52,16 @@ export const cfg = {
 };
 
 // Refuse to point an *active* attack suite at production by accident.
-const PROD_HINTS = ['app.previu.health', 'api.previu.health', '-production.', 'production.up.railway.app'];
+//
+// Deliberately NOT a generic '-production.' / 'up.railway.app' substring
+// match: per the DPDP gap-assessment proposal, Railway only ever hosts QA/
+// staging — real production is on AWS, Mumbai, reached only via the two
+// custom domains below. A Railway service can be (and is) named
+// "...-production..." without being production; a substring match on that
+// would wrongly refuse the one environment this suite is actually meant to
+// run against. Confirmed with the team before relying on this distinction —
+// see security-tests/README.md.
+const PROD_HINTS = ['app.previu.health', 'api.previu.health'];
 export function guardTarget() {
   if (!cfg.api) {
     console.error('API_URL is required (origin only, e.g. http://localhost:8080). Copy security-tests/.env.example to .env.');
