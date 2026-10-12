@@ -12,12 +12,16 @@ import { useAuth } from '../../context/AuthContext';
 import { resolveNavigatorId } from '../../utils/currentNavigator';
 import PatientConfoundsTab from './PatientConfoundsTab';
 import { buildPrintHtml } from '../../utils/triageReportPrint';
+import { buildTimelineSvg } from '../../utils/trajectoryTimeline';
 import {
   buildConvergence,
   buildTrajectoryProjection,
   buildYScale,
   isHigherBetter,
   priorDraws,
+  buildHeadingInfo,
+  buildMarkerChartData,
+  MIN_PROJECTION_GAP_MONTHS,
   matchesMarkerName,
   buildActionPlan,
   deserializeActionPlan,
@@ -512,8 +516,7 @@ const REPORT_CSS = `
 .rpt-traj-name { font-family:var(--rpt-ff); font-weight:500; font-size:19px; letter-spacing:-.01em; color:var(--rpt-navy); text-transform:capitalize; line-height:1.2; min-width:0; }
 .rpt-traj-now { font-family:var(--rpt-ff); font-weight:500; font-size:26px; line-height:1; white-space:nowrap; }
 .rpt-traj-now small { font-family:var(--rpt-fs); font-size:11px; font-weight:400; margin-left:4px; color:var(--rpt-ink-4); }
-.rpt-traj-flag { display:inline-block; font-size:10px; font-weight:600; text-transform:uppercase; letter-spacing:.08em; color:var(--rpt-gold-deep); background:var(--rpt-gold-soft); border-radius:999px; padding:2px 9px; margin-top:6px; font-family:var(--rpt-fs); }
-.rpt-traj-sub { font-size:11px; color:var(--rpt-ink-4); margin-top:3px; font-family:var(--rpt-fs); }
+.rpt-traj-flag { display:inline-block; font-size:9px; font-weight:600; text-transform:uppercase; letter-spacing:.08em; color:var(--rpt-gold-deep); background:var(--rpt-gold-soft); border-radius:999px; padding:1px 8px; margin-top:6px; font-family:var(--rpt-fs); }
 .rpt-traj-spark { margin:14px 0 4px; max-width:720px; }
 .rpt-traj-spark svg { display:block; width:100%; max-width:none; }
 .rpt-traj-span { max-width:720px; display:flex; justify-content:space-between; gap:10px; font-size:10.5px; color:var(--rpt-ink-4); font-family:var(--rpt-fs); margin-bottom:12px; }
@@ -522,7 +525,21 @@ const REPORT_CSS = `
 .rpt-traj-stats > div { display:flex; justify-content:space-between; align-items:baseline; gap:12px; }
 .rpt-traj-stat-l { font-size:9.5px; text-transform:uppercase; letter-spacing:.08em; color:var(--rpt-ink-4); margin-bottom:3px; font-family:var(--rpt-fs); line-height:1.3; }
 .rpt-traj-stat-v { font-family:var(--rpt-ff); font-size:17px; font-weight:500; line-height:1.15; }
-.rpt-traj-window { margin-top:10px; font-size:11.5px; color:var(--rpt-gold-deep); background:var(--rpt-gold-soft); border-radius:8px; padding:7px 11px; font-family:var(--rpt-fs); }
+.rpt-fc-k { font-size:9.5px; font-weight:700; letter-spacing:.12em; text-transform:uppercase; color:var(--rpt-ink-4); font-family:var(--rpt-fs); margin:16px 0 6px; }
+.rpt-fc-plan { display:inline-flex; align-items:center; gap:6px; font-size:11px; font-weight:600; color:var(--rpt-gold-deep); background:var(--rpt-gold-soft); border:1px solid var(--rpt-gold-tint); border-radius:999px; padding:3px 10px; font-family:var(--rpt-fs); }
+.rpt-fc-plan i { width:6px; height:6px; border-radius:50%; background:var(--rpt-gold); }
+.rpt-fc-tiles { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:6px; }
+.rpt-fc-tile { border-radius:12px; padding:10px 12px; border:1px solid transparent; min-width:0; }
+.rpt-fc-tile.bad { background:var(--rpt-bad-tint); border-color:var(--rpt-bad-line, var(--rpt-bad-tint)); }
+.rpt-fc-tile.good { background:var(--rpt-good-tint); border-color:var(--rpt-good-line, var(--rpt-good-tint)); }
+.rpt-fc-tile-l { font-size:9.5px; font-weight:700; letter-spacing:.08em; text-transform:uppercase; font-family:var(--rpt-fs); }
+.rpt-fc-tile.bad .rpt-fc-tile-l, .rpt-fc-tile.bad .rpt-fc-tile-d { color:var(--rpt-bad); }
+.rpt-fc-tile.good .rpt-fc-tile-l, .rpt-fc-tile.good .rpt-fc-tile-d { color:var(--rpt-good); }
+.rpt-fc-tile-v { font-family:var(--rpt-ff); font-size:24px; font-weight:500; line-height:1.1; margin:3px 0 1px; color:var(--rpt-ink); }
+.rpt-fc-tile-v small { font-family:var(--rpt-fs); font-size:11px; font-weight:400; color:var(--rpt-ink-4); margin-left:3px; }
+.rpt-fc-tile-d { font-size:11px; font-weight:600; font-family:var(--rpt-fs); }
+.rpt-fc-same { display:flex; gap:8px; align-items:center; background:var(--rpt-surface-2); border-radius:12px; padding:10px 12px; margin-top:8px; font-size:12px; color:var(--rpt-ink-3); font-family:var(--rpt-fs); }
+.rpt-fc-same b { font-family:var(--rpt-ff); font-size:20px; font-weight:500; color:var(--rpt-good); }
 @media (max-width:520px) {
   .rpt-traj { padding:16px 14px; }
   .rpt-traj-stat-l { margin:0; }
@@ -1270,6 +1287,64 @@ function RiskTab({ triage, markers }) {
 
 // ── Tab 04 — Trajectory ───────────────────────────────────────────────────────
 
+// "Where it's heading": the intervention date and the 24-month prediction with
+// and without action. Predictions need two draws at least MIN_PROJECTION_GAP_MONTHS
+// apart; otherwise only the plan start is shown. Numbers come from
+// buildHeadingInfo so the PDF quotes the same ones.
+function HeadingBlock({ info, last, unit, yMin, yMax }) {
+  const mon = (d) => d.toLocaleDateString('en-IN', { month:'short', year:'numeric' });
+  const day = (d) => d.toLocaleDateString('en-IN', { day:'numeric', month:'short', year:'numeric' });
+  const u = unit ? ` ${unit}` : '';
+  const dec = info.decimals ?? (yMax < 20 ? 1 : 0);
+  const f = (v) => Number(v).toFixed(dec);
+  if (!info.canProject && !info.planStart) return null;
+
+  const plan = info.planStart && (
+    <div className="rpt-fc-plan"><i />Plan started {day(info.planStart)} · review by {mon(info.planEnd)}</div>
+  );
+  let body = null;
+  if (!info.canProject) {
+    body = (
+      <div className="rpt-traj-note">
+        Not enough history to project yet. Predictions appear once your last two draws are at least {MIN_PROJECTION_GAP_MONTHS} months apart.
+      </div>
+    );
+  } else if (info.same) {
+    const improving = info.sqH !== last;
+    body = (
+      <div className="rpt-fc-same">
+        <b>{f(info.sqH)}</b>
+        <span>{unit} by {mon(info.endDate)} — {improving ? 'already moving the right way; expected to keep going with or without action.' : 'expected to hold steady with or without action.'}</span>
+      </div>
+    );
+  } else {
+    const delta = (v) => { const d = v - last; return `${d > 0 ? '▲' : '▼'} ${Math.abs(d).toFixed(dec)} ${d > 0 ? 'higher' : 'lower'}`; };
+    body = (
+      <>
+        <div className="rpt-fc-tiles">
+          <div className="rpt-fc-tile bad">
+            <div className="rpt-fc-tile-l">Without action</div>
+            <div className="rpt-fc-tile-v">{f(info.sqH)}<small>{unit}</small></div>
+            <div className="rpt-fc-tile-d">By {mon(info.endDate)} · {delta(info.sqH)}</div>
+          </div>
+          <div className="rpt-fc-tile good">
+            <div className="rpt-fc-tile-l">With action</div>
+            <div className="rpt-fc-tile-v">{f(info.intH)}<small>{unit}</small></div>
+            <div className="rpt-fc-tile-d">By {mon(info.endDate)} · {delta(info.intH)}</div>
+          </div>
+        </div>
+      </>
+    );
+  }
+  return (
+    <>
+      <div className="rpt-fc-k">Where it's heading · by {info.endDate ? mon(info.endDate) : '24 months'}</div>
+      {plan}
+      {body}
+    </>
+  );
+}
+
 // ── Trajectory card ───────────────────────────────────────────────────────────
 //
 // One card per prioritised marker: its current value, the SAME Sparkline the
@@ -1285,7 +1360,6 @@ function TrajectoryCard({ markerName, unit, points, drawDates, interventionDate,
   const higherIsBetter = isHigherBetter(markerName);
   const fmtDate = (d) => (d instanceof Date ? d : new Date(d))
     .toLocaleDateString('en-IN', { day:'numeric', month:'short', year:'numeric' });
-  const fmtMonth = (d) => d.toLocaleDateString('en-IN', { month:'short', year:'numeric' });
 
   const worsening = higherIsBetter ? slope < 0 : slope > 0;
   const lineColor = band === 'bad' ? 'var(--red)' : band === 'warn' ? 'var(--amber)' : 'var(--teal)';
@@ -1293,11 +1367,7 @@ function TrajectoryCard({ markerName, unit, points, drawDates, interventionDate,
     { l:'Trend', v: velocity, c: worsening ? 'var(--rpt-bad)' : 'var(--rpt-good)' },
   ];
 
-  // The stored intervention date (V89) is the start of a 12-month "best time
-  // to act" window; null when no report qualifies, in which case none is shown.
-  const ivDate = interventionDate ? new Date(interventionDate) : null;
-  const hasIntervention = ivDate != null && !Number.isNaN(ivDate.getTime());
-  const ivEnd = hasIntervention ? new Date(ivDate.getFullYear() + 1, ivDate.getMonth(), 1) : null;
+  const info = buildHeadingInfo({ markerName, drawDates, last, slope, threshold, yMin, yMax, interventionDate });
 
   return (
     <div className="rpt-traj">
@@ -1307,20 +1377,19 @@ function TrajectoryCard({ markerName, unit, points, drawDates, interventionDate,
           {last}{unit ? <small>{unit}</small> : null}
         </div>
       </div>
-      {flagged && <div className="rpt-traj-flag">{readOnly ? 'Flagged by your doctor' : 'Flagged by the doctor'}</div>}
-      {threshold != null && <div className="rpt-traj-sub">Reference threshold: {threshold}{unit ? ` ${unit}` : ''}</div>}
+      {flagged && <div className="rpt-traj-flag">Flagged</div>}
 
       {n >= 2 ? (
         <>
-          <div className="rpt-traj-spark">
-            <Sparkline points={points} color={lineColor} width={560} height={84}
-              uid={`traj-${markerName.replace(/\W+/g, '_')}`}
-              labels={points.map((v, i) => `${fmtDate(drawDates[i])} · ${v}${unit ? ` ${unit}` : ''}`)} />
-          </div>
-          <div className="rpt-traj-span">
-            <span>{fmtDate(drawDates[0])} · {points[0]}{unit ? ` ${unit}` : ''}</span>
-            <span>{fmtDate(drawDates[n - 1])} · {last}{unit ? ` ${unit}` : ''}</span>
-          </div>
+          <div className="rpt-traj-spark" dangerouslySetInnerHTML={{ __html: buildTimelineSvg({
+            points, dates: drawDates, decimals: yMax < 20 ? 1 : 0, planStart: interventionDate,
+            forecast: info.canProject ? { sqH: info.sqH, intH: info.intH, endDate: info.endDate } : null,
+            palette: {
+              line: lineColor, area: 'var(--rpt-bg-2)', dot: lineColor, ring: 'var(--rpt-surface)',
+              ink: 'var(--rpt-ink)', muted: 'var(--rpt-ink-4)', plan: 'var(--rpt-gold-deep)', planSoft: 'var(--rpt-gold-soft)',
+              bad: 'var(--rpt-bad)', good: 'var(--rpt-good)', font: 'var(--rpt-fs)',
+            },
+          }) }} />
         </>
       ) : (
         <div className="rpt-traj-note">First reading for this marker. Add another report to see how it is changing.</div>
@@ -1335,11 +1404,7 @@ function TrajectoryCard({ markerName, unit, points, drawDates, interventionDate,
         ))}
       </div>
 
-      {hasIntervention && (
-        <div className="rpt-traj-window">
-          <b>Best time to act</b> · {fmtMonth(ivDate)} – {fmtMonth(ivEnd)}
-        </div>
-      )}
+      <HeadingBlock info={info} last={last} unit={unit} yMin={yMin} yMax={yMax} />
     </div>
   );
 }
@@ -1760,128 +1825,23 @@ function TrajectoryTab({ triage, markers, history, healthRecord, patient, readOn
     );
   }
 
-  // Build chart data per marker using history + current draw.
-  // Uses actual draw dates (healthRecord.drawDate / h.drawDate) not triage creation dates.
-  // X axis positions are computed from real month differences between draws.
+  // Chart data per marker from history + the current draw, computed by the same
+  // function the PDFs use (triageUtils.buildMarkerChartData) so the trend, the
+  // projections and the dates cannot drift between screen and report.
+  // Draw dates are the real blood-draw dates (healthRecord.drawDate / h.drawDate),
+  // not triage creation dates.
+  const currentDrawDate = healthRecord?.drawDate
+    ? new Date(healthRecord.drawDate)
+    : new Date(triage.createdAt);
   const buildChartData = (markerName) => {
-    const current = markers.find(m => matchesMarkerName(m.name, markerName));
-    if (!current || current.value === undefined || current.value === null) return null;
-
-    const currVal = parseFloat(current.value);
-    if (isNaN(currVal)) return null;
-
-    // Current draw date — prefer healthRecord.drawDate, fall back to triage.createdAt
-    const currentDrawDate = healthRecord?.drawDate
-      ? new Date(healthRecord.drawDate)
-      : new Date(triage.createdAt);
-
-    // Collect prior draws oldest → newest.
-    // h.drawDate is now populated by HealthRecordService.toTriageResponse() from the
-    // health_records.draw_date column — this is the actual blood draw date, not triage date.
-    // h.claudeRawResponse contains the full Claude JSON to extract marker values from.
-    const historicalPts = history.map(h => {
-      // Parse marker values from Claude's raw response stored in triage_results table
-      const parsed = parseJson(h.claudeRawResponse);
-      const hMarkers = buildMarkers(parsed);
-      const found = hMarkers.find(m => matchesMarkerName(m.name, markerName));
-      if (!found) return null;
-      const val = parseFloat(found.value);
-      if (isNaN(val)) return null;
-      // Use drawDate (from health record) — populated by backend fix
-      // Fall back to createdAt if drawDate not present (old records)
-      const drawDate = h.drawDate
-        ? new Date(h.drawDate)
-        : new Date(h.createdAt);
-      return { val, drawDate };
-    }).filter(Boolean).reverse(); // oldest first (reverse since history is newest-first)
-
-    const allPoints  = [...historicalPts.map(p => p.val), currVal];
-    const allDates   = [...historicalPts.map(p => p.drawDate), currentDrawDate];
-
-    // Compute x positions as REAL month offsets from the current draw (x=0)
-    // e.g. a draw 8 months ago → x = -8
-    // Fractional months so same-month draws don't collapse onto one x.
-    const monthDiff = (d1, d2) => (d1 - d2) / (30.4375 * 24 * 3600 * 1000);
-
-    const xPositions = allDates.map(d => monthDiff(d, currentDrawDate));
-    // xPositions last element is always 0 (current draw)
-
-    // Auto-scale Y: must accommodate historical values AND projections AND threshold.
-    // We estimate the worst-case projection endpoint here to ensure it fits in the chart.
-    const minVal = Math.min(...allPoints);
-    const maxVal = Math.max(...allPoints);
-    const range  = maxVal - minVal || maxVal * 0.2 || 1;
-
-    // Estimate slope for projection (simplified — same logic as TrajChart)
-    let estSlope = 0;
-    if (allDates.length > 1) {
-      const d1 = allDates[allDates.length - 2];
-      const d2 = allDates[allDates.length - 1];
-      const mo = monthDiff(d2, d1);
-      estSlope = mo > 0 ? (allPoints[allPoints.length-1] - allPoints[allPoints.length-2]) / mo : 0;
-    }
-    const cappedEst = Math.max(-Math.abs(currVal)*0.025, Math.min(Math.abs(currVal)*0.025, estSlope));
-    const projMax = currVal + cappedEst * 24;   // worst-case status-quo at 24mo
-    const projMin = currVal - Math.abs(cappedEst) * 24; // worst-case intervention at 24mo
-
-    // Threshold might be outside historical range — include it
-    const thresholdVal = (() => {
-      if (!current.range) return null;
-      const m = current.range.match(/[\d.]+/);
-      return m ? parseFloat(m[0]) : null;
-    })();
-
-    const allVals = [...allPoints, projMax, projMin, thresholdVal].filter(v => v != null && !isNaN(v));
-    const trueMin = Math.min(...allVals);
-    const trueMax = Math.max(...allVals);
-    const trueRange = trueMax - trueMin || trueMax * 0.2 || 1;
-
-    // 20% padding above and below the full range (historical + projections + threshold)
-    const pad = Math.max(trueRange * 0.20, currVal * 0.05, 0.3);
-    const yMin = +(Math.max(0, trueMin - pad)).toFixed(1);
-    const yMax = +(trueMax + pad).toFixed(1);
-
-    // Extract threshold from range string e.g. "<5.7" → 5.7, ">60" → 60, "30-60" → 30
-    let threshold = null;
-    if (current.range) {
-      const m = current.range.match(/[\d.]+/);
-      if (m) threshold = parseFloat(m[0]);
-    }
-
-    // Slope per month using REAL date difference between last two draws
-    // Use allDates directly (Date objects) — more reliable than xPositions
-    let slope = 0;
-    if (allDates.length > 1) {
-      const d1 = allDates[allDates.length - 2];
-      const d2 = allDates[allDates.length - 1]; // current draw date
-      const monthsApart = (d2.getFullYear() - d1.getFullYear()) * 12
-                        + (d2.getMonth() - d1.getMonth());
-      const dy = allPoints[allPoints.length - 1] - allPoints[allPoints.length - 2];
-      slope = monthsApart > 0 ? dy / monthsApart : 0;
-    } else {
-      slope = currVal * 0.01; // ~1% per month if only one draw
-    }
-
-    const velocity = Math.abs(slope) < 0.001
-      ? 'Stable'
-      : `${slope > 0 ? '+' : ''}${(slope * 6).toFixed(2)} ${current.unit} / 6mo`;
-
-    return {
-      markerName: current.name,
-      unit: current.unit || '',
-      points: allPoints,
-      xPositions,          // real month offsets from current draw
-      drawDates: allDates, // actual Date objects for X axis labels
-      currentDrawDate,
-      // V89 — the stored intervention date, set once by the first report drawn
-      // since the patient registered and overridable by a navigator. Null when
-      // no report qualifies; the chart then draws no marker and no window.
-      interventionDate: patient?.interventionStartDate || null,
-      yMin, yMax, threshold,
-      band: current.status === 'bad' ? 'bad' : current.status === 'warn' ? 'warn' : 'good',
-      velocity,
-      slope,
-    };
+    const cd = buildMarkerChartData(
+      markerName, markers, history, currentDrawDate,
+      (h) => buildMarkers(parseJson(h.claudeRawResponse)),
+    );
+    if (!cd) return null;
+    // V89 — the stored intervention date, set once by the first report drawn since
+    // the patient registered and overridable by a navigator; null when none.
+    return { ...cd, interventionDate: patient?.interventionStartDate || null };
   };
 
   // Markers the doctor flagged come first (all of them), then the markers with
@@ -2944,7 +2904,7 @@ export default function TriageReportModal({
 }) {
   const [tab, setTab] = useState('overview');
   // Earlier draws only — never the report being viewed or another row for the same draw day.
-  const triageHistory = priorDraws(rawTriageHistory, triageResult, healthRecord?.drawDate || triageResult?.drawDate || triageResult?.createdAt);
+  const triageHistory = priorDraws(rawTriageHistory, triageResult, healthRecord?.drawDate || triageResult?.drawDate || triageResult?.createdAt).slice(0, 8);
   // Lifestyle points the Lifestyle tab fetched after the report opened (see LifestyleTab's onLoaded).
   const [lifestyleLive, setLifestyleLive] = useState(null);
   // Staff (navigator/doctor) can preview the report exactly as the patient sees

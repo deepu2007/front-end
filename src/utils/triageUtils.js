@@ -374,6 +374,7 @@ export function buildTrajectoryProjection({ markerName, last, slope, threshold, 
   return {
     higherIsBetter,
     cappedSlope,
+    clampedTarget,
     sq24,
     int24,
     sqPts,
@@ -542,13 +543,19 @@ export function buildMarkerChartData(markerName, markers, history, currentDrawDa
   const allDates  = [...historicalPts.map(p => p.drawDate), currentDrawDate];
   const xPositions = allDates.map(d => monthDiff(d, currentDrawDate));
 
-  // Slope from the last two draws, using real dates rather than index spacing.
+  // Slope across ALL draws: a least-squares line through every (date, value),
+  // with real dates rather than index spacing. Using only the last two draws let
+  // one close-together pair (e.g. 26 Jun and 1 Aug) overrule a longer history.
+  // With exactly two draws this is the same as the old two-point slope.
   let slope = 0;
   if (allDates.length > 1) {
-    const d1 = allDates[allDates.length - 2];
-    const d2 = allDates[allDates.length - 1];
-    const mo = monthDiff(d2, d1);
-    slope = mo > 0 ? (allPoints[allPoints.length - 1] - allPoints[allPoints.length - 2]) / mo : 0;
+    const ts = allDates.map(d => monthDiff(d, allDates[0]));
+    const n = ts.length;
+    const mt = ts.reduce((a, b) => a + b, 0) / n;
+    const mv = allPoints.reduce((a, b) => a + b, 0) / n;
+    const sxx = ts.reduce((a, t) => a + (t - mt) ** 2, 0);
+    const sxy = ts.reduce((a, t, i) => a + (t - mt) * (allPoints[i] - mv), 0);
+    slope = sxx > 0 ? sxy / sxx : 0;
   } else {
     slope = currVal * 0.01;                          // ~1%/month with a single draw
   }
@@ -601,8 +608,10 @@ export function buildMarkerChartData(markerName, markers, history, currentDrawDa
  * Earlier draws to compare the current report with. History comes from
  * /triage-history, which can include the report being viewed (or another row
  * for the same draw date, e.g. a re-uploaded file); comparing a result with
- * itself shows "no change" and a duplicate point. A draw counts as earlier
- * only if it is a different report AND was drawn on a different day.
+ * itself shows "no change" and a duplicate point; it also holds NEWER reports
+ * when an older one is opened, which would plot the trajectory backwards
+ * (21 Aug "before" 13 Aug). A draw counts as earlier only if it is a different
+ * report AND was drawn on an earlier day. Returned newest-first by draw date.
  */
 export function priorDraws(history, triage, currentDrawDate) {
   const day = (d) => {
@@ -615,6 +624,72 @@ export function priorDraws(history, triage, currentDrawDate) {
   return (Array.isArray(history) ? history : []).filter(h => {
     if (triage?.id && h.id === triage.id) return false;
     const hd = day(h.drawDate || h.createdAt);
-    return !(cur && hd && hd === cur);
-  });
+    return !(cur && hd && hd >= cur);
+  }).sort((a, b) => (day(b.drawDate || b.createdAt) || '').localeCompare(day(a.drawDate || a.createdAt) || ''));
+}
+
+// Minimum time between the FIRST and LAST draw before a 24-month prediction is
+// shown. The trend is fitted across all draws, so a latest draw close to the one
+// before it is fine as long as the history as a whole spans enough time; two draws
+// only days apart extrapolate a trend from noise (8 days apart turned uric acid
+// 4.8 -> 6.78 into "10.9").
+export const MIN_PROJECTION_GAP_MONTHS = 2;
+const MONTH_MS = 30.4375 * 24 * 3600 * 1000;
+
+/**
+ * Everything the "Where it's heading" block shows for one marker, shared by the
+ * on-screen card and the PDF so both quote the same figures and dates.
+ *
+ *  canProject  false when the last two draws are < MIN_PROJECTION_GAP_MONTHS apart
+ *              (or there is only one draw) — then no predicted values are shown.
+ *  planStart / planEnd   the stored intervention date and its 12-month window end;
+ *              null when the patient has none.
+ *  startOffset / endOffset / todayOffset   months after the latest draw (clamped to
+ *              0..24), for placing the plan window and "Today" on the chart's axis;
+ *              a plan that began before the latest draw is cut off at the left edge.
+ *  sq24 / int24 / decimals / endDate   predicted values and the date they refer to
+ *              (latest draw + 24 months).
+ *  same        both paths end at the same value (the marker holds or improves
+ *              regardless), so one line is shown instead of two figures.
+ */
+export function buildHeadingInfo({ markerName, drawDates, last, slope, threshold, yMin, yMax, interventionDate, today = new Date() }) {
+  const dates = (drawDates || []).map(d => (d instanceof Date ? d : new Date(d)));
+  const n = dates.length;
+  const lastDraw = n ? dates[n - 1] : null;
+  const gapMonths = n > 1 ? (dates[n - 1] - dates[0]) / MONTH_MS : 0;
+  const canProject = n > 1 && gapMonths >= MIN_PROJECTION_GAP_MONTHS;
+
+  const iv = interventionDate ? new Date(interventionDate) : null;
+  const planStart = iv && !Number.isNaN(iv.getTime()) ? iv : null;
+  const planEnd = planStart ? new Date(planStart.getFullYear() + 1, planStart.getMonth(), planStart.getDate()) : null;
+  const off = (d) => (lastDraw && d ? Math.max(0, (d - lastDraw) / MONTH_MS) : 0);
+
+  // Forecast horizon: the end of the plan window (plan start + 12 months) when it
+  // is still ahead of the latest reading, otherwise 24 months after it.
+  const planAhead = planEnd && lastDraw && planEnd - lastDraw >= MONTH_MS;
+  const endDate = !lastDraw ? null
+    : planAhead ? planEnd
+    : new Date(lastDraw.getFullYear(), lastDraw.getMonth() + 24, lastDraw.getDate());
+  const horizonMonths = lastDraw ? Math.min(24, off(endDate)) : 0;
+
+  const base = { canProject, gapMonths, planStart, planEnd, endDate, lastDraw, horizonMonths, planAhead: !!planAhead,
+    startOffset: Math.min(24, off(planStart)), endOffset: Math.min(24, off(planEnd)), todayOffset: Math.min(24, off(today)) };
+  if (!canProject) return base;
+
+  const pr = buildTrajectoryProjection({ markerName, last, slope, threshold, yMin, yMax });
+  // Values at the horizon h (months): no action continues the capped trend; with
+  // action moves toward the target along the same curve the 24-month path uses
+  // (55% of the way by month 12, all of it by 24), and is never worse than
+  // standing still or than no action.
+  const h = horizonMonths;
+  const frac = h <= 12 ? 0.55 * (h / 12) : 0.55 + 0.45 * ((h - 12) / 12);
+  const sqH = +(last + pr.cappedSlope * h).toFixed(2);
+  const rawInt = last + (pr.clampedTarget - last) * frac;
+  const intH = +(pr.higherIsBetter ? Math.max(rawInt, last, sqH) : Math.min(rawInt, last, sqH)).toFixed(2);
+  return {
+    ...base, ...pr, sqH, intH,
+    sqIsBad: pr.higherIsBetter ? sqH < last : sqH > last,
+    intIsGood: pr.higherIsBetter ? intH > last : intH < last,
+    same: sqH === intH,
+  };
 }

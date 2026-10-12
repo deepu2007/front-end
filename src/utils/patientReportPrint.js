@@ -24,6 +24,7 @@
 // lives there (the chart SVG, marker parsing) is handed in via `helpers` so the
 // two files do not import each other.
 
+import { buildTimelineSvg } from './trajectoryTimeline';
 import {
   buildActionPlan,
   deserializeActionPlan,
@@ -31,6 +32,8 @@ import {
   matchesMarkerName,
   isHigherBetter,
   priorDraws,
+  buildHeadingInfo,
+  MIN_PROJECTION_GAP_MONTHS,
 } from './triageUtils';
 
 // ── small helpers ──────────────────────────────────────────────────────────
@@ -148,42 +151,51 @@ const glossaryFor = (name) => {
 
 // ── the document ───────────────────────────────────────────────────────────
 
-// Sparkline of the real draws only (no projections): dots at their dates, the
-// value above the first/last (or every dot when few), the first and last dates
-// anchored to the chart edges so labels can never run into each other, and a
-// dashed reference-threshold line.
-const sparkSvg = (cd, band) => {
-  const W = 620, H = 150, L = 14, R = 14, T = 30, B = 44;
-  const col = band === 'bad' ? '#8C2A2F' : band === 'warn' ? '#8A6A1F' : '#1F6F6A';
-  const pts = cd.points.map((v, i) => ({ v, t: new Date(cd.drawDates[i]).getTime() }));
-  const n = pts.length;
-  const t0 = pts[0].t, t1 = pts[n - 1].t;
-  const vals = pts.map(p => p.v).concat(cd.threshold != null ? [cd.threshold] : []);
-  let lo = Math.min(...vals), hi = Math.max(...vals);
-  if (hi === lo) { hi += 1; lo -= 1; }
-  const pad = (hi - lo) * 0.12; lo -= pad; hi += pad;
-  const x = (p, i) => L + (t1 === t0 ? (W - L - R) * (i / Math.max(1, n - 1)) : ((p.t - t0) / (t1 - t0)) * (W - L - R));
-  const y = v => T + (1 - (v - lo) / (hi - lo)) * (H - T - B);
-  const dec = cd.yMax < 20 ? 1 : 0;
-  const fmtD = t => new Date(t).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
-  const line = pts.map((p, i) => `${i ? 'L' : 'M'}${x(p, i).toFixed(1)},${y(p.v).toFixed(1)}`).join(' ');
-  const area = `${line} L${x(pts[n - 1], n - 1).toFixed(1)},${H - B} L${x(pts[0], 0).toFixed(1)},${H - B} Z`;
-  const th = cd.threshold != null
-    ? `<line x1="${L}" x2="${W - R}" y1="${y(cd.threshold).toFixed(1)}" y2="${y(cd.threshold).toFixed(1)}" stroke="#8C2A2F" stroke-width="1" stroke-dasharray="4 3"/>
-       <text x="${W - R}" y="${(y(cd.threshold) - 4).toFixed(1)}" text-anchor="end" font-size="9" fill="#8C2A2F">Reference ${esc(String(cd.threshold))}</text>` : '';
-  const dots = pts.map((p, i) => `<circle cx="${x(p, i).toFixed(1)}" cy="${y(p.v).toFixed(1)}" r="${i === n - 1 ? 5 : 3.5}" fill="${col}"/>`).join('');
-  const vtxt = pts.map((p, i) => {
-    if (n > 6 && i !== 0 && i !== n - 1) return '';
-    const anchor = i === 0 ? 'start' : i === n - 1 ? 'end' : 'middle';
-    return `<text x="${x(p, i).toFixed(1)}" y="${(y(p.v) - 9).toFixed(1)}" text-anchor="${anchor}" font-size="11" font-weight="700" fill="#1B2A41">${p.v.toFixed(dec)}</text>`;
-  }).join('');
-  return `<svg viewBox="0 0 ${W} ${H}" width="100%" style="display:block;margin:4px 0 2px" xmlns="http://www.w3.org/2000/svg">
-    <path d="${area}" fill="${col}" fill-opacity=".10"/>${th}
-    <path d="${line}" fill="none" stroke="${col}" stroke-width="2.2" stroke-linejoin="round"/>${dots}${vtxt}
-    <line x1="${L}" x2="${W - R}" y1="${H - B + 6}" y2="${H - B + 6}" stroke="#D8D2C2"/>
-    <text x="${L}" y="${H - 12}" text-anchor="start" font-size="10" fill="#4A5568">${fmtD(t0)}</text>
-    <text x="${W - R}" y="${H - 12}" text-anchor="end" font-size="10" fill="#4A5568">${fmtD(t1)}</text>
-  </svg>`;
+// "Where it's heading": plan start date plus the 24-month prediction with and
+// without action, from the same buildHeadingInfo the on-screen card uses.
+// No prediction when the last two draws are under MIN_PROJECTION_GAP_MONTHS apart.
+const headingHtml = (cd, interventionDate) => {
+  const info = buildHeadingInfo({
+    markerName: cd.markerName, drawDates: cd.drawDates, last: cd.last, slope: cd.slope,
+    threshold: cd.threshold, yMin: cd.yMin, yMax: cd.yMax, interventionDate,
+  });
+  const mon = (d) => d.toLocaleDateString('en-IN', { month: 'short', year: 'numeric' });
+  const day = (d) => d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+  const unit = esc(friendlyUnit(cd.unit));
+  const dec = info.decimals ?? (cd.yMax < 20 ? 1 : 0);
+  const f = (v) => Number(v).toFixed(dec);
+  const plan = info.planStart
+    ? `<div class="fc-plan"><div class="fc-l">Your plan</div><div class="fc-big">Started ${esc(day(info.planStart))}</div><div class="fc-sub">12-month window · review by ${esc(mon(info.planEnd))}</div></div>` : '';
+  if (!info.canProject) {
+    return `<div class="fc-row">${plan}<div class="fc-none">Not enough history to project yet. Predictions appear once your last two draws are at least ${MIN_PROJECTION_GAP_MONTHS} months apart.</div></div>`;
+  }
+  const delta = (v) => { const x = v - cd.last; return `${x > 0 ? '▲' : '▼'} ${Math.abs(x).toFixed(dec)} ${x > 0 ? 'higher' : 'lower'}`; };
+  if (info.same) {
+    return `<div class="fc-row">${plan}<div class="fc-same"><b>${f(info.sqH)}</b> ${unit} by ${esc(mon(info.endDate))} — ${info.sqH !== cd.last ? 'already moving the right way; expected to keep going with or without action.' : 'expected to hold steady with or without action.'}</div></div>`;
+  }
+  return `<div class="fc-row">${plan}
+    <div class="fc-tile bad"><div class="fc-l">${esc(mon(info.endDate))} · no action</div><div class="fc-v">${f(info.sqH)} <small>${unit}</small></div><div class="fc-d">${delta(info.sqH)}</div></div>
+    <div class="fc-tile good"><div class="fc-l">${esc(mon(info.endDate))} · with action</div><div class="fc-v">${f(info.intH)} <small>${unit}</small></div><div class="fc-d">${delta(info.intH)}</div></div>
+  </div>`;
+};
+
+
+// One chart: every reading (values + dates), the plan-start date, and the 24-month
+// with/without-action paths, from the same builder the on-screen Trajectory card uses.
+const timelineHtml = (cd, planStart) => {
+  const info = buildHeadingInfo({
+    markerName: cd.markerName, drawDates: cd.drawDates, last: cd.last, slope: cd.slope,
+    threshold: cd.threshold, yMin: cd.yMin, yMax: cd.yMax, interventionDate: planStart,
+  });
+  const col = cd.band === 'bad' ? '#8C2A2F' : cd.band === 'warn' ? '#8A6A1F' : '#1F6F6A';
+  return `<div style="max-width:500px;margin:0 auto">${buildTimelineSvg({
+    points: cd.points, dates: cd.drawDates, decimals: cd.yMax < 20 ? 1 : 0, planStart,
+    forecast: info.canProject ? { sqH: info.sqH, intH: info.intH, endDate: info.endDate } : null,
+    palette: {
+      line: col, area: 'rgba(138,106,31,.10)', dot: col, ring: '#FFFFFF', ink: '#1B2A41', muted: '#4A5568',
+      plan: '#7A5A10', planSoft: '#FDF3E3', bad: '#8C2A2F', good: '#245A33', font: '"Inter Tight",sans-serif',
+    },
+  })}</div>`;
 };
 
 export const buildPatientPrintHtml = ({
@@ -429,10 +441,11 @@ ${gloss.length ? `<div class="keep">
     <div><div class="tname">${esc(friendlyName(cd.markerName))}</div>${isFlagged ? '<span class="flag-tag">Flagged by your doctor</span>' : ''}</div>
     <div class="tnow">${cd.last.toFixed(d)} <span class="unit">${esc(friendlyUnit(cd.unit))}</span></div>
   </div>
-  ${sparkSvg(cd, cd.band)}
+  ${timelineHtml(cd, patient?.interventionStartDate)}
   <div class="tstats">
     <div><div class="tl">Trend</div><div class="tv" style="color:${velColor}">${esc(friendlyUnit(cd.velocity))}</div></div>
   </div>
+  ${headingHtml(cd, patient?.interventionStartDate)}
 </div>`;
     }).join('');
 
@@ -659,6 +672,19 @@ em{font-style:italic}
 .tname{font-family:"Cormorant Garamond",serif;font-size:19px;font-weight:600;display:inline}
 .tnow{font-family:"Cormorant Garamond",serif;font-size:24px;font-weight:600}
 .tstats{display:grid;grid-template-columns:1fr;gap:10px;margin-top:6px;padding:9px 12px;background:#F6F1E4;border-radius:9px}
+.fc-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));gap:8px;margin-top:8px;break-inside:avoid}
+.fc-plan{background:#FDF3E3;border:1px solid #F0DCB6;border-radius:10px;padding:8px 10px;grid-column:span 1}
+.fc-tile{border-radius:10px;padding:8px 10px;border:1px solid transparent}
+.fc-tile.bad{background:#FDF0F0;border-color:#F2D4D4}.fc-tile.good{background:#E8F5EE;border-color:#C9E6D6}
+.fc-l{font-size:8.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#7A5A10}
+.fc-tile.bad .fc-l,.fc-tile.bad .fc-d{color:#8C2A2F}.fc-tile.good .fc-l,.fc-tile.good .fc-d{color:#245A33}
+.fc-big{font-family:"Cormorant Garamond",serif;font-size:16px;font-weight:600;line-height:1.15;color:#0F1C30;margin-top:3px}
+.fc-sub{font-size:9px;color:#4A5568;margin-top:1px}
+.fc-v{font-family:"Cormorant Garamond",serif;font-size:21px;font-weight:600;line-height:1.1;color:#1A2841;margin-top:3px}
+.fc-v small{font-family:"Inter Tight",sans-serif;font-size:9.5px;font-weight:400;color:#4A5568}
+.fc-d{font-size:9.5px;font-weight:700;margin-top:1px}
+.fc-same,.fc-none{grid-column:span 2;background:#F6F1E4;border-radius:10px;padding:9px 11px;font-size:10.5px;color:#4A5568;align-self:stretch;display:flex;align-items:center;gap:4px}
+.fc-same b{font-family:"Cormorant Garamond",serif;font-size:18px;color:#245A33}
 .tl{font-size:9px;letter-spacing:.06em;text-transform:uppercase;color:#4A5568;line-height:1.3;margin-bottom:2px}
 .tv{font-family:"Cormorant Garamond",serif;font-size:16px;font-weight:600}
 
