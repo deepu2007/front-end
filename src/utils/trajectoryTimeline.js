@@ -31,11 +31,21 @@ export function buildTimelineSvg({
   const xs = hasF ? L + 0.5 * (W - L - R) : W - R;     // where readings end / forecast starts
   const xe = hasF ? W - R - 6 : W - R;
 
-  const xOf = (t) => {
-    if (t <= tl) return tl === t0 ? L : L + ((t - t0) / (tl - t0)) * (xs - L);
-    return hasF && te > tl ? xs + ((Math.min(t, te) - tl) / (te - tl)) * (xe - xs) : xs;
+  // Readings are spaced EQUALLY (index, not date) so close-together draws never pile up;
+  // a date that falls between two readings (plan start, today) is interpolated between
+  // their positions. The forecast part is spaced by real date.
+  const step = n > 1 ? (xs - L) / (n - 1) : 0;
+  const xi = (i) => L + step * i;
+  const xHist = (t) => {
+    if (t <= ts[0]) return L;
+    for (let i = 0; i < n - 1; i++) {
+      if (t <= ts[i + 1]) return ts[i + 1] === ts[i] ? xi(i + 1) : xi(i) + ((t - ts[i]) / (ts[i + 1] - ts[i])) * step;
+    }
+    return xs;
   };
-  const xi = (i) => (tl === t0 ? L + (xs - L) * (i / Math.max(1, n - 1)) : xOf(ts[i]));
+  const xOf = (t) => (t <= tl
+    ? xHist(t)
+    : hasF && te > tl ? xs + ((Math.min(t, te) - tl) / (te - tl)) * (xe - xs) : xs);
 
   const vals = [...points];
   if (hasF) vals.push(forecast.sqH, forecast.intH);
@@ -44,7 +54,7 @@ export function buildTimelineSvg({
   const pad = (hi - lo) * 0.16; lo -= pad; hi += pad;
   const y = (v) => T + (1 - (v - lo) / (hi - lo)) * (H - T - B);
   const axisY = H - B + 6;
-  const f = (v) => Number(v).toFixed(decimals);
+  const f = (v) => Number(v).toFixed(decimals);   // forecast values: same rounding as the tiles below the chart
   const fmt = (t, year) => new Date(t).toLocaleDateString('en-IN',
     year ? { day: 'numeric', month: 'short', year: 'numeric' } : { day: 'numeric', month: 'short' });
   const fmtMY = (t) => new Date(t).toLocaleDateString('en-IN', { month: 'short', year: 'numeric' });
@@ -63,10 +73,20 @@ export function buildTimelineSvg({
     }
     if (ps > t0 && ps < (hasF ? te : tl)) {
       const px = xOf(ps);
-      const label = `Plan started ${fmt(ps, false)}`;
-      const anchor = px + 4 + label.length * 4.9 > xs - 4 && px < xs ? 'end' : 'start';
+      // Label goes right of the marker if it fits before the forecast divider, else left if it
+      // fits inside the chart; a shorter wording is tried before giving the label up.
+      const right = (hasF && px < xs ? xs : hasF ? xe : W - R) - 4;
+      let labelSvg = '';
+      for (const label of [`Plan started ${fmt(ps, false)}`, 'Plan start']) {
+        const w = label.length * 4.9;
+        const anchor = px + 4 + w <= right ? 'start' : px - 4 - w >= L ? 'end' : null;
+        if (anchor) {
+          labelSvg = `<text x="${(anchor === 'end' ? px - 4 : px + 4).toFixed(1)}" y="${(axisY - 6).toFixed(1)}" text-anchor="${anchor}" font-size="8.5" font-weight="700" style="fill:${c.plan};font-family:${c.font}">${esc(label)}</text>`;
+          break;
+        }
+      }
       planMark = `<line x1="${px.toFixed(1)}" x2="${px.toFixed(1)}" y1="${T - 14}" y2="${axisY}" style="stroke:${c.plan}" stroke-width="1.5" stroke-dasharray="4 3"/>
-    <text x="${(anchor === 'end' ? px - 4 : px + 4).toFixed(1)}" y="${(axisY - 6).toFixed(1)}" text-anchor="${anchor}" font-size="8.5" font-weight="700" style="fill:${c.plan};font-family:${c.font}">${esc(label)}</text>`;
+    ${labelSvg}`;
     }
   }
 
@@ -103,23 +123,42 @@ export function buildTimelineSvg({
   // ── readings ────────────────────────────────────────────────────────────
   const dots = points.map((v, i) =>
     `<circle cx="${xi(i).toFixed(1)}" cy="${y(v).toFixed(1)}" r="${i === n - 1 ? 5 : 4}" style="fill:${i === n - 1 ? c.dot : c.ring};stroke:${c.dot}" stroke-width="2"/>`).join('');
-  const vtxt = points.map((v, i) => {
-    const anchor = i === 0 ? 'start' : i === n - 1 && !hasF ? 'end' : 'middle';
-    return `<text x="${xi(i).toFixed(1)}" y="${(y(v) - 9).toFixed(1)}" text-anchor="${anchor}" font-size="11" font-weight="700" style="fill:${c.ink};font-family:${c.font}">${f(v)}</text>`;
-  }).join('');
+  // Labels that would overlap are left out (the point itself always stays): the last reading
+  // and the first win, then the rest in order, each kept only if it clears every kept label.
+  const keepNonOverlapping = (items) => {
+    const last = items.length - 1;
+    const order = [last, ...(last > 0 ? [0] : []), ...items.map((_, i) => i).filter(i => i !== 0 && i !== last)];
+    const kept = [];
+    for (const i of order) {
+      const it = items[i];
+      if (kept.every(k => it.end + 4 <= k.start || it.start >= k.end + 4)) kept.push({ ...it, i });
+    }
+    return new Set(kept.map(k => k.i));
+  };
+  const extent = (cx, w, anchor) => anchor === 'start' ? [cx, cx + w] : anchor === 'end' ? [cx - w, cx] : [cx - w / 2, cx + w / 2];
+  const anchorOf = (i) => (i === 0 ? 'start' : i === n - 1 && !hasF ? 'end' : 'middle');
+  const num = (v) => String(Number(Number(v).toFixed(2)));
 
-  // Date labels; one that would touch the previous drops to a second row.
-  let prevEnd = -Infinity, prevRow = 1;
-  const dl = points.map((_, i) => {
-    const text = fmt(ts[i], i === 0 || (i === n - 1 && !hasF));
-    const w = text.length * CHAR_W;
-    const anchor = i === 0 ? 'start' : i === n - 1 && !hasF ? 'end' : 'middle';
-    const cx = xi(i);
-    const start = anchor === 'start' ? cx : anchor === 'end' ? cx - w : cx - w / 2;
-    const row = start < prevEnd + 4 ? (prevRow === 0 ? 1 : 0) : 0;
-    prevEnd = start + w; prevRow = row;
-    return `<text x="${cx.toFixed(1)}" y="${(axisY + 13 + row * 12).toFixed(1)}" text-anchor="${anchor}" font-size="10" style="fill:${c.muted};font-family:${c.font}">${esc(text)}</text>`;
+  const vItems = points.map((v, i) => {
+    const w = num(v).length * 6.6, [start, end] = extent(xi(i), w, anchorOf(i));
+    return { start, end };
   });
+  const vKeep = keepNonOverlapping(vItems);
+  const vtxt = points.map((v, i) => vKeep.has(i)
+    ? `<text x="${xi(i).toFixed(1)}" y="${(y(v) - 9).toFixed(1)}" text-anchor="${anchorOf(i)}" font-size="11" font-weight="700" style="fill:${c.ink};font-family:${c.font}">${num(v)}</text>`
+    : '').join('');
+
+  const dTexts = points.map((_, i) => fmt(ts[i], i === 0 || (i === n - 1 && !hasF)));
+  const dItems = dTexts.map((t, i) => {
+    const [start, end] = extent(xi(i), t.length * CHAR_W, anchorOf(i));
+    return { start, end };
+  });
+  // The forecast end label ("Apr 2027") also takes part, so a reading label can't run under it.
+  if (hasF) { const t = fmtMY(te); dItems.push({ start: xe - t.length * CHAR_W, end: xe }); }
+  const dKeepAll = keepNonOverlapping(dItems);
+  const dl = dTexts.map((t, i) => dKeepAll.has(i)
+    ? `<text x="${xi(i).toFixed(1)}" y="${(axisY + 13).toFixed(1)}" text-anchor="${anchorOf(i)}" font-size="10" style="fill:${c.muted};font-family:${c.font}">${esc(t)}</text>`
+    : '');
   if (hasF) {
     dl.push(`<text x="${xe.toFixed(1)}" y="${(axisY + 13).toFixed(1)}" text-anchor="end" font-size="10" style="fill:${c.muted};font-family:${c.font}">${esc(fmtMY(te))}</text>`);
   }
