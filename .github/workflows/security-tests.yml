@@ -6,9 +6,29 @@ name: Security Tests
 # PreviuAgenticPlatform (its own source-only checks moved into that repo,
 # see PreviuAgenticPlatform#260). See security-tests/README.md.
 #
-# Before this workflow can do anything useful, the sec-* test accounts need
-# bootstrapping once on the target environment — see
-# security-tests/seed/seed-via-api.mjs and the secrets list below.
+# Reuses the SAME secrets the existing "Doctor Portal Integration Tests"
+# workflow already relies on (PREVIU_API_URL, DOCTOR_EMAIL/PASSWORD,
+# NAVIGATOR_EMAIL/PASSWORD, PATIENT_PHONE/PASSWORD) rather than inventing a
+# parallel SECURITY_TESTS_* set — those are already confirmed-accurate and
+# already pointed at the right environment. This gets a useful first run with
+# ZERO new secrets to create.
+#
+# What that does and doesn't cover:
+#   - DOCTOR, and "some staff role" (ADMIN or HEALTH_NAVIGATOR — the existing
+#     NAVIGATOR_EMAIL account's exact role isn't pinned down anywhere, same
+#     ambiguity tests/lib.js already lives with) are fully exercised.
+#   - PATIENT_PHONE/PASSWORD becomes "Patient A". With no second patient
+#     configured, g02 (the cross-patient IDOR matrix — the single most
+#     valuable grey-box suite) cleanly skips rather than failing; same for
+#     anything that specifically needs a dedicated ADMIN or SUPPORT_STAFF
+#     account. The harness is built to degrade like this (see lib.js
+#     sessions.*) rather than hard-fail on a role nobody configured.
+#   - To get full coverage (a second patient, a dedicated ADMIN distinct from
+#     whichever role NAVIGATOR_EMAIL actually is, a SUPPORT_STAFF account),
+#     run security-tests/seed/seed-via-api.mjs once and add its output as
+#     PATIENT_B_PHONE/PATIENT_B_PASSWORD, SUPPORT_EMAIL/PASSWORD, etc. — same
+#     secret names security-tests/.env.example documents, no SECURITY_TESTS_
+#     prefix.
 on:
   push:
     branches: [main]
@@ -39,8 +59,7 @@ jobs:
       - name: Run security tests (black-box, grey-box, static) against QA/UAT
         working-directory: security-tests
         env:
-          API_URL: ${{ secrets.SECURITY_TESTS_API_URL }}
-          FRONTEND_URL: ${{ secrets.SECURITY_TESTS_FRONTEND_URL }}
+          API_URL: ${{ secrets.PREVIU_API_URL }}
           # Intentionally OFF by default: the target is a SHARED environment,
           # not a disposable per-run instance, so writes here are writes other
           # people's QA testing can see. Flip to '1' only for a deliberate,
@@ -48,23 +67,26 @@ jobs:
           ALLOW_MUTATING: '0'
           RATE_LIMIT_TESTS: '1'
           LLM_TESTS: '0'
-          ADMIN_EMAIL: ${{ secrets.SECURITY_TESTS_ADMIN_EMAIL }}
-          ADMIN_PASSWORD: ${{ secrets.SECURITY_TESTS_ADMIN_PASSWORD }}
-          NAVIGATOR_EMAIL: ${{ secrets.SECURITY_TESTS_NAVIGATOR_EMAIL }}
-          NAVIGATOR_PASSWORD: ${{ secrets.SECURITY_TESTS_NAVIGATOR_PASSWORD }}
-          DOCTOR_EMAIL: ${{ secrets.SECURITY_TESTS_DOCTOR_EMAIL }}
-          DOCTOR_PASSWORD: ${{ secrets.SECURITY_TESTS_DOCTOR_PASSWORD }}
-          SUPPORT_EMAIL: ${{ secrets.SECURITY_TESTS_SUPPORT_EMAIL }}
-          SUPPORT_PASSWORD: ${{ secrets.SECURITY_TESTS_SUPPORT_PASSWORD }}
-          PATIENT_A_PHONE: ${{ secrets.SECURITY_TESTS_PATIENT_A_PHONE }}
-          PATIENT_A_PASSWORD: ${{ secrets.SECURITY_TESTS_PATIENT_A_PASSWORD }}
-          PATIENT_B_PHONE: ${{ secrets.SECURITY_TESTS_PATIENT_B_PHONE }}
-          PATIENT_B_PASSWORD: ${{ secrets.SECURITY_TESTS_PATIENT_B_PASSWORD }}
-          THYROCARE_WEBHOOK_SECRET: ${{ secrets.SECURITY_TESTS_THYROCARE_WEBHOOK_SECRET }}
+          # Reused as-is from the existing integration-test secrets:
+          DOCTOR_EMAIL: ${{ secrets.DOCTOR_EMAIL }}
+          DOCTOR_PASSWORD: ${{ secrets.DOCTOR_PASSWORD }}
+          NAVIGATOR_EMAIL: ${{ secrets.NAVIGATOR_EMAIL }}
+          NAVIGATOR_PASSWORD: ${{ secrets.NAVIGATOR_PASSWORD }}
+          PATIENT_A_PHONE: ${{ secrets.PATIENT_PHONE }}
+          PATIENT_A_PASSWORD: ${{ secrets.PATIENT_PASSWORD }}
+          # Not yet configured — see the file header for how to add these via
+          # seed/seed-via-api.mjs. Each is read as empty/undefined until then,
+          # and the dependent tests skip/report inconclusive rather than fail.
+          ADMIN_EMAIL: ${{ secrets.ADMIN_EMAIL }}
+          ADMIN_PASSWORD: ${{ secrets.ADMIN_PASSWORD }}
+          SUPPORT_EMAIL: ${{ secrets.SUPPORT_EMAIL }}
+          SUPPORT_PASSWORD: ${{ secrets.SUPPORT_PASSWORD }}
+          PATIENT_B_PHONE: ${{ secrets.PATIENT_B_PHONE }}
+          PATIENT_B_PASSWORD: ${{ secrets.PATIENT_B_PASSWORD }}
+          THYROCARE_WEBHOOK_SECRET: ${{ secrets.THYROCARE_WEBHOOK_SECRET }}
         run: |
           if [ -z "$API_URL" ]; then
-            echo "::error::SECURITY_TESTS_API_URL is not set as a repository secret."
-            echo "::error::Run security-tests/seed/seed-via-api.mjs once against your QA/UAT environment to bootstrap the sec-* test accounts, then add all the SECURITY_TESTS_* secrets this workflow reads (see security-tests/README.md)."
+            echo "::error::PREVIU_API_URL is not set as a repository secret (the same one 'Doctor Portal Integration Tests' already uses)."
             exit 1
           fi
           node run.js black grey static
