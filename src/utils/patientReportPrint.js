@@ -31,8 +31,9 @@ import {
   buildMarkerChartData,
   matchesMarkerName,
   isHigherBetter,
+  lifestyleReviewers,
   priorDraws,
-  } from './triageUtils';
+} from './triageUtils';
 
 // ── small helpers ──────────────────────────────────────────────────────────
 
@@ -451,10 +452,12 @@ ${actions.length ? ['P1', 'P2', 'P3'].map(p => {
 
   // ── 05 lifestyle ───────────────────────────────────────────────────────
   const lsItems = Array.isArray(triage?.lifestyleItems) ? triage.lifestyleItems : [];
+  const lsReviewers = lifestyleReviewers(lsItems);
+  const lsDate = lsReviewers.latest ? fmtDate(lsReviewers.latest) : '';
   const legacy = (triage?.lifestyleRecommendation || '').trim();
   const lifestyle = `
 ${secHead(sLifestyle, 'Lifestyle')}
-${lsItems.length ? `<div class="ls-badge">Reviewed by your doctor</div>
+${lsItems.length ? `<div class="ls-badge">Reviewed and approved by ${esc(lsReviewers.label || 'your doctor')}${lsDate ? ` · ${esc(lsDate)}` : ''}</div>
 <div class="ls keep">${lsItems.map(it => `
   <div class="ls-pt">
     <div class="ls-l">${esc(it.domain || '')}${it.timeWindow ? ` · ${esc(it.timeWindow)}` : ''}</div>

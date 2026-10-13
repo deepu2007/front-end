@@ -693,3 +693,17 @@ export function buildHeadingInfo({ markerName, drawDates, last, slope, threshold
     same: sqH === intH,
   };
 }
+
+/**
+ * Who approved the lifestyle points a patient sees: the distinct doctor names in the order
+ * they appear, and the most recent approval date. Empty names = the server did not say.
+ */
+export function lifestyleReviewers(items) {
+  const names = [];
+  let latest = null;
+  (items || []).forEach((i) => {
+    if (i?.reviewedByName && !names.includes(i.reviewedByName)) names.push(i.reviewedByName);
+    if (i?.reviewedAt && (!latest || new Date(i.reviewedAt) > new Date(latest))) latest = i.reviewedAt;
+  });
+  return { names, latest, label: names.join(' and ') };
+}

@@ -99,6 +99,28 @@ function AuthorBadge({ authorRole }) {
   );
 }
 
+// The doctor behind an item: "Approved by Dr. Priya Nair" when a doctor wrote it or accepted
+// an AI draft (the server only sends approvedByName in those cases), otherwise — for an
+// AI-generated item — an honest "not yet reviewed by a doctor". Navigator-added items say
+// nothing (their badge already names the navigator).
+function ApprovedBy({ item }) {
+  const base = { display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 12, fontFamily: 'var(--font-body)' };
+  if (item.approvedByName) {
+    const when = item.approvedAt
+      ? ` · ${new Date(item.approvedAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: '2-digit' })}`
+      : '';
+    return (
+      <span style={{ ...base, color: 'var(--green)', fontWeight: 500 }}>
+        <span aria-hidden="true">✓</span> Approved by {item.approvedByName}{when}
+      </span>
+    );
+  }
+  if (item.authorRole === 'AI') {
+    return <span style={{ ...base, color: 'var(--text-muted)' }}>Not yet reviewed by a doctor</span>;
+  }
+  return null;
+}
+
 function CreatedDate({ date }) {
   if (!date) return null;
   return (
@@ -250,6 +272,7 @@ function ActionItemCard({ item }) {
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
             <PriorityBadge priority={item.priority} />
             <AuthorBadge authorRole={item.authorRole} />
+            <ApprovedBy item={item} />
             <CreatedDate date={item.createdAt} />
             <DueDate date={item.dueDate} />
             {item.completed && (

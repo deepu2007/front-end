@@ -33,6 +33,7 @@ import {
   buildMarkerChartData,
   matchesMarkerName,
   isHigherBetter,
+  lifestyleReviewers,
   priorDraws,
 } from './triageUtils';
 import { headingHtml, timelineHtml, trajectoryCss } from './trajectoryPrintParts';
@@ -951,12 +952,14 @@ ${tabHead(lifestyleNum,'Lifestyle', PAGE_BREAK)}
   report later to include it.
 </div>`;
   }
+  const reviewers = lifestyleReviewers(items);
+  const reviewedBy = reviewers.label || 'your doctor';
   const generated = triage.lifestyleGeneratedAt ? `Generated ${fmtLong(triage.lifestyleGeneratedAt)}.` : '';
   // Same wording as the screen: patients get the "reviewed by your doctor"
   // note, staff get the navigator note.
   const disclaimer = readOnly
-    ? `This plan is generated automatically from your recent blood test results and reviewed by your doctor before appearing here. It's a helpful starting point — always check with your care team before making a major change.`
-    : `Navigator note: These recommendations are AI-generated based on blood marker results and the v5.7 Intervention Prioritization protocol, and reviewed by your doctor before appearing here. Share with the patient during the navigator call. Clinical escalation decisions remain with the supervising physician.`;
+    ? `This plan is generated automatically from your recent blood test results and reviewed by ${esc(reviewedBy)} before appearing here. It's a helpful starting point — always check with your care team before making a major change.`
+    : `Navigator note: These recommendations are AI-generated based on blood marker results and the v5.7 Intervention Prioritization protocol, and reviewed by ${esc(reviewedBy)} before appearing here. Share with the patient during the navigator call. Clinical escalation decisions remain with the supervising physician.`;
   const body = items.length > 0
     ? items.map(it => `
   <div class="ls-point">
@@ -968,7 +971,7 @@ ${tabHead(lifestyleNum,'Lifestyle', PAGE_BREAK)}
   return `
 ${tabHead(lifestyleNum,'Lifestyle', PAGE_BREAK)}
 <div class="ls-badges">
-  <span class="ls-badge">${items.length > 0 ? 'AI Generated · Doctor Reviewed' : 'AI Generated'}</span>
+  <span class="ls-badge">${items.length > 0 ? `AI Generated · Doctor Reviewed${reviewers.label ? ` · ${esc(reviewers.label)}` : ''}` : 'AI Generated'}</span>
   ${readOnly ? '' : '<span class="ls-badge alt">v5.7 Protocol</span>'}
 </div>
 <div class="ls-card">
