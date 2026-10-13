@@ -165,6 +165,10 @@ const INLINE_FONT = /(Playfair Display|DM Sans|DM Mono)/;
 //   triageReportPrint.js      document with its own --rpt-* palette, mirrored by
 //   patientReportPrint.js     (the patient's PDF: same reason — a standalone print
 //                             window with a fixed paper palette, no :root tokens)
+//   trajectoryPrintParts.js   the Trajectory chart/tiles shared by both PDFs above:
+//                             HTML + SVG strings injected into that same print
+//                             window, where :root tokens don't exist (and SVG
+//                             stroke/fill attributes take literal colours)
 //   triageUtils.js            the standalone print/PDF window (a separate
 //                             document where :root tokens don't exist) — it must
 //                             not flip with the app theme or it would stop
@@ -178,6 +182,7 @@ const HEX_EXCEPTIONS = new Set([
   'components/healthrecords/TriageReportModal.js',
   'utils/triageReportPrint.js',
   'utils/patientReportPrint.js',
+  'utils/trajectoryPrintParts.js',
   'utils/triageUtils.js',
   'services/razorpay.js',
   'utils/labTestPayment.js',
