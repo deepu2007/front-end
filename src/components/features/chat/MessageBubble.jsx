@@ -219,6 +219,9 @@ export default function MessageBubble({ message, timestamp, compact, onConfirmUp
           panelName={message.panelName}
           testCode={message.testCode}
           orderPayload={message.orderPayload}
+          summary={message.summary}
+          savedAddresses={message.savedAddresses}
+          selectedAddressId={message.selectedAddressId}
         />
       </div>
     );

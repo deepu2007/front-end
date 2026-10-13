@@ -2,6 +2,11 @@
 // UPDATED: API paths aligned exactly with api.js endpoint definitions.
 // Uses previu_token (same key as api.js axios interceptor).
 
+import {
+  applyPatientToSlotSearch, applyPatientToOrder, pickAddress, compactAddressOptions,
+  sameResolvedPincode, buildOrderSummary,
+} from '../utils/labOrderIdentity';
+
 const BASE_URL = process.env.REACT_APP_API_URL
   || 'https://previuagenticplatform-production.up.railway.app/api';
 
@@ -236,7 +241,7 @@ async function handleAddNavigatorNote(input, jwt) {
 //   POST /labtest/orders
 
 async function handleOrderLabTest(input, jwt) {
-  const { action, patientId, minPrice, maxPrice, gender, page, pageSize, slotSearchRequest, orderRequest, confirmed } = input;
+  const { action, patientId, minPrice, maxPrice, gender, page, pageSize, slotSearchRequest, orderRequest, confirmed, addressId } = input;
 
   switch (action) {
     case 'list_catalog': {
@@ -253,8 +258,18 @@ async function handleOrderLabTest(input, jwt) {
     case 'search_slots': {
       if (!slotSearchRequest) return { error: 'slotSearchRequest body is required.' };
 
+      // The patient's name/age/gender come from their profile, not from what the model typed: the model
+      // no longer needs (or is given) the profile to order. Falls back to the model's values only if the
+      // profile cannot be fetched, so slot search still works.
+      let slotRequest = slotSearchRequest;
+      try {
+        slotRequest = applyPatientToSlotSearch(slotSearchRequest, await apiGet(`/patients/${patientId}`, jwt));
+      } catch (e) {
+        console.warn('[toolRouter] search_slots: profile lookup failed, using the request as sent', e.message);
+      }
+
       // Guard: Thyrocare requires patients[] array — build one if Claude omitted it
-      const safeSlotRequest = buildSafeSlotRequest(slotSearchRequest, input);
+      const safeSlotRequest = buildSafeSlotRequest(slotRequest, input);
 
       // POST /labtest/slots/search
       return apiPost('/labtest/slots/search', safeSlotRequest, jwt);
@@ -269,8 +284,34 @@ async function handleOrderLabTest(input, jwt) {
       }
       if (!orderRequest) return { error: 'orderRequest body is required.' };
 
+      // The model chooses WHAT is ordered (test items, slot) and WHICH saved address (by addressId). The
+      // patient's name, phone, email, age, gender and the address text come from their own profile,
+      // fetched here with their login — the model never receives them and anything it sent is overwritten.
+      let profile;
+      let savedAddresses;
+      try {
+        const [prof, addrs] = await Promise.all([
+          apiGet(`/patients/${patientId}`, jwt),
+          apiGet(`/patients/${patientId}/addresses`, jwt),
+        ]);
+        profile = prof;
+        savedAddresses = Array.isArray(addrs) ? addrs : (addrs?.data ?? []);
+      } catch (e) {
+        console.warn('[toolRouter] create_order: profile/address lookup failed', e.message);
+        return { error: "Could not load the patient's details to prepare the order. Please try again in a moment." };
+      }
+      const searchedPin = input.slotSearchRequest?.pincode ?? orderRequest.address?.pincode;
+      const chosenAddress = pickAddress(savedAddresses, {
+        addressId, searchedPincode: searchedPin, hasOwnAddress: !!orderRequest.address,
+      });
+      if (addressId && !chosenAddress) {
+        return { error: "addressId does not match one of the patient's saved addresses. "
+          + 'Call update_profile with action=list_address_options to see the choices.' };
+      }
+
       // Sanitise price fields and build all required Thyrocare fields
-      const completeOrder = buildCompleteOrderRequest(orderRequest, input);
+      const completeOrder = buildCompleteOrderRequest(
+        applyPatientToOrder(orderRequest, profile, chosenAddress), input);
 
       // 15 Jul 2026: no longer calls Thyrocare directly — chat lab-test
       // orders now gate on a verified Razorpay payment first (same
@@ -318,14 +359,21 @@ async function handleOrderLabTest(input, jwt) {
         type: 'lab_test_payment_card',
         patient: {
           id: patientId,
-          firstName: (firstPatient?.name || '').split(' ')[0] || '',
-          lastName:  (firstPatient?.name || '').split(' ').slice(1).join(' ') || '',
-          email: firstPatient?.email,
-          phone: firstPatient?.contactNumber,
+          firstName: profile?.firstName || '',
+          lastName:  profile?.lastName || '',
+          email: profile?.email,
+          phone: profile?.phone,
         },
         panelName,
         testCode:  firstItem?.id,
         orderPayload: completeOrder,
+        // The review the patient confirms before paying. Drawn by the card from the patient's own profile —
+        // this result goes to the widget only; Claude sees the short status built in chatService.js.
+        summary: buildOrderSummary(completeOrder, profile),
+        // Saved addresses the patient may switch to on the card: only those at the booked pincode, because
+        // Thyrocare holds slot availability per pincode.
+        savedAddresses: sameResolvedPincode(savedAddresses, completeOrder.address?.pincode),
+        selectedAddressId: chosenAddress?.id ?? null,
       };
     }
 
@@ -363,6 +411,13 @@ async function handleUpdateProfile(input, jwt) {
       //   country, landmark, isDefault
       // Use the isDefault=true address for home collection.
       return apiGet(`/patients/${patientId}/addresses`, jwt);
+
+    case 'list_address_options': {
+      // For lab ordering: just enough to choose a saved address (id, type, city, pincode, default) —
+      // never the street or landmark, which the app fills in from the profile when the order is built.
+      const addrs = await apiGet(`/patients/${patientId}/addresses`, jwt);
+      return { addresses: compactAddressOptions(Array.isArray(addrs) ? addrs : (addrs?.data ?? [])) };
+    }
 
     case 'update_profile': {
       if (!confirmed) {
