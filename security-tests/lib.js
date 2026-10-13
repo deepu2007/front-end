@@ -62,6 +62,11 @@ export const cfg = {
 // run against. Confirmed with the team before relying on this distinction —
 // see security-tests/README.md.
 const PROD_HINTS = ['app.previu.health', 'api.previu.health'];
+// Exported so any test can ask "is this actually real production", using the
+// SAME real-hostname list guardTarget() itself relies on — rather than each
+// test guessing from the hostname's spelling (e.g. assuming "qa"/"uat" must
+// appear in it, which this environment's Railway hostname disproves).
+export const isRealProdHost = () => PROD_HINTS.some(h => cfg.api.includes(h));
 export function guardTarget() {
   if (!cfg.api) {
     console.error('API_URL is required (origin only, e.g. http://localhost:8080). Copy security-tests/.env.example to .env.');

@@ -28,7 +28,17 @@ export async function run() {
     const phone = `+91900001${Math.floor(Math.random() * 9000 + 1000)}`;
     await http('POST', '/api/patient-auth/send-otp', { headers: spoof(), body: { phone } });
     const r = await http('POST', '/api/patient-auth/verify-otp', { headers: spoof(), body: { phone, otp: '000000' } });
-    assert(!/\b\d{4,6}\b/.test(JSON.stringify(r.json || r.text).replace(phone, '')), `response may leak an OTP-shaped value: ${r.text.slice(0, 120)}`);
+    // A 429 here means the rate limiter caught this call before verify-otp's
+    // own logic ever ran — on a shared CI IP pool that can happen from
+    // unrelated traffic hitting the same per-IP bucket moments earlier. It's
+    // not a leak (if anything, it's rate limiting doing its job) and it isn't
+    // informative about THIS endpoint's leak behaviour either way.
+    if (r.status === 429) return inconclusive('rate-limited before verify-otp logic ran — re-run isolated, or from a less-shared IP, to get a real answer');
+    // Strip ISO-timestamp-shaped date fragments (every ErrorResponse carries
+    // one, e.g. "2026-10-13T..." — the leading 4-digit year alone matches a
+    // naive \d{4,6} scan) before checking for a leaked OTP-shaped value.
+    const body = JSON.stringify(r.json || r.text).replace(phone, '').replace(/\d{4}-\d{2}-\d{2}T[\d:.]+/g, '');
+    assert(!/\b\d{4,6}\b/.test(body), `response may leak an OTP-shaped value: ${r.text.slice(0, 120)}`);
   });
 
   await test('SEC-B52', 'Public registration cannot set selfRegistered=false or an arbitrary status (server pins both)', { severity: 'high', owasp: 'API1:2023 — Mass Assignment' }, async () => {

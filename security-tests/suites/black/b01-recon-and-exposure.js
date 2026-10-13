@@ -3,7 +3,7 @@
 //
 // SEC-B01..B12
 
-import { cfg, http, test, suiteHeader, assert, is5xx, inconclusive } from '../../lib.js';
+import { cfg, http, test, suiteHeader, assert, is5xx, inconclusive, isRealProdHost } from '../../lib.js';
 
 const STACK_RE = /(at [\w.$]+\([\w]+\.java:\d+\))|org\.springframework|java\.lang\.|Hibernate|PSQLException|SQLSyntaxErrorException|com\.healthplatform\./;
 
@@ -30,8 +30,12 @@ export async function run() {
 
   await test('SEC-B03', 'Swagger / OpenAPI docs are not public (prod profile)', { severity: 'medium', owasp: 'API9:2023' }, async () => {
     // Docs are enabled on purpose in QA/UAT/local (testers need them); the
-    // production profile must not serve them (audit finding #7).
-    if (/qa|uat|localhost|127\.0\.0\.1/.test(cfg.api) && !cfg.allowProd) return inconclusive('docs are enabled by design on QA/UAT/local — run against the prod profile to verify');
+    // production profile must not serve them (audit finding #7). Checked via
+    // isRealProdHost(), NOT a "qa"/"uat"/"localhost" substring guess — this
+    // environment's Railway hostname contains neither and is still QA/UAT
+    // (confirmed with the team; real production is app.previu.health /
+    // api.previu.health only — see lib.js's PROD_HINTS).
+    if (!isRealProdHost()) return inconclusive('docs are enabled by design on QA/UAT/local — run against a real production host to verify');
     for (const p of ['/v3/api-docs', '/v3/api-docs.yaml', '/swagger-ui.html', '/swagger-ui/index.html']) {
       const r = await http('GET', p);
       assert(![200, 302].includes(r.status) || !/openapi|swagger/i.test(r.text), `${p} is served anonymously (HTTP ${r.status})`);
