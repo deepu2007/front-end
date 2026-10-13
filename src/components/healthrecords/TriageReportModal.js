@@ -241,6 +241,9 @@ const REPORT_CSS = `
   /* Aligned with index.css brand tokens — was #b0892c (gold) and #1a2841 (navy) */
   --rpt-gold:#b8843a; --rpt-gold-deep:#8a6020; --rpt-gold-tint:#f5ead8; --rpt-gold-soft:#fdf3e3;
   --rpt-navy:#0d1e35; --rpt-navy-soft:#152844;
+  /* Solid navy surfaces (hero card, primary button, avatar). Separate from --rpt-navy, which is also the
+     heading-text colour and has to flip to a light value in dark mode. */
+  --rpt-fill:#0d1e35;
   /* Aligned with dp-green #1a7a4a and dp-red #9b2c2c — was #3a7a4c and #b0432c */
   --rpt-good:#1a7a4a; --rpt-good-tint:#e8f5ee;
   --rpt-warn:#b8843a; --rpt-warn-tint:#fdf3e3;
@@ -289,7 +292,7 @@ const REPORT_CSS = `
   transition:background .15s,border-color .15s,color .15s;
 }
 .rpt-btn:hover { background:var(--rpt-gold-tint); border-color:var(--rpt-gold); color:var(--rpt-gold-deep); }
-.rpt-btn.primary { background:var(--rpt-navy); color:#FBF7EE; border-color:var(--rpt-navy); }
+.rpt-btn.primary { background:var(--rpt-fill); color:#FBF7EE; border-color:var(--rpt-fill); }
 .rpt-btn.primary:hover { background:var(--rpt-ink-2); }
 .rpt-btn.ghost { background:transparent; border-color:transparent; color:var(--rpt-ink-3); }
 .rpt-btn.ghost:hover { background:var(--rpt-bg-2); border-color:var(--rpt-line); color:var(--rpt-ink); }
@@ -303,7 +306,7 @@ const REPORT_CSS = `
 }
 .rpt-ph-left { display:flex; align-items:center; gap:18px; }
 .rpt-avatar {
-  width:56px; height:56px; border-radius:50%; background:var(--rpt-navy);
+  width:56px; height:56px; border-radius:50%; background:var(--rpt-fill);
   display:grid; place-items:center; color:var(--rpt-gold);
   font-family:var(--rpt-ff); font-style:italic; font-weight:600; font-size:24px;
   border:1.5px solid var(--rpt-gold); flex-shrink:0;
@@ -382,7 +385,7 @@ const REPORT_CSS = `
 .rpt-bar-fill  { height:100%; border-radius:999px; transition:width 1s cubic-bezier(.16,1,.3,1); }
 /* AI box */
 .rpt-ai {
-  background:var(--rpt-navy); color:#F4EEE3; border-radius:16px; padding:22px 26px;
+  background:var(--rpt-fill); color:#F4EEE3; border-radius:16px; padding:22px 26px;
   display:grid; grid-template-columns:auto 1fr; gap:18px; align-items:start;
   margin:18px 0 8px; position:relative; overflow:hidden;
   box-shadow:0 10px 28px -10px rgba(26,40,65,.24);
@@ -555,7 +558,7 @@ const REPORT_CSS = `
   border-radius:999px; padding:7px 14px; font-family:var(--rpt-fs); font-size:12px; font-weight:500;
 }
 .rpt-filter-btn:hover { border-color:var(--rpt-line-strong); color:var(--rpt-ink); }
-.rpt-filter-btn.active { background:var(--rpt-navy); border-color:var(--rpt-navy); color:var(--rpt-surface); font-weight:600; }
+.rpt-filter-btn.active { background:var(--rpt-fill); border-color:var(--rpt-fill); color:var(--rpt-surface); font-weight:600; }
 .rpt-filter-n { font-family:var(--rpt-fm); font-size:11px; opacity:.75; }
 /* acute alert */
 .rpt-acute { background:linear-gradient(135deg,#8C2A2F 0%,#B0432C 100%); color:#FBF7EE; border-radius:13px; padding:16px 20px; display:grid; grid-template-columns:auto 1fr; gap:14px; align-items:center; margin-bottom:18px; }
@@ -691,6 +694,43 @@ const REPORT_CSS = `
   --rpt-good: var(--green);
 }
 .app-shell[data-theme="dark"] .rpt-ls-root--standalone .rpt-ls-card { box-shadow: var(--shadow-sm); }
+
+/* ── DARK ──
+   The report modal is portalled to <body>, outside .app-shell, but :has() on the root
+   reaches it (same trick index.css uses). Screen only: the print stylesheet and the PDF
+   builders (triageReportPrint / patientReportPrint) keep the light palette. */
+@media screen {
+  :root:has(.app-shell[data-theme="dark"]) {
+    --rpt-bg:#0a0d14; --rpt-bg-2:#10141e; --rpt-surface:#141926; --rpt-surface-2:#1a2030;
+    --rpt-line:#262d3d; --rpt-line-soft:#1d2331; --rpt-line-strong:#3a4358;
+    --rpt-ink:#f3efe6; --rpt-ink-2:#dfe3ec; --rpt-ink-3:#c3c9d6;
+    --rpt-ink-4:#8c94a6; --rpt-ink-5:#5d6577;
+    --rpt-gold:#d0a050; --rpt-gold-deep:#e0b468; --rpt-gold-tint:rgba(208,160,80,.18); --rpt-gold-soft:rgba(208,160,80,.10);
+    --rpt-navy:#f3efe6; --rpt-navy-soft:#c3c9d6; --rpt-fill:#1c2f52;
+    --rpt-good:#4cc38a; --rpt-good-tint:rgba(76,195,138,.14);
+    --rpt-warn:#d9a24f; --rpt-warn-tint:rgba(217,162,79,.14);
+    --rpt-bad:#ef7b7b;  --rpt-bad-tint:rgba(239,123,123,.14);
+    --rpt-info:#8fb0e8; --rpt-info-tint:rgba(143,176,232,.14);
+  }
+  :root:has(.app-shell[data-theme="dark"]) .rpt-overlay { background:rgba(0,0,0,.75); }
+  :root:has(.app-shell[data-theme="dark"]) .rpt-shell { box-shadow:0 32px 80px rgba(0,0,0,.6); }
+  :root:has(.app-shell[data-theme="dark"]) .rpt-card,
+  :root:has(.app-shell[data-theme="dark"]) .rpt-ls-card { box-shadow:none; }
+  /* Pills and the active filter sit on a now-light or now-dark fill: keep their text readable. */
+  :root:has(.app-shell[data-theme="dark"]) .rpt-pb { color:#05070c; }
+  :root:has(.app-shell[data-theme="dark"]) .rpt-filter-btn.active { color:#f3efe6; }
+  :root:has(.app-shell[data-theme="dark"]) .rpt-missing { color:var(--rpt-gold-deep); }
+  :root:has(.app-shell[data-theme="dark"]) .rpt-ls-badge--layer3 { background:rgba(26,111,168,.22); color:#7fc0ee; }
+  :root:has(.app-shell[data-theme="dark"]) .rpt-ls-badge--v57 { background:rgba(45,122,79,.22); color:#6fd09b; }
+  /* WhatsApp share dialog */
+  :root:has(.app-shell[data-theme="dark"]) .rpt-wa-modal { background:var(--rpt-surface); }
+  :root:has(.app-shell[data-theme="dark"]) .rpt-wa-modal-header { border-bottom-color:var(--rpt-line); }
+  :root:has(.app-shell[data-theme="dark"]) .rpt-wa-modal-title { color:var(--rpt-ink); }
+  :root:has(.app-shell[data-theme="dark"]) .rpt-wa-modal-sub { color:var(--rpt-ink-4); }
+  :root:has(.app-shell[data-theme="dark"]) .rpt-wa-textarea { background:var(--rpt-surface-2); color:var(--rpt-ink); border-bottom-color:var(--rpt-line); }
+  :root:has(.app-shell[data-theme="dark"]) .rpt-wa-cancel-btn { border-color:var(--rpt-line-strong); color:var(--rpt-ink-3); }
+  :root:has(.app-shell[data-theme="dark"]) .rpt-wa-cancel-btn:hover { background:var(--rpt-surface-2); }
+}
 
 `;
 
@@ -1612,7 +1652,7 @@ function ConvergenceTab({ triage, markers }) {
       <div style={{ marginBottom:24 }}>
         <div style={{ display:'flex', alignItems:'center', gap:8, marginBottom:10 }}>
           <div style={{ fontSize:9, fontWeight:700, textTransform:'uppercase', letterSpacing:'.16em',
-            color:'#FBF7EE', background:'var(--rpt-navy)', padding:'3px 9px', borderRadius:3,
+            color:'#FBF7EE', background:'var(--rpt-fill)', padding:'3px 9px', borderRadius:3,
             fontFamily:'var(--rpt-fs)' }}>TIER 02</div>
           <span style={{ color:'var(--rpt-line-strong)', fontSize:12 }}>|</span>
           <div style={{ fontSize:9.5, fontWeight:600, textTransform:'uppercase', letterSpacing:'.14em',
