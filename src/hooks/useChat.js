@@ -344,6 +344,9 @@ export function useChat(patient, triageContext) {
             panelName:    labTestPaymentCardSnapshot.panelName,
             testCode:     labTestPaymentCardSnapshot.testCode,
             orderPayload: labTestPaymentCardSnapshot.orderPayload,
+            summary:           labTestPaymentCardSnapshot.summary,
+            savedAddresses:    labTestPaymentCardSnapshot.savedAddresses,
+            selectedAddressId: labTestPaymentCardSnapshot.selectedAddressId,
           });
         }
 

@@ -17,6 +17,7 @@
 import React, { useState, useEffect } from 'react';
 import { payAndCreateLabTestOrder, payAndCreateLabTestOrderWithWallet } from '../../../utils/labTestPayment';
 import { walletAPI } from '../../../services/api';
+import { applySavedAddressToOrderPayload, formatAddress } from '../../../utils/labOrderIdentity';
 import Icon from '../../Icon';
 
 const C = {
@@ -38,9 +39,17 @@ function formatRupees(paise) {
   return `₹${Math.round(paise / 100).toLocaleString('en-IN')}`;
 }
 
+// Review-before-you-pay. `summary` (patient name, phone, email, full address, slot, tests) is drawn here, in
+// the patient's browser, from their own profile — the chat assistant never receives those details, it only
+// points at this card. `savedAddresses` are the patient's saved addresses at the SAME pincode as the booked
+// slot (the only ones the slot is valid for), so the address can be switched here without re-booking.
 export default function LabTestPaymentCard({
   patient, panelName, panelCode, testCode, amountPaise, orderPayload,
+  summary: initialSummary, savedAddresses = [], selectedAddressId = null,
 }) {
+  const [payload, setPayload] = useState(orderPayload);
+  const [summary, setSummary] = useState(initialSummary);
+  const [addressId, setAddressId] = useState(selectedAddressId);
   const [status, setStatus]   = useState('idle'); // idle | processing | success | failed
   const [message, setMessage] = useState('');
   const [orderRef, setOrderRef] = useState(null);
@@ -56,6 +65,14 @@ export default function LabTestPaymentCard({
     return () => { cancelled = true; };
   }, [patient?.id]);
 
+  const onAddressChange = (id) => {
+    const saved = savedAddresses.find((a) => String(a.id) === String(id));
+    if (!saved) return;
+    setPayload((prev) => applySavedAddressToOrderPayload(prev, saved));
+    setSummary((prev) => ({ ...prev, addressLine: formatAddress(saved) }));
+    setAddressId(saved.id);
+  };
+
   const runPayment = async (usingWallet) => {
     if (status === 'processing' || status === 'success') return;
     setStatus('processing');
@@ -70,7 +87,7 @@ export default function LabTestPaymentCard({
       patientName:  `${patient?.firstName || ''} ${patient?.lastName || ''}`.trim(),
       patientEmail: patient?.email,
       patientPhone: patient?.phone,
-      orderPayload,
+      orderPayload: payload,
     });
 
     if (result.success) {
@@ -96,8 +113,10 @@ export default function LabTestPaymentCard({
   const clickable = status === 'idle' || status === 'failed';
   const showWalletOption = clickable && walletBalanceMinorUnits > 0;
 
+  const canEditAddress = clickable && savedAddresses.length > 1;
+
   return (
-    <div style={{ maxWidth: 320 }}>
+    <div style={{ maxWidth: 340 }}>
       <div
         style={{
           border: `1.5px solid ${status === 'success' ? C.good : status === 'failed' ? C.bad : C.goldBorder}`,
@@ -121,6 +140,52 @@ export default function LabTestPaymentCard({
           <div style={{ fontSize: 13, color: C.textMuted, marginBottom: 12 }}>
             {formatRupees(amountPaise)}
           </div>
+
+          {summary && (
+            <div style={{ marginBottom: 12 }} data-testid="order-review">
+              <div className="field-group">
+                <div className="field-label">Patient</div>
+                <p className="field-text">{summary.patientName || '—'}</p>
+              </div>
+              <div className="field-group">
+                <div className="field-label">Contact</div>
+                <p className="field-text">{[summary.phone, summary.email].filter(Boolean).join(' · ') || '—'}</p>
+              </div>
+              <div className="field-group">
+                <div className="field-label">Collection address</div>
+                <p className="field-text">{summary.addressLine || '—'}</p>
+                {canEditAddress && (
+                  <select
+                    className="form-select"
+                    aria-label="Choose a saved address"
+                    value={addressId ?? ''}
+                    onChange={(e) => onAddressChange(e.target.value)}
+                  >
+                    {savedAddresses.map((a) => (
+                      <option key={a.id} value={a.id}>
+                        {[a.addressType, a.street].filter(Boolean).join(' — ')}
+                      </option>
+                    ))}
+                  </select>
+                )}
+                {clickable && (
+                  <p className="field-text">
+                    Need a different pincode? Tell the assistant — slots are booked per pincode.
+                  </p>
+                )}
+              </div>
+              <div className="field-group">
+                <div className="field-label">Date and time</div>
+                <p className="field-text">{[summary.date, summary.startTime].filter(Boolean).join(' at ') || '—'}</p>
+              </div>
+              {summary.items?.length > 0 && (
+                <div className="field-group">
+                  <div className="field-label">Tests</div>
+                  <p className="field-text">{summary.items.join(', ')}</p>
+                </div>
+              )}
+            </div>
+          )}
 
           {status === 'success' ? (
             <div style={{
