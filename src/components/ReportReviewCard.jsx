@@ -1,13 +1,20 @@
 // src/components/ReportReviewCard.jsx
 //
-// "AI reports to review" — shared by the doctor home and the navigator
+// "AI Actions to Review" — shared by the doctor home and the navigator
 // dashboard. Each pending report shows what the AI found and what it suggests
 // doing; the reviewer ticks the suggestions worth acting on (they become
 // care-plan items) and either agrees with the AI or adjusts it with a note.
 // A doctor and a navigator review the same report independently.
+//
+// Three tabs: "To review" (the queue), "Reviewed" (what this reviewer already
+// decided, so an Agree doesn't just make the report vanish) and, for doctors
+// only, "Recommendations" — the AI lifestyle points that reach the patient's
+// Lifestyle tab once accepted. Those can also be approved on the health record;
+// both places call the same accept/reject endpoints.
 import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { reportReviewAPI } from '../services/reportReviewApi';
+import { doctorLifestyleItemAPI } from '../services/doctorApi';
 import { useAuth } from '../context/AuthContext';
 import Icon from './Icon';
 
@@ -35,6 +42,165 @@ export function usePendingReviews() {
 
   useEffect(() => { load(); }, [load]);
   return { items, setItems, loading, failed, reload: load };
+}
+
+// Past reviews and (doctors only) the lifestyle-point queue. Failures here only
+// blank their own tab; the main "To review" queue never depends on them.
+function useReviewHistory() {
+  const [reviewed, setReviewed] = useState([]);
+  const load = useCallback(async () => {
+    try {
+      const res = await reportReviewAPI.reviewed();
+      setReviewed(Array.isArray(res.data) ? res.data : []);
+    } catch { /* leave the list as it was */ }
+  }, []);
+  useEffect(() => { load(); }, [load]);
+  return { reviewed, reloadReviewed: load };
+}
+
+function useLifestyleQueue(enabled) {
+  const [queue, setQueue] = useState({ pending: [], reviewed: [] });
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    if (!enabled) return;
+    reportReviewAPI.lifestyle()
+      .then(res => setQueue({
+        pending: Array.isArray(res.data?.pending) ? res.data.pending : [],
+        reviewed: Array.isArray(res.data?.reviewed) ? res.data.reviewed : [],
+      }))
+      .catch(() => setFailed(true));
+  }, [enabled]);
+  return { queue, setQueue, failed };
+}
+
+function ReviewedList({ items, onOpen }) {
+  if (items.length === 0) {
+    return <div className="card-row-meta">Reports you review will be listed here.</div>;
+  }
+  return (
+    <div className="card-list">
+      {items.map(r => {
+        const level = (r.riskLevel || '').toUpperCase();
+        return (
+          <div key={r.reviewId}>
+            <button type="button" className="card-row" onClick={() => onOpen(r.patientId)}>
+              <div className="card-row-body">
+                <div className="card-row-title">{r.patientName}</div>
+                <div className="card-row-meta">
+                  Reviewed {fmtDate(r.reviewedAt)} · drawn {fmtDate(r.drawDate)} ·{' '}
+                  {r.acceptedActionCount
+                    ? `${r.acceptedActionCount} action${r.acceptedActionCount === 1 ? '' : 's'} added to the care plan`
+                    : 'no actions added'}
+                </div>
+              </div>
+              <span className={`badge ${r.outcome === 'ADJUSTED' ? 'badge-moderate' : 'badge-low'}`}>
+                {r.outcome === 'ADJUSTED' ? 'Adjusted' : 'Agreed'}
+              </span>
+              {level && (
+                <span className={`badge ${RISK_BADGE[level] || 'badge-unknown'}`}>
+                  {level}{r.riskScore != null ? ` · ${r.riskScore}` : ''}
+                </span>
+              )}
+            </button>
+            {r.note && <div className="card-row-meta">Your note: {r.note}</div>}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function PointRow({ point, busy, onAccept, onReject }) {
+  return (
+    <div className="card-row" style={{ alignItems: 'flex-start', gap: 10 }}>
+      <div className="card-row-body">
+        <div className="card-row-title">{point.habitChange}</div>
+        <div className="card-row-meta">
+          {[point.domain, point.timeWindow].filter(Boolean).join(' · ')}
+        </div>
+        {point.rationale && <div className="card-row-meta">{point.rationale}</div>}
+      </div>
+      {onAccept ? (
+        <div className="toolbar">
+          <button type="button" className="btn btn-primary btn-sm" disabled={busy} onClick={() => onAccept(point)}>Accept</button>
+          <button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={() => onReject(point)}>Reject</button>
+        </div>
+      ) : (
+        <span className={`badge ${point.status === 'ACCEPTED' ? 'badge-low' : 'badge-unknown'}`}>
+          {point.status === 'ACCEPTED' ? 'Accepted' : 'Rejected'}
+        </span>
+      )}
+    </div>
+  );
+}
+
+function RecommendationsTab({ queue, setQueue, failed, doctorEmail }) {
+  const [busyId, setBusyId] = useState(null);
+  const [error, setError] = useState('');
+
+  async function decide(point, accept) {
+    setBusyId(point.id); setError('');
+    try {
+      const res = accept
+        ? await doctorLifestyleItemAPI.accept(point.id, doctorEmail)
+        : await doctorLifestyleItemAPI.reject(point.id, doctorEmail);
+      const decided = { ...point, status: res.data?.status || (accept ? 'ACCEPTED' : 'REJECTED'), reviewedAt: res.data?.reviewedAt || new Date().toISOString() };
+      setQueue(q => ({
+        pending: q.pending.filter(i => i.id !== point.id),
+        reviewed: [decided, ...q.reviewed],
+      }));
+    } catch (e) {
+      setError(e?.response?.status === 409
+        ? 'This recommendation was already reviewed.'
+        : "Couldn't save that decision — please try again.");
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  // Group the pending points by patient so a doctor can work one patient at a time.
+  const byPatient = [];
+  queue.pending.forEach(p => {
+    let group = byPatient.find(g => g.patientId === p.patientId);
+    if (!group) { group = { patientId: p.patientId, name: p.patientName, points: [] }; byPatient.push(group); }
+    group.points.push(p);
+  });
+
+  return (
+    <div>
+      <div className="card-row-meta" style={{ marginBottom: 10 }}>
+        Accepted recommendations appear in the patient's Lifestyle tab (and as care-plan items). You can also
+        review them on the patient's health record.
+      </div>
+      {failed && <div className="alert alert-error">Couldn't load recommendations.</div>}
+      {error && <div className="alert alert-error">{error}</div>}
+      {!failed && byPatient.length === 0 && <div className="card-row-meta">No recommendations waiting for review.</div>}
+      {byPatient.map(g => (
+        <div key={g.patientId} style={{ marginBottom: 12 }}>
+          <div className="field-label">{g.name}</div>
+          <div className="card-list">
+            {g.points.map(p => (
+              <PointRow key={p.id} point={p} busy={busyId === p.id}
+                onAccept={pt => decide(pt, true)} onReject={pt => decide(pt, false)} />
+            ))}
+          </div>
+        </div>
+      ))}
+      {queue.reviewed.length > 0 && (
+        <>
+          <div className="field-label" style={{ marginTop: 14 }}>Reviewed by you</div>
+          <div className="card-list">
+            {queue.reviewed.map(p => (
+              <div key={p.id}>
+                <div className="card-row-meta">{p.patientName} · {fmtDate(p.reviewedAt)}</div>
+                <PointRow point={p} />
+              </div>
+            ))}
+          </div>
+        </>
+      )}
+    </div>
+  );
 }
 
 function ReviewPanel({ item, onDone }) {
@@ -127,28 +293,57 @@ function ReviewPanel({ item, onDone }) {
 export default function ReportReviewCard({ limit = 5 }) {
   const navigate = useNavigate();
   const { user } = useAuth();
+  const isDoctor = user?.role === 'DOCTOR';
   const { items, setItems, loading, failed } = usePendingReviews();
+  const { reviewed, reloadReviewed } = useReviewHistory();
+  const { queue, setQueue, failed: lifestyleFailed } = useLifestyleQueue(isDoctor);
+  const [tab, setTab] = useState('review'); // review | reviewed | recs
   const [openId, setOpenId] = useState(null);
   const [notice, setNotice] = useState('');
-  const patientPath = id => (user?.role === 'DOCTOR' ? `/doctor/patients/${id}` : `/patients/${id}`);
+  const patientPath = id => (isDoctor ? `/doctor/patients/${id}` : `/patients/${id}`);
 
   function done(item, actionCount) {
     setItems(prev => prev.filter(i => i.triageResultId !== item.triageResultId));
     setOpenId(null);
-    setNotice(`Review recorded for ${item.patientName}${actionCount ? ` · ${actionCount} action${actionCount === 1 ? '' : 's'} added to the care plan` : ''}.`);
+    reloadReviewed();
+    setNotice(`Review recorded for ${item.patientName}${actionCount ? ` · ${actionCount} action${actionCount === 1 ? '' : 's'} added to the care plan` : ''}. It is now under Reviewed.`);
   }
 
-  if (!loading && !failed && items.length === 0 && !notice) return null;
+  const nothingToShow = !loading && !failed && items.length === 0 && reviewed.length === 0
+    && queue.pending.length === 0 && queue.reviewed.length === 0 && !notice;
+  if (nothingToShow) return null;
+
+  const tabs = [
+    { key: 'review', label: 'To review', count: items.length },
+    { key: 'reviewed', label: 'Reviewed', count: null },
+    ...(isDoctor ? [{ key: 'recs', label: 'Recommendations', count: queue.pending.length }] : []),
+  ];
 
   return (
     <div className="card fade-in-up" id="report-reviews" style={{ marginBottom: 24 }}>
       <div className="card-title">
-        AI reports to review {items.length > 0 && <span className="badge badge-moderate">{items.length}</span>}
+        AI Actions to Review {items.length > 0 && <span className="badge badge-moderate">{items.length}</span>}
+      </div>
+      <div className="tabs-bar" role="tablist">
+        {tabs.map(t => (
+          <button key={t.key} type="button" role="tab" aria-selected={tab === t.key}
+            className={`tab-btn${tab === t.key ? ' active' : ''}`} onClick={() => setTab(t.key)}>
+            {t.label}{t.count ? ` (${t.count})` : ''}
+          </button>
+        ))}
       </div>
       {notice && <div className="alert alert-success">{notice}</div>}
       {failed && <div className="alert alert-error">Couldn't load reports to review.</div>}
-      {loading ? <div className="skeleton skeleton--row" /> : (
+
+      {tab === 'reviewed' && <ReviewedList items={reviewed} onOpen={id => navigate(patientPath(id))} />}
+
+      {tab === 'recs' && isDoctor && (
+        <RecommendationsTab queue={queue} setQueue={setQueue} failed={lifestyleFailed} doctorEmail={user?.email} />
+      )}
+
+      {tab === 'review' && (loading ? <div className="skeleton skeleton--row" /> : (
         <div className="card-list">
+          {items.length === 0 && !failed && <div className="card-row-meta">Nothing waiting for review.</div>}
           {items.slice(0, limit).map(item => {
             const level = (item.riskLevel || '').toUpperCase();
             const open = openId === item.triageResultId;
@@ -182,7 +377,7 @@ export default function ReportReviewCard({ limit = 5 }) {
           })}
           {items.length > limit && <div className="card-row-meta">+{items.length - limit} more waiting</div>}
         </div>
-      )}
+      ))}
     </div>
   );
 }

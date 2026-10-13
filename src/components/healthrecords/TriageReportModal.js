@@ -649,7 +649,7 @@ const REPORT_CSS = `
 .rpt-ls-badge--layer3 { background: #e8f4fd; color: #1a6fa8; }
 .rpt-ls-badge--v57 { background: #f0f7ee; color: #2d7a4f; }
 .rpt-ls-card {
-  background: #fff; border: 1px solid var(--rpt-line);
+  background: var(--rpt-surface); border: 1px solid var(--rpt-line);
   border-radius: 14px; padding: 24px 28px;
   box-shadow: 0 2px 8px rgba(0,0,0,.05); margin-bottom: 18px;
 }
@@ -675,6 +675,22 @@ const REPORT_CSS = `
   max-width: 420px; margin: 0 auto 12px;
 }
 .rpt-ls-empty-note { font-size: 12px; color: var(--rpt-ink-4); margin-top: 8px; }
+/* The standalone patient Lifestyle page renders this tab straight onto the app
+   shell, so in dark mode the report's light palette (white card, navy text, pale
+   gold eyebrow) is unreadable. Remap the report tokens to the shared theme tokens
+   for that page only; the report modal keeps its own light surface. */
+.app-shell[data-theme="dark"] .rpt-ls-root--standalone,
+.app-shell[data-theme="dark"] .rpt-ls-empty--standalone {
+  --rpt-surface: var(--bg-surface);
+  --rpt-surface-2: var(--bg-subtle);
+  --rpt-line: var(--border);
+  --rpt-navy: var(--text-primary);
+  --rpt-ink-3: var(--text-secondary);
+  --rpt-ink-4: var(--text-muted);
+  --rpt-gold-deep: var(--amber-text);
+  --rpt-good: var(--green);
+}
+.app-shell[data-theme="dark"] .rpt-ls-root--standalone .rpt-ls-card { box-shadow: var(--shadow-sm); }
 
 `;
 
@@ -2348,7 +2364,7 @@ function CarePlanTab({ triage }) {
 // note: ... share with the patient during the call", which is instructions
 // TO a navigator ABOUT the patient — showing that verbatim to the patient
 // themselves (PatientLifestylePage) would read as a leaked internal note.
-function LifestyleTab({ triage, patientId, recordId, audience = 'staff', onLoaded }) {
+function LifestyleTab({ triage, patientId, recordId, audience = 'staff', onLoaded, standalone = false }) {
   const isPatient = audience === 'patient';
   const [liveItems, setLiveItems]   = useState(triage?.lifestyleItems || []);
   const [liveLegacy, setLiveLegacy] = useState(triage?.lifestyleRecommendation || null);
@@ -2415,7 +2431,7 @@ function LifestyleTab({ triage, patientId, recordId, audience = 'staff', onLoade
     if (livePending > 0 || generatedAt) {
       const who = liveReviewer || (isPatient ? 'Your doctor' : 'A doctor');
       return (
-        <div className="rpt-ls-empty" aria-live="polite">
+        <div className={`rpt-ls-empty${standalone ? ' rpt-ls-empty--standalone' : ''}`} aria-live="polite">
           <div className="rpt-ls-empty-icon">🩺</div>
           <div className="rpt-ls-empty-title">Lifestyle Recommendations Under Review</div>
           <div className="rpt-ls-empty-body">
@@ -2431,7 +2447,7 @@ function LifestyleTab({ triage, patientId, recordId, audience = 'staff', onLoade
     // Generation failed (the server retries on its own, then gives up): say so honestly.
     if (liveStatus === 'FAILED' || liveStatus === 'FAILED_FINAL') {
       return (
-        <div className="rpt-ls-empty" aria-live="polite">
+        <div className={`rpt-ls-empty${standalone ? ' rpt-ls-empty--standalone' : ''}`} aria-live="polite">
           <div className="rpt-ls-empty-icon">🌱</div>
           <div className="rpt-ls-empty-title">Lifestyle Recommendations Taking Longer Than Usual</div>
           <div className="rpt-ls-empty-body">
@@ -2443,7 +2459,7 @@ function LifestyleTab({ triage, patientId, recordId, audience = 'staff', onLoade
       );
     }
     return (
-      <div className="rpt-ls-empty" aria-live="polite" aria-busy="true">
+      <div className={`rpt-ls-empty${standalone ? ' rpt-ls-empty--standalone' : ''}`} aria-live="polite" aria-busy="true">
         <div className="rpt-ls-empty-icon">🌱</div>
         <div className="rpt-ls-empty-title">Lifestyle Recommendation Generating…</div>
         <div className="rpt-ls-empty-body">
@@ -2459,7 +2475,7 @@ function LifestyleTab({ triage, patientId, recordId, audience = 'staff', onLoade
   }
 
   return (
-    <div className="rpt-ls-root" aria-live="polite" aria-atomic="false">
+    <div className={`rpt-ls-root${standalone ? ' rpt-ls-root--standalone' : ''}`} aria-live="polite" aria-atomic="false">
       <div className="rpt-sh" style={{ marginTop:0, marginBottom:18 }}>
         <div className="rpt-st">
           Lifestyle Recommendations
