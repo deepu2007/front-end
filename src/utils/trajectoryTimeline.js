@@ -148,16 +148,22 @@ export function buildTimelineSvg({
     ? `<text x="${xi(i).toFixed(1)}" y="${(y(v) - 9).toFixed(1)}" text-anchor="${anchorOf(i)}" font-size="11" font-weight="700" style="fill:${c.ink};font-family:${c.font}">${num(v)}</text>`
     : '').join('');
 
+  // Dates are staggered over two rows: each label goes on the first row where it clears the
+  // previous one, else the second, so with equal spacing every date stays readable. Only a
+  // label that fits on neither row is left out (the last reading and the first win).
+  const ROW_GAP = 12;
   const dTexts = points.map((_, i) => fmt(ts[i], i === 0 || (i === n - 1 && !hasF)));
-  const dItems = dTexts.map((t, i) => {
-    const [start, end] = extent(xi(i), t.length * CHAR_W, anchorOf(i));
-    return { start, end };
-  });
-  // The forecast end label ("Apr 2027") also takes part, so a reading label can't run under it.
-  if (hasF) { const t = fmtMY(te); dItems.push({ start: xe - t.length * CHAR_W, end: xe }); }
-  const dKeepAll = keepNonOverlapping(dItems);
-  const dl = dTexts.map((t, i) => dKeepAll.has(i)
-    ? `<text x="${xi(i).toFixed(1)}" y="${(axisY + 13).toFixed(1)}" text-anchor="${anchorOf(i)}" font-size="10" style="fill:${c.muted};font-family:${c.font}">${esc(t)}</text>`
+  const rows = [[], []];
+  if (hasF) { const t = fmtMY(te); rows[0].push({ start: xe - t.length * CHAR_W, end: xe }); }
+  const rowOf = new Map();
+  const order = [n - 1, ...(n > 1 ? [0] : []), ...points.map((_, i) => i).filter(i => i !== 0 && i !== n - 1)];
+  for (const i of order) {
+    const [start, end] = extent(xi(i), dTexts[i].length * CHAR_W, anchorOf(i));
+    const r = rows.findIndex(row => row.every(k => end + 4 <= k.start || start >= k.end + 4));
+    if (r >= 0) { rows[r].push({ start, end }); rowOf.set(i, r); }
+  }
+  const dl = dTexts.map((t, i) => rowOf.has(i)
+    ? `<text x="${xi(i).toFixed(1)}" y="${(axisY + 13 + rowOf.get(i) * ROW_GAP).toFixed(1)}" text-anchor="${anchorOf(i)}" font-size="10" style="fill:${c.muted};font-family:${c.font}">${esc(t)}</text>`
     : '');
   if (hasF) {
     dl.push(`<text x="${xe.toFixed(1)}" y="${(axisY + 13).toFixed(1)}" text-anchor="end" font-size="10" style="fill:${c.muted};font-family:${c.font}">${esc(fmtMY(te))}</text>`);
