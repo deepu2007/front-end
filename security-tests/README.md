@@ -108,6 +108,15 @@ what we didn't think of.
   get rate-limited; if you see unexplained inconclusive/skip results after a
   full run, restart the backend (clears the in-memory limiter) before the
   next run.
+- **Space out manual re-runs against QA/UAT by 15–20 minutes.** Running this
+  suite several times back to back against the shared QA account/IP stacks
+  login attempts and `b99`'s rate-limit probes on the same limiter bucket —
+  later runs then show fewer genuine passes and more inconclusive results
+  (session-dependent tests degrade to inconclusive rather than failing when
+  they can't even log in), which looks like a regression but isn't. The
+  `security-tests.yml` workflow enforces a 20-minute cooldown on
+  `workflow_dispatch` re-runs for this reason; the daily `schedule` trigger is
+  unaffected (already 24h apart).
 - `g07`'s LLM prompt-injection probe is opt-in (`LLM_TESTS=1`) — it makes
   real Claude API calls (cost + latency).
 

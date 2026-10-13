@@ -52,6 +52,38 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Enforce a cooldown between manual runs (avoid rate-limit collateral)
+        # Only guards workflow_dispatch — push/PR runs are per-commit and already
+        # covered by the concurrency group above. This exists because re-running
+        # this workflow by hand several times in quick succession stacks login
+        # attempts and b99's rate-limit probes on the SAME shared QA account/IP,
+        # which degrades later tests to inconclusive (see security-tests/README.md
+        # "Safety" section) rather than giving a clean signal. 20 minutes is
+        # comfortably past the backend's own rate-limit windows.
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const COOLDOWN_MINUTES = 20;
+            const { data } = await github.rest.actions.listWorkflowRuns({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              workflow_id: 'security-tests.yml',
+              event: 'workflow_dispatch',
+              per_page: 5,
+            });
+            const previous = data.workflow_runs.find(r => r.id !== context.runId);
+            if (!previous) return;
+            const minutesSince = (Date.now() - new Date(previous.created_at).getTime()) / 60000;
+            if (minutesSince < COOLDOWN_MINUTES) {
+              core.setFailed(
+                `Last manual run started ${minutesSince.toFixed(1)} minute(s) ago — wait ` +
+                `${(COOLDOWN_MINUTES - minutesSince).toFixed(1)} more minute(s) before re-running. ` +
+                `Running this back-to-back stacks rate-limit collateral on the shared QA account/IP ` +
+                `(see security-tests/README.md).`
+              );
+            }
+
       - uses: actions/setup-node@v4
         with:
           node-version: '20'
