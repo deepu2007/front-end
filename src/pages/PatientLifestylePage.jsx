@@ -90,6 +90,7 @@ export default function PatientLifestylePage() {
             patientId={patient?.id}
             recordId={latestTriage.healthRecordId}
             audience="patient"
+            standalone
           />
         )}
       </div>
