@@ -188,6 +188,24 @@ export async function openRazorpayCheckout(options = {}) {
       notes:    options.notes    || {},
       theme:    { color: options.themeColor || '#1a7a3a' },
       timeout:  timeoutSeconds,
+      // On a phone Razorpay's default layout leads with a single recommended
+      // method (usually Google Pay's one-tap intent) and hides the rest behind
+      // "More Options". Declaring the blocks explicitly lists UPI, Cards,
+      // Netbanking and Wallet up front on every screen size, in this order.
+      // A block whose method is not enabled on the Razorpay account is simply
+      // omitted by Checkout.
+      config: {
+        display: {
+          blocks: {
+            upi:        { name: 'Pay via UPI',  instruments: [{ method: 'upi' }] },
+            card:       { name: 'Cards',        instruments: [{ method: 'card' }] },
+            netbanking: { name: 'Netbanking',   instruments: [{ method: 'netbanking' }] },
+            wallet:     { name: 'Wallets',      instruments: [{ method: 'wallet' }] },
+          },
+          sequence: ['block.upi', 'block.card', 'block.netbanking', 'block.wallet'],
+          preferences: { show_default_blocks: false },
+        },
+      },
       modal: {
         ondismiss: () => {
           // Razorpay closes the modal on expiry too, via this same callback and
