@@ -19,6 +19,7 @@ import {
   buildYScale,
   isHigherBetter,
   priorDraws,
+  lifestyleReviewers,
   buildHeadingInfo,
   buildMarkerChartData,
   MIN_PROJECTION_GAP_MONTHS,
@@ -520,6 +521,8 @@ const REPORT_CSS = `
 .rpt-traj-spark { margin:14px 0 4px; max-width:720px; }
 .rpt-traj-spark svg { display:block; width:100%; max-width:none; }
 .rpt-traj-span { max-width:720px; display:flex; justify-content:space-between; gap:10px; font-size:10.5px; color:var(--rpt-ink-4); font-family:var(--rpt-fs); margin-bottom:12px; }
+.rpt-ls-approved { margin:0 0 14px; font-size:12.5px; color:var(--rpt-good); font-family:var(--rpt-fs); }
+.rpt-ls-approved-more { margin-top:2px; color:var(--rpt-ink-4); }
 .rpt-traj-note { font-size:12px; color:var(--rpt-ink-3); background:var(--rpt-surface-2); border-radius:10px; padding:10px 12px; margin:12px 0; }
 .rpt-traj-stats { display:grid; grid-template-columns:1fr; gap:8px; padding:12px 14px; background:var(--rpt-bg-2); border-radius:10px; }
 .rpt-traj-stats > div { display:flex; justify-content:space-between; align-items:baseline; gap:12px; }
@@ -2350,6 +2353,10 @@ function LifestyleTab({ triage, patientId, recordId, audience = 'staff', onLoade
   const [liveItems, setLiveItems]   = useState(triage?.lifestyleItems || []);
   const [liveLegacy, setLiveLegacy] = useState(triage?.lifestyleRecommendation || null);
   const [liveGenAt, setLiveGenAt]   = useState(triage?.lifestyleGeneratedAt || null);
+  // Points still waiting for a doctor, and the doctor looking after them (from the server).
+  const [livePending, setLivePending]   = useState(triage?.lifestylePendingCount || 0);
+  const [liveReviewer, setLiveReviewer] = useState(triage?.lifestyleReviewingDoctorName || null);
+  const [liveStatus, setLiveStatus]     = useState(triage?.lifestyleStatus || null);
   const pollRef                     = useRef(null);
   const attemptsRef                 = useRef(0);
   const MAX_ATTEMPTS                = 12; // 12 × 10s = 2 minutes max polling
@@ -2375,6 +2382,10 @@ function LifestyleTab({ triage, patientId, recordId, audience = 'staff', onLoade
         const res = await healthRecordAPI.getTriageResult(patientId, recordId);
         const items  = res?.data?.lifestyleItems;
         const legacy = res?.data?.lifestyleRecommendation;
+        setLivePending(res?.data?.lifestylePendingCount || 0);
+        setLiveReviewer(res?.data?.lifestyleReviewingDoctorName || null);
+        setLiveStatus(res?.data?.lifestyleStatus || null);
+        if (res?.data?.lifestyleGeneratedAt) setLiveGenAt(res.data.lifestyleGeneratedAt);
         if ((items && items.length > 0) || (legacy && legacy.trim().length > 0)) {
           setLiveItems(items || []);
           setLiveLegacy(legacy || null);
@@ -2396,19 +2407,37 @@ function LifestyleTab({ triage, patientId, recordId, audience = 'staff', onLoade
   }, [patientId, recordId, hasItems, hasLegacy]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const generatedAt = liveGenAt;
+  const reviewers = lifestyleReviewers(liveItems);
 
   if (!hasItems && !hasLegacy) {
-    // Generation already finished (lifestyleGeneratedAt is set) but nothing
-    // has been accepted yet — that's a doctor-review wait, not a generation
-    // wait, and copy should say so rather than implying the AI is still working.
-    if (generatedAt) {
+    // Points exist but none is approved yet: a doctor-review wait, not a generation wait,
+    // so say who is reviewing instead of implying the AI is still working.
+    if (livePending > 0 || generatedAt) {
+      const who = liveReviewer || (isPatient ? 'Your doctor' : 'A doctor');
       return (
         <div className="rpt-ls-empty" aria-live="polite">
           <div className="rpt-ls-empty-icon">🩺</div>
           <div className="rpt-ls-empty-title">Lifestyle Recommendations Under Review</div>
           <div className="rpt-ls-empty-body">
-            Personalised lifestyle recommendations have been generated for this report.
-            Your care team reviews each point before it appears here.
+            {isPatient
+              ? <>{who} is reviewing the personalised recommendations prepared for this report.
+                  Each one appears here, with their name, once approved.</>
+              : <>Awaiting review by {liveReviewer || 'a doctor'}. Each recommendation appears here
+                  once a doctor approves it.</>}
+          </div>
+        </div>
+      );
+    }
+    // Generation failed (the server retries on its own, then gives up): say so honestly.
+    if (liveStatus === 'FAILED' || liveStatus === 'FAILED_FINAL') {
+      return (
+        <div className="rpt-ls-empty" aria-live="polite">
+          <div className="rpt-ls-empty-icon">🌱</div>
+          <div className="rpt-ls-empty-title">Lifestyle Recommendations Taking Longer Than Usual</div>
+          <div className="rpt-ls-empty-body">
+            {liveStatus === 'FAILED'
+              ? 'We are still preparing the personalised plan and will keep trying automatically.'
+              : 'We could not prepare the plan automatically. Please ask your care team about it.'}
           </div>
         </div>
       );
@@ -2454,13 +2483,28 @@ function LifestyleTab({ triage, patientId, recordId, audience = 'staff', onLoade
         <span
           className="badge badge-purple"
           title={hasItems
-            ? 'AI-generated, reviewed and approved by your doctor'
+            ? `AI-generated, reviewed and approved by ${reviewers.label || 'your doctor'}`
             : 'Generated automatically — not written by a doctor or navigator'}
         >
           {hasItems ? '🤖 AI Generated · ✓ Doctor Reviewed' : '🤖 AI Generated'}
         </span>
         {!isPatient && <span className="rpt-ls-badge rpt-ls-badge--v57">v5.7 Protocol</span>}
       </div>
+      {hasItems && (reviewers.label || livePending > 0) && (
+        <div className="rpt-ls-approved">
+          {reviewers.label && (
+            <div>
+              <span aria-hidden="true">✓</span> Approved by <strong>{reviewers.label}</strong>
+              {reviewers.latest ? ` · ${new Date(reviewers.latest).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}` : ''}
+            </div>
+          )}
+          {livePending > 0 && (
+            <div className="rpt-ls-approved-more">
+              {livePending} more {livePending === 1 ? 'recommendation is' : 'recommendations are'} with {liveReviewer || (isPatient ? 'your doctor' : 'a doctor')} for review.
+            </div>
+          )}
+        </div>
+      )}
 
       {hasItems ? (
         <div className="rpt-ls-card" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
@@ -2491,7 +2535,7 @@ function LifestyleTab({ triage, patientId, recordId, audience = 'staff', onLoade
       <div className="rpt-ls-disclaimer">
         {isPatient ? (
           <>This plan is generated automatically from your recent blood test results and reviewed
-          by your doctor before appearing here. It's a helpful starting point — always check with
+          by {reviewers.label || 'your doctor'} before appearing here. It's a helpful starting point — always check with
           your care team before making a major change.</>
         ) : (
           <><strong>Navigator note:</strong> These recommendations are AI-generated based on blood marker
