@@ -59,7 +59,18 @@ jobs:
       - name: Run security tests (black-box, grey-box, static) against QA/UAT
         working-directory: security-tests
         env:
-          API_URL: ${{ secrets.PREVIU_API_URL }}
+          # NOT used as API_URL directly — see the run step below. The
+          # "Doctor Portal Integration Tests" suite (tests/lib.js) builds its
+          # own paths WITHOUT a leading /api (e.g. '/auth/login'), so its
+          # PREVIU_API_URL secret already carries a trailing /api. This
+          # suite's paths already start with /api themselves (e.g.
+          # '/api/auth/login'), so using the secret as-is doubles it to
+          # /api/api/... — a path that doesn't exist, which Spring Security's
+          # default-deny then answers with a blanket 401 for literally every
+          # request. That looks exactly like "every login is broken" (and did,
+          # the first time this ran) while actually meaning nothing was ever
+          # really tested.
+          PREVIU_API_URL: ${{ secrets.PREVIU_API_URL }}
           # Intentionally OFF by default: the target is a SHARED environment,
           # not a disposable per-run instance, so writes here are writes other
           # people's QA testing can see. Flip to '1' only for a deliberate,
@@ -85,10 +96,15 @@ jobs:
           PATIENT_B_PASSWORD: ${{ secrets.PATIENT_B_PASSWORD }}
           THYROCARE_WEBHOOK_SECRET: ${{ secrets.THYROCARE_WEBHOOK_SECRET }}
         run: |
-          if [ -z "$API_URL" ]; then
+          if [ -z "$PREVIU_API_URL" ]; then
             echo "::error::PREVIU_API_URL is not set as a repository secret (the same one 'Doctor Portal Integration Tests' already uses)."
             exit 1
           fi
+          # Strip a trailing /api (and any trailing slash) — this suite's own
+          # paths already start with /api, see the env comment above.
+          export API_URL="${PREVIU_API_URL%/}"
+          export API_URL="${API_URL%/api}"
+          echo "Derived API_URL (origin, no /api suffix): $API_URL"
           node run.js black grey static
 
       - name: Upload report
