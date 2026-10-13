@@ -103,6 +103,23 @@ function ReviewedList({ items, onOpen }) {
               )}
             </button>
             {r.note && <div className="card-row-meta">Your note: {r.note}</div>}
+            {(r.actions || []).length > 0 && (
+              <div className="card-list">
+                {r.actions.map(a => (
+                  <div key={a.id} className="card-row" style={{ alignItems: 'flex-start', gap: 10 }}>
+                    <div className="card-row-body">
+                      <div className="card-row-title">{a.title} {a.priority && <span className="badge badge-unknown">{a.priority}</span>}</div>
+                      <div className="card-row-meta">{[a.detail, a.timeframe].filter(Boolean).join(' · ')}</div>
+                    </div>
+                    {a.approved != null && (
+                      <span className={`badge ${a.approved ? 'badge-low' : 'badge-unknown'}`}>
+                        {a.approved ? 'Approved' : 'Not added'}
+                      </span>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         );
       })}
@@ -116,7 +133,7 @@ function PointRow({ point, busy, onAccept, onReject }) {
       <div className="card-row-body">
         <div className="card-row-title">{point.habitChange}</div>
         <div className="card-row-meta">
-          {[point.domain, point.timeWindow].filter(Boolean).join(' · ')}
+          {[point.domain, point.timeWindow, point.drawDate && `Report ${fmtDate(point.drawDate)}`].filter(Boolean).join(' · ')}
         </div>
         {point.rationale && <div className="card-row-meta">{point.rationale}</div>}
       </div>
@@ -159,8 +176,10 @@ function RecommendationsTab({ queue, setQueue, failed, doctorEmail }) {
   }
 
   // Group the pending points by patient so a doctor can work one patient at a time.
+  // Newest report first (the server orders them too; undated points go last).
+  const newestFirst = (a, b) => (b.drawDate ? Date.parse(b.drawDate) : -Infinity) - (a.drawDate ? Date.parse(a.drawDate) : -Infinity);
   const byPatient = [];
-  queue.pending.forEach(p => {
+  [...queue.pending].sort((a, b) => newestFirst(a, b) || 0).forEach(p => {
     let group = byPatient.find(g => g.patientId === p.patientId);
     if (!group) { group = { patientId: p.patientId, name: p.patientName, points: [] }; byPatient.push(group); }
     group.points.push(p);
