@@ -23,50 +23,13 @@ import { healthRecordAPI } from '../../services/api';
 // `api` is the default axios instance export — same file, used for /triage/cardiac
 // which is not part of healthRecordAPI (different controller on backend)
 import api from '../../services/api';
+import { extractPdfText } from '../../utils/pdfText';
 import { buildActionPlan, serializeActionPlan } from '../../utils/triageUtils';
 
-// ── pdf.js loader (same as LabTriageEngine.js) ─────────────────────────────────
-
-const loadPdfJs = () => new Promise((resolve, reject) => {
-  if (window.pdfjsLib) { resolve(window.pdfjsLib); return; }
-  const script = document.createElement('script');
-  script.src = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';
-  script.onload = () => {
-    window.pdfjsLib.GlobalWorkerOptions.workerSrc =
-      'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
-    resolve(window.pdfjsLib);
-  };
-  script.onerror = () => reject(new Error('Failed to load pdf.js'));
-  document.head.appendChild(script);
-});
-
-const extractPdfText = async (file) => {
-  const lib = await loadPdfJs();
-  const arrayBuffer = await file.arrayBuffer();
-  const pdf = await lib.getDocument({ data: new Uint8Array(arrayBuffer) }).promise;
-  let text = '';
-  for (let i = 1; i <= pdf.numPages; i++) {
-    const page = await pdf.getPage(i);
-    const content = await page.getTextContent();
-    text += content.items.map(item => item.str).join(' ') + '\n';
-  }
-  return text.trim();
-};
-
-// ── Build lab text for Claude (mirrors LabTriageEngine.js buildLabText) ─────────
-
-const buildLabText = (patient, extractedText) => {
-  let text = '';
-  if (patient) {
-    text += `Patient: ${patient.firstName} ${patient.lastName}`;
-    if (patient.age)       text += `, Age: ${patient.age}`;
-    if (patient.gender)    text += `, Gender: ${patient.gender}`;
-    if (patient.bloodType) text += `, Blood Type: ${patient.bloodType}`;
-    text += '\n\n';
-  }
-  text += extractedText;
-  return text;
-};
+// ── Lab text for Claude ───────────────────────────────────────────────────────
+// Only the report's own text is sent. The patient's name, age, gender and blood type used to be prepended
+// here, but the backend already resolves age and gender from patientId, no prompt uses the name or blood
+// type, and the less identifying text leaves the app the less the server-side redaction has to catch.
 
 // ── Pipeline stages (for progress display) ─────────────────────────────────────
 
@@ -181,7 +144,7 @@ export function useAutoTriage() {
   const runClaudeRfAndSave = useCallback(async (record, patient, patientId, extractedText, saveTriageFn) => {
     // ── Step 3: Claude AI ──────────────────────────────────────────────────────
     safeSetStage('CLAUDE');
-    const labText = buildLabText(patient, extractedText);
+    const labText = extractedText;
     const claudeResponse = await api.post('/triage/cardiac', { labText, patientId });
 
     if (!claudeResponse.data.success) {
