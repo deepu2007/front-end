@@ -26,6 +26,20 @@ const profileGender = (profile, fallback) => {
 };
 
 /**
+ * The profile fields an order cannot go out without. The app fills these in from the profile, so if one is
+ * missing the order must stop and the patient be asked — never fall back to a default (the order builder
+ * would otherwise send age 30 / male to the lab, which changes the reference ranges used on the report).
+ */
+export function missingOrderFields(profile) {
+  const missing = [];
+  if (!String(profile?.email ?? '').includes('@')) missing.push('email');
+  if (String(profile?.phone ?? '').replace(/\D/g, '').length < 10) missing.push('phone number');
+  if (profile?.age == null || Number.isNaN(Number(profile.age))) missing.push('age');
+  if (!GENDERS.has(upper(profile?.gender))) missing.push('gender');
+  return missing;
+}
+
+/**
  * Overlays the patient's real identity onto a slot-search request. Test items and the pincode stay as the
  * model chose them.
  */

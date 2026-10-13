@@ -4,7 +4,7 @@
 
 import {
   applyPatientToSlotSearch, applyPatientToOrder, pickAddress, compactAddressOptions,
-  sameResolvedPincode, buildOrderSummary,
+  sameResolvedPincode, buildOrderSummary, missingOrderFields,
 } from '../utils/labOrderIdentity';
 
 const BASE_URL = process.env.REACT_APP_API_URL
@@ -299,6 +299,13 @@ async function handleOrderLabTest(input, jwt) {
       } catch (e) {
         console.warn('[toolRouter] create_order: profile/address lookup failed', e.message);
         return { error: "Could not load the patient's details to prepare the order. Please try again in a moment." };
+      }
+      const missingFields = missingOrderFields(profile);
+      if (missingFields.length > 0) {
+        return {
+          error: `The patient's profile is missing: ${missingFields.join(', ')}. Ask the patient for it, `
+            + 'save it with update_profile (action=update_profile, confirmed=true), then call create_order again.',
+        };
       }
       const searchedPin = input.slotSearchRequest?.pincode ?? orderRequest.address?.pincode;
       const chosenAddress = pickAddress(savedAddresses, {

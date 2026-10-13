@@ -1,6 +1,6 @@
 import {
   applyPatientToSlotSearch, applyPatientToOrder, pickAddress, compactAddressOptions,
-  sameResolvedPincode, applySavedAddressToOrderPayload, buildOrderSummary, formatAddress, fullName,
+  sameResolvedPincode, applySavedAddressToOrderPayload, buildOrderSummary, formatAddress, fullName, missingOrderFields,
 } from './labOrderIdentity';
 
 const profile = {
@@ -131,5 +131,23 @@ describe('card re-selection and summary', () => {
     expect(formatAddress(home)).toBe('12 MG Road, Near park, Bengaluru, Karnataka, 560078');
     expect(formatAddress(payload.address)).toBe('12 MG Road, BENGALURU, KARNATAKA, 560078');
     expect(fullName({ firstName: 'Deepu', lastName: null })).toBe('Deepu');
+  });
+});
+
+describe('missingOrderFields', () => {
+  test('a complete profile is fine', () => {
+    expect(missingOrderFields(profile)).toEqual([]);
+  });
+  test('names every field the order cannot go out without', () => {
+    expect(missingOrderFields({ firstName: 'A' })).toEqual(['email', 'phone number', 'age', 'gender']);
+  });
+  test('age 0 is a value; an unrecognised gender is missing; a short phone is missing', () => {
+    expect(missingOrderFields({ ...profile, age: 0 })).toEqual([]);
+    expect(missingOrderFields({ ...profile, gender: 'unknown' })).toEqual(['gender']);
+    expect(missingOrderFields({ ...profile, phone: '12345' })).toEqual(['phone number']);
+    expect(missingOrderFields({ ...profile, email: 'not-an-email' })).toEqual(['email']);
+  });
+  test('gender is case-insensitive', () => {
+    expect(missingOrderFields({ ...profile, gender: 'female' })).toEqual([]);
   });
 });
