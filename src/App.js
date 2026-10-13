@@ -97,9 +97,21 @@ import InstallPage              from './pages/InstallPage';
 
 // PrivateRoute guards navigator/doctor pages.
 // Redirects to /nav-login (NOT /login) on missing session.
-function PrivateRoute({ children }) {
+//
+// allowedRoles is optional — most routes just need "some staff session
+// exists" and leave it unset. A handful (SEC-S16: /organizations,
+// /patients/import, /users) are ADMIN/HEALTH_NAVIGATOR-only on the backend
+// (SecurityConfig's requestMatchers for /api/organizations/**,
+// /api/patients/import, /api/navigators/**) but previously rendered for ANY
+// authenticated staff role here — a DOCTOR or SUPPORT_STAFF account could
+// navigate straight to the page shell even though every data call it made
+// would then 403. The backend was always the real enforcement; this closes
+// the client-side defense-in-depth gap on top of it.
+function PrivateRoute({ children, allowedRoles }) {
   const { user } = useAuth();
-  return user ? children : <Navigate to="/nav-login" replace />;
+  if (!user) return <Navigate to="/nav-login" replace />;
+  if (allowedRoles && !allowedRoles.includes(user.role)) return <Navigate to="/dashboard" replace />;
+  return children;
 }
 
 // PatientRoute guards patient portal pages.
@@ -203,10 +215,10 @@ function AppRoutes() {
       <Route path="/patients/:id/pre-call-briefing" element={<PrivateRoute><PreCallBriefingPage /></PrivateRoute>} />
       <Route path="/patients/:id/edit" element={<PrivateRoute><PatientFormPage /></PrivateRoute>} />
       <Route path="/patients/:id/addresses" element={<PrivateRoute><AddressPage /></PrivateRoute>} />
-      <Route path="/patients/import" element={<PrivateRoute><ImportPatientsPage /></PrivateRoute>} />
+      <Route path="/patients/import" element={<PrivateRoute allowedRoles={['ADMIN', 'HEALTH_NAVIGATOR']}><ImportPatientsPage /></PrivateRoute>} />
       {/* Corporate onboarding — staff manage rosters; the invitee's page is public. */}
-      <Route path="/organizations" element={<PrivateRoute><OrganizationsPage /></PrivateRoute>} />
-      <Route path="/organizations/:id" element={<PrivateRoute><OrganizationRosterPage /></PrivateRoute>} />
+      <Route path="/organizations" element={<PrivateRoute allowedRoles={['ADMIN', 'HEALTH_NAVIGATOR']}><OrganizationsPage /></PrivateRoute>} />
+      <Route path="/organizations/:id" element={<PrivateRoute allowedRoles={['ADMIN', 'HEALTH_NAVIGATOR']}><OrganizationRosterPage /></PrivateRoute>} />
       <Route path="/invite/:token" element={<InvitePage />} />
       <Route path="/ctc-screenings" element={<PrivateRoute><CtcScreeningListPage /></PrivateRoute>} />
       <Route path="/ctc-screenings/import" element={<PrivateRoute><ImportScreeningsPage /></PrivateRoute>} />
@@ -227,7 +239,10 @@ function AppRoutes() {
       <Route path="/doctors"  element={<PrivateRoute><DoctorsPage /></PrivateRoute>} />
       <Route path="/doctors/:id/availability" element={<PrivateRoute><DoctorAvailabilityPage /></PrivateRoute>} />
       <Route path="/settings" element={<PrivateRoute><ProfilePage /></PrivateRoute>} />
-      <Route path="/users"    element={<PrivateRoute><UsersPage /></PrivateRoute>} />
+      {/* UsersPage calls GET /api/navigators, which NavigatorController.
+          getAllNavigators() restricts to ADMIN only (@PreAuthorize) — narrower
+          than the other three SEC-S16 routes, which are ADMIN+HEALTH_NAVIGATOR. */}
+      <Route path="/users"    element={<PrivateRoute allowedRoles={['ADMIN']}><UsersPage /></PrivateRoute>} />
       <Route path="/profile"  element={<PrivateRoute><ProfilePage /></PrivateRoute>} />
 
       {/* ── Doctor portal routes ── */}
