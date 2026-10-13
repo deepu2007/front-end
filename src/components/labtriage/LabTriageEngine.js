@@ -52,31 +52,8 @@ import {
   buildRegistryResultMap,
 } from '../../services/thresholdApi';
 
-// ── PDF extraction ────────────────────────────────────────────────────────────
-const loadPdfJs = () => new Promise((resolve, reject) => {
-  if (window.pdfjsLib) { resolve(window.pdfjsLib); return; }
-  const script = document.createElement('script');
-  script.src = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';
-  script.onload = () => {
-    window.pdfjsLib.GlobalWorkerOptions.workerSrc =
-      'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
-    resolve(window.pdfjsLib);
-  };
-  script.onerror = () => reject(new Error('Failed to load pdf.js'));
-  document.head.appendChild(script);
-});
-
-const extractPdfText = async (file) => {
-  const lib = await loadPdfJs();
-  const pdf = await lib.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise;
-  let text = '';
-  for (let i = 1; i <= pdf.numPages; i++) {
-    const page = await pdf.getPage(i);
-    const content = await page.getTextContent();
-    text += content.items.map(item => item.str).join(' ') + '\n';
-  }
-  return text.trim();
-};
+// ── PDF extraction ── (shared, self-hosted pdf.js: see utils/pdfText.js)
+import { extractPdfText } from '../../utils/pdfText';
 
 // ── Marker input fields (expanded from cardiac-only to full preventive panel) ─
 // Grouped by domain. Acute cardiac markers kept for RF model.
@@ -484,14 +461,8 @@ export default function LabTriageEngine({ patient }) {
 
   // ── build lab text ──────────────────────────────────────────────────────────
   const buildLabText = () => {
+    // Report text only: the backend resolves age/gender from patientId, and the patient's name is not sent.
     let text = '';
-    if (patient) {
-      text += `Patient: ${patient.firstName} ${patient.lastName}`;
-      if (patient.age)       text += `, Age: ${patient.age}`;
-      if (patient.gender)    text += `, Gender: ${patient.gender}`;
-      if (patient.bloodType) text += `, Blood Type: ${patient.bloodType}`;
-      text += '\n\n';
-    }
     if (mode === 'text')    text += reportText;
     else if (mode === 'markers') {
       text += 'Lab Markers:\n';

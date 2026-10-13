@@ -112,6 +112,20 @@ export async function run() {
     assert(!hits.length, `cdnjs.cloudflare.com script injected without integrity+crossOrigin set nearby:\n${hits.join('\n')}`);
   });
 
+  await test('SEC-S17', 'pdf.js is bundled with the app: no cdnjs.cloudflare.com in src/ or in the CSP', { severity: 'medium', owasp: 'A08:2021 — Software and Data Integrity Failures' }, async () => {
+    // pdf.js used to be injected from cdnjs at runtime, which needed cdnjs allowed in the CSP for BOTH
+    // script-src and worker-src (and SRI that was never set). It now ships from our own origin via the
+    // `pdfjs-dist` dependency (see src/utils/pdfText.js), so any cdnjs reference is a regression.
+    const hits = [];
+    walk(resolve(root, 'src'), file => {
+      if (!/\.(js|jsx|ts|tsx)$/.test(file)) return;
+      if (/cdnjs\.cloudflare\.com/.test(readFileSync(file, 'utf8'))) hits.push(file.replace(root, ''));
+    });
+    const vercel = resolve(root, 'vercel.json');
+    if (existsSync(vercel) && /cdnjs\.cloudflare\.com/.test(readFileSync(vercel, 'utf8'))) hits.push('/vercel.json (CSP)');
+    assert(!hits.length, `cdnjs.cloudflare.com is referenced again — pdf.js must stay self-hosted:\n${hits.join('\n')}`);
+  });
+
   // Routes whose BACKEND counterpart SecurityConfig restricts to ADMIN/
   // HEALTH_NAVIGATOR only (see PreviuAgenticPlatform's SecurityConfig.java /
   // NavigatorController.getAllNavigators) — so the frontend route rendering
