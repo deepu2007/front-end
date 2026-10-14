@@ -1,4 +1,4 @@
-import { CHOICES, buildResolutions, decisionError, openCount, choiceFor, saveState } from './scanQuality';
+import { CHOICES, buildResolutions, decisionError, openCount, choiceFor, saveState, uncheckedLabel } from './scanQuality';
 
 const diff = (id, kind, status = 'OPEN') => ({ id, kind, status });
 
@@ -81,5 +81,15 @@ describe('saveState', () => {
     const s = saveState(diffs, { a: { action: 'MANUAL', value: '', note: '' } }, { agreedConfirmed: false, attest: true });
     expect(s.invalid).toBe(true);
     expect(s.canSave).toBe(false);
+  });
+});
+
+describe('uncheckedLabel', () => {
+  it('names the pages a navigator must review in the original', () => {
+    expect(uncheckedLabel([])).toBe('');
+    expect(uncheckedLabel(undefined)).toBe('');
+    expect(uncheckedLabel([{ page: 2 }])).toBe('page 2');
+    expect(uncheckedLabel([{ page: 3 }, { page: 2 }])).toBe('pages 2 and 3');
+    expect(uncheckedLabel([{ page: 5 }, { page: 2 }, { page: 3 }])).toBe('pages 2, 3 and 5');
   });
 });

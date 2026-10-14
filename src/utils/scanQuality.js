@@ -75,3 +75,11 @@ export function saveState(differences, decisions, { agreedConfirmed, attest }) {
   const confirmNow = !agreedConfirmed && !!attest;
   return { resolutions, confirmNow, invalid, canSave: !invalid && (resolutions.length > 0 || confirmNow) };
 }
+
+/** "page 2" / "pages 2 and 3" / "pages 2, 3 and 5" for the pages that were not cross-checked automatically; '' when there are none. */
+export function uncheckedLabel(pages) {
+  const n = (Array.isArray(pages) ? pages : []).map((p) => p.page).sort((a, b) => a - b);
+  if (n.length === 0) return '';
+  if (n.length === 1) return `page ${n[0]}`;
+  return `pages ${n.slice(0, -1).join(', ')} and ${n[n.length - 1]}`;
+}
