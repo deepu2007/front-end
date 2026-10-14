@@ -404,7 +404,7 @@ export default function UsersPage() {
                 <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 4 }}>
                   {form.role === 'DOCTOR'
                     ? 'Doctors are messaged through the patient’s Care Team, not the navigator list.'
-                    : 'Controls whether this user appears in the patient’s “Message a navigator” list.'}
+                    : 'Controls whether patients and subscribers can pick this user when they message a navigator. Team Chat is not affected: staff and doctors can message this user there either way.'}
                 </div>
               </div>
               <div className="form-group">

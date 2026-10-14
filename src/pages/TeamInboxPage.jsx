@@ -1,32 +1,38 @@
 // src/pages/TeamInboxPage.jsx
 //
-// Navigator↔Doctor, Navigator↔Navigator (teammate/admin chat) AND
-// Subscriber↔Navigator conversations — shared by both portals (both already
-// use the same AppShell from components/Layout.js, confirmed by reading
-// both DoctorPatientDetailPage.jsx and PatientDetailPage.js directly, same
-// as StaffConversationPage.jsx's reasoning). Filters the general GET
-// /api/conversations list down to NAVIGATOR_DOCTOR + SUBSCRIBER_NAVIGATOR +
-// NAVIGATOR_NAVIGATOR — that endpoint returns every conversation the caller
-// is party to regardless of type (a navigator also has PATIENT_NAVIGATOR
-// threads, reached separately via each patient's own "Chat" button), so
-// this page is "my staff-initiated inbox" — everything EXCEPT the
-// per-patient threads that live on the patient's own page.
+// Team Chat — shared by the Admin, Navigator and Doctor portals (all use the
+// same AppShell from components/Layout.js; routed at /team-chat and
+// /doctor/team-chat).
 //
-// 30 Jul 2026 — extended to include SUBSCRIBER_NAVIGATOR (was NAVIGATOR_
-// DOCTOR-only). A subscriber's set could grow large the same way a
-// navigator's patient set does, so — same reasoning as PatientSearchPicker
-// vs NewConversationPicker — starting a NEW subscriber conversation uses
-// SubscriberSearchPicker (search-based), not the flat eligible-counterparts
-// picker NAVIGATOR_DOCTOR uses (bounded set of doctors).
+// The strip lists PEOPLE, not just threads — same shape as
+// PatientCareTeamPage.jsx. It is built from two sources, merged:
 //
-// The NAVIGATOR_DOCTOR picker's eligible-counterparts list is role-aware
-// server-side: a navigator sees doctors, a doctor sees navigators.
+//   - GET /api/conversations/team-directory — everyone the caller can message
+//     here, each with the conversationType to use and the existing thread's
+//     id (null when there is none yet). A navigator/admin caller gets every
+//     doctor with an active login plus every active staff member; a doctor
+//     caller gets staff only (there is no doctor-to-doctor conversation type).
+//   - GET /api/conversations — the caller's existing threads, for unread
+//     counts and last activity, filtered to the three team types
+//     (NAVIGATOR_DOCTOR, NAVIGATOR_NAVIGATOR, SUBSCRIBER_NAVIGATOR). A
+//     navigator's PATIENT_NAVIGATOR threads live on Patient Messages instead.
 //
-// NAVIGATOR_NAVIGATOR — added so a navigator (or admin; both are logins in
-// the same `navigators` table) can reach a fellow TEAMMATE, not just a
-// doctor or a subscriber. Navigator-only (not shown to a doctor caller,
-// same isDoctor gate the subscriber button already uses) — a doctor's own
-// "message a navigator" need is already served by the stethoscope button.
+// A thread whose counterpart is not in the directory still gets its own card:
+// subscribers are never in it, and a doctor whose login has been deactivated
+// is hidden from it but their conversation history is not.
+//
+// The directory endpoint is newer than the rest of this page. If it fails for
+// any reason (404 on a backend that doesn't have it yet), the strip falls back
+// to existing threads only — silently, since the page still works.
+//
+// Clicking someone with no thread creates it (createOrGet with the
+// directory's conversationType) and opens it. Creating a thread never sends a
+// message.
+//
+// Subscribers are not in the directory — there could be hundreds — so Admin
+// and Health Navigator callers get "Find a subscriber", the search-based
+// SubscriberSearchPicker. GET /api/subscribers/search is ADMIN/HEALTH_NAVIGATOR
+// only server-side, so neither a doctor nor SUPPORT_STAFF sees the button.
 
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useSearchParams } from 'react-router-dom';
@@ -36,10 +42,11 @@ import { chatMessagingAPI } from '../services/chatMessagingAPI';
 import { useToast } from '../context/ToastContext';
 import { useHumanChat } from '../hooks/useHumanChat';
 import HumanChatWindow from '../components/chat/HumanChatWindow';
-import NewConversationPicker from '../components/chat/NewConversationPicker';
 import SubscriberSearchPicker from '../components/chat/SubscriberSearchPicker';
 import avatarTint, { avatarAccentFill } from '../utils/avatarTint';
 import EmptyState from '../components/EmptyState';
+
+const TEAM_TYPES = ['NAVIGATOR_DOCTOR', 'SUBSCRIBER_NAVIGATOR', 'NAVIGATOR_NAVIGATOR'];
 
 function initials(name) {
   if (!name) return '?';
@@ -58,47 +65,141 @@ function displayFirstName(name, role) {
   return parts[0];
 }
 
-function roleLabel(role) {
+// staffRole is only known for directory entries; a thread-only card falls
+// back to the conversation's counterpartRole.
+function roleLabel(role, staffRole) {
   if (role === 'DOCTOR') return 'Doctor';
   if (role === 'SUBSCRIBER') return 'Subscriber';
+  if (staffRole === 'ADMIN') return 'Admin';
+  if (staffRole === 'SUPPORT_STAFF') return 'Support staff';
   return 'Navigator';
+}
+
+// One card per person per conversation type — the same person can't appear
+// twice under one type, and the type decides which thread a card opens.
+function entryKey(conversationType, counterpartId) {
+  return `${conversationType}:${counterpartId}`;
+}
+
+function lastActivity(e) {
+  return new Date(e.lastMessageAt || e.createdAt || 0).getTime();
+}
+
+// People with recent activity first, then everyone else by name.
+function sortEntries(list) {
+  return [...list].sort((a, b) => (
+    lastActivity(b) - lastActivity(a) || (a.name || '').localeCompare(b.name || '')
+  ));
 }
 
 export default function TeamInboxPage() {
   const { user } = useAuth();
-  // Subscriber↔Navigator only — there is no SUBSCRIBER_DOCTOR conversation
-  // type, and GET /api/subscribers/search (SubscriberSearchPicker's backing
-  // endpoint) is staff-only (ADMIN/HEALTH_NAVIGATOR) server-side. Without
-  // this check a doctor could open the picker and search, then hit a raw
-  // 401 "Authentication is required" from the backend instead of never
-  // seeing an action that was never available to them.
   const isDoctor = user?.role === 'DOCTOR';
+  const canFindSubscribers = user?.role === 'ADMIN' || user?.role === 'HEALTH_NAVIGATOR';
   const { toast } = useToast();
-  const [conversations, setConversations] = useState([]);
+  const [entries, setEntries] = useState([]);
+  // false when the directory couldn't be loaded and the strip is showing
+  // existing threads only — changes what the empty state can promise.
+  const [directoryLoaded, setDirectoryLoaded] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [activeId, setActiveId] = useState(null);
-  // 'NAVIGATOR_DOCTOR' | 'SUBSCRIBER_NAVIGATOR' | null (closed) — which
-  // picker is open, mirroring PatientCareTeamPage.jsx's pickerType pattern.
-  const [pickerType, setPickerType] = useState(null);
+  const [subscriberPickerOpen, setSubscriberPickerOpen] = useState(false);
   // 'ALL' | 'DOCTOR' | 'NAVIGATOR' | 'SUBSCRIBER' — the strip's own filter,
   // same pattern as PatientCareTeamPage.jsx's.
   const [filter, setFilter] = useState('ALL');
+  // Key of the card whose thread is being created. A ref guards against a
+  // second click landing before the state update re-renders the button as
+  // disabled — one click must send exactly one createOrGet.
+  const [startingKey, setStartingKey] = useState(null);
+  const startingRef = useRef(null);
   const [searchParams] = useSearchParams();
 
-  const loadConversations = useCallback(() => {
+  const loadEntries = useCallback(() => {
     setLoading(true);
-    chatMessagingAPI.list()
-      .then((all) => setConversations(
-        all.filter(c => c.conversationType === 'NAVIGATOR_DOCTOR'
-          || c.conversationType === 'SUBSCRIBER_NAVIGATOR'
-          || c.conversationType === 'NAVIGATOR_NAVIGATOR')
-      ))
-      .catch((e) => setError(e.message || 'Could not load your team messages.'))
-      .finally(() => setLoading(false));
-  }, []);
+    Promise.allSettled([
+      chatMessagingAPI.teamDirectory(),
+      chatMessagingAPI.list(),
+    ])
+      .then(([dirRes, convRes]) => {
+        const directoryOk = dirRes.status === 'fulfilled' && Array.isArray(dirRes.value);
+        const listOk = convRes.status === 'fulfilled' && Array.isArray(convRes.value);
+        if (!directoryOk && !listOk) {
+          setError(convRes.reason?.message || 'Could not load your team messages.');
+          return;
+        }
 
-  useEffect(() => { loadConversations(); }, [loadConversations]);
+        const threads = listOk
+          ? convRes.value.filter(c => TEAM_TYPES.includes(c.conversationType))
+          : [];
+        const threadById = new Map(threads.map(t => [t.id, t]));
+        const threadByKey = new Map(threads.map(t => [entryKey(t.conversationType, t.counterpartId), t]));
+
+        // The backend already leaves doctors out of a doctor caller's
+        // directory; dropping them here too keeps a card from offering a
+        // doctor-to-doctor thread that cannot be created.
+        const directory = directoryOk
+          ? dirRes.value.filter(p => !(isDoctor && p.role === 'DOCTOR'))
+          : [];
+
+        const people = directory.map(p => {
+          const key = entryKey(p.conversationType, p.id);
+          const thread = (p.conversationId && threadById.get(p.conversationId)) || threadByKey.get(key);
+          return {
+            key,
+            id: p.id,
+            name: p.name,
+            role: p.role,
+            staffRole: p.staffRole,
+            conversationType: p.conversationType,
+            // conversationId may be null — that is "no thread yet", not an error.
+            conversationId: p.conversationId || thread?.id || null,
+            unreadCount: thread?.unreadCount || 0,
+            lastMessageAt: thread?.lastMessageAt || null,
+            createdAt: thread?.createdAt || null,
+          };
+        });
+
+        const coveredIds = new Set(people.map(e => e.conversationId).filter(Boolean));
+        const coveredKeys = new Set(people.map(e => e.key));
+        const threadOnly = threads
+          .filter(t => !coveredIds.has(t.id) && !coveredKeys.has(entryKey(t.conversationType, t.counterpartId)))
+          .map(t => ({
+            key: entryKey(t.conversationType, t.counterpartId),
+            id: t.counterpartId,
+            name: t.counterpartName,
+            role: t.counterpartRole,
+            staffRole: null,
+            conversationType: t.conversationType,
+            conversationId: t.id,
+            unreadCount: t.unreadCount || 0,
+            lastMessageAt: t.lastMessageAt || null,
+            createdAt: t.createdAt || null,
+          }));
+
+        const fresh = [...people, ...threadOnly];
+        setEntries(prev => {
+          // A thread created here has no messages yet, and the conversation
+          // list leaves zero-message threads out (DEF-033) — so a refetch
+          // right after createOrGet doesn't know about it. Keep the locally
+          // attached id rather than letting the refetch snap the open pane
+          // back to "No conversation open"; same reasoning as
+          // PatientCareTeamPage.jsx's stillPending.
+          const prevByKey = new Map(prev.map(e => [e.key, e]));
+          const merged = fresh.map(e => (
+            e.conversationId ? e : { ...e, conversationId: prevByKey.get(e.key)?.conversationId || null }
+          ));
+          const freshKeys = new Set(merged.map(e => e.key));
+          const stillPending = prev.filter(e => e.conversationId && !freshKeys.has(e.key));
+          return sortEntries([...merged, ...stillPending]);
+        });
+        setDirectoryLoaded(directoryOk);
+        setError(null);
+      })
+      .finally(() => setLoading(false));
+  }, [isDoctor]);
+
+  useEffect(() => { loadEntries(); }, [loadEntries]);
 
   // autoSelectedRef also guards the deep-link effect right below — see
   // PatientCareTeamPage.jsx, which has the identical pair.
@@ -116,80 +217,138 @@ export default function TeamInboxPage() {
     autoSelectedRef.current = true;
   }, [searchParams]);
 
-  // Same fix as PatientCareTeamPage.jsx — only auto-select once on initial
-  // load, not every time the mobile "← Back" button sets activeId to null.
+  // Opens the most recent thread once, on initial load. Only people who
+  // already have a thread qualify — opening anyone else would create a
+  // conversation nobody asked for.
   useEffect(() => {
     if (autoSelectedRef.current) return;
-    if (activeId || conversations.length === 0) return;
-    const mostRecent = conversations.reduce((latest, c) => {
-      const cTime = new Date(c.lastMessageAt || c.createdAt).getTime();
-      const latestTime = new Date(latest.lastMessageAt || latest.createdAt).getTime();
-      return cTime > latestTime ? c : latest;
-    });
-    setActiveId(mostRecent.id);
+    if (activeId) return;
+    const withThreads = entries.filter(e => e.conversationId);
+    if (withThreads.length === 0) return;
+    const mostRecent = withThreads.reduce((latest, e) => (
+      lastActivity(e) > lastActivity(latest) ? e : latest
+    ));
+    setActiveId(mostRecent.conversationId);
     autoSelectedRef.current = true;
-  }, [conversations, activeId]);
+  }, [entries, activeId]);
 
-  const active = conversations.find(c => c.id === activeId) || null;
+  // `activeId ?` matters: a card with no thread has conversationId null, and
+  // a bare find() would match null === null — see PatientCareTeamPage.jsx.
+  const active = activeId ? (entries.find(e => e.conversationId === activeId) || null) : null;
   const chat = useHumanChat(activeId);
 
-  async function handlePickDoctor(counterpart) {
-    const conversation = await chatMessagingAPI.createOrGet('NAVIGATOR_DOCTOR', counterpart.id);
-    setPickerType(null);
-    loadConversations();
-    setActiveId(conversation.id);
+  // Records a freshly created thread against its card, adding the card when
+  // the person isn't in the strip yet (a subscriber picked from search).
+  function attachConversation(key, conversationId, person) {
+    setEntries(prev => {
+      if (prev.some(e => e.key === key)) {
+        return prev.map(e => (e.key === key ? { ...e, conversationId } : e));
+      }
+      return sortEntries([...prev, {
+        key,
+        ...person,
+        conversationId,
+        unreadCount: 0,
+        lastMessageAt: null,
+        createdAt: null,
+      }]);
+    });
   }
 
-  async function handlePickTeammate(counterpart) {
-    const conversation = await chatMessagingAPI.createOrGet('NAVIGATOR_NAVIGATOR', counterpart.id);
-    setPickerType(null);
-    loadConversations();
-    setActiveId(conversation.id);
+  // Opens a card's thread, creating it on first use.
+  async function openEntry(entry) {
+    if (entry.conversationId) {
+      setActiveId(entry.conversationId);
+      return;
+    }
+    if (startingRef.current) return;
+    startingRef.current = entry.key;
+    setStartingKey(entry.key);
+    try {
+      const conversation = await chatMessagingAPI.createOrGet(entry.conversationType, entry.id);
+      attachConversation(entry.key, conversation.id);
+      setActiveId(conversation.id);
+      loadEntries();
+    } catch (e) {
+      toast.error(e.message || 'Could not start that conversation.');
+    } finally {
+      startingRef.current = null;
+      setStartingKey(null);
+    }
   }
 
+  // The picker only lets an ACTIVE-plan subscriber through (requireActivePlan),
+  // so an error here is a real failure, not the expected eligibility rule.
   async function handlePickSubscriber(subscriber) {
     try {
       const conversation = await chatMessagingAPI.createOrGet('SUBSCRIBER_NAVIGATOR', subscriber.id);
-      setPickerType(null);
-      loadConversations();
+      setSubscriberPickerOpen(false);
+      attachConversation(entryKey('SUBSCRIBER_NAVIGATOR', subscriber.id), conversation.id, {
+        id: subscriber.id,
+        name: subscriber.name,
+        role: 'SUBSCRIBER',
+        staffRole: null,
+        conversationType: 'SUBSCRIBER_NAVIGATOR',
+      });
+      if (filter !== 'ALL' && filter !== 'SUBSCRIBER') setFilter('SUBSCRIBER');
       setActiveId(conversation.id);
+      loadEntries();
     } catch (e) {
-      // Most likely cause: subscriber's plan isn't ACTIVE yet — see
-      // ConversationEligibilityService.canMessageSubscriberNavigator().
       toast.error(e.message || 'Could not start that conversation.');
     }
   }
 
-  // Always the same All / Doctors / Navigators row as PatientCareTeamPage.jsx,
-  // so the two strips look and behave alike — it used to appear only when
-  // more than one role was present, with tabs derived from whichever roles
-  // happened to show up. Navigators also get Subscribers: a doctor never has
-  // a SUBSCRIBER_NAVIGATOR thread (same isDoctor gate as the picker button).
+  // Same All / Doctors / Navigators row as PatientCareTeamPage.jsx, plus
+  // Subscribers for non-doctors: a doctor never has a SUBSCRIBER_NAVIGATOR
+  // thread.
   const filterOptions = [
     ['ALL', 'All'], ['DOCTOR', 'Doctors'], ['NAVIGATOR', 'Navigators'],
     ...(isDoctor ? [] : [['SUBSCRIBER', 'Subscribers']]),
   ];
-  const filteredConversations = conversations.filter(c => filter === 'ALL' || c.counterpartRole === filter);
+  const matchesFilter = (e, value) => value === 'ALL' || e.role === value;
+  const filteredEntries = entries.filter(e => matchesFilter(e, filter));
 
-  // Same as PatientCareTeamPage.jsx's selectFilter — switching tabs opens
-  // the new list's first thread, so the panel below never sits empty just
-  // because the previously-active thread doesn't match the new filter.
+  // Switching tabs keeps the open thread when it's in the new list, and
+  // otherwise opens the new list's first EXISTING thread. It never opens a
+  // card without one — that would create a conversation just by browsing tabs.
   function selectFilter(value) {
     setFilter(value);
-    const list = conversations.filter(c => value === 'ALL' || c.counterpartRole === value);
-    if (list.length > 0) setActiveId(list[0].id);
+    const list = entries.filter(e => matchesFilter(e, value));
+    if (active && matchesFilter(active, value)) return;
+    const firstThread = list.find(e => e.conversationId);
+    if (firstThread) setActiveId(firstThread.conversationId);
+  }
+
+  function emptyFilterText() {
+    if (filter === 'SUBSCRIBER') {
+      return canFindSubscribers
+        ? 'No subscriber conversations yet. Use “Find a subscriber” to start one.'
+        : 'No subscriber conversations yet.';
+    }
+    if (filter === 'DOCTOR' && isDoctor) return 'Team Chat doesn’t include doctor-to-doctor messages.';
+    return filter === 'DOCTOR' ? 'No doctors to show.' : 'No navigators to show.';
+  }
+
+  function emptyStripMessage() {
+    if (directoryLoaded) {
+      return isDoctor
+        ? 'Staff appear here once they have an active login.'
+        : 'Your teammates, and doctors with an active login, appear here.';
+    }
+    return canFindSubscribers
+      ? 'Your conversations appear here. Use “Find a subscriber” to message a subscriber.'
+      : 'Your conversations appear here once one is started.';
   }
 
   return (
     <AppShell breadcrumbs={[{ label: 'Team Chat' }]}>
-      {/* Same horizontal filterable avatar strip as PatientCareTeamPage.jsx,
-          replacing the old fixed 280px vertical list + mobile "← Back"
-          swap — compact at any width, so no two-pane collapse breakpoint
-          or page-local mobile CSS is needed here either. */}
+      {/* Same horizontal filterable avatar strip as PatientCareTeamPage.jsx —
+          compact at any width, so no two-pane collapse breakpoint or
+          page-local mobile CSS is needed here either. */}
       <div className="chat-pane" style={{ flexDirection: 'column', gap: 14 }}>
-        {/* Thread strip */}
+        {/* People strip */}
         <div className="panel" style={{ flexShrink: 0, padding: '14px 16px' }}>
-          <div className="panel-head" style={{ marginBottom: 16, flexWrap: 'nowrap' }}>
+          <div className="panel-head" style={{ marginBottom: canFindSubscribers ? 10 : 16, flexWrap: 'nowrap' }}>
             <span style={{
               fontSize: 11, fontWeight: 700, color: 'var(--text-muted)',
               textTransform: 'uppercase', letterSpacing: '.08em', flexShrink: 0,
@@ -203,6 +362,7 @@ export default function TeamInboxPage() {
                   key={value}
                   type="button"
                   className={`tab-btn${filter === value ? ' active' : ''}`}
+                  aria-pressed={filter === value}
                   onClick={() => selectFilter(value)}
                   style={{
                     padding: '6px 12px', fontSize: 12.5,
@@ -213,26 +373,39 @@ export default function TeamInboxPage() {
                 </button>
               ))}
             </div>
-
           </div>
 
-          {loading && (
+          {/* Its own row rather than in the head: the head is already title +
+              four tabs, which only just fits a phone. */}
+          {canFindSubscribers && (
+            <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 12 }}>
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={() => setSubscriberPickerOpen(true)}
+              >
+                Find a subscriber
+              </button>
+            </div>
+          )}
+
+          {loading && entries.length === 0 && (
             <div style={{ fontSize: 13, color: 'var(--text-muted)' }}>Loading…</div>
           )}
           {error && (
             <div style={{ fontSize: 13, color: 'var(--red)' }}>{error}</div>
           )}
-          {!loading && !error && conversations.length === 0 && (
+          {!loading && !error && entries.length === 0 && (
             <EmptyState
               compact
               icon="chat"
-              title="No conversations yet"
-              message="Use a button above to start one."
+              title={directoryLoaded ? 'No one to message yet' : 'No conversations yet'}
+              message={emptyStripMessage()}
             />
           )}
-          {!loading && !error && conversations.length > 0 && filteredConversations.length === 0 && (
+          {!loading && !error && entries.length > 0 && filteredEntries.length === 0 && (
             <div style={{ fontSize: 13, color: 'var(--text-muted)' }}>
-              No {roleLabel(filter).toLowerCase()}s in your team chat yet.
+              {emptyFilterText()}
             </div>
           )}
 
@@ -240,18 +413,22 @@ export default function TeamInboxPage() {
             display: 'flex', gap: 12, overflowX: 'auto', paddingBottom: 2,
             scrollSnapType: 'x mandatory',
           }}>
-            {filteredConversations.map((c) => {
-              const isActive = c.id === activeId;
-              const accent = avatarAccentFill(c.counterpartName);
+            {filteredEntries.map((e) => {
+              const isActive = !!e.conversationId && e.conversationId === activeId;
+              const isStarting = startingKey === e.key;
+              const accent = avatarAccentFill(e.name);
+              const label = roleLabel(e.role, e.staffRole);
               return (
                 <button
-                  key={c.id}
+                  key={e.key}
                   type="button"
-                  onClick={() => setActiveId(c.id)}
-                  title={`${c.counterpartName} — ${roleLabel(c.counterpartRole)}`}
+                  onClick={() => openEntry(e)}
+                  disabled={isStarting}
+                  aria-label={`${e.name}, ${label}${e.unreadCount > 0 ? `, ${e.unreadCount} unread` : ''}`}
+                  title={`${e.name} — ${label}`}
                   style={{
                     display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8,
-                    padding: '20px 10px 16px', cursor: 'pointer', minWidth: 0,
+                    padding: '20px 10px 16px', cursor: isStarting ? 'progress' : 'pointer', minWidth: 0,
                     flex: '0 0 calc((100% - 24px) / 3)', scrollSnapAlign: 'start',
                     background: 'var(--bg-subtle)',
                     border: isActive ? `2px solid ${accent}` : '1px solid var(--border)',
@@ -260,23 +437,23 @@ export default function TeamInboxPage() {
                 >
                   <div style={{ position: 'relative' }}>
                     <div
-                      className={`avatar ${avatarTint(c.counterpartName)}`}
+                      className={`avatar ${avatarTint(e.name)}`}
                       aria-hidden="true"
                       style={{
                         width: 56, height: 56, fontSize: 18,
                         boxShadow: isActive ? `0 0 0 2px var(--bg-subtle), 0 0 0 4px ${accent}` : 'none',
                       }}
                     >
-                      {initials(c.counterpartName)}
+                      {initials(e.name)}
                     </div>
-                    {c.unreadCount > 0 && (
-                      <span style={{
+                    {e.unreadCount > 0 && (
+                      <span aria-hidden="true" style={{
                         position: 'absolute', top: -2, right: -2, minWidth: 19, height: 19,
                         borderRadius: 999, background: 'var(--red)', color: 'var(--text-on-brand-dark)',
                         fontSize: 10.5, fontWeight: 700, display: 'flex', alignItems: 'center',
                         justifyContent: 'center', padding: '0 4px', border: '2px solid var(--bg-subtle)',
                       }}>
-                        {c.unreadCount}
+                        {e.unreadCount}
                       </span>
                     )}
                   </div>
@@ -285,13 +462,13 @@ export default function TeamInboxPage() {
                     textAlign: 'center', overflow: 'hidden', textOverflow: 'ellipsis',
                     whiteSpace: 'nowrap', width: '100%',
                   }}>
-                    {displayFirstName(c.counterpartName, c.counterpartRole)}
+                    {displayFirstName(e.name, e.role)}
                   </div>
                   <div style={{
                     fontSize: 11.5, fontWeight: 600,
                     color: isActive ? accent : 'var(--text-muted)',
                   }}>
-                    {roleLabel(c.counterpartRole)}
+                    {isStarting ? 'Opening…' : label}
                   </div>
                 </button>
               );
@@ -303,9 +480,9 @@ export default function TeamInboxPage() {
         <div style={{ flex: 1, minWidth: 0, minHeight: 0 }}>
           {active ? (
             <HumanChatWindow
-              counterpartName={active.counterpartName}
-              counterpartRole={active.counterpartRole}
-              counterpartId={active.counterpartId}
+              counterpartName={active.name}
+              counterpartRole={active.role}
+              counterpartId={active.id}
               messages={chat.messages}
               loading={chat.loading}
               error={chat.error}
@@ -319,33 +496,18 @@ export default function TeamInboxPage() {
               <EmptyState
                 icon="chat"
                 title="No conversation open"
-                message="Pick someone from the strip above to read the thread and reply."
+                message="Pick someone from the strip above to open your conversation with them."
               />
             </div>
           )}
         </div>
       </div>
 
-      {pickerType === 'NAVIGATOR_DOCTOR' && (
-        <NewConversationPicker
-          conversationType="NAVIGATOR_DOCTOR"
-          title="New team message"
-          onSelect={handlePickDoctor}
-          onClose={() => setPickerType(null)}
-        />
-      )}
-      {pickerType === 'NAVIGATOR_NAVIGATOR' && (
-        <NewConversationPicker
-          conversationType="NAVIGATOR_NAVIGATOR"
-          title="Message a teammate"
-          onSelect={handlePickTeammate}
-          onClose={() => setPickerType(null)}
-        />
-      )}
-      {pickerType === 'SUBSCRIBER_NAVIGATOR' && (
+      {subscriberPickerOpen && (
         <SubscriberSearchPicker
+          requireActivePlan
           onSelect={handlePickSubscriber}
-          onClose={() => setPickerType(null)}
+          onClose={() => setSubscriberPickerOpen(false)}
         />
       )}
     </AppShell>

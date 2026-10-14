@@ -6,10 +6,11 @@
 // "Message a Doctor" vs "Message a Navigator" are two separate buttons,
 // each opening this same component with a different conversationType).
 //
-// Shared by PatientCareTeamPage.jsx (Patient→Doctor / Patient→Navigator)
-// and TeamInboxPage.jsx (Navigator→Doctor / Doctor→Navigator) — same
-// backend endpoint (GET /api/conversations/eligible-counterparts), same
-// list-then-pick UX either way.
+// Used by PatientCareTeamPage.jsx, PatientMessagesInboxPage.jsx and
+// SubscriberChatPage.jsx — all backed by GET
+// /api/conversations/eligible-counterparts. TeamInboxPage.jsx no longer uses
+// it: Team Chat lists everyone from GET /api/conversations/team-directory
+// directly in its strip.
 
 import React, { useState, useEffect } from 'react';
 import { chatMessagingAPI } from '../../services/chatMessagingAPI';
