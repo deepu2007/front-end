@@ -215,7 +215,7 @@ export default function CtcScreeningFormPage() {
             {input('firstName', 'First Name', { required: true, placeholder: 'e.g. Lakshmi' })}
             {input('lastName', 'Last Name', { placeholder: 'e.g. Devi', hint: 'Needed before this person can be converted to a CTC patient' })}
             {input('dateOfBirth', 'Date of Birth', { type: 'date' })}
-            {input('ageAtScreening', 'Age at Screening', { type: 'number', min: 0, max: 130, placeholder: 'Years, as recorded at camp' })}
+            {input('ageAtScreening', 'Age at Screening', { type: 'number', min: 10, max: 120, placeholder: 'Years, as recorded at camp' })}
             <div className="form-group">
               <label className="form-label">Gender</label>
               <select className="form-select" value={form.gender} onChange={set('gender')}>
