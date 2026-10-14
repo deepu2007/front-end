@@ -206,3 +206,16 @@ export function cellView(cell) {
 export function withTypedDates(columns, dates, confirmed) {
   return (columns || []).map((c) => (confirmed ? c : { ...c, date: (dates && dates[c.index]) || c.date }));
 }
+
+/** What the upload's processing status means for someone looking at an approved check: has the report been produced yet? */
+export function approvedStatusLabel(status) {
+  switch (status) {
+    case 'TRIAGED': return { text: 'Triaged', tone: 'ok' };
+    case 'FAILED': return { text: 'Triage failed', tone: 'bad' };
+    case 'NEEDS_MANUAL_REVIEW': return { text: 'Needs review', tone: 'bad' };
+    case 'AWAITING_IDENTITY_CONFIRMATION': return { text: 'Needs identity confirmation', tone: 'bad' };
+    case 'EXTRACTING':
+    case 'EXTRACTED': return { text: 'Triage pending', tone: 'wait' };
+    default: return { text: status || '—', tone: 'wait' };
+  }
+}

@@ -664,6 +664,7 @@ export const patientNavigatorAPI = {
 //   confirmAgreed: the navigator attests the rows both readers agreed on match the original; the report is only released after this.
 export const scanQualityAPI = {
   queue:   () => api.get('/scan-quality/queue'),
+  approved: (limit = 50) => api.get('/scan-quality/approved', { params: { limit } }),
   detail:  (recordId) => api.get(`/scan-quality/${recordId}`),
   resolve: (recordId, resolutions, confirmAgreed = false, columnDates = null, undatedColumn = null, addRows = null, removeAddedRows = null) =>
     api.post(`/scan-quality/${recordId}/resolve`, {
