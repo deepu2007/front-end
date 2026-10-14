@@ -37,6 +37,7 @@ export const TRIAGE_STAGES = {
   IDLE:        { label: '',                          step: 0 },
   EXTRACTING:  { label: 'Extracting PDF text…',      step: 1 },
   SAVING_TEXT: { label: 'Saving extracted text…',    step: 2 },
+  SCAN_READING:{ label: 'Reading scanned report…',   step: 2 },
   CLAUDE:      { label: 'Running AI models…',        step: 3 },
   RF:          { label: 'Finalizing…',    step: 4 },
   SAVING:      { label: 'Saving triage results…',    step: 5 },
@@ -228,6 +229,9 @@ export function useAutoTriage() {
   const runAutoTriage = useCallback(async (record, file, patient, patientId, preExtractedText = null, apiOverrides = {}) => {
     const saveExtractedTextFn = apiOverrides.saveExtractedText || healthRecordAPI.saveExtractedText;
     const saveTriageFn        = apiOverrides.saveTriage        || healthRecordAPI.saveTriage;
+    // Server-side scan reading is only wired for the staff/patient endpoints; callers that override the API (subscriber
+    // upload) must pass their own retryTriage or keep the old "scanned PDF" message.
+    const retryTriageFn       = apiOverrides.retryTriage || (apiOverrides.saveExtractedText ? null : healthRecordAPI.retryTriage);
 
     safeSetStage('IDLE');
     safeSetError(null);
@@ -264,10 +268,32 @@ export function useAutoTriage() {
         }
 
         if (!extractedText || extractedText.length < 50) {
-          const msg = 'PDF appears to be scanned (no readable text). Please contact support.';
+          // No text layer — a scan or a photo. The server has a scan reader (OCR + second reading) and runs the whole
+          // triage itself, so hand the record over rather than failing. Before this, a navigator had to notice the
+          // failure and press Retry by hand.
+          if (!retryTriageFn) {
+            const msg = 'PDF appears to be scanned (no readable text). Please contact support.';
+            safeSetStage('FAILED');
+            safeSetError(msg);
+            return { status: 'FAILED', triageResult: null, error: msg };
+          }
+          safeSetStage('SCAN_READING');
+          const res = await retryTriageFn(patientId, record.id);
+          const updated = res.data;
+          if (updated?.processingStatus === 'TRIAGED') {
+            safeSetStage('DONE');
+            return { status: 'DONE', triageResult: null, record: updated };
+          }
+          if (updated?.processingStatus === 'AWAITING_NAVIGATOR_QC' || updated?.processingStatus === 'AWAITING_IDENTITY_CONFIRMATION') {
+            // Not a failure: a person has to look at it, and the list shows why.
+            safeSetStage('DONE');
+            return { status: 'DONE', triageResult: null, record: updated };
+          }
+          const msg = updated?.triageFailureReason
+            || 'This scanned report could not be read automatically. It is flagged for manual review.';
           safeSetStage('FAILED');
           safeSetError(msg);
-          return { status: 'FAILED', triageResult: null, error: msg };
+          return { status: 'FAILED', triageResult: null, error: msg, record: updated };
         }
 
         // ── Step 2: PATCH extracted text to backend ─────────────────────────────
