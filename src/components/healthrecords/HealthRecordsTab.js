@@ -87,6 +87,7 @@ function TriageProgressBanner({ recordId, stage, triageError }) {
   if (!recordId || stage === 'IDLE' || stage === 'SKIPPED') return null;
 
   const isDone   = stage === 'DONE';
+  const isHeld   = stage === 'HELD';
   const isFailed = stage === 'FAILED';
   const info     = TRIAGE_STAGES[stage] || TRIAGE_STAGES.IDLE;
 
@@ -94,21 +95,21 @@ function TriageProgressBanner({ recordId, stage, triageError }) {
     <div style={{
       display: 'flex', alignItems: 'center', gap: 10,
       padding: '10px 14px',
-      background: isDone ? 'var(--green-bg)' : isFailed ? 'var(--red-bg)' : 'var(--amber-bg)',
-      border: `1px solid ${isDone ? 'var(--green)' : isFailed ? 'var(--red)' : 'var(--amber)'}`,
+      background: isDone ? 'var(--green-bg)' : isFailed ? 'var(--red-bg)' : isHeld ? 'var(--blue-bg)' : 'var(--amber-bg)',
+      border: `1px solid ${isDone ? 'var(--green)' : isFailed ? 'var(--red)' : isHeld ? 'var(--blue)' : 'var(--amber)'}`,
       borderRadius: 8, fontSize: 12.5, marginTop: 8,
     }}>
       <span style={{ fontSize: 16, flexShrink: 0 }}>
         <Icon name={isDone ? 'check' : isFailed ? 'alert' : 'clock'} size={16} />
       </span>
       <div style={{ flex: 1 }}>
-        <span style={{ fontWeight: 600, color: isDone ? 'var(--green)' : isFailed ? 'var(--red)' : 'var(--amber-text)' }}>
-          {isDone ? 'Auto-triage complete' : isFailed ? 'Auto-triage failed' : 'Auto-triaging…'}
+        <span style={{ fontWeight: 600, color: isDone ? 'var(--green)' : isFailed ? 'var(--red)' : isHeld ? 'var(--blue)' : 'var(--amber-text)' }}>
+          {isDone ? 'Auto-triage complete' : isFailed ? 'Auto-triage failed' : isHeld ? 'Held for a navigator check' : 'Auto-triaging…'}
         </span>
         <span style={{ color: 'var(--text-secondary)', marginLeft: 6 }}>
           {isFailed ? (triageError || 'Unknown error') : info.label}
         </span>
-        {!isDone && !isFailed && (
+        {!isDone && !isFailed && !isHeld && (
           <div style={{ marginTop: 4, height: 3, background: 'var(--bg-hover)', borderRadius: 100, overflow: 'hidden' }}>
             <div style={{
               height: '100%', borderRadius: 100,

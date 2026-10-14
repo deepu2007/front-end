@@ -10,7 +10,7 @@ export const isHeld = (record) => HELD_STATUSES.includes(record?.processingStatu
 
 const FALLBACK = {
   READING_SCAN: ['Reading your report', 'We are reading your report. You can close this page; we will let you know when it is ready.'],
-  AWAITING_NAVIGATOR_QC: ['Being checked by your navigator', 'Some of this report was not clear enough for us to read with full confidence, so a Previu navigator is checking each value against your original. Your results will appear here as soon as that check is done.'],
+  AWAITING_NAVIGATOR_QC: ['Being checked by your navigator', 'A Previu navigator is checking this report against your original, either because part of it was hard to read or because it shows results from several dates. Your results will appear here as soon as that check is done.'],
 };
 
 // reviewHref: only the navigator's own screens pass it, to jump straight into the check.
