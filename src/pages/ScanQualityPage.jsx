@@ -11,7 +11,7 @@ import EmptyState from '../components/EmptyState';
 import { scanQualityAPI, healthRecordAPI } from '../services/api';
 import { useToast } from '../context/ToastContext';
 import {
-  KIND_LABEL, CHOICES, ACTION_LABEL, decisionError, openCount, saveState,
+  KIND_LABEL, CHOICES, ACTION_LABEL, decisionError, openCount, saveState, uncheckedLabel,
 } from '../utils/scanQuality';
 
 const formatWhen = (iso) => (iso ? new Date(iso).toLocaleString() : '');
@@ -101,7 +101,7 @@ function Queue() {
   return (
     <div className="table-wrap">
       <table>
-        <thead><tr><th>Patient</th><th>Report</th><th>Waiting since</th><th>Differences</th><th>Agreed rows</th><th /></tr></thead>
+        <thead><tr><th>Patient</th><th>Report</th><th>Waiting since</th><th>Differences</th><th>Agreed rows</th><th>Not cross-checked</th><th /></tr></thead>
         <tbody>
           {items.map((i) => (
             <tr key={i.recordId}>
@@ -110,6 +110,7 @@ function Queue() {
               <td>{formatWhen(i.waitingSince)}</td>
               <td><span className="badge badge-pending">{i.openCount}</span></td>
               <td>{i.agreedCount}{i.agreedConfirmed ? ' (confirmed)' : ''}</td>
+              <td>{i.uncheckedCount > 0 ? `${i.uncheckedCount} page(s)` : '—'}</td>
               <td><Link className="btn btn-primary btn-sm" to={`/quality-check/${i.recordId}`}>Check</Link></td>
             </tr>
           ))}
@@ -190,6 +191,17 @@ function Report({ recordId }) {
         <button type="button" className="btn btn-ghost" onClick={openOriginal}>View original report</button>
       </div>
 
+      {detail.uncheckedPages?.length > 0 && (
+        <div className="alert alert-warning" role="alert">
+          <strong>{uncheckedLabel(detail.uncheckedPages)} could not be cross-checked automatically.</strong>
+          <div>
+            The automatic second reading could not be used for {detail.uncheckedPages.length === 1 ? 'this page' : 'these pages'} (for example a
+            QR code, signatures or show-through from the back of the sheet). Open the original report and check
+            {detail.uncheckedPages.length === 1 ? ' it' : ' them'} yourself before you confirm.
+          </div>
+        </div>
+      )}
+
       {detail.differences.map((d) => (
         <DifferenceCard key={d.id} diff={d} decision={decisions[d.id]}
           onChange={(x) => setDecisions((prev) => ({ ...prev, [d.id]: x }))} />
@@ -220,7 +232,8 @@ function Report({ recordId }) {
         {!detail.agreedConfirmed && (
           <label className="field-text" style={{ display: 'block', marginTop: 10 }}>
             <input type="checkbox" checked={attest} onChange={(e) => setAttest(e.target.checked)} />{' '}
-            I have checked these values against the original report and they are correct.
+            I have checked these values against the original report and they are correct
+            {detail.uncheckedPages?.length > 0 ? `, and I have reviewed ${uncheckedLabel(detail.uncheckedPages)} in the original.` : '.'}
           </label>
         )}
       </section>
