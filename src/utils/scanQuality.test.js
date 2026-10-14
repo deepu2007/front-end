@@ -1,4 +1,4 @@
-import { CHOICES, buildResolutions, decisionError, openCount, choiceFor, saveState, uncheckedLabel, columnDatesState, columnLabel, latestColumnIndex } from './scanQuality';
+import { CHOICES, buildResolutions, decisionError, openCount, choiceFor, saveState, uncheckedLabel, columnDatesState, columnLabel, latestColumnIndex, gridRowFor, cellView, withTypedDates } from './scanQuality';
 
 const diff = (id, kind, status = 'OPEN') => ({ id, kind, status });
 
@@ -156,3 +156,30 @@ describe('pages with no dates of their own', () => {
 });
 
 function diffsFor() { return [{ id: 'a', kind: 'VALUE_MISMATCH', status: 'OPEN' }]; }
+
+describe('per-marker grid of a trend report', () => {
+  const grid = [
+    { page: 1, name: 'Haemoglobin', cells: [{ col: 0, state: 'AGREED', text: '9.1', ai: '9.1' }, { col: 1, state: 'MISMATCH', text: '7.6', ai: '1.6', differenceId: 'd1' }] },
+    { page: 1, name: 'MCV', cells: [{ col: 0, state: 'AGREED', text: '85.7', ai: '85.7' }] },
+  ];
+
+  it('finds the marker row a difference belongs to', () => {
+    expect(gridRowFor(grid, 'd1').name).toBe('Haemoglobin');
+    expect(gridRowFor(grid, 'nope')).toBeNull();
+    expect(gridRowFor(undefined, 'd1')).toBeNull();
+  });
+
+  it('shows agreed cells plainly, open differences as both readings, settled ones as the decision', () => {
+    expect(cellView(grid[0].cells[0])).toMatchObject({ kind: 'agreed', text: '9.1' });
+    expect(cellView(grid[0].cells[1])).toMatchObject({ kind: 'open', text: '7.6', ai: '1.6' });
+    expect(cellView({ ...grid[0].cells[1], settled: '7.6' })).toMatchObject({ kind: 'settled', settled: '7.6' });
+    expect(cellView({ col: 2, state: 'ONLY_AI', text: null, ai: '7.6', differenceId: 'd2' })).toMatchObject({ kind: 'open', text: '—', ai: '7.6' });
+    expect(cellView(undefined).kind).toBe('none');
+  });
+
+  it('headers follow the dates being typed until they are confirmed', () => {
+    const cols = [{ index: 0, label: 'a', date: null }, { index: 1, label: 'b', date: '2026-10-11' }];
+    expect(withTypedDates(cols, { 0: '2026-10-13' }, false).map((c) => c.date)).toEqual(['2026-10-13', '2026-10-11']);
+    expect(withTypedDates(cols, { 0: '2026-10-13' }, true).map((c) => c.date)).toEqual([null, '2026-10-11']);
+  });
+});

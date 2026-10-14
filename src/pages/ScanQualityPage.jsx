@@ -13,7 +13,7 @@ import EmptyState from '../components/EmptyState';
 import { scanQualityAPI, healthRecordAPI } from '../services/api';
 import { useToast } from '../context/ToastContext';
 import {
-  KIND_LABEL, CHOICES, ACTION_LABEL, decisionError, openCount, saveState, uncheckedLabel, columnLabel, columnDatesState, latestColumnIndex,
+  KIND_LABEL, CHOICES, ACTION_LABEL, decisionError, openCount, saveState, uncheckedLabel, columnLabel, columnDatesState, latestColumnIndex, gridRowFor, cellView, withTypedDates,
 } from '../utils/scanQuality';
 
 const formatWhen = (iso) => (iso ? new Date(iso).toLocaleString() : '');
@@ -39,7 +39,53 @@ function Reading({ title, reading }) {
   );
 }
 
-function DifferenceCard({ diff, decision, onChange, columns }) {
+const CELL_STYLE = { padding: '4px 10px', textAlign: 'left', verticalAlign: 'top' };
+const OPEN_STYLE = { background: 'var(--amber-bg)', fontWeight: 600 };
+
+/** One value cell: the agreed value, both readings when they differ, or the navigator's decision once made. */
+function GridValue({ cell, reader }) {
+  const v = cellView(cell);
+  if (v.kind === 'none') return <span className="field-text">—</span>;
+  if (v.kind === 'agreed') return <span>{reader === 'ai' ? v.ai : v.text}</span>;
+  if (v.kind === 'settled') return <span>{v.settled === 'ignored' ? 'ignored' : v.settled} <span className="field-text">(decided)</span></span>;
+  return <span>{reader === 'ai' ? v.ai : v.text}</span>;
+}
+
+/**
+ * One marker across every draw date, with what each reader read at each: the quickest way to see which date a difference is in and what
+ * the other dates say. The cell being decided is highlighted.
+ */
+function DateGrid({ row, columns, focusId }) {
+  return (
+    <div className="table-wrap" style={{ marginTop: 6 }}>
+      <table>
+        <thead>
+          <tr><th style={CELL_STYLE}>{row.name}{row.unit ? ` (${row.unit})` : ''}{row.lo != null && row.hi != null ? ` · ${row.lo} – ${row.hi}` : ''}</th>
+            {columns.map((c) => <th key={c.index} style={CELL_STYLE}>{columnLabel(columns, c.index)}</th>)}</tr>
+        </thead>
+        <tbody>
+          {[['text', 'Text reader (OCR)'], ['ai', 'Second reader (AI)']].map(([reader, label]) => (
+            <tr key={reader}>
+              <td style={CELL_STYLE} className="field-label">{label}</td>
+              {columns.map((c) => {
+                const cell = (row.cells || []).find((x) => x.col === c.index);
+                const focus = cell && cell.differenceId === focusId;
+                const open = cell && cellView(cell).kind === 'open';
+                return (
+                  <td key={c.index} style={{ ...CELL_STYLE, ...(open ? OPEN_STYLE : {}), ...(focus ? { outline: '2px solid var(--brand-accent)' } : {}) }}>
+                    <GridValue cell={cell} reader={reader} />
+                  </td>
+                );
+              })}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function DifferenceCard({ diff, decision, onChange, columns, gridRow }) {
   const open = diff.status === 'OPEN';
   const choices = CHOICES[diff.kind] || [];
   const picked = decision?.action;
@@ -51,10 +97,14 @@ function DifferenceCard({ diff, decision, onChange, columns }) {
         Page {diff.page}{columns.length > 1 ? ` · ${columnLabel(columns, diff.col)} column` : ''} · {KIND_LABEL[diff.kind]}
         {!open && <span className="badge badge-active">Decided</span>}
       </div>
-      <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
-        <Reading title="Text reader (OCR)" reading={diff.ocr} />
-        <Reading title="Second reader (AI, de-identified image)" reading={diff.claude} />
-      </div>
+      {columns.length > 1 && gridRow ? (
+        <DateGrid row={gridRow} columns={columns} focusId={diff.id} />
+      ) : (
+        <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
+          <Reading title="Text reader (OCR)" reading={diff.ocr} />
+          <Reading title="Second reader (AI, de-identified image)" reading={diff.claude} />
+        </div>
+      )}
 
       {open ? (
         <fieldset className="form-group" style={{ border: 0, padding: 0, marginTop: 12 }}>
@@ -134,7 +184,7 @@ function Report({ recordId }) {
   const [attestDates, setAttestDates] = useState(false);
   const [undatedPick, setUndatedPick] = useState(null);
 
-  const columns = detail?.columns || [];
+  const columns = withTypedDates(detail?.columns || [], dates, detail?.columnsConfirmed);
   const undatedPages = detail?.undatedPages || [];
   // the navigator's pick, else the most recent draw as the suggested home of pages that show no dates
   const undatedColumn = Number.isInteger(undatedPick) ? undatedPick : latestColumnIndex(columns, dates);
@@ -280,7 +330,7 @@ function Report({ recordId }) {
       )}
 
       {detail.differences.map((d) => (
-        <DifferenceCard key={d.id} diff={d} decision={decisions[d.id]} columns={columns}
+        <DifferenceCard key={d.id} diff={d} decision={decisions[d.id]} columns={columns} gridRow={gridRowFor(detail.grid, d.id)}
           onChange={(x) => setDecisions((prev) => ({ ...prev, [d.id]: x }))} />
       ))}
 
@@ -291,14 +341,42 @@ function Report({ recordId }) {
         </div>
         {detail.agreedRows.length === 0 ? (
           <div className="field-text">No rows were read the same by both readers.</div>
+        ) : trend && detail.grid?.length > 0 ? (
+          <div className="table-wrap">
+            <table>
+              <thead>
+                <tr><th>Page</th><th>Marker</th><th>Unit</th><th>Reference range</th>
+                  {columns.map((c) => <th key={c.index}>{columnLabel(columns, c.index)}</th>)}</tr>
+              </thead>
+              <tbody>
+                {detail.grid.filter((r) => r.cells.some((c) => c.state === 'AGREED')).map((r, i) => (
+                  <tr key={`${r.page}-${r.name}-${i}`}>
+                    <td>{r.page}</td><td>{r.name}</td><td>{r.unit || ''}</td>
+                    <td>{r.lo != null && r.hi != null ? `${r.lo} – ${r.hi}` : ''}</td>
+                    {columns.map((c) => {
+                      const cell = r.cells.find((x) => x.col === c.index);
+                      const v = cellView(cell);
+                      return (
+                        <td key={c.index} style={v.kind === 'open' || v.kind === 'settled' ? OPEN_STYLE : undefined}>
+                          {v.kind === 'agreed' ? v.text
+                            : v.kind === 'settled' ? `${v.settled} (decided)`
+                            : v.kind === 'open' ? <span title="The readers differ: decide it above">to settle</span> : '—'}
+                        </td>
+                      );
+                    })}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         ) : (
           <div className="table-wrap">
             <table>
-              <thead><tr><th>Page</th>{trend && <th>Draw</th>}<th>Marker</th><th>Value</th><th>Unit</th><th>Reference range</th></tr></thead>
+              <thead><tr><th>Page</th><th>Marker</th><th>Value</th><th>Unit</th><th>Reference range</th></tr></thead>
               <tbody>
                 {detail.agreedRows.map((a, i) => (
                   <tr key={`${a.page}-${a.col}-${a.name}-${i}`}>
-                    <td>{a.page}</td>{trend && <td>{columnLabel(columns, a.col)}</td>}<td>{a.name}</td><td>{a.value}{a.flag ? ` ${a.flag}` : ''}</td><td>{a.unit || ''}</td>
+                    <td>{a.page}</td><td>{a.name}</td><td>{a.value}{a.flag ? ` ${a.flag}` : ''}</td><td>{a.unit || ''}</td>
                     <td>{a.lo != null && a.hi != null ? `${a.lo} – ${a.hi}` : ''}</td>
                   </tr>
                 ))}
