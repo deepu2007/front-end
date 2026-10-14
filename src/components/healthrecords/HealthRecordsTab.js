@@ -747,7 +747,12 @@ export default function HealthRecordsTab({ patient, autoOpenRecordId = null }) {
     setTriagingRecordId(newRecord.id);
     resetTriage();
 
-    const { status, triageResult } = await runAutoTriage(newRecord, file, patient, patientId);
+    const { status, triageResult, record: serverRecord } = await runAutoTriage(newRecord, file, patient, patientId);
+
+    // A scan was handed to the server's scan reader, which returns the record in its new state (with latestTriage once triaged).
+    if (serverRecord) {
+      setRecords(prev => prev.map(r => (r.id === newRecord.id ? serverRecord : r)));
+    }
 
     // DEF-023 follow-up: paused for confirmation — the modal (rendered
     // below, off `identityMismatch`) takes over. Don't start the auto-clear
