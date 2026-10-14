@@ -661,10 +661,12 @@ export const patientNavigatorAPI = {
 // GET  /api/scan-quality/{recordId}
 // POST /api/scan-quality/{recordId}/resolve  { resolutions: [{ discrepancyId, action, value?, note? }] }
 //   action: ACCEPT_OCR | ACCEPT_CLAUDE | MANUAL (value + note required) | DISCARD (note required)
+//   confirmAgreed: the navigator attests the rows both readers agreed on match the original; the report is only released after this.
 export const scanQualityAPI = {
   queue:   () => api.get('/scan-quality/queue'),
   detail:  (recordId) => api.get(`/scan-quality/${recordId}`),
-  resolve: (recordId, resolutions) => api.post(`/scan-quality/${recordId}/resolve`, { resolutions }),
+  resolve: (recordId, resolutions, confirmAgreed = false) =>
+    api.post(`/scan-quality/${recordId}/resolve`, { resolutions, confirmAgreed }),
 };
 
 export const healthRecordAPI = {
