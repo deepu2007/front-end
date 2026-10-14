@@ -51,6 +51,25 @@ export const chatMessagingAPI = {
   list: () =>
     fetch(`${API_BASE}/conversations`, { headers: authHeaders() }).then(handle),
 
+  /**
+   * Every staff member (and, for a navigator caller, every doctor with an
+   * active login) the caller can message from Team Chat: [{ id, name, role,
+   * staffRole, conversationType, conversationId }]. conversationId is null
+   * when there is no thread yet.
+   *
+   * Deliberately NOT routed through handle(): a backend without this endpoint
+   * answers 404 (or, depending on how security resolves an unmapped path,
+   * 401/403), and handle() treats 401/403 as an expired session and logs the
+   * user out. A missing directory must only mean "fall back to existing
+   * threads" — TeamInboxPage does that on any rejection.
+   */
+  teamDirectory: () =>
+    fetch(`${API_BASE}/conversations/team-directory`, { headers: authHeaders() })
+      .then((response) => {
+        if (!response.ok) throw new Error(`Team directory unavailable (${response.status})`);
+        return response.json();
+      }),
+
   /** conversationType: which relationship the caller wants to start — see backend controller's javadoc for which role+type combos are actually wired. */
   getEligibleCounterparts: (conversationType) =>
     fetch(`${API_BASE}/conversations/eligible-counterparts?conversationType=${encodeURIComponent(conversationType)}`, {

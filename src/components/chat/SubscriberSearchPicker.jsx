@@ -7,6 +7,15 @@
 // does). Backs two call sites:
 //   - SubscriberLinkPanel.jsx (Navigator linking a patient to a subscriber)
 //   - TeamInboxPage.jsx (Navigator starting a new Subscriber↔Navigator chat)
+//
+// requireActivePlan (TeamInboxPage only): a subscriber can only be messaged
+// once their plan is ACTIVE (ConversationEligibilityService.
+// canMessageSubscriberNavigator). The search result's subscriptionStatus
+// lets the picker show that up front — such rows are disabled with a short
+// note instead of failing with an error toast after the click. When the
+// backend doesn't send subscriptionStatus yet, nothing is disabled and the
+// server stays the judge. Linking a patient has no such rule, so
+// SubscriberLinkPanel leaves this off.
 
 import React, { useState, useEffect, useRef } from 'react';
 import { subscriberSearchAPI } from '../../services/api';
@@ -16,7 +25,19 @@ function initials(name) {
   return name.trim().split(/\s+/).map(w => w[0]).slice(0, 2).join('').toUpperCase();
 }
 
-export default function SubscriberSearchPicker({ onSelect, onClose }) {
+const PLAN_NOTES = {
+  PENDING: 'Plan not active yet',
+  EXPIRED: 'Plan expired',
+  CANCELLED: 'Plan cancelled',
+};
+
+function inactivePlanNote(subscriber) {
+  const status = subscriber.subscriptionStatus;
+  if (!status || status === 'ACTIVE') return null;
+  return `${PLAN_NOTES[status] || 'Plan not active'} — can’t message yet`;
+}
+
+export default function SubscriberSearchPicker({ onSelect, onClose, requireActivePlan = false }) {
   const [query, setQuery] = useState('');
   const [results, setResults] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -95,26 +116,31 @@ export default function SubscriberSearchPicker({ onSelect, onClose }) {
             <div className="picker-msg">No subscribers found for "{query.trim()}".</div>
           )}
 
-          {results.map((s) => (
-            <button
-              key={s.id}
-              type="button"
-              className="picker-row"
-              onClick={() => handlePick(s)}
-              disabled={starting === s.id}
-            >
-              <div className="avatar avatar--sm">
-                {initials(`${s.firstName} ${s.lastName}`)}
-              </div>
-              <div className="picker-row__body">
-                <div className="picker-row__name">
-                  {s.firstName} {s.lastName}
+          {results.map((s) => {
+            const planNote = requireActivePlan ? inactivePlanNote(s) : null;
+            return (
+              <button
+                key={s.id}
+                type="button"
+                className="picker-row"
+                onClick={() => handlePick(s)}
+                disabled={!!planNote || starting === s.id}
+                style={planNote ? { opacity: 0.6 } : undefined}
+              >
+                <div className="avatar avatar--sm">
+                  {initials(`${s.firstName} ${s.lastName}`)}
                 </div>
-                {s.email && <div className="picker-muted">{s.email}</div>}
-              </div>
-              {starting === s.id && <span className="picker-muted">⏳</span>}
-            </button>
-          ))}
+                <div className="picker-row__body">
+                  <div className="picker-row__name">
+                    {s.firstName} {s.lastName}
+                  </div>
+                  {s.email && <div className="picker-muted">{s.email}</div>}
+                  {planNote && <div className="picker-muted">{planNote}</div>}
+                </div>
+                {starting === s.id && <span className="picker-muted">⏳</span>}
+              </button>
+            );
+          })}
         </div>
       </div>
     </div>
