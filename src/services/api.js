@@ -656,6 +656,17 @@ export const patientNavigatorAPI = {
 };
 
 // ─── Health Records (extended) ─────────────────────────────────────────────
+// Navigator quality check for scanned reports whose two readings disagree.
+// GET  /api/scan-quality/queue
+// GET  /api/scan-quality/{recordId}
+// POST /api/scan-quality/{recordId}/resolve  { resolutions: [{ discrepancyId, action, value?, note? }] }
+//   action: ACCEPT_OCR | ACCEPT_CLAUDE | MANUAL (value + note required) | DISCARD (note required)
+export const scanQualityAPI = {
+  queue:   () => api.get('/scan-quality/queue'),
+  detail:  (recordId) => api.get(`/scan-quality/${recordId}`),
+  resolve: (recordId, resolutions) => api.post(`/scan-quality/${recordId}/resolve`, { resolutions }),
+};
+
 export const healthRecordAPI = {
   list:          (patientId, page, size) => {
     const params = {};
