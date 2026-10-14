@@ -65,15 +65,60 @@ export const ACTION_LABEL = {
 };
 
 /**
- * What the Save button may do. A report is released only when every difference is settled AND the agreed rows are confirmed, so the
- * button is live when there is at least one valid decision to send, or the agreed rows are being confirmed now. Any half-filled
- * decision blocks it: nothing is sent that the navigator has not finished.
+ * A trend report (one result column per draw date) is split into one record per column, and each column's date becomes that record's
+ * draw date. So every column needs exactly one real, past, distinct date before the report can be released. `dates` maps column index
+ * to a yyyy-MM-dd string (what the navigator has typed or the server pre-filled). Mirrors ScanQualityService.validatedColumns.
  */
-export function saveState(differences, decisions, { agreedConfirmed, attest }) {
+export function columnDatesState(columns, dates, today = new Date()) {
+  if (!Array.isArray(columns) || columns.length < 2) return { needed: false, valid: true, payload: [], error: null };
+  const limit = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1).getTime();
+  const seen = new Set();
+  const payload = [];
+  for (const c of columns) {
+    const v = String(dates?.[c.index] ?? '').trim();
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v);
+    const d = m ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])) : null;
+    const real = d && d.getFullYear() === Number(m[1]) && d.getMonth() === Number(m[2]) - 1 && d.getDate() === Number(m[3]);
+    if (!real || d.getFullYear() < 2000 || d.getTime() > limit) {
+      return { needed: true, valid: false, payload: [], error: 'Enter a real draw date (not in the future) for every column.' };
+    }
+    if (seen.has(v)) return { needed: true, valid: false, payload: [], error: 'Two columns cannot have the same date.' };
+    seen.add(v);
+    payload.push({ index: c.index, date: v });
+  }
+  return { needed: true, valid: true, payload, error: null };
+}
+
+/** "13 Oct 2026" for a yyyy-MM-dd date; the date as printed on the report when there is none; "Column 2" as a last resort. */
+export function columnLabel(columns, col) {
+  const c = (columns || []).find((x) => x.index === col);
+  if (!c) return '';
+  if (c.date) {
+    const [y, m, d] = c.date.split('-').map(Number);
+    return new Date(y, m - 1, d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+  }
+  return c.label || `Column ${col + 1}`;
+}
+
+/**
+ * What the Save button may do. A report is released only when every difference is settled AND the agreed rows are confirmed (AND, for a
+ * trend report, every column's date is confirmed), so the button is live when there is at least one valid decision to send, or the
+ * agreed rows or the dates are being confirmed now. Any half-filled decision or invalid date blocks it: nothing is sent that the
+ * navigator has not finished.
+ */
+export function saveState(differences, decisions, { agreedConfirmed, attest, columns = [], columnsConfirmed = true, columnDates = {}, attestDates = false }) {
   const resolutions = buildResolutions(differences, decisions);
-  const invalid = differences.some((d) => d.status === 'OPEN' && decisions[d.id]?.action && decisionError(d.kind, decisions[d.id]));
+  const invalidDecision = differences.some((d) => d.status === 'OPEN' && decisions[d.id]?.action && decisionError(d.kind, decisions[d.id]));
   const confirmNow = !agreedConfirmed && !!attest;
-  return { resolutions, confirmNow, invalid, canSave: !invalid && (resolutions.length > 0 || confirmNow) };
+  const dates = columnDatesState(columns, columnDates);
+  const confirmDatesNow = dates.needed && !columnsConfirmed && !!attestDates;
+  const invalidDates = confirmDatesNow && !dates.valid;
+  const invalid = invalidDecision || invalidDates;
+  return {
+    resolutions, confirmNow, invalid, dates, confirmDatesNow,
+    columnDates: confirmDatesNow && dates.valid ? dates.payload : null,
+    canSave: !invalid && (resolutions.length > 0 || confirmNow || confirmDatesNow),
+  };
 }
 
 /** "page 2" / "pages 2 and 3" / "pages 2, 3 and 5" for the pages that were not cross-checked automatically; '' when there are none. */

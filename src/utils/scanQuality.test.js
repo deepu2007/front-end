@@ -1,4 +1,4 @@
-import { CHOICES, buildResolutions, decisionError, openCount, choiceFor, saveState, uncheckedLabel } from './scanQuality';
+import { CHOICES, buildResolutions, decisionError, openCount, choiceFor, saveState, uncheckedLabel, columnDatesState, columnLabel } from './scanQuality';
 
 const diff = (id, kind, status = 'OPEN') => ({ id, kind, status });
 
@@ -93,3 +93,45 @@ describe('uncheckedLabel', () => {
     expect(uncheckedLabel([{ page: 5 }, { page: 2 }, { page: 3 }])).toBe('pages 2, 3 and 5');
   });
 });
+
+describe('trend report (one result column per draw date)', () => {
+  const columns = [{ index: 0, label: '13/Oct/2026', date: '2026-10-13' }, { index: 1, label: '11/Oct/26', date: null }];
+  const today = new Date(2026, 9, 14);
+
+  it('an ordinary report needs no dates', () => {
+    expect(columnDatesState([], {})).toMatchObject({ needed: false, valid: true });
+    expect(columnDatesState([{ index: 0 }], {})).toMatchObject({ needed: false });
+  });
+
+  it('every column needs a real, past, distinct date', () => {
+    expect(columnDatesState(columns, { 0: '2026-10-13', 1: '' }, today).valid).toBe(false);
+    expect(columnDatesState(columns, { 0: '2026-10-13', 1: '2026-02-31' }, today).valid).toBe(false);
+    expect(columnDatesState(columns, { 0: '2026-10-13', 1: '2030-01-01' }, today).valid).toBe(false);
+    expect(columnDatesState(columns, { 0: '2026-10-13', 1: '2026-10-13' }, today).error).toMatch(/same date/);
+    expect(columnDatesState(columns, { 0: '2026-10-13', 1: '2026-10-11' }, today))
+      .toMatchObject({ valid: true, payload: [{ index: 0, date: '2026-10-13' }, { index: 1, date: '2026-10-11' }] });
+  });
+
+  it('saving confirms the dates only once they are valid and attested, and sends them with the request', () => {
+    const base = { agreedConfirmed: true, attest: false, columns, columnsConfirmed: false };
+    expect(saveState([], {}, { ...base, columnDates: { 0: '2026-10-13', 1: '2026-10-11' }, attestDates: false }).canSave).toBe(false);
+    const ok = saveState([], {}, { ...base, columnDates: { 0: '2026-10-13', 1: '2026-10-11' }, attestDates: true });
+    expect(ok).toMatchObject({ canSave: true, confirmDatesNow: true, columnDates: [{ index: 0, date: '2026-10-13' }, { index: 1, date: '2026-10-11' }] });
+    const bad = saveState([], {}, { ...base, columnDates: { 0: '2026-10-13', 1: '' }, attestDates: true });
+    expect(bad).toMatchObject({ canSave: false, invalid: true, columnDates: null });
+  });
+
+  it('dates already confirmed are not sent again', () => {
+    const s = saveState(diffsFor(), { a: { action: 'ACCEPT_OCR' } }, { agreedConfirmed: true, attest: false, columns, columnsConfirmed: true, columnDates: {}, attestDates: true });
+    expect(s.columnDates).toBeNull();
+    expect(s.canSave).toBe(true);
+  });
+
+  it('names a column by its date, else as printed, else by position', () => {
+    expect(columnLabel(columns, 0)).toMatch(/13 Oct 2026/);
+    expect(columnLabel(columns, 1)).toBe('11/Oct/26');
+    expect(columnLabel([{ index: 2, label: '', date: null }], 2)).toBe('Column 3');
+  });
+});
+
+function diffsFor() { return [{ id: 'a', kind: 'VALUE_MISMATCH', status: 'OPEN' }]; }
