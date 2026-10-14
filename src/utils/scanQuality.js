@@ -106,17 +106,23 @@ export function columnLabel(columns, col) {
  * agreed rows or the dates are being confirmed now. Any half-filled decision or invalid date blocks it: nothing is sent that the
  * navigator has not finished.
  */
-export function saveState(differences, decisions, { agreedConfirmed, attest, columns = [], columnsConfirmed = true, columnDates = {}, attestDates = false }) {
+export function saveState(differences, decisions, {
+  agreedConfirmed, attest, columns = [], columnsConfirmed = true, columnDates = {}, attestDates = false, undatedPages = [], undatedColumn = null,
+}) {
   const resolutions = buildResolutions(differences, decisions);
   const invalidDecision = differences.some((d) => d.status === 'OPEN' && decisions[d.id]?.action && decisionError(d.kind, decisions[d.id]));
   const confirmNow = !agreedConfirmed && !!attest;
   const dates = columnDatesState(columns, columnDates);
   const confirmDatesNow = dates.needed && !columnsConfirmed && !!attestDates;
-  const invalidDates = confirmDatesNow && !dates.valid;
+  // pages with no dates of their own must be assigned to one draw, or their rows would belong to no draw at all
+  const undatedOk = undatedPages.length === 0 || (Number.isInteger(undatedColumn) && columns.some((c) => c.index === undatedColumn));
+  const invalidDates = confirmDatesNow && (!dates.valid || !undatedOk);
   const invalid = invalidDecision || invalidDates;
   return {
     resolutions, confirmNow, invalid, dates, confirmDatesNow,
-    columnDates: confirmDatesNow && dates.valid ? dates.payload : null,
+    columnDates: confirmDatesNow && dates.valid && undatedOk ? dates.payload : null,
+    undatedColumn: confirmDatesNow && undatedPages.length > 0 ? undatedColumn : null,
+    undatedOk,
     canSave: !invalid && (resolutions.length > 0 || confirmNow || confirmDatesNow),
   };
 }
@@ -127,4 +133,15 @@ export function uncheckedLabel(pages) {
   if (n.length === 0) return '';
   if (n.length === 1) return `page ${n[0]}`;
   return `pages ${n.slice(0, -1).join(', ')} and ${n[n.length - 1]}`;
+}
+
+/** The column with the most recent valid date: the natural home of pages that show no dates (a default the navigator confirms). */
+export function latestColumnIndex(columns, dates) {
+  let best = null;
+  let bestDate = '';
+  for (const c of columns || []) {
+    const v = String(dates?.[c.index] ?? '').trim();
+    if (/^\d{4}-\d{2}-\d{2}$/.test(v) && v > bestDate) { bestDate = v; best = c.index; }
+  }
+  return best;
 }

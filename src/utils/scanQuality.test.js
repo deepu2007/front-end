@@ -1,4 +1,4 @@
-import { CHOICES, buildResolutions, decisionError, openCount, choiceFor, saveState, uncheckedLabel, columnDatesState, columnLabel } from './scanQuality';
+import { CHOICES, buildResolutions, decisionError, openCount, choiceFor, saveState, uncheckedLabel, columnDatesState, columnLabel, latestColumnIndex } from './scanQuality';
 
 const diff = (id, kind, status = 'OPEN') => ({ id, kind, status });
 
@@ -131,6 +131,27 @@ describe('trend report (one result column per draw date)', () => {
     expect(columnLabel(columns, 0)).toMatch(/13 Oct 2026/);
     expect(columnLabel(columns, 1)).toBe('11/Oct/26');
     expect(columnLabel([{ index: 2, label: '', date: null }], 2)).toBe('Column 3');
+  });
+});
+
+describe('pages with no dates of their own', () => {
+  const columns = [{ index: 0, label: '', date: null }, { index: 1, label: '', date: null }];
+  const base = { agreedConfirmed: true, attest: false, columns, columnsConfirmed: false, columnDates: { 0: '2026-10-09', 1: '2026-10-13' }, attestDates: true };
+
+  it('must be assigned to a draw before the dates can be confirmed, and the choice is sent', () => {
+    expect(saveState([], {}, { ...base, undatedPages: [2], undatedColumn: null })).toMatchObject({ canSave: false, invalid: true, columnDates: null });
+    expect(saveState([], {}, { ...base, undatedPages: [2], undatedColumn: 9 }).canSave).toBe(false);
+    expect(saveState([], {}, { ...base, undatedPages: [2], undatedColumn: 1 })).toMatchObject({ canSave: true, undatedColumn: 1 });
+  });
+
+  it('a report with no undated pages sends no choice', () => {
+    expect(saveState([], {}, { ...base, undatedPages: [], undatedColumn: null })).toMatchObject({ canSave: true, undatedColumn: null });
+  });
+
+  it('suggests the most recent draw, whichever side it is on', () => {
+    expect(latestColumnIndex(columns, { 0: '2026-10-09', 1: '2026-10-13' })).toBe(1);
+    expect(latestColumnIndex(columns, { 0: '2026-10-13', 1: '2026-10-09' })).toBe(0);
+    expect(latestColumnIndex(columns, { 0: '', 1: '' })).toBeNull();
   });
 });
 

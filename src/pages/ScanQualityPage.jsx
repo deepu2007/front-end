@@ -11,7 +11,7 @@ import EmptyState from '../components/EmptyState';
 import { scanQualityAPI, healthRecordAPI } from '../services/api';
 import { useToast } from '../context/ToastContext';
 import {
-  KIND_LABEL, CHOICES, ACTION_LABEL, decisionError, openCount, saveState, uncheckedLabel, columnLabel, columnDatesState,
+  KIND_LABEL, CHOICES, ACTION_LABEL, decisionError, openCount, saveState, uncheckedLabel, columnLabel, columnDatesState, latestColumnIndex,
 } from '../utils/scanQuality';
 
 const formatWhen = (iso) => (iso ? new Date(iso).toLocaleString() : '');
@@ -130,11 +130,15 @@ function Report({ recordId }) {
   const [attest, setAttest] = useState(false);
   const [dates, setDates] = useState({});
   const [attestDates, setAttestDates] = useState(false);
+  const [undatedPick, setUndatedPick] = useState(null);
 
   const columns = detail?.columns || [];
+  const undatedPages = detail?.undatedPages || [];
+  // the navigator's pick, else the most recent draw as the suggested home of pages that show no dates
+  const undatedColumn = Number.isInteger(undatedPick) ? undatedPick : latestColumnIndex(columns, dates);
   const saveOpts = {
     agreedConfirmed: detail?.agreedConfirmed, attest, columns, columnsConfirmed: detail?.columnsConfirmed ?? true,
-    columnDates: dates, attestDates,
+    columnDates: dates, attestDates, undatedPages, undatedColumn,
   };
 
   const load = useCallback(async () => {
@@ -165,7 +169,7 @@ function Report({ recordId }) {
     if (!canSave) return;
     setSaving(true);
     try {
-      const r = await scanQualityAPI.resolve(recordId, resolutions, confirmNow, columnDates);
+      const r = await scanQualityAPI.resolve(recordId, resolutions, confirmNow, columnDates, saveState(detail.differences, decisions, saveOpts).undatedColumn);
       setDecisions({});
       if (r.data.released) {
         toast.success(r.data.recordsCreated > 0
@@ -237,11 +241,35 @@ function Report({ recordId }) {
               </label>
             ))}
           </div>
+          {detail.narrowPages?.length > 0 && (
+            <div className="alert alert-warning" role="alert" style={{ marginTop: 10 }}>
+              {detail.narrowPages.map((n) => `Page ${n.page} shows ${n.columns} of the ${columns.length} dates`).join('; ')}. Its columns are matched to the
+              dates left to right: check that against the original.
+            </div>
+          )}
+          {undatedPages.length > 0 && (
+            <label className="form-group" style={{ display: 'block', marginTop: 10 }}>
+              <span className="form-label">
+                {undatedPages.length === 1 ? `Page ${undatedPages[0]} shows` : `Pages ${undatedPages.join(', ')} show`} one value per marker with no date.
+                Which draw {undatedPages.length === 1 ? 'does it' : 'do they'} belong to?
+              </span>
+              {detail.columnsConfirmed ? (
+                <div className="field-text">{columnLabel(columns, detail.undatedColumn)}</div>
+              ) : (
+                <select className="form-input" value={undatedColumn ?? ''} onChange={(e) => setUndatedPick(Number(e.target.value))} style={{ maxWidth: 280 }}>
+                  <option value="" disabled>Choose a draw</option>
+                  {columns.map((c) => (
+                    <option key={c.index} value={c.index}>{dates[c.index] ? columnLabel([{ ...c, date: dates[c.index] }], c.index) : `Column ${c.index + 1}`}</option>
+                  ))}
+                </select>
+              )}
+            </label>
+          )}
           {!detail.columnsConfirmed && (
             <>
               {!datesCheck.valid && <div className="alert alert-warning" role="alert" style={{ marginTop: 6 }}>{datesCheck.error}</div>}
               <label className="field-text" style={{ display: 'block', marginTop: 10 }}>
-                <input type="checkbox" checked={attestDates} disabled={!datesCheck.valid} onChange={(e) => setAttestDates(e.target.checked)} />{' '}
+                <input type="checkbox" checked={attestDates} disabled={!datesCheck.valid || (undatedPages.length > 0 && !Number.isInteger(undatedColumn))} onChange={(e) => setAttestDates(e.target.checked)} />{' '}
                 I have checked each date against the original report
               </label>
             </>
