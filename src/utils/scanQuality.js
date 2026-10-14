@@ -63,3 +63,15 @@ export const ACTION_LABEL = {
   MANUAL: 'Entered from the report',
   DISCARD: 'Not a result row',
 };
+
+/**
+ * What the Save button may do. A report is released only when every difference is settled AND the agreed rows are confirmed, so the
+ * button is live when there is at least one valid decision to send, or the agreed rows are being confirmed now. Any half-filled
+ * decision blocks it: nothing is sent that the navigator has not finished.
+ */
+export function saveState(differences, decisions, { agreedConfirmed, attest }) {
+  const resolutions = buildResolutions(differences, decisions);
+  const invalid = differences.some((d) => d.status === 'OPEN' && decisions[d.id]?.action && decisionError(d.kind, decisions[d.id]));
+  const confirmNow = !agreedConfirmed && !!attest;
+  return { resolutions, confirmNow, invalid, canSave: !invalid && (resolutions.length > 0 || confirmNow) };
+}

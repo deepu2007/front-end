@@ -1,4 +1,4 @@
-import { CHOICES, buildResolutions, decisionError, openCount, choiceFor } from './scanQuality';
+import { CHOICES, buildResolutions, decisionError, openCount, choiceFor, saveState } from './scanQuality';
 
 const diff = (id, kind, status = 'OPEN') => ({ id, kind, status });
 
@@ -61,5 +61,25 @@ describe('buildResolutions', () => {
 
   it('counts what is still open', () => {
     expect(openCount(diffs)).toBe(3);
+  });
+});
+
+describe('saveState', () => {
+  const diffs = [diff('a', 'VALUE_MISMATCH')];
+
+  it('with no differences, saving is the confirmation of the agreed rows and needs the attestation', () => {
+    expect(saveState([], {}, { agreedConfirmed: false, attest: false }).canSave).toBe(false);
+    expect(saveState([], {}, { agreedConfirmed: false, attest: true })).toMatchObject({ canSave: true, confirmNow: true });
+  });
+
+  it('once confirmed, saving needs a decision again', () => {
+    expect(saveState(diffs, {}, { agreedConfirmed: true, attest: true }).canSave).toBe(false);
+    expect(saveState(diffs, { a: { action: 'ACCEPT_OCR' } }, { agreedConfirmed: true, attest: false }).canSave).toBe(true);
+  });
+
+  it('a half-filled decision blocks saving even when the attestation is ticked', () => {
+    const s = saveState(diffs, { a: { action: 'MANUAL', value: '', note: '' } }, { agreedConfirmed: false, attest: true });
+    expect(s.invalid).toBe(true);
+    expect(s.canSave).toBe(false);
   });
 });

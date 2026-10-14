@@ -11,7 +11,7 @@ import EmptyState from '../components/EmptyState';
 import { scanQualityAPI, healthRecordAPI } from '../services/api';
 import { useToast } from '../context/ToastContext';
 import {
-  KIND_LABEL, CHOICES, ACTION_LABEL, decisionError, buildResolutions, openCount,
+  KIND_LABEL, CHOICES, ACTION_LABEL, decisionError, openCount, saveState,
 } from '../utils/scanQuality';
 
 const formatWhen = (iso) => (iso ? new Date(iso).toLocaleString() : '');
@@ -101,7 +101,7 @@ function Queue() {
   return (
     <div className="table-wrap">
       <table>
-        <thead><tr><th>Patient</th><th>Report</th><th>Waiting since</th><th>Open differences</th><th /></tr></thead>
+        <thead><tr><th>Patient</th><th>Report</th><th>Waiting since</th><th>Differences</th><th>Agreed rows</th><th /></tr></thead>
         <tbody>
           {items.map((i) => (
             <tr key={i.recordId}>
@@ -109,6 +109,7 @@ function Queue() {
               <td>{i.fileName}</td>
               <td>{formatWhen(i.waitingSince)}</td>
               <td><span className="badge badge-pending">{i.openCount}</span></td>
+              <td>{i.agreedCount}{i.agreedConfirmed ? ' (confirmed)' : ''}</td>
               <td><Link className="btn btn-primary btn-sm" to={`/quality-check/${i.recordId}`}>Check</Link></td>
             </tr>
           ))}
@@ -125,6 +126,7 @@ function Report({ recordId }) {
   const [error, setError] = useState('');
   const [decisions, setDecisions] = useState({});
   const [saving, setSaving] = useState(false);
+  const [attest, setAttest] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -147,18 +149,18 @@ function Report({ recordId }) {
   };
 
   const save = async () => {
-    const resolutions = buildResolutions(detail.differences, decisions);
-    if (resolutions.length === 0) return;
+    const { resolutions, confirmNow, canSave } = saveState(detail.differences, decisions, { agreedConfirmed: detail.agreedConfirmed, attest });
+    if (!canSave) return;
     setSaving(true);
     try {
-      const r = await scanQualityAPI.resolve(recordId, resolutions);
+      const r = await scanQualityAPI.resolve(recordId, resolutions, confirmNow);
       setDecisions({});
       if (r.data.released) {
-        toast.success('All differences settled. The report has been released.');
+        toast.success('Checked. The report has been released to the patient and doctor.');
         navigate('/quality-check');
         return;
       }
-      toast.success(`${r.data.resolved} saved, ${r.data.stillOpen} still open.`);
+      toast.success(r.data.stillOpen > 0 ? `Saved. ${r.data.stillOpen} difference(s) still open.` : 'Saved.');
       await load();
     } catch (e) {
       toast.error(e?.response?.data?.message || 'Could not save these decisions.');
@@ -170,8 +172,9 @@ function Report({ recordId }) {
   if (error) return <div className="alert alert-error" role="alert">{error}</div>;
   if (!detail) return <div className="skeleton" style={{ height: 160 }} />;
   const remaining = openCount(detail.differences);
-  const ready = buildResolutions(detail.differences, decisions).length;
-  const invalid = detail.differences.some((d) => d.status === 'OPEN' && decisions[d.id]?.action && decisionError(d.kind, decisions[d.id]));
+  const { resolutions, confirmNow, invalid, canSave } = saveState(detail.differences, decisions, { agreedConfirmed: detail.agreedConfirmed, attest });
+  const ready = resolutions.length;
+  const awaitingRelease = remaining > 0 || !detail.agreedConfirmed;
 
   return (
     <>
@@ -181,7 +184,7 @@ function Report({ recordId }) {
           <div className="page-title">{detail.patientName}</div>
           <div className="page-subtitle">
             {detail.fileName} · {detail.agreedCount} row(s) read the same by both readers · {remaining} difference(s) to settle.
-            The patient and doctor see nothing from this report until every difference is settled.
+            The patient and doctor see nothing from this report until you have settled every difference and confirmed the rows below.
           </div>
         </div>
         <button type="button" className="btn btn-ghost" onClick={openOriginal}>View original report</button>
@@ -192,12 +195,43 @@ function Report({ recordId }) {
           onChange={(x) => setDecisions((prev) => ({ ...prev, [d.id]: x }))} />
       ))}
 
-      {remaining > 0 && (
+      <section className="card fade-in-up" aria-label="Rows both readers agree on">
+        <div className="card-title">
+          Rows both readers agree on ({detail.agreedRows.length})
+          {detail.agreedConfirmed && <span className="badge badge-active">Confirmed</span>}
+        </div>
+        {detail.agreedRows.length === 0 ? (
+          <div className="field-text">No rows were read the same by both readers.</div>
+        ) : (
+          <div className="table-wrap">
+            <table>
+              <thead><tr><th>Page</th><th>Marker</th><th>Value</th><th>Unit</th><th>Reference range</th></tr></thead>
+              <tbody>
+                {detail.agreedRows.map((a, i) => (
+                  <tr key={`${a.page}-${a.name}-${i}`}>
+                    <td>{a.page}</td><td>{a.name}</td><td>{a.value}{a.flag ? ` ${a.flag}` : ''}</td><td>{a.unit || ''}</td>
+                    <td>{a.lo != null && a.hi != null ? `${a.lo} – ${a.hi}` : ''}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+        {!detail.agreedConfirmed && (
+          <label className="field-text" style={{ display: 'block', marginTop: 10 }}>
+            <input type="checkbox" checked={attest} onChange={(e) => setAttest(e.target.checked)} />{' '}
+            I have checked these values against the original report and they are correct.
+          </label>
+        )}
+      </section>
+
+      {awaitingRelease && (
         <div className="toolbar">
-          <button type="button" className="btn btn-primary" onClick={save} disabled={saving || ready === 0 || invalid}>
-            {saving ? 'Saving…' : `Save ${ready} decision(s)`}
+          <button type="button" className="btn btn-primary" onClick={save} disabled={saving || !canSave}>
+            {saving ? 'Saving…' : confirmNow && ready === 0 ? 'Confirm and release'
+              : confirmNow ? `Save ${ready} decision(s) and confirm` : `Save ${ready} decision(s)`}
           </button>
-          {invalid && <span className="field-text">Fix the highlighted items first.</span>}
+          {invalid && <span className="field-text">Finish the highlighted items first.</span>}
         </div>
       )}
 
