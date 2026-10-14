@@ -33,6 +33,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { healthRecordAPI } from '../../services/api';
 import { RECORD_TYPES, getTypeConfig } from '../../constants/recordTypes';
 import { useToast } from '../../context/ToastContext';
+import HeldReportNotice from '../HeldReportNotice';
 
 function formatDate(dateStr) {
   if (!dateStr) return '—';
@@ -214,6 +215,7 @@ export default function DoctorDocumentsSection({ patientId }) {
                   {record.fileSizeBytes ? ` · ${formatSize(record.fileSizeBytes)}` : ''}
                   {record.uploadedByName ? ` · Uploaded by ${record.uploadedByName}` : ''}
                 </div>
+                <HeldReportNotice record={record} />
                 {/* V108 — read-only here; retrying is a navigator/admin action (HealthRecordsTab.js) */}
                 {record.processingStatus === 'FAILED' && (
                   <div style={{ marginTop: 3, fontSize: 11, fontWeight: 600, color: 'var(--red)' }}>

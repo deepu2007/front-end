@@ -1,0 +1,251 @@
+// src/pages/ScanQualityPage.jsx
+// Routes: /quality-check (queue) and /quality-check/:recordId (one report) — health navigator / admin.
+//
+// A scanned report is read twice, independently (a text reader and a second, AI reader looking at a de-identified copy of the results
+// table). When the two disagree the report is held back: nothing from it is shown to the patient or the doctor until a navigator settles
+// every difference here. Each decision is recorded, with both original readings, in an audit trail that cannot be edited.
+import React, { useState, useEffect, useCallback } from 'react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import { AppShell } from '../components/Layout';
+import EmptyState from '../components/EmptyState';
+import { scanQualityAPI, healthRecordAPI } from '../services/api';
+import { useToast } from '../context/ToastContext';
+import {
+  KIND_LABEL, CHOICES, ACTION_LABEL, decisionError, buildResolutions, openCount,
+} from '../utils/scanQuality';
+
+const formatWhen = (iso) => (iso ? new Date(iso).toLocaleString() : '');
+
+function Reading({ title, reading }) {
+  return (
+    <div className="card-row" style={{ flex: 1, minWidth: 200, flexDirection: 'column', alignItems: 'flex-start', gap: 2 }}>
+      <div className="field-label">{title}</div>
+      {reading ? (
+        <>
+          <div className="field-text" style={{ fontWeight: 600 }}>{reading.name}</div>
+          <div className="page-title" style={{ fontSize: 22 }}>
+            {reading.value}{reading.flag ? ` ${reading.flag}` : ''} <span className="field-text">{reading.unit || ''}</span>
+          </div>
+          {reading.lo != null && reading.hi != null && (
+            <div className="field-text">Reference range {reading.lo} – {reading.hi}</div>
+          )}
+        </>
+      ) : (
+        <div className="field-text">Not found by this reader</div>
+      )}
+    </div>
+  );
+}
+
+function DifferenceCard({ diff, decision, onChange }) {
+  const open = diff.status === 'OPEN';
+  const choices = CHOICES[diff.kind] || [];
+  const picked = decision?.action;
+  const choice = choices.find((c) => c.action === picked);
+  const err = decisionError(diff.kind, decision);
+  return (
+    <section className="card fade-in-up" aria-label={`Difference ${diff.seq + 1}`}>
+      <div className="card-title">
+        Page {diff.page} · {KIND_LABEL[diff.kind]}
+        {!open && <span className="badge badge-active">Decided</span>}
+      </div>
+      <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
+        <Reading title="Text reader (OCR)" reading={diff.ocr} />
+        <Reading title="Second reader (AI, de-identified image)" reading={diff.claude} />
+      </div>
+
+      {open ? (
+        <fieldset className="form-group" style={{ border: 0, padding: 0, marginTop: 12 }}>
+          <legend className="form-label">What does the original report say?</legend>
+          {choices.map((c) => (
+            <label key={c.action} className="field-text" style={{ display: 'block', margin: '4px 0' }}>
+              <input type="radio" name={`d-${diff.id}`} checked={picked === c.action}
+                onChange={() => onChange({ ...decision, action: c.action })} /> {c.label}
+            </label>
+          ))}
+          {choice?.needsValue && (
+            <input className="form-input" inputMode="decimal" placeholder="Number as printed, e.g. 13.5" aria-label="Number from the report"
+              value={decision?.value ?? ''} onChange={(e) => onChange({ ...decision, value: e.target.value })} style={{ marginTop: 6, maxWidth: 240 }} />
+          )}
+          {(choice?.needsNote || picked) && (
+            <input className="form-input" placeholder={choice?.needsNote ? 'Why? (required)' : 'Note (optional)'} aria-label="Note"
+              value={decision?.note ?? ''} onChange={(e) => onChange({ ...decision, note: e.target.value })} style={{ marginTop: 6 }} />
+          )}
+          {picked && err && <div className="alert alert-warning" role="alert" style={{ marginTop: 6 }}>{err}</div>}
+        </fieldset>
+      ) : (
+        <div className="field-text" style={{ marginTop: 10 }}>
+          {ACTION_LABEL[diff.action]}{diff.chosenValue ? `: ${diff.chosenValue}` : ''}{diff.note ? ` — “${diff.note}”` : ''}
+        </div>
+      )}
+    </section>
+  );
+}
+
+function Queue() {
+  const [items, setItems] = useState(null);
+  const [error, setError] = useState('');
+  useEffect(() => {
+    let live = true;
+    scanQualityAPI.queue()
+      .then((r) => live && setItems(Array.isArray(r.data) ? r.data : []))
+      .catch(() => live && setError('Could not load the quality-check queue.'));
+    return () => { live = false; };
+  }, []);
+
+  if (error) return <div className="alert alert-error" role="alert">{error}</div>;
+  if (!items) return <div className="skeleton" style={{ height: 120 }} />;
+  if (items.length === 0) {
+    return <EmptyState framed icon="check" title="Nothing waiting" description="No scanned report needs a quality check right now." />;
+  }
+  return (
+    <div className="table-wrap">
+      <table>
+        <thead><tr><th>Patient</th><th>Report</th><th>Waiting since</th><th>Open differences</th><th /></tr></thead>
+        <tbody>
+          {items.map((i) => (
+            <tr key={i.recordId}>
+              <td>{i.patientName}</td>
+              <td>{i.fileName}</td>
+              <td>{formatWhen(i.waitingSince)}</td>
+              <td><span className="badge badge-pending">{i.openCount}</span></td>
+              <td><Link className="btn btn-primary btn-sm" to={`/quality-check/${i.recordId}`}>Check</Link></td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function Report({ recordId }) {
+  const { toast } = useToast();
+  const navigate = useNavigate();
+  const [detail, setDetail] = useState(null);
+  const [error, setError] = useState('');
+  const [decisions, setDecisions] = useState({});
+  const [saving, setSaving] = useState(false);
+
+  const load = useCallback(async () => {
+    try {
+      const r = await scanQualityAPI.detail(recordId);
+      setDetail(r.data);
+      setError('');
+    } catch {
+      setError('Could not load this report.');
+    }
+  }, [recordId]);
+  useEffect(() => { load(); }, [load]);
+
+  const openOriginal = async () => {
+    try {
+      const r = await healthRecordAPI.getDownloadUrl(detail.patientId, recordId);
+      if (!window.open(r.data.downloadUrl, '_blank', 'noopener')) toast.error('Pop-up blocked — allow pop-ups and try again.');
+    } catch {
+      toast.error('Could not open the original report.');
+    }
+  };
+
+  const save = async () => {
+    const resolutions = buildResolutions(detail.differences, decisions);
+    if (resolutions.length === 0) return;
+    setSaving(true);
+    try {
+      const r = await scanQualityAPI.resolve(recordId, resolutions);
+      setDecisions({});
+      if (r.data.released) {
+        toast.success('All differences settled. The report has been released.');
+        navigate('/quality-check');
+        return;
+      }
+      toast.success(`${r.data.resolved} saved, ${r.data.stillOpen} still open.`);
+      await load();
+    } catch (e) {
+      toast.error(e?.response?.data?.message || 'Could not save these decisions.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  if (error) return <div className="alert alert-error" role="alert">{error}</div>;
+  if (!detail) return <div className="skeleton" style={{ height: 160 }} />;
+  const remaining = openCount(detail.differences);
+  const ready = buildResolutions(detail.differences, decisions).length;
+  const invalid = detail.differences.some((d) => d.status === 'OPEN' && decisions[d.id]?.action && decisionError(d.kind, decisions[d.id]));
+
+  return (
+    <>
+      <Link className="back-link" to="/quality-check">← Back to the queue</Link>
+      <div className="page-header fade-in-up">
+        <div>
+          <div className="page-title">{detail.patientName}</div>
+          <div className="page-subtitle">
+            {detail.fileName} · {detail.agreedCount} row(s) read the same by both readers · {remaining} difference(s) to settle.
+            The patient and doctor see nothing from this report until every difference is settled.
+          </div>
+        </div>
+        <button type="button" className="btn btn-ghost" onClick={openOriginal}>View original report</button>
+      </div>
+
+      {detail.differences.map((d) => (
+        <DifferenceCard key={d.id} diff={d} decision={decisions[d.id]}
+          onChange={(x) => setDecisions((prev) => ({ ...prev, [d.id]: x }))} />
+      ))}
+
+      {remaining > 0 && (
+        <div className="toolbar">
+          <button type="button" className="btn btn-primary" onClick={save} disabled={saving || ready === 0 || invalid}>
+            {saving ? 'Saving…' : `Save ${ready} decision(s)`}
+          </button>
+          {invalid && <span className="field-text">Fix the highlighted items first.</span>}
+        </div>
+      )}
+
+      <section className="card fade-in-up" aria-label="Audit trail">
+        <div className="card-title">Audit trail</div>
+        {detail.audit.length === 0 ? (
+          <div className="field-text">No decisions recorded yet.</div>
+        ) : (
+          <div className="table-wrap">
+            <table>
+              <thead><tr><th>When</th><th>Marker</th><th>Text reader</th><th>Second reader</th><th>Decision</th><th>Chosen</th><th>Note</th></tr></thead>
+              <tbody>
+                {detail.audit.map((a, i) => (
+                  <tr key={`${a.at}-${i}`}>
+                    <td>{formatWhen(a.at)}</td><td>{a.marker}</td><td>{a.ocrValue || '—'}</td><td>{a.claudeValue || '—'}</td>
+                    <td>{ACTION_LABEL[a.action]}</td><td>{a.chosenValue || '—'}</td><td>{a.note || ''}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+    </>
+  );
+}
+
+export default function ScanQualityPage() {
+  const { recordId } = useParams();
+  useEffect(() => {
+    document.title = 'Quality check — Previu';
+    return () => { document.title = 'Previu — Patient Management'; };
+  }, []);
+  return (
+    <AppShell breadcrumbs={recordId
+      ? [{ label: 'Quality check', to: '/quality-check' }, { label: 'Report' }]
+      : [{ label: 'Quality check' }]}>
+      {!recordId && (
+        <div className="page-header fade-in-up">
+          <div>
+            <div className="page-title">Quality check</div>
+            <div className="page-subtitle">
+              Scanned reports where our two readings of the same page disagree. Patients and doctors see nothing from a report until you settle it.
+            </div>
+          </div>
+        </div>
+      )}
+      {recordId ? <Report recordId={recordId} /> : <Queue />}
+    </AppShell>
+  );
+}

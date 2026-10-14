@@ -65,6 +65,7 @@ import DoctorAppointmentDetailPage from './pages/DoctorAppointmentDetailPage';
 import DoctorTriageReportsPage from './pages/DoctorTriageReportsPage';
 import DoctorEscalationsPage from './pages/DoctorEscalationsPage';
 import NavigatorEscalationsPage from './pages/NavigatorEscalationsPage';
+import ScanQualityPage from './pages/ScanQualityPage';
 import DoctorMyAvailabilityPage from './pages/DoctorMyAvailabilityPage';
 import NavigatorMyAvailabilityPage from './pages/NavigatorMyAvailabilityPage';
 import PatientPreviuAgePage    from './pages/PatientPreviuAgePage';
@@ -203,6 +204,10 @@ function AppRoutes() {
           </ErrorBoundary>
         </PrivateRoute>
       } />
+      <Route path="/quality-check"
+        element={<PrivateRoute><ErrorBoundary label="Quality check"><ScanQualityPage /></ErrorBoundary></PrivateRoute>} />
+      <Route path="/quality-check/:recordId"
+        element={<PrivateRoute><ErrorBoundary label="Quality check"><ScanQualityPage /></ErrorBoundary></PrivateRoute>} />
       <Route path="/escalations"
         element={<PrivateRoute><ErrorBoundary label="Escalations"><NavigatorEscalationsPage /></ErrorBoundary></PrivateRoute>} />
       <Route path="/patients"  element={<PrivateRoute><PatientListPage /></PrivateRoute>} />
