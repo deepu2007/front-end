@@ -333,9 +333,9 @@ function Report({ recordId }) {
             tracked, add it below. Anything you do not turn into a marker stays with the report as <strong>Lab observations</strong>.
           </div>
           {textPages.map((t) => (
-            <details key={t.page} style={{ marginTop: 8 }}>
+            <details key={t.page} style={{ marginTop: 8 }} open>
               <summary>Page {t.page}</summary>
-              <pre className="field-text" style={{ whiteSpace: 'pre-wrap', margin: '6px 0 0' }}>{t.text}</pre>
+              <pre className="field-text" style={{ whiteSpace: 'pre-wrap', fontFamily: 'var(--font-mono)', margin: '6px 0 0' }}>{t.text}</pre>
             </details>
           ))}
         </section>
