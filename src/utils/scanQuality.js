@@ -108,22 +108,64 @@ export function columnLabel(columns, col) {
  */
 export function saveState(differences, decisions, {
   agreedConfirmed, attest, columns = [], columnsConfirmed = true, columnDates = {}, attestDates = false, undatedPages = [], undatedColumn = null,
+  textPages = [], pendingAdds = [], removedAddedIds = [],
 }) {
   const resolutions = buildResolutions(differences, decisions);
   const invalidDecision = differences.some((d) => d.status === 'OPEN' && decisions[d.id]?.action && decisionError(d.kind, decisions[d.id]));
   const confirmNow = !agreedConfirmed && !!attest;
   const dates = columnDatesState(columns, columnDates);
   const confirmDatesNow = dates.needed && !columnsConfirmed && !!attestDates;
-  // pages with no dates of their own must be assigned to one draw, or their rows would belong to no draw at all
-  const undatedOk = undatedPages.length === 0 || (Number.isInteger(undatedColumn) && columns.some((c) => c.index === undatedColumn));
+  // pages with no dates of their own, and pages with text but no results, must be placed in one draw
+  const placedPages = placedPagesOf(undatedPages, textPages);
+  const undatedOk = placedPages.length === 0 || (Number.isInteger(undatedColumn) && columns.some((c) => c.index === undatedColumn));
   const invalidDates = confirmDatesNow && (!dates.valid || !undatedOk);
   const invalid = invalidDecision || invalidDates;
+  const addRows = pendingAdds.map(toNewRow);
+  const changesAdds = addRows.length > 0 || removedAddedIds.length > 0;
   return {
     resolutions, confirmNow, invalid, dates, confirmDatesNow,
     columnDates: confirmDatesNow && dates.valid && undatedOk ? dates.payload : null,
-    undatedColumn: confirmDatesNow && undatedPages.length > 0 ? undatedColumn : null,
+    undatedColumn: confirmDatesNow && placedPages.length > 0 ? undatedColumn : null,
     undatedOk,
-    canSave: !invalid && (resolutions.length > 0 || confirmNow || confirmDatesNow),
+    addRows: addRows.length > 0 ? addRows : null,
+    removeAddedRows: removedAddedIds.length > 0 ? removedAddedIds : null,
+    canSave: !invalid && (resolutions.length > 0 || confirmNow || confirmDatesNow || changesAdds),
+  };
+}
+
+/** Distinct page numbers, ascending, of the pages that must be placed in a draw (no dates of their own, or text with no results). */
+export function placedPagesOf(undatedPages = [], textPages = []) {
+  return [...new Set([...(undatedPages || []), ...(textPages || [])])].sort((a, b) => a - b);
+}
+
+export const EMPTY_DRAFT = { page: '', col: '0', name: '', value: '', unit: '', lo: '', hi: '', note: '' };
+
+const asNumber = (v) => (String(v ?? '').trim() === '' ? null : Number(String(v).trim()));
+
+/** The problem with a result being added, or null when it can be added. Mirrors ScanQualityService.validatedAdded. */
+export function newRowError(d, pageCount, columns = []) {
+  const page = Number(d.page);
+  if (!Number.isInteger(page) || page < 1 || page > pageCount) return `Choose a page between 1 and ${pageCount}.`;
+  const col = Number(d.col);
+  const cols = Math.max(1, columns.length);
+  if (!Number.isInteger(col) || col < 0 || col >= cols) return 'Choose which draw this result belongs to.';
+  const name = String(d.name ?? '').trim();
+  if (!name || name.length > 100) return 'Enter the marker name (up to 100 characters).';
+  if (!PLAIN_NUMBER.test(String(d.value ?? '').trim())) return 'Enter the value as digits, for example 38.';
+  if (String(d.unit ?? '').trim().length > 20) return 'The unit is too long.';
+  const lo = asNumber(d.lo);
+  const hi = asNumber(d.hi);
+  if ((lo === null) !== (hi === null) || Number.isNaN(lo) || Number.isNaN(hi)) return 'Enter both ends of the reference range as numbers, or neither.';
+  if (lo !== null && lo > hi) return 'The reference range is the wrong way round (low first, then high).';
+  if (!String(d.note ?? '').trim()) return 'Add a short note saying where you read it.';
+  return null;
+}
+
+/** The request body for one result being added. */
+export function toNewRow(d) {
+  return {
+    page: Number(d.page), col: Number(d.col), name: String(d.name).trim(), value: String(d.value).trim(),
+    unit: String(d.unit ?? '').trim(), lo: asNumber(d.lo), hi: asNumber(d.hi), note: String(d.note).trim(),
   };
 }
 
