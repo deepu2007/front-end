@@ -665,8 +665,10 @@ export const patientNavigatorAPI = {
 export const scanQualityAPI = {
   queue:   () => api.get('/scan-quality/queue'),
   detail:  (recordId) => api.get(`/scan-quality/${recordId}`),
-  resolve: (recordId, resolutions, confirmAgreed = false) =>
-    api.post(`/scan-quality/${recordId}/resolve`, { resolutions, confirmAgreed }),
+  resolve: (recordId, resolutions, confirmAgreed = false, columnDates = null, undatedColumn = null) =>
+    api.post(`/scan-quality/${recordId}/resolve`, {
+      resolutions, confirmAgreed, ...(columnDates ? { columnDates } : {}), ...(Number.isInteger(undatedColumn) ? { undatedColumn } : {}),
+    }),
 };
 
 export const healthRecordAPI = {

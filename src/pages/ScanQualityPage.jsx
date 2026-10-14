@@ -11,7 +11,7 @@ import EmptyState from '../components/EmptyState';
 import { scanQualityAPI, healthRecordAPI } from '../services/api';
 import { useToast } from '../context/ToastContext';
 import {
-  KIND_LABEL, CHOICES, ACTION_LABEL, decisionError, openCount, saveState, uncheckedLabel,
+  KIND_LABEL, CHOICES, ACTION_LABEL, decisionError, openCount, saveState, uncheckedLabel, columnLabel, columnDatesState, latestColumnIndex,
 } from '../utils/scanQuality';
 
 const formatWhen = (iso) => (iso ? new Date(iso).toLocaleString() : '');
@@ -37,7 +37,7 @@ function Reading({ title, reading }) {
   );
 }
 
-function DifferenceCard({ diff, decision, onChange }) {
+function DifferenceCard({ diff, decision, onChange, columns }) {
   const open = diff.status === 'OPEN';
   const choices = CHOICES[diff.kind] || [];
   const picked = decision?.action;
@@ -46,7 +46,7 @@ function DifferenceCard({ diff, decision, onChange }) {
   return (
     <section className="card fade-in-up" aria-label={`Difference ${diff.seq + 1}`}>
       <div className="card-title">
-        Page {diff.page} · {KIND_LABEL[diff.kind]}
+        Page {diff.page}{columns.length > 1 ? ` · ${columnLabel(columns, diff.col)} column` : ''} · {KIND_LABEL[diff.kind]}
         {!open && <span className="badge badge-active">Decided</span>}
       </div>
       <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
@@ -106,7 +106,7 @@ function Queue() {
           {items.map((i) => (
             <tr key={i.recordId}>
               <td>{i.patientName}</td>
-              <td>{i.fileName}</td>
+              <td>{i.fileName}{i.columnCount > 1 && <> <span className="badge badge-pending">{i.columnCount} draw dates</span></>}</td>
               <td>{formatWhen(i.waitingSince)}</td>
               <td><span className="badge badge-pending">{i.openCount}</span></td>
               <td>{i.agreedCount}{i.agreedConfirmed ? ' (confirmed)' : ''}</td>
@@ -128,11 +128,26 @@ function Report({ recordId }) {
   const [decisions, setDecisions] = useState({});
   const [saving, setSaving] = useState(false);
   const [attest, setAttest] = useState(false);
+  const [dates, setDates] = useState({});
+  const [attestDates, setAttestDates] = useState(false);
+  const [undatedPick, setUndatedPick] = useState(null);
+
+  const columns = detail?.columns || [];
+  const undatedPages = detail?.undatedPages || [];
+  // the navigator's pick, else the most recent draw as the suggested home of pages that show no dates
+  const undatedColumn = Number.isInteger(undatedPick) ? undatedPick : latestColumnIndex(columns, dates);
+  const saveOpts = {
+    agreedConfirmed: detail?.agreedConfirmed, attest, columns, columnsConfirmed: detail?.columnsConfirmed ?? true,
+    columnDates: dates, attestDates, undatedPages, undatedColumn,
+  };
 
   const load = useCallback(async () => {
     try {
       const r = await scanQualityAPI.detail(recordId);
       setDetail(r.data);
+      // pre-fill each column's date from what the readers found; the navigator confirms or corrects every one
+      setDates((prev) => (Object.keys(prev).length ? prev
+        : Object.fromEntries((r.data.columns || []).map((c) => [c.index, c.date || '']))));
       setError('');
     } catch {
       setError('Could not load this report.');
@@ -150,14 +165,16 @@ function Report({ recordId }) {
   };
 
   const save = async () => {
-    const { resolutions, confirmNow, canSave } = saveState(detail.differences, decisions, { agreedConfirmed: detail.agreedConfirmed, attest });
+    const { resolutions, confirmNow, columnDates, canSave } = saveState(detail.differences, decisions, saveOpts);
     if (!canSave) return;
     setSaving(true);
     try {
-      const r = await scanQualityAPI.resolve(recordId, resolutions, confirmNow);
+      const r = await scanQualityAPI.resolve(recordId, resolutions, confirmNow, columnDates, saveState(detail.differences, decisions, saveOpts).undatedColumn);
       setDecisions({});
       if (r.data.released) {
-        toast.success('Checked. The report has been released to the patient and doctor.');
+        toast.success(r.data.recordsCreated > 0
+          ? `Checked. The report was split into ${r.data.recordsCreated + 1} records, one per draw date, and released to the patient and doctor.`
+          : 'Checked. The report has been released to the patient and doctor.');
         navigate('/quality-check');
         return;
       }
@@ -173,9 +190,11 @@ function Report({ recordId }) {
   if (error) return <div className="alert alert-error" role="alert">{error}</div>;
   if (!detail) return <div className="skeleton" style={{ height: 160 }} />;
   const remaining = openCount(detail.differences);
-  const { resolutions, confirmNow, invalid, canSave } = saveState(detail.differences, decisions, { agreedConfirmed: detail.agreedConfirmed, attest });
+  const { resolutions, confirmNow, confirmDatesNow, invalid, canSave } = saveState(detail.differences, decisions, saveOpts);
   const ready = resolutions.length;
-  const awaitingRelease = remaining > 0 || !detail.agreedConfirmed;
+  const trend = columns.length > 1;
+  const awaitingRelease = remaining > 0 || !detail.agreedConfirmed || (trend && !detail.columnsConfirmed);
+  const datesCheck = columnDatesState(columns, dates);
 
   return (
     <>
@@ -185,7 +204,7 @@ function Report({ recordId }) {
           <div className="page-title">{detail.patientName}</div>
           <div className="page-subtitle">
             {detail.fileName} · {detail.agreedCount} row(s) read the same by both readers · {remaining} difference(s) to settle.
-            The patient and doctor see nothing from this report until you have settled every difference and confirmed the rows below.
+            The patient and doctor see nothing from this report until you have settled every difference and confirmed the rows below{trend ? ' and the date of each column' : ''}.
           </div>
         </div>
         <button type="button" className="btn btn-ghost" onClick={openOriginal}>View original report</button>
@@ -202,8 +221,64 @@ function Report({ recordId }) {
         </div>
       )}
 
+      {trend && (
+        <section className="card fade-in-up" aria-label="Draw dates">
+          <div className="card-title">
+            This report shows {columns.length} draws side by side
+            {detail.columnsConfirmed && <span className="badge badge-active">Dates confirmed</span>}
+          </div>
+          <div className="field-text">
+            Each column is a separate blood draw. When you release the report it is split into one record per date, and each record is
+            triaged and shown on the patient&apos;s timeline at its own date. The most recent date stays on the upload.
+          </div>
+          <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', marginTop: 10 }}>
+            {columns.map((c) => (
+              <label key={c.index} className="form-group" style={{ minWidth: 180 }}>
+                <span className="form-label">Column {c.index + 1}{c.label ? ` · printed “${c.label}”` : ''}</span>
+                <input className="form-input" type="date" value={detail.columnsConfirmed ? (c.date || '') : (dates[c.index] ?? '')}
+                  disabled={detail.columnsConfirmed} max={new Date().toISOString().slice(0, 10)}
+                  onChange={(e) => setDates((prev) => ({ ...prev, [c.index]: e.target.value }))} />
+              </label>
+            ))}
+          </div>
+          {detail.narrowPages?.length > 0 && (
+            <div className="alert alert-warning" role="alert" style={{ marginTop: 10 }}>
+              {detail.narrowPages.map((n) => `Page ${n.page} shows ${n.columns} of the ${columns.length} dates`).join('; ')}. Its columns are matched to the
+              dates left to right: check that against the original.
+            </div>
+          )}
+          {undatedPages.length > 0 && (
+            <label className="form-group" style={{ display: 'block', marginTop: 10 }}>
+              <span className="form-label">
+                {undatedPages.length === 1 ? `Page ${undatedPages[0]} shows` : `Pages ${undatedPages.join(', ')} show`} one value per marker with no date.
+                Which draw {undatedPages.length === 1 ? 'does it' : 'do they'} belong to?
+              </span>
+              {detail.columnsConfirmed ? (
+                <div className="field-text">{columnLabel(columns, detail.undatedColumn)}</div>
+              ) : (
+                <select className="form-input" value={undatedColumn ?? ''} onChange={(e) => setUndatedPick(Number(e.target.value))} style={{ maxWidth: 280 }}>
+                  <option value="" disabled>Choose a draw</option>
+                  {columns.map((c) => (
+                    <option key={c.index} value={c.index}>{dates[c.index] ? columnLabel([{ ...c, date: dates[c.index] }], c.index) : `Column ${c.index + 1}`}</option>
+                  ))}
+                </select>
+              )}
+            </label>
+          )}
+          {!detail.columnsConfirmed && (
+            <>
+              {!datesCheck.valid && <div className="alert alert-warning" role="alert" style={{ marginTop: 6 }}>{datesCheck.error}</div>}
+              <label className="field-text" style={{ display: 'block', marginTop: 10 }}>
+                <input type="checkbox" checked={attestDates} disabled={!datesCheck.valid || (undatedPages.length > 0 && !Number.isInteger(undatedColumn))} onChange={(e) => setAttestDates(e.target.checked)} />{' '}
+                I have checked each date against the original report
+              </label>
+            </>
+          )}
+        </section>
+      )}
+
       {detail.differences.map((d) => (
-        <DifferenceCard key={d.id} diff={d} decision={decisions[d.id]}
+        <DifferenceCard key={d.id} diff={d} decision={decisions[d.id]} columns={columns}
           onChange={(x) => setDecisions((prev) => ({ ...prev, [d.id]: x }))} />
       ))}
 
@@ -217,11 +292,11 @@ function Report({ recordId }) {
         ) : (
           <div className="table-wrap">
             <table>
-              <thead><tr><th>Page</th><th>Marker</th><th>Value</th><th>Unit</th><th>Reference range</th></tr></thead>
+              <thead><tr><th>Page</th>{trend && <th>Draw</th>}<th>Marker</th><th>Value</th><th>Unit</th><th>Reference range</th></tr></thead>
               <tbody>
                 {detail.agreedRows.map((a, i) => (
-                  <tr key={`${a.page}-${a.name}-${i}`}>
-                    <td>{a.page}</td><td>{a.name}</td><td>{a.value}{a.flag ? ` ${a.flag}` : ''}</td><td>{a.unit || ''}</td>
+                  <tr key={`${a.page}-${a.col}-${a.name}-${i}`}>
+                    <td>{a.page}</td>{trend && <td>{columnLabel(columns, a.col)}</td>}<td>{a.name}</td><td>{a.value}{a.flag ? ` ${a.flag}` : ''}</td><td>{a.unit || ''}</td>
                     <td>{a.lo != null && a.hi != null ? `${a.lo} – ${a.hi}` : ''}</td>
                   </tr>
                 ))}
@@ -241,8 +316,8 @@ function Report({ recordId }) {
       {awaitingRelease && (
         <div className="toolbar">
           <button type="button" className="btn btn-primary" onClick={save} disabled={saving || !canSave}>
-            {saving ? 'Saving…' : confirmNow && ready === 0 ? 'Confirm and release'
-              : confirmNow ? `Save ${ready} decision(s) and confirm` : `Save ${ready} decision(s)`}
+            {saving ? 'Saving…' : (confirmNow || confirmDatesNow) && ready === 0 ? 'Confirm and release'
+              : (confirmNow || confirmDatesNow) ? `Save ${ready} decision(s) and confirm` : `Save ${ready} decision(s)`}
           </button>
           {invalid && <span className="field-text">Finish the highlighted items first.</span>}
         </div>
