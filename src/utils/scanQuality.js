@@ -145,3 +145,22 @@ export function latestColumnIndex(columns, dates) {
   }
   return best;
 }
+
+/** The grid row (one marker across every draw date) that holds the cell for this difference, or null. */
+export function gridRowFor(grid, differenceId) {
+  return (grid || []).find((r) => (r.cells || []).some((c) => c.differenceId === differenceId)) || null;
+}
+
+/** What to show in a grid cell: the value(s) and how to treat them. `settled` wins once a navigator has decided. */
+export function cellView(cell) {
+  if (!cell) return { kind: 'none', text: '—', ai: '—' };
+  if (cell.state === 'AGREED') return { kind: 'agreed', text: cell.text, ai: cell.ai };
+  const base = { text: cell.text ?? '—', ai: cell.ai ?? '—' };
+  if (cell.settled != null && cell.differenceId) return { ...base, kind: 'settled', settled: cell.settled };
+  return { ...base, kind: 'open' };
+}
+
+/** The columns with the dates the navigator has typed so far shown in place of the ones the readers found (so headers follow the inputs). */
+export function withTypedDates(columns, dates, confirmed) {
+  return (columns || []).map((c) => (confirmed ? c : { ...c, date: (dates && dates[c.index]) || c.date }));
+}
