@@ -14,7 +14,7 @@ import { scanQualityAPI, healthRecordAPI } from '../services/api';
 import { useToast } from '../context/ToastContext';
 import {
   KIND_LABEL, CHOICES, ACTION_LABEL, decisionError, openCount, saveState, uncheckedLabel, columnLabel, columnDatesState, latestColumnIndex, gridRowFor, cellView, withTypedDates,
-  placedPagesOf, newRowError, EMPTY_DRAFT,
+  placedPagesOf, newRowError, EMPTY_DRAFT, approvedStatusLabel,
 } from '../utils/scanQuality';
 
 const formatWhen = (iso) => (iso ? new Date(iso).toLocaleString() : '');
@@ -135,7 +135,7 @@ function DifferenceCard({ diff, decision, onChange, columns, gridRow }) {
   );
 }
 
-function Queue() {
+function Waiting() {
   const [items, setItems] = useState(null);
   const [error, setError] = useState('');
   useEffect(() => {
@@ -170,6 +170,66 @@ function Queue() {
         </tbody>
       </table>
     </div>
+  );
+}
+
+/** Checks a navigator has finished: when each was approved and by whom, and whether the report has been produced since. */
+function Approved() {
+  const [items, setItems] = useState(null);
+  const [error, setError] = useState('');
+  useEffect(() => {
+    let live = true;
+    scanQualityAPI.approved()
+      .then((r) => live && setItems(Array.isArray(r.data) ? r.data : []))
+      .catch(() => live && setError('Could not load the approved checks.'));
+    return () => { live = false; };
+  }, []);
+
+  if (error) return <div className="alert alert-error" role="alert">{error}</div>;
+  if (!items) return <div className="skeleton" style={{ height: 120 }} />;
+  if (items.length === 0) {
+    return <EmptyState framed icon="check" title="Nothing approved yet" description="Checks you finish will be listed here with the date they were approved." />;
+  }
+  return (
+    <div className="table-wrap">
+      <table>
+        <thead><tr><th>Patient</th><th>Report</th><th>Approved on</th><th>Approved by</th><th>Decisions</th><th>Report</th><th /></tr></thead>
+        <tbody>
+          {items.map((i) => {
+            const st = approvedStatusLabel(i.recordStatus);
+            return (
+              <tr key={i.recordId}>
+                <td>{i.patientName}</td>
+                <td>
+                  {i.fileName}
+                  {i.columnCount > 1 && <> <span className="badge badge-pending">{i.columnCount} draw dates</span></>}
+                  {i.recordsCreated > 0 && <div className="field-text">split into {i.recordsCreated + 1} records</div>}
+                </td>
+                <td>{formatWhen(i.approvedAt)}</td>
+                <td>{i.approvedBy || '—'}</td>
+                <td>{i.decisions}{i.addedResults > 0 ? ` + ${i.addedResults} added` : ''}</td>
+                <td><span className={`badge ${st.tone === 'ok' ? 'badge-active' : 'badge-pending'}`}>{st.text}</span></td>
+                <td><Link className="btn btn-ghost btn-sm" to={`/quality-check/${i.recordId}`}>View</Link></td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function Queue() {
+  const [tab, setTab] = useState('waiting');
+  return (
+    <>
+      <div className="tabs-bar" role="tablist">
+        {[['waiting', 'Waiting for check'], ['approved', 'Approved']].map(([key, label]) => (
+          <button key={key} type="button" role="tab" aria-selected={tab === key} className={`tab-btn ${tab === key ? 'active' : ''}`} onClick={() => setTab(key)}>{label}</button>
+        ))}
+      </div>
+      {tab === 'waiting' ? <Waiting /> : <Approved />}
+    </>
   );
 }
 
@@ -288,6 +348,12 @@ function Report({ recordId }) {
   return (
     <>
       <Link className="back-link" to="/quality-check">← Back to the queue</Link>
+      {detail.status === 'RESOLVED' && (
+        <div className="alert alert-info" role="status">
+          <strong>Approved{detail.approvedAt ? ` on ${formatWhen(detail.approvedAt)}` : ''}{detail.approvedBy ? ` by ${detail.approvedBy}` : ''}.</strong>
+          <div>This is the record of the check. The report was released and nothing here can be changed.</div>
+        </div>
+      )}
       <div className="page-header fade-in-up">
         <div>
           <div className="page-title">{detail.patientName}</div>
@@ -341,7 +407,7 @@ function Report({ recordId }) {
         </section>
       )}
 
-      <section className="card fade-in-up" aria-label="Add a result">
+      {detail.status !== 'RESOLVED' && <section className="card fade-in-up" aria-label="Add a result">
         <div className="card-title">Add a result the readers missed</div>
         <details>
           <summary>A result neither reader found (for example a value printed beside a range such as “&lt; 35”)</summary>
@@ -395,7 +461,7 @@ function Report({ recordId }) {
         <AddedResults saved={detail.addedRows || []} pending={pendingAdds} removedIds={removedAddedIds} columns={columns}
           onRemoveSaved={(id) => setRemovedAddedIds((prev) => [...prev, id])}
           onRemovePending={(i) => setPendingAdds((prev) => prev.filter((_, j) => j !== i))} />
-      </section>
+      </section>}
 
       {trend && (
         <section className="card fade-in-up" aria-label="Draw dates">

@@ -1,4 +1,4 @@
-import { CHOICES, buildResolutions, decisionError, openCount, choiceFor, saveState, uncheckedLabel, columnDatesState, columnLabel, latestColumnIndex, gridRowFor, cellView, withTypedDates, newRowError, toNewRow, placedPagesOf, EMPTY_DRAFT } from './scanQuality';
+import { CHOICES, buildResolutions, decisionError, openCount, choiceFor, saveState, uncheckedLabel, columnDatesState, columnLabel, latestColumnIndex, gridRowFor, cellView, withTypedDates, newRowError, toNewRow, placedPagesOf, EMPTY_DRAFT, approvedStatusLabel } from './scanQuality';
 
 const diff = (id, kind, status = 'OPEN') => ({ id, kind, status });
 
@@ -220,5 +220,15 @@ describe('adding a result the readers missed', () => {
     expect(placedPagesOf([4], [2, 3, 4])).toEqual([2, 3, 4]);
     expect(saveState([], {}, { ...base, undatedColumn: null })).toMatchObject({ canSave: false, invalid: true });
     expect(saveState([], {}, { ...base, undatedColumn: 1 })).toMatchObject({ canSave: true, undatedColumn: 1 });
+  });
+});
+
+describe('approved checks', () => {
+  it('says whether the report has been produced yet', () => {
+    expect(approvedStatusLabel('TRIAGED')).toEqual({ text: 'Triaged', tone: 'ok' });
+    expect(approvedStatusLabel('EXTRACTED')).toEqual({ text: 'Triage pending', tone: 'wait' });
+    expect(approvedStatusLabel('EXTRACTING')).toEqual({ text: 'Triage pending', tone: 'wait' });
+    expect(approvedStatusLabel('FAILED').tone).toBe('bad');
+    expect(approvedStatusLabel(undefined)).toEqual({ text: '—', tone: 'wait' });
   });
 });
