@@ -42,6 +42,9 @@ export const TRIAGE_STAGES = {
   RF:          { label: 'Finalizing…',    step: 4 },
   SAVING:      { label: 'Saving triage results…',    step: 5 },
   DONE:        { label: 'Triage complete',           step: 6 },
+  // The server holds the report for a navigator (a scan that is hard to read, or a report with several dated columns): not a failure,
+  // and not complete either. The record shows why, and the patient sees it as "being checked by your navigator".
+  HELD:        { label: 'Being checked by your navigator', step: 6 },
   FAILED:      { label: 'Triage failed',             step: -1 },
   SKIPPED:     { label: 'Not a blood test PDF',      step: -2 },
   // DEF-023 follow-up: the report's own printed name/age disagrees with the
@@ -286,8 +289,8 @@ export function useAutoTriage() {
           }
           if (updated?.processingStatus === 'AWAITING_NAVIGATOR_QC' || updated?.processingStatus === 'AWAITING_IDENTITY_CONFIRMATION') {
             // Not a failure: a person has to look at it, and the list shows why.
-            safeSetStage('DONE');
-            return { status: 'DONE', triageResult: null, record: updated };
+            safeSetStage('HELD');
+            return { status: 'HELD', triageResult: null, record: updated };
           }
           const msg = updated?.triageFailureReason
             || 'This scanned report could not be read automatically. It is flagged for manual review.';
@@ -300,7 +303,13 @@ export function useAutoTriage() {
         // Only on initial upload — re-run already has the text saved.
         safeSetStage('SAVING_TEXT');
         try {
-          await saveExtractedTextFn(patientId, record.id, extractedText);
+          const saved = await saveExtractedTextFn(patientId, record.id, extractedText);
+          // The server may hold the report instead of accepting it for triage: a report that shows one result column per draw date is
+          // split into one record per date once a navigator confirms the dates. Triaging the whole text here would mix the draws.
+          if (saved?.data?.processingStatus === 'AWAITING_NAVIGATOR_QC') {
+            safeSetStage('HELD');
+            return { status: 'HELD', triageResult: null, record: saved.data };
+          }
         } catch (err) {
           // DEF-023 follow-up: the report's own printed name/age disagrees
           // with the patient's profile. Pause here rather than failing —
@@ -345,9 +354,13 @@ export function useAutoTriage() {
 
     try {
       safeSetStage('SAVING_TEXT');
-      await saveExtractedTextFn(patientId, record.id, extractedText, true, comment);
+      const saved = await saveExtractedTextFn(patientId, record.id, extractedText, true, comment);
       setIdentityMismatch(null);
       pendingRef.current = null;
+      if (saved?.data?.processingStatus === 'AWAITING_NAVIGATOR_QC') {          // held for a navigator, as in runAutoTriage
+        safeSetStage('HELD');
+        return { status: 'HELD', triageResult: null, record: saved.data };
+      }
       const triageResult = await runClaudeRfAndSave(record, patient, patientId, extractedText, saveTriageFn);
       return { status: 'DONE', triageResult };
     } catch (err) {
@@ -376,7 +389,7 @@ export function useAutoTriage() {
   return {
     stage,
     triageError,
-    isTriaging: !['IDLE', 'DONE', 'FAILED', 'SKIPPED', 'AWAITING_IDENTITY_CONFIRMATION', 'CANCELLED'].includes(stage),
+    isTriaging: !['IDLE', 'DONE', 'HELD', 'FAILED', 'SKIPPED', 'AWAITING_IDENTITY_CONFIRMATION', 'CANCELLED'].includes(stage),
     identityMismatch,
     runAutoTriage,
     confirmIdentityMismatch,

@@ -45,6 +45,7 @@ const PATIENT_STAGE_LABELS = {
   RF:          'Cross-checking with clinical model…',
   SAVING:      'Saving your triage report…',
   DONE:        'Done! Preparing your results…',
+  HELD:        'Your report is being checked by your navigator…',
   FAILED:      'Analysis failed',
   SKIPPED:     'Not a blood test — no triage available',
   AWAITING_IDENTITY_CONFIRMATION: 'Please confirm this report is yours…',
@@ -156,7 +157,7 @@ export default function PatientUploadPage() {
       setError(outcomeError || 'AI analysis failed. Your report was saved — your navigator will review it shortly.');
       return;
     }
-    // DONE with no triage result, or SKIPPED — go to timeline
+    // HELD (a navigator is checking it; the timeline lists it under "Reports being checked"), DONE with no triage result, or SKIPPED — go to timeline
     navigate('/patient/timeline');
   }
 

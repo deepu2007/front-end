@@ -1,6 +1,8 @@
 // src/pages/ScanQualityPage.jsx
 // Routes: /quality-check (queue) and /quality-check/:recordId (one report) — health navigator / admin.
 //
+// A report that prints one result column per draw date is also held here, so a navigator confirms each date before it is split into one
+// record per draw (a digital PDF has nothing to disagree about; a scan can have both).
 // A scanned report is read twice, independently (a text reader and a second, AI reader looking at a de-identified copy of the results
 // table). When the two disagree the report is held back: nothing from it is shown to the patient or the doctor until a navigator settles
 // every difference here. Each decision is recorded, with both original readings, in an audit trail that cannot be edited.
@@ -362,7 +364,7 @@ export default function ScanQualityPage() {
           <div>
             <div className="page-title">Quality check</div>
             <div className="page-subtitle">
-              Scanned reports where our two readings of the same page disagree. Patients and doctors see nothing from a report until you settle it.
+              Reports we could not read with full confidence, and reports that show results from several dates. Patients and doctors see nothing from a report until you settle it.
             </div>
           </div>
         </div>
