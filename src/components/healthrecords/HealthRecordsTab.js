@@ -422,7 +422,7 @@ function RecordRow({ record, onDownload, onDelete, onShowReport, onRerunTriage, 
             {record.notes}
           </div>
         )}
-        <HeldReportNotice record={record} />
+        <HeldReportNotice record={record} reviewHref={`/quality-check/${record.id}`} />
         {record.processingStatus === 'FAILED' && record.triageFailureReason && (
           <div style={{ fontSize: 11.5, color: 'var(--red)', marginTop: 3 }}>
             Triage failed{record.triageAttemptCount ? ` after ${record.triageAttemptCount} attempt(s)` : ''}: {record.triageFailureReason}

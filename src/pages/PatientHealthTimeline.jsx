@@ -43,7 +43,8 @@ import PageHead from '../components/PageHead';
 import MyHealthTabs from '../components/MyHealthTabs';
 import CardLink from '../components/CardLink';
 import Icon from '../components/Icon';
-import { healthJourneyAPI } from '../services/api';
+import { healthJourneyAPI, healthRecordAPI } from '../services/api';
+import HeldReportNotice, { isHeld } from '../components/HeldReportNotice';
 import { HealthScoreHero } from './PatientTodayView';
 
 const API_BASE = process.env.REACT_APP_API_URL
@@ -364,6 +365,9 @@ export default function PatientHealthTimeline() {
   // null until loaded; stays null if the fetch fails — the graph is then
   // simply omitted rather than blocking the report cards below it.
   const [journey,      setJourney]      = useState(null);
+  // Reports uploaded but not yet released (being read, or checked by a navigator). They have no triage yet, so they would
+  // otherwise be missing from this page entirely and the patient would think the upload was lost.
+  const [heldReports,  setHeldReports]  = useState([]);
   const [loading,      setLoading]      = useState(true);
   const [error,        setError]        = useState(null);
 
@@ -373,11 +377,17 @@ export default function PatientHealthTimeline() {
     setError(null);
 
     try {
-      const [ageRes, rptRes, journeyRes] = await Promise.allSettled([
+      const [ageRes, rptRes, journeyRes, recordsRes] = await Promise.allSettled([
         fetchJSON(`${API_BASE}/previu-age/${patient.id}/history`),
         fetchJSON(`${API_BASE}/patients/${patient.id}/triage-history`),
         healthJourneyAPI.get(patient.id),
+        healthRecordAPI.list(patient.id),
       ]);
+
+      if (recordsRes.status === 'fulfilled') {
+        const data = Array.isArray(recordsRes.value?.data) ? recordsRes.value.data : (recordsRes.value?.data?.content || []);
+        setHeldReports(data.filter(isHeld));
+      }
 
       if (journeyRes.status === 'fulfilled') setJourney(journeyRes.value?.data ?? null);
 
@@ -458,11 +468,22 @@ export default function PatientHealthTimeline() {
           <div className="alert alert-error" role="alert">{error}</div>
         )}
 
-        {!loading && !hasData && (
+        {!loading && !hasData && heldReports.length === 0 && (
           <EmptyTimeline
             onUpload={() => navigate('/patient/upload')}
             onOrder={() => navigate('/patient/lab-tests/order')}
           />
+        )}
+
+        {!loading && heldReports.length > 0 && (
+          <Section title="Reports being checked" subtitle="These will join your timeline once the check is done">
+            {heldReports.map(r => (
+              <div key={r.id} className="card" style={{ marginBottom: 12 }}>
+                <strong>{r.fileName || 'Your report'}</strong>
+                <HeldReportNotice record={r} />
+              </div>
+            ))}
+          </Section>
         )}
 
         {/* The health-score timeline graph — baseline, started care, latest
