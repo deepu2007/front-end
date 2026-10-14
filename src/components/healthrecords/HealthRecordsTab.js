@@ -9,6 +9,7 @@ import IdentityMismatchModal from './IdentityMismatchModal';
 import { RECORD_TYPES, getTypeConfig } from '../../constants/recordTypes';
 import EmptyState from '../EmptyState';
 import Icon from '../Icon';
+import HeldReportNotice from '../HeldReportNotice';
 
 // ── Constants ─────────────────────────────────────────────────────────────────
 
@@ -21,6 +22,8 @@ const STATUS_CONFIG = {
   NEEDS_MANUAL_REVIEW:  { label: 'Needs Review',  color: 'var(--red)', bg: 'var(--red-bg)' },
   FAILED:               { label: 'Triage Failed', color: 'var(--red)', bg: 'var(--red-bg)' },
   AWAITING_IDENTITY_CONFIRMATION: { label: 'Needs Confirmation', color: 'var(--red)', bg: 'var(--red-bg)' },
+  READING_SCAN:         { label: 'Reading scan…', color: 'var(--amber-text)', bg: 'var(--amber-bg)' },
+  AWAITING_NAVIGATOR_QC: { label: 'Quality check', color: 'var(--purple)', bg: 'var(--purple-bg)' },
 };
 
 const RISK_CONFIG = {
@@ -419,6 +422,7 @@ function RecordRow({ record, onDownload, onDelete, onShowReport, onRerunTriage, 
             {record.notes}
           </div>
         )}
+        <HeldReportNotice record={record} />
         {record.processingStatus === 'FAILED' && record.triageFailureReason && (
           <div style={{ fontSize: 11.5, color: 'var(--red)', marginTop: 3 }}>
             Triage failed{record.triageAttemptCount ? ` after ${record.triageAttemptCount} attempt(s)` : ''}: {record.triageFailureReason}

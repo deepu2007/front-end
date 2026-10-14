@@ -40,6 +40,7 @@ import { RECORD_TYPES, getTypeConfig } from '../constants/recordTypes';
 import EmptyState from '../components/EmptyState';
 import PageHead from '../components/PageHead';
 import Icon from '../components/Icon';
+import HeldReportNotice from '../components/HeldReportNotice';
 
 function formatDate(dateStr) {
   if (!dateStr) return '—';
@@ -298,6 +299,7 @@ export default function PatientRecordsPage() {
                           Auto-imported from lab
                         </span>
                       )}
+                      <HeldReportNotice record={record} />
                       {/* V108: read-only — retrying is a staff action (HealthRecordsTab.js) */}
                       {record.processingStatus === 'FAILED' && (
                         <span className="badge badge-inactive" style={{ marginTop: 4, display: 'inline-block' }}>
