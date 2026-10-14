@@ -976,7 +976,7 @@ function LabObservations({ triage }) {
         {obs.map((o) => (
           <div key={o.page} className="rpt-mrow">
             <div className="rpt-mn">Page {o.page}</div>
-            <div className="rpt-ref" style={{ gridColumn: '1 / -1', whiteSpace: 'pre-wrap' }}>{o.text}</div>
+            <div className="rpt-ref" style={{ gridColumn: '1 / -1', whiteSpace: 'pre-wrap', fontFamily: 'var(--font-mono)' }}>{o.text}</div>
           </div>
         ))}
       </div>
