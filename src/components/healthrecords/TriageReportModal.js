@@ -955,6 +955,35 @@ function MarkerRow({ name, value, unit, refText, badge }) {
 //    so a reader isn't left guessing whether it's a subset of, or the same
 //    list as, the Claude-scored markers above it) ─────────────────────────
 
+/**
+ * "Lab observations": the text of pages of the report that hold no numeric results (a culture report: "No growth", "Sterile after 2 days")
+ * and that the navigator did not turn into markers. Shown as printed, never scored; the Markers tab is where a reader looks for what the
+ * report said, so it sits there rather than in a separate tab. Renders nothing when there are none.
+ */
+function LabObservations({ triage }) {
+  const obs = (triage?.labObservations || []).filter((o) => o && String(o.text || '').trim());
+  if (obs.length === 0) return null;
+  return (
+    <div style={{ marginTop: 14 }} data-testid="lab-observations">
+      <div className="rpt-sh">
+        <div className="rpt-st">Lab observations</div>
+        <div className="rpt-ss">{obs.length} page{obs.length === 1 ? '' : 's'} · not scored</div>
+      </div>
+      <div className="rpt-panel">
+        <div className="rpt-ref" style={{ padding: '8px 12px' }}>
+          Text from pages of the report that hold no numeric results (for example a culture report), shown as printed.
+        </div>
+        {obs.map((o) => (
+          <div key={o.page} className="rpt-mrow">
+            <div className="rpt-mn">Page {o.page}</div>
+            <div className="rpt-ref" style={{ gridColumn: '1 / -1', whiteSpace: 'pre-wrap' }}>{o.text}</div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 function DeterministicMarkersTab({ m3, triage, readOnly = false }) {
   // Which marker group is showing. null = "first group that has markers", so
   // the default is Out of Range when there is any, else Borderline, else
@@ -992,6 +1021,7 @@ function DeterministicMarkersTab({ m3, triage, readOnly = false }) {
             </div>
           </div>
         </div>
+        <LabObservations triage={triage} />
       </div>
     );
   }
@@ -1115,6 +1145,7 @@ function DeterministicMarkersTab({ m3, triage, readOnly = false }) {
         );
       })()}
 
+      <LabObservations triage={triage} />
     </div>
   );
 }
@@ -2839,6 +2870,7 @@ export default function TriageReportModal({
 export {
   OverviewTab,
   DeterministicMarkersTab,
+  LabObservations,
   RiskTab,
   TrajectoryTab,
   ConvergenceTab,

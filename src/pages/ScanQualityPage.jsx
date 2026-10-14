@@ -14,6 +14,7 @@ import { scanQualityAPI, healthRecordAPI } from '../services/api';
 import { useToast } from '../context/ToastContext';
 import {
   KIND_LABEL, CHOICES, ACTION_LABEL, decisionError, openCount, saveState, uncheckedLabel, columnLabel, columnDatesState, latestColumnIndex, gridRowFor, cellView, withTypedDates,
+  placedPagesOf, newRowError, EMPTY_DRAFT,
 } from '../utils/scanQuality';
 
 const formatWhen = (iso) => (iso ? new Date(iso).toLocaleString() : '');
@@ -172,6 +173,33 @@ function Queue() {
   );
 }
 
+const pagesText = (pages) => (pages.length === 1 ? `Page ${pages[0]}` : `Pages ${pages.join(', ')}`);
+
+/** The result rows a navigator is adding or has added: nothing here is read by a reader, so each carries who/why in the audit trail. */
+function AddedResults({ saved, pending, removedIds, columns, onRemoveSaved, onRemovePending }) {
+  const shown = [...saved.filter((a) => !removedIds.includes(a.id)).map((a) => ({ ...a, key: a.id, saved: true })),
+    ...pending.map((a, i) => ({ ...a, key: `p${i}`, idx: i, saved: false }))];
+  if (shown.length === 0) return null;
+  return (
+    <div className="table-wrap" style={{ marginTop: 10 }}>
+      <table>
+        <thead><tr><th>Page</th>{columns.length > 1 && <th>Draw</th>}<th>Marker</th><th>Value</th><th>Unit</th><th>Range</th><th>Note</th><th /></tr></thead>
+        <tbody>
+          {shown.map((a) => (
+            <tr key={a.key}>
+              <td>{a.page}</td>{columns.length > 1 && <td>{columnLabel(columns, Number(a.col))}</td>}
+              <td>{a.name}</td><td>{a.value}</td><td>{a.unit || ''}</td>
+              <td>{a.lo !== '' && a.lo != null && a.hi !== '' && a.hi != null ? `${a.lo} – ${a.hi}` : ''}</td>
+              <td>{a.note}{!a.saved && <span className="badge badge-pending" style={{ marginLeft: 6 }}>not saved yet</span>}</td>
+              <td><button type="button" className="btn btn-ghost btn-sm" onClick={() => (a.saved ? onRemoveSaved(a.id) : onRemovePending(a.idx))}>Remove</button></td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
 function Report({ recordId }) {
   const { toast } = useToast();
   const navigate = useNavigate();
@@ -183,14 +211,21 @@ function Report({ recordId }) {
   const [dates, setDates] = useState({});
   const [attestDates, setAttestDates] = useState(false);
   const [undatedPick, setUndatedPick] = useState(null);
+  const [pendingAdds, setPendingAdds] = useState([]);        // results being added, not saved yet
+  const [removedAddedIds, setRemovedAddedIds] = useState([]);   // saved added results marked for removal
+  const [draft, setDraft] = useState(EMPTY_DRAFT);
+  const [draftError, setDraftError] = useState('');
 
   const columns = withTypedDates(detail?.columns || [], dates, detail?.columnsConfirmed);
   const undatedPages = detail?.undatedPages || [];
+  const textPages = detail?.textPages || [];                    // pages with text but no results (a culture report)
+  const placedPages = placedPagesOf(undatedPages, textPages.map((t) => t.page));
   // the navigator's pick, else the most recent draw as the suggested home of pages that show no dates
   const undatedColumn = Number.isInteger(undatedPick) ? undatedPick : latestColumnIndex(columns, dates);
   const saveOpts = {
     agreedConfirmed: detail?.agreedConfirmed, attest, columns, columnsConfirmed: detail?.columnsConfirmed ?? true,
     columnDates: dates, attestDates, undatedPages, undatedColumn,
+    textPages: textPages.map((t) => t.page), pendingAdds, removedAddedIds,
   };
 
   const load = useCallback(async () => {
@@ -217,12 +252,14 @@ function Report({ recordId }) {
   };
 
   const save = async () => {
-    const { resolutions, confirmNow, columnDates, canSave } = saveState(detail.differences, decisions, saveOpts);
+    const { resolutions, confirmNow, columnDates, undatedColumn: placedColumn, addRows, removeAddedRows, canSave } = saveState(detail.differences, decisions, saveOpts);
     if (!canSave) return;
     setSaving(true);
     try {
-      const r = await scanQualityAPI.resolve(recordId, resolutions, confirmNow, columnDates, saveState(detail.differences, decisions, saveOpts).undatedColumn);
+      const r = await scanQualityAPI.resolve(recordId, resolutions, confirmNow, columnDates, placedColumn, addRows, removeAddedRows);
       setDecisions({});
+      setPendingAdds([]);
+      setRemovedAddedIds([]);
       if (r.data.released) {
         toast.success(r.data.recordsCreated > 0
           ? `Checked. The report was split into ${r.data.recordsCreated + 1} records, one per draw date, and released to the patient and doctor.`
@@ -262,16 +299,103 @@ function Report({ recordId }) {
         <button type="button" className="btn btn-ghost" onClick={openOriginal}>View original report</button>
       </div>
 
-      {detail.uncheckedPages?.length > 0 && (
-        <div className="alert alert-warning" role="alert">
-          <strong>{uncheckedLabel(detail.uncheckedPages)} could not be cross-checked automatically.</strong>
-          <div>
-            The automatic second reading could not be used for {detail.uncheckedPages.length === 1 ? 'this page' : 'these pages'} (for example a
-            QR code, signatures or show-through from the back of the sheet). Open the original report and check
-            {detail.uncheckedPages.length === 1 ? ' it' : ' them'} yourself before you confirm.
+      {detail.uncheckedPages?.length > 0 && (() => {
+        const textOnly = detail.uncheckedPages.filter((u) => textPages.some((t) => t.page === u.page));
+        const other = detail.uncheckedPages.filter((u) => !textPages.some((t) => t.page === u.page));
+        return (
+          <div className="alert alert-warning" role="alert">
+            <strong>{uncheckedLabel(detail.uncheckedPages)} could not be cross-checked automatically.</strong>
+            {textOnly.length > 0 && (
+              <div>
+                No result rows were found on {pagesText(textOnly.map((u) => u.page)).toLowerCase()}: {textOnly.length === 1 ? 'it holds' : 'they hold'} text, not
+                numeric results, so there was nothing for either reader to compare. The text is shown below. Check the original in case
+                {textOnly.length === 1 ? ' it has' : ' they have'} a result the readers missed, and add it if so.
+              </div>
+            )}
+            {other.length > 0 && (
+              <div>
+                The automatic second reading could not be used for {pagesText(other.map((u) => u.page)).toLowerCase()} (for example a QR code,
+                signatures or show-through from the back of the sheet). Open the original report and check {other.length === 1 ? 'it' : 'them'} yourself before you confirm.
+              </div>
+            )}
+            <ul style={{ margin: '6px 0 0 18px' }}>
+              {detail.uncheckedPages.filter((u) => u.reason).map((u) => <li key={u.page}>Page {u.page}: {u.reason}</li>)}
+            </ul>
           </div>
-        </div>
+        );
+      })()}
+
+      {textPages.length > 0 && (
+        <section className="card fade-in-up" aria-label="Pages with no results">
+          <div className="card-title">Pages with no results ({textPages.length})</div>
+          <div className="field-text">
+            These pages hold text only (for example a culture report). Neither reader found a numeric result on them. If one has a result that should be
+            tracked, add it below. Anything you do not turn into a marker stays with the report as <strong>Lab observations</strong>.
+          </div>
+          {textPages.map((t) => (
+            <details key={t.page} style={{ marginTop: 8 }}>
+              <summary>Page {t.page}</summary>
+              <pre className="field-text" style={{ whiteSpace: 'pre-wrap', margin: '6px 0 0' }}>{t.text}</pre>
+            </details>
+          ))}
+        </section>
       )}
+
+      <section className="card fade-in-up" aria-label="Add a result">
+        <div className="card-title">Add a result the readers missed</div>
+        <details>
+          <summary>A result neither reader found (for example a value printed beside a range such as “&lt; 35”)</summary>
+          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginTop: 10 }}>
+            <label className="form-group" style={{ width: 90 }}>
+              <span className="form-label">Page</span>
+              <input className="form-input" inputMode="numeric" value={draft.page} onChange={(e) => setDraft({ ...draft, page: e.target.value })} placeholder={`1–${detail.pageCount}`} />
+            </label>
+            {trend && (
+              <label className="form-group">
+                <span className="form-label">Draw</span>
+                <select className="form-input" value={draft.col} onChange={(e) => setDraft({ ...draft, col: e.target.value })}>
+                  {columns.map((c) => <option key={c.index} value={String(c.index)}>{columnLabel(columns, c.index)}</option>)}
+                </select>
+              </label>
+            )}
+            <label className="form-group" style={{ flex: '1 1 220px' }}>
+              <span className="form-label">Marker</span>
+              <input className="form-input" value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} placeholder="e.g. SGOT (AST)" />
+            </label>
+            <label className="form-group" style={{ width: 110 }}>
+              <span className="form-label">Value</span>
+              <input className="form-input" inputMode="decimal" value={draft.value} onChange={(e) => setDraft({ ...draft, value: e.target.value })} placeholder="38" />
+            </label>
+            <label className="form-group" style={{ width: 110 }}>
+              <span className="form-label">Unit</span>
+              <input className="form-input" value={draft.unit} onChange={(e) => setDraft({ ...draft, unit: e.target.value })} placeholder="U/L" />
+            </label>
+            <label className="form-group" style={{ width: 90 }}>
+              <span className="form-label">Range low</span>
+              <input className="form-input" inputMode="decimal" value={draft.lo} onChange={(e) => setDraft({ ...draft, lo: e.target.value })} />
+            </label>
+            <label className="form-group" style={{ width: 90 }}>
+              <span className="form-label">Range high</span>
+              <input className="form-input" inputMode="decimal" value={draft.hi} onChange={(e) => setDraft({ ...draft, hi: e.target.value })} placeholder="35" />
+            </label>
+          </div>
+          <label className="form-group" style={{ display: 'block' }}>
+            <span className="form-label">Where you read it (required)</span>
+            <input className="form-input" value={draft.note} onChange={(e) => setDraft({ ...draft, note: e.target.value })} placeholder="e.g. page 5 of the original, printed range “&lt; 35”" />
+          </label>
+          {draftError && <div className="alert alert-warning" role="alert" style={{ marginTop: 6 }}>{draftError}</div>}
+          <button type="button" className="btn btn-ghost" style={{ marginTop: 8 }} onClick={() => {
+            const err = newRowError(draft, detail.pageCount, columns);
+            setDraftError(err || '');
+            if (err) return;
+            setPendingAdds((prev) => [...prev, draft]);
+            setDraft({ ...EMPTY_DRAFT, page: draft.page, col: draft.col });
+          }}>Add this result</button>
+        </details>
+        <AddedResults saved={detail.addedRows || []} pending={pendingAdds} removedIds={removedAddedIds} columns={columns}
+          onRemoveSaved={(id) => setRemovedAddedIds((prev) => [...prev, id])}
+          onRemovePending={(i) => setPendingAdds((prev) => prev.filter((_, j) => j !== i))} />
+      </section>
 
       {trend && (
         <section className="card fade-in-up" aria-label="Draw dates">
@@ -299,11 +423,12 @@ function Report({ recordId }) {
               dates left to right: check that against the original.
             </div>
           )}
-          {undatedPages.length > 0 && (
+          {placedPages.length > 0 && (
             <label className="form-group" style={{ display: 'block', marginTop: 10 }}>
               <span className="form-label">
-                {undatedPages.length === 1 ? `Page ${undatedPages[0]} shows` : `Pages ${undatedPages.join(', ')} show`} one value per marker with no date.
-                Which draw {undatedPages.length === 1 ? 'does it' : 'do they'} belong to?
+                {undatedPages.length > 0 && `${pagesText(undatedPages)} ${undatedPages.length === 1 ? 'shows' : 'show'} one value per marker with no date. `}
+                {textPages.length > 0 && `${pagesText(textPages.map((t) => t.page))} ${textPages.length === 1 ? 'holds' : 'hold'} text only, no results. `}
+                Which draw {placedPages.length === 1 ? 'does it' : 'do they'} belong to?
               </span>
               {detail.columnsConfirmed ? (
                 <div className="field-text">{columnLabel(columns, detail.undatedColumn)}</div>
@@ -321,7 +446,7 @@ function Report({ recordId }) {
             <>
               {!datesCheck.valid && <div className="alert alert-warning" role="alert" style={{ marginTop: 6 }}>{datesCheck.error}</div>}
               <label className="field-text" style={{ display: 'block', marginTop: 10 }}>
-                <input type="checkbox" checked={attestDates} disabled={!datesCheck.valid || (undatedPages.length > 0 && !Number.isInteger(undatedColumn))} onChange={(e) => setAttestDates(e.target.checked)} />{' '}
+                <input type="checkbox" checked={attestDates} disabled={!datesCheck.valid || (placedPages.length > 0 && !Number.isInteger(undatedColumn))} onChange={(e) => setAttestDates(e.target.checked)} />{' '}
                 I have checked each date against the original report
               </label>
             </>

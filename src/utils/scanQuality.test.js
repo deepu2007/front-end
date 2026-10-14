@@ -1,4 +1,4 @@
-import { CHOICES, buildResolutions, decisionError, openCount, choiceFor, saveState, uncheckedLabel, columnDatesState, columnLabel, latestColumnIndex, gridRowFor, cellView, withTypedDates } from './scanQuality';
+import { CHOICES, buildResolutions, decisionError, openCount, choiceFor, saveState, uncheckedLabel, columnDatesState, columnLabel, latestColumnIndex, gridRowFor, cellView, withTypedDates, newRowError, toNewRow, placedPagesOf, EMPTY_DRAFT } from './scanQuality';
 
 const diff = (id, kind, status = 'OPEN') => ({ id, kind, status });
 
@@ -181,5 +181,44 @@ describe('per-marker grid of a trend report', () => {
     const cols = [{ index: 0, label: 'a', date: null }, { index: 1, label: 'b', date: '2026-10-11' }];
     expect(withTypedDates(cols, { 0: '2026-10-13' }, false).map((c) => c.date)).toEqual(['2026-10-13', '2026-10-11']);
     expect(withTypedDates(cols, { 0: '2026-10-13' }, true).map((c) => c.date)).toEqual([null, '2026-10-11']);
+  });
+});
+
+describe('adding a result the readers missed', () => {
+  const ok = { ...EMPTY_DRAFT, page: '2', col: '0', name: 'SGOT (AST)', value: '38', unit: 'U/L', lo: '', hi: '35', note: 'page 2, printed < 35' };
+
+  it('mirrors what the server accepts', () => {
+    expect(newRowError({ ...ok, lo: '0' }, 5, [])).toBeNull();
+    expect(newRowError({ ...ok, lo: '', hi: '' }, 5, [])).toBeNull();                       // no range at all is fine
+    expect(newRowError({ ...ok, page: '9', lo: '0' }, 5, [])).toMatch(/page between 1 and 5/);
+    expect(newRowError({ ...ok, page: '', lo: '0' }, 5, [])).toMatch(/page/);
+    expect(newRowError({ ...ok, lo: '0', col: '3' }, 5, [{ index: 0 }, { index: 1 }])).toMatch(/which draw/);
+    expect(newRowError({ ...ok, lo: '0', name: '  ' }, 5, [])).toMatch(/marker name/);
+    expect(newRowError({ ...ok, lo: '0', value: 'thirty' }, 5, [])).toMatch(/digits/);
+    expect(newRowError({ ...ok, lo: '0', unit: 'x'.repeat(21) }, 5, [])).toMatch(/unit/);
+    expect(newRowError({ ...ok, lo: '' }, 5, [])).toMatch(/both ends/);                      // half a range
+    expect(newRowError({ ...ok, lo: '50', hi: '10' }, 5, [])).toMatch(/wrong way round/);
+    expect(newRowError({ ...ok, lo: '0', note: ' ' }, 5, [])).toMatch(/note/);
+  });
+
+  it('builds the request body with numbers as numbers and an empty range as null', () => {
+    expect(toNewRow({ ...ok, lo: '0' })).toEqual({ page: 2, col: 0, name: 'SGOT (AST)', value: '38', unit: 'U/L', lo: 0, hi: 35, note: 'page 2, printed < 35' });
+    expect(toNewRow({ ...ok, lo: '', hi: '' })).toMatchObject({ lo: null, hi: null });
+  });
+
+  it('saving is possible with only an added or removed result, and sends them', () => {
+    const base = { agreedConfirmed: true, attest: false };
+    expect(saveState([], {}, base).canSave).toBe(false);
+    expect(saveState([], {}, { ...base, pendingAdds: [{ ...ok, lo: '0' }] })).toMatchObject({ canSave: true, addRows: [expect.objectContaining({ name: 'SGOT (AST)' })] });
+    expect(saveState([], {}, { ...base, removedAddedIds: ['a1'] })).toMatchObject({ canSave: true, removeAddedRows: ['a1'] });
+    expect(saveState([], {}, base)).toMatchObject({ addRows: null, removeAddedRows: null });
+  });
+
+  it('pages with text but no results must be placed in a draw, like pages with no dates', () => {
+    const columns = [{ index: 0 }, { index: 1 }];
+    const base = { agreedConfirmed: true, attest: false, columns, columnsConfirmed: false, columnDates: { 0: '2026-10-13', 1: '2026-10-11' }, attestDates: true, textPages: [2, 3] };
+    expect(placedPagesOf([4], [2, 3, 4])).toEqual([2, 3, 4]);
+    expect(saveState([], {}, { ...base, undatedColumn: null })).toMatchObject({ canSave: false, invalid: true });
+    expect(saveState([], {}, { ...base, undatedColumn: 1 })).toMatchObject({ canSave: true, undatedColumn: 1 });
   });
 });
