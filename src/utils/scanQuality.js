@@ -138,6 +138,17 @@ export function placedPagesOf(undatedPages = [], textPages = []) {
   return [...new Set([...(undatedPages || []), ...(textPages || [])])].sort((a, b) => a - b);
 }
 
+/** What a navigator can confirm for a culture page. Mirrors ScanQualityService.CULTURE_RESULTS (the registry matches this exact text). */
+export const CULTURE_RESULTS = ['No growth', 'No growth (preliminary)', 'Growth', 'Mixed growth'];
+
+/** A culture is reported in words, not as a number. */
+export const isCultureName = (name) => /culture/i.test(String(name ?? ''));
+
+/** A culture result ready to add, from what the page suggests (the navigator confirms it first). */
+export function cultureDraft(page, name, result) {
+  return { ...EMPTY_DRAFT, page: String(page), name, value: result, note: `Confirmed from page ${page} of the original` };
+}
+
 export const EMPTY_DRAFT = { page: '', col: '0', name: '', value: '', unit: '', lo: '', hi: '', note: '' };
 
 const asNumber = (v) => (String(v ?? '').trim() === '' ? null : Number(String(v).trim()));
@@ -151,6 +162,11 @@ export function newRowError(d, pageCount, columns = []) {
   if (!Number.isInteger(col) || col < 0 || col >= cols) return 'Choose which draw this result belongs to.';
   const name = String(d.name ?? '').trim();
   if (!name || name.length > 100) return 'Enter the marker name (up to 100 characters).';
+  if (isCultureName(name)) {
+    if (!CULTURE_RESULTS.some((c) => c.toLowerCase() === String(d.value ?? '').trim().toLowerCase())) return `Choose the culture result: ${CULTURE_RESULTS.join(', ')}.`;
+    if (String(d.unit ?? '').trim() || String(d.lo ?? '').trim() || String(d.hi ?? '').trim()) return 'A culture result has no unit or reference range.';
+    return String(d.note ?? '').trim() ? null : 'Add a short note saying where you read it.';
+  }
   if (!PLAIN_NUMBER.test(String(d.value ?? '').trim())) return 'Enter the value as digits, for example 38.';
   if (String(d.unit ?? '').trim().length > 20) return 'The unit is too long.';
   const lo = asNumber(d.lo);
