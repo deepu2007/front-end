@@ -14,7 +14,7 @@ import { scanQualityAPI, healthRecordAPI } from '../services/api';
 import { useToast } from '../context/ToastContext';
 import {
   KIND_LABEL, CHOICES, ACTION_LABEL, decisionError, openCount, saveState, uncheckedLabel, columnLabel, columnDatesState, latestColumnIndex, gridRowFor, cellView, withTypedDates,
-  placedPagesOf, newRowError, EMPTY_DRAFT, approvedStatusLabel,
+  placedPagesOf, newRowError, EMPTY_DRAFT, approvedStatusLabel, CULTURE_RESULTS, isCultureName, cultureDraft,
 } from '../utils/scanQuality';
 
 const formatWhen = (iso) => (iso ? new Date(iso).toLocaleString() : '');
@@ -239,6 +239,24 @@ function Queue() {
 const pagesText = (pages) => (pages.length === 1 ? `Page ${pages[0]}` : `Pages ${pages.join(', ')}`);
 
 /** The result rows a navigator is adding or has added: nothing here is read by a reader, so each carries who/why in the audit trail. */
+/** One-click confirmation of a culture page: what the page looks like, with the result the navigator must confirm or change. */
+function CultureConfirm({ page, name, suggested, already, onConfirm }) {
+  const [result, setResult] = useState(suggested || '');
+  if (already) return <div className="field-text" style={{ marginTop: 6 }}>{name} added from this page.</div>;
+  return (
+    <div className="form-row" style={{ '--cols': '1fr auto', alignItems: 'end', marginTop: 8 }}>
+      <label className="form-group">
+        <span className="form-label">This looks like a {name}. Result on page {page}{suggested ? '' : ' (not clear from the text, please choose)'}</span>
+        <select className="form-input" value={result} onChange={(e) => setResult(e.target.value)}>
+          <option value="">Choose…</option>
+          {CULTURE_RESULTS.map((c) => <option key={c} value={c}>{c}</option>)}
+        </select>
+      </label>
+      <button type="button" className="btn btn-ghost" disabled={!result} onClick={() => onConfirm(result)}>Confirm result</button>
+    </div>
+  );
+}
+
 function AddedResults({ saved, pending, removedIds, columns, onRemoveSaved, onRemovePending }) {
   const shown = [...saved.filter((a) => !removedIds.includes(a.id)).map((a) => ({ ...a, key: a.id, saved: true })),
     ...pending.map((a, i) => ({ ...a, key: `p${i}`, idx: i, saved: false }))];
@@ -412,6 +430,11 @@ function Report({ recordId }) {
             <details key={t.page} style={{ marginTop: 8 }} open>
               <summary>Page {t.page}</summary>
               <pre className="field-text" style={{ whiteSpace: 'pre-wrap', fontFamily: 'var(--font-mono)', margin: '6px 0 0' }}>{t.text}</pre>
+              {t.suggestedName && detail.status !== 'RESOLVED' && (
+                <CultureConfirm page={t.page} name={t.suggestedName} suggested={t.suggestedResult}
+                  already={[...(detail.addedRows || []).filter((r) => !removedAddedIds.includes(r.id)), ...pendingAdds].some((r) => Number(r.page) === t.page && isCultureName(r.name))}
+                  onConfirm={(result) => setPendingAdds((prev) => [...prev, cultureDraft(t.page, t.suggestedName, result)])} />
+              )}
             </details>
           ))}
         </section>
@@ -436,9 +459,20 @@ function Report({ recordId }) {
             )}
             <label className="form-group">
               <span className="form-label">Marker</span>
-              <input className="form-input" value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} placeholder="e.g. SGOT (AST)" />
+              <input className="form-input" value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} placeholder="e.g. SGOT (AST), Blood Culture, Urine Culture" />
             </label>
           </div>
+          {isCultureName(draft.name) ? (
+            <div className="form-row" style={{ '--cols': '1fr' }}>
+              <label className="form-group">
+                <span className="form-label">Culture result</span>
+                <select className="form-input" value={draft.value} onChange={(e) => setDraft({ ...draft, value: e.target.value, unit: '', lo: '', hi: '' })}>
+                  <option value="">Choose…</option>
+                  {CULTURE_RESULTS.map((c) => <option key={c} value={c}>{c}</option>)}
+                </select>
+              </label>
+            </div>
+          ) : (
           <div className="form-row" style={{ '--cols': 'repeat(4, 1fr)' }}>
             <label className="form-group">
               <span className="form-label">Value</span>
@@ -457,6 +491,7 @@ function Report({ recordId }) {
               <input className="form-input" inputMode="decimal" value={draft.hi} onChange={(e) => setDraft({ ...draft, hi: e.target.value })} placeholder="35" />
             </label>
           </div>
+          )}
           <div className="form-row" style={{ '--cols': '1fr' }}>
             <label className="form-group">
               <span className="form-label">Where you read it (required)</span>

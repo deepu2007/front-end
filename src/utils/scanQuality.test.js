@@ -1,4 +1,4 @@
-import { CHOICES, buildResolutions, decisionError, openCount, choiceFor, saveState, uncheckedLabel, columnDatesState, columnLabel, latestColumnIndex, gridRowFor, cellView, withTypedDates, newRowError, toNewRow, placedPagesOf, EMPTY_DRAFT, approvedStatusLabel } from './scanQuality';
+import { CHOICES, buildResolutions, decisionError, openCount, choiceFor, saveState, uncheckedLabel, columnDatesState, columnLabel, latestColumnIndex, gridRowFor, cellView, withTypedDates, newRowError, toNewRow, placedPagesOf, EMPTY_DRAFT, approvedStatusLabel, CULTURE_RESULTS, isCultureName, cultureDraft } from './scanQuality';
 
 const diff = (id, kind, status = 'OPEN') => ({ id, kind, status });
 
@@ -230,5 +230,32 @@ describe('approved checks', () => {
     expect(approvedStatusLabel('EXTRACTING')).toEqual({ text: 'Triage pending', tone: 'wait' });
     expect(approvedStatusLabel('FAILED').tone).toBe('bad');
     expect(approvedStatusLabel(undefined)).toEqual({ text: '—', tone: 'wait' });
+  });
+});
+
+describe('a culture result is confirmed in words', () => {
+  it('offers the same four results the server accepts', () => {
+    expect(CULTURE_RESULTS).toEqual(['No growth', 'No growth (preliminary)', 'Growth', 'Mixed growth']);
+    expect(isCultureName('Blood - Culture & Sensitivity')).toBe(true);
+    expect(isCultureName('SGOT (AST)')).toBe(false);
+  });
+
+  it('builds a draft from the page the navigator confirmed, and it is valid as it stands', () => {
+    const d = cultureDraft(3, 'Urine Culture', 'No growth');
+    expect(d).toMatchObject({ page: '3', name: 'Urine Culture', value: 'No growth', unit: '', lo: '', hi: '' });
+    expect(newRowError(d, 6)).toBeNull();
+  });
+
+  it('refuses free text, a number, a unit or a range on a culture', () => {
+    const base = cultureDraft(2, 'Blood Culture', 'No growth (preliminary)');
+    expect(newRowError(base, 6)).toBeNull();
+    expect(newRowError({ ...base, value: 'Sterile after 2 days' }, 6)).toMatch(/Choose the culture result/);
+    expect(newRowError({ ...base, value: '38' }, 6)).toMatch(/Choose the culture result/);
+    expect(newRowError({ ...base, unit: 'cfu' }, 6)).toMatch(/no unit or reference range/);
+    expect(newRowError({ ...base, lo: '1', hi: '2' }, 6)).toMatch(/no unit or reference range/);
+  });
+
+  it('still asks for a number on any other marker', () => {
+    expect(newRowError({ ...EMPTY_DRAFT, page: '1', name: 'AST', value: 'thirty', note: 'n' }, 6)).toMatch(/digits/);
   });
 });
