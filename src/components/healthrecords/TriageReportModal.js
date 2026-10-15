@@ -147,12 +147,38 @@ const parseModel3Evidence = (raw, claudeRaw) => {
     const doc = typeof raw === 'string' ? JSON.parse(raw) : raw;
     const scored   = Array.isArray(doc?.scored)   ? doc.scored   : [];
     const unscored = Array.isArray(doc?.unscored) ? doc.unscored : [];
+    const filledScored   = fillMissingValues(scored, claudeRaw);
+    const filledUnscored = fillMissingValues(unscored, claudeRaw);
     return {
-      scored:   fillMissingValues(scored, claudeRaw),
-      unscored: fillMissingValues(unscored, claudeRaw),
+      scored:   filledScored,
+      unscored: [...filledUnscored, ...extractedNotInPanel(filledScored, filledUnscored, claudeRaw)],
       systems:  doc?.systems && typeof doc.systems === 'object' ? doc.systems : {},
     };
   } catch { return empty; }
+};
+
+/**
+ * Markers the lab report had that the scoring panel never saw. The panel is built from
+ * registry-coded markers only, so a result with no registry code (total leucocyte count,
+ * RBC, the differential counts...) is in the extracted markers but in neither scored nor
+ * unscored, and used to vanish from the Markers tab. They are listed as not scored, so
+ * what was read from the report is what the reviewer sees.
+ */
+const extractedNotInPanel = (scored, unscored, claudeRaw) => {
+  const extracted = parseJson(claudeRaw)?.markers;
+  if (!Array.isArray(extracted)) return [];
+  const known = [...scored, ...unscored].filter(Boolean);
+  const codes = new Set(known.map(r => r.code).filter(Boolean));
+  const extras = [];
+  extracted.forEach(m => {
+    const name = m?.name;
+    if (!name || m.value == null || String(m.value).trim() === '') return;
+    if (m.canonical_code && codes.has(m.canonical_code)) return;
+    if (known.some(r => r.name && matchesMarkerName(r.name, name))) return;
+    if (extras.some(r => matchesMarkerName(r.name, name))) return;
+    extras.push({ code: m.canonical_code || null, name, value: m.value, unit: m.unit || '', reason: 'NOT_IN_PANEL' });
+  });
+  return extras;
 };
 
 /**
@@ -182,6 +208,7 @@ const UNSCORED_REASON = {
   UNMAPPED_CODE:         'no canonical code',
   EXCLUDED_FROM_SCORING: 'excluded by rule',
   SEVERITY_UNRESOLVED:   'could not be classified',
+  NOT_IN_PANEL:          'not in the scoring panel',
 };
 
 /** Registry SeverityLevel -> the report's three badge tones. */
