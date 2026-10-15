@@ -342,6 +342,12 @@ function Report({ recordId }) {
   const { resolutions, confirmNow, confirmDatesNow, invalid, canSave } = saveState(detail.differences, decisions, saveOpts);
   const ready = resolutions.length;
   const trend = columns.length > 1;
+  // With several draws one marker is one table row holding a value per draw, while
+  // agreedRows has one entry per value (per draw); counting those showed a 38-marker
+  // report as 79. The count and the table both use the grid rows.
+  const agreedGridRows = trend && detail.grid?.length > 0
+    ? detail.grid.filter((r) => r.cells.some((c) => c.state === 'AGREED'))
+    : null;
   const awaitingRelease = remaining > 0 || !detail.agreedConfirmed || (trend && !detail.columnsConfirmed);
   const datesCheck = columnDatesState(columns, dates);
 
@@ -532,7 +538,7 @@ function Report({ recordId }) {
 
       <section className="card fade-in-up" aria-label="Rows both readers agree on">
         <div className="card-title">
-          Rows both readers agree on ({detail.agreedRows.length})
+          Rows both readers agree on ({agreedGridRows ? agreedGridRows.length : detail.agreedRows.length})
           {detail.agreedConfirmed && <span className="badge badge-active">Confirmed</span>}
         </div>
         {detail.agreedRows.length === 0 ? (
@@ -545,7 +551,7 @@ function Report({ recordId }) {
                   {columns.map((c) => <th key={c.index}>{columnLabel(columns, c.index)}</th>)}</tr>
               </thead>
               <tbody>
-                {detail.grid.filter((r) => r.cells.some((c) => c.state === 'AGREED')).map((r, i) => (
+                {agreedGridRows.map((r, i) => (
                   <tr key={`${r.page}-${r.name}-${i}`}>
                     <td>{r.page}</td><td>{r.name}</td><td>{r.unit || ''}</td>
                     <td>{r.lo != null && r.hi != null ? `${r.lo} – ${r.hi}` : ''}</td>
