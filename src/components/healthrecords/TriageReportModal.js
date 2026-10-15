@@ -513,6 +513,11 @@ const REPORT_CSS = `
 .rpt-ref { font-family:var(--rpt-fm); font-size:10.5px; color:var(--rpt-ink-4); }
 .rpt-ref::before { content:"ref "; opacity:.5; }
 .rpt-ref.rpt-ref-plain::before { content:none; }
+.rpt-obs { font-family:var(--rpt-fs); font-size:12.5px; line-height:1.6; color:var(--rpt-ink); padding:2px 2px 6px; }
+.rpt-obs-line { padding:2px 0; }
+.rpt-obs-title { font-weight:600; font-size:13.5px; margin-bottom:4px; }
+.rpt-obs-gap { height:10px; }
+.rpt-obs-cell + .rpt-obs-cell::before { content:"·"; color:var(--rpt-ink-4); margin:0 9px; }
 /* risk cards */
 .rpt-risk-grid { display:grid; grid-template-columns:1fr 1fr; gap:11px; }
 @media(max-width:720px) { .rpt-risk-grid { grid-template-columns:1fr; } }
@@ -992,6 +997,32 @@ function MarkerRow({ name, value, unit, refText, badge }) {
  * report said, so it sits there rather than in a separate tab. Renders nothing when there are none.
  * Staff-only: callers hide it in the patient view (readOnly).
  */
+/**
+ * The printed text of a page, laid out to read: one line per row, the first
+ * short line as a heading, and the columns a scan separates with runs of
+ * spaces shown as separated cells. The wording is the scan's, untouched.
+ */
+function ObservationText({ text }) {
+  const lines = String(text || '').replace(/\r/g, '').split('\n').map((l) => l.trim());
+  const rows = [];
+  lines.forEach((l) => { if (l || (rows.length && rows[rows.length - 1] !== '')) rows.push(l); });
+  while (rows.length && rows[rows.length - 1] === '') rows.pop();
+  return (
+    <div className="rpt-obs" style={{ gridColumn: '1 / -1', whiteSpace: 'pre-wrap' }}>
+      {rows.map((l, i) => {
+        if (!l) return <div key={i} className="rpt-obs-gap" />;
+        const cells = l.split(/\s{2,}/);
+        const isTitle = i === 0 && cells.length === 1 && l.length <= 60;
+        return (
+          <div key={i} className={isTitle ? 'rpt-obs-line rpt-obs-title' : 'rpt-obs-line'}>
+            {cells.map((c, j) => <span key={j} className="rpt-obs-cell">{c}</span>)}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 function LabObservations({ triage }) {
   const obs = (triage?.labObservations || []).filter((o) => o && String(o.text || '').trim());
   if (obs.length === 0) return null;
@@ -1008,7 +1039,7 @@ function LabObservations({ triage }) {
         {obs.map((o) => (
           <div key={o.page} className="rpt-mrow">
             <div className="rpt-mn">Page {o.page}</div>
-            <div className="rpt-ref rpt-ref-plain" style={{ gridColumn: '1 / -1', whiteSpace: 'pre-wrap', fontFamily: 'var(--font-mono)' }}>{o.text}</div>
+            <ObservationText text={o.text} />
           </div>
         ))}
       </div>
