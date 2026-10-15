@@ -636,9 +636,9 @@ export default function ScanQualityPage() {
       {!recordId && (
         <div className="page-header fade-in-up">
           <div>
-            <div className="page-title">Quality check</div>
+            <div className="page-title">Reports AI could not read with full confidence</div>
             <div className="page-subtitle">
-              Reports we could not read with full confidence, and reports that show results from several dates. Patients and doctors see nothing from a report until you settle it.
+              Also includes reports that show results from several dates. Patients and doctors see nothing from a report until you settle it.
             </div>
           </div>
         </div>
