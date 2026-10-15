@@ -959,6 +959,7 @@ function MarkerRow({ name, value, unit, refText, badge }) {
  * "Lab observations": the text of pages of the report that hold no numeric results (a culture report: "No growth", "Sterile after 2 days")
  * and that the navigator did not turn into markers. Shown as printed, never scored; the Markers tab is where a reader looks for what the
  * report said, so it sits there rather than in a separate tab. Renders nothing when there are none.
+ * Staff-only: callers hide it in the patient view (readOnly).
  */
 function LabObservations({ triage }) {
   const obs = (triage?.labObservations || []).filter((o) => o && String(o.text || '').trim());
@@ -1021,7 +1022,7 @@ function DeterministicMarkersTab({ m3, triage, readOnly = false }) {
             </div>
           </div>
         </div>
-        <LabObservations triage={triage} />
+        {!readOnly && <LabObservations triage={triage} />}
       </div>
     );
   }
@@ -1145,7 +1146,7 @@ function DeterministicMarkersTab({ m3, triage, readOnly = false }) {
         );
       })()}
 
-      <LabObservations triage={triage} />
+      {!readOnly && <LabObservations triage={triage} />}
     </div>
   );
 }
