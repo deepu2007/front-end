@@ -850,11 +850,12 @@ body{font-family:"DejaVu Sans",Verdana,Geneva,sans-serif;color:var(--ink);font-s
 .mk{width:100%;table-layout:fixed;border-collapse:collapse;margin-top:13pt}
 .mk.big{margin-top:11.2pt}
 .mk th{text-align:left;font-weight:700;font-size:4.9pt;letter-spacing:.13em;text-transform:uppercase;color:var(--label);padding:0 6pt 6.9pt 6pt;border-bottom:.75pt solid var(--line)}
-.mk td{padding:1.4pt 6pt 0;height:23.1pt;border-bottom:.75pt solid var(--line);font-size:5.5pt;color:var(--ink);vertical-align:middle;white-space:nowrap}
+.mk td{padding:1.4pt 6pt 0;height:23.1pt;border-bottom:.75pt solid var(--line);font-size:5.5pt;color:var(--ink);vertical-align:middle;overflow-wrap:anywhere}
 .mk td.nm{font-weight:700;font-size:5.85pt}
 .mk td.rng{color:var(--ink)}
 .mk td.val,.mk td.rng{padding-top:0}
-.mk td.lv{padding-top:1.8pt}
+.mk td.lv{padding-top:1.8pt;white-space:nowrap}
+.mk td.nm{line-height:1.25}
 .mk.big td.nm,.mk.big td.lv{padding-top:3pt}
 .mk.big td.val,.mk.big td.rng{padding-top:1.4pt}
 .mk.big td{height:27pt;font-size:6pt}
