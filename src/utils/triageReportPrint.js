@@ -113,6 +113,7 @@ const M3_UNSCORED = {
   UNMAPPED_CODE:         'no canonical code',
   EXCLUDED_FROM_SCORING: 'excluded by rule',
   SEVERITY_UNRESOLVED:   'could not be classified',
+  NOT_IN_PANEL:          'not in the scoring panel',
 };
 
 export const buildPrintHtml = (reportId, patient, triage, markers, missing, healthRecord, rawHistory = [], m3 = { scored: [], unscored: [], systems: {} }, readOnly = false) => {
