@@ -393,7 +393,6 @@ export const buildPatientPrintHtml = ({
   })();
 
   addPage('', `${fullName.toUpperCase()} · ${idValue}`, `
-${triage?.hasAcuteAlert ? `<div class="alert"><b>Please get this checked promptly.</b> ${esc(triage.acuteAlertDetail || 'One or more results need urgent review by a doctor.')}</div>` : ''}
 ${titleBlock(`${sSummary} / Your summary`, 'The big picture', overall ? chip(`Overall result: ${overall.toLowerCase()}`, overall === 'GREEN' ? 'good' : overall === 'AMBER' ? 'amber' : 'red') : '')}
 <div class="sum-top${healthScore == null ? ' no-score' : ''}">
   <div class="hero">
@@ -441,7 +440,7 @@ ${rows.length ? `<div class="tiles">${tiles.map(([l, v, k]) => `
     </tr>`).join('')}
   </tbody>
 </table>`;
-  const groupHead = (title, k) => `<div class="grp-h"><span>${esc(title)}</span><em>${k} MARKER${k === 1 ? '' : 'S'}</em></div>`;
+  const groupHead = (title, k) => `<div class="grp-h"><span>${esc(title)}</span>${k == null ? '' : `<em>${k} MARKER${k === 1 ? '' : 'S'}</em>`}</div>`;
 
   const needChip = attention.length
     ? chip(`${attention.length} need attention`, 'red') : chip('Nothing needs attention', 'good');
@@ -474,19 +473,26 @@ ${rows.length ? `<div class="tiles">${tiles.map(([l, v, k]) => `
   };
   flow(attention, 'att', 27);
   flow(watching, 'watch', 23.1);
+  // The healthy foundation starts straight after the results, on the same page,
+  // when at least three rows fit; the rest continue on its own pages.
+  const fitOpt = Math.floor((room - 58) / 23.1);
+  const optHere = optimal.length && fitOpt >= 3 ? optimal.slice(0, fitOpt) : [];
+  const optRest = optimal.slice(optHere.length);
+  cur.opt = optHere;
   resultPages.push(cur);
 
   resultPages.forEach((pg, i) => addPage('', 'Health intelligence report', `
 ${titleBlock(`${sMarkers} / Markers`, 'Results at a glance', i === 0 ? needChip : chip('Continued', 'good', false))}
 ${i === 0 ? sysCards : ''}
-${pg.att.length ? `${groupHead(pg.attCont ? 'Needs attention (continued)' : 'Needs attention', attention.length)}${tbl(pg.att, { big: true, cols: 'att' })}` : ''}
-${pg.watch.length ? `${groupHead(pg.watchCont ? 'Worth watching (continued)' : 'Worth watching', watching.length)}${tbl(pg.watch)}` : ''}`));
+${pg.att.length ? `${groupHead(pg.attCont ? 'Needs attention (continued)' : 'Needs attention', pg.attCont ? null : attention.length)}${tbl(pg.att, { big: true, cols: 'att' })}` : ''}
+${pg.watch.length ? `${groupHead(pg.watchCont ? 'Worth watching (continued)' : 'Worth watching', pg.watchCont ? null : watching.length)}${tbl(pg.watch)}` : ''}
+${pg.opt && pg.opt.length ? `${groupHead('Your healthy foundation', optimal.length)}${tbl(pg.opt)}` : ''}`));
 
   // ── 05 the healthy foundation ──────────────────────────────────────────
-  for (let i = 0; i < optimal.length; i += ROWS_PER_OPTIMAL_PAGE) {
+  for (let i = 0; i < optRest.length; i += ROWS_PER_OPTIMAL_PAGE) {
     addPage('', 'Markers · in a good range', `
-${titleBlock(`${sMarkers} / Markers`, 'Your healthy foundation', i === 0 ? chip(`${optimal.length} optimal`, 'good') : chip('Continued', 'good', false))}
-<div class="tbl-top">${tbl(optimal.slice(i, i + ROWS_PER_OPTIMAL_PAGE), { cols: i === 0 ? 'opt1' : 'opt2' })}</div>`);
+${titleBlock(`${sMarkers} / Markers`, 'Your healthy foundation', i === 0 && !optHere.length ? chip(`${optimal.length} optimal`, 'good') : chip('Continued', 'good', false))}
+<div class="tbl-top">${tbl(optRest.slice(i, i + ROWS_PER_OPTIMAL_PAGE), { cols: i === 0 && !optHere.length ? 'opt1' : 'opt2' })}</div>`);
   }
 
   // ── 02 what these markers mean ─────────────────────────────────────────
@@ -767,7 +773,6 @@ body{font-family:"DejaVu Sans",Verdana,Geneva,sans-serif;color:var(--ink);font-s
 .chip.good{background:#e0f0e5;color:#286a49}
 .chip.red{background:var(--bad-bg);color:var(--bad)}
 .chip.amber{background:#f6ecd4;color:#9d7129}
-.alert{position:absolute;left:0;right:0;top:-24pt;background:#923c3c;color:#fff;border-radius:8pt;padding:5pt 9pt;font-size:6.4pt}
 
 /* pills */
 .pill{display:inline-block;font-weight:700;font-size:5pt;padding:1.1pt 4.5pt;line-height:1.16;border-radius:99pt;white-space:nowrap;vertical-align:middle}
@@ -852,11 +857,12 @@ body{font-family:"DejaVu Sans",Verdana,Geneva,sans-serif;color:var(--ink);font-s
 .mk{width:100%;table-layout:fixed;border-collapse:collapse;margin-top:13pt}
 .mk.big{margin-top:11.2pt}
 .mk th{text-align:left;font-weight:700;font-size:4.9pt;letter-spacing:.13em;text-transform:uppercase;color:var(--label);padding:0 6pt 6.9pt 6pt;border-bottom:.75pt solid var(--line)}
-.mk td{padding:1.4pt 6pt 0;height:23.1pt;border-bottom:.75pt solid var(--line);font-size:5.5pt;color:var(--ink);vertical-align:middle;white-space:nowrap}
+.mk td{padding:1.4pt 6pt 0;height:23.1pt;border-bottom:.75pt solid var(--line);font-size:5.5pt;color:var(--ink);vertical-align:middle;overflow-wrap:anywhere}
 .mk td.nm{font-weight:700;font-size:5.85pt}
 .mk td.rng{color:var(--ink)}
 .mk td.val,.mk td.rng{padding-top:0}
-.mk td.lv{padding-top:1.8pt}
+.mk td.lv{padding-top:1.8pt;white-space:nowrap}
+.mk td.nm{line-height:1.25}
 .mk.big td.nm,.mk.big td.lv{padding-top:3pt}
 .mk.big td.val,.mk.big td.rng{padding-top:1.4pt}
 .mk.big td{height:27pt;font-size:6pt}
