@@ -29,3 +29,18 @@ describe('Lab observations on the triage report', () => {
     expect(html).toContain('&lt;img');
   });
 });
+
+describe('Lab observations are staff-only on the Markers tab', () => {
+  const { DeterministicMarkersTab } = require('./TriageReportModal');
+  const triage = { labObservations: [{ page: 2, text: 'Sterile after 2 days' }], deterministicEvaluatedAt: '2026-10-15T00:00:00' };
+  const m3 = { scored: [{ code: 'HAE.HB', name: 'Haemoglobin', value: '9.1', unit: 'g/dL', severity: 'CRITICAL' }], unscored: [], systems: {} };
+  const empty = { scored: [], unscored: [], systems: {} };
+
+  it.each([['with markers', m3], ['with no markers', empty]])('shows them to staff and hides them in patient view, %s', (_n, evidence) => {
+    const staff   = renderToStaticMarkup(<DeterministicMarkersTab m3={evidence} triage={triage} readOnly={false} />);
+    const patient = renderToStaticMarkup(<DeterministicMarkersTab m3={evidence} triage={triage} readOnly />);
+    expect(staff).toContain('lab-observations');
+    expect(patient).not.toContain('lab-observations');
+    expect(patient).not.toContain('Sterile after 2 days');
+  });
+});
