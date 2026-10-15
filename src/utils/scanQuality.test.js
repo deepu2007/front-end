@@ -1,4 +1,4 @@
-import { CHOICES, buildResolutions, decisionError, openCount, choiceFor, saveState, uncheckedLabel, columnDatesState, columnLabel, latestColumnIndex, gridRowFor, cellView, withTypedDates, newRowError, toNewRow, placedPagesOf, EMPTY_DRAFT, approvedStatusLabel, CULTURE_RESULTS, isCultureName, cultureDraft } from './scanQuality';
+import { CHOICES, buildResolutions, decisionError, openCount, choiceFor, saveState, uncheckedLabel, columnDatesState, columnLabel, latestColumnIndex, gridRowFor, cellView, withTypedDates, newRowError, toNewRow, placedPagesOf, EMPTY_DRAFT, approvedStatusLabel, CULTURE_RESULTS, isCultureName, cultureDraft, numericDraft } from './scanQuality';
 
 const diff = (id, kind, status = 'OPEN') => ({ id, kind, status });
 
@@ -257,5 +257,14 @@ describe('a culture result is confirmed in words', () => {
 
   it('still asks for a number on any other marker', () => {
     expect(newRowError({ ...EMPTY_DRAFT, page: '1', name: 'AST', value: 'thirty', note: 'n' }, 6)).toMatch(/digits/);
+  });
+});
+
+describe('a numeric page suggestion (procalcitonin) is confirmed as a plain result', () => {
+  it('builds a valid draft with the value and unit from the page', () => {
+    const d = numericDraft(6, 'Procalcitonin', '0.16', 'ng/mL');
+    expect(d).toMatchObject({ page: '6', name: 'Procalcitonin', value: '0.16', unit: 'ng/mL', lo: '', hi: '' });
+    expect(newRowError(d, 6)).toBeNull();
+    expect(toNewRow(d)).toMatchObject({ page: 6, name: 'Procalcitonin', value: '0.16', unit: 'ng/mL', lo: null, hi: null });
   });
 });

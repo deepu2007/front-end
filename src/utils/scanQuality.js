@@ -144,6 +144,11 @@ export const CULTURE_RESULTS = ['No growth', 'No growth (preliminary)', 'Growth'
 /** A culture is reported in words, not as a number. */
 export const isCultureName = (name) => /culture/i.test(String(name ?? ''));
 
+/** A numeric result ready to add from what a page suggests (procalcitonin), after the navigator confirms the value. */
+export function numericDraft(page, name, value, unit) {
+  return { ...EMPTY_DRAFT, page: String(page), name, value: String(value), unit: unit || '', note: `Confirmed from page ${page} of the original` };
+}
+
 /** A culture result ready to add, from what the page suggests (the navigator confirms it first). */
 export function cultureDraft(page, name, result) {
   return { ...EMPTY_DRAFT, page: String(page), name, value: result, note: `Confirmed from page ${page} of the original` };
