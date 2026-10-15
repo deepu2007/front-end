@@ -209,7 +209,10 @@ function Approved() {
                 <td>{i.approvedBy || '—'}</td>
                 <td>{i.decisions}{i.addedResults > 0 ? ` + ${i.addedResults} added` : ''}</td>
                 <td><span className={`badge ${st.tone === 'ok' ? 'badge-active' : 'badge-pending'}`}>{st.text}</span></td>
-                <td><Link className="btn btn-ghost btn-sm" to={`/quality-check/${i.recordId}`}>View</Link></td>
+                <td style={{ whiteSpace: 'nowrap' }}>
+                  <Link className="btn btn-ghost btn-sm" to={`/quality-check/${i.recordId}`}>View check</Link>{' '}
+                  <Link className="btn btn-ghost btn-sm" to={`/patients/${i.patientId}?tab=${encodeURIComponent('Health Records')}`}>Health records</Link>
+                </td>
               </tr>
             );
           })}
