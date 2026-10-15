@@ -2788,8 +2788,11 @@ tr.row-link:focus-visible { outline: 2px solid var(--teal); outline-offset: -2px
   /* Wrap the action buttons onto further lines rather than running past the
      card edge. !important on gap because HealthRecordsTab's RecordRow keeps
      its desktop 6px gap inline. */
-  .doc-actions { width: 100%; margin-left: 0; margin-top: 8px; flex-wrap: wrap; gap: 8px !important; }
-  .doc-actions > button { min-height: 40px; }
+  /* An even grid instead of a ragged wrap: every button the same width, rows filled edge to edge
+     (3 across on a phone, 2 when there are 4, so the rows never end in a lone button). */
+  .doc-actions { width: 100%; margin-left: 0; margin-top: 8px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px !important; }
+  .doc-actions > button { min-height: 40px; width: 100%; padding-left: 6px !important; padding-right: 6px !important; justify-content: center; text-align: center; }
+  .doc-actions:has(> button:nth-child(4):last-child) { grid-template-columns: repeat(2, 1fr); }
 }
 
 /* ─── Address cards ──────────────────────────────────────────────────────── */
