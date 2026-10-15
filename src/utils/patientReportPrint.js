@@ -393,7 +393,6 @@ export const buildPatientPrintHtml = ({
   })();
 
   addPage('', `${fullName.toUpperCase()} · ${idValue}`, `
-${triage?.hasAcuteAlert ? `<div class="alert"><b>Please get this checked promptly.</b> ${esc(triage.acuteAlertDetail || 'One or more results need urgent review by a doctor.')}</div>` : ''}
 ${titleBlock(`${sSummary} / Your summary`, 'The big picture', overall ? chip(`Overall result: ${overall.toLowerCase()}`, overall === 'GREEN' ? 'good' : overall === 'AMBER' ? 'amber' : 'red') : '')}
 <div class="sum-top${healthScore == null ? ' no-score' : ''}">
   <div class="hero">
@@ -767,7 +766,6 @@ body{font-family:"DejaVu Sans",Verdana,Geneva,sans-serif;color:var(--ink);font-s
 .chip.good{background:#e0f0e5;color:#286a49}
 .chip.red{background:var(--bad-bg);color:var(--bad)}
 .chip.amber{background:#f6ecd4;color:#9d7129}
-.alert{position:absolute;left:0;right:0;top:-24pt;background:#923c3c;color:#fff;border-radius:8pt;padding:5pt 9pt;font-size:6.4pt}
 
 /* pills */
 .pill{display:inline-block;font-weight:700;font-size:5pt;padding:1.1pt 4.5pt;line-height:1.16;border-radius:99pt;white-space:nowrap;vertical-align:middle}

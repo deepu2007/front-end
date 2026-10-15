@@ -912,7 +912,8 @@ function OverviewTab({ triage, markers, missing, m3, hideAcuteAlert = false, rea
           avoid showing it twice. Defaults to false so the navigator's
           TriageReportModal usage (which has no equivalent persistent
           banner of its own) is completely unaffected. */}
-      {triage.hasAcuteAlert && !hideAcuteAlert && (
+      {/* Staff only: a patient never sees the acute-alert banner (readOnly = patient view). */}
+      {triage.hasAcuteAlert && !hideAcuteAlert && !readOnly && (
         <div className="rpt-acute">
           <div className="rpt-acute-icon">🚨</div>
           <div>
