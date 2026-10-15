@@ -512,6 +512,7 @@ const REPORT_CSS = `
 .rpt-mv small { font-family:var(--rpt-fs); font-weight:400; font-size:10.5px; color:var(--rpt-ink-4); margin-left:2px; letter-spacing:0; }
 .rpt-ref { font-family:var(--rpt-fm); font-size:10.5px; color:var(--rpt-ink-4); }
 .rpt-ref::before { content:"ref "; opacity:.5; }
+.rpt-ref.rpt-ref-plain::before { content:none; }
 /* risk cards */
 .rpt-risk-grid { display:grid; grid-template-columns:1fr 1fr; gap:11px; }
 @media(max-width:720px) { .rpt-risk-grid { grid-template-columns:1fr; } }
@@ -1001,13 +1002,13 @@ function LabObservations({ triage }) {
         <div className="rpt-ss">{obs.length} page{obs.length === 1 ? '' : 's'} · not scored</div>
       </div>
       <div className="rpt-panel">
-        <div className="rpt-ref" style={{ padding: '8px 12px' }}>
+        <div className="rpt-ref rpt-ref-plain" style={{ padding: '8px 12px' }}>
           Text from pages of the report that hold no numeric results (for example a culture report), shown as printed.
         </div>
         {obs.map((o) => (
           <div key={o.page} className="rpt-mrow">
             <div className="rpt-mn">Page {o.page}</div>
-            <div className="rpt-ref" style={{ gridColumn: '1 / -1', whiteSpace: 'pre-wrap', fontFamily: 'var(--font-mono)' }}>{o.text}</div>
+            <div className="rpt-ref rpt-ref-plain" style={{ gridColumn: '1 / -1', whiteSpace: 'pre-wrap', fontFamily: 'var(--font-mono)' }}>{o.text}</div>
           </div>
         ))}
       </div>
