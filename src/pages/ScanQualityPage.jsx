@@ -14,7 +14,7 @@ import { scanQualityAPI, healthRecordAPI } from '../services/api';
 import { useToast } from '../context/ToastContext';
 import {
   KIND_LABEL, CHOICES, ACTION_LABEL, decisionError, openCount, saveState, uncheckedLabel, columnLabel, columnDatesState, latestColumnIndex, gridRowFor, cellView, withTypedDates,
-  placedPagesOf, newRowError, EMPTY_DRAFT, approvedStatusLabel, CULTURE_RESULTS, isCultureName, cultureDraft,
+  placedPagesOf, newRowError, EMPTY_DRAFT, approvedStatusLabel, CULTURE_RESULTS, isCultureName, cultureDraft, numericDraft,
 } from '../utils/scanQuality';
 
 const formatWhen = (iso) => (iso ? new Date(iso).toLocaleString() : '');
@@ -239,20 +239,32 @@ function Queue() {
 const pagesText = (pages) => (pages.length === 1 ? `Page ${pages[0]}` : `Pages ${pages.join(', ')}`);
 
 /** The result rows a navigator is adding or has added: nothing here is read by a reader, so each carries who/why in the audit trail. */
-/** One-click confirmation of a culture page: what the page looks like, with the result the navigator must confirm or change. */
-function CultureConfirm({ page, name, suggested, already, onConfirm }) {
-  const [result, setResult] = useState(suggested || '');
+/**
+ * One-click confirmation of a page the readers could not turn into a row: what it looks like (a blood or urine culture, or
+ * procalcitonin) with the result to confirm or change. A culture's result is picked from a fixed list; procalcitonin is a number.
+ */
+function SuggestionConfirm({ page, name, suggested, unit, already, onConfirm }) {
+  const [value, setValue] = useState(suggested || '');
   if (already) return <div className="field-text" style={{ marginTop: 6 }}>{name} added from this page.</div>;
+  const numeric = Boolean(unit);
   return (
     <div className="form-row" style={{ '--cols': '1fr auto', alignItems: 'end', marginTop: 8 }}>
       <label className="form-group">
-        <span className="form-label">This looks like a {name}. Result on page {page}{suggested ? '' : ' (not clear from the text, please choose)'}</span>
-        <select className="form-input" value={result} onChange={(e) => setResult(e.target.value)}>
-          <option value="">Choose…</option>
-          {CULTURE_RESULTS.map((c) => <option key={c} value={c}>{c}</option>)}
-        </select>
+        <span className="form-label">
+          This looks like {numeric ? name : `a ${name}`}. {numeric ? `Value on page ${page} (${unit})` : `Result on page ${page}`}
+          {suggested ? '' : ' (not clear from the text, please choose)'}
+        </span>
+        {numeric ? (
+          <input className="form-input" inputMode="decimal" value={value} onChange={(e) => setValue(e.target.value)} />
+        ) : (
+          <select className="form-input" value={value} onChange={(e) => setValue(e.target.value)}>
+            <option value="">Choose…</option>
+            {CULTURE_RESULTS.map((c) => <option key={c} value={c}>{c}</option>)}
+          </select>
+        )}
       </label>
-      <button type="button" className="btn btn-ghost" disabled={!result} onClick={() => onConfirm(result)}>Confirm result</button>
+      <button type="button" className="btn btn-ghost" disabled={!String(value).trim() || (numeric && !/^\d{1,9}(\.\d{1,6})?$/.test(String(value).trim()))}
+        onClick={() => onConfirm(String(value).trim())}>Confirm result</button>
     </div>
   );
 }
@@ -299,7 +311,9 @@ function Report({ recordId }) {
 
   const columns = withTypedDates(detail?.columns || [], dates, detail?.columnsConfirmed);
   const undatedPages = detail?.undatedPages || [];
-  const textPages = detail?.textPages || [];                    // pages with text but no results (a culture report)
+  const textPages = detail?.textPages || [];
+  // has a result already been added (saved, or waiting to be saved) from this page?
+  const addedFrom = (page) => [...(detail?.addedRows || []).filter((r) => !removedAddedIds.includes(r.id)), ...pendingAdds].some((r) => Number(r.page) === page);                    // pages with text but no results (a culture report)
   const placedPages = placedPagesOf(undatedPages, textPages.map((t) => t.page));
   // the navigator's pick, else the most recent draw as the suggested home of pages that show no dates
   const undatedColumn = Number.isInteger(undatedPick) ? undatedPick : latestColumnIndex(columns, dates);
@@ -428,12 +442,14 @@ function Report({ recordId }) {
           </div>
           {textPages.map((t) => (
             <details key={t.page} style={{ marginTop: 8 }} open>
-              <summary>Page {t.page}</summary>
+              <summary>Page {t.page}{t.suggestedName && addedFrom(t.page) ? ` · ${t.suggestedName} added` : ''}</summary>
               <pre className="field-text" style={{ whiteSpace: 'pre-wrap', fontFamily: 'var(--font-mono)', margin: '6px 0 0' }}>{t.text}</pre>
               {t.suggestedName && detail.status !== 'RESOLVED' && (
-                <CultureConfirm page={t.page} name={t.suggestedName} suggested={t.suggestedResult}
-                  already={[...(detail.addedRows || []).filter((r) => !removedAddedIds.includes(r.id)), ...pendingAdds].some((r) => Number(r.page) === t.page && isCultureName(r.name))}
-                  onConfirm={(result) => setPendingAdds((prev) => [...prev, cultureDraft(t.page, t.suggestedName, result)])} />
+                <SuggestionConfirm page={t.page} name={t.suggestedName} suggested={t.suggestedResult} unit={t.suggestedUnit}
+                  already={addedFrom(t.page)}
+                  onConfirm={(value) => setPendingAdds((prev) => [...prev, t.suggestedUnit
+                    ? numericDraft(t.page, t.suggestedName, value, t.suggestedUnit)
+                    : cultureDraft(t.page, t.suggestedName, value)])} />
               )}
             </details>
           ))}
