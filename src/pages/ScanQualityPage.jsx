@@ -164,7 +164,7 @@ function Waiting() {
               <td><span className="badge badge-pending">{i.openCount}</span></td>
               <td>{i.agreedCount}{i.agreedConfirmed ? ' (confirmed)' : ''}</td>
               <td>{i.uncheckedCount > 0 ? `${i.uncheckedCount} page(s)` : '—'}</td>
-              <td><Link className="btn btn-primary btn-sm" to={`/quality-check/${i.recordId}`}>Check</Link></td>
+              <td><Link className="btn btn-primary btn-sm" to={`/quality-check/${i.recordId}`}>Do QA</Link></td>
             </tr>
           ))}
         </tbody>
@@ -210,7 +210,7 @@ function Approved() {
                 <td>{i.decisions}{i.addedResults > 0 ? ` + ${i.addedResults} added` : ''}</td>
                 <td><span className={`badge ${st.tone === 'ok' ? 'badge-active' : 'badge-pending'}`}>{st.text}</span></td>
                 <td style={{ whiteSpace: 'nowrap' }}>
-                  <Link className="btn btn-ghost btn-sm" to={`/quality-check/${i.recordId}`}>View check</Link>{' '}
+                  <Link className="btn btn-ghost btn-sm" to={`/quality-check/${i.recordId}`}>View resolution</Link>{' '}
                   <Link className="btn btn-ghost btn-sm" to={`/patients/${i.patientId}?tab=${encodeURIComponent('Health Records')}`}>Health records</Link>
                 </td>
               </tr>
@@ -227,7 +227,7 @@ function Queue() {
   return (
     <>
       <div className="tabs-bar" role="tablist">
-        {[['waiting', 'Waiting for check'], ['approved', 'Approved']].map(([key, label]) => (
+        {[['waiting', 'Waiting for QA'], ['approved', 'Approved']].map(([key, label]) => (
           <button key={key} type="button" role="tab" aria-selected={tab === key} className={`tab-btn ${tab === key ? 'active' : ''}`} onClick={() => setTab(key)}>{label}</button>
         ))}
       </div>
