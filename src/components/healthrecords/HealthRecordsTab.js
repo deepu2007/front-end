@@ -1017,7 +1017,10 @@ export default function HealthRecordsTab({ patient, autoOpenRecordId = null }) {
     );
     setRecords(prev => prev.map(r => (r.id === target.record.id ? res.data : r)));
     setMismatchToResolve(null);
-  }, [mismatchToResolve, patientId]);
+    // Confirming only saves the text (the record becomes "Ready"); start triage now instead of leaving it for a manual "Run Triage".
+    // A report the server held for a quality check (several dated columns) stays held and is triaged when the navigator releases it.
+    if (res.data?.processingStatus === 'EXTRACTED') handleRerunTriage(res.data);
+  }, [mismatchToResolve, patientId, handleRerunTriage]);
 
   const handleCancelResolveMismatch = useCallback(() => {
     setMismatchToResolve(null);
