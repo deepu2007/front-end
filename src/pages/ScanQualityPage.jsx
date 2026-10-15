@@ -411,8 +411,8 @@ function Report({ recordId }) {
         <div className="card-title">Add a result the readers missed</div>
         <details>
           <summary>A result neither reader found (for example a value printed beside a range such as “&lt; 35”)</summary>
-          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginTop: 10 }}>
-            <label className="form-group" style={{ width: 90 }}>
+          <div className="form-row" style={{ '--cols': trend ? '90px 190px 1fr' : '90px 1fr' }}>
+            <label className="form-group">
               <span className="form-label">Page</span>
               <input className="form-input" inputMode="numeric" value={draft.page} onChange={(e) => setDraft({ ...draft, page: e.target.value })} placeholder={`1–${detail.pageCount}`} />
             </label>
@@ -424,33 +424,37 @@ function Report({ recordId }) {
                 </select>
               </label>
             )}
-            <label className="form-group" style={{ flex: '1 1 220px' }}>
+            <label className="form-group">
               <span className="form-label">Marker</span>
               <input className="form-input" value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} placeholder="e.g. SGOT (AST)" />
             </label>
-            <label className="form-group" style={{ width: 110 }}>
+          </div>
+          <div className="form-row" style={{ '--cols': 'repeat(4, 1fr)' }}>
+            <label className="form-group">
               <span className="form-label">Value</span>
               <input className="form-input" inputMode="decimal" value={draft.value} onChange={(e) => setDraft({ ...draft, value: e.target.value })} placeholder="38" />
             </label>
-            <label className="form-group" style={{ width: 110 }}>
+            <label className="form-group">
               <span className="form-label">Unit</span>
               <input className="form-input" value={draft.unit} onChange={(e) => setDraft({ ...draft, unit: e.target.value })} placeholder="U/L" />
             </label>
-            <label className="form-group" style={{ width: 90 }}>
+            <label className="form-group">
               <span className="form-label">Range low</span>
               <input className="form-input" inputMode="decimal" value={draft.lo} onChange={(e) => setDraft({ ...draft, lo: e.target.value })} />
             </label>
-            <label className="form-group" style={{ width: 90 }}>
+            <label className="form-group">
               <span className="form-label">Range high</span>
               <input className="form-input" inputMode="decimal" value={draft.hi} onChange={(e) => setDraft({ ...draft, hi: e.target.value })} placeholder="35" />
             </label>
           </div>
-          <label className="form-group" style={{ display: 'block' }}>
-            <span className="form-label">Where you read it (required)</span>
-            <input className="form-input" value={draft.note} onChange={(e) => setDraft({ ...draft, note: e.target.value })} placeholder="e.g. page 5 of the original, printed range “&lt; 35”" />
-          </label>
+          <div className="form-row" style={{ '--cols': '1fr' }}>
+            <label className="form-group">
+              <span className="form-label">Where you read it (required)</span>
+              <input className="form-input" value={draft.note} onChange={(e) => setDraft({ ...draft, note: e.target.value })} placeholder="e.g. page 5 of the original, printed range “&lt; 35”" />
+            </label>
+          </div>
           {draftError && <div className="alert alert-warning" role="alert" style={{ marginTop: 6 }}>{draftError}</div>}
-          <button type="button" className="btn btn-ghost" style={{ marginTop: 8 }} onClick={() => {
+          <button type="button" className="btn btn-ghost" style={{ marginTop: 14 }} onClick={() => {
             const err = newRowError(draft, detail.pageCount, columns);
             setDraftError(err || '');
             if (err) return;
