@@ -178,3 +178,26 @@ export function buildTimelineSvg({
     ${fc}${dots}${vtxt}${dl.join('')}
   </svg>`;
 }
+
+// Defence in depth for the one place this SVG is injected as HTML (the Trajectory card): everything interpolated above is a number,
+// an escaped label or one of our own colour tokens, but the markup is still re-parsed and only the shapes the chart draws are kept,
+// with event-handler attributes and script-like URLs removed.
+const SVG_TAGS = new Set(['svg', 'g', 'path', 'line', 'rect', 'circle', 'text', 'tspan']);
+
+export function sanitizeSvg(svg) {
+  if (typeof DOMParser === 'undefined') return '';
+  const doc = new DOMParser().parseFromString(svg, 'image/svg+xml');
+  const root = doc.documentElement;
+  if (!root || root.nodeName.toLowerCase() !== 'svg' || doc.getElementsByTagName('parsererror').length) return '';
+  const walk = (el) => {
+    for (const child of Array.from(el.children)) {
+      if (!SVG_TAGS.has(child.nodeName.toLowerCase())) { child.remove(); continue; }
+      walk(child);
+    }
+    for (const a of Array.from(el.attributes)) {
+      if (/^on/i.test(a.name) || /href$/i.test(a.name) || /javascript:|data:|expression\(/i.test(a.value)) el.removeAttribute(a.name);
+    }
+  };
+  walk(root);
+  return new XMLSerializer().serializeToString(root);
+}
