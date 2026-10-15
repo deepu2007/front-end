@@ -31,7 +31,6 @@ import { useChat } from '../hooks/useChat';
 import { buildTriageContext } from '../services/chatService';
 import { fetchPatientSummary } from '../services/patientSummary';
 import { usePatient } from '../context/PatientContext';
-import { useHeavyAssistantRedirect } from '../hooks/useHeavyAssistantRedirect';
 import Icon from '../components/Icon';
 
 function getPatient() {
@@ -96,9 +95,6 @@ function ChatError({ error, onRetry }) {
 // ─── Main ChatPage ─────────────────────────────────────────────────────────────
 export default function ChatPage() {
   const patient = useMemo(() => getPatient(), []);
-  const { profile } = usePatient();
-  const assistantMode = profile?.assistantMode || 'LIGHT';
-  useHeavyAssistantRedirect(profile?.assistantMode);
 
   const [welcomeSummary, setWelcomeSummary] = useState(null); // null = loading
   // DEF-046: ?onboarding=incomplete is set by resolvePostLoginRoute for a
@@ -270,7 +266,6 @@ export default function ChatPage() {
               onConfirmUploadType={confirmUploadType}
               onClear={clearChat}
               patient={patient}
-              assistantMode={assistantMode}
               welcomeSummary={welcomeSummary}
               summaryReady={welcomeSummary !== null}
               initialPrompt={initialPrompt}

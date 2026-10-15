@@ -153,11 +153,7 @@ function RootRedirect() {
     return <Navigate to={user.role === 'DOCTOR' ? '/doctor/home' : '/dashboard'} replace />;
   }
   try {
-    // Assumes LIGHT (the vast majority — see PatientTodayPage/ChatPage's own
-    // useHeavyAssistantRedirect guard for the HEAVY case): this check is
-    // synchronous, off a thin localStorage cache with no assistantMode field,
-    // so it can't tell the two apart the way resolvePostLoginRoute (which
-    // fetches the full profile) does at login.
+    // Synchronous, off a thin localStorage cache; patients always land on Today.
     if (localStorage.getItem('previu_patient')) return <Navigate to="/patient/today" replace />;
   } catch { /* localStorage unavailable — fall through to /login */ }
   try {
