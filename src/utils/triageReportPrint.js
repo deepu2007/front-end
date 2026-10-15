@@ -31,6 +31,8 @@ import {
   deserializeCheckedState,
   buildConvergence,
   buildMarkerChartData,
+  trajectoryCoverage,
+  trajectoryGapNote,
   matchesMarkerName,
   isHigherBetter,
   lifestyleReviewers,
@@ -131,14 +133,17 @@ export const buildPrintHtml = (reportId, patient, triage, markers, missing, heal
   // Markers shown in the Trajectory section: the ones the doctor flagged first,
   // then the highest-signal markers, up to `limit` in total (same rule as the
   // on-screen Trajectory tab).
+  // Only markers with a value in at least two draws can have a trajectory;
+  // the rest are named in a note instead (trajectoryGapNote).
+  const coverage = trajectoryCoverage(markers, history, (h) => buildMarkers(parseJson(h.claudeRawResponse)));
   const pickTrajectoryMarkers = (limit) => {
     const flagged = [];
     (triage.highlightedMarkers || []).forEach(h => {
-      const m = markers.find(x => matchesMarkerName(x.name, h.markerName));
+      const m = coverage.multi.find(x => matchesMarkerName(x.name, h.markerName));
       if (m && !flagged.includes(m)) flagged.push(m);
     });
     const rank = { bad: 0, warn: 1, good: 2 };
-    const rest = [...markers].filter(m => !flagged.includes(m))
+    const rest = [...coverage.multi].filter(m => !flagged.includes(m))
       .sort((a, b) => (rank[a.status] ?? 1) - (rank[b.status] ?? 1));
     return [...flagged, ...rest].slice(0, Math.max(limit, flagged.length));
   };
@@ -701,10 +706,13 @@ ${(()=>{
 </div>`;
   }).join('');
 
-  if (!charts) return '<div class="note">No numeric marker values could be parsed for trajectory projection.</div>';
+  const gapNote = trajectoryGapNote(coverage);
+  const gapHtml = gapNote ? `<div class="note" style="margin-bottom:12px">${esc(gapNote)}</div>` : '';
+  if (!charts) return gapHtml || '<div class="note">No numeric marker values could be parsed for trajectory projection.</div>';
 
   return `
 ${charts}
+${gapHtml}
 <div class="legend">
   <span><svg width="22" height="8"><line x1="0" y1="4" x2="22" y2="4" stroke="#8A6A1F" stroke-width="2"/></svg> Your readings</span>
   <span><svg width="22" height="8"><line x1="0" y1="4" x2="22" y2="4" stroke="#8C2A2F" stroke-width="2" stroke-dasharray="5 3"/></svg> Without intervention</span>
