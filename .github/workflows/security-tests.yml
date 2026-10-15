@@ -84,6 +84,32 @@ jobs:
               );
             }
 
+      - name: Wait for the Doctor Portal Integration Tests on this commit to finish
+        # Both suites log in to the SAME shared QA accounts from the same runner IP. This one deliberately trips the
+        # login/OTP rate limiters (SEC-B90..B93), so while it runs the other suite's logins come back 429 (TC-126
+        # "Patient login failed: 429", then every patient test skipped). They start together on every push/PR, so
+        # let the integration run finish first; the rate-limit probes then run after it, as they are meant to.
+        if: github.event_name != 'schedule'
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const sha = context.payload.pull_request ? context.payload.pull_request.head.sha : context.sha;
+            const deadline = Date.now() + 20 * 60 * 1000;
+            while (Date.now() < deadline) {
+              const { data } = await github.rest.actions.listWorkflowRuns({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                workflow_id: 'integration.yml',
+                head_sha: sha,
+                per_page: 5,
+              });
+              const running = data.workflow_runs.some(r => r.status !== 'completed');
+              if (!running) return;
+              core.info('Doctor Portal Integration Tests still running on ' + sha.slice(0, 7) + ' - waiting');
+              await new Promise(r => setTimeout(r, 15000));
+            }
+            core.warning('Gave up waiting for the integration run; continuing.');
+
       - uses: actions/setup-node@v4
         with:
           node-version: '20'

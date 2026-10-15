@@ -12,7 +12,7 @@ import { useAuth } from '../../context/AuthContext';
 import { resolveNavigatorId } from '../../utils/currentNavigator';
 import PatientConfoundsTab from './PatientConfoundsTab';
 import { buildPrintHtml } from '../../utils/triageReportPrint';
-import { buildTimelineSvg } from '../../utils/trajectoryTimeline';
+import { buildTimelineSvg, sanitizeSvg } from '../../utils/trajectoryTimeline';
 import {
   buildConvergence,
   buildTrajectoryProjection,
@@ -1472,7 +1472,7 @@ function TrajectoryCard({ markerName, unit, points, drawDates, interventionDate,
 
       {n >= 2 ? (
         <>
-          <div className="rpt-traj-spark" dangerouslySetInnerHTML={{ __html: buildTimelineSvg({
+          <div className="rpt-traj-spark" dangerouslySetInnerHTML={{ __html: sanitizeSvg(buildTimelineSvg({
             points, dates: drawDates, decimals: yMax < 20 ? 1 : 0, planStart: interventionDate,
             forecast: info.canProject ? { sqH: info.sqH, intH: info.intH, endDate: info.endDate } : null,
             palette: {
@@ -1480,7 +1480,7 @@ function TrajectoryCard({ markerName, unit, points, drawDates, interventionDate,
               ink: 'var(--rpt-ink)', muted: 'var(--rpt-ink-4)', plan: 'var(--rpt-gold-deep)', planSoft: 'var(--rpt-gold-soft)',
               bad: 'var(--rpt-bad)', good: 'var(--rpt-good)', font: 'var(--rpt-fs)',
             },
-          }) }} />
+          })) }} />
         </>
       ) : (
         <div className="rpt-traj-note">First reading for this marker. Add another report to see how it is changing.</div>
