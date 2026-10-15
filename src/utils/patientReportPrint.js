@@ -133,6 +133,8 @@ const SEVERITY_KEY = [
 // One-line explanations for markers a patient is likely to meet: [match, title, text].
 // Matched by substring on the lower-cased marker name; one card per entry.
 const GLOSSARY = [
+  ['procalcitonin', 'Procalcitonin', 'A blood marker that rises with serious bacterial infection. It helps your doctor judge how likely an infection is.'],
+  ['culture', 'Culture', 'A test that checks whether bacteria grow from a blood or urine sample. “No growth” is the reassuring result.'],
   ['apob', 'ApoB', 'Counts the particles that can clog arteries. It is a more precise heart-risk signal than LDL alone.'],
   ['hba1c', 'HbA1c', 'Your average blood sugar over roughly the last three months.'],
   ['glucose', 'Fasting glucose', 'The sugar in your blood after an overnight fast.'],
@@ -246,7 +248,10 @@ export const buildPatientPrintHtml = ({
   const labName = /thyrocare/i.test(healthRecord?.labName || '') ? 'Thyrocare' : (healthRecord?.labName || '');
 
   const hasTrajectory = Array.isArray(history) && history.length > 0;
-  const scored = m3.scored || [];
+  // Markers the registry classified but policy keeps out of the score (procalcitonin, blood / urine culture) still have a
+  // level, and the patient should see them at it.
+  const scored = [...(m3.scored || []),
+    ...(m3.unscored || []).filter(m => m && m.reason === 'EXCLUDED_FROM_SCORING' && m.severity)];
   const hasScored = scored.length > 0;
 
   // ── data prep ──────────────────────────────────────────────────────────
@@ -481,6 +486,7 @@ ${rows.length ? `<div class="tiles">${tiles.map(([l, v, k]) => `
   cur.opt = optHere;
   resultPages.push(cur);
 
+  const resultsFirstPage = pages.length;
   resultPages.forEach((pg, i) => addPage('', 'Health intelligence report', `
 ${titleBlock(`${sMarkers} / Markers`, 'Results at a glance', i === 0 ? needChip : chip('Continued', 'good', false))}
 ${i === 0 ? sysCards : ''}
@@ -488,23 +494,43 @@ ${pg.att.length ? `${groupHead(pg.attCont ? 'Needs attention (continued)' : 'Nee
 ${pg.watch.length ? `${groupHead(pg.watchCont ? 'Worth watching (continued)' : 'Worth watching', pg.watchCont ? null : watching.length)}${tbl(pg.watch)}` : ''}
 ${pg.opt && pg.opt.length ? `${groupHead('Your healthy foundation', optimal.length)}${tbl(pg.opt)}` : ''}`));
 
+  // Room (pt) left on the page that ends up last in the markers section, for the glossary to start on it.
+  const lastResultsRoom = room - (optHere.length ? 58 + optHere.length * 23.1 : 0);
+  let tailPage = resultsFirstPage + resultPages.length - 1;
+  let tailRoom = lastResultsRoom;
+
   // ── 05 the healthy foundation ──────────────────────────────────────────
   for (let i = 0; i < optRest.length; i += ROWS_PER_OPTIMAL_PAGE) {
     addPage('', 'Markers · in a good range', `
 ${titleBlock(`${sMarkers} / Markers`, 'Your healthy foundation', i === 0 && !optHere.length ? chip(`${optimal.length} optimal`, 'good') : chip('Continued', 'good', false))}
 <div class="tbl-top">${tbl(optRest.slice(i, i + ROWS_PER_OPTIMAL_PAGE), { cols: i === 0 && !optHere.length ? 'opt1' : 'opt2' })}</div>`);
   }
+  if (optRest.length) {
+    // the last foundation page: its table starts 29pt below the content top and each row is 23.1pt
+    tailPage = pages.length - 1;
+    tailRoom = PAGE_ROOM - (29 + (optRest.length % ROWS_PER_OPTIMAL_PAGE || ROWS_PER_OPTIMAL_PAGE) * 23.1);
+  }
 
   // ── 02 what these markers mean ─────────────────────────────────────────
   const seen = new Set();
   const gloss = [...attention, ...watching].map(r => glossaryFor(r.name)).filter(Boolean)
     .filter(g => (seen.has(g[1]) ? false : (seen.add(g[1]), true)));
-  for (let i = 0; i < gloss.length; i += GLOSSARY_PER_PAGE) {
+  const glossCard = (g) => `
+  <div class="gl"><div class="gl-t">${esc(g[1])}</div><div class="gl-d">${esc(g[2])}</div></div>`;
+  // The glossary starts straight after the last table when a heading and one row of cards (3, ~84pt) fit; the rest continues
+  // on its own pages.
+  const fitGlossRows = Math.floor((tailRoom - 44) / 84);
+  const glossHere = gloss.length && fitGlossRows >= 1 ? gloss.slice(0, fitGlossRows * 3) : [];
+  const glossRest = gloss.slice(glossHere.length);
+  if (glossHere.length) {
+    pages[tailPage].body += `
+${groupHead('What these markers mean')}
+<div class="gloss inline">${glossHere.map(glossCard).join('')}</div>`;
+  }
+  for (let i = 0; i < glossRest.length; i += GLOSSARY_PER_PAGE) {
     addPage('', 'Understand your markers', `
-${titleBlock(`${sMarkers} / Markers`, 'What these markers mean')}
-<div class="gloss">${gloss.slice(i, i + GLOSSARY_PER_PAGE).map(g => `
-  <div class="gl"><div class="gl-t">${esc(g[1])}</div><div class="gl-d">${esc(g[2])}</div></div>`).join('')}
-</div>`);
+${titleBlock(`${sMarkers} / Markers`, glossHere.length ? 'What these markers mean' : 'What these markers mean', glossHere.length ? chip('Continued', 'good', false) : '')}
+<div class="gloss">${glossRest.slice(i, i + GLOSSARY_PER_PAGE).map(glossCard).join('')}</div>`);
   }
 
   // ── 03 trajectory ──────────────────────────────────────────────────────
@@ -873,6 +899,7 @@ body{font-family:"DejaVu Sans",Verdana,Geneva,sans-serif;color:var(--ink);font-s
 
 /* glossary */
 .gloss{display:grid;grid-template-columns:repeat(3,1fr);gap:10.5pt 11.5pt;margin-top:23.5pt}
+.gloss.inline{margin-top:10pt}
 .gl{background:var(--card);border:.75pt solid var(--line);border-radius:17pt;padding:12.6pt 12.2pt 12.5pt}
 .gl-t{font-weight:700;font-size:6.5pt}
 .gl-d{font-size:5.7pt;line-height:8pt;color:var(--muted);margin-top:5.2pt}

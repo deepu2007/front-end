@@ -1137,16 +1137,20 @@ function DeterministicMarkersTab({ m3, triage, readOnly = false }) {
         </div>
       )}
 
-      {(m3.scored.length > 0 || (!readOnly && m3.unscored.length > 0)) && (() => {
+      {(m3.scored.length > 0 || m3.unscored.some(m => m && m.reason === 'EXCLUDED_FROM_SCORING' && m.severity) || (!readOnly && m3.unscored.length > 0)) && (() => {
         // Grouped Out of Range / Borderline / Optimal rather than one flat
         // "Markers Behind the Score" list, and filtered so only one group's
         // card shows at a time. sevLevel() maps the Deterministic Model's
         // severity vocabulary onto the same high/moderate/low tiers Claude's
         // own bad/warn/good status uses.
-        const outOfRange = m3.scored.filter(m => sevLevel(m.severity) === 'high');
-        const borderline = m3.scored.filter(m => sevLevel(m.severity) === 'moderate');
-        const optimal    = m3.scored.filter(m => sevLevel(m.severity) === 'low');
-        const unscored   = readOnly ? [] : m3.unscored;
+        // A marker the registry classified but policy keeps out of the score (procalcitonin, blood / urine culture)
+        // has a level: it is listed at that level, marked "not counted", rather than only under "Not scored".
+        const isClassifiedUnscored = m => m && m.reason === 'EXCLUDED_FROM_SCORING' && m.severity;
+        const levelled   = [...m3.scored, ...m3.unscored.filter(isClassifiedUnscored).map(m => ({ ...m, notCounted: true }))];
+        const outOfRange = levelled.filter(m => sevLevel(m.severity) === 'high');
+        const borderline = levelled.filter(m => sevLevel(m.severity) === 'moderate');
+        const optimal    = levelled.filter(m => sevLevel(m.severity) === 'low');
+        const unscored   = readOnly ? [] : m3.unscored.filter(m => !isClassifiedUnscored(m));
 
         const groups = [
           { key:'out',      title:'Out of Range',        items:outOfRange, color:'var(--rpt-bad)' },
@@ -1162,7 +1166,9 @@ function DeterministicMarkersTab({ m3, triage, readOnly = false }) {
             value={m.value ?? '—'}
             unit={m.unit}
             refText={m.range || (m.system ? m.system.charAt(0) + m.system.slice(1).toLowerCase() : '—')}
-            badge={<Badge level={sevBadgeLevel(m.severity)} label={m.severity || '—'} />}
+            badge={m.notCounted
+              ? <span><Badge level={sevBadgeLevel(m.severity)} label={m.severity || '—'} /> <span style={{ fontSize:10.5, color:'var(--rpt-ink-4)' }}>not counted</span></span>
+              : <Badge level={sevBadgeLevel(m.severity)} label={m.severity || '—'} />}
           />
         );
 
