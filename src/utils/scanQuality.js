@@ -144,6 +144,28 @@ export const CULTURE_RESULTS = ['No growth', 'No growth (preliminary)', 'Growth'
 /** A culture is reported in words, not as a number. */
 export const isCultureName = (name) => /culture/i.test(String(name ?? ''));
 
+/**
+ * The summary lines of a suggested text page, as rows to lay out: a section heading ("Microbiology"), the test name, "Label : value"
+ * pairs, an indented label / value pair for a result line (two or more spaces between them), a status word ("Preliminary"), or
+ * plain text. The words are the scan's; only their presentation is decided here.
+ */
+export function summaryRows(lines = []) {
+  const rows = [];
+  (lines || []).forEach((raw, i) => {
+    const line = String(raw ?? '').trim();
+    if (!line) return;
+    const pair = line.match(/^([^:]{1,24}?)\s*:\s*(.+)$/);
+    const gap = line.split(/\s{2,}/);
+    if (/^(preliminary|final|provisional)$/i.test(line)) rows.push({ kind: 'status', text: line });
+    else if (/culture|^procalcitonin$/i.test(line) && !pair && gap.length === 1) rows.push({ kind: 'name', text: line });
+    else if (i === 0 && gap.length === 1 && !pair && line.length <= 30) rows.push({ kind: 'section', text: line });
+    else if (pair) rows.push({ kind: 'pair', label: pair[1].trim(), value: pair[2].trim() });
+    else if (gap.length >= 2) rows.push({ kind: 'result', label: gap[0], value: gap.slice(1).join('  ') });
+    else rows.push({ kind: 'text', text: line });
+  });
+  return rows;
+}
+
 /** A numeric result ready to add from what a page suggests (procalcitonin), after the navigator confirms the value. */
 export function numericDraft(page, name, value, unit) {
   return { ...EMPTY_DRAFT, page: String(page), name, value: String(value), unit: unit || '', note: `Confirmed from page ${page} of the original` };

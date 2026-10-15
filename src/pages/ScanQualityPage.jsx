@@ -14,7 +14,7 @@ import { scanQualityAPI, healthRecordAPI } from '../services/api';
 import { useToast } from '../context/ToastContext';
 import {
   KIND_LABEL, CHOICES, ACTION_LABEL, decisionError, openCount, saveState, uncheckedLabel, columnLabel, columnDatesState, latestColumnIndex, gridRowFor, cellView, withTypedDates,
-  placedPagesOf, newRowError, EMPTY_DRAFT, approvedStatusLabel, CULTURE_RESULTS, isCultureName, cultureDraft, numericDraft,
+  placedPagesOf, newRowError, EMPTY_DRAFT, approvedStatusLabel, CULTURE_RESULTS, isCultureName, cultureDraft, numericDraft, summaryRows,
 } from '../utils/scanQuality';
 
 const formatWhen = (iso) => (iso ? new Date(iso).toLocaleString() : '');
@@ -239,6 +239,23 @@ function Queue() {
 const pagesText = (pages) => (pages.length === 1 ? `Page ${pages[0]}` : `Pages ${pages.join(', ')}`);
 
 /** The result rows a navigator is adding or has added: nothing here is read by a reader, so each carries who/why in the audit trail. */
+/** The few lines of a suggested page, laid out: section, test name, labelled pairs, a status and the indented result. */
+function FindingLines({ lines }) {
+  const rows = summaryRows(lines);
+  return (
+    <div className="find-lines">
+      {rows.map((r, i) => {
+        if (r.kind === 'section') return <div key={i} className="find-sec">{r.text}</div>;
+        if (r.kind === 'name') return <div key={i} className="find-name">{r.text}</div>;
+        if (r.kind === 'status') return <div key={i}><span className="badge badge-pending">{r.text}</span></div>;
+        if (r.kind === 'pair') return <div key={i} className="find-row"><span className="find-label">{r.label}</span><span className="find-value">{r.value}</span></div>;
+        if (r.kind === 'result') return <div key={i} className="find-row find-result"><span className="find-label">{r.label}</span><span className="find-value">{r.value}</span></div>;
+        return <div key={i} className="find-value">{r.text}</div>;
+      })}
+    </div>
+  );
+}
+
 /**
  * One-click confirmation of a page the readers could not turn into a row: what it looks like (a blood or urine culture, or
  * procalcitonin) with the result to confirm or change. A culture's result is picked from a fixed list; procalcitonin is a number.
@@ -312,6 +329,9 @@ function Report({ recordId }) {
   const columns = withTypedDates(detail?.columns || [], dates, detail?.columnsConfirmed);
   const undatedPages = detail?.undatedPages || [];
   const textPages = detail?.textPages || [];
+  // a page we can suggest a result for is shown (briefly) with its confirm control; only the rest are "pages with no results"
+  const foundPages = textPages.filter((t) => t.suggestedName);
+  const otherTextPages = textPages.filter((t) => !t.suggestedName);
   // has a result already been added (saved, or waiting to be saved) from this page?
   const addedFrom = (page) => [...(detail?.addedRows || []).filter((r) => !removedAddedIds.includes(r.id)), ...pendingAdds].some((r) => Number(r.page) === page);                    // pages with text but no results (a culture report)
   const placedPages = placedPagesOf(undatedPages, textPages.map((t) => t.page));
@@ -433,24 +453,40 @@ function Report({ recordId }) {
         );
       })()}
 
-      {textPages.length > 0 && (
-        <section className="card fade-in-up" aria-label="Pages with no results">
-          <div className="card-title">Pages with no results ({textPages.length})</div>
+      {foundPages.length > 0 && (
+        <section className="card fade-in-up" aria-label="Results found on text pages">
+          <div className="card-title">Results found on pages with no table ({foundPages.length})</div>
           <div className="field-text">
-            These pages hold text only (for example a culture report). If one has a result that should be
-            tracked, add it below. Anything you do not turn into a marker stays with the report as <strong>Lab observations</strong>.
+            These pages are not laid out as a results table, but each one reads like a result. Check the lines below against the
+            original, confirm or change the value, and it is added as a marker.
           </div>
-          {textPages.map((t) => (
-            <details key={t.page} style={{ marginTop: 8 }} open>
-              <summary>Page {t.page}{t.suggestedName && addedFrom(t.page) ? ` · ${t.suggestedName} added` : ''}</summary>
-              <pre className="field-text" style={{ whiteSpace: 'pre-wrap', fontFamily: 'var(--font-mono)', margin: '6px 0 0' }}>{t.text}</pre>
-              {t.suggestedName && detail.status !== 'RESOLVED' && (
+          {foundPages.map((t) => (
+            <div key={t.page} className="find-card">
+              <div className="find-page">Page {t.page}{addedFrom(t.page) ? ` · ${t.suggestedName} added` : ''}</div>
+              <FindingLines lines={t.summary} />
+              {detail.status !== 'RESOLVED' && (
                 <SuggestionConfirm page={t.page} name={t.suggestedName} suggested={t.suggestedResult} unit={t.suggestedUnit}
                   already={addedFrom(t.page)}
                   onConfirm={(value) => setPendingAdds((prev) => [...prev, t.suggestedUnit
                     ? numericDraft(t.page, t.suggestedName, value, t.suggestedUnit)
                     : cultureDraft(t.page, t.suggestedName, value)])} />
               )}
+            </div>
+          ))}
+        </section>
+      )}
+
+      {otherTextPages.length > 0 && (
+        <section className="card fade-in-up" aria-label="Pages with no results">
+          <div className="card-title">Pages with no results ({otherTextPages.length})</div>
+          <div className="field-text">
+            These pages hold text only and nothing could be suggested from them. If one has a result that should be
+            tracked, add it below. Anything you do not turn into a marker stays with the report as <strong>Lab observations</strong>.
+          </div>
+          {otherTextPages.map((t) => (
+            <details key={t.page} style={{ marginTop: 8 }} open>
+              <summary>Page {t.page}</summary>
+              <pre className="field-text" style={{ whiteSpace: 'pre-wrap', fontFamily: 'var(--font-mono)', margin: '6px 0 0' }}>{t.text}</pre>
             </details>
           ))}
         </section>

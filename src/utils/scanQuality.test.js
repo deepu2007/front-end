@@ -1,4 +1,4 @@
-import { CHOICES, buildResolutions, decisionError, openCount, choiceFor, saveState, uncheckedLabel, columnDatesState, columnLabel, latestColumnIndex, gridRowFor, cellView, withTypedDates, newRowError, toNewRow, placedPagesOf, EMPTY_DRAFT, approvedStatusLabel, CULTURE_RESULTS, isCultureName, cultureDraft, numericDraft } from './scanQuality';
+import { CHOICES, buildResolutions, decisionError, openCount, choiceFor, saveState, uncheckedLabel, columnDatesState, columnLabel, latestColumnIndex, gridRowFor, cellView, withTypedDates, newRowError, toNewRow, placedPagesOf, EMPTY_DRAFT, approvedStatusLabel, CULTURE_RESULTS, isCultureName, cultureDraft, numericDraft, summaryRows } from './scanQuality';
 
 const diff = (id, kind, status = 'OPEN') => ({ id, kind, status });
 
@@ -266,5 +266,26 @@ describe('a numeric page suggestion (procalcitonin) is confirmed as a plain resu
     expect(d).toMatchObject({ page: '6', name: 'Procalcitonin', value: '0.16', unit: 'ng/mL', lo: '', hi: '' });
     expect(newRowError(d, 6)).toBeNull();
     expect(toNewRow(d)).toMatchObject({ page: 6, name: 'Procalcitonin', value: '0.16', unit: 'ng/mL', lo: null, hi: null });
+  });
+});
+
+describe('the lines shown for a text page the readers could not turn into rows', () => {
+  it('lays a blood culture out as heading, test name, labelled pairs, a status and an indented result', () => {
+    const rows = summaryRows(['Microbiology', 'Blood - Culture & Sensitivity', 'Method : BacT Alert Culture/ID & Sensitivity by Vitek 2',
+      'Source 1 : Left hand', 'Preliminary', 'Left Hand  Sterile after 2 days of aerobic incubation at 37 degree C.']);
+    expect(rows.map((r) => r.kind)).toEqual(['section', 'name', 'pair', 'pair', 'status', 'result']);
+    expect(rows[2]).toEqual({ kind: 'pair', label: 'Method', value: 'BacT Alert Culture/ID & Sensitivity by Vitek 2' });
+    expect(rows[5]).toEqual({ kind: 'result', label: 'Left Hand', value: 'Sterile after 2 days of aerobic incubation at 37 degree C.' });
+  });
+
+  it('lays procalcitonin out as heading, test name and a result line', () => {
+    const rows = summaryRows(['Immunoassay', 'Procalcitonin', 'Procalcitonin Level  0.16  ng/ml']);
+    expect(rows.map((r) => r.kind)).toEqual(['section', 'name', 'result']);
+    expect(rows[2].value).toBe('0.16  ng/ml');
+  });
+
+  it('copes with nothing', () => {
+    expect(summaryRows()).toEqual([]);
+    expect(summaryRows(['', '  '])).toEqual([]);
   });
 });

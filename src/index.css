@@ -4750,3 +4750,15 @@ tr.row-link:focus-visible { outline: 2px solid var(--teal); outline-offset: -2px
   background: var(--teal-light);
   box-shadow: none;
 }
+
+/* Scan quality: the few lines of a text page we can read a result from (blood / urine culture, procalcitonin) */
+.find-card { margin-top: 12px; padding: 12px 14px; border: 1px solid var(--border-soft, var(--border)); border-left: 3px solid var(--amber); border-radius: 8px; background: var(--bg-card, transparent); }
+.find-page { font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--text-muted); margin-bottom: 6px; }
+.find-lines { display: flex; flex-direction: column; gap: 4px; }
+.find-sec { font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--text-muted); }
+.find-name { font-size: 15px; font-weight: 700; color: var(--text-primary); }
+.find-row { display: grid; grid-template-columns: 110px 1fr; gap: 12px; font-size: 13px; line-height: 1.5; }
+.find-result { margin-left: 18px; padding-top: 2px; }
+.find-label { color: var(--text-muted); }
+.find-value { color: var(--text-primary); font-size: 13px; line-height: 1.5; }
+.find-result .find-value { font-weight: 600; }
