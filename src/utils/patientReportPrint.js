@@ -29,6 +29,8 @@ import {
   buildActionPlan,
   deserializeActionPlan,
   buildMarkerChartData,
+  trajectoryCoverage,
+  trajectoryGapNote,
   matchesMarkerName,
   isHigherBetter,
   lifestyleReviewers,
@@ -356,6 +358,7 @@ ${gloss.length ? `<div class="keep">
     if (!hasTrajectory) return '';
     const currentDrawDate = healthRecord?.drawDate ? new Date(healthRecord.drawDate) : new Date(triage?.createdAt || Date.now());
     const picked = pickTrajectoryMarkers(4);
+    const gapNote = trajectoryGapNote(trajectoryCoverage(markers, history, parseHistoryMarkers), friendlyName);
     const flaggedSetT = new Set(flagged.map(f => f.h.markerName && String(f.h.markerName).toLowerCase()));
     const tableMarkers = pickTrajectoryMarkers(8);
 
@@ -427,6 +430,7 @@ ${secHead(sTraj, 'Trajectory')}
   </table>
   <p class="body small">Change compares your latest result with the one before it. Green means the change is in the healthy direction for that marker; red means the wrong way.</p>
 </div>
+${gapNote ? `<p class="body small">${esc(gapNote)}</p>` : ''}
 ${cards}`;
   })();
 

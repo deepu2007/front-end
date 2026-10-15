@@ -539,6 +539,10 @@ export function buildMarkerChartData(markerName, markers, history, currentDrawDa
     return { val, drawDate: h.drawDate ? new Date(h.drawDate) : new Date(h.createdAt) };
   }).filter(Boolean).reverse();                     // history is newest-first
 
+  // A trajectory needs at least two draws; a single reading is reported by
+  // trajectoryCoverage() instead of being drawn as a lone dot.
+  if (historicalPts.length === 0) return null;
+
   const allPoints = [...historicalPts.map(p => p.val), currVal];
   const allDates  = [...historicalPts.map(p => p.drawDate), currentDrawDate];
   const xPositions = allDates.map(d => monthDiff(d, currentDrawDate));
@@ -602,6 +606,40 @@ export function buildMarkerChartData(markerName, markers, history, currentDrawDa
     slope,
     draws: allPoints.length,
   };
+}
+
+/**
+ * Which markers can have a trajectory. A trajectory needs at least two draws
+ * with a numeric value; the rest are reported, not charted.
+ *   multi       current markers with a value in the current draw and an earlier one
+ *   single      current markers whose value appears in this draw only
+ *   earlierOnly names with a value in an earlier draw but none in this one
+ * `history` is the prior draws (see priorDraws).
+ */
+export function trajectoryCoverage(markers, history, parseHistoryMarkers) {
+  const numeric = (m) => m && m.value !== undefined && m.value !== null && !Number.isNaN(parseFloat(m.value));
+  const priorLists = (history || []).map(h => (parseHistoryMarkers ? parseHistoryMarkers(h) : []).filter(numeric));
+  const multi = [], single = [];
+  (markers || []).forEach(m => {
+    if (!numeric(m)) return;
+    const inEarlier = priorLists.some(list => list.some(x => matchesMarkerName(x.name, m.name)));
+    (inEarlier ? multi : single).push(m);
+  });
+  const earlierOnly = [];
+  priorLists.forEach(list => list.forEach(x => {
+    const inCurrent = (markers || []).some(m => numeric(m) && matchesMarkerName(m.name, x.name));
+    if (!inCurrent && !earlierOnly.some(n => matchesMarkerName(n, x.name))) earlierOnly.push(x.name);
+  }));
+  return { multi, single, earlierOnly };
+}
+
+/** One sentence for the markers a trajectory cannot be drawn for; '' when there are none. */
+export function trajectoryGapNote(coverage, nameFn = (n) => n) {
+  const list = (ms) => ms.map(m => nameFn(typeof m === 'string' ? m : m.name)).join(', ');
+  const parts = [];
+  if (coverage.single.length) parts.push(`Only one reading so far, so no trajectory yet: ${list(coverage.single)}.`);
+  if (coverage.earlierOnly.length) parts.push(`Measured in an earlier draw but not in this one: ${list(coverage.earlierOnly)}.`);
+  return parts.length ? `A trajectory needs at least 2 draws. ${parts.join(' ')}` : '';
 }
 
 /**

@@ -22,6 +22,8 @@ import {
   lifestyleReviewers,
   buildHeadingInfo,
   buildMarkerChartData,
+  trajectoryCoverage,
+  trajectoryGapNote,
   MIN_PROJECTION_GAP_MONTHS,
   matchesMarkerName,
   buildActionPlan,
@@ -1543,12 +1545,14 @@ function TrajectoryTab({ triage, markers, history, healthRecord, patient, readOn
 
   // Markers the doctor flagged come first (all of them), then the markers with
   // the most clinical signal (bad/warn first) fill the list up to 4 in total.
+  const coverage = trajectoryCoverage(markers, history, (h) => buildMarkers(parseJson(h.claudeRawResponse)));
+  const gapNote = trajectoryGapNote(coverage);
   const flaggedMarkers = [];
   (triage.highlightedMarkers || []).forEach(h => {
-    const m = markers.find(x => matchesMarkerName(x.name, h.markerName));
+    const m = coverage.multi.find(x => matchesMarkerName(x.name, h.markerName));
     if (m && !flaggedMarkers.includes(m)) flaggedMarkers.push(m);
   });
-  const otherMarkers = [...markers]
+  const otherMarkers = [...coverage.multi]
     .filter(m => !flaggedMarkers.includes(m))
     .sort((a, b) => {
       const w = { bad: 0, warn: 1, good: 2 };
@@ -1570,12 +1574,13 @@ function TrajectoryTab({ triage, markers, history, healthRecord, patient, readOn
       {/* Trajectory charts */}
       {charts.length > 0
         ? charts.map((c, i) => <TrajectoryCard key={i} {...c} readOnly={readOnly} />)
-        : (
+        : gapNote ? null : (
           <div style={{ background:'var(--rpt-surface-2)', border:'1px solid var(--rpt-line)', borderRadius:11, padding:'20px', fontSize:13, color:'var(--rpt-ink-3)', lineHeight:1.6, textAlign:'center' }}>
             No numeric marker values could be parsed for chart generation.
           </div>
         )
       }
+      {gapNote && <div className="rpt-traj-note" data-testid="trajectory-gap-note">{gapNote}</div>}
     </div>
   );
 }
