@@ -147,12 +147,38 @@ const parseModel3Evidence = (raw, claudeRaw) => {
     const doc = typeof raw === 'string' ? JSON.parse(raw) : raw;
     const scored   = Array.isArray(doc?.scored)   ? doc.scored   : [];
     const unscored = Array.isArray(doc?.unscored) ? doc.unscored : [];
+    const filledScored   = fillMissingValues(scored, claudeRaw);
+    const filledUnscored = fillMissingValues(unscored, claudeRaw);
     return {
-      scored:   fillMissingValues(scored, claudeRaw),
-      unscored: fillMissingValues(unscored, claudeRaw),
+      scored:   filledScored,
+      unscored: [...filledUnscored, ...extractedNotInPanel(filledScored, filledUnscored, claudeRaw)],
       systems:  doc?.systems && typeof doc.systems === 'object' ? doc.systems : {},
     };
   } catch { return empty; }
+};
+
+/**
+ * Markers the lab report had that the scoring panel never saw. The panel is built from
+ * registry-coded markers only, so a result with no registry code (total leucocyte count,
+ * RBC, the differential counts...) is in the extracted markers but in neither scored nor
+ * unscored, and used to vanish from the Markers tab. They are listed as not scored, so
+ * what was read from the report is what the reviewer sees.
+ */
+const extractedNotInPanel = (scored, unscored, claudeRaw) => {
+  const extracted = parseJson(claudeRaw)?.markers;
+  if (!Array.isArray(extracted)) return [];
+  const known = [...scored, ...unscored].filter(Boolean);
+  const codes = new Set(known.map(r => r.code).filter(Boolean));
+  const extras = [];
+  extracted.forEach(m => {
+    const name = m?.name;
+    if (!name || m.value == null || String(m.value).trim() === '') return;
+    if (m.canonical_code && codes.has(m.canonical_code)) return;
+    if (known.some(r => r.name && matchesMarkerName(r.name, name))) return;
+    if (extras.some(r => matchesMarkerName(r.name, name))) return;
+    extras.push({ code: m.canonical_code || null, name, value: m.value, unit: m.unit || '', reason: 'NOT_IN_PANEL' });
+  });
+  return extras;
 };
 
 /**
@@ -182,6 +208,7 @@ const UNSCORED_REASON = {
   UNMAPPED_CODE:         'no canonical code',
   EXCLUDED_FROM_SCORING: 'excluded by rule',
   SEVERITY_UNRESOLVED:   'could not be classified',
+  NOT_IN_PANEL:          'not in the scoring panel',
 };
 
 /** Registry SeverityLevel -> the report's three badge tones. */
@@ -2457,25 +2484,29 @@ function LifestyleTab({ triage, patientId, recordId, audience = 'staff', onLoade
   const hasItems  = liveItems && liveItems.length > 0;
   const hasLegacy = !hasItems && liveLegacy && liveLegacy.trim().length > 0;
 
-  // Auto-poll every 10s while nothing has reached this view yet — generation
-  // finishes ~65s after triage save, but a point can also sit PENDING_REVIEW
-  // (invisible here) until a doctor accepts it, so this keeps polling for the
-  // same 2-minute window as before rather than waiting on review indefinitely.
+  // Checks the server while nothing approved has reached this view yet. The first
+  // check runs on mount (the report may have been loaded before a doctor approved),
+  // then every 10s. While generating, it gives up after 2 minutes (generation
+  // finishes ~65s after triage save). While points are waiting for a doctor there
+  // is no end to the wait, so it keeps checking (every 30s after the first 2
+  // minutes) and also re-checks when the tab becomes visible again; otherwise an
+  // approval made after this report was opened never showed up.
+  const pendingRef = useRef(livePending);
+  pendingRef.current = livePending;
   useEffect(() => {
     if (hasItems || hasLegacy) return;
     if (!patientId || !recordId) return;
+    let cancelled = false;
 
-    pollRef.current = setInterval(async () => {
-      attemptsRef.current += 1;
-      if (attemptsRef.current > MAX_ATTEMPTS) {
-        clearInterval(pollRef.current);
-        return;
-      }
+    const check = async () => {
       try {
         const res = await healthRecordAPI.getTriageResult(patientId, recordId);
+        if (cancelled) return;
         const items  = res?.data?.lifestyleItems;
         const legacy = res?.data?.lifestyleRecommendation;
-        setLivePending(res?.data?.lifestylePendingCount || 0);
+        const pending = res?.data?.lifestylePendingCount || 0;
+        pendingRef.current = pending;
+        setLivePending(pending);
         setLiveReviewer(res?.data?.lifestyleReviewingDoctorName || null);
         setLiveStatus(res?.data?.lifestyleStatus || null);
         if (res?.data?.lifestyleGeneratedAt) setLiveGenAt(res.data.lifestyleGeneratedAt);
@@ -2489,14 +2520,33 @@ function LifestyleTab({ triage, patientId, recordId, audience = 'staff', onLoade
             lifestyleRecommendation: legacy || null,
             lifestyleGeneratedAt: res?.data?.lifestyleGeneratedAt || null,
           });
-          clearInterval(pollRef.current);
         }
       } catch {
         // Non-blocking — keep polling
       }
-    }, 10_000); // poll every 10 seconds
+    };
 
-    return () => clearInterval(pollRef.current);
+    check();
+    pollRef.current = setInterval(() => {
+      attemptsRef.current += 1;
+      const waitingOnDoctor = pendingRef.current > 0;
+      if (attemptsRef.current > MAX_ATTEMPTS && !waitingOnDoctor) {
+        clearInterval(pollRef.current);
+        return;
+      }
+      // Past the 2-minute mark a doctor wait is checked every third tick (30s).
+      if (attemptsRef.current > MAX_ATTEMPTS && attemptsRef.current % 3 !== 0) return;
+      check();
+    }, 10_000);
+
+    const onVisible = () => { if (document.visibilityState === 'visible') check(); };
+    document.addEventListener('visibilitychange', onVisible);
+
+    return () => {
+      cancelled = true;
+      clearInterval(pollRef.current);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
   }, [patientId, recordId, hasItems, hasLegacy]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const generatedAt = liveGenAt;
