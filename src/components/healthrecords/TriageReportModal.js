@@ -2131,7 +2131,7 @@ function ActionPlanTab({ triage, missing, patientId, recordId, navigatorId, pati
   return (
     <div>
       <div className="rpt-sh" style={{ marginTop:0, marginBottom:14 }}>
-        <div className="rpt-st">Your Action Items <span className="a">· {actions.length} steps</span></div>
+        <div className="rpt-st">{readOnly ? 'Your Action Items' : 'Patient Action Items'} <span className="a">· {actions.length} steps</span></div>
         <div style={{ display:'flex', alignItems:'center', gap:10 }}>
           <div className="rpt-ss">{checkedCount} of {actions.length} completed</div>
           {!readOnly && (
@@ -2810,7 +2810,7 @@ export default function TriageReportModal({
         { id:'risk',          n:'03', label:'Disease Risk' },
         { id:'trajectory',    n:'04', label:'Trajectory' },
         { id:'convergence',   n:'05', label:'Convergence' },
-        { id:'actions',       n:'06', label:'Your Action Items' },
+        { id:'actions',       n:'06', label:'Patient Action Items' },
         { id:'careplan',      n:'07', label:'Clinical Detail' },
         { id:'lifestyle',     n:'08', label:'Lifestyle' },
         { id:'confounds',     n:'09', label:'Confounds' },

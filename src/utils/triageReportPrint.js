@@ -48,7 +48,7 @@ import { buildPatientPrintHtml } from './patientReportPrint';
 const TAB_SECTIONS = [
   ['01', 'Overview'], ['02', 'Markers'],
   ['03', 'Disease Risk'], ['04', 'Trajectory'], ['05', 'Convergence'],
-  ['06', 'Your Action Items'], ['07', 'Clinical Detail'], ['08', 'Lifestyle'],
+  ['06', 'Patient Action Items'], ['07', 'Clinical Detail'], ['08', 'Lifestyle'],
 ];
 const tabHead = (n, label, extra = '') => `
 <div class="tab-head" style="${extra}">
@@ -797,7 +797,7 @@ ${tabHead(convNum,'Convergence', PAGE_BREAK)}
 </div>`;
 })()}
 
-${tabHead(checkNum,'Your Action Items', PAGE_BREAK)}
+${tabHead(checkNum,'Patient Action Items', PAGE_BREAK)}
 ${(()=>{
   // The REAL action plan — the navigator's saved one where it exists, and
   // buildActionPlan's otherwise. This is exactly what Tab 06 renders.
