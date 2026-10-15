@@ -373,9 +373,8 @@ function Report({ recordId }) {
             <strong>{uncheckedLabel(detail.uncheckedPages)} could not be cross-checked automatically.</strong>
             {textOnly.length > 0 && (
               <div>
-                No result rows were found on {pagesText(textOnly.map((u) => u.page)).toLowerCase()}: {textOnly.length === 1 ? 'it holds' : 'they hold'} text, not
-                numeric results, so there was nothing for either reader to compare. The text is shown below. Check the original in case
-                {textOnly.length === 1 ? ' it has' : ' they have'} a result the readers missed, and add it if so.
+                {textOnly.length === 1 ? 'It holds' : 'They hold'} text, not numeric results, so there was nothing for either reader to compare.
+                Check the original in case {textOnly.length === 1 ? 'it has' : 'they have'} a result the readers missed.
               </div>
             )}
             {other.length > 0 && (
@@ -384,9 +383,11 @@ function Report({ recordId }) {
                 signatures or show-through from the back of the sheet). Open the original report and check {other.length === 1 ? 'it' : 'them'} yourself before you confirm.
               </div>
             )}
-            <ul style={{ margin: '6px 0 0 18px' }}>
-              {detail.uncheckedPages.filter((u) => u.reason).map((u) => <li key={u.page}>Page {u.page}: {u.reason}</li>)}
-            </ul>
+            {other.some((u) => u.reason) && (
+              <ul style={{ margin: '6px 0 0 18px' }}>
+                {other.filter((u) => u.reason).map((u) => <li key={u.page}>Page {u.page}: {u.reason}</li>)}
+              </ul>
+            )}
           </div>
         );
       })()}
@@ -395,7 +396,7 @@ function Report({ recordId }) {
         <section className="card fade-in-up" aria-label="Pages with no results">
           <div className="card-title">Pages with no results ({textPages.length})</div>
           <div className="field-text">
-            These pages hold text only (for example a culture report). Neither reader found a numeric result on them. If one has a result that should be
+            These pages hold text only (for example a culture report). If one has a result that should be
             tracked, add it below. Anything you do not turn into a marker stays with the report as <strong>Lab observations</strong>.
           </div>
           {textPages.map((t) => (
