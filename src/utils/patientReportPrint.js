@@ -271,14 +271,11 @@ export const buildPatientPrintHtml = ({
     .map(([s]) => SYSTEM_ORGAN[String(s).toUpperCase()] || String(s).toLowerCase());
 
   // The ring: a health score out of 100. The triage's consensus risk score runs
-  // the other way (higher = riskier), so it is inverted; without one, it comes
-  // from how many markers sit in each level.
+  // the other way (higher = riskier), so it is inverted. Without a risk score
+  // there is no score and no ring (the hero takes the full width).
   const healthScore = (() => {
     const r = Number(triage?.consensusRiskScore);
-    if (Number.isFinite(r) && r > 0 && r <= 100) return Math.round(100 - r);
-    if (!rows.length) return null;
-    const W = { OPTIMAL: 1, WATCHFUL: 0.8, AMBER: 0.55, RED: 0.2, CRITICAL: 0 };
-    return Math.round((rows.reduce((a, x) => a + (W[x.level] ?? 0.5), 0) / rows.length) * 100);
+    return Number.isFinite(r) && r > 0 && r <= 100 ? Math.round(100 - r) : null;
   })();
 
   const HERO = {
@@ -398,16 +395,16 @@ export const buildPatientPrintHtml = ({
   addPage('', `${fullName.toUpperCase()} · ${idValue}`, `
 ${triage?.hasAcuteAlert ? `<div class="alert"><b>Please get this checked promptly.</b> ${esc(triage.acuteAlertDetail || 'One or more results need urgent review by a doctor.')}</div>` : ''}
 ${titleBlock(`${sSummary} / Your summary`, 'The big picture', overall ? chip(`Overall result: ${overall.toLowerCase()}`, overall === 'GREEN' ? 'good' : overall === 'AMBER' ? 'amber' : 'red') : '')}
-<div class="sum-top">
+<div class="sum-top${healthScore == null ? ' no-score' : ''}">
   <div class="hero">
     ${hero ? `<span class="hero-pill"><i></i>${esc(hero.pill)}</span>
     <div class="hero-h">${esc(hero.head)}</div>
     <p class="hero-p">${esc(hero.line)}${calmSystems.length ? ` Your ${esc(joinList(calmSystems.slice(0, 4)))} markers are all within normal range.` : ''}</p>` : `<div class="hero-h">Your results at a glance</div>`}
   </div>
-  <div class="score">
-    ${healthScore == null ? '' : `<div class="ring-wrap">${ring}<div class="ring-n">${healthScore}</div><div class="ring-l">Health score</div></div>
-    <div class="score-c">${rows.length} markers checked</div>`}
-  </div>
+  ${healthScore == null ? '' : `<div class="score">
+    <div class="ring-wrap">${ring}<div class="ring-n">${healthScore}</div><div class="ring-l">Health score</div></div>
+    <div class="score-c">${rows.length} markers checked</div>
+  </div>`}
 </div>
 ${rows.length ? `<div class="tiles">${tiles.map(([l, v, k]) => `
   <div class="tile"><div class="tile-v" style="color:${LEVEL[k].num}">${v}</div><div class="tile-l">${l}</div></div>`).join('')}
@@ -819,6 +816,7 @@ body{font-family:"DejaVu Sans",Verdana,Geneva,sans-serif;color:var(--ink);font-s
 
 /* 03 summary */
 .sum-top{display:grid;grid-template-columns:322pt 165pt;gap:17.5pt;margin-top:24pt}
+.sum-top.no-score{grid-template-columns:1fr}
 .hero{height:258pt;background:var(--dark);border-radius:26pt;padding:25pt 25pt 0;color:#fff}
 .hero-pill{display:inline-flex;align-items:center;gap:4pt;background:var(--dk2);color:#cce4d7;font-weight:700;font-size:6pt;padding:3.9pt 8pt;border-radius:99pt}
 .hero-pill i{width:3pt;height:3pt;border-radius:50%;background:var(--mint)}
