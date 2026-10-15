@@ -11,7 +11,7 @@
 // intentionally does not duplicate them.
 //
 // This file only fetches the data (summary/journey) and
-// handles the HEAVY-mode redirect/loading states; the screen itself is
+// handles loading states; the screen itself is
 // PatientTodayView, shared by both portal appearance themes (see its own
 // header comment) — formatShortDate/AskPreviuBar below are exported for it
 // to reuse rather than duplicating either.
@@ -29,7 +29,6 @@ import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { PatientAppShell } from '../components/PatientLayout';
 import { usePatient } from '../context/PatientContext';
-import { useHeavyAssistantRedirect } from '../hooks/useHeavyAssistantRedirect';
 import { fetchPatientSummary } from '../services/patientSummary';
 import { healthJourneyAPI, labTestOrderAPI } from '../services/api';
 import { labOrdersFrom, labTestReminders } from '../utils/labTestReminders';
@@ -100,7 +99,6 @@ function TodaySkeleton() {
 
 export default function PatientTodayPage() {
   const { patient, profile } = usePatient();
-  useHeavyAssistantRedirect(profile?.assistantMode);
 
   const [summary, setSummary] = useState(null); // null = loading
   const [journey, setJourney] = useState(null);
@@ -112,7 +110,6 @@ export default function PatientTodayPage() {
   useEffect(() => {
     if (fetchedRef.current) return;
     if (!patient?.id) return;
-    if (profile?.assistantMode === 'HEAVY') return; // redirecting away, don't bother fetching
     fetchedRef.current = true;
     const token = localStorage.getItem('previu_token');
     if (!token) return;
@@ -134,13 +131,9 @@ export default function PatientTodayPage() {
     labTestOrderAPI.list({ patientId: patient.id, size: 20 })
       .then(res => setLabOrders(labOrdersFrom(res.data)))
       .catch(() => setLabOrders([]));
-  }, [patient?.id, profile?.assistantMode]);
+  }, [patient?.id]);
 
   if (!patient) return null; // PatientRoute already guards this route
-  // HEAVY patients are being redirected to the external chat by
-  // useHeavyAssistantRedirect above — render nothing rather than flashing
-  // the Light-mode Today content while that navigation is in flight.
-  if (profile?.assistantMode === 'HEAVY') return null;
 
   const loading = summary === null || journey === null;
   // Settings → Today screen. METRIC (the original screen) unless the patient

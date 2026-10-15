@@ -206,13 +206,9 @@ export function PatientTopbar({ breadcrumbs = [], onMenuToggle }) {
 export function PatientSidebar({ isOpen, onClose }) {
   let lastSection = null;
   const location = useLocation();
-  const { plan, careTeam, careNavigator, profile } = usePatient();
+  const { plan, careTeam, careNavigator } = usePatient();
 
-  // Today is the light-mode landing screen (PatientTodayPage) — a HEAVY
-  // patient is redirected off every in-app screen (useHeavyAssistantRedirect)
-  // and has nothing to see there, so it doesn't belong in their sidebar.
-  const navItems = PATIENT_NAV.filter(item =>
-    item.to !== '/patient/today' || profile?.assistantMode !== 'HEAVY');
+  const navItems = PATIENT_NAV;
 
   return (
     <aside className={`sidebar${isOpen ? ' open' : ''}`}>

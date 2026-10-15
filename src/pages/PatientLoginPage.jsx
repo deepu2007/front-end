@@ -5,7 +5,6 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { usePatient } from '../context/PatientContext';
 import previuLogo from '../assets/previu-logo.jpeg';
-import { HEAVY_CHAT_URL } from '../hooks/useHeavyAssistantRedirect';
 
 const API_BASE = process.env.REACT_APP_API_URL
   || 'https://previuagenticplatform-production.up.railway.app/api';
@@ -86,11 +85,8 @@ function ErrorMsg({ msg }) {
  * missing and links to it, instead of by a redirect the patient has already
  * declined once.
  *
- * @returns {Promise<string>} HEAVY_CHAT_URL for a patient on the HEAVY
- *          assistant setting, '/patient/onboarding' on a true first login
- *          otherwise, '/patient/today' every time after. A caller must send
- *          an `http`-prefixed result to `window.location.href`, not
- *          `navigate()` — it is a different origin, outside this app's router.
+ * @returns {Promise<string>} '/patient/onboarding' on a true first login,
+ *          '/patient/today' every time after.
  */
 export async function resolvePostLoginRoute(patientId) {
   if (!patientId) return '/patient/onboarding';
@@ -105,7 +101,6 @@ export async function resolvePostLoginRoute(patientId) {
     if (!res.ok) throw new Error(`patient → ${res.status}`);
 
     const data = await res.json();
-    if (data?.assistantMode === 'HEAVY') return HEAVY_CHAT_URL;
     return data?.onboardingSeenAt ? '/patient/today' : '/patient/onboarding';
   } catch {
     // Fail towards the portal, not towards onboarding. A returning patient
@@ -117,7 +112,7 @@ export async function resolvePostLoginRoute(patientId) {
 }
 
 // A patient route is a same-origin path this app's router handles; anything
-// else (HEAVY_CHAT_URL today) is a different origin that needs a real
+// else is a different origin that needs a real
 // navigation, not react-router's navigate().
 export function goToPostLoginRoute(navigate, route) {
   if (/^https?:\/\//.test(route)) {

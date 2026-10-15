@@ -22,7 +22,6 @@ import {
   HEALTH_PROFILE_ANCHOR,
   SYMPTOM_LOG_ANCHOR,
 } from '../utils/patientProfileCompleteness';
-import { HEAVY_CHAT_URL } from '../hooks/useHeavyAssistantRedirect';
 
 // Which in-page tab each section's anchor lives under — the profile-gate
 // deep-links here (#health-profile, #symptom-log) expecting the target
@@ -188,16 +187,6 @@ export default function PatientSettingsPage() {
   }, [profile]);
   const [profileSaving, setProfileSaving] = useState(false);
   const [profileMsg,    setProfileMsg]    = useState({ type: '', text: '' });
-
-  // Ask Previu experience — HEAVY (default) sends the patient to the
-  // external full chat experience; LIGHT shows the in-app assistant screen.
-  const [assistantMode,   setAssistantMode]   = useState(profile?.assistantMode || 'HEAVY');
-  const [assistantSaving, setAssistantSaving] = useState(false);
-  const [assistantMsg,    setAssistantMsg]    = useState({ type: '', text: '' });
-
-  React.useEffect(() => {
-    if (profile?.assistantMode) setAssistantMode(profile.assistantMode);
-  }, [profile?.assistantMode]);
 
   // Portal appearance — LIGHT (default, existing design) or DARK (new theme).
   const [theme,       setTheme]       = useState(profile?.theme || 'LIGHT');
@@ -438,26 +427,6 @@ export default function PatientSettingsPage() {
       setProfileMsg({ type: 'error',
         text: err.response?.data?.message || 'Failed to update profile. Please try again.' });
     } finally { setProfileSaving(false); }
-  }
-
-  // ── Ask Previu experience ─────────────────────────────────────────
-  async function handleAssistantModeChange(mode) {
-    if (mode === assistantMode || assistantSaving) return;
-    setAssistantSaving(true); setAssistantMsg({ type: '', text: '' });
-    try {
-      await api.put(`/patients/${patient.id}`, { assistantMode: mode });
-      setAssistantMode(mode);
-      refreshProfile();
-      if (mode === 'HEAVY') {
-        // Heavy has no in-app screen to return to — leave straight away.
-        window.location.href = HEAVY_CHAT_URL;
-        return;
-      }
-      setAssistantMsg({ type: 'success', text: 'Assistant experience updated.' });
-    } catch (err) {
-      setAssistantMsg({ type: 'error',
-        text: err.response?.data?.message || 'Failed to update. Please try again.' });
-    } finally { setAssistantSaving(false); }
   }
 
   // ── Appearance (theme) ──────────────────────────────────────────────────
@@ -799,67 +768,6 @@ export default function PatientSettingsPage() {
       </div>
 
       <div style={{ display: activeTab === 'preferences' ? 'block' : 'none' }}>
-      {/* ── Ask Previu experience ── */}
-      <Section title="🤖 Ask Previu">
-        {assistantMsg.text && (
-          <div style={{
-            padding: '10px 14px', borderRadius: 8, fontSize: 13, marginBottom: 16,
-            background: assistantMsg.type === 'success' ? 'var(--green-bg)' : 'var(--red-bg)',
-            color:      assistantMsg.type === 'success' ? 'var(--green)' : 'var(--red)',
-            border:     `1px solid ${assistantMsg.type === 'success' ? 'var(--green)' : 'var(--red)'}`,
-          }}>
-            {assistantMsg.type === 'success' ? '✓ ' : '⚠️ '}{assistantMsg.text}
-          </div>
-        )}
-        <div style={{ fontSize: 13, color: 'var(--text-secondary)', marginBottom: 16, lineHeight: 1.6 }}>
-          Choose how Previu's assistant shows up for you.
-        </div>
-        <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap' }}>
-          {[
-            { value: 'LIGHT', label: 'Light',
-              desc: "A quick summary screen with shortcuts to book appointments, order lab tests, and check your care plan." },
-            { value: 'HEAVY', label: 'Heavy',
-              desc: 'Skip the summary screen and go straight into a full conversation with Previu.' },
-          ].map(opt => {
-            const selected = assistantMode === opt.value;
-            return (
-              <div
-                key={opt.value}
-                className="card"
-                role="button"
-                tabIndex={0}
-                aria-pressed={selected}
-                aria-disabled={assistantSaving}
-                onClick={() => handleAssistantModeChange(opt.value)}
-                onKeyDown={e => {
-                  if (!assistantSaving && (e.key === 'Enter' || e.key === ' ')) {
-                    e.preventDefault();
-                    handleAssistantModeChange(opt.value);
-                  }
-                }}
-                style={{
-                  flex: '1 1 220px', marginBottom: 0,
-                  cursor: assistantSaving ? 'not-allowed' : 'pointer',
-                  border: `2px solid ${selected ? 'var(--brand-accent)' : 'var(--border)'}`,
-                  opacity: assistantSaving && !selected ? 0.6 : 1,
-                  transition: 'border-color 0.15s',
-                }}
-              >
-                <div style={{
-                  fontFamily: 'var(--font-display)', fontSize: 15, fontWeight: 700,
-                  color: 'var(--text-primary)', marginBottom: 6,
-                }}>
-                  {selected ? '✓ ' : ''}{opt.label}
-                </div>
-                <div style={{ fontSize: 12.5, color: 'var(--text-secondary)', lineHeight: 1.5 }}>
-                  {opt.desc}
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      </Section>
-
       {/* ── Install on a phone ── */}
       <Section title="📲 Install the app">
         <InstallAppSection />
