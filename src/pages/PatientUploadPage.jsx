@@ -25,6 +25,7 @@ import { usePatient } from '../context/PatientContext';
 import { healthRecordAPI } from '../services/api';
 import { useAutoTriage, TRIAGE_STAGES, isScanImage } from '../components/healthrecords/useAutoTriage';
 import PhotoQualityNotice, { usePhotoQuality } from '../components/healthrecords/PhotoQualityNotice';
+import PhotoCapture from '../components/healthrecords/PhotoCapture';
 import IdentityMismatchModal from '../components/healthrecords/IdentityMismatchModal';
 import { RECORD_TYPES } from '../constants/recordTypes';
 import Icon from '../components/Icon';
@@ -68,6 +69,7 @@ export default function PatientUploadPage() {
   const [uploading,  setUploading]  = useState(false);
   const [error,      setError]      = useState('');
   const photoProblems = usePhotoQuality(file, recordType);
+  const [capturing, setCapturing] = useState(false);
 
   // useAutoTriage declared before useEffect that references its state values
   const {
@@ -400,6 +402,10 @@ export default function PatientUploadPage() {
             onChange={e => handleFileSelect(e.target.files[0])}
           />
 
+          <div style={{ marginBottom: 10 }}>
+            <button type="button" className="btn btn-ghost btn-sm" onClick={() => setCapturing(true)}>Take a photo of a paper report</button>
+          </div>
+          {capturing && <PhotoCapture onClose={() => setCapturing(false)} onCapture={(f) => { setCapturing(false); handleFileSelect(f); }} />}
           <PhotoQualityNotice problems={photoProblems} file={file} recordType={recordType} />
 
           {/* Record type grid */}

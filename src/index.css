@@ -4032,6 +4032,30 @@ tr.row-link:focus-visible { outline: 2px solid var(--teal); outline-offset: -2px
 .dialog-sub   { font-size: 13px; color: var(--text-secondary); margin-bottom: 16px; }
 .dialog-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 18px; }
 
+/* Guided photo capture (healthrecords/PhotoCapture): the live camera with a page-shaped frame to fill. */
+.capture-dialog { width: min(560px, 100%); }
+.capture-stage {
+  position: relative;
+  background: var(--brand-dark);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  aspect-ratio: 4 / 3;
+}
+.capture-video { width: 100%; height: 100%; object-fit: contain; display: block; }
+.capture-frame {
+  position: absolute;
+  top: 4%;
+  bottom: 4%;
+  left: 50%;
+  aspect-ratio: 1 / 1.414;
+  transform: translateX(-50%);
+  border: 2px dashed var(--brand-accent);
+  border-radius: var(--radius-sm);
+  pointer-events: none;
+}
+.capture-meter { min-height: 28px; margin-top: 12px; display: flex; align-items: center; }
+.capture-preview { width: 100%; max-height: 52vh; object-fit: contain; border-radius: var(--radius-md); margin-bottom: 12px; background: var(--bg-subtle); }
+
 /* Type-ahead search picker (chat/PatientSearchPicker, chat/SubscriberSearchPicker).
    A .dialog with no padding laid out as a column: the header and search box
    stay put and only the results list scrolls. */
