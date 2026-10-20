@@ -28,10 +28,9 @@
 // three different problems rather than one — Recommended IS the actionable
 // subset of exactly those two buckets, just narrower (it excludes acute
 // markers and anything without a reviewed retest window). The navigator and
-// doctor portals keep the full stacked breakdown; a clinician reviewing a
-// chart wants to see every stale/untested marker at once, not just the ones
-// with a defined retest cadence, the way a patient being told what to book
-// does.
+// doctor portals show three tabs — Current Markers, Recommended, Stale
+// and Never Tested — so a clinician still reaches every
+// stale/untested marker, not just the ones with a defined retest cadence.
 //
 // Read-only. Does not affect, and is not affected by, any risk score shown
 // elsewhere on this patient — see EffectivePanelAssembler's own Javadoc for
@@ -445,6 +444,8 @@ export default function EffectivePanelTab({ patient, patientView = false, marker
   // Only meaningful when patientView — the navigator/doctor view still
   // shows every section at once, same as before.
   const [activeTab, setActiveTab] = useState('Current');
+  // Navigator/doctor view: Current Markers / Recommended / Stale / Never Tested.
+  const [navTab, setNavTab] = useState('Current');
 
   const load = useCallback(async () => {
     if (!patient?.id) return;
@@ -498,23 +499,30 @@ export default function EffectivePanelTab({ patient, patientView = false, marker
   }
 
   const neverTestedGroups = groupByDomain(panel.neverTested || []);
+  const recommendations = panel.recommendations || [];
+  const tabs = [
+    { key: 'Current',     label: 'Current Markers', count: panel.fresh.length },
+    { key: 'Recommended', label: 'Recommended',     count: recommendations.length },
+    { key: 'Stale',       label: 'Stale',           count: panel.stale.length },
+    { key: 'NeverTested', label: 'Never Tested',    count: panel.neverTested.length },
+  ];
 
   return (
     <div>
-        <div className="stats-row" style={{ gridTemplateColumns: 'repeat(3, 1fr)' }}>
-          <div className="stat-card">
-            <div className="stat-label">Fresh</div>
-            <div className="stat-value" style={{ fontSize: 24, color: 'var(--green)' }}>{panel.fresh.length}</div>
-          </div>
-          <div className="stat-card">
-            <div className="stat-label">Stale</div>
-            <div className="stat-value" style={{ fontSize: 24, color: 'var(--amber-text)' }}>{panel.stale.length}</div>
-          </div>
-          <div className="stat-card">
-            <div className="stat-label">Never Tested</div>
-            <div className="stat-value" style={{ fontSize: 24, color: 'var(--text-muted)' }}>{panel.neverTested.length}</div>
-          </div>
-        </div>
+      <div className="tabs-bar" role="tablist" style={{ marginBottom: 18 }}>
+        {tabs.map(t => (
+          <button
+            key={t.key}
+            type="button"
+            role="tab"
+            aria-selected={navTab === t.key}
+            className={`tab-btn${navTab === t.key ? ' active' : ''}`}
+            onClick={() => setNavTab(t.key)}
+          >
+            {t.label} ({t.count})
+          </button>
+        ))}
+      </div>
 
       {!hasAnyData && (
         <div className="card">
@@ -526,93 +534,114 @@ export default function EffectivePanelTab({ patient, patientView = false, marker
         </div>
       )}
 
-      {(!patientView || activeTab === 'Recommended') && (
-        panel.recommendations?.length > 0 ? (
+      {navTab === 'Recommended' && (
+        recommendations.length > 0 ? (
           <div className="card" style={{ marginBottom: 18 }}>
-            {!patientView && <div className="card-title">Recommended Retests ({panel.recommendations.length})</div>}
+            <div className="card-title">Recommended Retests ({recommendations.length})</div>
             <div style={{ fontSize: 12.5, color: 'var(--text-muted)', marginBottom: 12 }}>
-              {patientView
-                ? 'Worth ordering on your next visit — either aged out of their retest window, or never drawn for you before.'
-                : 'Worth ordering on the next visit — either aged out of their retest window or never ' +
-                  'drawn for this patient. Excludes acute markers and anything without a clinically ' +
-                  'reviewed retest window, so this list is deliberately narrower than Stale + Never Tested.'}
+              Worth ordering on the next visit — either aged out of their retest window or never
+              drawn for this patient. Excludes acute markers and anything without a clinically
+              reviewed retest window, so this list is deliberately narrower than Stale + Never Tested.
             </div>
             <table className="stack-table">
               <thead><tr><th>Marker</th><th>Reason</th><th>Detail</th></tr></thead>
               <tbody>
-                {panel.recommendations.map(r => <RecommendationRow key={r.canonicalCode} rec={r} />)}
+                {recommendations.map(r => <RecommendationRow key={r.canonicalCode} rec={r} />)}
               </tbody>
             </table>
           </div>
-        ) : patientView && hasAnyData && (
+        ) : (
           <div className="card">
             <div className="empty-state">
               <div className="empty-icon empty-icon--badge" aria-hidden="true"><Icon name="vial" size={20} /></div>
               <div className="empty-title">Nothing to retest right now</div>
-              <div className="empty-desc">You're up to date — nothing on this list is aged out or overdue.</div>
+              <div className="empty-desc">Nothing on this list is aged out or overdue.</div>
             </div>
           </div>
         )
       )}
 
-      {(!patientView || activeTab === 'Current') && (
-        panel.fresh.length > 0 ? (
+      {navTab === 'Current' && hasAnyData && (
+        <>
+          {panel.fresh.length > 0 ? (
+            <div className="card" style={{ marginBottom: 18 }}>
+              <div className="card-title"><Icon name="check" size={14} /> Current ({panel.fresh.length})</div>
+              <table className="stack-table">
+                <thead><tr><th>Marker</th><th>Value</th><th>Status</th><th>Drawn</th></tr></thead>
+                <tbody>
+                  {panel.fresh.map(m => <MarkerRow key={m.canonicalCode} marker={m} />)}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <div className="card" style={{ marginBottom: 18 }}>
+              <div className="empty-state">
+                <div className="empty-icon empty-icon--badge" aria-hidden="true"><Icon name="vial" size={20} /></div>
+                <div className="empty-title">No current markers yet</div>
+                <div className="empty-desc">Nothing on file is within its valid window right now.</div>
+              </div>
+            </div>
+          )}
+
+        </>
+      )}
+
+      {navTab === 'Stale' && hasAnyData && (
+        panel.stale.length > 0 ? (
           <div className="card" style={{ marginBottom: 18 }}>
-            {!patientView && <div className="card-title"><Icon name="check" size={14} /> Current ({panel.fresh.length})</div>}
+            <div className="card-title">Stale — on file, but aged out ({panel.stale.length})</div>
+            <div style={{ fontSize: 12.5, color: 'var(--text-muted)', marginBottom: 12 }}>
+              A real value exists for these — it's just old enough that it may no longer reflect
+              the patient's current state. Shown here rather than hidden, so "no current data" and
+              "no data at all" don't look the same.
+            </div>
             <table className="stack-table">
-              <thead><tr><th>Marker</th><th>Value</th><th>Status</th><th>Drawn</th></tr></thead>
+              <thead><tr><th>Marker</th><th>Value</th><th>Status</th><th>Drawn</th><th>Window</th></tr></thead>
               <tbody>
-                {panel.fresh.map(m => <MarkerRow key={m.canonicalCode} marker={m} />)}
+                {panel.stale.map(m => <MarkerRow key={m.canonicalCode} marker={m} showOverdue />)}
               </tbody>
             </table>
           </div>
-        ) : patientView && hasAnyData && (
+        ) : (
           <div className="card">
             <div className="empty-state">
               <div className="empty-icon empty-icon--badge" aria-hidden="true"><Icon name="vial" size={20} /></div>
-              <div className="empty-title">No current markers yet</div>
-              <div className="empty-desc">Nothing on file is within its valid window right now.</div>
+              <div className="empty-title">No stale markers</div>
+              <div className="empty-desc">Nothing on file has aged out of its valid window.</div>
             </div>
           </div>
         )
       )}
 
-      {!patientView && panel.stale.length > 0 && (
-        <div className="card" style={{ marginBottom: 18 }}>
-          <div className="card-title">Stale — on file, but aged out ({panel.stale.length})</div>
-          <div style={{ fontSize: 12.5, color: 'var(--text-muted)', marginBottom: 12 }}>
-            A real value exists for these — it's just old enough that it may no longer reflect
-            the patient's current state. Shown here rather than hidden, so "no current data" and
-            "no data at all" don't look the same.
-          </div>
-          <table className="stack-table">
-            <thead><tr><th>Marker</th><th>Value</th><th>Status</th><th>Drawn</th><th>Window</th></tr></thead>
-            <tbody>
-              {panel.stale.map(m => <MarkerRow key={m.canonicalCode} marker={m} showOverdue />)}
-            </tbody>
-          </table>
-        </div>
-      )}
-
-      {!patientView && neverTestedGroups.length > 0 && (
-        <div className="card">
-          <div className="card-title">◌ Never Tested ({panel.neverTested.length})</div>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-            {neverTestedGroups.map(([domain, codes]) => (
-              <div key={domain}>
-                <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-muted)',
-                  textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: 6 }}>
-                  {domain}
+      {navTab === 'NeverTested' && (
+        neverTestedGroups.length > 0 ? (
+          <div className="card">
+            <div className="card-title">◌ Never Tested ({panel.neverTested.length})</div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+              {neverTestedGroups.map(([domain, codes]) => (
+                <div key={domain}>
+                  <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-muted)',
+                    textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: 6 }}>
+                    {domain}
+                  </div>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                    {codes.map(code => (
+                      <span key={code} className="badge badge-unknown">{code}</span>
+                    ))}
+                  </div>
                 </div>
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-                  {codes.map(code => (
-                    <span key={code} className="badge badge-unknown">{code}</span>
-                  ))}
-                </div>
-              </div>
-            ))}
+              ))}
+            </div>
           </div>
-        </div>
+        ) : (
+          <div className="card">
+            <div className="empty-state">
+              <div className="empty-icon empty-icon--badge" aria-hidden="true"><Icon name="vial" size={20} /></div>
+              <div className="empty-title">Every marker has been tested</div>
+              <div className="empty-desc">No marker is missing a baseline for this patient.</div>
+            </div>
+          </div>
+        )
       )}
     </div>
   );
