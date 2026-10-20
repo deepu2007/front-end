@@ -225,7 +225,7 @@ export const buildPatientPrintHtml = ({
         level: m.status === 'bad' ? 'RED' : m.status === 'warn' ? 'AMBER' : 'OPTIMAL' }));
   const inLevels = (levels) => rows.filter(r => levels.includes(r.level));
   const attention = inLevels(['CRITICAL', 'RED']);
-  const watching = inLevels(['WATCHFUL', 'AMBER']);
+  const watching = inLevels(['AMBER']);                    // "Worth watching" lists Amber only
   const optimal = showOptimal ? inLevels(['OPTIMAL']) : [];
   const count = (levels) => inLevels(levels).length;
 
@@ -247,7 +247,7 @@ export const buildPatientPrintHtml = ({
 
   const HERO = {
     GREEN: { pill: 'Most results are healthy',
-      head: attention.length + watching.length ? 'You have a strong foundation. A few markers need focused attention.' : 'You have a strong foundation. Keep it going.',
+      head: attention.length + count(['WATCHFUL', 'AMBER']) ? 'You have a strong foundation. A few markers need focused attention.' : 'You have a strong foundation. Keep it going.',
       line: 'Keep up your current habits and re-test as advised.' },
     AMBER: { pill: 'Some results need attention',
       head: 'Most of your picture is steady. A few results are worth acting on.',
