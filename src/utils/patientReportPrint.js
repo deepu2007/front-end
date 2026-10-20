@@ -47,6 +47,7 @@ import {
   MIN_PROJECTION_GAP_MONTHS,
 } from './triageUtils';
 import { buildOverallTrajectory, overallTrajectoryHtml } from './overallTrajectory';
+import { healthScoreCardHtml } from './healthScoreChart';
 
 // ── small helpers ──────────────────────────────────────────────────────────
 
@@ -190,6 +191,8 @@ export const buildPatientPrintHtml = ({
   m3 = { scored: [], unscored: [], systems: {} },
   // Optimal markers (the "healthy foundation") are listed only when asked for.
   showOptimal = false,
+  // The patient's health journey: when it has a scored report the Trajectory page draws the Overview tab's Health Score graph.
+  journey = null,
   helpers,
 }) => {
   const { parseHistoryMarkers, pickTrajectoryMarkers } = helpers;
@@ -473,11 +476,15 @@ ${titleBlock(`${sMarkers} / Markers`, 'Your healthy foundation', i === 0 && !opt
       badNames.length ? `${joinList(badNames.slice(0, 2))} ${badNames.slice(0, 2).length === 1 ? 'remains a' : 'remain the'} key signal${badNames.slice(0, 2).length === 1 ? '' : 's'} to review with your physician.` : '',
     ].filter(Boolean).join(' ');
 
-    const overallData = buildOverallTrajectory(triage, history, currentDrawDate);
-    const overallCard = overallData ? `<div class="tover">${overallTrajectoryHtml(overallData, {
-      ink: '#17231d', muted: '#6c7b72', line: '#dce5dc', dark: '#173f30', good: '#286a49', goodBg: '#e0f0e5',
-      bad: '#bd5c56', badBg: '#f7e7e4', amber: '#9d7129', card: '#fffefa', font: "'DejaVu Sans',Verdana,Geneva,sans-serif",
-    })}</div>` : '';
+    const overallPal = {
+      ink: '#17231d', muted: '#6c7b72', line: '#dce5dc', border: '#dce5dc', dark: '#173f30', good: '#286a49', goodBg: '#e0f0e5',
+      bad: '#bd5c56', badBg: '#f7e7e4', amber: '#b8892f', teal: '#0f7468', card: '#fffefa', surface: '#fffefa',
+      font: "'DejaVu Sans',Verdana,Geneva,sans-serif",
+    };
+    const scoreGraph = journey ? healthScoreCardHtml(journey, overallPal) : '';
+    const overallData = scoreGraph ? null : buildOverallTrajectory(triage, history, currentDrawDate);
+    const overallCard = scoreGraph ? `<div class="tover">${scoreGraph}</div>`
+      : overallData ? `<div class="tover">${overallTrajectoryHtml(overallData, overallPal)}</div>` : '';
     addPage('traj-intro', 'Trajectory intelligence', `
 <div class="tdark">
   <div class="kick light">${esc(sTraj)} / Trajectory</div>

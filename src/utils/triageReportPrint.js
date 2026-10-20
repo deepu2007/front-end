@@ -116,7 +116,7 @@ const M3_UNSCORED = {
   NOT_IN_PANEL:          'not in the scoring panel',
 };
 
-export const buildPrintHtml = (reportId, patient, triage, markers, missing, healthRecord, rawHistory = [], m3 = { scored: [], unscored: [], systems: {} }, readOnly = false, showOptimal = false) => {
+export const buildPrintHtml = (reportId, patient, triage, markers, missing, healthRecord, rawHistory = [], m3 = { scored: [], unscored: [], systems: {} }, readOnly = false, showOptimal = false, journey = null) => {
   const history = priorDraws(rawHistory, triage, healthRecord?.drawDate || triage.drawDate || triage.createdAt);
   const level = rl(triage.consensusRiskLevel);
   const score = triage.consensusRiskScore ?? 0;
@@ -154,7 +154,7 @@ export const buildPrintHtml = (reportId, patient, triage, markers, missing, heal
   // layout below is the staff report.
   if (readOnly) {
     return buildPatientPrintHtml({
-      reportId, patient, triage, markers, missing, healthRecord, history, m3, showOptimal,
+      reportId, patient, triage, markers, missing, healthRecord, history, m3, showOptimal, journey,
       helpers: {
         parseHistoryMarkers: (h) => buildMarkers(parseJson(h.claudeRawResponse)),
         pickTrajectoryMarkers,
