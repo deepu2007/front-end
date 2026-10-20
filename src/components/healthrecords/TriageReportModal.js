@@ -1640,6 +1640,13 @@ function TrajectoryTab({ triage, markers, history, healthRecord, patient, readOn
           capability icons) is PDF-only — see the Trajectory section in
           triageReportPrint.js. The screen goes straight to the charts. */}
 
+      {/* Same risk-score graphic as the Overview tab (staff only, like there). */}
+      {!readOnly && (
+        <div style={{ marginBottom:20 }}>
+          <RiskSummary triage={triage} markers={markers} />
+        </div>
+      )}
+
       {/* Trajectory charts */}
       {charts.length > 0
         ? charts.map((c, i) => <TrajectoryCard key={i} {...c} readOnly={readOnly} />)
