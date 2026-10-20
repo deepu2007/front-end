@@ -7,6 +7,8 @@
 import React, { useState, useEffect, useCallback, useRef, Component } from 'react';
 import { createPortal } from 'react-dom';
 import { buildOverallTrajectory, overallTrajectoryHtml } from '../../utils/overallTrajectory';
+import { HealthScoreHero } from '../../pages/PatientTodayView';
+import { healthJourneyAPI } from '../../services/api';
 import { healthRecordAPI } from '../../services/api';
 import Sparkline from '../Sparkline';
 import { useAuth } from '../../context/AuthContext';
@@ -1581,6 +1583,20 @@ function TrajectoryTab({ triage, markers, history, healthRecord, patient, readOn
   const score = triage.consensusRiskScore ?? 0;
   const hasHistory = history && history.length > 0;
 
+  // The Health Score graph from the patient's Overview tab (same component, same journey data), staff only.
+  // If the journey can't be loaded or has no scored report, the plain overall-trajectory card below stands in.
+  const [journey, setJourney] = useState(null);
+  const journeyPatientId = patient?.id;
+  useEffect(() => {
+    if (readOnly || !journeyPatientId) return undefined;
+    let cancelled = false;
+    healthJourneyAPI.get(journeyPatientId)
+      .then(res => { if (!cancelled) setJourney(res?.data ?? null); })
+      .catch(() => { if (!cancelled) setJourney(null); });
+    return () => { cancelled = true; };
+  }, [journeyPatientId, readOnly]);
+  const showScoreGraph = !!journey && (journey.milestones || []).some(m => m.score != null);
+
   // Debug: log history to confirm data is flowing (remove after verification)
   if (process.env.NODE_ENV !== 'production') {
     console.log('[Trajectory] history items:', history.length,
@@ -1648,7 +1664,12 @@ function TrajectoryTab({ triage, markers, history, healthRecord, patient, readOn
           triageReportPrint.js. The screen goes straight to the charts. */}
 
       {/* Overall health trajectory — the Overview's score, drawn across draws as in the PDF design (staff only, like the Overview score). */}
-      {!readOnly && overallHtml && (
+      {!readOnly && showScoreGraph && (
+        <div style={{ marginBottom:20 }}>
+          <HealthScoreHero patient={patient} journey={journey} showGreeting={false} />
+        </div>
+      )}
+      {!readOnly && !showScoreGraph && overallHtml && (
         <div style={{ marginBottom:20 }} dangerouslySetInnerHTML={{ __html: overallHtml }} />
       )}
 
