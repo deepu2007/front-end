@@ -370,6 +370,14 @@ export const buildPatientPrintHtml = ({
   </tbody>
 </table>`;
   const groupHead = (title, k) => `<div class="grp-h"><span>${esc(title)}</span>${k == null ? '' : `<em>${k} MARKER${k === 1 ? '' : 'S'}</em>`}</div>`;
+  const needChip = attention.length
+    ? chip(`${attention.length} need attention`, 'red') : chip('Nothing needs attention', 'good');
+  // The organ-level result, at the start of the results: each body system at its most concerning marker's level.
+  const sysCards = systems.length ? `
+<p class="lead">Each body system is classified by its most concerning marker.</p>
+<div class="sys">${systems.map(([sys, sev]) => `
+  <div class="sys-c"><div class="sys-n">${esc(systemLabel(sys))}</div><div class="sys-v" style="color:${(LEVEL[levelWord(sev)] || LEVEL.OPTIMAL).fg}">${esc(cap(levelWord(sev)))}</div></div>`).join('')}
+</div>` : '';
   const card = (title, k, body) => `<div class="gcard">${groupHead(title, k)}${body}</div>`;
 
   // Results pages. Page 2 holds the attention list, then the
@@ -380,7 +388,8 @@ export const buildPatientPrintHtml = ({
   const ROW_H = 29, CARD_OVER = 96;                        // a row; a card's padding, heading, table header and gap
   const resultPages = [];
   let cur = { att: [], watch: [], attCont: false, watchCont: false };
-  let room = PAGE_ROOM;
+  const sysCost = systems.length ? 22 + Math.ceil(systems.length / 4) * 52.5 : 0;
+  let room = PAGE_ROOM - sysCost;
   const nextPage = () => { resultPages.push(cur); cur = { att: [], watch: [], attCont: false, watchCont: false }; room = PAGE_ROOM; };
   const flow = (rows, key, rowH) => {
     let i = 0;
@@ -404,7 +413,8 @@ export const buildPatientPrintHtml = ({
   resultPages.push(cur);
 
   resultPages.forEach((pg, i) => addPage('', 'Health intelligence report', `
-${titleBlock(`${sMarkers} / Markers`, 'Results at a glance', i === 0 ? '' : chip('Continued', 'good', false))}
+${titleBlock(`${sMarkers} / Markers`, 'Results at a glance', i === 0 ? needChip : chip('Continued', 'good', false))}
+${i === 0 ? sysCards : ''}
 ${pg.att.length ? card(pg.attCont ? 'Needs attention (continued)' : 'Needs attention', pg.attCont ? null : attention.length, tbl(pg.att, { big: true, cols: 'att' })) : ''}
 ${pg.watch.length ? card(pg.watchCont ? 'Worth watching (continued)' : 'Worth watching', pg.watchCont ? null : watching.length, tbl(pg.watch)) : ''}
 ${pg.opt && pg.opt.length ? card('Your healthy foundation', optimal.length, tbl(pg.opt)) : ''}`));
@@ -753,6 +763,10 @@ body{font-family:"DejaVu Sans",Verdana,Geneva,sans-serif;color:var(--ink);font-s
 .lvl.lv-red{background:#f7e7e4}.lvl.lv-red .lvl-t{color:#bd5c56}
 .lvl.lv-critical{background:#eedfdf}.lvl.lv-critical .lvl-t{color:#923c3c}
 /* 04+ markers */
+.sys{display:grid;grid-template-columns:repeat(4,1fr);gap:8.9pt;margin-top:13.6pt}
+.sys-c{height:43.5pt;background:var(--card);border:.75pt solid var(--line);border-radius:12pt;padding:11pt 12pt 0}
+.sys-n{font-size:5.4pt;color:var(--muted)}
+.sys-v{font-weight:700;font-size:6.4pt;margin-top:5.5pt}
 .gcard{background:var(--card);border:.75pt solid var(--line);border-radius:17pt;padding:14pt 14pt 6pt;margin-top:15pt}
 .gcard:first-of-type{margin-top:19pt}
 .grp-h{display:flex;justify-content:space-between;align-items:baseline}
