@@ -10,6 +10,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { AppShell } from '../components/Layout';
 import EmptyState from '../components/EmptyState';
+import IdentityMismatchModal from '../components/healthrecords/IdentityMismatchModal';
 import { scanQualityAPI, healthRecordAPI } from '../services/api';
 import { useToast } from '../context/ToastContext';
 import {
@@ -182,6 +183,9 @@ function Approved() {
   const [items, setItems] = useState(null);
   const [error, setError] = useState('');
   const [polls, setPolls] = useState(0);
+  const { toast } = useToast();
+  const [busyId, setBusyId] = useState(null);
+  const [mismatch, setMismatch] = useState(null);       // { item, extractedText, data } while the identity dialog is open
   useEffect(() => {
     let live = true;
     scanQualityAPI.approved()
@@ -198,12 +202,60 @@ function Approved() {
     return () => clearTimeout(t);
   }, [running, polls]);
 
+  // Same check the upload flow runs: submitting the record's own text again returns the name/age the report prints against the profile.
+  const openConfirmIdentity = async (item) => {
+    if (busyId) return;
+    setBusyId(item.recordId);
+    try {
+      const full = await healthRecordAPI.get(item.patientId, item.recordId);
+      const extractedText = full.data.extractedText;
+      if (!extractedText) { toast.error('This report has no text to check. Re-upload it from the patient\'s Health records.'); return; }
+      try {
+        await healthRecordAPI.saveExtractedText(item.patientId, item.recordId, extractedText);
+        setPolls((n) => n + 1);                          // nothing to confirm any more (the profile was corrected): just refresh
+      } catch (err) {
+        if (err.response?.status === 409 && err.response.data?.error === 'IDENTITY_MISMATCH') setMismatch({ item, extractedText, data: err.response.data });
+        else throw err;
+      }
+    } catch {
+      toast.error('Could not check this report. Please try again.');
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const confirmIdentity = async (comment) => {
+    const { item, extractedText } = mismatch;
+    const res = await healthRecordAPI.saveExtractedText(item.patientId, item.recordId, extractedText, true, comment);
+    setMismatch(null);
+    toast.success('Identity confirmed. Triage has started.');
+    // Confirming only saves the text; start triage now rather than leaving it for the scheduler. It runs on the server and can take minutes,
+    // so do not wait for it: the list below refreshes while it runs.
+    if (res.data?.processingStatus === 'EXTRACTED') healthRecordAPI.retryTriage(item.patientId, item.recordId).catch(() => {});
+    setPolls(0);
+    setItems((prev) => (prev || []).map((i) => (i.recordId === item.recordId ? { ...i, recordStatus: 'EXTRACTING' } : i)));
+  };
+
   if (error) return <div className="alert alert-error" role="alert">{error}</div>;
   if (!items) return <div className="skeleton" style={{ height: 120 }} />;
   if (items.length === 0) {
     return <EmptyState framed icon="check" title="Nothing approved yet" description="Checks you finish will be listed here with the date they were approved." />;
   }
   return (
+    <>
+    {mismatch && (
+      <IdentityMismatchModal
+        mismatch={{
+          extractedName: mismatch.data.extractedName, extractedAge: mismatch.data.extractedAge,
+          profileName: mismatch.data.profileName, profileAge: mismatch.data.profileAge,
+        }}
+        title="Confirm this report's identity"
+        description="This report's own details don't match the patient's profile. Confirm to proceed with triage anyway, or close this and re-upload or delete the document instead."
+        cancelLabel="Not now"
+        onConfirm={confirmIdentity}
+        onCancel={() => setMismatch(null)}
+      />
+    )}
     <div className="table-wrap">
       <table>
         <thead><tr><th>Patient</th><th>Report</th><th>Approved on</th><th>Approved by</th><th>Decisions</th><th>Report</th><th /></tr></thead>
@@ -223,9 +275,14 @@ function Approved() {
                 <td>{i.decisions}{i.addedResults > 0 ? ` + ${i.addedResults} added` : ''}</td>
                 <td>
                   <span className={`badge ${st.tone === 'ok' ? 'badge-active' : 'badge-pending'}`}>{st.text}</span>
-                  {i.recordStatus === 'AWAITING_IDENTITY_CONFIRMATION' && <div className="field-text">Open Health records to confirm this is the patient's report.</div>}
+                  {i.recordStatus === 'AWAITING_IDENTITY_CONFIRMATION' && <div className="field-text">The name or age on the report differs from the profile. Use Confirm identity if it is the patient's report.</div>}
                 </td>
                 <td style={{ whiteSpace: 'nowrap' }}>
+                  {i.recordStatus === 'AWAITING_IDENTITY_CONFIRMATION' && (
+                    <><button type="button" className="btn btn-primary btn-sm" disabled={busyId === i.recordId} onClick={() => openConfirmIdentity(i)}>
+                      {busyId === i.recordId ? 'Checking…' : 'Confirm identity'}
+                    </button>{' '}</>
+                  )}
                   <Link className="btn btn-ghost btn-sm" to={`/quality-check/${i.recordId}`}>View resolution</Link>{' '}
                   <Link className="btn btn-ghost btn-sm" to={`/patients/${i.patientId}?tab=${encodeURIComponent('Health Records')}`}>Health records</Link>
                 </td>
@@ -235,6 +292,7 @@ function Approved() {
         </tbody>
       </table>
     </div>
+    </>
   );
 }
 
