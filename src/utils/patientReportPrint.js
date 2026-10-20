@@ -37,6 +37,8 @@
 
 import {
   buildActionPlan,
+  buildConvergence,
+  deserializeCheckedState,
   deserializeActionPlan,
   buildMarkerChartData,
   trajectoryCoverage,
@@ -193,6 +195,9 @@ export const buildPatientPrintHtml = ({
   showOptimal = false,
   // The patient's health journey: when it has a scored report the Trajectory page draws the Overview tab's Health Score graph.
   journey = null,
+  // staff = true builds the clinician's version of the same document: same look and pages, with the clinical summary, every marker level,
+  // disease risk, convergence and clinical detail added, and the patient-only pages left out.
+  staff = false,
   helpers,
 }) => {
   const { parseHistoryMarkers, pickTrajectoryMarkers } = helpers;
@@ -228,7 +233,7 @@ export const buildPatientPrintHtml = ({
         level: m.status === 'bad' ? 'RED' : m.status === 'warn' ? 'AMBER' : 'OPTIMAL' }));
   const inLevels = (levels) => rows.filter(r => levels.includes(r.level));
   const attention = inLevels(['CRITICAL', 'RED']);
-  const watching = inLevels(['AMBER']);                    // "Worth watching" lists Amber only
+  const watching = inLevels(staff ? ['WATCHFUL', 'AMBER'] : ['AMBER']);   // patients: Amber only; staff see Watchful too
   const optimal = showOptimal ? inLevels(['OPTIMAL']) : [];
   const count = (levels) => inLevels(levels).length;
 
@@ -259,7 +264,14 @@ export const buildPatientPrintHtml = ({
       head: 'Some of your results need prompt attention.',
       line: 'Please review this report with your doctor or Previu care team soon.' },
   };
-  const hero = overall ? HERO[overall] : null;
+  const levelWordRisk = String(triage?.consensusRiskLevel || '').toUpperCase();
+  const riskNum = Number(triage?.consensusRiskScore);
+  const STAFF_PILL = { GREEN: 'Low overall risk', AMBER: 'Moderate overall risk', RED: 'High overall risk' };
+  const hero = staff && overall
+    ? { pill: STAFF_PILL[overall],
+        head: `${attention.length} marker${attention.length === 1 ? '' : 's'} need attention and ${watching.length} ${watching.length === 1 ? 'is' : 'are'} worth watching.`,
+        line: `Consensus risk ${Number.isFinite(riskNum) ? `${riskNum}/100 · ` : ''}${levelWordRisk || '—'}. ${rows.length} markers analysed.` }
+    : overall ? HERO[overall] : null;
 
   const flagged = (triage?.highlightedMarkers || []).map(h => {
     const row = rows.find(r => (h.canonicalCode && r.code === h.canonicalCode) || matchesMarkerName(r.name, h.markerName)) || null;
@@ -295,10 +307,22 @@ export const buildPatientPrintHtml = ({
   // Section numbers mirror what is actually present.
   let n = 0; const num = () => String(++n).padStart(2, '0');
   const sSummary = num(), sMarkers = num();
+  const sRisk = staff ? num() : null;
   const sTraj = hasTrajectory ? num() : null;
+  const sConv = staff ? num() : null;
   const sActions = num(), sLifestyle = num();
+  const sClin = staff ? num() : null;
 
-  const contents = [
+  const contents = staff ? [
+    [sSummary, 'Clinical Summary', 'Risk score, alerts, findings and the recommendation.'],
+    [sMarkers, 'Markers', 'Every marker by level, with what could not be scored.'],
+    [sRisk, 'Disease Risk', 'Cardiovascular and metabolic risk, and the intervention window.'],
+    ...(hasTrajectory ? [[sTraj, 'Trajectory', 'How key markers have moved across draws.']] : []),
+    [sConv, 'Convergence', 'How systems, patterns and root drivers connect.'],
+    [sActions, 'Patient Action Items', 'The prioritised steps for the patient.'],
+    [sLifestyle, 'Lifestyle', 'The lifestyle plan and who reviewed it.'],
+    [sClin, 'Clinical Detail', 'Navigator actions, safety, monitoring and continuity.'],
+  ] : [
     [sSummary, 'Your Summary', 'Your overall result and what to look at first.'],
     [sMarkers, 'Markers', showOptimal ? 'Every marker grouped by how much attention it needs.' : 'The markers that need attention or are worth watching.'],
     ...(hasTrajectory ? [[sTraj, 'Trajectory', 'How key markers have moved and where they are heading.']] : []),
@@ -321,12 +345,13 @@ export const buildPatientPrintHtml = ({
     <div class="brand"><span class="mark light"><svg viewBox="0 0 20 20" width="10.5pt" height="10.5pt"><path d="M10 3.2 11.7 8.3 16.8 10 11.7 11.7 10 16.8 8.3 11.7 3.2 10 8.3 8.3Z" fill="none" stroke="#173f30" stroke-width="1.5" stroke-linejoin="round"/></svg></span><span class="brand-t">previu</span></div>
     <div class="hdr-r">Private &amp; confidential</div>
   </div>
-  <div class="cover-kick">Health Intelligence Report</div>
-  <h1 class="cover-title">Your health,<br><span>understood.</span></h1>
-  <p class="cover-sub">A personalised reading of your blood test, calibrated for Indian bodies. See what your results mean, where each marker is heading, and what to do next.</p>
+  <div class="cover-kick">${staff ? 'Health Intelligence Report · Clinical view' : 'Health Intelligence Report'}</div>
+  ${staff
+    ? '<h1 class="cover-title">Clinical report,<br><span>in full.</span></h1><p class="cover-sub">The clinician\'s reading of this blood test: risk, every marker by level, how systems connect, where each marker is heading and the actions to take.</p>'
+    : '<h1 class="cover-title">Your health,<br><span>understood.</span></h1><p class="cover-sub">A personalised reading of your blood test, calibrated for Indian bodies. See what your results mean, where each marker is heading, and what to do next.</p>'}
 
-  <div class="cv-sum-k">${esc(sSummary)} / Your summary</div>
-  ${overall ? `<span class="cv-chip ${overallTone}"><i></i>Overall result: ${esc(overall.toLowerCase())}</span>` : ''}
+  <div class="cv-sum-k">${esc(sSummary)} / ${staff ? 'Clinical summary' : 'Your summary'}</div>
+  ${overall ? `<span class="cv-chip ${overallTone}"><i></i>${staff ? 'Consensus risk' : 'Overall result'}: ${esc(staff ? (levelWordRisk || overall).toLowerCase() : overall.toLowerCase())}</span>` : ''}
   <div class="cv-hero${healthScore == null ? ' wide' : ''}">
     ${hero ? `<span class="cv-pill"><i></i>${esc(hero.pill)}</span>
     <div class="cv-hero-h">${esc(hero.head)}</div>
@@ -415,6 +440,38 @@ export const buildPatientPrintHtml = ({
   cur.opt = optHere;
   resultPages.push(cur);
 
+  // ── staff: clinical summary ────────────────────────────────────────────
+  const cut = (t, max) => {
+    const x = String(t || '').trim();
+    if (x.length <= max) return x;
+    const c = x.slice(0, max);
+    const end = Math.max(c.lastIndexOf('. '), c.lastIndexOf('.\n'));
+    return end > max * 0.5 ? c.slice(0, end + 1) : `${c.trimEnd()}…`;
+  };
+  if (staff) {
+    const det = triage?.deterministicEvaluatedAt && triage?.deterministicRiskScore != null ? triage.deterministicRiskScore : null;
+    const modelLine = triage?.activeModels
+      ? (triage.activeModels === 'BOTH' ? `Both models · escalates via ${triage.escalationModel === 'DETERMINISTIC' ? 'the Deterministic Model' : 'Claude'}`
+        : triage.activeModels === 'DETERMINISTIC' ? 'Deterministic Model only' : 'Claude only') : '';
+    const stat = (label, value, sub, color) => `<div class="stat"><div class="stat-l">${esc(label)}</div><div class="stat-v"${color ? ` style="color:${color}"` : ''}>${esc(value)}</div>${sub ? `<div class="stat-s">${esc(sub)}</div>` : ''}</div>`;
+    const flaggedRows = flagged.map(({ h, row }) => ({
+      name: friendlyName(h.markerName || row?.name || h.canonicalCode || '—'), value: row?.value, unit: row?.unit, range: row?.range, level: row?.level || 'WATCHFUL',
+    }));
+    addPage('', 'Clinical summary', `
+${titleBlock(`${sSummary} / Clinical summary`, 'Where this patient stands', overall ? chip(`Consensus risk: ${(levelWordRisk || overall).toLowerCase()}`, overallTone) : '')}
+${triage?.hasAcuteAlert ? `<div class="acute"><b>Acute alert — immediate clinical review required</b>${triage.acuteAlertDetail ? `<p>${esc(triage.acuteAlertDetail)}</p>` : ''}</div>` : ''}
+<div class="stats">
+  ${stat('Consensus risk', Number.isFinite(riskNum) ? `${riskNum}/100` : '—', levelWordRisk || '')}
+  ${stat('Deterministic model', det != null ? String(det) : '—', det != null && triage?.deterministicRiskLevel ? String(triage.deterministicRiskLevel).toUpperCase() : '')}
+  ${stat('Markers analysed', String(rows.length), `${attention.length} need attention · ${watching.length} to watch`)}
+</div>
+${modelLine ? `<p class="lead" style="margin-top:8pt">Model selection: ${esc(modelLine)}</p>` : ''}
+${flaggedRows.length ? card('Flagged by the doctor', flaggedRows.length, tbl(flaggedRows, { cols: 'watch' })) : ''}
+${triage?.claudeKeyFindings ? `<div class="gcard"><div class="grp-h"><span>Key findings</span></div><p class="body" style="margin-top:7pt">${esc(cut(triage.claudeKeyFindings, 1000))}</p></div>` : ''}
+${triage?.claudeRecommendation ? `<div class="gcard"><div class="grp-h"><span>Clinical recommendation</span></div><p class="body" style="margin-top:7pt">${esc(cut(triage.claudeRecommendation, 900))}</p></div>` : ''}
+${missing.length ? `<div class="gcard"><div class="grp-h"><span>Missing markers</span><em>NOT IN THE SCORE</em></div><p class="body" style="margin-top:7pt">${esc(cut(missing.join(', '), 500))}</p></div>` : ''}`);
+  }
+
   resultPages.forEach((pg, i) => addPage('', 'Health intelligence report', `
 ${titleBlock(`${sMarkers} / Markers`, 'Results at a glance', i === 0 ? needChip : chip('Continued', 'good', false))}
 ${i === 0 ? sysCards : ''}
@@ -422,11 +479,71 @@ ${pg.att.length ? card(pg.attCont ? 'Needs attention (continued)' : 'Needs atten
 ${pg.watch.length ? card(pg.watchCont ? 'Worth watching (continued)' : 'Worth watching', pg.watchCont ? null : watching.length, tbl(pg.watch)) : ''}
 ${pg.opt && pg.opt.length ? card('Your healthy foundation', optimal.length, tbl(pg.opt)) : ''}`));
 
+  // ── staff: markers shown but not scored ────────────────────────────────
+  if (staff) {
+    const REASON = {
+      UNMAPPED_CODE: 'no canonical code', EXCLUDED_FROM_SCORING: 'excluded by rule',
+      SEVERITY_UNRESOLVED: 'could not be classified', NOT_IN_PANEL: 'not in the scoring panel',
+    };
+    const unscored = (m3.unscored || []).filter(m => m && !(m.reason === 'EXCLUDED_FROM_SCORING' && m.severity));
+    const PER = 18;
+    for (let i = 0; i < unscored.length; i += PER) {
+      addPage('', 'Markers · not scored', `
+${titleBlock(`${sMarkers} / Markers`, 'Shown but not scored', i === 0 ? chip(`${unscored.length} not counted`, 'amber', false) : chip('Continued', 'good', false))}
+<p class="lead">Listed because "not recognised" and "excluded by rule" are different findings. None of these count towards the score.</p>
+<div class="gcard"><table class="mk">
+  <colgroup><col style="width:42%"><col style="width:24%"><col style="width:34%"></colgroup>
+  <thead><tr><th>Marker</th><th>Your result</th><th>Why not counted</th></tr></thead>
+  <tbody>${unscored.slice(i, i + PER).map(m => `
+    <tr><td class="nm">${esc(friendlyName(m.name || m.code || '—'))}</td>
+    <td class="val">${esc(m.value ?? '—')}${m.unit ? ` ${esc(friendlyUnit(m.unit))}` : ''}</td>
+    <td class="rng">${esc(REASON[m.reason] || m.reason || '—')}</td></tr>`).join('')}
+  </tbody></table></div>`);
+    }
+  }
+
   // ── 05 the healthy foundation ──────────────────────────────────────────
   for (let i = 0; i < optRest.length; i += ROWS_PER_OPTIMAL_PAGE) {
     addPage('', 'Markers · in a good range', `
 ${titleBlock(`${sMarkers} / Markers`, 'Your healthy foundation', i === 0 && !optHere.length ? chip(`${optimal.length} optimal`, 'good') : chip('Continued', 'good', false))}
 <div class="tbl-top">${tbl(optRest.slice(i, i + ROWS_PER_OPTIMAL_PAGE), { cols: i === 0 && !optHere.length ? 'opt1' : 'opt2' })}</div>`);
+  }
+
+  // ── staff: disease risk + intervention window ───────────────────────────
+  if (staff) {
+    const lc = (m) => String(m.name || '').toLowerCase();
+    const tone = (pct, hi, mid) => (pct >= hi ? 'bad' : pct >= mid ? 'warn' : 'good');
+    const TONE = { bad: ['#bd5c56', 'High'], warn: ['#9d7129', 'Elevated'], good: ['#347453', 'Low'] };
+    const riskCard = (kicker, title, pct, t, detail) => `
+<div class="dr"><div class="kick">${esc(kicker)}</div><div class="dr-t">${esc(title)}</div>
+  <div class="dr-v" style="color:${TONE[t][0]}">${pct}%</div><span class="chip ${t === 'bad' ? 'red' : t === 'warn' ? 'amber' : 'good'}">${TONE[t][1]}</span>
+  <p class="body" style="margin-top:6pt">${esc(detail)}</p></div>`;
+    const cards = [];
+    const cvd = markers.filter(m => ['ldl', 'hdl', 'triglyceride', 'cholesterol', 'crp', 'apob', 'homocysteine'].some(k => lc(m).includes(k)));
+    if (cvd.length) {
+      const pct = Math.min(Math.round((Number.isFinite(riskNum) ? riskNum : 0) * 0.35), 95);
+      cards.push(riskCard('10-year ASCVD', 'Cardiovascular disease', pct, tone(pct, 60, 35), `Based on: ${cvd.map(m => `${friendlyName(m.name)} ${m.value}`).join(', ')}`));
+    }
+    const met = markers.filter(m => ['glucose', 'hba1c', 'insulin', 'homa', 'triglyceride', 'hdl'].some(k => lc(m).includes(k)));
+    if (met.length) {
+      const bad = met.filter(m => m.status !== 'good').length;
+      const pct = Math.min(Math.round(bad / Math.max(met.length, 1) * 80), 85);
+      cards.push(riskCard('Current presence', 'Metabolic syndrome', pct, tone(pct, 50, 25), `${bad} of ${met.length} metabolic markers are outside the optimal range.`));
+    }
+    const ivDate = triage?.interventionStartDate || patient?.interventionStartDate || null;
+    addPage('', 'Disease risk', `
+${titleBlock(`${sRisk} / Disease risk`, 'What the markers point to')}
+${cards.length ? `<div class="dr-grid">${cards.join('')}</div>` : '<p class="lead">Not enough marker data for a disease risk reading.</p>'}
+<div class="gcard"><div class="grp-h"><span>Intervention window</span></div>
+  <div class="phases">
+    <div><b>Early change</b><span>Subtle shifts begin</span></div>
+    <div class="on"><b>Intervention window</b><span>Best time to act</span></div>
+    <div><b>Future trajectory</b><span>Two possible paths</span></div>
+  </div>
+  <p class="body" style="margin-top:8pt">${ivDate
+    ? `Intervention starts ${esc(fmtDate(ivDate))}. The 12 months from that date are the window in which a change of direction is still straightforward.`
+    : 'No intervention date is set: no report has been drawn since this patient registered, so there is no measured trajectory to anchor a window to. A navigator can set the date by hand.'}</p>
+</div>`);
   }
 
   // ── 03 trajectory ──────────────────────────────────────────────────────
@@ -570,6 +687,32 @@ ${insightGood.length || insightBad.length ? `<div class="insight">
 </div>` : ''}`);
   }
 
+  // ── staff: convergence ──────────────────────────────────────────────────
+  if (staff) {
+    const cv = buildConvergence(markers);
+    const sevOf = (m) => (m.status === 'bad' ? 'bad' : m.status === 'warn' ? 'warn' : 'good');
+    const lvTone = (lvl) => (lvl === 'danger' ? 'bad' : lvl === 'warn' ? 'warn' : 'good');
+    const colour = { bad: '#bd5c56', warn: '#9d7129', good: '#347453', off: '#8a958f' };
+    const row = (title, detail, t) => `<div class="crow"><b style="color:${colour[t] || colour.good}">${esc(title)}</b><span>${esc(detail || '')}</span></div>`;
+    const sysRows = cv.systems.map(sy => {
+      const ab = sy.markers.filter(m => m.status !== 'good');
+      const t = ab.some(m => m.status === 'bad') ? 'bad' : ab.length ? 'warn' : (sy.markers.length ? 'good' : 'off');
+      return row(sy.label, sy.markers.length ? (ab.length ? ab.map(m => `${friendlyName(m.name)} ${m.value ?? ''}`).join(' · ') : `All ${sy.markers.length} optimal`) : 'No lab markers in this panel', t);
+    }).join('');
+    const patRows = cv.patterns.map(pt => row(pt.label, pt.v, lvTone(pt.level))).join('');
+    const drvRows = cv.drivers.map(dr => row(String(dr.label).replace(/\n/g, ' ') + (dr.active ? '' : ' · not indicated'),
+      dr.active ? `${dr.v} — feeds ${dr.feeds.join(', ')}` : dr.v, dr.active ? 'bad' : 'off')).join('');
+    const outRows = cv.outcomes.map(o => row(String(o.label).replace(/\n/g, ' '), o.active ? 'Indicated by an active root driver' : 'Not currently indicated', o.active ? 'bad' : 'off')).join('');
+    addPage('', 'Convergence', `
+${titleBlock(`${sConv} / Convergence`, "Biomarkers don't move alone", cv.outOfRange.length || cv.borderline.length
+  ? chip(`${cv.outOfRange.length} critical · ${cv.borderline.length} borderline`, cv.outOfRange.length ? 'red' : 'amber', false) : chip('All within range', 'good', false))}
+<p class="lead">Sleep, inflammation, glucose and cardiovascular risk move together long before symptoms appear. Read left to right: biomarkers, the patterns they form, the root drivers beneath them, and the outcomes they can lead to.</p>
+<div class="gcard"><div class="grp-h"><span>Biomarker systems</span></div>${sysRows}</div>
+<div class="gcard"><div class="grp-h"><span>Patterns</span></div>${patRows}</div>
+<div class="gcard"><div class="grp-h"><span>Root drivers</span></div>${drvRows}</div>
+<div class="gcard"><div class="grp-h"><span>Outcome risks</span></div>${outRows}</div>`);
+  }
+
   // ── 04 action items + 05 lifestyle ─────────────────────────────────────
   const GROUP_LABEL = { P1: 'Do first', P2: 'Next', P3: 'Keep going' };
   const lsItems = Array.isArray(triage?.lifestyleItems) ? triage.lifestyleItems : [];
@@ -602,7 +745,7 @@ ${insightGood.length || insightBad.length ? `<div class="insight">
   const lsFits = used + lifestyleH + 19 <= PAGE_ROOM;
   let actNo = 0;
   actPages.forEach((list, pi) => addPage('', 'Personal action plan', `
-${titleBlock(`${sActions} / Your action items`, 'A simple plan, in the right order', pi === 0 ? '' : chip('Continued', 'good', false))}
+${titleBlock(`${sActions} / ${staff ? 'Patient action items' : 'Your action items'}`, 'A simple plan, in the right order', pi === 0 ? '' : chip('Continued', 'good', false))}
 <div class="acts">${list.length ? list.map((a) => `
   <div class="act">
     <span class="act-n">${++actNo}</span>
@@ -614,6 +757,45 @@ ${pi === actPages.length - 1 && lsFits ? lsBlock : ''}`));
     addPage('', 'Personal action plan', `
 ${titleBlock(`${sLifestyle} / Lifestyle`, 'Your lifestyle plan')}
 <div class="ls first">${lsBlock.replace(/^\s*<div class="ls">|<\/div>\s*$/g, '')}</div>`);
+  }
+
+  // ── staff: clinical detail (layers 11-16) ───────────────────────────────
+  if (staff) {
+    let l11 = null;
+    try { l11 = JSON.parse(String(triage?.claudeRawResponse || '{}').replace(/```json|```/g, '').trim())?.layers_11_18 || null; } catch { l11 = null; }
+    const has = l11 && (l11.intervention_plan || l11.clinical_briefing || l11.safety_flags || l11.monitoring_protocol || l11.memory_integration || l11.communication_protocol);
+    if (!has) {
+      addPage('', 'Clinical detail', `
+${titleBlock(`${sClin} / Clinical detail`, 'Navigator and safety notes')}
+<div class="gcard"><p class="body">No clinical detail was generated for this report. It predates the Layer 11-18 enrichment call, or that call failed.</p></div>`);
+    } else {
+      const arr = (v) => (Array.isArray(v) ? v : []);
+      const iv = l11.intervention_plan || {}, br = l11.clinical_briefing || {}, sf = l11.safety_flags || {};
+      const mon = l11.monitoring_protocol || {}, mem = l11.memory_integration || {}, comm = l11.communication_protocol || {};
+      const navActions = arr(iv.navigator_actions);
+      const flags = arr(sf.red_flag_details), contra = arr(sf.contraindications_noted);
+      const repeat = arr(mon.repeat_biomarkers), wear = arr(mon.wearable_parameters), trig = arr(mon.symptom_log_triggers);
+      const channel = { NAVIGATOR_WHATSAPP: 'Navigator WhatsApp', IN_APP: 'In-app message', NONE: 'None' }[comm.channel] || comm.channel;
+      const para = (label, text) => (text ? `<p class="body" style="margin-top:5pt"><b>${esc(label)}</b> ${esc(cut(text, 600))}</p>` : '');
+      addPage('', 'Clinical detail', `
+${titleBlock(`${sClin} / Clinical detail`, 'Navigator and safety notes', iv.follow_up_recommended_days != null ? chip(`Follow up in ${iv.follow_up_recommended_days} day(s)`, 'good', false) : '')}
+<div class="gcard"><div class="grp-h"><span>Navigator actions</span><em>LAYER 11</em></div>
+${navActions.length ? navActions.slice(0, 6).map(a => `<div class="crow"><b>${esc(a.priority || '—')} · ${esc(cut(a.action || '', 140))}</b><span>${esc(a.timeframe || '—')}</span></div>
+  ${a.rationale ? `<p class="body" style="padding:2pt 0 4pt">${esc(cut(a.rationale, 260))}</p>` : ''}`).join('') : '<p class="body" style="margin-top:6pt">No navigator actions recommended.</p>'}</div>
+${(br.headline || br.key_concern) ? `<div class="gcard"><div class="grp-h"><span>Clinical briefing</span><em>LAYER 12${br.doctor_urgency ? ` · ${esc(String(br.doctor_urgency).replace('_', ' '))}` : ''}</em></div>
+  ${para('', br.headline)}${para('', br.key_concern)}${para('', br.south_asian_risk_context)}</div>` : ''}
+<div class="gcard"><div class="grp-h"><span>Safety screening</span><em>LAYER 13</em></div>
+  ${sf.red_flags_present && flags.length ? `<p class="body" style="margin-top:5pt;color:var(--bad)"><b>Red flags:</b> ${esc(cut(flags.join('; '), 400))}</p>` : ''}
+  <p class="body" style="margin-top:5pt">${contra.length ? esc(contra.join(' · ')) : 'No contraindications noted.'}</p></div>
+${mem.continuity_note ? `<div class="gcard"><div class="grp-h"><span>Continuity</span><em>LAYER 14</em></div>${para('', mem.continuity_note)}</div>` : ''}
+${comm.channel ? `<div class="gcard"><div class="grp-h"><span>Communication protocol</span><em>LAYER 15</em></div>
+  <p class="body" style="margin-top:5pt">Channel: ${esc(channel)} · Timing: ${comm.send_immediately ? 'Immediate' : 'Queued'}${comm.physician_notify ? ' · Physician notification recommended' : ''}. Routing decision only; not wired to an automatic send.</p></div>` : ''}
+<div class="gcard"><div class="grp-h"><span>Monitoring protocol</span><em>LAYER 16${mon.repeat_frequency_days != null ? ` · REPEAT IN ${esc(mon.repeat_frequency_days)} DAY(S)` : ''}</em></div>
+  ${repeat.length || wear.length || trig.length
+    ? `${repeat.length ? `<p class="body" style="margin-top:5pt"><b>Repeat biomarkers:</b> ${esc(repeat.join(', '))}</p>` : ''}${wear.length ? `<p class="body"><b>Wearable parameters:</b> ${esc(wear.join(', '))}</p>` : ''}${trig.length ? `<p class="body"><b>Watch for:</b> ${esc(trig.join(', '))}</p>` : ''}`
+    : '<p class="body" style="margin-top:5pt">No monitoring protocol specified.</p>'}</div>
+${iv.patient_message_summary ? `<div class="gcard"><div class="grp-h"><span>Patient message</span></div>${para('', iv.patient_message_summary)}</div>` : ''}`);
+    }
   }
 
   // ── about Previu (marketing) ───────────────────────────────────────────
@@ -635,6 +817,7 @@ ${titleBlock(`${sLifestyle} / Lifestyle`, 'Your lifestyle plan')}
     ['Doctor-reviewed AI', 'Lifestyle guidance is prepared by AI and reviewed by a doctor.'],
     ['A care team that follows up', 'Named navigators and doctors act on your results.'],
   ];
+  if (!staff) {
   addPage('about', 'About Previu', `
 <div class="kick">About Previu</div>
 <h2 class="title">Know your health.<br>Before it needs knowing.</h2>
@@ -651,6 +834,7 @@ ${titleBlock(`${sLifestyle} / Lifestyle`, 'Your lifestyle plan')}
 </div>
 <div class="cta"><div class="cta-t">Ready for your next check?</div><div class="cta-d">Open the Previu portal or app to track your health, or message your care team · previu.health</div></div>`,
   `For information only; not a diagnosis. Please discuss your results with your doctor or Previu care team. © ${year} Previu Health.`);
+  }
 
   // ── assemble ───────────────────────────────────────────────────────────
   const shell = (p, i) => {
@@ -774,6 +958,23 @@ body{font-family:"DejaVu Sans",Verdana,Geneva,sans-serif;color:var(--ink);font-s
 .sys-c{height:43.5pt;background:var(--card);border:.75pt solid var(--line);border-radius:12pt;padding:11pt 12pt 0}
 .sys-n{font-size:5.4pt;color:var(--muted)}
 .sys-v{font-weight:700;font-size:6.4pt;margin-top:5.5pt}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8.9pt;margin-top:16pt}
+.stat{background:var(--card);border:.75pt solid var(--line);border-radius:14pt;padding:11pt 13pt;height:54pt}
+.stat-l{font-weight:700;font-size:4.9pt;letter-spacing:.15em;text-transform:uppercase;color:var(--muted)}
+.stat-v{font-weight:700;font-size:15pt;margin-top:4pt}
+.stat-s{font-size:5pt;color:var(--muted);margin-top:2pt}
+.acute{background:#8c2a2f;color:#fff;border-radius:14pt;padding:12pt 16pt;margin-top:14pt}
+.acute b{font-size:7.4pt}.acute p{font-size:6pt;margin-top:3pt;color:#f3d9d6}
+.crow{display:flex;justify-content:space-between;gap:12pt;padding:4.6pt 0;border-bottom:.75pt solid var(--line);font-size:5.8pt}
+.crow b{font-size:6.2pt;flex:none;max-width:55%}.crow span{color:var(--muted);text-align:right}
+.dr-grid{display:grid;grid-template-columns:1fr 1fr;gap:10pt;margin-top:16pt}
+.dr{background:var(--card);border:.75pt solid var(--line);border-radius:17pt;padding:14pt 15pt}
+.dr-t{font-weight:700;font-size:9pt;margin-top:3pt}
+.dr-v{font-weight:700;font-size:24pt;line-height:28pt;margin-top:4pt}
+.phases{display:grid;grid-template-columns:repeat(3,1fr);gap:7pt;margin-top:9pt}
+.phases div{border:.75pt solid var(--line);border-radius:11pt;padding:8pt 10pt}
+.phases div.on{background:#f6ecd4;border-color:#e2c98f}
+.phases b{display:block;font-size:6.2pt}.phases span{display:block;font-size:5.2pt;color:var(--muted);margin-top:2pt}
 .gcard{background:var(--card);border:.75pt solid var(--line);border-radius:17pt;padding:14pt 14pt 6pt;margin-top:15pt}
 .gcard:first-of-type{margin-top:19pt}
 .grp-h{display:flex;justify-content:space-between;align-items:baseline}

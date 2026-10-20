@@ -2836,7 +2836,7 @@ export default function TriageReportModal({
     // The Lifestyle tab polls for points that arrive after the report opens;
     // fold in what it fetched so the PDF matches the screen.
     const printTriage = lifestyleLive ? { ...triageResult, ...lifestyleLive } : triageResult;
-    const html = buildPrintHtml(reportId, patient, printTriage, markers, allMissing,
+    const html = buildPrintHtml(reportId, patient, printTriage, allMarkers, allMissing,
                                 healthRecord, triageHistory, m3Evidence, readOnly, showOptimal, journey);
     win.document.open();
     win.document.write(html);

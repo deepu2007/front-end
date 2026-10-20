@@ -27,7 +27,7 @@ const buildHtml = (patient, { result, record, history, journey }, showOptimal) =
   });
   const reportId = `PRV-${String(patient?.id || '').slice(0, 8).toUpperCase()}-`
     + `${new Date(result.createdAt || Date.now()).toISOString().slice(0, 10).replace(/-/g, '')}`;
-  return buildPrintHtml(reportId, patient, result, showOptimal ? markers : markers.filter(m => m.status !== 'good'), missing,
+  return buildPrintHtml(reportId, patient, result, markers, missing,
     record, history, m3, true, showOptimal, journey);
 };
 
