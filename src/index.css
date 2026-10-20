@@ -1132,6 +1132,13 @@ body {
 /* Promoted from the doctor portal's private stylesheet (and from a copy
    inline in PatientRecordsPage) so every portal loads with the same shimmer
    instead of each re-implementing @keyframes pulse. */
+/* Indeterminate progress bar: work is running on the server with no percentage to show. */
+.progress-indeterminate { position: relative; margin-top: 6px; height: 3px; background: var(--bg-hover); border-radius: 100px; overflow: hidden; }
+.progress-indeterminate::after {
+  content: ''; position: absolute; top: 0; bottom: 0; width: 35%; border-radius: 100px; background: var(--brand-accent);
+  animation: progress-indeterminate 1.4s ease-in-out infinite;
+}
+@keyframes progress-indeterminate { 0% { left: -35%; } 100% { left: 100%; } }
 @keyframes skeleton-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }
 
 .skeleton {

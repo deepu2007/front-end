@@ -171,7 +171,7 @@ export function buildHealthScoreSvg(journey, pal) {
     return `<g>
   ${isLatest ? `<circle cx="${p.x}" cy="${p.y}" r="${r * 3.4}" fill="${pal.teal}" fill-opacity=".14"/>` : ''}
   ${above ? `<line x1="${p.x}" y1="${PAD_TOP - 2}" x2="${p.x}" y2="${ly + LABEL_H + 2}" stroke="${pal.border}" stroke-width="1"/>` : ''}
-  ${!isLatest && p.healthScore != null ? `<text x="${p.x}" y="${p.y - r - 4}" text-anchor="middle" font-size="12" font-weight="700" fill="${pal.teal}" font-family="${pal.font}">${xmlEsc(p.healthScore)}</text>` : ''}
+  ${!isLatest && (p.healthScore != null || isStarted) ? `<text x="${p.x}" y="${p.y - r - 4}" text-anchor="middle" font-size="12" font-weight="700" fill="${pal.teal}" font-family="${pal.font}">${xmlEsc(p.healthScore ?? Math.round(axisMin + axisRange * (1 - (p.y - PAD_TOP) / plotH)))}</text>` : ''}
   <circle cx="${p.x}" cy="${p.y}" r="${r}" fill="${solidDot ? pal.teal : pal.surface}" stroke="${isFuture ? pal.amber : solidDot ? 'none' : pal.teal}" stroke-width="${isFuture ? 1.5 : solidDot ? 0 : 2}"${isFuture ? ' stroke-dasharray="2 2"' : ''}/>
   <text x="${tx}" y="${ly + 10}" text-anchor="${anchor}" font-size="10" fill="${pal.muted}" font-family="${pal.font}">${xmlEsc(formatShortDate(p.date))}</text>
   <text x="${tx}" y="${ly + 23}" text-anchor="${anchor}" font-size="11" font-weight="${isLatest || isFuture ? 700 : 500}" fill="${isFuture ? pal.amber : solidDot ? pal.teal : pal.muted}" font-family="${pal.font}">${xmlEsc(clip(text, 24))}</text>
