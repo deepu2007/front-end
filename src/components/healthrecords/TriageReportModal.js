@@ -291,6 +291,9 @@ const REPORT_CSS = `
   padding-top: env(safe-area-inset-top);
   padding-bottom: env(safe-area-inset-bottom);
 }
+.rpt-overlay.rpt-page { position:static; inset:auto; background:none; z-index:auto; padding:0; }
+.rpt-page .rpt-shell { max-width:1200px; margin:0 auto; box-shadow:none; overflow:visible; border-radius:12px; }
+.rpt-page .rpt-content { overflow:visible; }
 .rpt-shell {
   background:var(--rpt-bg); width:100%; max-width:1200px;
   display:flex; flex-direction:column; overflow:hidden;
@@ -2733,6 +2736,8 @@ function LifestyleTab({ triage, patientId, recordId, audience = 'staff', onLoade
 export default function TriageReportModal({
   triageResult, healthRecord, patient, triageHistory: rawTriageHistory = [], onClose, readOnly: readOnlyProp = false,
   onReevaluated,
+  // Render inline as a normal page instead of a fixed overlay portalled to <body>.
+  asPage = false,
 }) {
   const [tab, setTab] = useState('overview');
   // Earlier draws only — never the report being viewed or another row for the same draw day.
@@ -2765,6 +2770,7 @@ export default function TriageReportModal({
   useEffect(() => { injectCss(); }, []);
 
   useEffect(() => {
+    if (asPage) return undefined;
     const y = window.scrollY;
     document.body.style.overflow = 'hidden';
     document.body.style.position = 'fixed';
@@ -2777,13 +2783,14 @@ export default function TriageReportModal({
       document.body.style.width = '';
       window.scrollTo(0, y);
     };
-  }, []);
+  }, [asPage]);
 
   useEffect(() => {
+    if (asPage) return undefined;
     const h = (e) => { if (e.key === 'Escape') onClose(); };
     window.addEventListener('keydown', h);
     return () => window.removeEventListener('keydown', h);
-  }, [onClose]);
+  }, [onClose, asPage]);
 
   const handleDownload = useCallback(() => {
     // Open a dedicated print window — never print the main app page
@@ -2863,7 +2870,7 @@ export default function TriageReportModal({
     .map((t, idx) => ({ ...t, n: String(idx + 1).padStart(2, '0') }));
 
   const modal = (
-    <div className="rpt-overlay">
+    <div className={`rpt-overlay${asPage ? ' rpt-page' : ''}`}>
       <div className="rpt-shell">
 
         {/* Chrome */}
@@ -2888,7 +2895,7 @@ export default function TriageReportModal({
               </div>
             )}
             <button type="button" className="rpt-btn primary" onClick={handleDownload}>⬇ Download PDF</button>
-            <button type="button" className="rpt-btn ghost" onClick={onClose} title="Close (Esc)">✕</button>
+            <button type="button" className="rpt-btn ghost" onClick={onClose} title={asPage ? 'Back' : 'Close (Esc)'}>✕</button>
           </div>
         </div>
 
@@ -2955,7 +2962,7 @@ export default function TriageReportModal({
     </div>
   );
 
-  return createPortal(modal, document.body);
+  return asPage ? modal : createPortal(modal, document.body);
 }
 
 
