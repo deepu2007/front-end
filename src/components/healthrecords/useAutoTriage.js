@@ -26,6 +26,9 @@ import api from '../../services/api';
 import { extractPdfText } from '../../utils/pdfText';
 import { buildActionPlan, serializeActionPlan } from '../../utils/triageUtils';
 
+// A JPEG/PNG photo of a report has no text layer: it goes straight to the server's scan reader (OCR + second reading + navigator check).
+export const isScanImage = (mime) => /^image\/(jpe?g|png)$/i.test(mime || '');
+
 // ── Lab text for Claude ───────────────────────────────────────────────────────
 // Only the report's own text is sent. The patient's name, age, gender and blood type used to be prepended
 // here, but the backend already resolves age and gender from patientId, no prompt uses the name or blood
@@ -245,7 +248,9 @@ export function useAutoTriage() {
     // For re-runs (preExtractedText provided), we skip the mimeType check
     // since the file object is not available but the record is already a PDF.
     const isBloodTestPdf = record.recordType === 'BLOOD_TEST'
-      && (preExtractedText || record.mimeType === 'application/pdf' || file?.type === 'application/pdf');
+      && (preExtractedText || record.mimeType === 'application/pdf' || file?.type === 'application/pdf'
+        || isScanImage(record.mimeType) || isScanImage(file?.type));
+    const isPhoto = !preExtractedText && (isScanImage(record.mimeType) || isScanImage(file?.type));
 
     if (!isBloodTestPdf) {
       safeSetStage('SKIPPED');
@@ -261,7 +266,7 @@ export function useAutoTriage() {
       if (!preExtractedText) {
         safeSetStage('EXTRACTING');
         try {
-          extractedText = await extractPdfText(file);
+          extractedText = isPhoto ? '' : await extractPdfText(file);
         } catch (err) {
           // pdf.js failed — scanned PDF or corrupted.
           const msg = 'PDF text extraction failed — document may be scanned. Please contact support.';

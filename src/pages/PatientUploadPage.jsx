@@ -23,7 +23,7 @@ import { useNavigate } from 'react-router-dom';
 import { PatientAppShell } from '../components/PatientLayout';
 import { usePatient } from '../context/PatientContext';
 import { healthRecordAPI } from '../services/api';
-import { useAutoTriage, TRIAGE_STAGES } from '../components/healthrecords/useAutoTriage';
+import { useAutoTriage, TRIAGE_STAGES, isScanImage } from '../components/healthrecords/useAutoTriage';
 import IdentityMismatchModal from '../components/healthrecords/IdentityMismatchModal';
 import { RECORD_TYPES } from '../constants/recordTypes';
 import Icon from '../components/Icon';
@@ -86,7 +86,7 @@ export default function PatientUploadPage() {
     }
   }, [isTriaging, stage]);
 
-  const isBloodTestPdf = recordType === 'BLOOD_TEST' && file?.type === 'application/pdf';
+  const isBloodTestPdf = recordType === 'BLOOD_TEST' && (file?.type === 'application/pdf' || isScanImage(file?.type));
   const showTriageProgress = isTriaging || stage === 'DONE' || stage === 'FAILED';
   const stageLabel = PATIENT_STAGE_LABELS[stage] || '';
 
