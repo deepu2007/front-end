@@ -11,7 +11,7 @@
 // (no running table header), so what you see is what prints:
 //
 //   01 cover
-//   02 how to read this report + what the levels mean
+//   02 how to read this report
 //   03 Your Summary
 //   04 Results at a glance            (systems, needs attention, worth watching)
 //   05+ Your healthy foundation       (optimal markers, 23 rows a page)
@@ -19,6 +19,7 @@
 //      Your Action Items
 //      Lifestyle                      (inside the action-plan page)
 //      About Previu
+//      What the levels mean           (last page)
 //
 // Severity words follow the Clinical Operating Architecture v9.8 (Section 1.2,
 // canonical threshold registry): a marker is OPTIMAL, WATCHFUL, AMBER, RED or
@@ -328,10 +329,6 @@ export const buildPatientPrintHtml = ({
 <h2 class="title">Everything you need,<br>in the right order.</h2>
 <div class="toc">${contents.map(([k, t, d]) => `
   <div class="toc-i"><span class="toc-n">${esc(k)}</span><div><div class="toc-t">${esc(t)}</div><div class="toc-d">${esc(d)}</div></div></div>`).join('')}
-</div>
-<div class="kick lvl-kick">What the levels mean</div>
-<div class="lvl-row">${SEVERITY_KEY.map(([w, d]) => `
-  <div class="lvl lv-${w.toLowerCase()}"><div class="lvl-t">${w}</div><div class="lvl-d">${esc(d)}</div></div>`).join('')}
 </div>
 <div class="banner"><div class="banner-t">Private. Secure. Yours for life.</div><div class="banner-d">Your report is designed to help you have a more informed conversation with your doctor or Previu care team.</div></div>`);
 
@@ -672,6 +669,15 @@ ${titleBlock(`${sLifestyle} / Lifestyle`, 'Your lifestyle plan')}
 <div class="cta"><div class="cta-t">Ready for your next check?</div><div class="cta-d">Open the Previu portal or app to track your health, or message your care team · previu.health</div></div>`,
   `For information only; not a diagnosis. Please discuss your results with your doctor or Previu care team. © ${year} Previu Health.`);
 
+  // ── what the levels mean — the last page ───────────────────────────────
+  addPage('', 'What the levels mean', `
+<div class="kick">Reference</div>
+<h2 class="title">What the levels mean</h2>
+<div class="lvl-row">${SEVERITY_KEY.map(([w, d]) => `
+  <div class="lvl lv-${w.toLowerCase()}"><div class="lvl-t">${w}</div><div class="lvl-d">${esc(d)}</div></div>`).join('')}
+</div>`,
+  `For information only; not a diagnosis. Please discuss your results with your doctor or Previu care team. © ${year} Previu Health.`);
+
   // ── assemble ───────────────────────────────────────────────────────────
   const shell = (p, i) => {
     const no = String(i + 2).padStart(2, '0');
@@ -761,7 +767,6 @@ body{font-family:"DejaVu Sans",Verdana,Geneva,sans-serif;color:var(--ink);font-s
 .toc-n{flex:none;margin-bottom:-1.5pt;width:28pt;height:28pt;border-radius:50%;background:var(--dark);color:#fff;font-weight:700;font-size:5.6pt;display:flex;align-items:center;justify-content:center}
 .toc-t{font-weight:700;font-size:8pt;color:var(--ink);margin-top:-1pt}
 .toc-d{font-size:6pt;line-height:8.9pt;color:var(--muted);margin-top:4pt}
-.lvl-kick{margin-top:25.5pt}
 .lvl-row{display:grid;grid-template-columns:repeat(5,1fr);gap:8.9pt;margin-top:23pt}
 .lvl{border-radius:16pt;padding:11pt 11pt 0;height:87.9pt}
 .lvl-t{font-weight:700;font-size:6pt}
