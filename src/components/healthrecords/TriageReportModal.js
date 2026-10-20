@@ -1656,7 +1656,7 @@ function TrajectoryTab({ triage, markers, history, healthRecord, patient, journe
       {/* Overall health trajectory — the Overview's score, drawn across draws as in the PDF design (staff only, like the Overview score). */}
       {!readOnly && showScoreGraph && (
         <div style={{ marginBottom:20 }}>
-          <HealthScoreHero patient={patient} journey={journey} showGreeting={false} />
+          <HealthScoreHero patient={patient} journey={journey} showGreeting={false} allowMetricToggle />
         </div>
       )}
       {!readOnly && !showScoreGraph && overallHtml && (

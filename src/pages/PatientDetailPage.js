@@ -371,7 +371,7 @@ export default function PatientDetailPage() {
               Today screen. Only when at least one scored report exists. */}
           {showScoreGraph && (
             <div className={flaggedMarkers.length > 0 ? 'detail-grid-span' : 'detail-grid-full'}>
-              <HealthScoreHero patient={patient} journey={journey} showGreeting={false} />
+              <HealthScoreHero patient={patient} journey={journey} showGreeting={false} allowMetricToggle />
             </div>
           )}
           {flaggedMarkers.length > 0 && (
