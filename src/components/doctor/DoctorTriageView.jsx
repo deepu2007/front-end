@@ -19,6 +19,7 @@
 // patientAdapted directly rather than any triage-result-shaped data.
 
 import React, { useState, useEffect, useCallback } from 'react';
+import { useNavigate } from 'react-router-dom';
 import TriageReportModal, {
   OverviewTab, DeterministicMarkersTab, RiskTab, TrajectoryTab,
   ConvergenceTab, ActionPlanTab, CarePlanTab,
@@ -34,7 +35,7 @@ import LabTestSuggestionPicker from './LabTestSuggestionPicker';
 
 // ── Adapter: TriageReportDto → TriageReportModal prop shapes ──────────────────
 
-const adaptReport = (report) => ({
+export const adaptReport = (report) => ({
   id:                      report.id,
   consensusRiskLevel:      report.consensusRiskLevel,
   consensusRiskScore:      report.consensusRiskScore,
@@ -83,7 +84,7 @@ const adaptReport = (report) => ({
 const API_BASE = process.env.REACT_APP_API_URL
   || 'https://previuagenticplatform-production.up.railway.app/api';
 
-const adaptPatient = (patient) => ({
+export const adaptPatient = (patient) => ({
   id:        patient?.id,
   firstName: patient?.firstName,
   lastName:  patient?.lastName,
@@ -95,7 +96,7 @@ const adaptPatient = (patient) => ({
 
 // ── Report header ─────────────────────────────────────────────────────────────
 
-function ReportHeader({ report, patient, onDownload, onPatientView }) {
+function ReportHeader({ report, patient, onDownload, onPatientView, showOptimal, onShowOptimalChange }) {
   const score    = report.consensusRiskScore ?? 0;
   const rs       = 7, ringSize = 72;
   const r2       = (ringSize - rs) / 2;
@@ -196,6 +197,12 @@ function ReportHeader({ report, patient, onDownload, onPatientView }) {
           >
             Patient view
           </button>
+        )}
+        {onDownload && onShowOptimalChange && (
+          <label title="Include optimal markers in the PDF" style={{ marginLeft: 8, display: 'flex', alignItems: 'center', gap: 5, fontSize: 12, cursor: 'pointer', fontFamily: 'var(--rpt-fs)', flexShrink: 0 }}>
+            <input type="checkbox" checked={!!showOptimal} onChange={e => onShowOptimalChange(e.target.checked)} />
+            Show optimal markers
+          </label>
         )}
         {onDownload && (
           <button
@@ -1174,7 +1181,9 @@ export default function DoctorTriageView({
   // Previu Age folded into Overview rather than given its own tab — it's a
   // single number + trend, not enough content to justify a whole tab.
   const [tab, setTab] = useState('overview');
-  const [showPatientView, setShowPatientView] = useState(false);
+  const navigate = useNavigate();
+  // Optimal markers are left out of the PDF unless this is ticked.
+  const [showOptimal, setShowOptimal] = useState(false);
 
   const ALL_TABS = [
     { id: 'overview',      n: '01', label: 'Overview' },
@@ -1222,12 +1231,12 @@ export default function DoctorTriageView({
       .map(r => ({ ...adaptReport(r), drawDate: r.drawDate || r.createdAt }));
 
     const reportId = `PRV-${String(patientAdapted?.id || '').replace(/-/g, '').slice(0, 8).toUpperCase()}-${new Date(report.createdAt || Date.now()).toISOString().slice(0, 10).replace(/-/g, '')}`;
-    const html = buildPrintHtml(reportId, patientAdapted, triageResult, markers, allMissing, healthRecord, triageHistory, m3Evidence);
+    const html = buildPrintHtml(reportId, patientAdapted, triageResult, markers, allMissing, healthRecord, triageHistory, m3Evidence, false, showOptimal);
     win.document.open();
     win.document.write(html);
     win.document.close();
     win.onload = () => setTimeout(() => { win.focus(); win.print(); }, 800);
-  }, [report, patient, allReports]);
+  }, [report, patient, allReports, showOptimal]);
 
   if (!report) return (
     <EmptyState
@@ -1280,18 +1289,8 @@ export default function DoctorTriageView({
   return (
     <div style={{ background:'var(--rpt-bg)', borderRadius:12, padding:'20px 24px' }}>
 
-      <ReportHeader report={report} patient={patientAdapted} onDownload={handleDownload} onPatientView={() => setShowPatientView(true)} />
-
-      {showPatientView && (
-        <TriageReportModal
-          triageResult={triageResult}
-          healthRecord={healthRecord}
-          patient={patientAdapted}
-          triageHistory={triageHistory}
-          onClose={() => setShowPatientView(false)}
-          readOnly
-        />
-      )}
+      <ReportHeader report={report} patient={patientAdapted} onDownload={handleDownload} showOptimal={showOptimal} onShowOptimalChange={setShowOptimal}
+        onPatientView={() => navigate(`/doctor/patients/${patientAdapted.id}/reports/${report.id}`)} />
 
       {onSetHighlightedMarkers && (
         <HighlightedMarkersPicker

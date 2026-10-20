@@ -1021,7 +1021,7 @@ ${tabHead(lifestyleNum,'Lifestyle', PAGE_BREAK)}
 // patient download: readOnly=true is passed to buildPrintHtml() below, not
 // detected, the same way TriageReportModal.js's own "Download PDF" button
 // hides Clinical Detail off its readOnly prop for PatientTriageResultPage.
-export function downloadTriageReportPdf(patient, triageResult, triageHistory = []) {
+export function downloadTriageReportPdf(patient, triageResult, triageHistory = [], { showOptimal = false } = {}) {
   if (!triageResult) {
     return { success: false, reason: 'no_data' };
   }
@@ -1048,7 +1048,7 @@ export function downloadTriageReportPdf(patient, triageResult, triageHistory = [
   }
 
   const html = buildPrintHtml(reportId, patient, triageResult, markers, allMissing,
-                              healthRecord, triageHistory, undefined, true);
+                              healthRecord, triageHistory, undefined, true, showOptimal);
   win.document.open();
   win.document.write(html);
   win.document.close();

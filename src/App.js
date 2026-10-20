@@ -74,6 +74,8 @@ import PatientHealthTimeline   from './pages/PatientHealthTimeline';
 import PatientOnboardingPage   from './pages/PatientOnboardingPage';
 import PatientCarePlanPage     from './pages/PatientCarePlanPage';
 import PatientTriageResultPage from './pages/PatientTriageResultPage';
+import PatientTriageReportPage from './pages/PatientTriageReportPage';
+import DoctorTriageReportPage from './pages/DoctorTriageReportPage';
 import PatientCurrentMarkersPage from './pages/PatientCurrentMarkersPage';
 import PatientLifestylePage from './pages/PatientLifestylePage';
 import PatientUploadPage       from './pages/PatientUploadPage';
@@ -255,6 +257,8 @@ function AppRoutes() {
         element={<PrivateRoute><ErrorBoundary label="My Patients"><DoctorPatientsPage /></ErrorBoundary></PrivateRoute>} />
       <Route path="/doctor/patients/:patientId"
         element={<PrivateRoute><DoctorPatientDetailPage /></PrivateRoute>} />
+      <Route path="/doctor/patients/:patientId/reports/:reportId"
+        element={<PrivateRoute><ErrorBoundary label="Patient view"><DoctorTriageReportPage /></ErrorBoundary></PrivateRoute>} />
       <Route path="/doctor/patients/:patientId/chat"
         element={<PrivateRoute><StaffConversationPage conversationType="PATIENT_DOCTOR" /></PrivateRoute>} />
       <Route path="/doctor/team-chat"
@@ -333,6 +337,8 @@ function AppRoutes() {
         element={<PatientRoute><PatientOnboardingPage /></PatientRoute>} />
       <Route path="/patient/care-plan"
         element={<PatientRoute><PatientCarePlanPage /></PatientRoute>} />
+      <Route path="/patient/results/:triageId/report"
+        element={<PatientRoute><PatientTriageReportPage /></PatientRoute>} />
       <Route path="/patient/results/:triageId?"
         element={<PatientRoute><PatientTriageResultPage /></PatientRoute>} />
       <Route path="/patient/markers"
