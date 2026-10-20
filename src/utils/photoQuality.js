@@ -39,6 +39,28 @@ export function photoProblems({ width, height, sharpness }) {
   return problems;
 }
 
+/** The index of the sharpest of several frames ({sharpness}); the first one on a tie. -1 for none. */
+export function pickSharpest(frames) {
+  let best = -1;
+  frames.forEach((f, i) => { if (best < 0 || f.sharpness > frames[best].sharpness) best = i; });
+  return best;
+}
+
+/** Sharpness of a drawable (video frame, image, canvas) measured the same way as for an uploaded file: greyscale at a fixed width. */
+export function sharpnessOf(source, width, height) {
+  const w = WORK_WIDTH;
+  const h = Math.max(3, Math.round(height * (w / width)));
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  ctx.drawImage(source, 0, 0, w, h);
+  const { data } = ctx.getImageData(0, 0, w, h);
+  const gray = new Float32Array(w * h);
+  for (let i = 0; i < gray.length; i++) gray[i] = 0.299 * data[i * 4] + 0.587 * data[i * 4 + 1] + 0.114 * data[i * 4 + 2];
+  return laplacianVariance(gray, w, h);
+}
+
 async function decode(file) {
   if (typeof createImageBitmap === 'function') return createImageBitmap(file);
   const url = URL.createObjectURL(file);
@@ -61,18 +83,9 @@ export async function assessPhotoQuality(file) {
     const img = await decode(file);
     const width = img.width;
     const height = img.height;
-    const w = WORK_WIDTH;
-    const h = Math.max(3, Math.round(height * (w / width)));
-    const canvas = document.createElement('canvas');
-    canvas.width = w;
-    canvas.height = h;
-    const ctx = canvas.getContext('2d', { willReadFrequently: true });
-    ctx.drawImage(img, 0, 0, w, h);
-    const { data } = ctx.getImageData(0, 0, w, h);
-    const gray = new Float32Array(w * h);
-    for (let i = 0; i < gray.length; i++) gray[i] = 0.299 * data[i * 4] + 0.587 * data[i * 4 + 1] + 0.114 * data[i * 4 + 2];
+    const sharpness = sharpnessOf(img, width, height);
     if (img.close) img.close();
-    return photoProblems({ width, height, sharpness: laplacianVariance(gray, w, h) });
+    return photoProblems({ width, height, sharpness });
   } catch (e) {
     return [];
   }

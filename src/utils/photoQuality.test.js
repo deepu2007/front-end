@@ -31,3 +31,12 @@ describe('photoProblems', () => {
     expect(photoProblems({ width: 640, height: 480, sharpness: 5 }).map((p) => p.code)).toEqual(['SMALL', 'BLURRY']);
   });
 });
+
+describe('pickSharpest', () => {
+  const { pickSharpest } = require('./photoQuality');
+  it('keeps the sharpest of a burst, the first on a tie, and nothing for no frames', () => {
+    expect(pickSharpest([{ sharpness: 40 }, { sharpness: 310 }, { sharpness: 120 }])).toBe(1);
+    expect(pickSharpest([{ sharpness: 90 }, { sharpness: 90 }])).toBe(0);
+    expect(pickSharpest([])).toBe(-1);
+  });
+});
