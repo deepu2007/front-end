@@ -393,7 +393,7 @@ export default function PatientUploadPage() {
           <input
             ref={fileInputRef}
             type="file"
-            accept=".pdf,.jpg,.jpeg,.png"
+            accept=".pdf,.jpg,.jpeg,.png,.webp,.bmp,.tif,.tiff"
             style={{ display: 'none' }}
             onChange={e => handleFileSelect(e.target.files[0])}
           />

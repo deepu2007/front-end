@@ -266,7 +266,7 @@ function UploadModal({ patientId, patient, onClose, onUploaded }) {
             )}
           </div>
           <input
-            ref={fileInputRef} type="file" accept=".pdf,.jpg,.jpeg,.png,.txt"
+            ref={fileInputRef} type="file" accept=".pdf,.jpg,.jpeg,.png,.webp,.bmp,.tif,.tiff,.txt"
             style={{ display: 'none' }} onChange={e => handleFile(e.target.files[0])}
           />
 
