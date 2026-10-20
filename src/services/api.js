@@ -699,9 +699,11 @@ export const healthRecordAPI = {
   // document's own name/age disagrees with the patient's profile and these
   // aren't supplied, it responds 409 IDENTITY_MISMATCH with the compared
   // values (see useAutoTriage.js's handling of this same call).
-  saveExtractedText:    (patientId, recordId, extractedText, identityMismatchConfirmed, identityMismatchComment) =>
+  // startTriage: only the navigator identity-confirmation screens set it — the server then triages the record itself once it is saved.
+  // The live upload pipeline leaves it unset because the browser runs that triage.
+  saveExtractedText:    (patientId, recordId, extractedText, identityMismatchConfirmed, identityMismatchComment, startTriage) =>
     api.patch(`/patients/${patientId}/health-records/${recordId}/extracted-text`,
-      { extractedText, identityMismatchConfirmed, identityMismatchComment }),
+      { extractedText, identityMismatchConfirmed, identityMismatchComment, ...(startTriage ? { startTriage: true } : {}) }),
   update:               (patientId, recordId, data) =>
     api.patch(`/patients/${patientId}/health-records/${recordId}`, data),
   saveTriage:           (patientId, recordId, triageData) =>
