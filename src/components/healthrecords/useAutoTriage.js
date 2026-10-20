@@ -24,10 +24,10 @@ import { healthRecordAPI } from '../../services/api';
 // which is not part of healthRecordAPI (different controller on backend)
 import api from '../../services/api';
 import { extractPdfText } from '../../utils/pdfText';
+import { isScanImage } from '../../utils/scanImage';
 import { buildActionPlan, serializeActionPlan } from '../../utils/triageUtils';
 
-// A photo (JPEG, PNG, WebP, BMP, TIFF) of a report has no text layer: it goes straight to the server's scan reader (OCR + second reading + navigator check).
-export const isScanImage = (mime) => /^image\/(jpe?g|png|webp|bmp|x-ms-bmp|tiff?)$/i.test(mime || '');
+export { isScanImage };
 
 // ── Lab text for Claude ───────────────────────────────────────────────────────
 // Only the report's own text is sent. The patient's name, age, gender and blood type used to be prepended

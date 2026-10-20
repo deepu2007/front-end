@@ -24,6 +24,7 @@ import { PatientAppShell } from '../components/PatientLayout';
 import { usePatient } from '../context/PatientContext';
 import { healthRecordAPI } from '../services/api';
 import { useAutoTriage, TRIAGE_STAGES, isScanImage } from '../components/healthrecords/useAutoTriage';
+import PhotoQualityNotice, { usePhotoQuality } from '../components/healthrecords/PhotoQualityNotice';
 import IdentityMismatchModal from '../components/healthrecords/IdentityMismatchModal';
 import { RECORD_TYPES } from '../constants/recordTypes';
 import Icon from '../components/Icon';
@@ -66,6 +67,7 @@ export default function PatientUploadPage() {
   const [dragOver,   setDragOver]   = useState(false);
   const [uploading,  setUploading]  = useState(false);
   const [error,      setError]      = useState('');
+  const photoProblems = usePhotoQuality(file, recordType);
 
   // useAutoTriage declared before useEffect that references its state values
   const {
@@ -397,6 +399,8 @@ export default function PatientUploadPage() {
             style={{ display: 'none' }}
             onChange={e => handleFileSelect(e.target.files[0])}
           />
+
+          <PhotoQualityNotice problems={photoProblems} />
 
           {/* Record type grid */}
           <div style={{ marginBottom: 20 }}>
