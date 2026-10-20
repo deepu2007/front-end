@@ -75,7 +75,13 @@ const LABEL_W = 130;
 // Where the tentative follow-up is booked — with the patient's Navigator.
 const NAVIGATOR_BOOKING_PATH = '/patient/appointments/navigator';
 
-function HealthScoreChart({ journey }) {
+// The graph plots the health score (100 − risk score) by default. Staff can switch it to the risk score, which is the same line read the other
+// way round: every scored node's value becomes 100 − health.
+const asMetric = (nodes, metric) => (metric === 'risk'
+  ? nodes.map(n => (n.healthScore == null ? n : { ...n, healthScore: 100 - n.healthScore }))
+  : nodes);
+
+function HealthScoreChart({ journey, metric = 'health' }) {
   // Measured synchronously (getBoundingClientRect, inside a layout effect) so
   // the very first paint already uses the real container width instead of
   // flashing DEFAULT_CHART_W first; the ResizeObserver then keeps it in sync
@@ -107,9 +113,9 @@ function HealthScoreChart({ journey }) {
   // historical baseline report), and the "Baseline" label must still
   // follow the actual baseline milestone, not whichever node ends up
   // first.
-  const past = buildScoreNodes(journey.milestones, null)
+  const past = asMetric(buildScoreNodes(journey.milestones, null), metric)
     .map((p, i) => ({ ...p, isBaseline: i === 0 }));
-  const withFuture = buildScoreNodes(journey.milestones, journey.nextMilestone);
+  const withFuture = asMetric(buildScoreNodes(journey.milestones, journey.nextMilestone), metric);
   const future = withFuture.length > past.length ? withFuture[withFuture.length - 1] : null;
 
   // baseline + "Started care" + latest, in date order (insertStartedCare
@@ -316,7 +322,7 @@ function HealthScoreChart({ journey }) {
                   <line x1={p.x} y1={PAD_TOP - 2} x2={p.x} y2={labelY + LABEL_H + 2}
                     stroke="var(--border)" strokeWidth="1" />
                 )}
-                {!isLatest && p.healthScore != null && (
+                {!isLatest && (p.healthScore != null || isStarted) && (
                   <text x={p.x} y={p.y - r - 4} textAnchor="middle" fontSize="12" fontWeight="700"
                     fontFamily="var(--font-mono)" fill="var(--teal)">
                     {p.healthScore}
@@ -591,8 +597,8 @@ export function buildAttention({ summary, journey, labReminders = [] }) {
 
 // Latest health score (0-100, higher is better) and its change since the
 // baseline report — null score when no scored report exists yet.
-export function summarizeHealthScore(journey) {
-  const past = buildScoreNodes(journey.milestones, null);
+export function summarizeHealthScore(journey, metric = 'health') {
+  const past = asMetric(buildScoreNodes(journey.milestones, null), metric);
   return {
     past,
     score: past.length ? past[past.length - 1].healthScore : null,
@@ -605,25 +611,40 @@ export function summarizeHealthScore(journey) {
 // change since baseline. Shared by the Metric-oriented Today screen (footer
 // greets the patient) and the Health Story page (showGreeting={false}: the
 // footer names the score instead), so both always draw the same graph.
-export function HealthScoreHero({ patient, journey, showGreeting = true }) {
+// allowMetricToggle (staff screens only) adds a Health score / Risk score switch, Health score first; patients only ever see the health score.
+export function HealthScoreHero({ patient, journey, showGreeting = true, allowMetricToggle = false }) {
+  const [metric, setMetric] = useState('health');
+  const isRisk = allowMetricToggle && metric === 'risk';
+  const metricName = isRisk ? 'Risk score' : 'Health score';
   const hour = new Date().getHours();
   const greeting = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
-  const { past, score, trendPct } = summarizeHealthScore(journey);
+  const { past, score, trendPct } = summarizeHealthScore(journey, isRisk ? 'risk' : 'health');
+  // For the risk score a rise is the bad direction.
+  const trendGood = trendPct != null && (isRisk ? trendPct <= 0 : trendPct >= 0);
 
   return (
     <div className="card today-hero-card" style={{ margin: 0, position: 'relative' }}>
+      {allowMetricToggle && (
+        <div role="group" aria-label="Score shown" style={{ position: 'absolute', top: 12, right: 14, zIndex: 2, display: 'inline-flex', gap: 4 }}>
+          {[['health', 'Health score'], ['risk', 'Risk score']].map(([key, label]) => (
+            <button key={key} type="button" aria-pressed={metric === key}
+              className={`btn btn-sm ${metric === key ? 'btn-primary' : 'btn-ghost'}`}
+              onClick={() => setMetric(key)}>{label}</button>
+          ))}
+        </div>
+      )}
       {/* Capped and centered so the line chart stays a readable "sparkline"
          density instead of stretching paper-thin across a wide desktop
          hero card — the surrounding score/greeting/trend text is free to
          use the card's full width either way. */}
-      <div className="today-chart-wrap">
-        <HealthScoreChart journey={journey} />
+      <div className="today-chart-wrap" style={allowMetricToggle ? { paddingTop: 30 } : undefined}>
+        <HealthScoreChart journey={journey} metric={isRisk ? 'risk' : 'health'} />
       </div>
 
       <div className="today-hero-footer">
         <div>
           <div style={{ fontSize: 10, fontWeight: 700, letterSpacing: '0.1em', color: 'var(--text-muted)', textTransform: 'uppercase' }}>
-            {showGreeting ? greeting : 'Health score'}
+            {showGreeting ? greeting : metricName}
           </div>
           <div className="today-greeting-name" style={{ fontFamily: 'var(--font-display)', fontStyle: showGreeting ? 'italic' : 'normal', fontSize: 26, fontWeight: 700, color: 'var(--text-primary)' }}>
             {showGreeting ? `${patient?.firstName || 'there'}.` : (score != null ? Math.round(score) : '—')}
@@ -640,13 +661,15 @@ export function HealthScoreHero({ patient, journey, showGreeting = true }) {
               Since {formatShortDate(past[0].date)}
             </div>
             <div className="today-trend" style={{
-              fontSize: 13, fontWeight: 700, color: trendPct >= 0 ? 'var(--teal)' : 'var(--amber-text)',
+              fontSize: 13, fontWeight: 700, color: trendGood ? 'var(--teal)' : 'var(--amber-text)',
             }}>
               <span aria-hidden="true" style={{
                 width: 6, height: 6, borderRadius: '50%',
-                background: trendPct >= 0 ? 'var(--teal)' : 'var(--amber)',
+                background: trendGood ? 'var(--teal)' : 'var(--amber)',
               }} />
-              {trendPct >= 0 ? `+${trendPct}% improved` : `${trendPct}% since baseline`}
+              {isRisk
+                ? `${trendPct > 0 ? '+' : ''}${trendPct}% since baseline`
+                : (trendPct >= 0 ? `+${trendPct}% improved` : `${trendPct}% since baseline`)}
             </div>
           </div>
         )}
