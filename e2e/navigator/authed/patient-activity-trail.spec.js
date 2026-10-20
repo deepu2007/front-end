@@ -41,10 +41,10 @@ test.describe('Patient detail — Activity tab labels and wrapping', () => {
 
     await page.goto('/patients');
     await expect(page.locator('.loading-state')).toHaveCount(0, { timeout: 15_000 });
-    const viewButton = page.getByRole('button', { name: 'View →' }).first();
-    test.skip((await viewButton.count()) === 0, 'No patients in this environment to open');
+    const firstPatientRow = page.getByTestId('patient-row-link').first();
+    test.skip((await firstPatientRow.count()) === 0, 'No patients in this environment to open');
 
-    await viewButton.click();
+    await firstPatientRow.click();
     await expect(page).toHaveURL(/\/patients\/[^/]+$/);
     await page.getByRole('button', { name: 'Activity', exact: true }).click();
 
