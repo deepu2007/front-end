@@ -4770,3 +4770,343 @@ tr.row-link:focus-visible { outline: 2px solid var(--teal); outline-offset: -2px
 .find-label { color: var(--text-muted); }
 .find-value { color: var(--text-primary); font-size: 13px; line-height: 1.5; }
 .find-result .find-value { font-weight: 600; }
+
+/* ─── Navigator Patients / Appointments lists — phone layout ────────────────
+   PatientListPage.js and AppointmentsPage.js. Below 768px both lists render as
+   one bordered card of compact rows (initials, name, a muted detail line, a
+   chevron / a 12-hour time, patient, doctor and a status chip under date
+   headings), with a one-line header, a 44px search and a scrolling chip row.
+
+   Still ONE rendered table: these rules restyle its rows rather than adding
+   a second mobile list. The few phone-only pieces (initials, chevron, date
+   headings, "⋯" menus) are display: none above 768px, and the desktop-only
+   ones (View →, Export/Import buttons, subtitles) below it — so the desktop
+   layout is exactly what it was.
+
+   Every rule is scoped to an mlist-* class that only these two pages use.
+   The unscoped .table-wrap nth-child rules further up (which hide columns on
+   every other table) are left alone and out-specified here instead. */
+
+/* Was an inline fontWeight on the patient name; a class so phones can override it. */
+.patients-table .mlist-name { font-weight: 700; }
+
+/* The appointment's patient name. Looks like plain text on desktop; on
+   phones its ::after stretches over the row so the whole row opens the patient. */
+.mlist-row-link { color: inherit; text-decoration: none; }
+
+.mlist-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Chip group: invisible to layout on desktop, so the chips stay plain toolbar items. */
+.mlist-chips { display: contents; }
+
+/* "⋯" menu (components/OverflowMenu.jsx). */
+.mlist-menu-wrap { display: inline-flex; }
+.btn.mlist-icon-btn { width: 44px; height: 44px; padding: 0; }
+
+.mlist-menu {
+  position: fixed;
+  z-index: 300;
+  min-width: 200px;
+  padding: 4px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-lg);
+}
+
+.mlist-menu-item {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 12px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-primary);
+  font-family: var(--font-body);
+  font-size: 14px;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+}
+.mlist-menu-item:hover:not(:disabled),
+.mlist-menu-item:focus-visible { background: var(--bg-hover); }
+.mlist-menu-item:focus-visible { outline: 2px solid var(--brand-accent); outline-offset: -2px; }
+.mlist-menu-item:disabled { opacity: 0.5; cursor: not-allowed; }
+.mlist-menu-item--danger { color: var(--red); }
+
+/* !important: these are visibility switches and must beat each element's own
+   display (.btn, .avatar, the table rows). */
+@media (min-width: 769px) {
+  .mlist-phone-only { display: none !important; }
+}
+
+@media (max-width: 768px) {
+  .mlist-desktop-only { display: none !important; }
+
+  /* Header: title block and actions share one line. */
+  .page-header.mlist-header {
+    flex-direction: row;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 14px;
+  }
+  .mlist-header-text { flex: 1; min-width: 0; }
+  .mlist-header .page-title { font-size: 22px; }
+  .mlist-count { margin-top: 2px; font-size: 13px; color: var(--text-muted); }
+  .mlist-header .page-actions {
+    width: auto;
+    margin-left: auto;
+    flex-shrink: 0;
+    gap: 8px;
+  }
+  .mlist-header .btn.mlist-primary { min-height: 44px; padding: 0 16px; font-size: 14px; }
+  .mlist-btn-label { display: inline-flex; align-items: center; gap: 6px; }
+  /* .btn-primary is --brand-dark, which is near-black on the near-black dark canvas. */
+  .app-shell[data-theme="dark"] .mlist-header .btn.mlist-primary,
+  .app-shell[data-theme="dark"] .mlist-header .btn.mlist-primary:hover:not(:disabled) {
+    background: var(--brand-accent);
+    color: var(--text-inverse);
+    box-shadow: none;
+  }
+
+  /* Patients stats: four cards → one bordered strip, number above label. */
+  .stats-row.mlist-stats {
+    grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+    gap: 0;
+    margin-bottom: 14px;
+    background: var(--bg-surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    overflow: hidden;
+  }
+  .mlist-stats .stat-card,
+  .mlist-stats .stat-card:hover {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+    min-width: 0;
+    padding: 10px 4px;
+    text-align: center;
+    background: transparent;
+    border: none;
+    border-radius: 0;
+    box-shadow: none;
+  }
+  .mlist-stats .stat-card + .stat-card { border-left: 1px solid var(--border); }
+  .mlist-stats .stat-value { order: -1; font-size: 20px; line-height: 1.2; }
+  .mlist-stats .stat-label {
+    margin: 0;
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 1.25;
+    letter-spacing: 0;
+    text-transform: none;
+  }
+  .mlist-stats .stat-change { display: none; }
+
+  /* Search above a single scrolling line of chips. */
+  .toolbar.mlist-toolbar {
+    flex-direction: column;
+    flex-wrap: nowrap;
+    align-items: stretch;
+    gap: 10px;
+    margin-bottom: 14px;
+  }
+  /* 16px: iOS zooms into a focused field set any smaller. */
+  .mlist-toolbar .search-input { height: 44px; font-size: 16px; }
+  .mlist-toolbar .search-input::placeholder { font-size: 15px; }
+
+  /* Bleeds to the screen edges so chips scroll out from under the gutter;
+     the vertical padding keeps their focus ring inside the scroller's clip. */
+  .mlist-chips {
+    display: flex;
+    gap: 8px;
+    margin: -3px -16px;
+    padding: 3px 16px;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+  .mlist-chips::-webkit-scrollbar { display: none; }
+  .mlist-chips .btn.mlist-chip {
+    flex-shrink: 0;
+    height: 40px;
+    padding: 0 16px;
+    border: 1px solid var(--border);
+    border-radius: 99px;
+    background: var(--bg-surface);
+    color: var(--text-secondary);
+    font-size: 13px;
+  }
+  .mlist-chips .btn.mlist-chip[aria-pressed="true"],
+  .mlist-chips .btn.mlist-chip[aria-pressed="true"]:hover:not(:disabled) {
+    background: var(--brand-dark);
+    border-color: var(--brand-dark);
+    color: var(--text-on-brand-dark);
+    box-shadow: none;
+  }
+  .app-shell[data-theme="dark"] .mlist-chips .btn.mlist-chip[aria-pressed="true"],
+  .app-shell[data-theme="dark"] .mlist-chips .btn.mlist-chip[aria-pressed="true"]:hover:not(:disabled) {
+    background: var(--teal);
+    border-color: var(--teal);
+    color: var(--text-inverse);
+  }
+
+  /* The card of rows. */
+  .table-wrap.mlist-rows { border: 1px solid var(--border); box-shadow: none; }
+  .mlist-rows tbody tr.mlist-row {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 64px;
+    padding: 10px 12px 10px 16px;
+    border-bottom: 1px solid var(--border);
+  }
+  .mlist-rows tbody tr.mlist-row:last-child { border-bottom: none; }
+  .mlist-rows tbody tr.mlist-row:hover { background: var(--bg-hover); }
+  .mlist-rows tbody tr.mlist-row > td,
+  .mlist-rows tbody tr.mlist-row:hover > td {
+    padding: 0;
+    border: none;
+    background: transparent;
+  }
+  .mlist-rows .mlist-name {
+    min-width: 0;
+    overflow: hidden;
+    font-size: 15px;
+    font-weight: 600;
+    line-height: 1.3;
+    color: var(--text-primary);
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  .mlist-rows tbody td.mlist-c-status { flex: none; }
+  .mlist-rows .mlist-c-status .badge { font-size: 12px; letter-spacing: 0; text-transform: none; }
+  .mlist-rows tbody td.mlist-c-end {
+    flex: none;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    padding: 0;
+  }
+  .mlist-rows tbody td .btn.mlist-icon-btn { padding: 0; border-color: transparent; }
+  .mlist-rows .mlist-menu-wrap { position: relative; z-index: 1; }
+
+  /* Patients row: initials, name over detail line, optional chip, chevron. */
+  .patients-table.mlist-rows tbody td.mlist-c-main {
+    flex: 1;
+    min-width: 0;
+    display: grid;
+    grid-template-columns: 40px minmax(0, 1fr);
+    align-items: center;
+    column-gap: 12px;
+    row-gap: 2px;
+  }
+  .mlist-c-main .avatar.mlist-avatar { grid-row: 1 / span 2; width: 40px; height: 40px; font-size: 14px; }
+  .patients-table.mlist-rows .mlist-sub {
+    min-width: 0;
+    margin: 0;
+    overflow: hidden;
+    font-size: 13px;
+    color: var(--text-muted);
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    overflow-wrap: normal;
+  }
+  .patients-table.mlist-rows tbody td.mlist-c-status.mlist-is-active { display: none; }
+  .mlist-chevron { display: flex; color: var(--text-muted); }
+
+  /* Appointments row: time | patient over doctor | chip | ⋯
+     Fixed chip and menu columns, so chips line up from row to row (each row
+     is its own grid) and rows without a ⋯ keep the same edge. Vertical
+     padding 9px: 44px menu button + 18px + 1px border = the 64px minimum. */
+  .mlist-rows .appointments-table tbody tr.mlist-row {
+    display: grid;
+    grid-template-columns: 64px minmax(0, 1fr) 92px 44px;
+    align-content: center;
+    column-gap: 10px;
+    row-gap: 2px;
+    padding: 9px 4px 9px 16px;
+  }
+  .mlist-rows .appointments-table tbody td.mlist-c-when { grid-column: 1; grid-row: 1 / span 2; }
+  .mlist-rows .appointments-table tbody td.mlist-c-main { grid-column: 2; grid-row: 1; display: block; min-width: 0; }
+  .mlist-rows .appointments-table tbody td.mlist-c-who {
+    grid-column: 2;
+    grid-row: 2;
+    display: block;
+    min-width: 0;
+    overflow: hidden;
+    font-size: 13px;
+    color: var(--text-muted);
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  .mlist-rows .appointments-table tbody td.mlist-c-status { grid-column: 3; grid-row: 1 / span 2; justify-self: end; }
+  .mlist-rows .appointments-table tbody td.mlist-c-end { grid-column: 4; grid-row: 1 / span 2; }
+  .mlist-time {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text-primary);
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+  .mlist-row-link::after { content: ''; position: absolute; inset: 0; }
+  .mlist-row-link:focus-visible { outline: none; }
+  .mlist-row-link:focus-visible::after { outline: 2px solid var(--brand-accent); outline-offset: -2px; }
+
+  /* Date headings between appointment rows. */
+  .mlist-rows tbody tr.mlist-date-row {
+    display: flex;
+    align-items: center;
+    height: 32px;
+    padding: 0 16px;
+    background: var(--bg-subtle);
+    border-bottom: 1px solid var(--border);
+  }
+  .mlist-rows tbody tr.mlist-date-row > td,
+  .mlist-rows tbody tr.mlist-date-row:hover > td {
+    padding: 0;
+    border: none;
+    background: transparent;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    color: var(--text-muted);
+  }
+
+  /* Footer: count on the left, ‹ current › on the right, 44px targets. */
+  .table-footer.mlist-footer {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 6px 8px 6px 16px;
+    font-size: 12px;
+    color: var(--text-muted);
+  }
+  .mlist-footer .pagination { width: auto; gap: 4px; }
+  .mlist-footer .page-btn { width: 44px; min-width: 44px; height: 44px; }
+  /* Same as the selected chip: --brand-dark is invisible on the dark card. */
+  .app-shell[data-theme="dark"] .mlist-footer .page-btn.active {
+    background: var(--teal);
+    border-color: var(--teal);
+    color: var(--text-inverse);
+  }
+  .mlist-footer .mlist-page-num:not(.active),
+  .mlist-footer .mlist-page-gap { display: none; }
+}

@@ -24,12 +24,12 @@ async function openFirstPatient(page) {
   await page.goto('/patients');
   await expect(page.locator('.loading-state')).toHaveCount(0, { timeout: 15_000 });
 
-  const viewButton = page.getByRole('button', { name: 'View →' }).first();
-  if ((await viewButton.count()) === 0) {
+  const firstPatientRow = page.getByTestId('patient-row-link').first();
+  if ((await firstPatientRow.count()) === 0) {
     return false; // No patients in this environment — nothing to open.
   }
 
-  await viewButton.click();
+  await firstPatientRow.click();
   await expect(page).toHaveURL(/\/patients\/[^/]+$/);
   await expect(page.locator('.loading-state')).toHaveCount(0, { timeout: 15_000 });
   return true;

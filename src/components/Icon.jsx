@@ -360,6 +360,14 @@ const ICONS = {
       <circle cx="10" cy="15.2" r="1" />
     </>
   ),
+  /** Overflow menu ("more actions") — three horizontal dots. */
+  moreDots: (
+    <>
+      <circle cx="4.8" cy="10" r="1" />
+      <circle cx="10" cy="10" r="1" />
+      <circle cx="15.2" cy="10" r="1" />
+    </>
+  ),
   /** Fallback, and "a list with nothing in it". */
   inbox: (
     <>

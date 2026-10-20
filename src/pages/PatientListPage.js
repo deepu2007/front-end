@@ -4,6 +4,8 @@ import { AppShell } from '../components/Layout';
 import { patientAPI, statsAPI } from '../services/api';
 import PlanBadge from '../components/PlanBadge';
 import Icon from '../components/Icon';
+import OverflowMenu from '../components/OverflowMenu';
+import avatarTint from '../utils/avatarTint';
 
 const BREADCRUMBS = [{ label: 'Patients' }];
 const PAGE_SIZE = 10;
@@ -13,6 +15,13 @@ const STATUS_COLORS = {
   PENDING:  'badge-pending',
   INACTIVE: 'badge-inactive',
 };
+
+// Phone layout (max-width 768px) — see the "Navigator Patients / Appointments
+// lists — phone layout" block in index.css. Everything tagged mlist-* is
+// either restyled there or shown on only one side of the breakpoint
+// (mlist-phone-only / mlist-desktop-only); the desktop table is untouched.
+const sentenceCase = (s = '') => s.charAt(0).toUpperCase() + s.slice(1).toLowerCase().replace(/_/g, ' ');
+const initials = (p) => `${p.firstName?.[0] || ''}${p.lastName?.[0] || ''}`.toUpperCase() || '?';
 
 export default function PatientListPage() {
   const navigate = useNavigate();
@@ -88,28 +97,53 @@ export default function PatientListPage() {
     }
   };
 
+  // Pagination buttons are divs (kept, so desktop renders as before); these
+  // give them a role, a tab stop and Enter/Space like a real button.
+  const pageBtnProps = (label, enabled, go) => ({
+    role: 'button',
+    'aria-label': label,
+    'aria-disabled': !enabled || undefined,
+    tabIndex: enabled ? 0 : -1,
+    onKeyDown: (e) => {
+      if (enabled && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); go(); }
+    },
+  });
+
   return (
     <AppShell breadcrumbs={BREADCRUMBS}>
-      <div className="page-header fade-in-up">
-        <div>
+      <div className="page-header mlist-header fade-in-up">
+        <div className="mlist-header-text">
           <div className="page-title">Patients</div>
-          <div className="page-subtitle">Manage and monitor all registered patients</div>
+          <div className="page-subtitle mlist-desktop-only">Manage and monitor all registered patients</div>
+          {(!loading || totalCount > 0) && (
+            <div className="mlist-count mlist-phone-only">{totalCount} registered</div>
+          )}
         </div>
         <div className="page-actions">
-          <button className="btn btn-ghost" onClick={handleExport} disabled={exporting}>
+          <button className="btn btn-ghost mlist-desktop-only" onClick={handleExport} disabled={exporting}>
             {exporting ? 'Exporting…' : '⬇ Export'}
           </button>
-          <button className="btn btn-secondary" onClick={() => navigate('/patients/import')}>
+          <button className="btn btn-secondary mlist-desktop-only" onClick={() => navigate('/patients/import')}>
             <Icon name="importInto" size={15} /> Import Patients
           </button>
-          <button className="btn btn-primary" onClick={() => navigate('/patients/new')}>
-            + Add Patient
+          <OverflowMenu
+            className="mlist-phone-only"
+            label="More patient actions"
+            items={[
+              { label: exporting ? 'Exporting…' : 'Export', onSelect: handleExport, disabled: exporting },
+              { label: 'Import Patients', onSelect: () => navigate('/patients/import') },
+            ]}
+          />
+          <button className="btn btn-primary mlist-primary" onClick={() => navigate('/patients/new')}>
+            <span className="mlist-desktop-only">+ Add Patient</span>
+            <span className="mlist-phone-only mlist-btn-label"><Icon name="plus" size={16} /> Add patient</span>
           </button>
         </div>
       </div>
 
       {/* Stats */}
-      <div className="stats-row fade-in-up delay-1">
+      {/* One bordered strip on phones (mlist-stats), four cards on desktop. */}
+      <div className="stats-row mlist-stats fade-in-up delay-1">
         <div className="stat-card">
           <div className="stat-label">Total Patients</div>
           <div className="stat-value">{stats.totalPatients ?? totalCount ?? '—'}</div>
@@ -137,25 +171,34 @@ export default function PatientListPage() {
       </div>
 
       {/* Toolbar */}
-      <div className="toolbar fade-in-up delay-2">
+      <div className="toolbar mlist-toolbar fade-in-up delay-2">
         <div className="search-input-wrap">
+          <label className="mlist-sr-only" htmlFor="patient-search">Search patients</label>
           <span className="search-icon"><Icon name="search" size={15} /></span>
           <input
+            id="patient-search"
             className="search-input"
             placeholder="Search by name, ID, phone…"
             value={search}
             onChange={handleSearchChange}
           />
         </div>
-        {['ALL', 'ACTIVE', 'PENDING', 'INACTIVE'].map(s => (
-          <button
-            key={s}
-            className={`btn btn-sm ${statusFilter === s ? 'btn-primary' : 'btn-ghost'}`}
-            onClick={() => { setStatus(s); setPage(1); }}
-          >
-            {s === 'ALL' ? 'All Status' : s.charAt(0) + s.slice(1).toLowerCase()}
-          </button>
-        ))}
+        {/* display: contents on desktop, so the chips stay toolbar items
+            there; on phones this is their own horizontally scrolling line.
+            NB: the status chips do not filter today — patientAPI.list drops
+            the status param before the request. */}
+        <div className="mlist-chips" role="group" aria-label="Filter by status">
+          {['ALL', 'ACTIVE', 'PENDING', 'INACTIVE'].map(s => (
+            <button
+              key={s}
+              className={`btn btn-sm mlist-chip ${statusFilter === s ? 'btn-primary' : 'btn-ghost'}`}
+              aria-pressed={statusFilter === s}
+              onClick={() => { setStatus(s); setPage(1); }}
+            >
+              {s === 'ALL' ? 'All Status' : s.charAt(0) + s.slice(1).toLowerCase()}
+            </button>
+          ))}
+        </div>
       </div>
 
       {/* Table */}
@@ -163,7 +206,7 @@ export default function PatientListPage() {
           "Patient list table mobile" block to just this table, instead of
           leaking into every other page's .table-wrap table (it used to hide
           the Users table's Actions column on mobile). */}
-      <div className="table-wrap patients-table fade-in-up delay-3">
+      <div className="table-wrap patients-table mlist-rows fade-in-up delay-3">
         <table>
           <thead>
             {/* 9 headers for 9 cells. "Patient ID" was missing, which shifted
@@ -207,7 +250,8 @@ export default function PatientListPage() {
             ) : patients.map((p) => (
               <tr
                 key={p.id}
-                className="row-link"
+                className="row-link mlist-row"
+                data-testid="patient-row-link"
                 tabIndex={0}
                 onClick={() => navigate(`/patients/${p.id}`)}
                 onKeyDown={(e) => { if (e.key === 'Enter' && e.target === e.currentTarget) navigate(`/patients/${p.id}`); }}
@@ -216,10 +260,16 @@ export default function PatientListPage() {
                     mobile .table-wrap rules turn each td into a space-between
                     flex row, which otherwise sat the two side by side and let a
                     long diagnosis overlap the name. */}
-                <td className="cell-stack">
-                  <div style={{ fontWeight: 700 }}>{p.firstName} {p.lastName}</div>
-                  <div className="cell-sub">
-                    {p.gender} · {p.medicalHistory || 'No diagnosis'}
+                <td className="cell-stack mlist-c-main">
+                  <span className={`avatar mlist-avatar mlist-phone-only ${avatarTint(`${p.firstName}${p.lastName}`, 4)}`} aria-hidden="true">
+                    {initials(p)}
+                  </span>
+                  <div className="mlist-name">{p.firstName} {p.lastName}</div>
+                  <div className="cell-sub mlist-sub">
+                    <span className="mlist-desktop-only">{p.gender} · {p.medicalHistory || 'No diagnosis'}</span>
+                    <span className="mlist-phone-only">
+                      {[p.gender && sentenceCase(p.gender), p.medicalHistory || 'No diagnosis'].filter(Boolean).join(' · ')}
+                    </span>
                   </div>
                 </td>
                 <td><span className="mono">{p.patientCode || p.id}</span></td>
@@ -228,25 +278,28 @@ export default function PatientListPage() {
                 <td>{p.navigatorName || p.navigator?.name || '—'}</td>
                 <td>{p.lastVisit ? new Date(p.lastVisit).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : '—'}</td>
                 <td><PlanBadge patient={p} /></td>
-                <td>
+                {/* Phones show the status chip only when it is not ACTIVE. */}
+                <td className={`mlist-c-status${p.status === 'ACTIVE' ? ' mlist-is-active' : ''}`}>
                   <span className={`badge ${STATUS_COLORS[p.status] || 'badge-pending'}`}>
-                    {p.status || 'Pending'}
+                    <span className="mlist-desktop-only">{p.status || 'Pending'}</span>
+                    <span className="mlist-phone-only">{sentenceCase(p.status || 'Pending')}</span>
                   </span>
                 </td>
-                <td>
+                <td className="mlist-c-end">
                   <button
-                    className="btn btn-secondary btn-sm"
+                    className="btn btn-secondary btn-sm mlist-desktop-only"
                     onClick={() => navigate(`/patients/${p.id}`)}
                   >
                     View →
                   </button>
+                  <span className="mlist-chevron mlist-phone-only" aria-hidden="true"><Icon name="chevronRight" size={18} /></span>
                 </td>
               </tr>
             ))}
           </tbody>
         </table>
 
-        <div className="table-footer">
+        <div className="table-footer mlist-footer">
           <span>
             {loading
               ? 'Loading…'
@@ -255,19 +308,23 @@ export default function PatientListPage() {
           </span>
           <div className="pagination">
             <div className={`page-btn ${page === 1 ? 'disabled' : ''}`}
+              {...pageBtnProps('Previous page', page > 1, () => setPage(p => p - 1))}
               onClick={() => page > 1 && setPage(p => p - 1)}
               style={{ cursor: page === 1 ? 'default' : 'pointer', opacity: page === 1 ? 0.4 : 1 }}
             >‹</div>
             {Array.from({ length: Math.min(totalPages, 5) }, (_, i) => i + 1).map(n => (
               <div
                 key={n}
-                className={`page-btn ${page === n ? 'active' : ''}`}
+                className={`page-btn mlist-page-num ${page === n ? 'active' : ''}`}
+                {...pageBtnProps(`Page ${n}`, true, () => setPage(n))}
+                aria-current={page === n ? 'page' : undefined}
                 onClick={() => setPage(n)}
               >{n}</div>
             ))}
-            {totalPages > 5 && <div className="page-btn" style={{ cursor: 'default' }}>…</div>}
+            {totalPages > 5 && <div className="page-btn mlist-page-gap" style={{ cursor: 'default' }} aria-hidden="true">…</div>}
             <div
               className="page-btn"
+              {...pageBtnProps('Next page', page < totalPages, () => setPage(p => p + 1))}
               onClick={() => page < totalPages && setPage(p => p + 1)}
               style={{ cursor: page === totalPages ? 'default' : 'pointer', opacity: page === totalPages ? 0.4 : 1 }}
             >›</div>

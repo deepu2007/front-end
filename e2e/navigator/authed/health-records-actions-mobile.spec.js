@@ -79,10 +79,10 @@ async function stubHealthRecords(page) {
 async function openFirstPatientHealthRecords(page) {
   await page.goto('/patients');
   await expect(page.locator('.loading-state')).toHaveCount(0, { timeout: 15_000 });
-  const viewButton = page.getByRole('button', { name: 'View →' }).first();
-  if ((await viewButton.count()) === 0) return false;
+  const firstPatientRow = page.getByTestId('patient-row-link').first();
+  if ((await firstPatientRow.count()) === 0) return false;
 
-  await viewButton.click();
+  await firstPatientRow.click();
   await expect(page).toHaveURL(/\/patients\/[^/]+$/);
   await page.getByRole('button', { name: 'Health Records', exact: true }).click();
   await expect(rowFor(page, RECORDS[0].record)).toBeVisible({ timeout: 10_000 });

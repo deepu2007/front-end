@@ -13,14 +13,16 @@ const TINT_COUNT = 5;
 // (below) always matches the tint its own avatar renders in.
 const TINT_FILLS = ['var(--blue)', 'var(--green)', 'var(--amber)', 'var(--purple)', 'var(--red)'];
 
-function tintIndex(name = '') {
+function tintIndex(name = '', count = TINT_COUNT) {
   let sum = 0;
   for (let i = 0; i < name.length; i++) sum += name.charCodeAt(i);
-  return sum % TINT_COUNT;
+  return sum % count;
 }
 
-export default function avatarTint(name = '') {
-  return `avatar--t${tintIndex(name) + 1}`;
+// `count` limits the pick to the first N tints — the navigator's patient list
+// uses 4 to leave out the red one, which reads as an alert on a plain row.
+export default function avatarTint(name = '', count = TINT_COUNT) {
+  return `avatar--t${tintIndex(name, Math.min(count, TINT_COUNT)) + 1}`;
 }
 
 // The same per-name tint, but as a solid fill color rather than an

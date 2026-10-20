@@ -158,9 +158,9 @@ test.describe('Chat search pickers — theme', () => {
     // offers it when that patient is not yet linked to a subscriber.
     await page.goto('/patients');
     await expect(page.locator('.loading-state')).toHaveCount(0, { timeout: 15_000 });
-    const viewButton = page.getByRole('button', { name: 'View →' }).first();
-    test.skip((await viewButton.count()) === 0, 'No patients in this environment to open');
-    await viewButton.click();
+    const firstPatientRow = page.getByTestId('patient-row-link').first();
+    test.skip((await firstPatientRow.count()) === 0, 'No patients in this environment to open');
+    await firstPatientRow.click();
     await expect(page).toHaveURL(/\/patients\/[^/]+$/);
     await expect(page.locator('.loading-state')).toHaveCount(0, { timeout: 15_000 });
 
