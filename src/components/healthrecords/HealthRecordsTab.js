@@ -3,7 +3,7 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { healthRecordAPI } from '../../services/api';
-import { useAutoTriage, TRIAGE_STAGES } from './useAutoTriage';
+import { useAutoTriage, TRIAGE_STAGES, isScanImage } from './useAutoTriage';
 import TriageReportModal from './TriageReportModal';
 import IdentityMismatchModal from './IdentityMismatchModal';
 import { RECORD_TYPES, getTypeConfig } from '../../constants/recordTypes';
@@ -747,8 +747,10 @@ export default function HealthRecordsTab({ patient, autoOpenRecordId = null }) {
     // Add record to list immediately so user sees it right away
     setRecords(prev => [newRecord, ...prev]);
 
-    // Only auto-triage blood test PDFs
-    if (newRecord.recordType !== 'BLOOD_TEST' || newRecord.mimeType !== 'application/pdf') return;
+    // Only auto-triage blood test PDFs and photos
+    const isBloodTestFile = newRecord.recordType === 'BLOOD_TEST'
+      && (newRecord.mimeType === 'application/pdf' || isScanImage(newRecord.mimeType));
+    if (!isBloodTestFile) return;
 
     setTriagingRecordId(newRecord.id);
     resetTriage();

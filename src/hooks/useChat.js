@@ -6,7 +6,7 @@
 import { inferRecordTypeFromFileName } from '../constants/recordTypes';
 import { useState, useCallback, useRef, useEffect } from 'react';
 import { sendChatMessage, buildTriageContext } from '../services/chatService';
-import { useAutoTriage } from '../components/healthrecords/useAutoTriage';
+import { useAutoTriage, isScanImage } from '../components/healthrecords/useAutoTriage';
 import { healthRecordAPI } from '../services/api';
 import { persistsWhenDone } from '../constants/chatToolLabels';
 
@@ -493,7 +493,7 @@ export function useChat(patient, triageContext) {
     // Auto-triage only runs for blood-test PDFs — everything else (images,
     // or a PDF tagged as something other than BLOOD_TEST) still saves
     // successfully; just no automatic AI analysis.
-    const isPdfBloodTest = recordType === 'BLOOD_TEST' && isPdf;
+    const isPdfBloodTest = recordType === 'BLOOD_TEST' && (isPdf || isScanImage(file.type));
     if (!isPdfBloodTest) {
       setDisplayMessages(prev => prev.map(m => m.uploadId === uploadId ? { ...m, stage: 'SKIPPED' } : m));
       sendMessage(`I just uploaded a document (${file.name}).`);
