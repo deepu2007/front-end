@@ -400,7 +400,7 @@ export default function PatientUploadPage() {
             onChange={e => handleFileSelect(e.target.files[0])}
           />
 
-          <PhotoQualityNotice problems={photoProblems} />
+          <PhotoQualityNotice problems={photoProblems} file={file} recordType={recordType} />
 
           {/* Record type grid */}
           <div style={{ marginBottom: 20 }}>
