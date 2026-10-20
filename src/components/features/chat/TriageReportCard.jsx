@@ -29,7 +29,7 @@
 //   riskScore      0-100
 
 import React, { useState } from 'react';
-import { downloadTriageReportPdf } from '../../../utils/triageReportPrint';
+import { downloadPatientReport } from '../../../utils/patientReportDownload';
 import Icon from '../../Icon';
 
 const C = {
@@ -72,7 +72,7 @@ export default function TriageReportCard({ patient, triageResult, triageHistory,
 
   const handleClick = () => {
     setStatus('opening');
-    const result = downloadTriageReportPdf(patient, triageResult, triageHistory || [], { showOptimal });
+    const result = downloadPatientReport(patient, triageResult, { showOptimal });
     if (!result.success) {
       setStatus(result.reason === 'popup_blocked' ? 'popup_blocked' : 'failed');
       return;

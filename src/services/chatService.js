@@ -499,7 +499,7 @@ function trimToolResult(toolName, input, result) {
 
   // download_triage_report: Claude only needs a short confirmation — the
   // full patient/triageResult/triageHistory objects exist purely for
-  // TriageReportCard to call downloadTriageReportPdf() on click (see
+  // TriageReportCard to call downloadPatientReport() on click (see
   // toolRouter.js). Sending the full objects to Claude would be wasted
   // tokens and unnecessary PII duplication in the model context.
   if (toolName === 'download_triage_report') {

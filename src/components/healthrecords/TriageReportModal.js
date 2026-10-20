@@ -3038,6 +3038,7 @@ export {
   parseList,
   parseModel3Evidence,
   rl,
+  sevLevel,
   riskColor,
   fmtDate,
   fmtLong,
