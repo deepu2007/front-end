@@ -10,16 +10,13 @@
 // each one a self-contained <section class="pg"> with its own header and footer
 // (no running table header), so what you see is what prints:
 //
-//   01 cover
-//   02 how to read this report
-//   03 Your Summary
-//   04 Results at a glance            (systems, needs attention, worth watching)
-//   05+ Your healthy foundation       (optimal markers, 23 rows a page)
+//   01 cover                          (summary + how to read this report)
+//   02 Results at a glance            (needs attention, worth watching)
+//      Your healthy foundation        (optimal markers; only when switched on)
 //   08+ Trajectory                    (only when there are earlier draws)
 //      Your Action Items
 //      Lifestyle                      (inside the action-plan page)
 //      About Previu
-//      What the levels mean           (last page)
 //
 // Severity words follow the Clinical Operating Architecture v9.8 (Section 1.2,
 // canonical threshold registry): a marker is OPTIMAL, WATCHFUL, AMBER, RED or
@@ -290,7 +287,29 @@ export const buildPatientPrintHtml = ({
 <div class="title-row"><h2 class="title">${title}</h2>${right}</div>`;
   const chip = (text, tone = 'good', dot = true) => `<span class="chip ${tone}">${dot ? '<i></i>' : ''}${esc(text)}</span>`;
 
-  // ── 01 cover ───────────────────────────────────────────────────────────
+  // ── 01 cover (with the summary and "how to read" on it, as in the design) ──
+  // Section numbers mirror what is actually present.
+  let n = 0; const num = () => String(++n).padStart(2, '0');
+  const sSummary = num(), sMarkers = num();
+  const sTraj = hasTrajectory ? num() : null;
+  const sActions = num(), sLifestyle = num();
+
+  const contents = [
+    [sSummary, 'Your Summary', 'Your overall result and what to look at first.'],
+    [sMarkers, 'Markers', showOptimal ? 'Every marker grouped by how much attention it needs.' : 'The markers that need attention or are worth watching.'],
+    ...(hasTrajectory ? [[sTraj, 'Trajectory', 'How key markers have moved and where they are heading.']] : []),
+    [sActions, 'Your Action Items', 'The practical next steps, in order.'],
+    [sLifestyle, 'Lifestyle', 'Everyday changes, reviewed by your doctor.'],
+    ['+', 'About Previu', 'Tests you can order and what makes Previu different.'],
+  ];
+  const RING_R = 58.35, RING_C = 2 * Math.PI * RING_R;
+  const ring = healthScore == null ? '' : `
+<svg class="ring" viewBox="0 0 128 128" width="100%" height="100%">
+  <circle cx="64" cy="64" r="${RING_R}" fill="none" stroke="rgba(255,255,255,.18)" stroke-width="11.3"/>
+  <circle cx="64" cy="64" r="${RING_R}" fill="none" stroke="#92dfae" stroke-width="11.3" stroke-linecap="butt"
+    stroke-dasharray="${(RING_C * healthScore / 100).toFixed(1)} ${RING_C.toFixed(1)}" transform="rotate(-90 64 64)"/>
+</svg>`;
+  const overallTone = overall === 'GREEN' ? 'good' : overall === 'AMBER' ? 'amber' : 'red';
   const cover = `
 <section class="pg cover">
   <div class="cover-ring"></div><div class="cover-blob"></div>
@@ -301,6 +320,25 @@ export const buildPatientPrintHtml = ({
   <div class="cover-kick">Health Intelligence Report</div>
   <h1 class="cover-title">Your health,<br><span>understood.</span></h1>
   <p class="cover-sub">A personalised reading of your blood test, calibrated for Indian bodies. See what your results mean, where each marker is heading, and what to do next.</p>
+
+  <div class="cv-sum-k">${esc(sSummary)} / Your summary</div>
+  ${overall ? `<span class="cv-chip ${overallTone}"><i></i>Overall result: ${esc(overall.toLowerCase())}</span>` : ''}
+  <div class="cv-hero${healthScore == null ? ' wide' : ''}">
+    ${hero ? `<span class="cv-pill"><i></i>${esc(hero.pill)}</span>
+    <div class="cv-hero-h">${esc(hero.head)}</div>
+    <p class="cv-hero-p">${esc(hero.line)}${calmSystems.length ? ` Your ${esc(joinList(calmSystems.slice(0, 4)))} markers are all within normal range.` : ''}</p>` : `<div class="cv-hero-h">Your results at a glance</div>`}
+  </div>
+  ${healthScore == null ? '' : `<div class="cv-score">
+    <div class="cv-ring">${ring}<div class="cv-ring-n">${healthScore}</div><div class="cv-ring-l">Health score</div></div>
+    <div class="cv-score-c">${rows.length} markers checked</div>
+  </div>`}
+  <p class="cv-priv"><b>Private. Secure. Yours for life.</b> Designed to support a more informed conversation with your doctor or Previu care team.</p>
+
+  <div class="cv-how-k">How to read this report</div>
+  <div class="cv-toc">${contents.map(([k, t, d]) => `
+    <div class="cv-toc-i"><span class="cv-toc-n">${esc(k)}</span><div><div class="cv-toc-t">${esc(t)}</div><div class="cv-toc-d">${esc(d)}</div></div></div>`).join('')}
+  </div>
+
   <div class="cover-card">
     <div class="cc"><div class="cl">Prepared for</div><div class="cname">${esc(fullName)}</div>${labName ? `<div class="clab">Lab · ${esc(labName)}</div>` : ''}</div>
     <div class="cc"><div class="cl">${esc(idLabel)}</div><div class="cv">${esc(idValue)}</div></div>
@@ -308,81 +346,6 @@ export const buildPatientPrintHtml = ({
     <div class="cc"><div class="cl">Report date</div><div class="cv">${esc(generated)}</div></div>
   </div>
 </section>`;
-
-  // Section numbers mirror what is actually present.
-  let n = 0; const num = () => String(++n).padStart(2, '0');
-  const sSummary = num(), sMarkers = num();
-  const sTraj = hasTrajectory ? num() : null;
-  const sActions = num(), sLifestyle = num();
-
-  // ── 02 how to read ─────────────────────────────────────────────────────
-  const contents = [
-    [sSummary, 'Your Summary', 'Your overall result in plain language, and what to look at first.'],
-    [sMarkers, 'Markers', showOptimal ? 'Every marker we measured, grouped by how much attention it needs.' : 'The markers that need attention or are worth watching.'],
-    ...(hasTrajectory ? [[sTraj, 'Trajectory', 'How your key markers have moved over time, and where they are heading.']] : []),
-    [sActions, 'Your Action Items', 'The practical next steps, in order.'],
-    [sLifestyle, 'Lifestyle', 'Everyday changes, reviewed by your doctor.'],
-    ['+', 'About Previu', 'Tests you can order and what makes Previu different.'],
-  ];
-  addPage('', `${fullName.toUpperCase()} · ${idValue}`, `
-<div class="kick">How to read this report</div>
-<h2 class="title">Everything you need,<br>in the right order.</h2>
-<div class="toc">${contents.map(([k, t, d]) => `
-  <div class="toc-i"><span class="toc-n">${esc(k)}</span><div><div class="toc-t">${esc(t)}</div><div class="toc-d">${esc(d)}</div></div></div>`).join('')}
-</div>
-<div class="banner"><div class="banner-t">Private. Secure. Yours for life.</div><div class="banner-d">Your report is designed to help you have a more informed conversation with your doctor or Previu care team.</div></div>`);
-
-  // ── 03 summary ─────────────────────────────────────────────────────────
-  const tiles = [
-    ...(showOptimal ? [['Optimal', count(['OPTIMAL']), 'OPTIMAL']] : []),
-    ['Watchful', count(['WATCHFUL']), 'WATCHFUL'],
-    ['Amber', count(['AMBER']), 'AMBER'],
-    ['Red', count(['RED']), 'RED'],
-    ...(count(['CRITICAL']) ? [['Critical', count(['CRITICAL']), 'CRITICAL']] : []),
-  ];
-  const topSteps = actions.slice(0, 3);
-  const RING_R = 58.35, RING_C = 2 * Math.PI * RING_R;
-  const ring = healthScore == null ? '' : `
-<svg class="ring" viewBox="0 0 128 128" width="100%" height="100%">
-  <circle cx="64" cy="64" r="${RING_R}" fill="none" stroke="#e8eee8" stroke-width="11.3"/>
-  <circle cx="64" cy="64" r="${RING_R}" fill="none" stroke="#59ac7c" stroke-width="11.3" stroke-linecap="butt"
-    stroke-dasharray="${(RING_C * healthScore / 100).toFixed(1)} ${RING_C.toFixed(1)}" transform="rotate(-90 64 64)"/>
-</svg>`;
-  // The "What this means" column holds ~700 characters; longer text is cut at a sentence.
-  const meansText = (() => {
-    const t = (triage?.claudeKeyFindings || '').trim();
-    if (t.length <= 700) return t;
-    const cut = t.slice(0, 700);
-    const end = Math.max(cut.lastIndexOf('. '), cut.lastIndexOf('.\n'));
-    return end > 300 ? cut.slice(0, end + 1) : `${cut.trimEnd()}…`;
-  })();
-
-  addPage('', `${fullName.toUpperCase()} · ${idValue}`, `
-${titleBlock(`${sSummary} / Your summary`, 'The big picture', overall ? chip(`Overall result: ${overall.toLowerCase()}`, overall === 'GREEN' ? 'good' : overall === 'AMBER' ? 'amber' : 'red') : '')}
-<div class="sum-top${healthScore == null ? ' no-score' : ''}">
-  <div class="hero">
-    ${hero ? `<span class="hero-pill"><i></i>${esc(hero.pill)}</span>
-    <div class="hero-h">${esc(hero.head)}</div>
-    <p class="hero-p">${esc(hero.line)}${calmSystems.length ? ` Your ${esc(joinList(calmSystems.slice(0, 4)))} markers are all within normal range.` : ''}</p>` : `<div class="hero-h">Your results at a glance</div>`}
-  </div>
-  ${healthScore == null ? '' : `<div class="score">
-    <div class="ring-wrap">${ring}<div class="ring-n">${healthScore}</div><div class="ring-l">Health score</div></div>
-    <div class="score-c">${rows.length} markers checked</div>
-  </div>`}
-</div>
-${rows.length ? `<div class="tiles">${tiles.map(([l, v, k]) => `
-  <div class="tile"><div class="tile-v" style="color:${LEVEL[k].num}">${v}</div><div class="tile-l">${l}</div></div>`).join('')}
-</div>` : ''}
-<div class="sum-cols">
-  <div>
-    <div class="h3">What this means</div>
-    <p class="body">${meansText ? esc(meansText) : esc(hero ? hero.line : '')}</p>
-  </div>
-  <div>
-    <div class="h3">Your next steps</div>
-    ${topSteps.map((a, i) => `<div class="step"><span class="step-n">${i + 1}</span><b>${esc(a.title || '')}</b>${a.window ? `<em>${esc(a.window)}</em>` : ''}</div>`).join('')}
-  </div>
-</div>`);
 
   // ── 04 results at a glance ─────────────────────────────────────────────
   // Column widths per table, as a share of the page width, taken from the reference.
@@ -406,52 +369,44 @@ ${rows.length ? `<div class="tiles">${tiles.map(([l, v, k]) => `
   </tbody>
 </table>`;
   const groupHead = (title, k) => `<div class="grp-h"><span>${esc(title)}</span>${k == null ? '' : `<em>${k} MARKER${k === 1 ? '' : 'S'}</em>`}</div>`;
+  const card = (title, k, body) => `<div class="gcard">${groupHead(title, k)}${body}</div>`;
 
-  const needChip = attention.length
-    ? chip(`${attention.length} need attention`, 'red') : chip('Nothing needs attention', 'good');
-  const sysCards = systems.length ? `
-<p class="lead">Each body system is classified by its most concerning marker.</p>
-<div class="sys">${systems.map(([sys, sev]) => `
-  <div class="sys-c"><div class="sys-n">${esc(systemLabel(sys))}</div><div class="sys-v" style="color:${(LEVEL[levelWord(sev)] || LEVEL.OPTIMAL).fg}">${esc(cap(levelWord(sev)))}</div></div>`).join('')}
-</div>` : '';
-
-  // Results pages. Page 4 holds the systems, then the attention list, then the
+  // Results pages. Page 2 holds the attention list, then the
   // watching list while there is room; whatever does not fit continues on the
   // pages after it. Heights are the reference's: a row is ~23pt (27pt in the
   // larger "needs attention" table) and each table's heading + header ~58pt.
   const PAGE_ROOM = 640;                                   // pt below the title block
-  const sysCost = systems.length ? 22 + Math.ceil(systems.length / 4) * 52.5 : 0;
+  const ROW_H = 29, CARD_OVER = 96;                        // a row; a card's padding, heading, table header and gap
   const resultPages = [];
   let cur = { att: [], watch: [], attCont: false, watchCont: false };
-  let room = PAGE_ROOM - sysCost;
+  let room = PAGE_ROOM;
   const nextPage = () => { resultPages.push(cur); cur = { att: [], watch: [], attCont: false, watchCont: false }; room = PAGE_ROOM; };
   const flow = (rows, key, rowH) => {
     let i = 0;
     while (i < rows.length) {
-      const fit = Math.floor((room - 58) / rowH);
+      const fit = Math.floor((room - CARD_OVER) / rowH);
       if (fit < 1) { nextPage(); continue; }
       const take = rows.slice(i, i + fit);
       cur[key] = take; cur[key + 'Cont'] = i > 0;
-      room -= 58 + take.length * rowH; i += take.length;
+      room -= CARD_OVER + take.length * rowH; i += take.length;
       if (i < rows.length) nextPage();
     }
   };
-  flow(attention, 'att', 27);
-  flow(watching, 'watch', 23.1);
+  flow(attention, 'att', ROW_H);
+  flow(watching, 'watch', ROW_H);
   // The healthy foundation starts straight after the results, on the same page,
   // when at least three rows fit; the rest continue on its own pages.
-  const fitOpt = Math.floor((room - 58) / 23.1);
+  const fitOpt = Math.floor((room - CARD_OVER) / ROW_H);
   const optHere = optimal.length && fitOpt >= 3 ? optimal.slice(0, fitOpt) : [];
   const optRest = optimal.slice(optHere.length);
   cur.opt = optHere;
   resultPages.push(cur);
 
   resultPages.forEach((pg, i) => addPage('', 'Health intelligence report', `
-${titleBlock(`${sMarkers} / Markers`, 'Results at a glance', i === 0 ? needChip : chip('Continued', 'good', false))}
-${i === 0 ? sysCards : ''}
-${pg.att.length ? `${groupHead(pg.attCont ? 'Needs attention (continued)' : 'Needs attention', pg.attCont ? null : attention.length)}${tbl(pg.att, { big: true, cols: 'att' })}` : ''}
-${pg.watch.length ? `${groupHead(pg.watchCont ? 'Worth watching (continued)' : 'Worth watching', pg.watchCont ? null : watching.length)}${tbl(pg.watch)}` : ''}
-${pg.opt && pg.opt.length ? `${groupHead('Your healthy foundation', optimal.length)}${tbl(pg.opt)}` : ''}`));
+${titleBlock(`${sMarkers} / Markers`, 'Results at a glance', i === 0 ? '' : chip('Continued', 'good', false))}
+${pg.att.length ? card(pg.attCont ? 'Needs attention (continued)' : 'Needs attention', pg.attCont ? null : attention.length, tbl(pg.att, { big: true, cols: 'att' })) : ''}
+${pg.watch.length ? card(pg.watchCont ? 'Worth watching (continued)' : 'Worth watching', pg.watchCont ? null : watching.length, tbl(pg.watch)) : ''}
+${pg.opt && pg.opt.length ? card('Your healthy foundation', optimal.length, tbl(pg.opt)) : ''}`));
 
   // ── 05 the healthy foundation ──────────────────────────────────────────
   for (let i = 0; i < optRest.length; i += ROWS_PER_OPTIMAL_PAGE) {
@@ -606,7 +561,7 @@ ${insightGood.length || insightBad.length ? `<div class="insight">
       : `<div class="ls-h">Your personalised plan is being reviewed</div><p class="ls-p">Your personalised lifestyle plan is not ready yet. It is prepared and reviewed by a doctor before it reaches you; download this report again later to include it.</p>`;
 
   // An action is ~40pt of spacing + its title + one 9.9pt line per ~112 characters.
-  const actionH = (x) => 52.3 + (x.body ? 5 + Math.ceil(String(x.body).length / 112) * 9.9 : 0);
+  const actionH = (x) => 60 + (x.body ? 5 + Math.ceil(String(x.body).length / 112) * 9.9 : 0);
   const lifestyleH = 70 + (lsItems.length
     ? lsItems.reduce((t, it) => t + 22 + Math.ceil(String(it.rationale || '').length / 110) * 8.5, 30)
     : (legacy ? Math.ceil(legacy.length / 110) * 9.9 : 36));
@@ -666,16 +621,11 @@ ${titleBlock(`${sLifestyle} / Lifestyle`, 'Your lifestyle plan')}
 <div class="diffs">${DIFFS.map(([t, d], i) => `
   <div class="diff"><b>${i + 1} · ${esc(t)}</b><span>${esc(d)}</span></div>`).join('')}
 </div>
-<div class="cta"><div class="cta-t">Ready for your next check?</div><div class="cta-d">Open the Previu portal or app to track your health, or message your care team · previu.health</div></div>`,
-  `For information only; not a diagnosis. Please discuss your results with your doctor or Previu care team. © ${year} Previu Health.`);
-
-  // ── what the levels mean — the last page ───────────────────────────────
-  addPage('', 'What the levels mean', `
-<div class="kick">Reference</div>
-<h2 class="title">What the levels mean</h2>
+<div class="kick lvl-kick">What the levels mean</div>
 <div class="lvl-row">${SEVERITY_KEY.map(([w, d]) => `
   <div class="lvl lv-${w.toLowerCase()}"><div class="lvl-t">${w}</div><div class="lvl-d">${esc(d)}</div></div>`).join('')}
-</div>`,
+</div>
+<div class="cta"><div class="cta-t">Ready for your next check?</div><div class="cta-d">Open the Previu portal or app to track your health, or message your care team · previu.health</div></div>`,
   `For information only; not a diagnosis. Please discuss your results with your doctor or Previu care team. © ${year} Previu Health.`);
 
   // ── assemble ───────────────────────────────────────────────────────────
@@ -750,75 +700,61 @@ body{font-family:"DejaVu Sans",Verdana,Geneva,sans-serif;color:var(--ink);font-s
 .cover .hdr-r{color:#9db9aa}
 .cover-ring{position:absolute;left:301pt;top:-126pt;width:439pt;height:439pt;border-radius:50%;border:.75pt solid rgba(255,255,255,.2)}
 .cover-blob{position:absolute;left:326pt;top:635pt;width:322pt;height:207pt;background:#234f3d;border-radius:161pt 161pt 0 0/100pt 100pt 0 0}
-.cover-kick{position:absolute;left:45.35pt;top:171pt;font-weight:700;font-size:6pt;letter-spacing:.25em;text-transform:uppercase;color:#a9c9b9}
-.cover-title{position:absolute;left:45.35pt;top:194.7pt;font-weight:400;font-size:40pt;line-height:42pt;letter-spacing:-.03em;color:#fff}
+.cover-kick{position:absolute;left:45.35pt;top:117pt;font-weight:700;font-size:6pt;letter-spacing:.25em;text-transform:uppercase;color:#a9c9b9}
+.cover-title{position:absolute;left:45.35pt;top:132pt;font-weight:400;font-size:33pt;line-height:35pt;letter-spacing:-.03em;color:#fff}
 .cover-title span{color:var(--mint)}
-.cover-sub{position:absolute;left:45.35pt;top:301.5pt;width:332pt;font-size:9pt;line-height:14.25pt;color:#c4d7cd}
-.cover-card{position:absolute;left:45.35pt;right:45.35pt;top:698.4pt;height:80.6pt;border-radius:19pt;background:rgba(255,255,255,.07);
-  border:.75pt solid rgba(255,255,255,.2);display:grid;grid-template-columns:146.5pt 110.3pt 110.3pt 1fr;padding:22.3pt 22.7pt 0}
+.cover-sub{position:absolute;left:45.35pt;top:210pt;width:404pt;font-size:8.2pt;line-height:12.6pt;color:#c4d7cd}
+.cover-card{position:absolute;left:45.35pt;right:45.35pt;top:725pt;height:65pt;border-radius:19pt;background:rgba(255,255,255,.07);
+  border:.75pt solid rgba(255,255,255,.2);display:grid;grid-template-columns:146.5pt 110.3pt 110.3pt 1fr;padding:17pt 22.7pt 0}
 .cl{font-weight:700;font-size:4.8pt;letter-spacing:.2em;text-transform:uppercase;color:#98b6a7}
 .cv{font-weight:700;font-size:6.75pt;color:#fff;margin-top:2.6pt}
 .cname{font-weight:700;font-size:12pt;color:#fff;margin-top:1.3pt}
 .clab{font-size:5.25pt;color:#a5bcb0;margin-top:3.5pt}
 
-/* 02 how to read */
-.toc{display:grid;grid-template-columns:1fr 1fr;gap:11.2pt 11.5pt;margin-top:24.3pt}
-.toc-i{display:flex;gap:14pt;align-items:flex-start;background:var(--card);border:.75pt solid var(--line);border-radius:19pt;padding:16.75pt 17pt 18.25pt 17.5pt}
-.toc-n{flex:none;margin-bottom:-1.5pt;width:28pt;height:28pt;border-radius:50%;background:var(--dark);color:#fff;font-weight:700;font-size:5.6pt;display:flex;align-items:center;justify-content:center}
-.toc-t{font-weight:700;font-size:8pt;color:var(--ink);margin-top:-1pt}
-.toc-d{font-size:6pt;line-height:8.9pt;color:var(--muted);margin-top:4pt}
-.lvl-row{display:grid;grid-template-columns:repeat(5,1fr);gap:8.9pt;margin-top:23pt}
-.lvl{border-radius:16pt;padding:11pt 11pt 0;height:87.9pt}
+/* cover: summary + how to read */
+.cv-sum-k{position:absolute;left:45.35pt;top:253pt;font-weight:700;font-size:5.6pt;letter-spacing:.2em;text-transform:uppercase;color:#a9c9b9}
+.cv-chip{position:absolute;right:45.35pt;top:246pt;display:inline-flex;align-items:center;gap:3.5pt;font-weight:700;font-size:5.6pt;padding:4pt 8pt;border-radius:99pt;background:rgba(255,255,255,.1);color:#d6e8de}
+.cv-chip i{width:3pt;height:3pt;border-radius:50%;background:var(--mint)}
+.cv-chip.amber i{background:#e0b25a}.cv-chip.red i{background:#e08a84}
+.cv-hero{position:absolute;left:45.35pt;top:273pt;width:385pt;height:128pt;border-radius:20pt;background:rgba(255,255,255,.1);border:.75pt solid rgba(255,255,255,.12);padding:16pt 16pt 0}
+.cv-hero.wide{width:504.9pt}
+.cv-pill{display:inline-flex;align-items:center;gap:4pt;background:rgba(255,255,255,.1);color:#cce4d7;font-weight:700;font-size:5.4pt;padding:3.4pt 7.5pt;border-radius:99pt}
+.cv-pill i{width:3pt;height:3pt;border-radius:50%;background:var(--mint)}
+.cv-hero-h{font-size:14.5pt;line-height:16.8pt;margin-top:13pt;color:#fff;width:320pt}
+.cv-hero-p{font-size:5.6pt;line-height:8.6pt;color:#bfd2c8;margin-top:10pt;width:340pt}
+.cv-score{position:absolute;left:438pt;top:273pt;width:112.2pt;height:128pt;border-radius:20pt;background:rgba(255,255,255,.1);border:.75pt solid rgba(255,255,255,.12)}
+.cv-ring{position:absolute;left:16pt;top:18pt;width:80pt;height:80pt}
+.cv-ring .ring{position:absolute;inset:0}
+.cv-ring-n{position:absolute;left:0;right:0;top:20pt;text-align:center;font-weight:700;font-size:17pt;line-height:22pt;color:#fff}
+.cv-ring-l{position:absolute;left:0;right:0;top:46pt;text-align:center;font-weight:700;font-size:3.6pt;letter-spacing:.2em;text-transform:uppercase;color:#a9c9b9}
+.cv-score-c{position:absolute;left:0;right:0;top:103pt;text-align:center;font-size:4.6pt;color:#a9c9b9}
+.cv-priv{position:absolute;left:45.35pt;top:406pt;font-size:4.7pt;color:#9db9aa}
+.cv-priv b{color:#d6e8de}
+.cv-how-k{position:absolute;left:45.35pt;top:429pt;font-weight:700;font-size:5.2pt;letter-spacing:.2em;text-transform:uppercase;color:#a9c9b9}
+.cv-toc{position:absolute;left:45.35pt;right:45.35pt;top:442pt;display:grid;grid-template-columns:repeat(3,1fr);gap:6.5pt 5.8pt}
+.cv-toc-i{display:flex;gap:9pt;align-items:center;height:39pt;border-radius:10pt;background:rgba(255,255,255,.08);border:.75pt solid rgba(255,255,255,.12);padding:0 10pt 0 10pt}
+.cv-toc-n{flex:none;width:20pt;height:20pt;border-radius:50%;background:var(--mint);color:var(--dark);font-weight:700;font-size:4.8pt;display:flex;align-items:center;justify-content:center}
+.cv-toc-t{font-weight:700;font-size:5.8pt;color:#fff}
+.cv-toc-d{font-size:4.5pt;line-height:6.4pt;color:#b3cdbf;margin-top:2pt}
+.lvl-row{display:grid;grid-template-columns:repeat(5,1fr);gap:6pt;margin-top:8pt}
+.lvl{border-radius:12pt;padding:8pt 8pt 0;height:46pt}
 .lvl-t{font-weight:700;font-size:6pt}
-.lvl-d{font-size:5.25pt;line-height:7.7pt;color:var(--muted);margin-top:5pt}
+.lvl-d{font-size:4.4pt;line-height:6pt;color:var(--muted);margin-top:3pt}
 .lvl.lv-optimal{background:#e1f0e6}.lvl.lv-optimal .lvl-t{color:#347453}
 .lvl.lv-watchful{background:#f3edd8}.lvl.lv-watchful .lvl-t{color:#85702e}
 .lvl.lv-amber{background:#f6ecd4}.lvl.lv-amber .lvl-t{color:#9d7129}
 .lvl.lv-red{background:#f7e7e4}.lvl.lv-red .lvl-t{color:#bd5c56}
 .lvl.lv-critical{background:#eedfdf}.lvl.lv-critical .lvl-t{color:#923c3c}
-.banner{margin-top:22pt;background:var(--dark);border-radius:19pt;height:54.5pt;padding:17pt 17pt 0}
-.banner-t{font-weight:700;font-size:7.5pt;color:#fff}
-.banner-d{font-size:6pt;color:#bcd1c6;margin-top:2.5pt}
-
-/* 03 summary */
-.sum-top{display:grid;grid-template-columns:322pt 165pt;gap:17.5pt;margin-top:24pt}
-.sum-top.no-score{grid-template-columns:1fr}
-.hero{height:258pt;background:var(--dark);border-radius:26pt;padding:25pt 25pt 0;color:#fff}
-.hero-pill{display:inline-flex;align-items:center;gap:4pt;background:var(--dk2);color:#cce4d7;font-weight:700;font-size:6pt;padding:3.9pt 8pt;border-radius:99pt}
-.hero-pill i{width:3pt;height:3pt;border-radius:50%;background:var(--mint)}
-.hero-h{font-size:16.6pt;line-height:21.75pt;margin-top:19pt}
-.hero-p{font-size:7.1pt;line-height:11.25pt;color:#bfd2c8;margin-top:15pt}
-.score{height:258pt;background:var(--card);border:.75pt solid var(--line);border-radius:26pt;position:relative}
-.ring-wrap{position:absolute;left:18pt;top:55pt;width:128pt;height:128pt}
-.ring{position:absolute;inset:0}
-.ring-n{position:absolute;left:0;right:0;top:31.7pt;text-align:center;font-weight:700;font-size:20.6pt;line-height:26pt;color:var(--ink)}
-.ring-l{position:absolute;left:0;right:0;top:89.7pt;text-align:center;font-weight:700;font-size:4.8pt;letter-spacing:.185em;text-transform:uppercase;color:var(--muted)}
-.score-c{position:absolute;left:0;right:0;top:193.4pt;text-align:center;font-size:5.25pt;color:var(--muted)}
-.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));gap:8.9pt;margin-top:13pt}
-.tile{height:57.6pt;background:var(--card);border:.75pt solid var(--line);border-radius:17pt;padding:14.3pt 14.2pt 0}
-.tile-v{font-weight:700;font-size:16.4pt;line-height:18pt}
-.tile-l{font-weight:700;font-size:4.9pt;letter-spacing:.165em;text-transform:uppercase;color:var(--muted);margin-top:3.4pt}
-.sum-cols{display:grid;grid-template-columns:243pt 1fr;gap:19pt;margin-top:25.3pt}
-.sum-cols .h3{margin-bottom:8.2pt}
-.sum-cols .body{margin-top:-.7pt}
-.step{display:flex;align-items:center;gap:11.1pt;height:39.6pt;background:var(--soft);border-radius:12pt;padding:0 9.7pt 0 10.2pt;margin-bottom:8.6pt}
-.step-n{flex:none;width:20pt;height:20pt;border-radius:50%;background:var(--dark);color:#fff;font-weight:700;font-size:5.6pt;display:flex;align-items:center;justify-content:center}
-.step b{font-size:6.4pt;flex:1}
-.step em{font-style:normal;font-weight:700;font-size:5.3pt;color:var(--muted)}
-
 /* 04+ markers */
-.sys{display:grid;grid-template-columns:repeat(4,1fr);gap:8.9pt;margin-top:13.6pt}
-.sys-c{height:43.5pt;background:var(--card);border:.75pt solid var(--line);border-radius:12pt;padding:11pt 12pt 0}
-.sys-n{font-size:5.4pt;color:var(--muted)}
-.sys-v{font-weight:700;font-size:6.4pt;margin-top:5.5pt}
-.grp-h{display:flex;justify-content:space-between;align-items:baseline;margin-top:19.3pt}
-.mk + .grp-h{margin-top:12.7pt}
+.gcard{background:var(--card);border:.75pt solid var(--line);border-radius:17pt;padding:14pt 14pt 6pt;margin-top:15pt}
+.gcard:first-of-type{margin-top:19pt}
+.grp-h{display:flex;justify-content:space-between;align-items:baseline}
 .grp-h span{font-weight:700;font-size:7.2pt}
 .grp-h em{font-style:normal;font-weight:700;font-size:5.6pt;letter-spacing:.2em;color:var(--muted)}
-.mk{width:100%;table-layout:fixed;border-collapse:collapse;margin-top:13pt}
-.mk.big{margin-top:11.2pt}
+.mk{width:100%;table-layout:fixed;border-collapse:collapse;margin-top:11pt}
+.mk.big{margin-top:11pt}
 .mk th{text-align:left;font-weight:700;font-size:4.9pt;letter-spacing:.13em;text-transform:uppercase;color:var(--label);padding:0 6pt 6.9pt 6pt;border-bottom:.75pt solid var(--line)}
-.mk td{padding:1.4pt 6pt 0;height:23.1pt;border-bottom:.75pt solid var(--line);font-size:5.5pt;color:var(--ink);vertical-align:middle;overflow-wrap:anywhere}
+.mk td{padding:1.4pt 6pt 0;height:29pt;border-bottom:.75pt solid var(--line);font-size:5.5pt;color:var(--ink);vertical-align:middle;overflow-wrap:anywhere}
 .mk td.nm{font-weight:700;font-size:5.85pt}
 .mk td.rng{color:var(--ink)}
 .mk td.val,.mk td.rng{padding-top:0}
@@ -826,7 +762,7 @@ body{font-family:"DejaVu Sans",Verdana,Geneva,sans-serif;color:var(--ink);font-s
 .mk td.nm{line-height:1.25}
 .mk.big td.nm,.mk.big td.lv{padding-top:3pt}
 .mk.big td.val,.mk.big td.rng{padding-top:1.4pt}
-.mk.big td{height:27pt;font-size:6pt}
+.mk.big td{height:29pt;font-size:6pt}
 .mk.big td.val{font-weight:700}
 .mk.big td.nm{font-size:6.4pt}
 .mk tr:last-child td{border-bottom:none}
@@ -888,9 +824,9 @@ body{font-family:"DejaVu Sans",Verdana,Geneva,sans-serif;color:var(--ink);font-s
 .insight-p{font-size:6.4pt;line-height:9pt;color:var(--muted);margin-top:6pt;width:360pt}
 
 /* action items */
-.acts{margin-top:24.4pt}
-.act{display:grid;grid-template-columns:32pt 1fr auto;column-gap:19pt;padding:19.1pt 0 20.2pt;border-bottom:.75pt solid var(--line);align-items:start}
-.act-n{width:32pt;height:32pt;border-radius:50%;background:var(--dark);color:#fff;font-weight:700;font-size:6.8pt;display:flex;align-items:center;justify-content:center;margin-top:0}
+.acts{margin-top:20pt}
+.act{display:grid;grid-template-columns:26pt 1fr auto;column-gap:16pt;padding:16pt 18pt 16pt 16pt;margin-bottom:9pt;background:var(--card);border:.75pt solid var(--line);border-radius:20pt;align-items:start}
+.act-n{width:26pt;height:26pt;border-radius:50%;background:var(--dark);color:#fff;font-weight:700;font-size:6.8pt;display:flex;align-items:center;justify-content:center;margin-top:0}
 .act-t{font-weight:700;font-size:9.45pt;line-height:12pt}
 .act-d{font-size:6.4pt;line-height:9.9pt;color:var(--muted);margin-top:5pt;width:360pt}
 .act-w{text-align:right;font-weight:700;font-size:6.6pt;text-transform:uppercase;color:var(--ink);padding-top:0}
@@ -909,17 +845,18 @@ body{font-family:"DejaVu Sans",Verdana,Geneva,sans-serif;color:var(--ink);font-s
 /* about */
 .about-lead{margin-top:23.5pt}
 .panels{display:grid;grid-template-columns:1fr 1fr;gap:15pt 14.4pt;margin-top:16pt}
-.panel{height:138pt;background:var(--card);border:.75pt solid var(--line);border-radius:24pt;padding:19pt 17pt 0}
+.panel{height:112pt;background:var(--card);border:.75pt solid var(--line);border-radius:24pt;padding:19pt 17pt 0}
 .panel-k{font-weight:700;font-size:5.25pt;letter-spacing:.15em;text-transform:uppercase;color:#69927a}
 .panel-t{font-weight:700;font-size:9.45pt;margin-top:6.7pt}
 .panel-d{font-size:6pt;line-height:9pt;color:var(--muted);margin-top:6.8pt}
-.diffs{display:grid;grid-template-columns:1fr 1fr;gap:11.4pt 11.5pt;margin-top:19.5pt}
-.diff{background:var(--tint);border-radius:19pt;height:50.7pt;padding:15pt 14pt 0}
-.diff b{display:block;font-size:6.8pt}
-.diff span{display:block;font-size:5.7pt;color:var(--muted);margin-top:5.7pt}
-.cta{margin-top:19.5pt;background:var(--dark);border-radius:22pt;height:80pt;padding:19pt 23pt 0;color:#fff}
-.cta-t{font-weight:700;font-size:16.4pt;line-height:21pt}
-.cta-d{font-size:6.4pt;color:#bcd1c6;margin-top:9.2pt}
+.diffs{display:grid;grid-template-columns:repeat(3,1fr);gap:8pt 8pt;margin-top:14pt}
+.diff{background:var(--tint);border-radius:14pt;height:44pt;padding:11pt 12pt 0}
+.diff b{display:block;font-size:5.8pt}
+.diff span{display:block;font-size:4.8pt;line-height:6.6pt;color:var(--muted);margin-top:3pt}
+.cta{margin-top:18pt;background:var(--dark);border-radius:19pt;height:63pt;padding:16pt 18pt 0;color:#fff}
+.cta-t{font-weight:700;font-size:14.5pt;line-height:19pt}
+.cta-d{font-size:5.6pt;color:#bcd1c6;margin-top:5pt}
+.lvl-kick{margin-top:16pt}
 </style></head>
 <body>
 ${cover}
