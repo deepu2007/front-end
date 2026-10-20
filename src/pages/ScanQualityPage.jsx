@@ -7,7 +7,7 @@
 // table). When the two disagree the report is held back: nothing from it is shown to the patient or the doctor until a navigator settles
 // every difference here. Each decision is recorded, with both original readings, in an audit trail that cannot be edited.
 import React, { useState, useEffect, useCallback } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { AppShell } from '../components/Layout';
 import EmptyState from '../components/EmptyState';
 import { scanQualityAPI, healthRecordAPI } from '../services/api';
@@ -174,16 +174,29 @@ function Waiting() {
 }
 
 /** Checks a navigator has finished: when each was approved and by whom, and whether the report has been produced since. */
+const TRIAGE_RUNNING = ['EXTRACTING', 'EXTRACTED', 'READING_SCAN'];
+const POLL_MS = 5000;
+const POLL_LIMIT = 36;           // about three minutes: triage of a settled report normally finishes well inside that
+
 function Approved() {
   const [items, setItems] = useState(null);
   const [error, setError] = useState('');
+  const [polls, setPolls] = useState(0);
   useEffect(() => {
     let live = true;
     scanQualityAPI.approved()
       .then((r) => live && setItems(Array.isArray(r.data) ? r.data : []))
       .catch(() => live && setError('Could not load the approved checks.'));
     return () => { live = false; };
-  }, []);
+  }, [polls]);
+  // Triage starts by itself when a check is approved: keep the list fresh while any report is still being triaged, so it turns into
+  // "Triaged" (or "Needs identity confirmation") without a manual refresh.
+  const running = Array.isArray(items) && items.some((i) => TRIAGE_RUNNING.includes(i.recordStatus));
+  useEffect(() => {
+    if (!running || polls >= POLL_LIMIT) return undefined;
+    const t = setTimeout(() => setPolls((n) => n + 1), POLL_MS);
+    return () => clearTimeout(t);
+  }, [running, polls]);
 
   if (error) return <div className="alert alert-error" role="alert">{error}</div>;
   if (!items) return <div className="skeleton" style={{ height: 120 }} />;
@@ -208,7 +221,10 @@ function Approved() {
                 <td>{formatWhen(i.approvedAt)}</td>
                 <td>{i.approvedBy || '—'}</td>
                 <td>{i.decisions}{i.addedResults > 0 ? ` + ${i.addedResults} added` : ''}</td>
-                <td><span className={`badge ${st.tone === 'ok' ? 'badge-active' : 'badge-pending'}`}>{st.text}</span></td>
+                <td>
+                  <span className={`badge ${st.tone === 'ok' ? 'badge-active' : 'badge-pending'}`}>{st.text}</span>
+                  {i.recordStatus === 'AWAITING_IDENTITY_CONFIRMATION' && <div className="field-text">Open Health records to confirm this is the patient's report.</div>}
+                </td>
                 <td style={{ whiteSpace: 'nowrap' }}>
                   <Link className="btn btn-ghost btn-sm" to={`/quality-check/${i.recordId}`}>View resolution</Link>{' '}
                   <Link className="btn btn-ghost btn-sm" to={`/patients/${i.patientId}?tab=${encodeURIComponent('Health Records')}`}>Health records</Link>
@@ -223,7 +239,9 @@ function Approved() {
 }
 
 function Queue() {
-  const [tab, setTab] = useState('waiting');
+  const [params, setParams] = useSearchParams();
+  const tab = params.get('tab') === 'approved' ? 'approved' : 'waiting';
+  const setTab = (key) => setParams(key === 'approved' ? { tab: 'approved' } : {}, { replace: true });
   return (
     <>
       <div className="tabs-bar" role="tablist">
@@ -377,9 +395,9 @@ function Report({ recordId }) {
       setRemovedAddedIds([]);
       if (r.data.released) {
         toast.success(r.data.recordsCreated > 0
-          ? `Checked. The report was split into ${r.data.recordsCreated + 1} records, one per draw date, and released to the patient and doctor.`
-          : 'Checked. The report has been released to the patient and doctor.');
-        navigate('/quality-check');
+          ? `Checked. The report was split into ${r.data.recordsCreated + 1} records, one per draw date, and released. Triage has started.`
+          : 'Checked. The report has been released and triage has started.');
+        navigate('/quality-check?tab=approved');
         return;
       }
       toast.success(r.data.stillOpen > 0 ? `Saved. ${r.data.stillOpen} difference(s) still open.` : 'Saved.');
