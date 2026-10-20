@@ -80,21 +80,28 @@ export default function OpenNotesList({ patientPath, onLoaded }) {
       {items.map(item => {
         const badge = PRIORITY_BADGE[item.priority] || PRIORITY_BADGE.ROUTINE;
         return (
+          // The spans only give the phone layout (.note-row in index.css)
+          // something to place: on desktop they render exactly as the plain
+          // "description / name · due date" row did. The due date is there
+          // twice — inline for desktop, its own line for phones — and CSS
+          // shows exactly one, so the desktop text run is unchanged.
           <button
             key={item.id}
             type="button"
-            className="card-row"
+            className="card-row note-row"
+            data-testid="note-row-link"
             onClick={() => navigate(patientPath(item.patientId))}
           >
             <div className="card-row-body">
-              <div className="card-row-title">{item.description}</div>
+              <div className="card-row-title note-row-text" title={item.description}>{item.description}</div>
               <div className="card-row-meta">
-                {item.patientName || 'Patient'}
-                {item.dueDate ? ` · due ${formatDue(item.dueDate)}` : ''}
+                <span className="note-row-name">{item.patientName || 'Patient'}</span>
+                {item.dueDate && <span className="note-row-due-inline">{` · due ${formatDue(item.dueDate)}`}</span>}
               </div>
             </div>
-            <span className={`badge ${badge.cls}`}>{badge.label}</span>
-            <Icon name="chevronRight" size={14} />
+            {item.dueDate && <span className="note-row-due">Due {formatDue(item.dueDate)}</span>}
+            <span className={`badge ${badge.cls} note-row-chip`}>{badge.label}</span>
+            <Icon name="chevronRight" size={14} className="note-row-chevron" />
           </button>
         );
       })}

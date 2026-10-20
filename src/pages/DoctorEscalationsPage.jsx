@@ -53,7 +53,7 @@ export default function DoctorEscalationsPage() {
 
   return (
     <AppShell breadcrumbs={[{ label: 'Escalations & Notes' }]}>
-      <div className="page-header fade-in-up">
+      <div className={`page-header fade-in-up${tab === 'notes' ? ' escalations-header--notes' : ''}`}>
         <div>
           <div className="page-title">Escalations &amp; Notes</div>
           <div className="page-subtitle">
@@ -84,7 +84,7 @@ export default function DoctorEscalationsPage() {
           <EscalationQueue mode="doctor" onChanged={loadOverdue} />
         </section>
       ) : (
-        <section className="card fade-in-up delay-1">
+        <section className="card fade-in-up delay-1 notes-panel">
           <div className="card-title">Notes</div>
           <OpenNotesList
             patientPath={id => `/doctor/patients/${id}`}
