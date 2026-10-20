@@ -15,7 +15,6 @@
 //   03 Your Summary
 //   04 Results at a glance            (systems, needs attention, worth watching)
 //   05+ Your healthy foundation       (optimal markers, 23 rows a page)
-//      What these markers mean        (glossary)
 //   08+ Trajectory                    (only when there are earlier draws)
 //      Your Action Items
 //      Lifestyle                      (inside the action-plan page)
@@ -130,43 +129,6 @@ const SEVERITY_KEY = [
   ['CRITICAL', 'Needs prompt medical attention.'],
 ];
 
-// One-line explanations for markers a patient is likely to meet: [match, title, text].
-// Matched by substring on the lower-cased marker name; one card per entry.
-const GLOSSARY = [
-  ['procalcitonin', 'Procalcitonin', 'A blood marker that rises with serious bacterial infection. It helps your doctor judge how likely an infection is.'],
-  ['culture', 'Culture', 'A test that checks whether bacteria grow from a blood or urine sample. “No growth” is the reassuring result.'],
-  ['apob', 'ApoB', 'Counts the particles that can clog arteries. It is a more precise heart-risk signal than LDL alone.'],
-  ['hba1c', 'HbA1c', 'Your average blood sugar over roughly the last three months.'],
-  ['glucose', 'Fasting glucose', 'The sugar in your blood after an overnight fast.'],
-  ['tg/hdl', 'TG/HDL Ratio', 'A simple signal of insulin resistance and heart risk.'],
-  ['trig/hdl', 'TG/HDL Ratio', 'A simple signal of insulin resistance and heart risk.'],
-  ['ldl', 'LDL Cholesterol', 'The “bad” cholesterol that can build up in artery walls.'],
-  ['hdl', 'HDL Cholesterol', 'The “good” cholesterol that helps clear fat from your blood.'],
-  ['triglycerides', 'Triglycerides', 'Fats in your blood that rise with sugar, refined carbs, and alcohol.'],
-  ['homocysteine', 'Homocysteine', 'An amino acid linked to heart and blood-vessel health and to low B12 or folate.'],
-  ['uric acid', 'Uric Acid', 'A waste product. When high it can cause gout and strain the kidneys.'],
-  ['crp', 'hs-CRP', 'Measures low-grade inflammation in the body.'],
-  ['alanine', 'ALT (SGPT)', 'A liver enzyme that rises when the liver is under strain, for example with fatty liver.'],
-  ['sgpt', 'ALT (SGPT)', 'A liver enzyme that rises when the liver is under strain, for example with fatty liver.'],
-  ['aspartate', 'AST (SGOT)', 'An enzyme found in the liver and muscles.'],
-  ['ggt', 'GGT', 'A liver enzyme that is sensitive to alcohol and fatty liver.'],
-  ['creatinine', 'Creatinine', 'A waste product used to check how well your kidneys filter.'],
-  ['tsh', 'TSH', 'Shows how hard your brain is nudging your thyroid. It is the main thyroid check.'],
-  ['vitamin d', 'Vitamin D', 'Supports bones, muscles, and immunity.'],
-  ['b12', 'Vitamin B12', 'Supports nerves and red blood cells.'],
-  ['ferritin', 'Ferritin', 'Shows your body’s iron stores.'],
-  ['lymphocyte', 'Lymphocytes', 'White blood cells that fight infection.'],
-  ['monocyte', 'Monocytes', 'White blood cells that clear damaged cells and fight infection.'],
-  ['pcv', 'PCV', 'Haematocrit: the share of your blood made up of red cells.'],
-  ['hemoglobin', 'Haemoglobin', 'Carries oxygen in your blood.'],
-  ['haemoglobin', 'Haemoglobin', 'Carries oxygen in your blood.'],
-];
-const glossaryFor = (name) => {
-  const n = String(name || '').toLowerCase();
-  // "TG/HDL" must win over "HDL", "ApoB" over nothing: first hit in list order.
-  return GLOSSARY.find(([k]) => n.includes(k)) || null;
-};
-
 // Body systems, as the reader meets them.
 const SYSTEM_LABEL = { HEMATOLOGIC: 'Haematologic', HEMATOLOGICAL: 'Haematologic' };
 const systemLabel = (s) => SYSTEM_LABEL[String(s).toUpperCase()] || cap(s);
@@ -223,7 +185,6 @@ const areaChart = (cd, tone, { w = 300, h = 100 } = {}) => {
 // ── the document ───────────────────────────────────────────────────────────
 
 const ROWS_PER_OPTIMAL_PAGE = 23;
-const GLOSSARY_PER_PAGE = 15;
 
 export const buildPatientPrintHtml = ({
   reportId, patient, triage, markers, missing = [], healthRecord, history: rawHistory = [],
@@ -488,7 +449,6 @@ ${rows.length ? `<div class="tiles">${tiles.map(([l, v, k]) => `
   cur.opt = optHere;
   resultPages.push(cur);
 
-  const resultsFirstPage = pages.length;
   resultPages.forEach((pg, i) => addPage('', 'Health intelligence report', `
 ${titleBlock(`${sMarkers} / Markers`, 'Results at a glance', i === 0 ? needChip : chip('Continued', 'good', false))}
 ${i === 0 ? sysCards : ''}
@@ -496,43 +456,11 @@ ${pg.att.length ? `${groupHead(pg.attCont ? 'Needs attention (continued)' : 'Nee
 ${pg.watch.length ? `${groupHead(pg.watchCont ? 'Worth watching (continued)' : 'Worth watching', pg.watchCont ? null : watching.length)}${tbl(pg.watch)}` : ''}
 ${pg.opt && pg.opt.length ? `${groupHead('Your healthy foundation', optimal.length)}${tbl(pg.opt)}` : ''}`));
 
-  // Room (pt) left on the page that ends up last in the markers section, for the glossary to start on it.
-  const lastResultsRoom = room - (optHere.length ? 58 + optHere.length * 23.1 : 0);
-  let tailPage = resultsFirstPage + resultPages.length - 1;
-  let tailRoom = lastResultsRoom;
-
   // ── 05 the healthy foundation ──────────────────────────────────────────
   for (let i = 0; i < optRest.length; i += ROWS_PER_OPTIMAL_PAGE) {
     addPage('', 'Markers · in a good range', `
 ${titleBlock(`${sMarkers} / Markers`, 'Your healthy foundation', i === 0 && !optHere.length ? chip(`${optimal.length} optimal`, 'good') : chip('Continued', 'good', false))}
 <div class="tbl-top">${tbl(optRest.slice(i, i + ROWS_PER_OPTIMAL_PAGE), { cols: i === 0 && !optHere.length ? 'opt1' : 'opt2' })}</div>`);
-  }
-  if (optRest.length) {
-    // the last foundation page: its table starts 29pt below the content top and each row is 23.1pt
-    tailPage = pages.length - 1;
-    tailRoom = PAGE_ROOM - (29 + (optRest.length % ROWS_PER_OPTIMAL_PAGE || ROWS_PER_OPTIMAL_PAGE) * 23.1);
-  }
-
-  // ── 02 what these markers mean ─────────────────────────────────────────
-  const seen = new Set();
-  const gloss = [...attention, ...watching].map(r => glossaryFor(r.name)).filter(Boolean)
-    .filter(g => (seen.has(g[1]) ? false : (seen.add(g[1]), true)));
-  const glossCard = (g) => `
-  <div class="gl"><div class="gl-t">${esc(g[1])}</div><div class="gl-d">${esc(g[2])}</div></div>`;
-  // The glossary starts straight after the last table when a heading and one row of cards (3, ~84pt) fit; the rest continues
-  // on its own pages.
-  const fitGlossRows = Math.floor((tailRoom - 44) / 84);
-  const glossHere = gloss.length && fitGlossRows >= 1 ? gloss.slice(0, fitGlossRows * 3) : [];
-  const glossRest = gloss.slice(glossHere.length);
-  if (glossHere.length) {
-    pages[tailPage].body += `
-${groupHead('What these markers mean')}
-<div class="gloss inline">${glossHere.map(glossCard).join('')}</div>`;
-  }
-  for (let i = 0; i < glossRest.length; i += GLOSSARY_PER_PAGE) {
-    addPage('', 'Understand your markers', `
-${titleBlock(`${sMarkers} / Markers`, glossHere.length ? 'What these markers mean' : 'What these markers mean', glossHere.length ? chip('Continued', 'good', false) : '')}
-<div class="gloss">${glossRest.slice(i, i + GLOSSARY_PER_PAGE).map(glossCard).join('')}</div>`);
   }
 
   // ── 03 trajectory ──────────────────────────────────────────────────────
@@ -899,12 +827,6 @@ body{font-family:"DejaVu Sans",Verdana,Geneva,sans-serif;color:var(--ink);font-s
 .mk tr:last-child td{border-bottom:none}
 .tbl-top .mk{margin-top:31.1pt}
 
-/* glossary */
-.gloss{display:grid;grid-template-columns:repeat(3,1fr);gap:10.5pt 11.5pt;margin-top:23.5pt}
-.gloss.inline{margin-top:10pt}
-.gl{background:var(--card);border:.75pt solid var(--line);border-radius:17pt;padding:12.6pt 12.2pt 12.5pt}
-.gl-t{font-weight:700;font-size:6.5pt}
-.gl-d{font-size:5.7pt;line-height:8pt;color:var(--muted);margin-top:5.2pt}
 
 /* 08 trajectory */
 .pg.traj-intro .pg-body{top:98pt}
