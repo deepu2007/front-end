@@ -82,6 +82,27 @@ function RiskBadge({ triage }) {
   );
 }
 
+// ── Server-side triage progress ──────────────────────────────────────────────
+// A record the server is triaging (a re-run, or a report released after a quality check) has processingStatus EXTRACTING / READING_SCAN.
+// Because that lives on the server, this shows the same progress after the tab was closed or the navigator came back from another screen.
+const SERVER_RUNNING = ['EXTRACTING', 'READING_SCAN'];
+
+function ServerTriageBanner() {
+  return (
+    <div role="status" style={{
+      display: 'flex', alignItems: 'center', gap: 10, padding: '10px 14px',
+      background: 'var(--amber-bg)', border: '1px solid var(--amber)', borderRadius: 8, fontSize: 12.5, marginTop: 8,
+    }}>
+      <span style={{ fontSize: 16, flexShrink: 0 }}><Icon name="clock" size={16} /></span>
+      <div style={{ flex: 1 }}>
+        <span style={{ fontWeight: 600, color: 'var(--amber-text)' }}>Triage in progress…</span>
+        <span style={{ color: 'var(--text-secondary)', marginLeft: 6 }}>Running on the server. You can leave this page; it will show here when it finishes.</span>
+        <div className="progress-indeterminate" />
+      </div>
+    </div>
+  );
+}
+
 // ── Triage Progress Banner ───────────────────────────────────────────────────────
 // Shown inline below the record row while auto-triage is running
 
@@ -680,6 +701,20 @@ export default function HealthRecordsTab({ patient, autoOpenRecordId = null }) {
 
   useEffect(() => { loadRecords(); }, [loadRecords]);
 
+  // While the server is triaging any record, keep the list fresh so the row turns into its new result by itself. Stops after about ten
+  // minutes (a record stuck there is the retry scheduler's to deal with, not worth polling for ever).
+  const serverRunning = records.some(r => SERVER_RUNNING.includes(r.processingStatus) && r.id !== triagingRecordId);
+  useEffect(() => {
+    if (!serverRunning) return undefined;
+    let ticks = 0;
+    const timer = setInterval(() => {
+      ticks += 1;
+      if (ticks > 120) { clearInterval(timer); return; }
+      loadRecords();
+    }, 5000);
+    return () => clearInterval(timer);
+  }, [serverRunning, loadRecords]);
+
   // Pre-Call Briefing links here with a recordId; the report is its own page,
   // so forward there (replace, so Back doesn't bounce into this redirect).
   useEffect(() => {
@@ -832,83 +867,19 @@ export default function HealthRecordsTab({ patient, autoOpenRecordId = null }) {
     if (pipelineBusy) return; // don't clobber a pending identity confirmation
 
     setRerunningRecordId(record.id);
-    setTriagingRecordId(record.id);
-    resetTriage();
     setError('');
-
     try {
-      // Fetch the full record to get extractedText.
-      // The list DTO omits extractedText for payload efficiency —
-      // hasExtractedText (boolean) tells us it exists, then we fetch it.
-      let extractedText = null;
-      try {
-        const fullRecord = await healthRecordAPI.get(patientId, record.id);
-        extractedText = fullRecord.data.extractedText;
-      } catch {
-        setError('Could not load report text — please try again.');
-        setRerunningRecordId(null);
-        setTriagingRecordId(null);
-        resetTriage();
-        return;
-      }
-
-      if (!extractedText) {
-        // Shouldn't happen since hasExtractedText=true gated the button,
-        // but handle gracefully in case of race condition.
-        setError('No extracted text found — please re-upload the PDF.');
-        setRerunningRecordId(null);
-        setTriagingRecordId(null);
-        resetTriage();
-        return;
-      }
-
-      // Re-run always supplies preExtractedText, so the identity-mismatch
-      // check (which only runs on a fresh extracted-text save) never fires
-      // here — status is always DONE/FAILED/SKIPPED, never
-      // AWAITING_IDENTITY_CONFIRMATION.
-      const { triageResult, status, error: rerunError } =
-        await runAutoTriage(record, null, patient, patientId, extractedText);
-
-      // runAutoTriage never throws: a failed re-run (the AI call erroring, e.g.
-      // the API account being out of credits, or the save failing) comes back
-      // as status FAILED. Without this the only trace was the progress banner,
-      // which is cleared after 3 seconds, so a re-run that changed nothing
-      // looked like one that had worked — and the report kept showing the old
-      // content (including its old lifestyle plan).
-      if (status === 'FAILED') {
-        setError(`Re-run failed: ${String(rerunError || 'unknown error').replace(/\.+$/, '')}. The existing report was not changed.`);
-      }
-
-      if (triageResult) {
-        setRecords(prev => prev.map(r =>
-          r.id === record.id
-            ? {
-                ...r,
-                processingStatus: 'TRIAGED',
-                latestTriage: {
-                  id:                 triageResult.id,
-                  consensusRiskLevel: triageResult.consensusRiskLevel,
-                  consensusRiskScore: triageResult.consensusRiskScore,
-                  hasAcuteAlert:      triageResult.hasAcuteAlert,
-                  acuteAlertDetail:   triageResult.acuteAlertDetail,
-                  createdAt:          triageResult.createdAt,
-                },
-              }
-            : r
-        ));
-      }
+      // The server marks the record as running and triages it itself; the row then shows "Triage in progress" (see the polling effect
+      // above) and keeps showing it if the navigator closes the tab or comes back later. The existing report stays until the new one
+      // is saved. Re-run supplies no new text, so the identity check never fires here.
+      const res = await healthRecordAPI.rerunTriage(patientId, record.id);
+      setRecords(prev => prev.map(r => (r.id === record.id ? { ...r, ...res.data, latestTriage: res.data.latestTriage || r.latestTriage } : r)));
     } catch (err) {
-      setError(`Re-run triage failed: ${err.message || 'Please try again.'}`);
+      setError(`Re-run triage failed: ${err.response?.data?.message || err.message || 'Please try again.'}`);
     } finally {
       setRerunningRecordId(null);
-      // Clear triaging indicator after 3 seconds
-      if (triageClearTimer.current) clearTimeout(triageClearTimer.current);
-      triageClearTimer.current = setTimeout(() => {
-        setTriagingRecordId(null);
-        resetTriage();
-      }, 3000);
     }
-  }, [rerunningRecordId, pipelineBusy, patient, patientId, runAutoTriage, resetTriage]);
+  }, [rerunningRecordId, pipelineBusy, patientId]);
 
   /**
    * Retries server-side triage (TriageAutoRetryScheduler's manual escape
@@ -1152,6 +1123,9 @@ export default function HealthRecordsTab({ patient, autoOpenRecordId = null }) {
                   onResolveMismatch={handleOpenResolveMismatch}
                   isResolvingMismatch={resolvingMismatchRecordId === record.id}
                 />
+                {SERVER_RUNNING.includes(record.processingStatus) && triagingRecordId !== record.id && (
+                  <div style={{ padding: '0 14px 10px' }}><ServerTriageBanner /></div>
+                )}
                 {triagingRecordId === record.id && (
                   <div style={{ padding: '0 14px 10px' }}>
                     <TriageProgressBanner

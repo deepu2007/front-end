@@ -325,7 +325,8 @@ function HealthScoreChart({ journey, metric = 'health' }) {
                 {!isLatest && (p.healthScore != null || isStarted) && (
                   <text x={p.x} y={p.y - r - 4} textAnchor="middle" fontSize="12" fontWeight="700"
                     fontFamily="var(--font-mono)" fill="var(--teal)">
-                    {p.healthScore}
+                    {/* "Started care" has no reading of its own: it sits on the line, so it shows the value the line has there. */}
+                    {p.healthScore ?? Math.round(axisMin + axisRange * (1 - (p.y - PAD_TOP) / plotH))}
                   </text>
                 )}
                 <circle

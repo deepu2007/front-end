@@ -723,6 +723,10 @@ export const healthRecordAPI = {
   // (HealthRecordAutoTriageService.retryTriage): one attempt, and it never
   // touches the scheduler's own attempt-count cap, so it stays usable
   // indefinitely. NAVIGATOR/ADMIN only.
+  // "Re-run triage" on a record that already has a report: the server marks it as running and runs the triage itself, so it carries on if the
+  // tab is closed; progress is read back from the record's processingStatus (EXTRACTING / READING_SCAN while it runs).
+  rerunTriage:          (patientId, recordId) =>
+    api.post(`/patients/${patientId}/health-records/${recordId}/rerun-triage`),
   retryTriage:          (patientId, recordId) =>
     api.post(`/patients/${patientId}/health-records/${recordId}/retry-triage`),
 };
