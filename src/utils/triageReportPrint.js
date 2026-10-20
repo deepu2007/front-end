@@ -116,7 +116,7 @@ const M3_UNSCORED = {
   NOT_IN_PANEL:          'not in the scoring panel',
 };
 
-export const buildPrintHtml = (reportId, patient, triage, markers, missing, healthRecord, rawHistory = [], m3 = { scored: [], unscored: [], systems: {} }, readOnly = false) => {
+export const buildPrintHtml = (reportId, patient, triage, markers, missing, healthRecord, rawHistory = [], m3 = { scored: [], unscored: [], systems: {} }, readOnly = false, showOptimal = false) => {
   const history = priorDraws(rawHistory, triage, healthRecord?.drawDate || triage.drawDate || triage.createdAt);
   const level = rl(triage.consensusRiskLevel);
   const score = triage.consensusRiskScore ?? 0;
@@ -154,7 +154,7 @@ export const buildPrintHtml = (reportId, patient, triage, markers, missing, heal
   // layout below is the staff report.
   if (readOnly) {
     return buildPatientPrintHtml({
-      reportId, patient, triage, markers, missing, healthRecord, history, m3,
+      reportId, patient, triage, markers, missing, healthRecord, history, m3, showOptimal,
       helpers: {
         parseHistoryMarkers: (h) => buildMarkers(parseJson(h.claudeRawResponse)),
         pickTrajectoryMarkers,
@@ -517,7 +517,7 @@ ${(() => {
     { title: 'Out of Range', color: '#B0432C', items: m3.scored.filter(m => sevTone(m.severity) === 'bad') },
     { title: 'Borderline',   color: '#8A6020', items: m3.scored.filter(m => sevTone(m.severity) === 'warn') },
     { title: 'Optimal',      color: '#3A7A4C', items: m3.scored.filter(m => sevTone(m.severity) === 'good') },
-  ].filter(g => g.items.length > 0);
+  ].filter(g => g.items.length > 0 && (showOptimal || g.title !== 'Optimal'));
   return groups.map(g => `
 <div class="section-title" style="margin-top:16px;color:${g.color}">${g.title} <span style="color:#8A8F9D;font-weight:500;letter-spacing:.06em">· ${g.items.length} marker${g.items.length === 1 ? '' : 's'}</span></div>
 <table class="mk-table"><thead><tr><th>Marker</th><th>Value</th><th>Reference Range</th><th>Severity</th></tr></thead><tbody>
