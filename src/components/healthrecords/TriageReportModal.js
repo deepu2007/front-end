@@ -2750,6 +2750,8 @@ export default function TriageReportModal({
   // patient render, not a lookalike.
   const [viewAsPatient, setViewAsPatient] = useState(false);
   const readOnly = readOnlyProp || viewAsPatient;
+  // Optimal markers are hidden unless switched on; the same switch drives the PDF.
+  const [showOptimal, setShowOptimal] = useState(false);
   const switchView = (asPatient) => { setViewAsPatient(asPatient); setTab('overview'); };
   // Read navigatorId here at modal level — always mounted, always inside AuthProvider context.
   // Passed down as prop to ActionPlanTab so it doesn't need its own useAuth() call.
@@ -2800,22 +2802,30 @@ export default function TriageReportModal({
     // fold in what it fetched so the PDF matches the screen.
     const printTriage = lifestyleLive ? { ...triageResult, ...lifestyleLive } : triageResult;
     const html = buildPrintHtml(reportId, patient, printTriage, markers, allMissing,
-                                healthRecord, triageHistory, m3Evidence, readOnly);
+                                healthRecord, triageHistory, m3Evidence, readOnly, showOptimal);
     win.document.open();
     win.document.write(html);
     win.document.close();
     // Wait for fonts to load then print
     win.onload = () => { setTimeout(() => { win.focus(); win.print(); }, 800); };
-  }, [triageResult, lifestyleLive, patient, healthRecord, readOnly]); // eslint-disable-line
+  }, [triageResult, lifestyleLive, patient, healthRecord, readOnly, showOptimal]); // eslint-disable-line
 
   if (!triageResult) return null;
 
   const claudeResult = parseJson(triageResult.claudeRawResponse);
-  const markers      = buildMarkers(claudeResult);
+  const allMarkers   = buildMarkers(claudeResult);
+  // Display lists drop optimal markers unless the toggle is on.
+  const markers      = showOptimal ? allMarkers : allMarkers.filter(m => m.status !== 'good');
   // Model 3's evidence (V95). Shape differs from rfFeatureFlags: an object
   // with scored/unscored/systems rather than a flat array, because a marker
   // that could NOT count is as informative to a reviewer as one that did.
-  const m3Evidence   = parseModel3Evidence(triageResult.deterministicFeatureFlags, triageResult.claudeRawResponse);
+  const m3Full       = parseModel3Evidence(triageResult.deterministicFeatureFlags, triageResult.claudeRawResponse);
+  const notOptimal   = (m) => !m?.severity || sevLevel(m.severity) !== 'low';
+  const m3Evidence   = showOptimal ? m3Full : {
+    ...m3Full,
+    scored:   (m3Full.scored   || []).filter(notOptimal),
+    unscored: (m3Full.unscored || []).filter(notOptimal),
+  };
   const missingC     = parseList(triageResult.claudeMissingMarkers);
   const missingRf    = parseList(triageResult.rfMissingKeys);
   // Deduplicate missing markers case-insensitively (e.g. "Troponin I" and "troponin" are the same)
@@ -2894,6 +2904,10 @@ export default function TriageReportModal({
                 <button type="button" className={`rpt-btn ${viewAsPatient ? 'primary' : ''}`} aria-pressed={viewAsPatient} onClick={() => switchView(true)}>Patient view</button>
               </div>
             )}
+            <label style={{ display:'inline-flex', alignItems:'center', gap:6, marginRight:6, fontSize:12, cursor:'pointer' }}>
+              <input type="checkbox" checked={showOptimal} onChange={e => setShowOptimal(e.target.checked)} />
+              Show optimal markers
+            </label>
             <button type="button" className="rpt-btn primary" onClick={handleDownload}>⬇ Download PDF</button>
             <button type="button" className="rpt-btn ghost" onClick={onClose} title={asPage ? 'Back' : 'Close (Esc)'}>✕</button>
           </div>

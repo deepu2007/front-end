@@ -228,6 +228,8 @@ const GLOSSARY_PER_PAGE = 15;
 export const buildPatientPrintHtml = ({
   reportId, patient, triage, markers, missing = [], healthRecord, history: rawHistory = [],
   m3 = { scored: [], unscored: [], systems: {} },
+  // Optimal markers (the "healthy foundation") are listed only when asked for.
+  showOptimal = false,
   helpers,
 }) => {
   const { parseHistoryMarkers, pickTrajectoryMarkers } = helpers;
@@ -264,7 +266,7 @@ export const buildPatientPrintHtml = ({
   const inLevels = (levels) => rows.filter(r => levels.includes(r.level));
   const attention = inLevels(['CRITICAL', 'RED']);
   const watching = inLevels(['WATCHFUL', 'AMBER']);
-  const optimal = inLevels(['OPTIMAL']);
+  const optimal = showOptimal ? inLevels(['OPTIMAL']) : [];
   const count = (levels) => inLevels(levels).length;
 
   // Overall state, in the v9.8 words (GREEN / AMBER / RED).
@@ -354,7 +356,7 @@ export const buildPatientPrintHtml = ({
   // ── 02 how to read ─────────────────────────────────────────────────────
   const contents = [
     [sSummary, 'Your Summary', 'Your overall result in plain language, and what to look at first.'],
-    [sMarkers, 'Markers', 'Every marker we measured, grouped by how much attention it needs.'],
+    [sMarkers, 'Markers', showOptimal ? 'Every marker we measured, grouped by how much attention it needs.' : 'The markers that need attention or are worth watching.'],
     ...(hasTrajectory ? [[sTraj, 'Trajectory', 'How your key markers have moved over time, and where they are heading.']] : []),
     [sActions, 'Your Action Items', 'The practical next steps, in order.'],
     [sLifestyle, 'Lifestyle', 'Everyday changes, reviewed by your doctor.'],
@@ -374,7 +376,7 @@ export const buildPatientPrintHtml = ({
 
   // ── 03 summary ─────────────────────────────────────────────────────────
   const tiles = [
-    ['Optimal', count(['OPTIMAL']), 'OPTIMAL'],
+    ...(showOptimal ? [['Optimal', count(['OPTIMAL']), 'OPTIMAL']] : []),
     ['Watchful', count(['WATCHFUL']), 'WATCHFUL'],
     ['Amber', count(['AMBER']), 'AMBER'],
     ['Red', count(['RED']), 'RED'],
