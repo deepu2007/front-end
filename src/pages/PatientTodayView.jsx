@@ -22,6 +22,9 @@ import { useNavigate } from 'react-router-dom';
 import Icon from '../components/Icon';
 import { formatShortDate, AskPreviuBar } from './PatientTodayPage';
 import { formatMarkerText } from '../utils/markerNames';
+import {
+  buildScoreNodes, computeTrendPct, insertStartedCare, interpolateYForDate, smoothPathCommands,
+} from '../utils/healthScoreChart';
 import { isLabTestSuggestion, LAB_TEST_ORDER_PATH } from '../utils/labTestSuggestion';
 
 // viewBox units chosen to read like real pixels rather than a normalized
@@ -71,116 +74,6 @@ const LABEL_W = 130;
 
 // Where the tentative follow-up is booked — with the patient's Navigator.
 const NAVIGATOR_BOOKING_PATH = '/patient/appointments/navigator';
-
-function toHealthScore(riskScore) {
-  return riskScore == null ? null : Math.max(0, Math.min(100, 100 - riskScore));
-}
-
-// Interpolates a Y value (height on the score line) for a date that isn't
-// one of the scored points — used for "Started care" (patient
-// registration), which carries no health score of its own but should
-// still sit ON the existing baseline→latest curve at its own
-// chronological position, the same way a real reading would. X is NOT
-// interpolated any more — see insertStartedCare/buildTimeline below: every
-// node, scored or not, now gets an equally spaced slot by its position in
-// the sequence, not by date, so only the vertical position needs solving
-// for here. Clamps to the first/last scored point when the date is
-// outside the scored range entirely.
-function interpolateYForDate(scoredPoints, dateStr) {
-  if (!scoredPoints.length) return null;
-  const t = new Date(dateStr).getTime();
-  if (Number.isNaN(t)) return null;
-  const lastIdx = scoredPoints.length - 1;
-  if (t <= new Date(scoredPoints[0].date).getTime()) return scoredPoints[0].y;
-  if (t >= new Date(scoredPoints[lastIdx].date).getTime()) return scoredPoints[lastIdx].y;
-  for (let i = 0; i < lastIdx; i++) {
-    const t0 = new Date(scoredPoints[i].date).getTime();
-    const t1 = new Date(scoredPoints[i + 1].date).getTime();
-    if (t >= t0 && t <= t1) {
-      const frac = t1 === t0 ? 0 : (t - t0) / (t1 - t0);
-      return scoredPoints[i].y + frac * (scoredPoints[i + 1].y - scoredPoints[i].y);
-    }
-  }
-  return scoredPoints[lastIdx].y;
-}
-
-// Inserts "Started care" (the patient's registration date) into the
-// scored baseline/latest sequence as a real, dated node, at its actual
-// chronological position — registration is not guaranteed to be
-// chronologically first: a report's draw date can predate registration
-// (history the patient brought with them — see V90's migration comment on
-// registeredAt), so it can land before baseline, between baseline and
-// latest, or (rarer) after latest.
-//
-// This used to be a separate floating overlay, positioned by
-// interpolating BOTH x and y onto the baseline→latest line. That gave it
-// no date of its own to show — nothing else ever read startedAt's actual
-// value — and whenever it interpolated on or past the latest point's
-// date (i.e. registration landed at or after the most recent report), it
-// collapsed onto that point's exact (x,y) with nothing to tell the two
-// apart. Folding it into the same sequence every other point renders
-// through fixes both: it gets the standard date/label treatment in
-// HealthScoreChart's shared per-point rendering, and its own equally
-// spaced slot instead of a shared one.
-function insertStartedCare(scoredPast, startedAt) {
-  if (!startedAt) return scoredPast;
-  const entry = { date: startedAt, label: 'Started care', healthScore: null, kind: 'started' };
-  const t = new Date(startedAt).getTime();
-  const insertAt = scoredPast.findIndex(n => t < new Date(n.date).getTime());
-  const result = [...scoredPast];
-  result.splice(insertAt === -1 ? result.length : insertAt, 0, entry);
-  return result;
-}
-
-// Catmull-Rom-to-Bezier smoothing (tension 1/6, the standard value) — turns
-// the straight point-to-point polyline into the soft S-curve the mockup
-// draws. Each segment's control points lean on the point before and after
-// it; at the ends, where there's no such neighbor, the segment's own
-// endpoint is reused instead, which is the usual clamp for this formula.
-function smoothPathCommands(pts) {
-  let d = '';
-  for (let i = 0; i < pts.length - 1; i++) {
-    const p0 = pts[i - 1] || pts[i];
-    const p1 = pts[i];
-    const p2 = pts[i + 1];
-    const p3 = pts[i + 2] || p2;
-    const cp1x = p1.x + (p2.x - p0.x) / 6;
-    const cp1y = p1.y + (p2.y - p0.y) / 6;
-    const cp2x = p2.x - (p3.x - p1.x) / 6;
-    const cp2y = p2.y - (p3.y - p1.y) / 6;
-    d += ` C ${cp1x},${cp1y} ${cp2x},${cp2y} ${p2.x},${p2.y}`;
-  }
-  return d;
-}
-
-// Baseline and latest scored milestone (health score, ascending is
-// healthier), plus one optional future/tentative point — at most 3 labeled
-// points on this compact hero chart (see the in-between-milestones note
-// below). Both this chart and the parent's trend/"Since" text call this
-// same function, so "baseline" always means the same report in both places
-// (the patient's true first scored report, not a capped window), and
-// "latest" always means the same report the big score number up top does.
-function buildScoreNodes(milestones, nextMilestone) {
-  const allPast = (milestones || [])
-    .filter(m => m.score != null)
-    .map(m => ({ date: m.date, label: formatMarkerText(m.label), healthScore: toHealthScore(m.score), kind: 'past' }));
-  // Baseline + latest only — any milestones in between (a clinical finding
-  // like "TG/HDL Ratio flagged for review") pushed this compact hero chart
-  // to 3-4 labeled points sharing LABEL_W's fixed 80px, truncating every
-  // label past "Baseline" into an unreadable fragment. The full milestone
-  // history still has a home: the Health Story page's own timeline.
-  const past = allPast.length > 2 ? [allPast[0], allPast[allPast.length - 1]] : allPast;
-  if (!nextMilestone) return past;
-  return [...past, { date: nextMilestone.date, label: formatMarkerText(nextMilestone.label), healthScore: null, kind: 'future', tentative: nextMilestone.tentative }];
-}
-
-function computeTrendPct(past) {
-  if (past.length < 2) return null;
-  const baseline = past[0].healthScore;
-  const latest = past[past.length - 1].healthScore;
-  if (!baseline) return null;
-  return Math.round(((latest - baseline) / baseline) * 100);
-}
 
 function HealthScoreChart({ journey }) {
   // Measured synchronously (getBoundingClientRect, inside a layout effect) so

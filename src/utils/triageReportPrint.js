@@ -116,7 +116,7 @@ const M3_UNSCORED = {
   NOT_IN_PANEL:          'not in the scoring panel',
 };
 
-export const buildPrintHtml = (reportId, patient, triage, markers, missing, healthRecord, rawHistory = [], m3 = { scored: [], unscored: [], systems: {} }, readOnly = false, showOptimal = false) => {
+export const buildPrintHtml = (reportId, patient, triage, markers, missing, healthRecord, rawHistory = [], m3 = { scored: [], unscored: [], systems: {} }, readOnly = false, showOptimal = false, journey = null) => {
   const history = priorDraws(rawHistory, triage, healthRecord?.drawDate || triage.drawDate || triage.createdAt);
   const level = rl(triage.consensusRiskLevel);
   const score = triage.consensusRiskScore ?? 0;
@@ -154,7 +154,7 @@ export const buildPrintHtml = (reportId, patient, triage, markers, missing, heal
   // layout below is the staff report.
   if (readOnly) {
     return buildPatientPrintHtml({
-      reportId, patient, triage, markers, missing, healthRecord, history, m3, showOptimal,
+      reportId, patient, triage, markers, missing, healthRecord, history, m3, showOptimal, journey,
       helpers: {
         parseHistoryMarkers: (h) => buildMarkers(parseJson(h.claudeRawResponse)),
         pickTrajectoryMarkers,
@@ -997,62 +997,3 @@ ${tabHead(lifestyleNum,'Lifestyle', PAGE_BREAK)}
 </body></html>`;
 };
 
-// ── Chat-callable entry point ──────────────────────────────────────────────
-//
-// Mirrors TriageReportModal's handleDownload() exactly, but as a standalone
-// function operating on plain data (patient + one TriageResultDTO.Response +
-// the full triage-history array for trend context) instead of component
-// props/state — callable from toolRouter.js with no React context needed.
-//
-// healthRecord is NOT a separate fetch — TriageResultDTO.Response already
-// carries `drawDate` directly on itself (added in the Sprint 13 fix so the
-// trend X-axis uses real draw dates, not triage creation time), so we shim
-// a minimal { drawDate } object rather than requiring a second API call.
-//
-// @param patient        { id, firstName, lastName } — already available in chat context
-// @param triageResult    a single TriageResultDTO.Response — normally the most
-//                        recent entry from GET /api/patients/{id}/triage-history
-// @param triageHistory   the full array from that same endpoint, for trend context
-// @returns { success: true } or { success: false, reason: 'popup_blocked' | 'no_data' }
-// Reachable only from TriageReportCard (chat's download_triage_report tool
-// card), which is only ever rendered inside useChat.js/ChatPage.jsx — routed
-// exclusively behind PatientRoute (/chat, /patient/chat). There is no
-// staff/doctor equivalent on this pipeline, so this is unconditionally a
-// patient download: readOnly=true is passed to buildPrintHtml() below, not
-// detected, the same way TriageReportModal.js's own "Download PDF" button
-// hides Clinical Detail off its readOnly prop for PatientTriageResultPage.
-export function downloadTriageReportPdf(patient, triageResult, triageHistory = [], { showOptimal = false } = {}) {
-  if (!triageResult) {
-    return { success: false, reason: 'no_data' };
-  }
-
-  const claudeResult = parseJson(triageResult.claudeRawResponse);
-  const markers       = buildMarkers(claudeResult);
-  const missingC       = parseList(triageResult.claudeMissingMarkers);
-  const missingRf      = parseList(triageResult.rfMissingKeys);
-  const _seen = new Set();
-  const allMissing = [...missingC, ...missingRf].filter(m => {
-    const key = m.toLowerCase().trim();
-    if (_seen.has(key)) return false;
-    _seen.add(key);
-    return true;
-  });
-
-  const healthRecord = { drawDate: triageResult.drawDate };
-  const reportId = `PRV-${String(patient?.id || '').slice(0, 8).toUpperCase()}-` +
-    `${new Date(triageResult.createdAt || Date.now()).toISOString().slice(0, 10).replace(/-/g, '')}`;
-
-  const win = window.open('', '_blank', 'width=1000,height=700');
-  if (!win) {
-    return { success: false, reason: 'popup_blocked' };
-  }
-
-  const html = buildPrintHtml(reportId, patient, triageResult, markers, allMissing,
-                              healthRecord, triageHistory, undefined, true, showOptimal);
-  win.document.open();
-  win.document.write(html);
-  win.document.close();
-  win.onload = () => { setTimeout(() => { win.focus(); win.print(); }, 800); };
-
-  return { success: true };
-}

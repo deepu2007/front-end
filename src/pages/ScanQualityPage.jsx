@@ -226,12 +226,11 @@ function Approved() {
 
   const confirmIdentity = async (comment) => {
     const { item, extractedText } = mismatch;
-    const res = await healthRecordAPI.saveExtractedText(item.patientId, item.recordId, extractedText, true, comment);
+    // The server starts triage itself once identity is confirmed (startTriage), so nothing is left waiting for "Run triage" and closing this
+    // page does not lose it. The list below refreshes while it runs.
+    await healthRecordAPI.saveExtractedText(item.patientId, item.recordId, extractedText, true, comment, true);
     setMismatch(null);
     toast.success('Identity confirmed. Triage has started.');
-    // Confirming only saves the text; start triage now rather than leaving it for the scheduler. It runs on the server and can take minutes,
-    // so do not wait for it: the list below refreshes while it runs.
-    if (res.data?.processingStatus === 'EXTRACTED') healthRecordAPI.retryTriage(item.patientId, item.recordId).catch(() => {});
     setPolls(0);
     setItems((prev) => (prev || []).map((i) => (i.recordId === item.recordId ? { ...i, recordStatus: 'EXTRACTING' } : i)));
   };

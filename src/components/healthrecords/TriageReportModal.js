@@ -7,6 +7,8 @@
 import React, { useState, useEffect, useCallback, useRef, Component } from 'react';
 import { createPortal } from 'react-dom';
 import { buildOverallTrajectory, overallTrajectoryHtml } from '../../utils/overallTrajectory';
+import { HealthScoreHero } from '../../pages/PatientTodayView';
+import { healthJourneyAPI } from '../../services/api';
 import { healthRecordAPI } from '../../services/api';
 import Sparkline from '../Sparkline';
 import { useAuth } from '../../context/AuthContext';
@@ -1577,9 +1579,13 @@ function TrajectoryCard({ markerName, unit, points, drawDates, interventionDate,
 
 // ── Tab 04 — Trajectory ───────────────────────────────────────────────────────
 
-function TrajectoryTab({ triage, markers, history, healthRecord, patient, readOnly = false }) {
+function TrajectoryTab({ triage, markers, history, healthRecord, patient, journey = null, readOnly = false }) {
   const score = triage.consensusRiskScore ?? 0;
   const hasHistory = history && history.length > 0;
+
+  // The Health Score graph from the patient's Overview tab (same component, same journey data), staff only. If the journey could not be
+  // loaded or has no scored report, the plain overall-trajectory card below stands in.
+  const showScoreGraph = !!journey && (journey.milestones || []).some(m => m.score != null);
 
   // Debug: log history to confirm data is flowing (remove after verification)
   if (process.env.NODE_ENV !== 'production') {
@@ -1648,7 +1654,12 @@ function TrajectoryTab({ triage, markers, history, healthRecord, patient, readOn
           triageReportPrint.js. The screen goes straight to the charts. */}
 
       {/* Overall health trajectory — the Overview's score, drawn across draws as in the PDF design (staff only, like the Overview score). */}
-      {!readOnly && overallHtml && (
+      {!readOnly && showScoreGraph && (
+        <div style={{ marginBottom:20 }}>
+          <HealthScoreHero patient={patient} journey={journey} showGreeting={false} />
+        </div>
+      )}
+      {!readOnly && !showScoreGraph && overallHtml && (
         <div style={{ marginBottom:20 }} dangerouslySetInnerHTML={{ __html: overallHtml }} />
       )}
 
@@ -2764,6 +2775,18 @@ export default function TriageReportModal({
   const readOnly = readOnlyProp || viewAsPatient;
   // Optimal markers are hidden unless switched on; the same switch drives the PDF.
   const [showOptimal, setShowOptimal] = useState(false);
+  // The patient's health journey: feeds the Health Score graph on the Trajectory tab and in the patient PDF. Optional: without it both
+  // fall back to the plain overall-trajectory card.
+  const [journey, setJourney] = useState(null);
+  const journeyPatientId = patient?.id;
+  useEffect(() => {
+    if (!journeyPatientId) return undefined;
+    let cancelled = false;
+    healthJourneyAPI.get(journeyPatientId)
+      .then(res => { if (!cancelled) setJourney(res?.data ?? null); })
+      .catch(() => { if (!cancelled) setJourney(null); });
+    return () => { cancelled = true; };
+  }, [journeyPatientId]);
   const switchView = (asPatient) => { setViewAsPatient(asPatient); setTab('overview'); };
   // Read navigatorId here at modal level — always mounted, always inside AuthProvider context.
   // Passed down as prop to ActionPlanTab so it doesn't need its own useAuth() call.
@@ -2814,13 +2837,13 @@ export default function TriageReportModal({
     // fold in what it fetched so the PDF matches the screen.
     const printTriage = lifestyleLive ? { ...triageResult, ...lifestyleLive } : triageResult;
     const html = buildPrintHtml(reportId, patient, printTriage, markers, allMissing,
-                                healthRecord, triageHistory, m3Evidence, readOnly, showOptimal);
+                                healthRecord, triageHistory, m3Evidence, readOnly, showOptimal, journey);
     win.document.open();
     win.document.write(html);
     win.document.close();
     // Wait for fonts to load then print
     win.onload = () => { setTimeout(() => { win.focus(); win.print(); }, 800); };
-  }, [triageResult, lifestyleLive, patient, healthRecord, readOnly, showOptimal]); // eslint-disable-line
+  }, [triageResult, lifestyleLive, patient, healthRecord, readOnly, showOptimal, journey]); // eslint-disable-line
 
   if (!triageResult) return null;
 
@@ -2962,7 +2985,7 @@ export default function TriageReportModal({
             {tab === 'overview'    && <OverviewTab    triage={triageResult} markers={markers} missing={allMissing} m3={m3Evidence} readOnly={readOnly} />}
             {tab === 'deterministic' && <DeterministicMarkersTab m3={m3Evidence} triage={triageResult} readOnly={readOnly} />}
             {tab === 'risk' && !readOnly && <RiskErrorBoundary><RiskTab triage={triageResult} markers={markers} /></RiskErrorBoundary>}
-            {tab === 'trajectory'  && <TrajectoryTab  triage={triageResult} markers={markers} history={triageHistory} healthRecord={healthRecord} patient={patient} readOnly={readOnly} />}
+            {tab === 'trajectory'  && <TrajectoryTab  triage={triageResult} markers={markers} history={triageHistory} healthRecord={healthRecord} patient={patient} journey={journey} readOnly={readOnly} />}
             {tab === 'convergence' && !readOnly && <ConvergenceTab triage={triageResult} markers={markers} />}
             {tab === 'actions'     && <ActionPlanTab  triage={triageResult} missing={allMissing} patientId={patient?.id} recordId={healthRecord?.id} navigatorId={navigatorId} patient={patient} drawDate={healthRecord?.drawDate} readOnly={readOnly} />}
             {tab === 'careplan' && !readOnly && <CarePlanTab triage={triageResult} />}
@@ -3015,6 +3038,7 @@ export {
   parseList,
   parseModel3Evidence,
   rl,
+  sevLevel,
   riskColor,
   fmtDate,
   fmtLong,

@@ -47,6 +47,7 @@ import {
   MIN_PROJECTION_GAP_MONTHS,
 } from './triageUtils';
 import { buildOverallTrajectory, overallTrajectoryHtml } from './overallTrajectory';
+import { healthScoreCardHtml } from './healthScoreChart';
 
 // ── small helpers ──────────────────────────────────────────────────────────
 
@@ -190,6 +191,8 @@ export const buildPatientPrintHtml = ({
   m3 = { scored: [], unscored: [], systems: {} },
   // Optimal markers (the "healthy foundation") are listed only when asked for.
   showOptimal = false,
+  // The patient's health journey: when it has a scored report the Trajectory page draws the Overview tab's Health Score graph.
+  journey = null,
   helpers,
 }) => {
   const { parseHistoryMarkers, pickTrajectoryMarkers } = helpers;
@@ -225,7 +228,7 @@ export const buildPatientPrintHtml = ({
         level: m.status === 'bad' ? 'RED' : m.status === 'warn' ? 'AMBER' : 'OPTIMAL' }));
   const inLevels = (levels) => rows.filter(r => levels.includes(r.level));
   const attention = inLevels(['CRITICAL', 'RED']);
-  const watching = inLevels(['WATCHFUL', 'AMBER']);
+  const watching = inLevels(['AMBER']);                    // "Worth watching" lists Amber only
   const optimal = showOptimal ? inLevels(['OPTIMAL']) : [];
   const count = (levels) => inLevels(levels).length;
 
@@ -247,7 +250,7 @@ export const buildPatientPrintHtml = ({
 
   const HERO = {
     GREEN: { pill: 'Most results are healthy',
-      head: attention.length + watching.length ? 'You have a strong foundation. A few markers need focused attention.' : 'You have a strong foundation. Keep it going.',
+      head: attention.length + count(['WATCHFUL', 'AMBER']) ? 'You have a strong foundation. A few markers need focused attention.' : 'You have a strong foundation. Keep it going.',
       line: 'Keep up your current habits and re-test as advised.' },
     AMBER: { pill: 'Some results need attention',
       head: 'Most of your picture is steady. A few results are worth acting on.',
@@ -370,6 +373,14 @@ export const buildPatientPrintHtml = ({
   </tbody>
 </table>`;
   const groupHead = (title, k) => `<div class="grp-h"><span>${esc(title)}</span>${k == null ? '' : `<em>${k} MARKER${k === 1 ? '' : 'S'}</em>`}</div>`;
+  const needChip = attention.length
+    ? chip(`${attention.length} need attention`, 'red') : chip('Nothing needs attention', 'good');
+  // The organ-level result, at the start of the results: each body system at its most concerning marker's level.
+  const sysCards = systems.length ? `
+<p class="lead">Each body system is classified by its most concerning marker.</p>
+<div class="sys">${systems.map(([sys, sev]) => `
+  <div class="sys-c"><div class="sys-n">${esc(systemLabel(sys))}</div><div class="sys-v" style="color:${(LEVEL[levelWord(sev)] || LEVEL.OPTIMAL).fg}">${esc(cap(levelWord(sev)))}</div></div>`).join('')}
+</div>` : '';
   const card = (title, k, body) => `<div class="gcard">${groupHead(title, k)}${body}</div>`;
 
   // Results pages. Page 2 holds the attention list, then the
@@ -380,7 +391,8 @@ export const buildPatientPrintHtml = ({
   const ROW_H = 29, CARD_OVER = 96;                        // a row; a card's padding, heading, table header and gap
   const resultPages = [];
   let cur = { att: [], watch: [], attCont: false, watchCont: false };
-  let room = PAGE_ROOM;
+  const sysCost = systems.length ? 22 + Math.ceil(systems.length / 4) * 52.5 : 0;
+  let room = PAGE_ROOM - sysCost;
   const nextPage = () => { resultPages.push(cur); cur = { att: [], watch: [], attCont: false, watchCont: false }; room = PAGE_ROOM; };
   const flow = (rows, key, rowH) => {
     let i = 0;
@@ -404,7 +416,8 @@ export const buildPatientPrintHtml = ({
   resultPages.push(cur);
 
   resultPages.forEach((pg, i) => addPage('', 'Health intelligence report', `
-${titleBlock(`${sMarkers} / Markers`, 'Results at a glance', i === 0 ? '' : chip('Continued', 'good', false))}
+${titleBlock(`${sMarkers} / Markers`, 'Results at a glance', i === 0 ? needChip : chip('Continued', 'good', false))}
+${i === 0 ? sysCards : ''}
 ${pg.att.length ? card(pg.attCont ? 'Needs attention (continued)' : 'Needs attention', pg.attCont ? null : attention.length, tbl(pg.att, { big: true, cols: 'att' })) : ''}
 ${pg.watch.length ? card(pg.watchCont ? 'Worth watching (continued)' : 'Worth watching', pg.watchCont ? null : watching.length, tbl(pg.watch)) : ''}
 ${pg.opt && pg.opt.length ? card('Your healthy foundation', optimal.length, tbl(pg.opt)) : ''}`));
@@ -463,11 +476,15 @@ ${titleBlock(`${sMarkers} / Markers`, 'Your healthy foundation', i === 0 && !opt
       badNames.length ? `${joinList(badNames.slice(0, 2))} ${badNames.slice(0, 2).length === 1 ? 'remains a' : 'remain the'} key signal${badNames.slice(0, 2).length === 1 ? '' : 's'} to review with your physician.` : '',
     ].filter(Boolean).join(' ');
 
-    const overallData = buildOverallTrajectory(triage, history, currentDrawDate);
-    const overallCard = overallData ? `<div class="tover">${overallTrajectoryHtml(overallData, {
-      ink: '#17231d', muted: '#6c7b72', line: '#dce5dc', dark: '#173f30', good: '#286a49', goodBg: '#e0f0e5',
-      bad: '#bd5c56', badBg: '#f7e7e4', amber: '#9d7129', card: '#fffefa', font: "'DejaVu Sans',Verdana,Geneva,sans-serif",
-    })}</div>` : '';
+    const overallPal = {
+      ink: '#17231d', muted: '#6c7b72', line: '#dce5dc', border: '#dce5dc', dark: '#173f30', good: '#286a49', goodBg: '#e0f0e5',
+      bad: '#bd5c56', badBg: '#f7e7e4', amber: '#b8892f', teal: '#0f7468', card: '#fffefa', surface: '#fffefa',
+      font: "'DejaVu Sans',Verdana,Geneva,sans-serif",
+    };
+    const scoreGraph = journey ? healthScoreCardHtml(journey, overallPal) : '';
+    const overallData = scoreGraph ? null : buildOverallTrajectory(triage, history, currentDrawDate);
+    const overallCard = scoreGraph ? `<div class="tover">${scoreGraph}</div>`
+      : overallData ? `<div class="tover">${overallTrajectoryHtml(overallData, overallPal)}</div>` : '';
     addPage('traj-intro', 'Trajectory intelligence', `
 <div class="tdark">
   <div class="kick light">${esc(sTraj)} / Trajectory</div>
@@ -753,6 +770,10 @@ body{font-family:"DejaVu Sans",Verdana,Geneva,sans-serif;color:var(--ink);font-s
 .lvl.lv-red{background:#f7e7e4}.lvl.lv-red .lvl-t{color:#bd5c56}
 .lvl.lv-critical{background:#eedfdf}.lvl.lv-critical .lvl-t{color:#923c3c}
 /* 04+ markers */
+.sys{display:grid;grid-template-columns:repeat(4,1fr);gap:8.9pt;margin-top:13.6pt}
+.sys-c{height:43.5pt;background:var(--card);border:.75pt solid var(--line);border-radius:12pt;padding:11pt 12pt 0}
+.sys-n{font-size:5.4pt;color:var(--muted)}
+.sys-v{font-weight:700;font-size:6.4pt;margin-top:5.5pt}
 .gcard{background:var(--card);border:.75pt solid var(--line);border-radius:17pt;padding:14pt 14pt 6pt;margin-top:15pt}
 .gcard:first-of-type{margin-top:19pt}
 .grp-h{display:flex;justify-content:space-between;align-items:baseline}

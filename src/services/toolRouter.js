@@ -912,7 +912,7 @@ function sanitiseOrderRequest(order) {
 // instead; the chat UI renders it as a clickable report card
 // (TriageReportCard.jsx) and the ACTUAL print/download only happens when the
 // patient clicks it. The underlying download mechanism
-// (triageReportPrint.js's downloadTriageReportPdf) is unchanged — this is a
+// (patientReportDownload.js's downloadPatientReport) is unchanged — this is a
 // UX change in WHEN it fires, not a capability change.
 //
 // triage-history is sorted DESC (confirmed against the actual backend query,
@@ -939,7 +939,7 @@ async function handleDownloadTriageReport(input, jwt) {
     `${new Date(latest.createdAt || Date.now()).toISOString().slice(0, 10).replace(/-/g, '')}`;
 
   // Full patient/triageResult/triageHistory travel with the result so
-  // TriageReportCard can call downloadTriageReportPdf() directly on click,
+  // TriageReportCard can call downloadPatientReport() directly on click,
   // without a second fetch. Claude itself only ever sees the trimmed
   // summary built in chatService.js's trimToolResult() — never this full
   // object (see that function's new 'download_triage_report' case).
