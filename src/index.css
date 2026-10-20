@@ -3153,6 +3153,14 @@ tr.row-link:focus-visible { outline: 2px solid var(--teal); outline-offset: -2px
   }
 
   /* Chrome: hide meta labels, keep close button */
+  .rpt-overlay.rpt-page { align-items: stretch !important; }
+  .rpt-page .rpt-shell {
+    width: 100% !important;
+    max-width: 100% !important;
+    height: auto !important;
+    border-radius: 12px !important;
+  }
+
   .rpt-chrome-meta { display: none !important; }
 
   .rpt-chrome {

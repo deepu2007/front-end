@@ -40,6 +40,7 @@ import LabTestListPage      from './pages/LabTestListPage';
 import LabTestFormPage      from './pages/LabTestFormPage';
 import LabTestOrderDetailPage from './pages/LabTestOrderDetailPage';
 import PreCallBriefingPage  from './pages/PreCallBriefingPage';
+import TriageReportPage from './pages/TriageReportPage';
 import DoctorHomePage from './pages/DoctorHomePage';
 import ChatPage             from './pages/ChatPage';
 import PatientTodayPage     from './pages/PatientTodayPage';
@@ -213,6 +214,7 @@ function AppRoutes() {
       <Route path="/patients/:patientId/chat" element={<PrivateRoute><StaffConversationPage conversationType="PATIENT_NAVIGATOR" /></PrivateRoute>} />
       <Route path="/team-chat" element={<PrivateRoute><TeamInboxPage /></PrivateRoute>} />
       <Route path="/patient-messages" element={<PrivateRoute><PatientMessagesInboxPage /></PrivateRoute>} />
+      <Route path="/patients/:id/reports/:recordId" element={<PrivateRoute><ErrorBoundary label="Health report"><TriageReportPage /></ErrorBoundary></PrivateRoute>} />
       <Route path="/patients/:id/pre-call-briefing" element={<PrivateRoute><PreCallBriefingPage /></PrivateRoute>} />
       <Route path="/patients/:id/edit" element={<PrivateRoute><PatientFormPage /></PrivateRoute>} />
       <Route path="/patients/:id/addresses" element={<PrivateRoute><AddressPage /></PrivateRoute>} />

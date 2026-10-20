@@ -2,10 +2,10 @@
 
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { createPortal } from 'react-dom';
+import { useNavigate } from 'react-router-dom';
 import { healthRecordAPI } from '../../services/api';
 import { useAutoTriage, TRIAGE_STAGES, isScanImage } from './useAutoTriage';
 import PhotoQualityNotice, { usePhotoQuality } from './PhotoQualityNotice';
-import TriageReportModal from './TriageReportModal';
 import IdentityMismatchModal from './IdentityMismatchModal';
 import { RECORD_TYPES, getTypeConfig } from '../../constants/recordTypes';
 import EmptyState from '../EmptyState';
@@ -622,10 +622,7 @@ export default function HealthRecordsTab({ patient, autoOpenRecordId = null }) {
   const [filterType, setFilterType] = useState('ALL');
   const [error, setError] = useState('');
 
-  // Report modal state
-  const [reportRecord, setReportRecord] = useState(null);
-  const [reportTriage, setReportTriage] = useState(null);
-  const [triageHistory, setTriageHistory] = useState([]);
+  const navigate = useNavigate();
 
   // Auto-triage: tracks current triaging record + pipeline stage
   const [triagingRecordId, setTriagingRecordId] = useState(null);
@@ -677,38 +674,12 @@ export default function HealthRecordsTab({ patient, autoOpenRecordId = null }) {
 
   useEffect(() => { loadRecords(); }, [loadRecords]);
 
-  // Auto-open report when navigating from Pre-Call Briefing with a recordId.
-  // Uses a ref to ensure it fires exactly once after records load.
-  const autoOpenFiredRef = useRef(false);
+  // Pre-Call Briefing links here with a recordId; the report is its own page,
+  // so forward there (replace, so Back doesn't bounce into this redirect).
   useEffect(() => {
-    if (!autoOpenRecordId) return;
-    if (autoOpenFiredRef.current) return;   // already fired — don't re-run
-    if (loading || records.length === 0) return;
-
-    const record = records.find(r => r.id === autoOpenRecordId);
-    if (!record) return;                     // record not found in list yet
-
-    autoOpenFiredRef.current = true;         // mark fired before async call
-
-    // Inline the fetch — avoids stale handleShowReport closure dependency
-    const pid = record.patientId || patientId;
-    Promise.all([
-      healthRecordAPI.getTriageResult(pid, record.id),
-      healthRecordAPI.getTriageHistory(pid).catch(() => ({ data: [] })),
-    ]).then(([triageRes, historyRes]) => {
-      setReportRecord(record);
-      setReportTriage(triageRes.data);
-      const history = (historyRes.data || [])
-        .filter(t => t.healthRecordId !== record.id);
-      setTriageHistory(history);
-    }).catch((err) => {
-      // Same reasoning as handleShowReport's catch — never render the
-      // list-summary shape in the full report modal.
-      console.error('Failed to auto-open triage report:', err);
-      setError('Could not load the full report for this document. Please retry — '
-        + 'do not rely on a partially loaded report.');
-    });
-  }, [autoOpenRecordId, loading, records, patientId]);
+    if (!autoOpenRecordId || !patientId) return;
+    navigate(`/patients/${patientId}/reports/${autoOpenRecordId}`, { replace: true });
+  }, [autoOpenRecordId, patientId, navigate]);
 
   /** Applies a settled (DONE/FAILED/SKIPPED) triage outcome — updates the
    * record in state and starts the 3s auto-clear. Never called while
@@ -785,35 +756,10 @@ export default function HealthRecordsTab({ patient, autoOpenRecordId = null }) {
     setTriagingRecordId(null);
   }, [cancelIdentityMismatch]);
 
-  const handleShowReport = useCallback(async (record) => {
+  const handleShowReport = useCallback((record) => {
     if (!record.latestTriage) return;
-    try {
-      // Fetch full triage result + last 3 for trajectory in parallel
-      const [triageRes, historyRes] = await Promise.all([
-        healthRecordAPI.getTriageResult(patientId, record.id),
-        healthRecordAPI.getTriageHistory(patientId).catch(() => ({ data: [] })),
-      ]);
-      setReportRecord(record);
-      setReportTriage(triageRes.data);
-      // Everything except the current record; the report keeps only the draws before it.
-      const history = (historyRes.data || [])
-        .filter(t => t.healthRecordId !== record.id);
-      setTriageHistory(history);
-    } catch (err) {
-      // Do NOT fall back to record.latestTriage here. That is the list-summary
-      // shape — consensus score and acute-alert flags only, no markers, no
-      // per-engine scores — so rendering it in the full report modal produced a
-      // report that looked complete but showed "0 markers" and blank engine
-      // columns. A navigator read that as "nothing found" for a patient whose
-      // real report had out-of-range lipids needing review; the backend was
-      // 500ing (LazyInitializationException) and this catch hid it. Surface the
-      // failure instead — an error the navigator can retry is safe, a
-      // confidently empty clinical report is not.
-      console.error('Failed to load triage report:', err);
-      setError('Could not load the full report for this document. Please retry — '
-        + 'do not rely on a partially loaded report.');
-    }
-  }, [patientId]);
+    navigate(`/patients/${patientId}/reports/${record.id}`);
+  }, [navigate, patientId]);
 
   const handleDownload = async (record) => {
     try {
@@ -1060,21 +1006,6 @@ export default function HealthRecordsTab({ patient, autoOpenRecordId = null }) {
 
   return (
     <div>
-      {reportRecord && reportTriage && (
-        <TriageReportModal
-          triageResult={reportTriage}
-          healthRecord={reportRecord}
-          patient={patient}
-          triageHistory={triageHistory}
-          onClose={() => { setReportRecord(null); setReportTriage(null); setTriageHistory([]); }}
-          onReevaluated={(triageResultId, reevaluation) => {
-            setReportTriage(prev => (prev && prev.id === triageResultId
-              ? { ...prev, consensusRiskLevel: reevaluation.newRiskLevel, consensusRiskScore: reevaluation.newRiskScore }
-              : prev));
-          }}
-        />
-      )}
-
       {showUpload && (
         <UploadModal
           patientId={patientId}
