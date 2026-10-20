@@ -21,15 +21,18 @@ export function statusMeta(value) {
 }
 
 // The seven per-record case-tracking flags, grouped by modality. `short` is
-// the compact badge text used in the list table.
+// the compact badge text used in the list table; `phone` is the same flag as
+// plain text on the list's phone layout, where flags are joined with " · " (so
+// it can't use `short`, which already contains one). `treatment` marks the
+// in-treatment flags, listed after the open ones there.
 export const CASE_FLAGS = [
-  { key: 'openOralCase',          label: 'Open oral case',          short: 'Oral · open',  badge: 'badge-moderate', modality: 'Oral' },
-  { key: 'treatmentOralCase',     label: 'Oral case in treatment',  short: 'Oral · tx',    badge: 'badge-purple',   modality: 'Oral' },
-  { key: 'openCbeCase',           label: 'Open CBE case',           short: 'CBE · open',   badge: 'badge-moderate', modality: 'Breast (CBE)' },
-  { key: 'treatmentCbeCase',      label: 'CBE case in treatment',   short: 'CBE · tx',     badge: 'badge-purple',   modality: 'Breast (CBE)' },
-  { key: 'openPapSmearCase',      label: 'Open PAP smear case',     short: 'PAP · open',   badge: 'badge-moderate', modality: 'PAP smear' },
-  { key: 'treatmentPapSmearCase', label: 'PAP smear case in treatment', short: 'PAP · tx', badge: 'badge-purple',   modality: 'PAP smear' },
-  { key: 'cervicalInfectionCase', label: 'Cervical infection case', short: 'Cervical inf.', badge: 'badge-moderate', modality: 'PAP smear' },
+  { key: 'openOralCase',          label: 'Open oral case',          short: 'Oral · open',  phone: 'Oral open',          badge: 'badge-moderate', modality: 'Oral' },
+  { key: 'treatmentOralCase',     label: 'Oral case in treatment',  short: 'Oral · tx',    phone: 'Oral in treatment',  badge: 'badge-purple',   modality: 'Oral',         treatment: true },
+  { key: 'openCbeCase',           label: 'Open CBE case',           short: 'CBE · open',   phone: 'CBE open',           badge: 'badge-moderate', modality: 'Breast (CBE)' },
+  { key: 'treatmentCbeCase',      label: 'CBE case in treatment',   short: 'CBE · tx',     phone: 'CBE in treatment',   badge: 'badge-purple',   modality: 'Breast (CBE)', treatment: true },
+  { key: 'openPapSmearCase',      label: 'Open PAP smear case',     short: 'PAP · open',   phone: 'PAP open',           badge: 'badge-moderate', modality: 'PAP smear' },
+  { key: 'treatmentPapSmearCase', label: 'PAP smear case in treatment', short: 'PAP · tx', phone: 'PAP in treatment',   badge: 'badge-purple',   modality: 'PAP smear',    treatment: true },
+  { key: 'cervicalInfectionCase', label: 'Cervical infection case', short: 'Cervical inf.', phone: 'Cervical infection', badge: 'badge-moderate', modality: 'PAP smear' },
 ];
 
 export function formatDate(value) {
