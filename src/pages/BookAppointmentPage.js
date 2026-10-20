@@ -3,6 +3,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { AppShell } from '../components/Layout';
 import { appointmentAPI, doctorAPI, navigatorAPI, patientAPI, walletAPI } from '../services/api';
 import Icon from '../components/Icon';
+import { displayPatientCode } from '../utils/patientCode';
 
 const MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
 const DAYS   = ['Su','Mo','Tu','We','Th','Fr','Sa'];
@@ -275,7 +276,7 @@ export default function BookAppointmentPage() {
           <div className="page-title">Book Appointment</div>
           <div className="page-subtitle">
             {selectedPatient
-              ? `${selectedPatient.firstName} ${selectedPatient.lastName} — ${selectedPatient.patientCode || ''}`
+              ? [`${selectedPatient.firstName} ${selectedPatient.lastName}`, displayPatientCode(selectedPatient.patientCode)].filter(Boolean).join(' — ')
               : 'Search for a patient to get started'}
           </div>
         </div>
@@ -316,9 +317,11 @@ export default function BookAppointmentPage() {
                       {selectedPatient.firstName} {selectedPatient.lastName}
                     </div>
                     <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 2 }}>
-                      {selectedPatient.patientCode || `PRV-${String(selectedPatient.id).padStart(5,'0')}`}
-                      {selectedPatient.phone && ` · ${selectedPatient.phone}`}
-                      {selectedPatient.dateOfBirth && ` · Born ${new Date(selectedPatient.dateOfBirth).toLocaleDateString('en-IN', { day:'2-digit', month:'short', year:'numeric' })}`}
+                      {[
+                        displayPatientCode(selectedPatient.patientCode),
+                        selectedPatient.phone,
+                        selectedPatient.dateOfBirth && `Born ${new Date(selectedPatient.dateOfBirth).toLocaleDateString('en-IN', { day:'2-digit', month:'short', year:'numeric' })}`,
+                      ].filter(Boolean).join(' · ')}
                     </div>
                     {selectedPatient.medicalHistory && (
                       <div style={{ fontSize: 12, color: 'var(--brand-blue)', marginTop: 2, fontWeight: 500 }}>
@@ -402,9 +405,7 @@ export default function BookAppointmentPage() {
                               {p.firstName} {p.lastName}
                             </div>
                             <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 1 }}>
-                              {p.patientCode || `PRV-${String(p.id).padStart(5,'0')}`}
-                              {p.phone && ` · ${p.phone}`}
-                              {p.medicalHistory && ` · ${p.medicalHistory}`}
+                              {[displayPatientCode(p.patientCode), p.phone, p.medicalHistory].filter(Boolean).join(' · ')}
                             </div>
                           </div>
                           <span className={`badge badge-${p.status === 'ACTIVE' ? 'active' : 'pending'}`}

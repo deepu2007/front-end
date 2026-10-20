@@ -5269,3 +5269,118 @@ tr.row-link:focus-visible { outline: 2px solid var(--teal); outline-offset: -2px
   .table-wrap.dash-mlist--appts tbody td.dash-mlist-c-doctor::before { content: '· '; }
   .table-wrap.dash-mlist--appts tbody td.dash-mlist-c-status { grid-area: status; padding-left: 6px; }
 }
+
+/* ─── Lab Tests list — phone layout ──────────────────────────────────────────
+   The navigator Lab Tests list (LabTestListPage.js), following the mlist-*
+   pattern of the Patients, Appointments and Dashboard lists above: the same
+   one-line header, stats strip, 44px search and scrolling chip row (those are
+   the shared mlist-* classes). Below 768px each order is a compact row:
+
+     patient name ………………………… status chip   ⋯ ›
+     patient code · phone
+     plan · order ID · date
+
+   The whole row opens the order (a stretched link); "Patient →" and "Sync to
+   Thyrocare" move into the row's "⋯" menu. A row with no Thyrocare order yet,
+   or one still in its 5-minute processing lock, has no link and no chevron.
+
+   Still ONE rendered table. Every rule is scoped to .lab-mlist, which only
+   this table carries. The shared .table-wrap table-to-card rules and the
+   unscoped td:nth-child / td:last-child rules further up are out-specified
+   here rather than edited. */
+
+/* Were inline styles; classes so phones can override them. Same values. */
+.lab-mlist .lab-mlist-name { font-weight: 700; }
+.lab-mlist .lab-mlist-sub { margin-top: 2px; font-size: 11px; color: var(--text-muted); }
+
+@media (max-width: 768px) {
+  .table-wrap.lab-mlist { border: 1px solid var(--border); box-shadow: none; }
+
+  /* Fixed end column (44px "⋯" + 18px chevron), so chips line up
+     from row to row even where a row has no menu or no chevron. Vertical
+     padding 6px keeps a plain three-line row under 72px. */
+  .table-wrap.lab-mlist tbody tr.lab-mlist-row {
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto 62px;
+    grid-template-areas:
+      "name status end"
+      "sub  sub    end"
+      "meta meta   end";
+    align-content: center;
+    column-gap: 8px;
+    row-gap: 1px;
+    min-height: 64px;
+    padding: 6px 4px 6px 16px;
+    border-bottom: 1px solid var(--border);
+  }
+  .table-wrap.lab-mlist tbody tr.lab-mlist-row:last-child { border-bottom: none; }
+  .table-wrap.lab-mlist tbody tr.lab-mlist-row:hover { background: var(--bg-hover); }
+  .lab-mlist tbody tr.lab-mlist-row > td,
+  .lab-mlist tbody tr.lab-mlist-row:hover > td {
+    display: block;
+    min-width: 0;
+    padding: 0;
+    border: none;
+    background: transparent;
+  }
+
+  /* Order ID, plan and date are on the third line; tests and price are dropped. */
+  .lab-mlist tbody tr.lab-mlist-row > td.lab-mlist-c-order,
+  .lab-mlist tbody tr.lab-mlist-row > td.lab-mlist-c-plan,
+  .lab-mlist tbody tr.lab-mlist-row > td.lab-mlist-c-tests,
+  .lab-mlist tbody tr.lab-mlist-row > td.lab-mlist-c-price,
+  .lab-mlist tbody tr.lab-mlist-row > td.lab-mlist-c-date { display: none; }
+  .lab-mlist tbody tr.lab-mlist-row > td.lab-mlist-c-main { display: contents; }
+
+  .lab-mlist .lab-mlist-name,
+  .lab-mlist .lab-mlist-sub,
+  .lab-mlist .lab-mlist-meta {
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  .lab-mlist .lab-mlist-name {
+    grid-area: name;
+    align-self: center;
+    font-size: 15px;
+    font-weight: 600;
+    line-height: 1.3;
+    color: var(--text-primary);
+  }
+  .lab-mlist .lab-mlist-sub,
+  .lab-mlist .lab-mlist-meta {
+    margin: 0;
+    font-size: 13px;
+    line-height: 1.3;
+    color: var(--text-muted);
+  }
+  .lab-mlist .lab-mlist-sub { grid-area: sub; }
+  .lab-mlist .lab-mlist-sub:empty { display: none; }
+  /* Plan clips first; the order ID and date after it stay whole. */
+  .lab-mlist .lab-mlist-meta { grid-area: meta; display: flex; }
+  .lab-mlist .lab-mlist-meta-plan {
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  .lab-mlist .lab-mlist-meta-tail { flex: none; white-space: pre; }
+
+  .lab-mlist tbody tr.lab-mlist-row > td.lab-mlist-c-status { grid-area: status; align-self: center; }
+  .lab-mlist .lab-mlist-c-status .badge { font-size: 12px; letter-spacing: 0; text-transform: none; }
+
+  .lab-mlist tbody tr.lab-mlist-row > td.lab-mlist-c-end {
+    grid-area: end;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+  }
+  /* Above the stretched link, so the "⋯" opens its menu, not the order. */
+  .lab-mlist .mlist-menu-wrap { position: relative; z-index: 1; }
+  .table-wrap.lab-mlist tbody td .btn.mlist-icon-btn { padding: 0; border-color: transparent; }
+
+  .lab-mlist-link { position: absolute; inset: 0; }
+  .lab-mlist-link:focus-visible { outline: 2px solid var(--brand-accent); outline-offset: -2px; }
+}

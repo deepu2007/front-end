@@ -1,5 +1,6 @@
 import React from 'react';
 import { ageFromDob } from '../../../utils/labTestUtils';
+import { displayPatientCode } from '../../../utils/patientCode';
 import Icon from '../../Icon';
 
 export default function PatientSearchStep({
@@ -15,6 +16,8 @@ export default function PatientSearchStep({
   searchRef,
   setError,
 }) {
+  const selectedCode = displayPatientCode(selectedPatient?.patientCode);
+  const selectedAge  = ageFromDob(selectedPatient?.dateOfBirth);
   return (
     <div
       className="form-section fade-in-up delay-1"
@@ -42,11 +45,9 @@ export default function PatientSearchStep({
               {selectedPatient.firstName} {selectedPatient.lastName}
             </div>
             <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 3 }}>
-              <span className="mono">
-                {selectedPatient.patientCode || `PRV-${String(selectedPatient.id).padStart(5, '0')}`}
-              </span>
-              {selectedPatient.gender && ` · ${selectedPatient.gender}`}
-              {ageFromDob(selectedPatient.dateOfBirth) != null && ` · ${ageFromDob(selectedPatient.dateOfBirth)} yrs`}
+              {selectedCode && <span className="mono">{selectedCode}</span>}
+              {selectedPatient.gender && `${selectedCode ? ' · ' : ''}${selectedPatient.gender}`}
+              {selectedAge != null && `${selectedCode || selectedPatient.gender ? ' · ' : ''}${selectedAge} yrs`}
             </div>
             <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 2 }}>
               {selectedPatient.phone && `📞 ${selectedPatient.phone}`}
@@ -115,8 +116,7 @@ export default function PatientSearchStep({
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div style={{ fontWeight: 600, fontSize: 13 }}>{p.firstName} {p.lastName}</div>
                     <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 1 }}>
-                      {p.patientCode || `PRV-${String(p.id).padStart(5, '0')}`}
-                      {p.phone && ` · ${p.phone}`}
+                      {[displayPatientCode(p.patientCode), p.phone].filter(Boolean).join(' · ')}
                     </div>
                   </div>
                   <span

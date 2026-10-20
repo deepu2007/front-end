@@ -1,4 +1,5 @@
 import { addressTypeLabel } from '../utils/labTestUtils';
+import { displayPatientCode } from '../utils/patientCode';
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { AppShell } from '../components/Layout';
@@ -139,7 +140,7 @@ export default function AddressPage() {
         <div>
           <div className="page-title">Address Management</div>
           <div className="page-subtitle">
-            {fullName} — {patient.patientCode || `PRV-${String(patient.id).padStart(5,'0')}`}
+            {[fullName, displayPatientCode(patient.patientCode)].filter(Boolean).join(' — ')}
           </div>
         </div>
       </div>

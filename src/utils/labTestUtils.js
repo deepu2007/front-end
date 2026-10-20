@@ -1,3 +1,5 @@
+import { displayPatientCode } from './patientCode';
+
 // ── UUID helpers ──────────────────────────────────────────────────────────────
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -59,7 +61,7 @@ export function buildLabTestStorageRecord({
     testCode: refOrderNo,
     patientId: patient?.id ?? null,
     patientName: `${patient?.firstName || ''} ${patient?.lastName || ''}`.trim(),
-    patientCode: patient?.patientCode || (patient?.id ? `PRV-${String(patient.id).padStart(5, '0')}` : ''),
+    patientCode: displayPatientCode(patient?.patientCode),
     patientPhone: patient?.phone || '',
     patientEmail: patient?.email || '',
     plan: sku?.name || '',
