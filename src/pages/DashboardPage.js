@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { AppShell } from '../components/Layout';
 import { patientAPI, appointmentAPI, statsAPI } from '../services/api';
 import { useAuth } from '../context/AuthContext';
@@ -7,6 +7,12 @@ import Icon from '../components/Icon';
 import ReportReviewCard from '../components/ReportReviewCard';
 import { doctorEscalationAPI } from '../services/doctorApi';
 import { navigatorStats } from '../utils/escalationState';
+
+// The two dashboard lists' phone layout is the "Dashboard lists — phone layout"
+// block in index.css (dash-mlist-*), built on the mlist-* pattern of the
+// Patients/Appointments lists. Phone-only pieces use mlist-phone-only /
+// mlist-desktop-only; the desktop tables are unchanged.
+const sentenceCase = (s = '') => s.charAt(0).toUpperCase() + s.slice(1).toLowerCase().replace(/_/g, ' ');
 
 export default function DashboardPage() {
   const navigate = useNavigate();
@@ -197,7 +203,7 @@ export default function DashboardPage() {
             <div style={{ fontWeight: 700, fontSize: 15, color: 'var(--text-primary)' }}>Recent Patients</div>
             <button className="btn btn-ghost btn-sm" onClick={() => navigate('/patients')}>View all →</button>
           </div>
-          <div className="table-wrap">
+          <div className="table-wrap dash-mlist dash-mlist--patients">
             <table>
               <thead><tr><th>Patient</th><th>Contact</th><th>Status</th><th></th></tr></thead>
               <tbody>
@@ -209,22 +215,33 @@ export default function DashboardPage() {
                         <div className="empty-title">No patients yet</div>
                       </div></td></tr>
                     : recent.map(p => (
-                      <tr key={p.id}>
-                        <td>
-                          <div style={{ fontWeight: 600 }}>{p.firstName} {p.lastName}</div>
-                          <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>{p.gender}</div>
+                      <tr key={p.id} className="dash-mlist-row">
+                        <td className="dash-mlist-c-main">
+                          <div className="dash-mlist-name" style={{ fontWeight: 600 }}>{p.firstName} {p.lastName}</div>
+                          <div className="dash-mlist-gender">
+                            <span className="mlist-desktop-only">{p.gender}</span>
+                            <span className="mlist-phone-only">{p.gender && sentenceCase(p.gender)}</span>
+                          </div>
+                          {/* Phones: stretched over the row, so the whole row opens the patient. */}
+                          <Link className="dash-mlist-link mlist-phone-only" to={`/patients/${p.id}`}
+                            data-testid="dashboard-patient-link"
+                            aria-label={`Open ${p.firstName} ${p.lastName}`} />
                         </td>
-                        <td style={{ fontSize: 12 }}>
-                          <div>{p.phone || '—'}</div>
-                          <div style={{ color: 'var(--text-muted)', fontSize: 11 }}>{p.email || ''}</div>
+                        <td className="dash-mlist-c-contact">
+                          <div className="dash-mlist-phone">{p.phone || '—'}</div>
+                          <div className="dash-mlist-email" title={p.email || undefined}>{p.email || ''}</div>
                         </td>
-                        <td>
+                        {/* Phones show the status chip only when it is not ACTIVE. */}
+                        <td className={`dash-mlist-c-status${p.status === 'ACTIVE' ? ' dash-mlist-is-active' : ''}`}>
                           <span className={`badge badge-${
                             p.status === 'ACTIVE' ? 'active' :
                             p.status === 'INACTIVE' ? 'inactive' : 'pending'
-                          }`}>{p.status || 'Pending'}</span>
+                          }`}>
+                            <span className="mlist-desktop-only">{p.status || 'Pending'}</span>
+                            <span className="mlist-phone-only">{sentenceCase(p.status || 'Pending')}</span>
+                          </span>
                         </td>
-                        <td>
+                        <td className="dash-mlist-c-go">
                           <button className="btn btn-ghost btn-sm"
                             onClick={() => navigate(`/patients/${p.id}`)}>→</button>
                         </td>
@@ -242,7 +259,7 @@ export default function DashboardPage() {
             <div style={{ fontWeight: 700, fontSize: 15, color: 'var(--text-primary)' }}>Upcoming Appointments</div>
             <button className="btn btn-ghost btn-sm" onClick={() => navigate('/appointments')}>View all →</button>
           </div>
-          <div className="table-wrap">
+          <div className="table-wrap dash-mlist dash-mlist--appts">
             <table>
               <thead><tr><th>Patient</th><th>Date</th><th>Doctor</th><th>Status</th></tr></thead>
               <tbody>
@@ -254,19 +271,22 @@ export default function DashboardPage() {
                         <div className="empty-title">No upcoming appointments</div>
                       </div></td></tr>
                     : upcoming.map(a => (
-                      <tr key={a.id}>
-                        <td style={{ fontWeight: 600 }}>{a.patientName || '—'}</td>
-                        <td style={{ fontSize: 12 }}>
+                      <tr key={a.id} className="dash-mlist-row">
+                        <td className="dash-mlist-name" style={{ fontWeight: 600 }}>{a.patientName || '—'}</td>
+                        <td className="dash-mlist-c-date">
                           {a.appointmentDate
                             ? new Date(a.appointmentDate).toLocaleDateString('en-IN', { day:'2-digit', month:'short' })
                             : '—'}
                         </td>
-                        <td style={{ fontSize: 12 }}>{a.doctorName || '—'}</td>
-                        <td>
+                        <td className="dash-mlist-c-doctor">{a.doctorName || '—'}</td>
+                        <td className="dash-mlist-c-status">
                           <span className={`badge badge-${
                             a.status?.toUpperCase() === 'CONFIRMED' ? 'confirmed' :
                             a.status?.toUpperCase() === 'SCHEDULED' ? 'confirmed' : 'pending'
-                          }`}>{a.status}</span>
+                          }`}>
+                            <span className="mlist-desktop-only">{a.status}</span>
+                            <span className="mlist-phone-only">{a.status && sentenceCase(a.status)}</span>
+                          </span>
                         </td>
                       </tr>
                     ))
