@@ -21,11 +21,9 @@ import { PatientAppShell } from '../components/PatientLayout';
 import { usePatient } from '../context/PatientContext';
 import { useToast } from '../context/ToastContext';
 import { healthRecordAPI } from '../services/api';
-import TriageReportModal from '../components/healthrecords/TriageReportModal';
 import Icon from '../components/Icon';
 import { AskPreviuBar } from './PatientTodayPage';
 import { buildMarkerHistoryMap } from '../utils/markerHistory';
-import { priorDraws } from '../utils/triageUtils';
 import {
   RISK_CONFIG, WhatThisMeans, WhatToDoNext,
 } from '../components/PatientResultSections';
@@ -66,8 +64,6 @@ export default function PatientTriageResultPage() {
   // Fetched lazily, only when the patient explicitly asks to see it — same
   // "generate on demand, never in bulk" principle StorageService applies to
   // presigned URLs.
-  const [fullReport, setFullReport]     = useState(null); // { healthRecord, triageHistory }
-  const [reportLoading, setReportLoading] = useState(false);
   const [downloading, setDownloading]     = useState(false);
 
   useEffect(() => {
@@ -133,26 +129,8 @@ export default function PatientTriageResultPage() {
   // (for fileName/drawDate/recordType shown in the report header) and up to
   // 2 prior results for the trajectory tab — same pattern as
   // HealthRecordsTab.js's handleShowReport.
-  const handleViewFullReport = async () => {
-    if (!patient?.id || !result?.healthRecordId) return;
-    setReportLoading(true);
-    try {
-      const [recordRes, historyRes] = await Promise.all([
-        healthRecordAPI.get(patient.id, result.healthRecordId),
-        healthRecordAPI.getTriageHistory(patient.id).catch(() => ({ data: [] })),
-      ]);
-      // The draws just before THIS report (not the newest overall:
-      // opening an older report must not pull in later ones).
-      const history = priorDraws(
-        (historyRes.data || []).filter(t => t.healthRecordId !== result.healthRecordId),
-        result, recordRes.data?.drawDate || result.drawDate || result.createdAt,
-      ).slice(0, 8);
-      setFullReport({ healthRecord: recordRes.data, triageHistory: history });
-    } catch {
-      toast.error('Could not load the full report. Please try again.');
-    } finally {
-      setReportLoading(false);
-    }
+  const handleViewFullReport = () => {
+    if (result?.id) navigate(`/patient/results/${result.id}/report`);
   };
 
   // ── Download the original uploaded lab report (raw PDF/image from R2) ───
@@ -213,17 +191,6 @@ export default function PatientTriageResultPage() {
         { label: drawDate || 'Latest results' },
       ]}
     >
-      {fullReport && (
-        <TriageReportModal
-          triageResult={result}
-          healthRecord={fullReport.healthRecord}
-          patient={patient}
-          triageHistory={fullReport.triageHistory}
-          onClose={() => setFullReport(null)}
-          readOnly
-        />
-      )}
-
       <div style={{ maxWidth: 620, margin: '0 auto', padding: '24px 0 60px' }}>
 
         {/* Risk state hero card */}
@@ -396,18 +363,16 @@ export default function PatientTriageResultPage() {
                 <button
                   type="button"
                   onClick={handleViewFullReport}
-                  disabled={reportLoading}
                   style={{
                     flex: 1, border: '1.5px solid var(--border)',
                     borderRadius: 10, padding: '11px 16px',
                     fontSize: 13, fontWeight: 600,
-                    cursor: reportLoading ? 'not-allowed' : 'pointer',
-                    opacity: reportLoading ? 0.6 : 1,
+                    cursor: 'pointer',
                     color: 'var(--text-primary)', background: 'var(--bg-subtle)',
                     fontFamily: 'var(--font-body)', minWidth: 180,
                   }}
                 >
-                  {reportLoading ? '⏳ Loading…' : '📄 View full clinical report'}
+                  📄 View full clinical report
                 </button>
                 <button
                   type="button"

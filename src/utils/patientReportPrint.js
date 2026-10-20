@@ -46,6 +46,7 @@ import {
   priorDraws,
   MIN_PROJECTION_GAP_MONTHS,
 } from './triageUtils';
+import { buildOverallTrajectory, overallTrajectoryHtml } from './overallTrajectory';
 
 // ── small helpers ──────────────────────────────────────────────────────────
 
@@ -462,6 +463,11 @@ ${titleBlock(`${sMarkers} / Markers`, 'Your healthy foundation', i === 0 && !opt
       badNames.length ? `${joinList(badNames.slice(0, 2))} ${badNames.slice(0, 2).length === 1 ? 'remains a' : 'remain the'} key signal${badNames.slice(0, 2).length === 1 ? '' : 's'} to review with your physician.` : '',
     ].filter(Boolean).join(' ');
 
+    const overallData = buildOverallTrajectory(triage, history, currentDrawDate);
+    const overallCard = overallData ? `<div class="tover">${overallTrajectoryHtml(overallData, {
+      ink: '#17231d', muted: '#6c7b72', line: '#dce5dc', dark: '#173f30', good: '#286a49', goodBg: '#e0f0e5',
+      bad: '#bd5c56', badBg: '#f7e7e4', amber: '#9d7129', card: '#fffefa', font: "'DejaVu Sans',Verdana,Geneva,sans-serif",
+    })}</div>` : '';
     addPage('traj-intro', 'Trajectory intelligence', `
 <div class="tdark">
   <div class="kick light">${esc(sTraj)} / Trajectory</div>
@@ -474,6 +480,7 @@ ${titleBlock(`${sMarkers} / Markers`, 'Your healthy foundation', i === 0 && !opt
     <div><b>Track impact</b><span>See whether changes are working.</span></div>
   </div>
 </div>
+${overallCard}
 <div class="tglance">
   <div class="kick">Your trajectory at a glance</div>
   <div class="tstats">
@@ -778,7 +785,8 @@ body{font-family:"DejaVu Sans",Verdana,Geneva,sans-serif;color:var(--ink);font-s
 .tcaps div{background:var(--dk2);border-radius:14pt;height:53.5pt;padding:11pt 11pt 0}
 .tcaps b{display:block;font-size:6pt}
 .tcaps span{display:block;font-size:5.3pt;line-height:9pt;color:#a9c2b6;margin-top:4.4pt}
-.tglance{background:var(--card);border:.75pt solid var(--line);border-radius:28pt;margin-top:22.5pt;padding:24.1pt 23pt 0;height:165.5pt}
+.tover{margin-top:16pt;font-size:6.8pt}
+.tglance{background:var(--card);border:.75pt solid var(--line);border-radius:28pt;margin-top:16pt;padding:20pt 23pt 0;height:140pt}
 .tglance .kick{letter-spacing:.115em}
 .tstats{display:grid;grid-template-columns:repeat(4,1fr);gap:9pt;margin-top:13pt}
 .tstat{height:57.6pt;border:.75pt solid var(--line);border-radius:17pt;padding:11.5pt 14pt 0;background:var(--card)}

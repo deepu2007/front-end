@@ -6,6 +6,7 @@
 
 import React, { useState, useEffect, useCallback, useRef, Component } from 'react';
 import { createPortal } from 'react-dom';
+import { buildOverallTrajectory, overallTrajectoryHtml } from '../../utils/overallTrajectory';
 import { healthRecordAPI } from '../../services/api';
 import Sparkline from '../Sparkline';
 import { useAuth } from '../../context/AuthContext';
@@ -1629,6 +1630,12 @@ function TrajectoryTab({ triage, markers, history, healthRecord, patient, readOn
     })
     .slice(0, Math.max(0, 4 - flaggedMarkers.length));
 
+  const overallHtml = overallTrajectoryHtml(buildOverallTrajectory(triage, history, currentDrawDate), {
+    ink:'var(--rpt-ink)', muted:'var(--rpt-ink-4)', line:'var(--rpt-line)', dark:'var(--rpt-ink)', good:'var(--rpt-good)',
+    goodBg:'var(--rpt-good-tint, #e0f0e5)', bad:'var(--rpt-bad)', badBg:'var(--rpt-bad-tint, #f7e7e4)', amber:'var(--rpt-gold-deep)',
+    card:'var(--rpt-surface)', font:'var(--rpt-fs)',
+  });
+
   const charts = [
     ...flaggedMarkers.map(m => ({ data: buildChartData(m.name), flagged: true })),
     ...otherMarkers.map(m => ({ data: buildChartData(m.name), flagged: false })),
@@ -1640,11 +1647,9 @@ function TrajectoryTab({ triage, markers, history, healthRecord, patient, readOn
           capability icons) is PDF-only — see the Trajectory section in
           triageReportPrint.js. The screen goes straight to the charts. */}
 
-      {/* Same risk-score graphic as the Overview tab (staff only, like there). */}
-      {!readOnly && (
-        <div style={{ marginBottom:20 }}>
-          <RiskSummary triage={triage} markers={markers} />
-        </div>
+      {/* Overall health trajectory — the Overview's score, drawn across draws as in the PDF design (staff only, like the Overview score). */}
+      {!readOnly && overallHtml && (
+        <div style={{ marginBottom:20 }} dangerouslySetInnerHTML={{ __html: overallHtml }} />
       )}
 
       {/* Trajectory charts */}

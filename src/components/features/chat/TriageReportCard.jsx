@@ -66,12 +66,13 @@ function formatDrawDate(iso) {
 
 export default function TriageReportCard({ patient, triageResult, triageHistory, reportId, drawDate, riskLevel, riskScore }) {
   const [status, setStatus] = useState('idle'); // idle | opening | popup_blocked | failed
+  const [showOptimal, setShowOptimal] = useState(false); // optimal markers are left out of the PDF unless ticked
   const risk = riskColors(riskLevel);
   const initials = `${patient?.firstName?.[0] || ''}${patient?.lastName?.[0] || ''}`.toUpperCase() || '?';
 
   const handleClick = () => {
     setStatus('opening');
-    const result = downloadTriageReportPdf(patient, triageResult, triageHistory || []);
+    const result = downloadTriageReportPdf(patient, triageResult, triageHistory || [], { showOptimal });
     if (!result.success) {
       setStatus(result.reason === 'popup_blocked' ? 'popup_blocked' : 'failed');
       return;
@@ -153,6 +154,11 @@ export default function TriageReportCard({ patient, triageResult, triageHistory,
           </div>
         </div>
       </div>
+
+      <label style={{ marginTop: 8, display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, color: C.textMuted, cursor: 'pointer' }}>
+        <input type="checkbox" checked={showOptimal} onChange={e => setShowOptimal(e.target.checked)} />
+        Show optimal markers in the PDF
+      </label>
 
       {status === 'popup_blocked' && (
         <div style={{ marginTop: 6, fontSize: 11, color: C.bad }}>
