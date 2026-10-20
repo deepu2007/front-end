@@ -4,6 +4,7 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { healthRecordAPI } from '../../services/api';
 import { useAutoTriage, TRIAGE_STAGES, isScanImage } from './useAutoTriage';
+import PhotoQualityNotice, { usePhotoQuality } from './PhotoQualityNotice';
 import TriageReportModal from './TriageReportModal';
 import IdentityMismatchModal from './IdentityMismatchModal';
 import { RECORD_TYPES, getTypeConfig } from '../../constants/recordTypes';
@@ -136,6 +137,7 @@ function UploadModal({ patientId, patient, onClose, onUploaded }) {
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState('');
   const fileInputRef = useRef();
+  const photoProblems = usePhotoQuality(file, recordType);
 
   // Lock body scroll when modal open — iOS Safari needs both overflow AND position
   useEffect(() => {
@@ -269,6 +271,8 @@ function UploadModal({ patientId, patient, onClose, onUploaded }) {
             ref={fileInputRef} type="file" accept=".pdf,.jpg,.jpeg,.png,.webp,.bmp,.tif,.tiff,.txt"
             style={{ display: 'none' }} onChange={e => handleFile(e.target.files[0])}
           />
+
+          <PhotoQualityNotice problems={photoProblems} />
 
           {/* Record type grid — FIX: 3 cols on desktop, 3 cols on mobile (compact) */}
           <div style={{ marginBottom: 16 }}>
