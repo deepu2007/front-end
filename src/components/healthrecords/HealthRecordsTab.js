@@ -272,7 +272,7 @@ function UploadModal({ patientId, patient, onClose, onUploaded }) {
             style={{ display: 'none' }} onChange={e => handleFile(e.target.files[0])}
           />
 
-          <PhotoQualityNotice problems={photoProblems} />
+          <PhotoQualityNotice problems={photoProblems} file={file} recordType={recordType} />
 
           {/* Record type grid — FIX: 3 cols on desktop, 3 cols on mobile (compact) */}
           <div style={{ marginBottom: 16 }}>

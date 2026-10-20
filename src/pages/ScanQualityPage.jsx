@@ -467,6 +467,12 @@ function Report({ recordId }) {
                 {other.filter((u) => u.reason).map((u) => <li key={u.page}>Page {u.page}: {u.reason}</li>)}
               </ul>
             )}
+            {other.some((u) => /could not be read/i.test(u.reason || '')) && (
+              <div>
+                <strong>This usually means a blurry or low-resolution photo.</strong> Ask the lab or the patient for the original PDF: it reads
+                far more accurately than a photo, and most of the rows below would then match on their own.
+              </div>
+            )}
           </div>
         );
       })()}
