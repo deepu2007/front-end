@@ -65,7 +65,7 @@ export default function DoctorEscalationsPage() {
         </div>
       </div>
 
-      <div className="tabs-bar fade-in-up delay-1" role="tablist" aria-label="Escalations and notes">
+      <div className="tabs-bar fade-in-up delay-1" role="tablist" aria-label="Recommendation and Escalations">
         <button type="button" role="tab" aria-selected={tab === 'escalations'}
           className={`tab-btn${tab === 'escalations' ? ' active' : ''}`}
           onClick={() => setTab('escalations')}>
@@ -78,7 +78,7 @@ export default function DoctorEscalationsPage() {
         </button>
       </div>
 
-      <ListSearch id="esc-search" label="Search escalations and notes"
+      <ListSearch id="esc-search" label="Search recommendations and escalations"
         placeholder={tab === 'notes' ? 'Search notes by patient or description' : 'Search escalations by patient or alert'}
         value={query} onChange={setQuery}
         filters={tab === 'notes' && (

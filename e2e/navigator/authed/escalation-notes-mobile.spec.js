@@ -70,7 +70,7 @@ async function openNotes(page, theme = 'LIGHT') {
   await page.goto('/escalations');
   await expect(page.locator('.app-shell')).toHaveAttribute('data-theme', theme.toLowerCase());
   await expect(page).toHaveTitle('Recommendation and Escalations — Previu');
-  const tablist = page.getByRole('tablist', { name: 'Escalations and notes' });
+  const tablist = page.getByRole('tablist', { name: 'Recommendation and Escalations' });
   await tablist.getByRole('tab', { name: /^Notes/ }).click();
   await expect(rows(page)).toHaveCount(NOTES.length, { timeout: 15_000 });
   await expect(tablist.getByRole('tab', { name: `Notes (${NOTES.length})` })).toBeVisible();
