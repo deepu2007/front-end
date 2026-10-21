@@ -19,6 +19,7 @@
 // receive their own patients' rows — the server enforces that, not this file.
 
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import { matchesQuery } from '../utils/searchMatch';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { doctorEscalationAPI } from '../services/doctorApi';
@@ -538,7 +539,7 @@ function Item({
 
 // ── The queue ────────────────────────────────────────────────────────────────
 
-export default function EscalationQueue({ mode = 'doctor', onChanged }) {
+export default function EscalationQueue({ mode = 'doctor', onChanged, query = '' }) {
   const isDoctor = mode === 'doctor';
 
   const [lists, setLists]     = useState(null);
@@ -652,8 +653,15 @@ export default function EscalationQueue({ mode = 'doctor', onChanged }) {
     let items = patientItems;
     if (priority !== 'ALL') items = items.filter(e => e.priority === priority);
     if (staleOnly && !isResolvedTab) items = items.filter(isStale);
+    if (query.trim()) {
+      items = items.filter(e => matchesQuery(
+        query, patientLabel(e.patientId, e.patientName), e.acuteAlertDetail, e.riskLevel,
+        e.acknowledgedByName, e.assignedNavigatorName, e.patientNavigatorName,
+        SPECIALTY_LABEL[e.suggestedSpecialty] || e.suggestedSpecialty,
+      ));
+    }
     return [...items].sort(isResolvedTab ? byResolvedDesc : byUrgency);
-  }, [current, patientItems, priority, staleOnly, isResolvedTab]);
+  }, [current, patientItems, priority, staleOnly, isResolvedTab, query]);
 
   // Drop selections that are no longer on screen (tab switch, filter, refresh)
   // so a bulk action can never touch a row the user cannot see.
@@ -848,7 +856,7 @@ export default function EscalationQueue({ mode = 'doctor', onChanged }) {
           <div className="empty-desc">
             {current.items.length === 0
               ? (isResolvedTab ? 'Nothing resolved in the last 90 days.' : 'Nothing here.')
-              : 'No escalations match these filters.'}
+              : (query.trim() ? 'No escalations match your search.' : 'No escalations match these filters.')}
           </div>
         </div>
       ) : (

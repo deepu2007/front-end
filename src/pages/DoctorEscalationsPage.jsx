@@ -13,7 +13,8 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { AppShell } from '../components/Layout';
 import EscalationQueue from '../components/EscalationQueue';
-import OpenNotesList from '../components/OpenNotesList';
+import OpenNotesList, { PRIORITY_OPTIONS } from '../components/OpenNotesList';
+import ListSearch from '../components/ListSearch';
 import api from '../services/api';
 
 // The Constitution §III: a CRITICAL escalation must be acknowledged within 2h.
@@ -33,6 +34,8 @@ export default function DoctorEscalationsPage() {
   const [overdue, setOverdue] = useState(null);
   const [tab, setTab] = useState('escalations'); // escalations | notes
   const [noteCount, setNoteCount] = useState(null);
+  const [query, setQuery] = useState('');
+  const [priority, setPriority] = useState('ALL'); // notes tab only
 
   useEffect(() => {
     document.title = 'Escalations & Notes — Previu';
@@ -75,13 +78,24 @@ export default function DoctorEscalationsPage() {
         </button>
       </div>
 
+      <ListSearch id="esc-search" label="Search escalations and notes"
+        placeholder={tab === 'notes' ? 'Search notes by patient or description' : 'Search escalations by patient or alert'}
+        value={query} onChange={setQuery}
+        filters={tab === 'notes' && (
+          <select className="form-select" aria-label="Filter notes by priority"
+            value={priority} onChange={e => setPriority(e.target.value)}>
+            <option value="ALL">All priorities</option>
+            {PRIORITY_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+          </select>
+        )} />
+
       {tab === 'escalations' ? (
         <section className="card fade-in-up delay-1">
           <div className="card-title">
             Escalations
             {overdue > 0 && <span className="badge badge-critical">{overdue} overdue</span>}
           </div>
-          <EscalationQueue mode="doctor" onChanged={loadOverdue} />
+          <EscalationQueue mode="doctor" onChanged={loadOverdue} query={query} />
         </section>
       ) : (
         <section className="card fade-in-up delay-1 notes-panel">
@@ -89,6 +103,8 @@ export default function DoctorEscalationsPage() {
           <OpenNotesList
             patientPath={id => `/doctor/patients/${id}`}
             onLoaded={setNoteCount}
+            query={query}
+            priority={priority}
           />
         </section>
       )}

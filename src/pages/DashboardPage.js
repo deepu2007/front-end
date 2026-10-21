@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { AppShell } from '../components/Layout';
 import { statsAPI } from '../services/api';
 import { useAuth } from '../context/AuthContext';
-import ReportReviewCard from '../components/ReportReviewCard';
+import { usePendingReviews } from '../components/ReportReviewCard';
 import { doctorEscalationAPI } from '../services/doctorApi';
 import { navigatorStats } from '../utils/escalationState';
 
@@ -16,6 +16,8 @@ export default function DashboardPage() {
   // Escalation counts for navigators; null until fetched (shown as an em dash).
   const [esc, setEsc] = useState(null);
   const isNavigator = user?.role === 'HEALTH_NAVIGATOR';
+  // AI report reviews waiting on this navigator — a count here, the list is on /escalations?tab=ai.
+  const reviews = usePendingReviews(isNavigator);
 
   useEffect(() => {
     const load = async () => {
@@ -110,9 +112,6 @@ export default function DashboardPage() {
         </div>
       </div>
 
-      {/* AI-suggested report reviews — the card hides itself when there is nothing pending. */}
-      {isNavigator && <ReportReviewCard />}
-
       {/* Escalations — navigators only. Counts here; the queue is on /escalations. */}
       {isNavigator && (
         <>
@@ -165,14 +164,20 @@ export default function DashboardPage() {
         <StatCard label="This Month"      value={stats.appointmentsThisMonth} sub="total appointments"     to="/appointments" />
       </div>
 
-      {/* Recent patients / upcoming appointments — counts only; the lists live on /patients and /appointments. */}
-      <div className="stats-row fade-in-up delay-3" style={{ gridTemplateColumns: 'repeat(2, 1fr)' }}>
+      {/* Recent patients / upcoming appointments / AI reviews — counts only; the lists live on /patients, /appointments and /escalations. */}
+      <div className="stats-row fade-in-up delay-3" style={{ gridTemplateColumns: `repeat(${isNavigator ? 3 : 2}, 1fr)` }}>
         <StatCard label="Recent Patients" value={stats.newThisWeek}
           sub="added in the last 7 days" to="/patients" />
         <StatCard label="Upcoming Appointments"
           value={stats.appointmentsPending == null && stats.appointmentsConfirmed == null
             ? undefined : (stats.appointmentsPending || 0) + (stats.appointmentsConfirmed || 0)}
           sub="scheduled or confirmed" to="/appointments" />
+        {isNavigator && (
+          <StatCard label="AI Actions to Review"
+            value={reviews.loading || reviews.failed ? undefined : reviews.items.length}
+            sub="reports waiting for your review"
+            state={reviews.items.length > 0 ? 'attention' : undefined} to="/escalations?tab=ai" />
+        )}
       </div>
     </AppShell>
   );

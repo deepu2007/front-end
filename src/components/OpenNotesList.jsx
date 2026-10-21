@@ -10,6 +10,7 @@ import React, { useEffect, useState, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { doctorActionItemAPI } from '../services/doctorApi';
 import Icon from './Icon';
+import { matchesQuery } from '../utils/searchMatch';
 
 const PRIORITY_BADGE = {
   URGENT:  { cls: 'badge-critical', label: 'Urgent' },
@@ -19,12 +20,15 @@ const PRIORITY_BADGE = {
   ROUTINE: { cls: 'badge-unknown',  label: 'Routine' },
 };
 
+// Exported so the page's priority filter lists the same levels, in this order.
+export const PRIORITY_OPTIONS = Object.entries(PRIORITY_BADGE).map(([value, b]) => ({ value, label: b.label }));
+
 function formatDue(date) {
   return new Date(date).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
 }
 
 // patientPath: (patientId) => route of that patient in the current portal.
-export default function OpenNotesList({ patientPath, onLoaded }) {
+export default function OpenNotesList({ patientPath, onLoaded, query = '', priority = 'ALL' }) {
   const navigate = useNavigate();
   const [items, setItems] = useState(null); // null = loading
   const [error, setError] = useState(null);
@@ -75,9 +79,14 @@ export default function OpenNotesList({ patientPath, onLoaded }) {
     );
   }
 
+  const shown = items.filter(i => (priority === 'ALL' || i.priority === priority) && matchesQuery(query, i.description, i.patientName, PRIORITY_BADGE[i.priority]?.label));
+  if (shown.length === 0) {
+    return <div className="card-row-meta">No notes match your search or filter.</div>;
+  }
+
   return (
     <div className="card-list">
-      {items.map(item => {
+      {shown.map(item => {
         const badge = PRIORITY_BADGE[item.priority] || PRIORITY_BADGE.ROUTINE;
         return (
           // The spans only give the phone layout (.note-row in index.css)
