@@ -297,6 +297,12 @@ const REPORT_CSS = `
 .rpt-overlay.rpt-page { position:static; inset:auto; background:none; z-index:auto; padding:0; }
 .rpt-page .rpt-shell { max-width:1200px; margin:0 auto; box-shadow:none; overflow:visible; border-radius:12px; }
 .rpt-page .rpt-content { overflow:visible; }
+/* Page mode: the top bar and the patient header read as ONE card — the bar
+   is the card's upper half (aligned to .rpt-content's side padding), the
+   patient header its lower half. */
+.rpt-page .rpt-chrome { margin:0 32px; border:1px solid var(--rpt-line); border-bottom-color:var(--rpt-line-soft); border-radius:16px 16px 0 0; }
+.rpt-page .rpt-content { padding-top:0; }
+.rpt-page .rpt-ph { border-top:0; border-radius:0 0 16px 16px; }
 .rpt-shell {
   background:var(--rpt-bg); width:100%; max-width:1200px;
   display:flex; flex-direction:column; overflow:hidden;

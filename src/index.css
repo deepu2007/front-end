@@ -3272,6 +3272,8 @@ tr.row-link:focus-visible { outline: 2px solid var(--teal); outline-offset: -2px
   .rpt-content {
     padding: 16px 14px 40px !important;
   }
+  .rpt-page .rpt-chrome { margin: 0 14px !important; }
+  .rpt-page .rpt-content { padding-top: 0 !important; }
 
   /* Biomarker grid: 4-col → 2-col */
   .rpt-bm-grid {
