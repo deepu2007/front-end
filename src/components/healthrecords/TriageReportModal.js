@@ -302,7 +302,18 @@ const REPORT_CSS = `
    patient header its lower half. */
 .rpt-page .rpt-chrome { margin:0 32px; border:1px solid var(--rpt-line); border-bottom-color:var(--rpt-line-soft); border-radius:16px 16px 0 0; }
 .rpt-page .rpt-content { padding-top:0; }
-.rpt-page .rpt-ph { border-top:0; border-radius:0 0 16px 16px; }
+.rpt-page .rpt-ph { border-top:0; border-radius:0 0 16px 16px; padding:22px 28px; background:linear-gradient(180deg,var(--rpt-surface-2) 0%,var(--rpt-surface) 100%); }
+.rpt-page .rpt-chrome { padding:14px 28px; box-shadow:0 1px 2px rgba(26,40,65,.04); background:var(--rpt-surface); }
+.rpt-page .rpt-avatar { width:64px; height:64px; font-size:27px; box-shadow:0 0 0 4px var(--rpt-gold-tint); }
+.rpt-page .rpt-pname { font-size:26px; }
+.rpt-page .rpt-sh { margin-top:34px; }
+.rpt-page .rpt-sh:first-child { margin-top:0; }
+.rpt-page .rpt-footer { margin-top:48px; }
+/* Staff/Patient switch as a segmented pill, like the tab strip below it */
+.rpt-seg { display:inline-flex; gap:2px; padding:3px; margin-right:6px; background:var(--rpt-bg-2); border:1px solid var(--rpt-line); border-radius:999px; }
+.rpt-seg .rpt-btn { border:0; background:transparent; border-radius:999px; padding:6px 14px; color:var(--rpt-ink-3); }
+.rpt-seg .rpt-btn:hover { background:transparent; color:var(--rpt-ink); }
+.rpt-seg .rpt-btn.primary { background:var(--rpt-fill); color:#FBF7EE; box-shadow:0 1px 2px rgba(26,40,65,.2); }
 .rpt-shell {
   background:var(--rpt-bg); width:100%; max-width:1200px;
   display:flex; flex-direction:column; overflow:hidden;
@@ -370,9 +381,9 @@ const REPORT_CSS = `
    control as Escalations & Notes); this only adds what a 9-tab strip needs:
    it scrolls sideways instead of overflowing on a phone. */
 .rpt-tabs {
-  display:flex; margin-bottom:22px;
-  border-radius:999px; overflow-x:auto; -webkit-overflow-scrolling:touch;
-  scrollbar-width:none; flex:1; min-width:0;
+  margin-bottom:26px;
+  overflow-x:auto; -webkit-overflow-scrolling:touch;
+  scrollbar-width:none;
 }
 .rpt-tabs::-webkit-scrollbar { display:none; }
 .rpt-tabs .tab-btn { white-space:nowrap; flex-shrink:0; }
@@ -2913,7 +2924,7 @@ export default function TriageReportModal({
           </div>
           <div className="rpt-chrome-actions">
             {!readOnlyProp && (
-              <div role="group" aria-label="Report view" style={{ display:'inline-flex', gap:4, marginRight:6 }}>
+              <div role="group" aria-label="Report view" className="rpt-seg">
                 <button type="button" className={`rpt-btn ${viewAsPatient ? '' : 'primary'}`} aria-pressed={!viewAsPatient} onClick={() => switchView(false)}>Staff view</button>
                 <button type="button" className={`rpt-btn ${viewAsPatient ? 'primary' : ''}`} aria-pressed={viewAsPatient} onClick={() => switchView(true)}>Patient view</button>
               </div>
@@ -2923,7 +2934,7 @@ export default function TriageReportModal({
               Show optimal markers
             </label>
             <button type="button" className="rpt-btn primary" onClick={handleDownload}>⬇ Download PDF</button>
-            <button type="button" className="rpt-btn ghost" onClick={onClose} title={asPage ? 'Back' : 'Close (Esc)'}>✕</button>
+            {!asPage && <button type="button" className="rpt-btn ghost" onClick={onClose} title="Close (Esc)">✕</button>}
           </div>
         </div>
 
