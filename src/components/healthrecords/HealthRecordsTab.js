@@ -477,12 +477,12 @@ function RecordRow({ record, onDownload, onDelete, onShowReport, onRerunTriage, 
             fontSize: 12, fontWeight: 600, color: 'var(--brand-accent)',
             whiteSpace: 'nowrap',
           }}>
-            View Report
+            View Triage
           </button>
         )}
         {/* ── Triage action buttons — blood tests only ──────────────────────
              TRIAGED + hasExtractedText  → Re-run (regenerate with updated logic)
-             TRIAGED + no text           → nothing (View Report is enough)
+             TRIAGED + no text           → nothing (View Triage is enough)
              EXTRACTED/NEEDS_REVIEW + text → Run Triage (first triage failed)
              EXTRACTED/NEEDS_REVIEW + no text → Re-upload (extraction incomplete)
              UPLOADED                    → nothing
