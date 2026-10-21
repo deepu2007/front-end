@@ -1374,16 +1374,15 @@ export default function DoctorTriageView({
       )}
 
       {/* ── Tab bar ── */}
-      <div className="rpt-tabs">
+      <div className="tabs-bar rpt-tabs">
         {TABS.map(t => (
           <button
             type="button"
             key={t.id}
-            className={`rpt-tab ${tab === t.id ? 'active' : ''}`}
+            className={`tab-btn${tab === t.id ? ' active' : ''}`}
             onClick={() => setTab(t.id)}
           >
-            <span className="rpt-tab-n">{t.n}</span>
-            <span>{t.label}</span>
+            {t.label}
           </button>
         ))}
       </div>

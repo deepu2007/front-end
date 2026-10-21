@@ -360,43 +360,16 @@ const REPORT_CSS = `
 .rpt-ss-l { font-size:9.5px; text-transform:uppercase; letter-spacing:.12em; color:var(--rpt-ink-4); margin-bottom:3px; }
 .rpt-ss-v { font-family:var(--rpt-ff); font-weight:500; font-size:19px; letter-spacing:-.01em; color:var(--rpt-navy); }
 .rpt-ss-v.bad { color:var(--rpt-bad); } .rpt-ss-v.warn { color:var(--rpt-gold-deep); } .rpt-ss-v.good { color:var(--rpt-good); }
-/* tabs */
+/* tabs — pill look comes from the shared .tabs-bar/.tab-btn in index.css (same
+   control as Escalations & Notes); this only adds what a 9-tab strip needs:
+   it scrolls sideways instead of overflowing on a phone. */
 .rpt-tabs {
-  display:flex; gap:2px; border-bottom:1px solid var(--rpt-line);
-  margin-bottom:22px; background:var(--rpt-bg); padding-top:4px;
-  position:sticky; top:0; z-index:5;
-  /* 20 Jul 2026: horizontal scroll + snap so this doesn't overflow on
-     mobile — 7-9 tabs never fit a phone width no matter how small the
-     font gets (confirmed by every "shrink to fit" attempt this project
-     has tried elsewhere). Scroll-snap is the same native pattern iOS/
-     Android tab bars use once there are more tabs than fit — familiar
-     without instruction. Shared here rather than doctor-only since this
-     stylesheet is injected by BOTH the navigator's modal and the doctor's
-     inline view (injectCss()) — the navigator's tab bar had this exact
-     same latent overflow risk, just never surfaced yet on mobile. */
-  overflow-x: auto; -webkit-overflow-scrolling: touch;
-  scroll-snap-type: x proximity;
-  scrollbar-width: none; /* Firefox */
-  /* flex:1/min-width:0 only take effect when .rpt-tabs is actually a flex
-     item — true for the doctor view's new .rpt-tabs-bar wrapper below,
-     a no-op for the navigator's modal, which renders .rpt-tabs directly
-     with no flex parent. Purely additive, nothing removed. */
-  flex: 1; min-width: 0;
+  display:flex; margin-bottom:22px;
+  border-radius:999px; overflow-x:auto; -webkit-overflow-scrolling:touch;
+  scrollbar-width:none; flex:1; min-width:0;
 }
-.rpt-tabs::-webkit-scrollbar { display: none; } /* Chrome/Safari/Edge */
-.rpt-tab {
-  appearance:none; background:transparent; border:0; padding:10px 14px 12px;
-  font-size:11px; font-weight:500; color:var(--rpt-ink-3); cursor:pointer;
-  border-bottom:2px solid transparent; margin-bottom:-1px;
-  display:inline-flex; align-items:center; gap:8px;
-  text-transform:uppercase; letter-spacing:.06em; font-family:var(--rpt-fs);
-  white-space:nowrap;
-  flex-shrink: 0; scroll-snap-align: start; /* never let a tab wrap/shrink — let the row scroll instead */
-}
-.rpt-tab:hover { color:var(--rpt-ink); }
-.rpt-tab.active { color:var(--rpt-navy); border-bottom-color:var(--rpt-gold); font-weight:600; }
-.rpt-tab-n { font-family:var(--rpt-ff); font-size:13px; font-style:italic; color:var(--rpt-ink-4); font-weight:500; text-transform:none; letter-spacing:0; }
-.rpt-tab.active .rpt-tab-n { color:var(--rpt-gold-deep); }
+.rpt-tabs::-webkit-scrollbar { display:none; }
+.rpt-tabs .tab-btn { white-space:nowrap; flex-shrink:0; }
 /* section */
 .rpt-sh { display:flex; align-items:flex-end; justify-content:space-between; margin:24px 0 10px; }
 .rpt-sh:first-child { margin-top:0; }
@@ -2971,11 +2944,10 @@ export default function TriageReportModal({
           </div>
 
           {/* Tabs */}
-          <div className="rpt-tabs">
+          <div className="tabs-bar rpt-tabs">
             {TABS.map(t => (
-              <button type="button" key={t.id} className={`rpt-tab ${tab === t.id ? 'active' : ''}`} onClick={() => setTab(t.id)}>
-                <span className="rpt-tab-n">{t.n}</span>
-                <span>{t.label}</span>
+              <button type="button" key={t.id} className={`tab-btn${tab === t.id ? ' active' : ''}`} onClick={() => setTab(t.id)}>
+                {t.label}
               </button>
             ))}
           </div>
