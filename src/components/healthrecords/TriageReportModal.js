@@ -2744,7 +2744,7 @@ export default function TriageReportModal({
   // it. The patient login passes readOnly itself and gets no toggle. Everything
   // downstream keys off the derived `readOnly`, so the preview is the real
   // patient render, not a lookalike.
-  const [viewAsPatient, setViewAsPatient] = useState(false);
+  const [viewAsPatient, setViewAsPatient] = useState(true);
   const readOnly = readOnlyProp || viewAsPatient;
   // Optimal markers are hidden unless switched on; the same switch drives the PDF.
   const [showOptimal, setShowOptimal] = useState(false);
