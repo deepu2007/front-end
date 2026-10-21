@@ -504,7 +504,7 @@ test.describe('Doctor lists — desktop unchanged', () => {
 
       await expect(page.locator('.page-subtitle')).toHaveText('Your scheduled appointments');
       await expect(page.locator('.mlist-phone-only:visible')).toHaveCount(0);
-      await expect(page.getByRole('textbox', { name: 'Search appointments' })).toBeHidden();
+      await expect(page.getByRole('textbox', { name: 'Search appointments' })).toBeVisible();
       await expect(page.locator('.dr-mlist-appts .date-chip:visible')).toHaveCount(APPOINTMENTS.upcoming.length);
       await expect(page.locator('.dr-mlist-appts .card-row-meta:visible').first()).toHaveText('FOLLOW_UP · 09:05:00');
       expect(await rows.first().evaluate(el => getComputedStyle(el).display)).toBe('flex');
