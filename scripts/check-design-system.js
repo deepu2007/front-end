@@ -43,6 +43,7 @@ const CLEAN_GLOBS = [
   'pages/DoctorTriageReportsPage.jsx',
   'components/doctor/DoctorTriageView.jsx',
   'components/EscalationQueue.jsx',
+  'components/ReportReviewCard.jsx',
   'pages/NavigatorEscalationsPage.jsx',
   'pages/ScanQualityPage.jsx',
   'components/HeldReportNotice.jsx',
