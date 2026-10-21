@@ -6291,3 +6291,186 @@ tr.row-link:focus-visible { outline: 2px solid var(--teal); outline-offset: -2px
   /* 5. Room above the 60px bottom tab bar under the last card. */
   .dhome .detail-grid--2 { margin-bottom: 16px; }
 }
+
+/* ─── Team directory (Doctors page) ──────────────────────────────────────────
+   Shared building blocks, not Doctors-only: .stat-card--accent (a coloured
+   bar beside a count), .directory-card (avatar header + label/value rows +
+   action footer), .menu (a small "⋯" overflow popover) and .dialog--form (a
+   .dialog sized for a multi-field form that scrolls inside the viewport). */
+.stat-card--accent {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.stat-card--accent .stat-label { margin-bottom: 6px; }
+.stat-bar {
+  width: 6px;
+  align-self: stretch;
+  min-height: 36px;
+  border-radius: 999px;
+  background: var(--border-strong);
+  flex-shrink: 0;
+}
+.stat-bar--green { background: var(--green); }
+.stat-bar--amber { background: var(--amber); }
+.stat-bar--red   { background: var(--red); }
+.stat-card--accent .stat-icon { width: 48px; height: 48px; }
+
+.section-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-bottom: 18px;
+}
+.section-title { font-family: var(--font-display); font-size: 20px; font-weight: 700; color: var(--text-primary); }
+.section-sub   { font-size: 13px; color: var(--text-muted); margin-top: 4px; }
+.section-head .toolbar { margin-bottom: 0; }
+.toolbar .tabs-bar { margin-bottom: 0; }
+.toolbar .tabs-bar .tab-btn { padding: 8px 16px; font-size: 13px; }
+
+.directory-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px;
+}
+.directory-card {
+  display: flex;
+  flex-direction: column;
+  margin-bottom: 0;
+  transition: box-shadow 0.2s, border-color 0.2s;
+}
+.directory-card:hover { box-shadow: var(--shadow-md); }
+.directory-card__head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--border);
+}
+.directory-card__head .avatar { width: 48px; height: 48px; font-size: 16px; }
+.directory-card__who { flex: 1; min-width: 0; }
+.directory-card__name {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.directory-card__meta { font-size: 13px; color: var(--text-muted); margin-top: 2px; }
+.directory-card__details {
+  display: grid;
+  gap: 8px;
+  padding: 16px 0;
+  flex: 1;
+}
+.detail-row { display: flex; gap: 12px; font-size: 13px; color: var(--text-secondary); min-width: 0; }
+.detail-row__label { width: 56px; flex-shrink: 0; color: var(--text-muted); }
+.detail-row__value { font-weight: 500; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.directory-card__foot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+}
+.directory-card__foot .grow { flex: 1; }
+
+/* Status pill with a leading dot — the dot carries the colour so the state
+   isn't conveyed by the pill tint alone. */
+.badge-dot::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  margin-right: 6px;
+  flex-shrink: 0;
+}
+.badge-amber { background: var(--amber-bg); color: var(--amber-text); }
+.status-stack { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+
+.menu-wrap { position: relative; }
+.btn-icon {
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  background: transparent;
+  color: var(--text-muted);
+  letter-spacing: 1px;
+  font-size: 16px;
+  line-height: 1;
+}
+.btn-icon:hover, .btn-icon[aria-expanded="true"] { background: var(--bg-hover); color: var(--text-primary); }
+.menu {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 6px);
+  z-index: 20;
+  min-width: 180px;
+  padding: 6px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-lg);
+}
+.menu-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 9px 12px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  font-family: var(--font-body);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-primary);
+  text-align: left;
+  cursor: pointer;
+}
+.menu-item:hover, .menu-item:focus-visible { background: var(--bg-hover); outline: none; }
+.menu-item--danger { color: var(--red); }
+
+/* .dialog is 460px and only scrolls via max-height:100%, which on a phone
+   (dynamic toolbar) can exceed the visible area. dvh tracks the real viewport;
+   overscroll-behavior stops the scroll chaining into the page behind. */
+.dialog--form {
+  width: min(560px, 100%);
+  max-height: calc(100dvh - 32px);
+  overscroll-behavior: contain;
+  padding: 26px 28px;
+}
+.dialog__head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.dialog__eyebrow {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--brand-accent);
+  margin-bottom: 6px;
+}
+.dialog--form .dialog-title { font-family: var(--font-display); font-size: 22px; }
+.dialog--form .form-actions { justify-content: flex-end; margin-top: 18px; }
+
+@media (max-width: 1100px) {
+  .directory-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 768px) {
+  .directory-grid { grid-template-columns: 1fr; }
+  .section-head .toolbar { width: 100%; flex-wrap: wrap; }
+  .toolbar .tabs-bar { max-width: 100%; overflow-x: auto; }
+  .toolbar .tabs-bar .tab-btn { font-size: 12.5px; padding: 8px 12px; white-space: nowrap; }
+  .dialog--form { padding: 20px; }
+  .dialog--form .form-grid { grid-template-columns: 1fr; }
+  .dialog--form .form-actions .btn { flex: 1; }
+}
+
+/* Alerts that carry a body + a trailing action (e.g. one-time password + Copy). */
+.alert .grow { flex: 1; min-width: 0; }
+.alert-title { font-weight: 700; margin-bottom: 4px; }
+.alert code { font-size: 15px; letter-spacing: 0.5px; }
+.alert .form-hint { margin-top: 6px; color: inherit; font-size: 12px; }

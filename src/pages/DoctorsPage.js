@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { AppShell } from '../components/Layout';
 import { doctorAPI } from '../services/api';
@@ -28,6 +28,8 @@ export default function DoctorsPage() {
   const [tempPassword, setTempPassword] = useState('');
   const [search,     setSearch]     = useState('');
   const [filter,     setFilter]     = useState('ALL');
+  const [menuId,     setMenuId]     = useState(null);
+  const menuRef = useRef(null);
 
   const load = () => {
     setLoading(true);
@@ -38,6 +40,26 @@ export default function DoctorsPage() {
   };
 
   useEffect(() => { load(); }, []);
+
+  useEffect(() => {
+    if (menuId == null) return undefined;
+    const onDown = e => { if (menuRef.current && !menuRef.current.contains(e.target)) setMenuId(null); };
+    const onKey  = e => { if (e.key === 'Escape') setMenuId(null); };
+    document.addEventListener('mousedown', onDown);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onDown);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [menuId]);
+
+  useEffect(() => {
+    if (!showForm) return undefined;
+    const onKey = e => { if (e.key === 'Escape' && !saving) handleCancel(); };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [showForm, saving]);
 
   const set = k => e => setForm(f => ({
     ...f,
@@ -50,7 +72,6 @@ export default function DoctorsPage() {
     setError('');
     setSuccess('');
     setShowForm(true);
-    setTimeout(() => document.getElementById('doctor-form')?.scrollIntoView({ behavior: 'smooth' }), 100);
   };
 
   const openEdit = (doc) => {
@@ -68,7 +89,6 @@ export default function DoctorsPage() {
     setError('');
     setSuccess('');
     setShowForm(true);
-    setTimeout(() => document.getElementById('doctor-form')?.scrollIntoView({ behavior: 'smooth' }), 100);
   };
 
   const handleCancel = () => {
@@ -156,52 +176,67 @@ export default function DoctorsPage() {
   });
 
   const initials = d => `${d.firstName?.[0] || ''}${d.lastName?.[0] || ''}`.toUpperCase();
+  const avatarTint = d => `avatar--t${((`${d.firstName}${d.lastName}`.length) % 5) + 1}`;
+  const FILTERS = [['ALL', 'All'], ['AVAILABLE', 'Available'], ['ON_CALL', 'On call'], ['UNAVAILABLE', 'Unavailable']];
+
+  const availableCount   = doctors.filter(d => d.isAvailable).length;
+  const onCallCount      = doctors.filter(d => d.isOnCall).length;
+  const unavailableCount = doctors.filter(d => !d.isAvailable).length;
 
   return (
     <AppShell breadcrumbs={[{ label: 'Doctors' }]}>
-      <div className="page-header fade-in-up">
-        <div>
-          <div className="page-title">Doctors</div>
-          <div className="page-subtitle">Manage doctors and their availability</div>
+      <div className="page-head fade-in-up">
+        <div className="page-head__text">
+          <div className="page-head__eyebrow">Clinical team</div>
+          <h1 className="page-head__title">Doctors</h1>
+          <p className="page-head__sub">Manage your clinical team, availability and on-call coverage.</p>
         </div>
-        <div className="page-actions">
-          <button className="btn btn-primary" onClick={openAdd}>+ Add Doctor</button>
+        <div className="page-head__actions">
+          <button className="btn btn-primary" onClick={openAdd}>
+            <Icon name="plus" size={14} /> Add doctor
+          </button>
         </div>
       </div>
 
-      {/* Stats */}
-      <div className="stats-row fade-in-up delay-1" style={{ gridTemplateColumns: 'repeat(4,1fr)' }}>
-        <div className="stat-card">
-          <div className="stat-label">Total Doctors</div>
-          <div className="stat-value">{doctors.length}</div>
-        </div>
-        <div className="stat-card">
-          <div className="stat-label">Available</div>
-          <div className="stat-value">
-            {doctors.filter(d => d.isAvailable).length}
+      <div className="stats-row fade-in-up delay-1">
+        <div className="stat-card stat-card--accent">
+          <div className="stat-icon stat-icon--green"><Icon name="hospital" size={20} /></div>
+          <div>
+            <div className="stat-value">{doctors.length}</div>
+            <div className="stat-label">Total doctors</div>
           </div>
         </div>
-        <div className="stat-card">
-          <div className="stat-label">Unavailable</div>
-          <div className="stat-value" style={doctors.some(d => !d.isAvailable) ? { color: 'var(--red)' } : undefined}>
-            {doctors.filter(d => !d.isAvailable).length}
+        <div className="stat-card stat-card--accent">
+          <span className="stat-bar stat-bar--green" aria-hidden="true" />
+          <div>
+            <div className="stat-value">{availableCount}</div>
+            <div className="stat-label">Available now</div>
           </div>
         </div>
-        <div className="stat-card">
-          <div className="stat-label">On Call</div>
-          <div className="stat-value">{doctors.filter(d => d.isOnCall).length}</div>
+        <div className="stat-card stat-card--accent">
+          <span className="stat-bar stat-bar--amber" aria-hidden="true" />
+          <div>
+            <div className="stat-value">{onCallCount}</div>
+            <div className="stat-label">On call</div>
+          </div>
+        </div>
+        <div className="stat-card stat-card--accent">
+          <span className="stat-bar stat-bar--red" aria-hidden="true" />
+          <div>
+            <div className="stat-value">{unavailableCount}</div>
+            <div className="stat-label">Unavailable</div>
+          </div>
         </div>
       </div>
 
       {error   && <div className="alert alert-error"><Icon name="alert" size={14} /> {error}</div>}
-      {success && <div className="alert alert-success">✓ {success}</div>}
+      {success && <div className="alert alert-success"><Icon name="check" size={14} /> {success}</div>}
       {tempPassword && (
-        <div className="alert alert-warning" style={{ display: 'flex', alignItems: 'center',
-          justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
-          <div>
-            <div style={{ fontWeight: 700, marginBottom: 4 }}>Temporary password</div>
-            <code style={{ fontSize: 15, letterSpacing: '0.5px' }}>{tempPassword}</code>
-            <div style={{ fontSize: 12, marginTop: 6 }}>
+        <div className="alert alert-warning">
+          <div className="grow">
+            <div className="alert-title">Temporary password</div>
+            <code>{tempPassword}</code>
+            <div className="form-hint">
               Give this to the doctor directly. They must change it the first time they sign in.
               It cannot be retrieved again — reset the password from Users if it is lost.
             </div>
@@ -216,172 +251,200 @@ export default function DoctorsPage() {
         </div>
       )}
 
-      {/* Toolbar */}
-      <div className="toolbar fade-in-up delay-2">
-        <div className="search-input-wrap">
-          <span className="search-icon"><Icon name="search" size={15} /></span>
-          <input className="search-input" placeholder="Search by name, specialty…"
-            value={search} onChange={e => setSearch(e.target.value)} />
+      <div className="section-head fade-in-up delay-2">
+        <div>
+          <div className="section-title">Team directory</div>
+          <div className="section-sub">
+            {loading ? 'Loading…' : `${filtered.length} ${filtered.length === 1 ? 'doctor' : 'doctors'} shown`}
+          </div>
         </div>
-        {['ALL', 'AVAILABLE', 'UNAVAILABLE', 'ON_CALL'].map(f => (
-          <button key={f}
-            className={`btn btn-sm ${filter === f ? 'btn-primary' : 'btn-ghost'}`}
-            onClick={() => setFilter(f)}>
-            {f === 'ALL' ? 'All' : f === 'AVAILABLE' ? '✓ Available' : f === 'ON_CALL' ? 'On call' : '✕ Unavailable'}
-          </button>
-        ))}
+        <div className="toolbar">
+          <div className="search-input-wrap">
+            <span className="search-icon"><Icon name="search" size={15} /></span>
+            <input className="search-input" placeholder="Search by name or specialty"
+              aria-label="Search doctors"
+              value={search} onChange={e => setSearch(e.target.value)} />
+          </div>
+          <div className="tabs-bar" role="group" aria-label="Filter doctors by status">
+            {FILTERS.map(([key, label]) => (
+              <button key={key} type="button"
+                className={`tab-btn${filter === key ? ' active' : ''}`}
+                aria-pressed={filter === key}
+                onClick={() => setFilter(key)}>
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
       </div>
 
-      {/* Doctor cards grid */}
       {loading
         ? <div className="loading-state"><div className="spinner" />Loading doctors…</div>
         : filtered.length === 0
           ? <div className="empty-state fade-in-up">
               <div className="empty-icon empty-icon--badge" aria-hidden="true"><Icon name="hospital" size={20} /></div>
-              <div className="empty-title">{search ? 'No doctors found' : 'No doctors yet'}</div>
+              <div className="empty-title">{search || filter !== 'ALL' ? 'No doctors found' : 'No doctors yet'}</div>
               <div className="empty-desc">
-                {search ? 'Try a different search' : 'Add your first doctor to get started'}
+                {search || filter !== 'ALL' ? 'Try a different search or filter' : 'Add your first doctor to get started'}
               </div>
-              {!search && <button className="btn btn-primary" style={{ marginTop: 16 }} onClick={openAdd}>+ Add Doctor</button>}
+              {!search && filter === 'ALL' && (
+                <button className="btn btn-primary" onClick={openAdd}>
+                  <Icon name="plus" size={14} /> Add doctor
+                </button>
+              )}
             </div>
-          : <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 18 }}
-              className="fade-in-up delay-3 doctor-cards-grid">
-              {filtered.map(doc => (
-                <div key={doc.id} className="card" style={{
-                  borderTop: `3px solid ${doc.isAvailable ? 'var(--green)' : 'var(--red)'}`,
-                  marginBottom: 0,
-                }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 14, marginBottom: 16 }}>
-                    <div style={{
-                      width: 52, height: 52, borderRadius: '50%',
-                      background: 'linear-gradient(135deg, var(--brand-blue), var(--brand-accent))',
-                      display: 'flex', alignItems: 'center', justifyContent: 'center',
-                      fontSize: 18, fontWeight: 700, color: 'var(--text-on-brand-dark)', flexShrink: 0,
-                    }}>{initials(doc)}</div>
-                    <div style={{ flex: 1, minWidth: 0 }}>
-                      <div style={{ fontWeight: 700, fontSize: 15, color: 'var(--text-primary)' }}>
-                        Dr. {doc.firstName} {doc.lastName}
+          : <div className="directory-grid fade-in-up delay-3">
+              {filtered.map(doc => {
+                const name = `${doc.firstName} ${doc.lastName}`;
+                return (
+                  <div key={doc.id} className="card directory-card">
+                    <div className="directory-card__head">
+                      <div className={`avatar ${avatarTint(doc)}`} aria-hidden="true">{initials(doc)}</div>
+                      <div className="directory-card__who">
+                        <div className="directory-card__name">Dr. {name}</div>
+                        <div className="directory-card__meta">{doc.specialty || doc.specialisation || 'General'}</div>
                       </div>
-                      <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 2 }}>
-                        {doc.specialty || doc.specialisation || 'General'}
+                      <div className="status-stack">
+                        <span className={`badge badge-dot ${doc.isAvailable ? 'badge-active' : 'badge-inactive'}`}>
+                          {doc.isAvailable ? 'Available' : 'Unavailable'}
+                        </span>
+                        {doc.isOnCall && <span className="badge badge-dot badge-amber">On call</span>}
                       </div>
                     </div>
-                    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 6 }}>
-                      <span className={`badge ${doc.isAvailable ? 'badge-active' : 'badge-inactive'}`}>
-                        {doc.isAvailable ? 'Available' : 'Unavailable'}
-                      </span>
-                      {doc.isOnCall && <span className="badge badge-purple">On call</span>}
-                    </div>
-                  </div>
 
-                  <div style={{ fontSize: 13, color: 'var(--text-secondary)', display: 'grid', gap: 6, marginBottom: 16 }}>
-                    <div style={{ display: 'flex', gap: 8 }}>
-                      <span style={{ color: 'var(--text-muted)', width: 70, flexShrink: 0 }}>Email</span>
-                      <span style={{ fontWeight: 500, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                        {doc.email || '—'}
-                      </span>
-                    </div>
-                    <div style={{ display: 'flex', gap: 8 }}>
-                      <span style={{ color: 'var(--text-muted)', width: 70, flexShrink: 0 }}>Phone</span>
-                      <span style={{ fontWeight: 500 }}>{doc.phone || '—'}</span>
-                    </div>
-                    {doc.licenseNumber && (
-                      <div style={{ display: 'flex', gap: 8 }}>
-                        <span style={{ color: 'var(--text-muted)', width: 70, flexShrink: 0 }}>License</span>
-                        <span className="mono">{doc.licenseNumber}</span>
+                    <div className="directory-card__details">
+                      <div className="detail-row">
+                        <span className="detail-row__label">Email</span>
+                        <span className="detail-row__value" title={doc.email || undefined}>{doc.email || '—'}</span>
                       </div>
-                    )}
-                  </div>
+                      <div className="detail-row">
+                        <span className="detail-row__label">Phone</span>
+                        <span className="detail-row__value">{doc.phone || '—'}</span>
+                      </div>
+                      <div className="detail-row">
+                        <span className="detail-row__label">License</span>
+                        <span className="detail-row__value mono">{doc.licenseNumber || '—'}</span>
+                      </div>
+                    </div>
 
-                  <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', borderTop: '1px solid var(--border)', paddingTop: 14 }}>
-                    <button className="btn btn-secondary btn-sm" onClick={() => openEdit(doc)}>✏ Edit</button>
-                    <button className="btn btn-secondary btn-sm" onClick={() => navigate(`/doctors/${doc.id}/availability`)}>
-                      Availability
-                    </button>
-                    <button
-                      className={`btn btn-sm ${doc.isAvailable ? 'btn-ghost' : 'btn-ghost'}`}
-                      style={{ color: doc.isAvailable ? 'var(--red)' : 'var(--green)',
-                               borderColor: doc.isAvailable ? 'var(--red)' : 'var(--green)' }}
-                      onClick={() => handleToggleAvailable(doc)}>
-                      {doc.isAvailable ? '✕ Mark Unavailable' : '✓ Mark Available'}
-                    </button>
-                    <button
-                      className="btn btn-ghost btn-sm"
-                      title="On-call doctors also see critical escalations for patients who have no doctor"
-                      onClick={() => handleToggleOnCall(doc)}>
-                      {doc.isOnCall ? '☎ Remove from on call' : '☎ Set on call'}
-                    </button>
-                    <button className="btn btn-danger btn-sm"
-                      onClick={() => handleDelete(doc.id, `${doc.firstName} ${doc.lastName}`)}>
-                      Delete
-                    </button>
+                    <div className="directory-card__foot">
+                      <button className="btn btn-secondary btn-sm" onClick={() => handleToggleAvailable(doc)}>
+                        {doc.isAvailable ? 'Mark unavailable' : 'Mark available'}
+                      </button>
+                      <button
+                        className="btn btn-ghost btn-sm"
+                        title="On-call doctors also see critical escalations for patients who have no doctor"
+                        onClick={() => handleToggleOnCall(doc)}>
+                        {doc.isOnCall ? 'Remove from on call' : 'Set on call'}
+                      </button>
+                      <span className="grow" />
+                      <div className="menu-wrap" ref={menuId === doc.id ? menuRef : null}>
+                        <button
+                          className="btn btn-icon btn-sm"
+                          aria-label={`More actions for Dr. ${name}`}
+                          aria-haspopup="menu"
+                          aria-expanded={menuId === doc.id}
+                          onClick={() => setMenuId(menuId === doc.id ? null : doc.id)}>
+                          ···
+                        </button>
+                        {menuId === doc.id && (
+                          <div className="menu" role="menu">
+                            <button className="menu-item" role="menuitem"
+                              onClick={() => { setMenuId(null); openEdit(doc); }}>
+                              Edit details
+                            </button>
+                            <button className="menu-item" role="menuitem"
+                              onClick={() => navigate(`/doctors/${doc.id}/availability`)}>
+                              Manage availability
+                            </button>
+                            <button className="menu-item menu-item--danger" role="menuitem"
+                              onClick={() => { setMenuId(null); handleDelete(doc.id, name); }}>
+                              Delete doctor
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    </div>
                   </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
       }
 
-      {/* Add / Edit Form */}
       {showForm && (
-        <div className="form-section fade-in-up" id="doctor-form" style={{ marginTop: 28 }}>
-          <div className="form-section-title">
-            {editId ? 'Edit Doctor' : 'Add New Doctor'}
-          </div>
-          <form onSubmit={handleSubmit}>
-            <div className="form-grid">
-              <div className="form-group">
-                <label className="form-label">First Name <span className="required">*</span></label>
-                <input className="form-input" value={form.firstName} onChange={set('firstName')}
-                  placeholder="e.g. Anand" required />
+        <div className="dialog-backdrop" onClick={() => { if (!saving) handleCancel(); }}>
+          <div className="dialog dialog--form" role="dialog" aria-modal="true"
+            aria-labelledby="doctor-dialog-title" onClick={e => e.stopPropagation()}>
+            <div className="dialog__head">
+              <div>
+                <div className="dialog__eyebrow">Team management</div>
+                <div className="dialog-title" id="doctor-dialog-title">
+                  {editId ? 'Edit doctor' : 'Add a new doctor'}
+                </div>
+                <div className="dialog-sub">
+                  {editId ? 'Update this doctor’s profile and availability.'
+                          : 'Create a profile and set their initial availability.'}
+                </div>
               </div>
-              <div className="form-group">
-                <label className="form-label">Last Name <span className="required">*</span></label>
-                <input className="form-input" value={form.lastName} onChange={set('lastName')}
-                  placeholder="e.g. Mehta" required />
-              </div>
-              <div className="form-group">
-                <label className="form-label">Email <span className="required">*</span></label>
-                <input className="form-input" type="email" value={form.email} onChange={set('email')}
-                  placeholder="doctor@hospital.com" required disabled={!!editId}
-                  style={editId ? { background: 'var(--bg-subtle)', color: 'var(--text-muted)' } : {}} />
-              </div>
-              <div className="form-group">
-                <label className="form-label">Phone <span className="required">*</span></label>
-                <input className="form-input" value={form.phone} onChange={set('phone')}
-                  placeholder="+91 XXXXX XXXXX" required />
-              </div>
-              <div className="form-group">
-                <label className="form-label">Specialty <span className="required">*</span></label>
-                <select className="form-select" value={form.specialty} onChange={set('specialty')} required>
-                  <option value="">Select specialty</option>
-                  {SPECIALTIES.map(s => <option key={s}>{s}</option>)}
-                </select>
-              </div>
-              <div className="form-group">
-                <label className="form-label">License Number</label>
-                <input className="form-input" value={form.licenseNumber} onChange={set('licenseNumber')}
-                  placeholder="Medical license number" />
-              </div>
-              <div className="form-group" style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                <input type="checkbox" id="isAvailable" checked={form.isAvailable} onChange={set('isAvailable')} />
-                <label htmlFor="isAvailable" style={{ fontSize: 13, cursor: 'pointer', fontWeight: 500 }}>
+              <button type="button" className="picker-close" aria-label="Close" onClick={handleCancel}>✕</button>
+            </div>
+
+            {error && <div className="alert alert-error"><Icon name="alert" size={14} /> {error}</div>}
+
+            <form onSubmit={handleSubmit}>
+              <div className="form-grid">
+                <div className="form-group">
+                  <label className="form-label" htmlFor="doc-first">First name <span className="required">*</span></label>
+                  <input id="doc-first" className="form-input" value={form.firstName} onChange={set('firstName')}
+                    placeholder="e.g. Anand" required autoFocus />
+                </div>
+                <div className="form-group">
+                  <label className="form-label" htmlFor="doc-last">Last name <span className="required">*</span></label>
+                  <input id="doc-last" className="form-input" value={form.lastName} onChange={set('lastName')}
+                    placeholder="e.g. Mehta" required />
+                </div>
+                <div className="form-group">
+                  <label className="form-label" htmlFor="doc-email">Email address <span className="required">*</span></label>
+                  <input id="doc-email" className={`form-input${editId ? ' readonly' : ''}`} type="email"
+                    value={form.email} onChange={set('email')}
+                    placeholder="doctor@hospital.com" required disabled={!!editId} />
+                </div>
+                <div className="form-group">
+                  <label className="form-label" htmlFor="doc-phone">Phone number <span className="required">*</span></label>
+                  <input id="doc-phone" className="form-input" type="tel" value={form.phone} onChange={set('phone')}
+                    placeholder="+91 90000 00000" required />
+                </div>
+                <div className="form-group">
+                  <label className="form-label" htmlFor="doc-specialty">Specialty <span className="required">*</span></label>
+                  <select id="doc-specialty" className="form-select" value={form.specialty} onChange={set('specialty')} required>
+                    <option value="">Select specialty</option>
+                    {SPECIALTIES.map(s => <option key={s}>{s}</option>)}
+                  </select>
+                </div>
+                <div className="form-group">
+                  <label className="form-label" htmlFor="doc-license">License number</label>
+                  <input id="doc-license" className="form-input" value={form.licenseNumber} onChange={set('licenseNumber')}
+                    placeholder="Medical license number" />
+                </div>
+                <label className="form-check form-full">
+                  <input type="checkbox" checked={form.isAvailable} onChange={set('isAvailable')} />
                   Currently available for appointments
                 </label>
-              </div>
-              <div className="form-group" style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                <input type="checkbox" id="isOnCall" checked={form.isOnCall} onChange={set('isOnCall')} />
-                <label htmlFor="isOnCall" style={{ fontSize: 13, cursor: 'pointer', fontWeight: 500 }}>
+                <label className="form-check form-full">
+                  <input type="checkbox" checked={form.isOnCall} onChange={set('isOnCall')} />
                   On call for critical escalations (also sees patients who have no doctor)
                 </label>
               </div>
-            </div>
-            <div className="form-actions">
-              <button className="btn btn-primary" type="submit" disabled={saving}>
-                {saving ? 'Saving…' : editId ? '✓ Update Doctor' : '✓ Add Doctor'}
-              </button>
-              <button className="btn btn-ghost" type="button" onClick={handleCancel}>Cancel</button>
-            </div>
-          </form>
+              <div className="form-actions">
+                <button className="btn btn-ghost" type="button" onClick={handleCancel}>Cancel</button>
+                <button className="btn btn-primary" type="submit" disabled={saving}>
+                  {saving ? 'Saving…' : editId
+                    ? 'Save changes'
+                    : <><Icon name="plus" size={14} /> Add doctor</>}
+                </button>
+              </div>
+            </form>
+          </div>
         </div>
       )}
     </AppShell>
