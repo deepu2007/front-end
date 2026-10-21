@@ -192,113 +192,131 @@ export default function DoctorHomePage() {
     return h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening';
   })();
 
+  // `key` places each tile in the phone grid; `short` is its label in the
+  // phone stat strip (Needs you now keeps its full label there).
   const stats = [
-    { label: 'Today', value: today.length, sub: `${toSee} still to see`, icon: 'calendar', tone: 'blue',
+    { key: 'today', label: 'Today', short: 'Today', value: today.length, sub: `${toSee} still to see`, icon: 'calendar', tone: 'blue',
       to: '/doctor/appointments' },
-    { label: 'Needs you now', value: alertGroups.length, sub: `patients · ${unacked.length} unacknowledged critical alert${unacked.length === 1 ? '' : 's'}`, icon: 'alert', tone: 'red', alert: alertGroups.length > 0,
+    { key: 'urgent', label: 'Needs you now', value: alertGroups.length, sub: `patients · ${unacked.length} unacknowledged critical alert${unacked.length === 1 ? '' : 's'}`, icon: 'alert', tone: 'red', alert: alertGroups.length > 0,
       to: '/doctor/escalations', repeat: true },
-    { label: 'High-risk patients', value: highRisk.length, sub: `of ${patients.length} assigned`, icon: 'people', tone: 'amber', to: '/doctor/patients' },
-    { label: 'Coming up', value: upcoming.length, sub: 'next appointments', icon: 'clock', tone: 'green', to: '/doctor/appointments' },
-    { label: 'Patients in cohort', value: cohortSize, sub: 'assigned to you', icon: 'people', tone: 'blue', to: '/doctor/patients' },
-    { label: 'Pending actions', value: pendingActions, sub: 'action items open', icon: 'clipboard', tone: 'amber', to: '/doctor/patients' },
+    { key: 'risk', label: 'High-risk patients', short: 'High-risk', value: highRisk.length, sub: `of ${patients.length} assigned`, icon: 'people', tone: 'amber', to: '/doctor/patients' },
+    { key: 'upcoming', label: 'Coming up', short: 'Coming up', value: upcoming.length, sub: 'next appointments', icon: 'clock', tone: 'green', to: '/doctor/appointments' },
+    { key: 'cohort', label: 'Patients in cohort', short: 'Cohort', value: cohortSize, sub: 'assigned to you', icon: 'people', tone: 'blue', to: '/doctor/patients' },
+    { key: 'pending', label: 'Pending actions', short: 'Pending', value: pendingActions, sub: 'action items open', icon: 'clipboard', tone: 'amber', to: '/doctor/patients' },
   ];
 
   return (
     <AppShell breadcrumbs={[{ label: 'Dashboard' }]}>
-      <div className="page-header fade-in-up">
-        <div>
-          <div className="page-title">{greeting}, {user?.name?.split(' ')[0] || 'Doctor'}</div>
-          <div className="page-subtitle">
-            {new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
+      <div className="dhome">
+        <div className="page-header fade-in-up">
+          <div>
+            <div className="page-title">{greeting}, {user?.name?.split(' ')[0] || 'Doctor'}</div>
+            <div className="page-subtitle">
+              {new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
+            </div>
           </div>
         </div>
-      </div>
 
-      {partial && (
-        <div className="alert alert-error">Some of this page couldn't load — numbers may be incomplete.</div>
-      )}
+        {partial && (
+          <div className="alert alert-error">Some of this page couldn't load — numbers may be incomplete.</div>
+        )}
 
-      <div className="stats-row fade-in-up delay-1" style={{ gridTemplateColumns: 'repeat(3, 1fr)' }}>
-        {stats.map(s => {
-          const body = (
-            <>
-              <div className="stat-card-head">
-                <div className={`stat-icon stat-icon--${s.tone}`} aria-hidden="true">
-                  <Icon name={s.icon} size={20} />
+        <div className="stats-row dhome-stats fade-in-up delay-1" style={{ gridTemplateColumns: 'repeat(3, 1fr)' }}>
+          {stats.map(s => {
+            const body = (
+              <>
+                <div className="stat-card-head">
+                  <div className={`stat-icon stat-icon--${s.tone}`} aria-hidden="true">
+                    <Icon name={s.icon} size={20} />
+                  </div>
                 </div>
-              </div>
-              <div className="stat-label">{s.label}</div>
-              <div className="stat-value">{loading ? '—' : s.value}</div>
-              <div className="stat-change">{s.sub}</div>
-              {s.repeat && !loading && (
-                <div className="card-list" style={{ marginTop: 12 }}>
-                  {repeatAlerts.slice(0, 1).map(g => (
-                    <div key={g.key} className="card-row-body">
-                      <div className="card-row-title">
-                        {patientName(g.latest)}{' '}
-                        <span className="badge badge-critical">Critical × {g.alerts.length}</span>
-                      </div>
-                      <div className="card-row-meta">
-                        Latest {fmtTriggered(g.latest.createdAt) || '—'} · {g.latest.acuteAlertDetail || `Risk level ${g.latest.riskLevel || 'HIGH'}`}
-                      </div>
-                    </div>
-                  ))}
-                  {repeatAlerts.length > 1 && (
-                    <div className="card-row-meta">+{repeatAlerts.length - 1} more patient{repeatAlerts.length - 1 === 1 ? '' : 's'} with 2+ alerts</div>
-                  )}
-                  {repeatAlerts.length === 0 && alertGroups.length > 0 && (
-                    <div className="card-row-meta">No patient has 2+ critical alerts.</div>
-                  )}
-                  {alertGroups.length > 0 && <div className="field-label">View all in Escalations →</div>}
+                <div className="stat-label">
+                  {s.short ? (
+                    <>
+                      <span className="dhome-label-long">{s.label}</span>
+                      <span className="dhome-label-short" aria-hidden="true">{s.short}</span>
+                    </>
+                  ) : s.label}
                 </div>
-              )}
-            </>
-          );
-          const cls = `stat-card${s.alert ? ' stat-card--alert' : ''}`;
-          return (
-            <button key={s.label} type="button" className={`${cls} card--link`} onClick={() => navigate(s.to)}
-              aria-label={`${s.label}: ${s.value}. Open ${s.to.split('/').pop()}`}>
-              {body}
-            </button>
-          );
-        })}
-      </div>
+                <div className="stat-value">{loading ? '—' : s.value}</div>
+                <div className="stat-change">{s.sub}</div>
+                {s.repeat && !loading && (
+                  <div className="card-list dhome-urgent-list" style={{ marginTop: 12 }}>
+                    {repeatAlerts.slice(0, 1).map(g => {
+                      const when = fmtTriggered(g.latest.createdAt) || '—';
+                      const detail = g.latest.acuteAlertDetail || `Risk level ${g.latest.riskLevel || 'HIGH'}`;
+                      // Phones clamp this line to two; the title keeps the full text.
+                      return (
+                        <div key={g.key} className="card-row-body">
+                          <div className="card-row-title">
+                            {patientName(g.latest)}{' '}
+                            <span className="badge badge-critical">Critical × {g.alerts.length}</span>
+                          </div>
+                          <div className="card-row-meta dhome-urgent-latest" title={`Latest ${when} · ${detail}`}>
+                            Latest {when} · {detail}
+                          </div>
+                        </div>
+                      );
+                    })}
+                    {repeatAlerts.length > 1 && (
+                      <div className="card-row-meta">+{repeatAlerts.length - 1} more patient{repeatAlerts.length - 1 === 1 ? '' : 's'} with 2+ alerts</div>
+                    )}
+                    {repeatAlerts.length === 0 && alertGroups.length > 0 && (
+                      <div className="card-row-meta">No patient has 2+ critical alerts.</div>
+                    )}
+                    {alertGroups.length > 0 && <div className="field-label dhome-urgent-all">View all in Escalations →</div>}
+                  </div>
+                )}
+              </>
+            );
+            const cls = `stat-card${s.alert ? ' stat-card--alert' : ''}`;
+            return (
+              <button key={s.label} type="button"
+                className={`${cls} card--link dhome-stat dhome-stat--${s.key} ${s.repeat ? 'dhome-urgent' : 'dhome-cell'}`}
+                onClick={() => navigate(s.to)}
+                aria-label={`${s.label}: ${s.value}. Open ${s.to.split('/').pop()}`}>
+                {body}
+              </button>
+            );
+          })}
+        </div>
 
-      <ReportReviewCard />
+        <ReportReviewCard />
 
-      <div className="detail-grid detail-grid--2">
-        <section className="card fade-in-up delay-3 card--link" role="link" tabIndex={0}
-          onClick={e => openList(e, '/doctor/patients')} onKeyDown={e => e.key === 'Enter' && openList(e, '/doctor/patients')}>
-          <div className="card-title">Risk distribution</div>
-          {loading ? <div className="skeleton skeleton--row" /> : (
-            <DistributionBar
-              total={cohortSize}
-              emptyText="No patients in your cohort yet."
-              rows={[
-                { label: 'High',     count: riskCounts.HIGH     || 0, color: 'var(--red)' },
-                { label: 'Moderate', count: riskCounts.MODERATE || 0, color: 'var(--amber)' },
-                { label: 'Low',      count: riskCounts.LOW      || 0, color: 'var(--green)' },
-                { label: 'Not triaged', count: (riskCounts.UNKNOWN || 0) + (riskCounts.NONE || 0), color: 'var(--border-strong)' },
-              ]}
-            />
-          )}
-        </section>
+        <div className="detail-grid detail-grid--2">
+          <section className="card fade-in-up delay-3 card--link" role="link" tabIndex={0}
+            onClick={e => openList(e, '/doctor/patients')} onKeyDown={e => e.key === 'Enter' && openList(e, '/doctor/patients')}>
+            <div className="card-title">Risk distribution</div>
+            {loading ? <div className="skeleton skeleton--row" /> : (
+              <DistributionBar
+                total={cohortSize}
+                emptyText="No patients in your cohort yet."
+                rows={[
+                  { label: 'High',     count: riskCounts.HIGH     || 0, color: 'var(--red)' },
+                  { label: 'Moderate', count: riskCounts.MODERATE || 0, color: 'var(--amber)' },
+                  { label: 'Low',      count: riskCounts.LOW      || 0, color: 'var(--green)' },
+                  { label: 'Not triaged', count: (riskCounts.UNKNOWN || 0) + (riskCounts.NONE || 0), color: 'var(--border-strong)' },
+                ]}
+              />
+            )}
+          </section>
 
-        <section className="card fade-in-up delay-3 card--link" role="link" tabIndex={0}
-          onClick={e => openList(e, '/doctor/appointments')} onKeyDown={e => e.key === 'Enter' && openList(e, '/doctor/appointments')}>
-          <div className="card-title">Appointments</div>
-          {loading ? <div className="skeleton skeleton--row" /> : (
-            <DistributionBar
-              total={appointments.length}
-              emptyText="No appointments yet."
-              rows={[
-                { label: 'Upcoming',  count: bucketCounts.UPCOMING  || 0, color: 'var(--brand-dark)' },
-                { label: 'Past',      count: bucketCounts.PAST      || 0, color: 'var(--green)' },
-                { label: 'Cancelled', count: bucketCounts.CANCELLED || 0, color: 'var(--text-muted)' },
-              ]}
-            />
-          )}
-        </section>
+          <section className="card fade-in-up delay-3 card--link" role="link" tabIndex={0}
+            onClick={e => openList(e, '/doctor/appointments')} onKeyDown={e => e.key === 'Enter' && openList(e, '/doctor/appointments')}>
+            <div className="card-title">Appointments</div>
+            {loading ? <div className="skeleton skeleton--row" /> : (
+              <DistributionBar
+                total={appointments.length}
+                emptyText="No appointments yet."
+                rows={[
+                  { label: 'Upcoming',  count: bucketCounts.UPCOMING  || 0, color: 'var(--brand-dark)' },
+                  { label: 'Past',      count: bucketCounts.PAST      || 0, color: 'var(--green)' },
+                  { label: 'Cancelled', count: bucketCounts.CANCELLED || 0, color: 'var(--text-muted)' },
+                ]}
+              />
+            )}
+          </section>
+        </div>
       </div>
 
     </AppShell>
