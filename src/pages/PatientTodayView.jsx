@@ -608,6 +608,50 @@ export function summarizeHealthScore(journey, metric = 'health') {
 }
 
 
+// The 90-day outlook under the Health Score graph: where the score is predicted
+// to be with the care plan's interventions and without them, and the change from
+// today's score. The numbers come from the backend (journey.projection =
+// { horizonDays?, withInterventions, withoutInterventions }, health-score scale,
+// 0-100, higher is better); nothing is estimated here, so with no projection (or
+// no current score) the section is simply absent. `isRisk` flips both onto the
+// risk scale like the rest of the card, where a rise is the bad direction.
+export function ProjectionOutlook({ projection, score, isRisk = false }) {
+  if (!projection || score == null) return null;
+  const horizon = Number(projection.horizonDays) || 90;
+  const flip = v => (isRisk ? 100 - v : v);
+  const rows = [
+    { key: 'with', label: 'With interventions', value: projection.withInterventions },
+    { key: 'without', label: 'Without interventions', value: projection.withoutInterventions },
+  ].map(r => {
+    const v = Number(r.value);
+    if (r.value == null || !Number.isFinite(v)) return null;
+    const target = Math.round(flip(v));
+    const delta = target - Math.round(score);
+    // Good = the score moved the way the metric wants (up for health, down for risk).
+    const good = isRisk ? delta <= 0 : delta >= 0;
+    return { ...r, target, delta, good };
+  }).filter(Boolean);
+  if (rows.length === 0) return null;
+
+  return (
+    <div className="today-outlook" role="group" aria-label={`Predicted ${isRisk ? 'risk' : 'health'} score in ${horizon} days`}>
+      <div className="today-outlook__title">Predicted in {horizon} days</div>
+      <div className="today-outlook__rows">
+        {rows.map(r => (
+          <div key={r.key} className={`today-outlook__tile today-outlook__tile--${r.key}`}>
+            <div className="today-outlook__label">{r.label}</div>
+            <div className="today-outlook__value">{r.target}</div>
+            <div className={`today-outlook__delta${r.good ? ' is-good' : ' is-bad'}`}>
+              {r.delta === 0 ? 'No change' : `${r.delta > 0 ? '+' : '−'}${Math.abs(r.delta)} from today`}
+            </div>
+          </div>
+        ))}
+      </div>
+      <div className="today-outlook__note">A prediction, not a guarantee.</div>
+    </div>
+  );
+}
+
 // The Health Score card: the score-over-time graph plus a footer with the
 // change since baseline. Shared by the Metric-oriented Today screen (footer
 // greets the patient) and the Health Story page (showGreeting={false}: the
@@ -675,6 +719,7 @@ export function HealthScoreHero({ patient, journey, showGreeting = true, allowMe
           </div>
         )}
       </div>
+      <ProjectionOutlook projection={journey?.projection} score={score} isRisk={isRisk} />
     </div>
   );
 }
