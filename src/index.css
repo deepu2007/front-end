@@ -4674,63 +4674,139 @@ tr.row-link:focus-visible { outline: 2px solid var(--teal); outline-offset: -2px
   gap: 10px;
 }
 
-/* ─── Availability editor (weekly schedule rows) ─────────────────────────────
-   Class-based so the mobile `.card .btn { width: 100% }` rule and the
-   `.card div[style*="flex"]` stacking rules don't blow the rows apart. */
-.avail-day {
-  margin-bottom: 14px;
-  padding-bottom: 14px;
-  border-bottom: 1px solid var(--bg-subtle);
+/* ─── Switch (on/off toggle) ─────────────────────────────────────────────────
+   A <button role="switch" aria-checked> — shared, not availability-specific. */
+.switch {
+  position: relative;
+  flex: 0 0 auto;
+  width: 44px;
+  height: 26px;
+  padding: 0;
+  border: none;
+  border-radius: 99px;
+  background: var(--border-strong);
+  cursor: pointer;
+  transition: background 0.15s;
 }
-.avail-day-head {
+.switch::after {
+  content: '';
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-sm);
+  transition: transform 0.15s;
+}
+.switch[aria-checked="true"] { background: var(--green); }
+.switch[aria-checked="true"]::after { transform: translateX(18px); }
+.switch:focus-visible { outline: 2px solid var(--brand-accent); outline-offset: 2px; }
+
+/* ─── My availability (DoctorAvailabilityEditor) ─────────────────────────────
+   Page head, then a main column (weekly hours) beside an aside (weekly total +
+   tip). Class-based so the mobile `.card .btn { width: 100% }` rule doesn't
+   stretch the small buttons in rows (each is re-declared width:auto below). */
+.avail-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 300px;
+  gap: 24px;
+  align-items: start;
+  margin-bottom: 18px;
+}
+.avail-main .card { margin-bottom: 0; }
+.avail-aside { display: flex; flex-direction: column; gap: 16px; }
+
+.avail-card { padding: 0; overflow: hidden; }
+.avail-card__head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
-  margin-bottom: 8px;
+  gap: 16px;
+  padding: 22px 24px;
+  border-bottom: 1px solid var(--border);
 }
-.avail-day-name {
+.avail-card__title {
+  margin: 0 0 4px;
+  font-family: var(--font-display);
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+.avail-card__sub { margin: 0; font-size: 13px; color: var(--text-secondary); }
+.avail-card__body { padding: 20px 24px; }
+.avail-card .avail-card__head .btn { width: auto; flex-shrink: 0; }
+
+.avail-zone {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+  padding: 7px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
   font-size: 13px;
   font-weight: 600;
   color: var(--text-primary);
 }
-.avail-ranges { display: flex; flex-direction: column; gap: 6px; }
-.avail-range {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.avail-range .form-input { width: 130px; min-width: 0; }
-.avail-range-sep { color: var(--text-muted); }
-
-@media (max-width: 768px) {
-  .avail-day-head .btn,
-  .avail-range .btn { width: auto; flex-shrink: 0; }
-  .avail-range .form-input { flex: 1; width: auto; }
-}
-
-/* Intro line above the editor on the three availability pages. */
-.avail-intro { font-size: 13px; line-height: 1.6; color: var(--text-secondary); }
-
-/* Override rows (days off & custom hours). Above 768px: tinted rows with
-   "date — what (reason)" on one line, as they were inline-styled before. */
-.avail-ov-list { display: flex; flex-direction: column; gap: 8px; }
-.avail-ov-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 8px 12px;
+.avail-zone__offset {
+  padding: 2px 7px;
   border-radius: var(--radius-sm);
-  background: var(--bg-subtle);
+  background: var(--green-bg);
+  color: var(--green);
+  font-size: 11px;
+  font-weight: 700;
 }
-.avail-ov-text { font-size: 13px; }
-.avail-ov-reason { color: var(--text-muted); }
 
-/* Phone-only icon buttons (remove a range, clear an override). */
+/* Weekly rows */
+.avail-days { list-style: none; margin: 0; padding: 0 24px; }
+.avail-day {
+  display: grid;
+  grid-template-columns: 200px minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 8px 16px;
+  padding: 18px 0;
+  border-bottom: 1px solid var(--border);
+}
+.avail-day:last-child { border-bottom: none; }
+.avail-day:not(.is-on) { align-items: center; }
+.avail-day__who { display: flex; align-items: center; gap: 14px; min-height: 40px; }
+.avail-day__text { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.avail-day__name { font-size: 15px; font-weight: 700; color: var(--text-primary); }
+.avail-day__state { font-size: 13px; color: var(--text-secondary); }
+.avail-day__off { grid-column: 2 / -1; font-size: 14px; color: var(--text-muted); }
+
+.avail-ranges { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.avail-range { display: flex; align-items: center; gap: 10px; }
+.avail-range-sep { font-size: 13px; color: var(--text-muted); }
+.avail-range-error { margin-top: 4px; font-size: 12px; color: var(--red); }
+
+.avail-time { position: relative; display: inline-flex; flex: 0 1 190px; min-width: 0; }
+.avail-time__icon {
+  position: absolute;
+  top: 50%;
+  left: 12px;
+  transform: translateY(-50%);
+  color: var(--text-secondary);
+  pointer-events: none;
+}
+.avail-time__select { width: 100%; height: 40px; padding: 0 12px 0 36px; font-size: 14px; }
+.avail-time.is-invalid .avail-time__select { border-color: var(--red); }
+
+.avail-card .avail-add-btn {
+  width: auto;
+  align-self: start;
+  height: 40px;
+  color: var(--green);
+  border-color: transparent;
+}
+.avail-card .avail-add-btn:hover:not(:disabled) { background: var(--green-bg); color: var(--green); border-color: transparent; }
+
 .avail-icon-btn {
-  flex: 0 0 44px;
-  width: 44px;
-  height: 44px;
+  flex: 0 0 40px;
+  width: 40px;
+  height: 40px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -4744,101 +4820,185 @@ tr.row-link:focus-visible { outline: 2px solid var(--teal); outline-offset: -2px
 .avail-icon-btn--danger { color: var(--red); }
 .avail-icon-btn:hover { background: var(--bg-hover); }
 .avail-icon-btn:focus-visible,
-.avail-day-toggle:focus-visible { outline: 2px solid var(--brand-accent); outline-offset: -2px; }
+.avail-history-toggle:focus-visible { outline: 2px solid var(--brand-accent); outline-offset: -2px; }
 
-/* ─── Availability editor — phone layout ─────────────────────────────────────
-   The weekly schedule becomes one bordered card of collapsible day rows: the
-   button row (name, a one-line summary of the unsaved ranges, a chevron) is
-   phone-only, and a closed day's body is display:none — still mounted, so no
-   edit is lost, but not focusable and not read out. Desktop shows every body
-   and never renders the toggle (.mlist-phone-only). */
-@media (max-width: 768px) {
-  .avail-intro { line-height: 1.4; color: var(--text-muted); }
+.avail-card__foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 14px 24px;
+  border-top: 1px solid var(--border);
+}
+.avail-card .avail-copy-btn { width: auto; color: var(--green); border-color: transparent; font-weight: 600; }
+.avail-card .avail-copy-btn:hover:not(:disabled) { background: var(--green-bg); color: var(--green); border-color: transparent; }
+.avail-card__total { font-size: 13px; color: var(--text-secondary); }
 
-  .avail-days {
-    border: 1px solid var(--border);
-    border-radius: var(--radius-md);
-    margin-bottom: 16px;
-  }
-  .avail-day {
-    margin: 0;
-    padding: 0;
-    border-bottom: 1px solid var(--border);
-  }
-  .avail-day:last-child { border-bottom: none; }
+/* Aside */
+.avail-summary {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 22px;
+  border-radius: var(--radius-md);
+  background: var(--brand-dark);
+  color: var(--text-on-brand-dark);
+}
+.avail-summary__icon {
+  flex: 0 0 auto;
+  width: 48px;
+  height: 48px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-sm);
+  background: rgba(255,255,255,0.12);
+}
+.avail-summary__label,
+.avail-summary__note { font-size: 13px; opacity: 0.75; }
+.avail-summary__value { margin: 2px 0; font-family: var(--font-display); font-size: 30px; font-weight: 700; line-height: 1.15; }
 
-  .avail-day-toggle {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    width: 100%;
-    min-height: 64px;
-    padding: 12px 14px;
-    border: none;
-    border-radius: var(--radius-md);
-    background: none;
-    text-align: left;
-    font-family: var(--font-body);
-    color: var(--text-primary);
-    cursor: pointer;
-  }
-  .avail-day-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-  .avail-day-title { font-size: 15px; font-weight: 600; line-height: 1.3; color: var(--text-primary); }
-  .avail-day-summary {
-    font-size: 13px;
-    line-height: 1.4;
-    color: var(--text-muted);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-  .avail-day-chevron { flex-shrink: 0; color: var(--text-muted); transition: transform 0.15s; }
-  .avail-day.is-open .avail-day-chevron { transform: rotate(90deg); }
+.avail-tip {
+  display: flex;
+  gap: 12px;
+  padding: 18px 20px;
+  border-radius: var(--radius-md);
+  background: var(--brand-light);
+  color: var(--text-primary);
+}
+.avail-tip__icon { flex: 0 0 auto; color: var(--brand-accent); padding-top: 1px; }
+.avail-tip__title { font-size: 14px; font-weight: 700; margin-bottom: 4px; }
+.avail-tip__text { margin: 0; font-size: 13px; line-height: 1.5; color: var(--text-secondary); }
 
-  .avail-day-body { padding: 0 14px 14px; }
-  .avail-day:not(.is-open) .avail-day-body { display: none; }
+/* Exceptions */
+.avail-ov-form {
+  display: grid;
+  grid-template-columns: minmax(150px, 1fr) minmax(180px, 1.4fr) minmax(170px, 1.2fr) auto;
+  gap: 14px;
+  align-items: end;
+  margin-bottom: 20px;
+  padding: 20px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg-subtle);
+}
+.avail-ov-form .form-group { margin: 0; min-width: 0; }
+.avail-ov-form .form-input,
+.avail-ov-form .form-select { height: 42px; padding-top: 0; padding-bottom: 0; }
+.avail-ov-form__submit { height: 42px; }
+.avail-ov-form__hours { grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; }
+.avail-optional { font-weight: 500; text-transform: none; letter-spacing: 0; color: var(--text-muted); }
 
-  .avail-ranges { gap: 8px; margin-bottom: 10px; }
-  .avail-range .form-input { height: 44px; min-width: 0; padding-top: 0; padding-bottom: 0; }
+.avail-ov-list { list-style: none; margin: 0; padding: 0; }
+.avail-ov-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 16px 0;
+  border-bottom: 1px solid var(--border);
+}
+.avail-ov-row:first-child { padding-top: 0; }
+.avail-ov-row:last-child { padding-bottom: 0; border-bottom: none; }
+.avail-ov-date {
+  flex: 0 0 auto;
+  width: 54px;
+  padding: 7px 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg-subtle);
+  line-height: 1.2;
+}
+.avail-ov-date__day { font-size: 18px; font-weight: 700; color: var(--text-primary); }
+.avail-ov-date__month { font-size: 11px; font-weight: 600; letter-spacing: 0.06em; color: var(--text-secondary); }
+.avail-ov-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.avail-ov-title { font-size: 15px; font-weight: 700; color: var(--text-primary); }
+.avail-ov-what { margin-top: 2px; font-size: 13px; color: var(--text-secondary); }
 
-  .card .avail-add-btn {
-    width: 100%;
-    min-height: 44px;
-    justify-content: center;
-    font-size: 14px;
-  }
+.avail-tag {
+  flex: 0 0 auto;
+  padding: 5px 12px;
+  border-radius: 99px;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.avail-tag--off { background: var(--amber-bg); color: var(--amber-text); }
+.avail-tag--custom { background: var(--green-bg); color: var(--green); }
 
-  .avail-save-row { flex-wrap: wrap; }
-  .avail-save-row .btn { min-height: 44px; }
+.avail-empty { font-size: 13px; color: var(--text-muted); }
 
-  .avail-ov-form .form-input,
-  .avail-ov-form .form-select { height: 44px; padding-top: 0; padding-bottom: 0; }
-  .avail-ov-form .btn { min-height: 44px; }
+/* Change history */
+.avail-history-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 18px 24px;
+  border: none;
+  background: none;
+  font-family: var(--font-body);
+  color: var(--text-primary);
+  text-align: left;
+  cursor: pointer;
+}
+.avail-history-toggle .avail-card__title { margin: 0; }
+.avail-history-chevron { color: var(--text-muted); transition: transform 0.15s; }
+.avail-history-toggle[aria-expanded="true"] .avail-history-chevron { transform: rotate(90deg); }
+.avail-history { display: flex; flex-direction: column; gap: 8px; border-top: 1px solid var(--border); }
+.avail-history-item { display: flex; gap: 10px; padding: 10px 12px; border-radius: var(--radius-sm); background: var(--bg-subtle); }
+.avail-history-item__icon { flex: 0 0 auto; color: var(--text-secondary); padding-top: 1px; }
+.avail-history-item__main { flex: 1; min-width: 0; }
+.avail-history-item__top { display: flex; justify-content: space-between; gap: 12px; }
+.avail-history-item__label { font-size: 13px; font-weight: 600; color: var(--text-primary); }
+.avail-history-item__when { font-size: 12px; color: var(--text-muted); white-space: nowrap; }
+.avail-history-item__comment { margin-top: 2px; font-size: 13px; color: var(--text-secondary); overflow-wrap: anywhere; }
+.avail-history-item__by { margin-top: 2px; font-size: 12px; color: var(--text-muted); }
 
-  .avail-ov-list {
-    gap: 0;
-    border: 1px solid var(--border);
-    border-radius: var(--radius-md);
-  }
-  .avail-ov-row {
-    gap: 12px;
-    min-height: 64px;
-    padding: 10px 6px 10px 14px;
-    border-radius: 0;
-    background: none;
-    border-bottom: 1px solid var(--border);
-  }
-  .avail-ov-row:last-child { border-bottom: none; }
-  .avail-ov-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-  .avail-ov-sep { display: none; }
-  .avail-ov-date { display: block; font-size: 15px; line-height: 1.3; color: var(--text-primary); }
-  .avail-ov-what,
-  .avail-ov-reason { display: block; font-size: 13px; line-height: 1.4; color: var(--text-muted); }
-  .avail-ov-reason { color: var(--text-secondary); }
+/* ≤960px: one column, weekly total first so it stays on the first screen. */
+@media (max-width: 960px) {
+  .avail-layout { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .avail-aside { order: -1; }
+  .avail-ov-form { grid-template-columns: 1fr 1fr; }
+  .avail-ov-form__reason { grid-column: 1 / -1; }
+  .avail-ov-form__submit { grid-column: 1 / -1; }
 }
 
-@media (max-width: 768px) and (prefers-reduced-motion: reduce) {
-  .avail-day-chevron { transition: none; }
+/* Phones: each day is a card-like block — switch + name on top, ranges below. */
+@media (max-width: 640px) {
+  .avail-card__head { padding: 18px 16px; align-items: flex-start; flex-wrap: wrap; }
+  .avail-card__body,
+  .avail-card__foot,
+  .avail-history-toggle { padding-left: 16px; padding-right: 16px; }
+  .avail-days { padding: 0 16px; }
+
+  .avail-day { grid-template-columns: minmax(0, 1fr); padding: 16px 0; }
+  .avail-day__off { grid-column: auto; padding-left: 58px; }
+  .avail-range { flex-wrap: wrap; }
+  .avail-time { flex: 1 1 130px; }
+  .avail-time__select,
+  .avail-ov-form .form-input,
+  .avail-ov-form .form-select { height: 44px; font-size: 16px; }
+  .avail-icon-btn { flex-basis: 44px; width: 44px; height: 44px; }
+  .avail-card .avail-add-btn,
+  .avail-card .avail-copy-btn { height: 44px; }
+  .avail-card .avail-card__head .btn { width: 100%; justify-content: center; min-height: 44px; }
+
+  .avail-summary__value { font-size: 26px; }
+  .avail-ov-form { grid-template-columns: minmax(0, 1fr); padding: 16px; }
+  .avail-ov-form__submit { min-height: 44px; width: 100%; }
+  .avail-ov-row { flex-wrap: wrap; gap: 12px; }
+  .avail-ov-text { flex-basis: calc(100% - 66px - 56px); }
+  .avail-tag { order: 3; margin-left: 66px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .switch,
+  .switch::after,
+  .avail-history-chevron { transition: none; }
 }
 
 /* ─── Install guide page (/install) ──────────────────────────────────────── */
