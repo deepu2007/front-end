@@ -11,7 +11,10 @@
 // rows' .table-wrap would also clip it with overflow: hidden. Tokens resolve
 // on :root, so the portalled menu still follows the dark theme.
 // It closes on Escape (focus goes back to the trigger), on an outside click,
-// and on scroll/resize, since a fixed menu would otherwise drift off its row.
+// on resize, and on a scroll that moves the trigger, since a fixed menu would
+// otherwise drift off its row. A scroll that leaves the trigger where it was
+// (one already in flight when the menu opened — the scroll event lands a frame
+// late) is ignored; it used to close the menu as soon as it had opened.
 //
 // Clicks inside are stopped from bubbling: on the Appointments list the
 // trigger sits on a row that itself opens the patient.
@@ -27,6 +30,7 @@ export default function OverflowMenu({ label, items, className = '' }) {
   const [pos, setPos]   = useState(null);
   const triggerRef = useRef(null);
   const menuRef    = useRef(null);
+  const anchorRef  = useRef(null); // trigger's rect when the menu was placed
 
   const close = useCallback((returnFocus) => {
     setOpen(false);
@@ -40,9 +44,17 @@ export default function OverflowMenu({ label, items, className = '' }) {
     const m = menuRef.current.getBoundingClientRect();
     const below = t.bottom + MENU_GAP;
     const top = below + m.height > window.innerHeight ? Math.max(MENU_GAP, t.top - MENU_GAP - m.height) : below;
+    anchorRef.current = t;
     setPos({ top, right: Math.max(MENU_GAP, window.innerWidth - t.right) });
-    menuRef.current.querySelector('[role="menuitem"]')?.focus();
   }, [open]);
+
+  // First item takes focus once the menu is placed. Not in the effect above:
+  // on the first open the menu is still visibility: hidden there (no pos yet),
+  // and a hidden element can't take focus — keyboard users were left on the
+  // trigger, with the portalled menu out of Tab reach.
+  useEffect(() => {
+    if (open && pos) menuRef.current?.querySelector('[role="menuitem"]')?.focus();
+  }, [open, pos]);
 
   useEffect(() => {
     if (!open) return undefined;
@@ -50,18 +62,25 @@ export default function OverflowMenu({ label, items, className = '' }) {
     const onPointer = (e) => {
       if (!menuRef.current?.contains(e.target) && !triggerRef.current?.contains(e.target)) close(false);
     };
-    const onMove = (e) => { if (!menuRef.current?.contains(e.target)) close(false); };
+    const onScroll = (e) => {
+      if (menuRef.current?.contains(e.target)) return;
+      const t = triggerRef.current?.getBoundingClientRect();
+      const a = anchorRef.current;
+      if (t && a && Math.abs(t.top - a.top) < 1 && Math.abs(t.left - a.left) < 1) return;
+      close(false);
+    };
+    const onResize = () => close(false);
     document.addEventListener('keydown', onKey);
     document.addEventListener('mousedown', onPointer);
     document.addEventListener('touchstart', onPointer);
-    window.addEventListener('scroll', onMove, true);
-    window.addEventListener('resize', onMove);
+    window.addEventListener('scroll', onScroll, true);
+    window.addEventListener('resize', onResize);
     return () => {
       document.removeEventListener('keydown', onKey);
       document.removeEventListener('mousedown', onPointer);
       document.removeEventListener('touchstart', onPointer);
-      window.removeEventListener('scroll', onMove, true);
-      window.removeEventListener('resize', onMove);
+      window.removeEventListener('scroll', onScroll, true);
+      window.removeEventListener('resize', onResize);
     };
   }, [open, close]);
 
