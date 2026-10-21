@@ -329,6 +329,15 @@ const ICONS = {
       <path d="M7.5 4.5 13 10l-5.5 5.5" />
     </>
   ),
+  /** Remove / clear a row — a lidded bin. */
+  trash: (
+    <>
+      <path d="M4 5.5h12" />
+      <path d="M8 5.5V4h4v1.5" />
+      <path d="M5.5 5.5 6.3 16h7.4l.8-10.5" />
+      <path d="M8.5 8.5v4.8M11.5 8.5v4.8" />
+    </>
+  ),
   /** Booking / order confirmed. */
   check: (
     <>

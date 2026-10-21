@@ -84,6 +84,16 @@ export default function DoctorAvailabilityEditor({ mode, doctorId, kind = 'docto
 
   useEffect(() => { loadWeekly(); }, [loadWeekly]);
 
+  // Phone-only disclosure state; any number of days can be open at once.
+  const [openDays, setOpenDays] = useState(() => new Set());
+  function toggleDay(day) {
+    setOpenDays(prev => {
+      const next = new Set(prev);
+      if (next.has(day)) next.delete(day); else next.add(day);
+      return next;
+    });
+  }
+
   function addRange(dayOfWeek) {
     setRanges(rs => [...rs, { clientId: nextClientId++, dayOfWeek, startTime: '09:00', endTime: '13:00' }]);
   }
@@ -189,35 +199,67 @@ export default function DoctorAvailabilityEditor({ mode, doctorId, kind = 'docto
           <div className="skeleton" style={{ height: 200, borderRadius: 'var(--radius-sm)' }} />
         ) : (
           <>
-            {DAY_ORDER.map(day => {
-              const dayRanges = ranges.filter(r => r.dayOfWeek === day);
-              return (
-                <div key={day} className="avail-day">
-                  <div className="avail-day-head">
-                    <span className="avail-day-name">{DAY_LABELS[day]}</span>
-                    <button type="button" className="btn btn-ghost btn-sm" onClick={() => addRange(day)}>+ Add range</button>
-                  </div>
-                  {dayRanges.length === 0 ? (
-                    <div style={{ fontSize: 12.5, color: 'var(--text-muted)' }}>Not working this day</div>
-                  ) : (
-                    <div className="avail-ranges">
-                      {dayRanges.map(r => (
-                        <div key={r.clientId} className="avail-range">
-                          <input type="time" className="form-input"
-                            value={r.startTime} onChange={e => updateRange(r.clientId, 'startTime', e.target.value)} />
-                          <span className="avail-range-sep">to</span>
-                          <input type="time" className="form-input"
-                            value={r.endTime} onChange={e => updateRange(r.clientId, 'endTime', e.target.value)} />
-                          <button type="button" className="btn btn-ghost btn-sm" style={{ color: 'var(--red)' }}
-                            onClick={() => removeRange(r.clientId)}>Remove</button>
+            {/* On phones each day is a collapsible row (closed by default) whose
+                summary is derived from the same unsaved `ranges` state. A closed
+                day's body is only hidden by CSS, so its inputs stay mounted and
+                no edit is lost by collapsing it. Above 768px every day is shown
+                open, as before. */}
+            <div className="avail-days">
+              {DAY_ORDER.map(day => {
+                const dayRanges = ranges.filter(r => r.dayOfWeek === day);
+                const open = openDays.has(day);
+                const bodyId = `avail-day-body-${day}`;
+                return (
+                  <div key={day} className={`avail-day${open ? ' is-open' : ''}`}>
+                    <button type="button" className="avail-day-toggle mlist-phone-only"
+                      aria-expanded={open} aria-controls={bodyId} onClick={() => toggleDay(day)}>
+                      <span className="avail-day-text">
+                        <span className="avail-day-title">{DAY_LABELS[day]}</span>
+                        <span className="avail-day-summary">
+                          {dayRanges.length === 0
+                            ? 'Not working this day'
+                            : dayRanges.map(r => `${r.startTime || '--:--'}–${r.endTime || '--:--'}`).join(' · ')}
+                        </span>
+                      </span>
+                      <Icon name="chevronRight" size={18} className="avail-day-chevron" />
+                    </button>
+                    <div id={bodyId} className="avail-day-body">
+                      <div className="avail-day-head mlist-desktop-only">
+                        <span className="avail-day-name">{DAY_LABELS[day]}</span>
+                        <button type="button" className="btn btn-ghost btn-sm" onClick={() => addRange(day)}>+ Add range</button>
+                      </div>
+                      {dayRanges.length === 0 ? (
+                        <div className="mlist-desktop-only" style={{ fontSize: 12.5, color: 'var(--text-muted)' }}>Not working this day</div>
+                      ) : (
+                        <div className="avail-ranges">
+                          {dayRanges.map(r => (
+                            <div key={r.clientId} className="avail-range">
+                              <input type="time" className="form-input" aria-label="From"
+                                value={r.startTime} onChange={e => updateRange(r.clientId, 'startTime', e.target.value)} />
+                              <span className="avail-range-sep">to</span>
+                              <input type="time" className="form-input" aria-label="To"
+                                value={r.endTime} onChange={e => updateRange(r.clientId, 'endTime', e.target.value)} />
+                              <button type="button" className="btn btn-ghost btn-sm mlist-desktop-only" style={{ color: 'var(--red)' }}
+                                onClick={() => removeRange(r.clientId)}>Remove</button>
+                              <button type="button" className="avail-icon-btn avail-icon-btn--danger mlist-phone-only"
+                                aria-label={`Remove ${r.startTime} to ${r.endTime} on ${DAY_LABELS[day]}`}
+                                onClick={() => removeRange(r.clientId)}>
+                                <Icon name="trash" size={18} />
+                              </button>
+                            </div>
+                          ))}
                         </div>
-                      ))}
+                      )}
+                      <button type="button" className="btn btn-secondary btn-sm avail-add-btn mlist-phone-only"
+                        onClick={() => addRange(day)}>
+                        <Icon name="plus" size={16} /> Add hours
+                      </button>
                     </div>
-                  )}
-                </div>
-              );
-            })}
-            <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 4 }}>
+                  </div>
+                );
+              })}
+            </div>
+            <div className="avail-save-row" style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 4 }}>
               <button type="button" className="btn btn-primary" disabled={weeklySaving} onClick={saveWeekly}>
                 {weeklySaving ? 'Saving…' : '✓ Save weekly schedule'}
               </button>
@@ -234,7 +276,7 @@ export default function DoctorAvailabilityEditor({ mode, doctorId, kind = 'docto
       {/* ── Overrides ── */}
       <div className="card">
         <div className="card-title">Days off &amp; custom hours</div>
-        <form onSubmit={saveOverride} className="form-grid" style={{ marginBottom: 16 }}>
+        <form onSubmit={saveOverride} className="form-grid avail-ov-form" style={{ marginBottom: 16 }}>
           <div className="form-group">
             <label className="form-label">Date</label>
             <input type="date" className="form-input" value={ovDate} onChange={e => setOvDate(e.target.value)} />
@@ -281,21 +323,31 @@ export default function DoctorAvailabilityEditor({ mode, doctorId, kind = 'docto
         ) : overrides.length === 0 ? (
           <div style={{ fontSize: 12.5, color: 'var(--text-muted)' }}>No days off or custom hours in the next 90 days.</div>
         ) : (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+          // Desktop: tinted rows, "date — what (reason)" on one line. Phones: one
+          // bordered card, the date, what and reason each on their own line.
+          <div className="avail-ov-list">
             {overrides.map(o => (
-              <div key={o.date} style={{
-                display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-                padding: '8px 12px', borderRadius: 'var(--radius-sm)', background: 'var(--bg-subtle)',
-              }}>
-                <div style={{ fontSize: 13 }}>
-                  <strong>{o.date}</strong>{' — '}
-                  {o.blocked
-                    ? 'Blocked'
-                    : (o.ranges || []).map(r => `${toInputTime(r.startTime)}-${toInputTime(r.endTime)}`).join(', ')}
-                  {o.reason && <span style={{ color: 'var(--text-muted)' }}> ({o.reason})</span>}
+              <div key={o.date} className="avail-ov-row">
+                <div className="avail-ov-text">
+                  <strong className="avail-ov-date">{o.date}</strong>
+                  <span className="avail-ov-sep">{' — '}</span>
+                  <span className="avail-ov-what">
+                    {o.blocked
+                      ? 'Blocked'
+                      : (o.ranges || []).map(r => `${toInputTime(r.startTime)}-${toInputTime(r.endTime)}`).join(', ')}
+                  </span>
+                  {o.reason && (
+                    <span className="avail-ov-reason">
+                      <span className="avail-ov-sep"> (</span>{o.reason}<span className="avail-ov-sep">)</span>
+                    </span>
+                  )}
                 </div>
-                <button type="button" className="btn btn-ghost btn-sm" onClick={() => handleClearOverride(o.date)}>
+                <button type="button" className="btn btn-ghost btn-sm mlist-desktop-only" onClick={() => handleClearOverride(o.date)}>
                   Clear
+                </button>
+                <button type="button" className="avail-icon-btn mlist-phone-only" aria-label={`Clear ${o.date}`}
+                  onClick={() => handleClearOverride(o.date)}>
+                  <Icon name="trash" size={18} />
                 </button>
               </div>
             ))}

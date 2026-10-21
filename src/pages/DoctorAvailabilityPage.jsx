@@ -39,7 +39,7 @@ export default function DoctorAvailabilityPage() {
       <span className="back-link fade-in-up" onClick={() => navigate('/doctors')}>
         ← Back to Doctors
       </span>
-      <div style={{ fontSize: 13, color: 'var(--text-secondary)', margin: '12px 0 20px', lineHeight: 1.6 }}>
+      <div className="avail-intro" style={{ margin: '12px 0 20px' }}>
         Editing {name}'s working hours and days off. Patients see this immediately
         when booking, and {name.startsWith('Dr.') ? name : `Dr. ${name}`} can also edit it themselves from their own portal.
       </div>
