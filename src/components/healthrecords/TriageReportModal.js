@@ -892,6 +892,35 @@ function RiskSummary({ triage, markers, showScore = true }) {
   );
 }
 
+/** Patient-view header: the report's Health score, 100 − the risk score (the
+ *  same framing and arithmetic as the patient app's Health Score graph, so the
+ *  two never disagree), drawn like the staff Risk Score ring but climbing as the
+ *  patient is better off. Colour follows the underlying risk band. Nothing when
+ *  the report has no headline score. */
+function HealthScoreRing({ triage }) {
+  const risk = headlineScore(triage);
+  if (risk == null) return null;
+  const health = Math.max(0, Math.min(100, 100 - risk));
+  const rs = 7, ringSize = 86;
+  const r2 = (ringSize - rs) / 2;
+  const C2 = 2 * Math.PI * r2;
+  const color = risk >= 70 ? 'var(--rpt-bad)' : risk >= 40 ? 'var(--rpt-warn)' : 'var(--rpt-good)';
+  return (
+    <div className="rpt-ring" role="img" aria-label={`Health score ${health} out of 100`}>
+      <svg width={ringSize} height={ringSize} aria-hidden="true">
+        <circle cx={ringSize/2} cy={ringSize/2} r={r2} fill="none" stroke="var(--rpt-line)" strokeWidth={rs} />
+        <circle cx={ringSize/2} cy={ringSize/2} r={r2} fill="none" stroke={color} strokeWidth={rs}
+          strokeDasharray={C2} strokeDashoffset={C2 * (1 - health / 100)} strokeLinecap="round"
+          transform={`rotate(-90 ${ringSize/2} ${ringSize/2})`} />
+      </svg>
+      <div>
+        <div className="rpt-ring-score">{health}<sup>/100</sup></div>
+        <div className="rpt-ring-label">Health Score</div>
+      </div>
+    </div>
+  );
+}
+
 /** "Flagged by (your/the) doctor": the markers the treating doctor flagged on
  *  this report (triage.highlightedMarkers), shown on the Overview tab in place
  *  of Key Biomarkers. Each is joined to its scored row (m3.scored, by canonical
@@ -3068,6 +3097,7 @@ export default function TriageReportModal({
             </div>
             {readOnly ? (
               <div className="rpt-ph-right">
+                <HealthScoreRing triage={triageResult} />
                 <div className="rpt-ph-date">
                   <div className="rpt-ss-l">Blood draw date</div>
                   <div className="rpt-ss-v">{fmtLong(healthRecord?.drawDate)}</div>
@@ -3099,7 +3129,7 @@ export default function TriageReportModal({
           <div className="rpt-tab-panel">
             {tab === 'overview'    && <OverviewTab    triage={triageResult} markers={markers} missing={allMissing} m3={m3Evidence} readOnly={readOnly}
               scoreGraph={journey && (journey.milestones || []).some(m => m.score != null)
-                ? <HealthScoreHero patient={patient} journey={journey} showGreeting={false} allowMetricToggle />
+                ? <HealthScoreHero patient={patient} journey={journey} showGreeting={false} allowMetricToggle={!readOnly} />
                 : null} />}
             {tab === 'deterministic' && <DeterministicMarkersTab m3={m3Evidence} triage={triageResult} readOnly={readOnly} />}
             {tab === 'risk' && !readOnly && <RiskErrorBoundary><RiskTab triage={triageResult} markers={markers} /></RiskErrorBoundary>}
