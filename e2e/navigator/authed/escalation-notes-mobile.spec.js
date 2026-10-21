@@ -1,6 +1,6 @@
 // e2e/navigator/authed/escalation-notes-mobile.spec.js
 //
-// Covers the phone layout of the Notes tab on Escalations & Notes
+// Covers the phone layout of the Notes tab on Recommendation and Escalations
 // (NavigatorEscalationsPage.jsx + OpenNotesList.jsx, the "Open-notes rows —
 // phone layout" block in index.css). Below 768px each note is a bordered card:
 // patient name with the sentence-case priority chip on line 1, the free-text
@@ -69,8 +69,8 @@ const rows = page => page.getByTestId('note-row-link');
 async function openNotes(page, theme = 'LIGHT') {
   await page.goto('/escalations');
   await expect(page.locator('.app-shell')).toHaveAttribute('data-theme', theme.toLowerCase());
-  await expect(page).toHaveTitle('Escalations & Notes — Previu');
-  const tablist = page.getByRole('tablist', { name: 'Escalations and notes' });
+  await expect(page).toHaveTitle('Recommendation and Escalations — Previu');
+  const tablist = page.getByRole('tablist', { name: 'Recommendation and Escalations' });
   await tablist.getByRole('tab', { name: /^Notes/ }).click();
   await expect(rows(page)).toHaveCount(NOTES.length, { timeout: 15_000 });
   await expect(tablist.getByRole('tab', { name: `Notes (${NOTES.length})` })).toBeVisible();
@@ -127,7 +127,7 @@ function contrastOf(el) {
   return { ratio: (Math.max(fg, b) + 0.05) / (Math.min(fg, b) + 0.05), bgLum: b };
 }
 
-test.describe('Escalations & Notes, Notes tab — phone layout', () => {
+test.describe('Recommendation and Escalations, Notes tab — phone layout', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
 
   test('each note: name and chip on one line, the note in at most 3 lines, one left edge', async ({ page }) => {
@@ -195,7 +195,7 @@ test.describe('Escalations & Notes, Notes tab — phone layout', () => {
     await stubPage(page);
     await openNotes(page);
 
-    await expect(page.locator('.page-title')).toHaveText('Escalations & Notes');
+    await expect(page.locator('.page-title')).toHaveText('Recommendation and Escalations');
     await expect(page.locator('.page-subtitle')).toBeHidden();
     await expect(page.locator('.notes-panel > .card-title')).toBeHidden();
 
@@ -266,7 +266,7 @@ test.describe('Escalations & Notes, Notes tab — phone layout', () => {
   }
 });
 
-test.describe('Escalations & Notes, Notes tab — desktop layout unchanged', () => {
+test.describe('Recommendation and Escalations, Notes tab — desktop layout unchanged', () => {
   test.use({ viewport: { width: 1280, height: 900 } });
 
   test('at 1280px rows are the plain card row: note, then name · due date, uppercase chip', async ({ page }) => {

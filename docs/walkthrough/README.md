@@ -17,7 +17,7 @@ Two shorter decks reuse the same slides for one portal each:
 Slides carry the same QA SCREENSHOT / SIMULATED DATA tags as the patient journey deck. QA slides show QA patient data.
 
 ## Which slides use QA screenshots
-The QA slides use the latest walkthrough run (run 37291697446, 5 Oct 2026), so they show the current UI (for example the "Escalations & Notes" page). The two exceptions are the doctor's dashboard and the doctor's AI report review, which keep an earlier capture because the doctor's review queue is now empty (those reports have been reviewed).
+The QA slides use the latest walkthrough run (run 37291697446, 5 Oct 2026), so they show the current UI (for example the "Recommendation and Escalations" page). The two exceptions are the doctor's dashboard and the doctor's AI report review, which keep an earlier capture because the doctor's review queue is now empty (those reports have been reviewed).
 
 Each slide carries a tag: **QA SCREENSHOT** (captured from the QA environment by the walkthrough e2e suite, `e2e/walkthrough/`, with QA patient data) or **SIMULATED DATA** (the real app on a simulated backend with fictional data).
 

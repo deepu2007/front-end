@@ -1,6 +1,6 @@
 // src/components/OpenNotesList.jsx
 //
-// The "Notes" tab of Escalations & Notes (doctor and navigator portals): open
+// The "Notes" tab of Recommendation and Escalations (doctor and navigator portals): open
 // action items across patients that are NOT part of an escalation. The backend
 // (GET /doctor/action-items/open) already drops the triage/escalation-generated
 // ones and scopes by role, so this is just the list. Each row opens the
