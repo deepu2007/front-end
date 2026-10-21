@@ -59,7 +59,8 @@ test('10b Dashboard', async ({ page }) => {
 });
 
 test('22b AI report review (navigator)', async ({ page }) => {
-  await open(page, '/dashboard');
+  // The review queue is the "AI Actions to Review" tab of Escalations & Notes; the dashboard only shows its count.
+  await open(page, '/escalations?tab=ai');
   const row = page.locator('#report-reviews button.card-row').first();
   await requireVisible(test, row, 'No AI report waiting for review in this navigator\'s queue');
   await row.click();
