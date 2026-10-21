@@ -1,11 +1,22 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { AppShell } from '../components/Layout';
 import { labTestOrderAPI } from '../services/api';
 import { STATUS_COLORS, minsUntilViewable } from '../utils/labTestUtils';
 import Icon from '../components/Icon';
+import OverflowMenu from '../components/OverflowMenu';
+import { displayPatientCode } from '../utils/patientCode';
 
 const BREADCRUMBS = [{ label: 'Lab Tests' }];
+
+// Phone layout (max-width 768px) — see the "Lab Tests list — phone layout"
+// block at the end of index.css. Everything tagged lab-mlist-* is restyled
+// there, and the mlist-phone-only / mlist-desktop-only pieces show on one side
+// of the breakpoint only; the desktop table is untouched.
+const sentenceCase = (s = '') => s.charAt(0).toUpperCase() + s.slice(1).toLowerCase().replace(/_/g, ' ');
+const createdLabel = (t) => (t.createdAt
+  ? new Date(t.createdAt).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })
+  : '');
 
 export default function LabTestListPage() {
   const navigate = useNavigate();
@@ -103,19 +114,24 @@ export default function LabTestListPage() {
 
   return (
     <AppShell breadcrumbs={BREADCRUMBS}>
-      <div className="page-header fade-in-up">
-        <div>
+      <div className="page-header mlist-header fade-in-up">
+        <div className="mlist-header-text">
           <div className="page-title">Lab Tests</div>
-          <div className="page-subtitle">Order, track, and manage patient lab tests</div>
+          <div className="page-subtitle mlist-desktop-only">Order, track, and manage patient lab tests</div>
+          {(!loading || stats.total > 0) && (
+            <div className="mlist-count mlist-phone-only">{stats.total} lab test{stats.total !== 1 ? 's' : ''}</div>
+          )}
         </div>
         <div className="page-actions">
-          <button className="btn btn-primary" onClick={() => navigate('/lab-tests/new')}>
-            + Create Lab Test
+          <button className="btn btn-primary mlist-primary" onClick={() => navigate('/lab-tests/new')}>
+            <span className="mlist-desktop-only">+ Create Lab Test</span>
+            <span className="mlist-phone-only mlist-btn-label"><Icon name="plus" size={16} /> Create lab test</span>
           </button>
         </div>
       </div>
 
-      <div className="stats-row fade-in-up delay-1">
+      {/* One bordered strip on phones (mlist-stats), four cards on desktop. */}
+      <div className="stats-row mlist-stats fade-in-up delay-1">
         <div className="stat-card">
           <div className="stat-label">Total Lab Tests</div>
           <div className="stat-value">{stats.total}</div>
@@ -150,28 +166,36 @@ export default function LabTestListPage() {
         </div>
       )}
 
-      <div className="toolbar fade-in-up delay-2">
+      <div className="toolbar mlist-toolbar fade-in-up delay-2">
         <div className="search-input-wrap">
+          <label className="mlist-sr-only" htmlFor="lab-test-search">Search lab tests</label>
           <span className="search-icon"><Icon name="search" size={15} /></span>
+          {/* The fields LabTestOrderSpecifications searches. */}
           <input
+            id="lab-test-search"
             className="search-input"
-            placeholder="Search by patient, plan, test code, or Thyrocare order ID…"
+            placeholder="Search by patient, plan, test code, order ID, patient code or phone…"
             value={search}
             onChange={e => setSearch(e.target.value)}
           />
         </div>
-        {['ALL', 'ORDERED', 'COLLECTED', 'COMPLETED', 'CANCELLED'].map(s => (
-          <button
-            key={s}
-            className={`btn btn-sm ${statusFilter === s ? 'btn-primary' : 'btn-ghost'}`}
-            onClick={() => setStatus(s)}
-          >
-            {s === 'ALL' ? 'All Status' : s.charAt(0) + s.slice(1).toLowerCase()}
-          </button>
-        ))}
+        {/* display: contents on desktop, so the chips stay toolbar items
+            there; on phones this is their own horizontally scrolling line. */}
+        <div className="mlist-chips" role="group" aria-label="Filter by status">
+          {['ALL', 'ORDERED', 'COLLECTED', 'COMPLETED', 'CANCELLED'].map(s => (
+            <button
+              key={s}
+              className={`btn btn-sm mlist-chip ${statusFilter === s ? 'btn-primary' : 'btn-ghost'}`}
+              aria-pressed={statusFilter === s}
+              onClick={() => setStatus(s)}
+            >
+              {s === 'ALL' ? 'All Status' : s.charAt(0) + s.slice(1).toLowerCase()}
+            </button>
+          ))}
+        </div>
       </div>
 
-      <div className="table-wrap fade-in-up delay-3">
+      <div className="table-wrap lab-mlist fade-in-up delay-3">
         <table>
           <thead>
             <tr>
@@ -209,18 +233,49 @@ export default function LabTestListPage() {
                   </div>
                 </td>
               </tr>
-            ) : filtered.map(t => (
-              <tr key={t.id}>
-                <td>
+            ) : filtered.map(t => {
+              const orderId  = t.partnerOrderId || t.partner?.orderId;
+              const plan     = t.planDisplayName || t.plan || t.planName;
+              const metaTail = [orderId, createdLabel(t)].filter(Boolean).join(' · ');
+              // partnerOrderSyncedAt is when Thyrocare actually learned about
+              // this order — for a synced order (see handleSyncToPartner)
+              // that's well after t.createdAt (the LOCAL order's original,
+              // possibly much older, creation time). Gating the lock on
+              // createdAt alone let a navigator click "View order" right
+              // after a successful sync, before Thyrocare finished indexing
+              // the order, and hit its own "accepted but still syncing" error.
+              const minsLeft = orderId ? minsUntilViewable(t.partnerOrderSyncedAt || t.createdAt) : 0;
+              const locked   = minsLeft > 0;
+              const syncing  = syncingId === (t.testCode || t.id);
+              // Phones: the row's "⋯" menu carries what the Actions column holds.
+              const menuItems = [
+                locked && { label: `Order opens in ~${minsLeft} min`, disabled: true, onSelect: () => {} },
+                !orderId && { label: syncing ? 'Syncing…' : 'Sync to Thyrocare', disabled: syncing, onSelect: () => handleSyncToPartner(t) },
+                t.patientId && { label: 'View patient', onSelect: () => navigate(`/patients/${t.patientId}`) },
+              ].filter(Boolean);
+              return (
+              <tr key={t.id} className="lab-mlist-row">
+                <td className="lab-mlist-c-order">
                   <span className="mono" title="Thyrocare partner order ID">
-                    {t.partnerOrderId || t.partner?.orderId || '—'}
+                    {orderId || '—'}
                   </span>
                 </td>
-                <td>
-                  <div style={{ fontWeight: 700 }}>{t.patientName || '—'}</div>
-                  <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 2 }}>
-                    {t.patientCode || ''}{t.patientPhone ? ` · ${t.patientPhone}` : ''}
+                <td className="lab-mlist-c-main">
+                  <div className="lab-mlist-name">{t.patientName || '—'}</div>
+                  <div className="lab-mlist-sub">
+                    {[displayPatientCode(t.patientCode), t.patientPhone].filter(Boolean).join(' · ')}
                   </div>
+                  {/* The plan name is what clips, so the order ID and date stay readable. */}
+                  <div className="lab-mlist-meta mlist-phone-only">
+                    {plan && <span className="lab-mlist-meta-plan">{plan}</span>}
+                    {metaTail && <span className="lab-mlist-meta-tail">{plan ? ` · ${metaTail}` : metaTail}</span>}
+                  </div>
+                  {/* Phones: stretched over the row, so the whole row opens the order. */}
+                  {orderId && !locked && (
+                    <Link className="lab-mlist-link mlist-phone-only" to={`/lab-tests/orders/${orderId}`}
+                      data-testid="lab-order-row-link"
+                      aria-label={`Open lab order for ${t.patientName || 'this patient'}`} />
+                  )}
                 </td>
                 {/* DEF-005 / TC-N020 — "Raw Thyrocare SKUs visible in Navigator
                     catalog." planName is the lab partner's own product name,
@@ -228,57 +283,43 @@ export default function LabTestListPage() {
                     "AAROGYAM 1.1". planDisplayName is the Previu-branded name
                     the server resolves from the panel tier — prefer it, and keep
                     planName only as a last resort so a row never renders blank. */}
-                <td>{t.planDisplayName || t.plan || t.planName || '—'}</td>
-                <td>{t.noOfTests ?? t.testsIncluded?.length ?? '—'}</td>
-                <td>
+                <td className="lab-mlist-c-plan">{plan || '—'}</td>
+                <td className="lab-mlist-c-tests">{t.noOfTests ?? t.testsIncluded?.length ?? '—'}</td>
+                <td className="lab-mlist-c-price">
                   {t.price != null
                     ? `${t.currency === 'INR' ? '₹' : (t.currency || '')}${Number(t.price).toLocaleString('en-IN')}`
                     : '—'}
                 </td>
-                <td>
-                  {t.createdAt
-                    ? new Date(t.createdAt).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })
-                    : '—'}
-                </td>
-                <td>
+                <td className="lab-mlist-c-date">{createdLabel(t) || '—'}</td>
+                <td className="lab-mlist-c-status">
                   <span className={`badge ${STATUS_COLORS[t.status] || 'badge-pending'}`}>
-                    {t.status || 'Ordered'}
+                    <span className="mlist-desktop-only">{t.status || 'Ordered'}</span>
+                    <span className="mlist-phone-only">{sentenceCase(t.status || 'Ordered')}</span>
                   </span>
                 </td>
-                <td>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 6, alignItems: 'flex-start' }}>
-                    {(t.partnerOrderId || t.partner?.orderId) && (() => {
-                      // partnerOrderSyncedAt is when Thyrocare actually learned about
-                      // this order — for a synced order (see handleSyncToPartner)
-                      // that's well after t.createdAt (the LOCAL order's original,
-                      // possibly much older, creation time). Gating the lock on
-                      // createdAt alone let a navigator click "View order" right
-                      // after a successful sync, before Thyrocare finished indexing
-                      // the order, and hit its own "accepted but still syncing" error.
-                      const minsLeft = minsUntilViewable(t.partnerOrderSyncedAt || t.createdAt);
-                      const locked   = minsLeft > 0;
-                      return (
-                        <button
-                          type="button"
-                          className="btn btn-primary btn-sm"
-                          onClick={() => navigate(`/lab-tests/orders/${t.partnerOrderId || t.partner.orderId}`)}
-                          disabled={locked}
-                          title={locked ? `Thyrocare is processing this order. Try again in ~${minsLeft} min.` : undefined}
-                          style={locked ? { opacity: 0.5, cursor: 'not-allowed' } : undefined}
-                        >
-                          {locked ? `~${minsLeft}m` : 'View order →'}
-                        </button>
-                      );
-                    })()}
-                    {!(t.partnerOrderId || t.partner?.orderId) && (
+                <td className="lab-mlist-c-end">
+                  <div className="mlist-desktop-only" style={{ display: 'flex', flexDirection: 'column', gap: 6, alignItems: 'flex-start' }}>
+                    {orderId && (
+                      <button
+                        type="button"
+                        className="btn btn-primary btn-sm"
+                        onClick={() => navigate(`/lab-tests/orders/${orderId}`)}
+                        disabled={locked}
+                        title={locked ? `Thyrocare is processing this order. Try again in ~${minsLeft} min.` : undefined}
+                        style={locked ? { opacity: 0.5, cursor: 'not-allowed' } : undefined}
+                      >
+                        {locked ? `~${minsLeft}m` : 'View order →'}
+                      </button>
+                    )}
+                    {!orderId && (
                       <button
                         type="button"
                         className="btn btn-secondary btn-sm"
                         onClick={() => handleSyncToPartner(t)}
-                        disabled={syncingId === (t.testCode || t.id)}
+                        disabled={syncing}
                         title="No Thyrocare order was created for this booking yet — retry pushing it to Thyrocare"
                       >
-                        {syncingId === (t.testCode || t.id) ? 'Syncing…' : 'Sync to Thyrocare'}
+                        {syncing ? 'Syncing…' : 'Sync to Thyrocare'}
                       </button>
                     )}
                     {t.patientId && (
@@ -291,9 +332,20 @@ export default function LabTestListPage() {
                       </button>
                     )}
                   </div>
+                  {menuItems.length > 0 && (
+                    <OverflowMenu
+                      className="mlist-phone-only"
+                      label={`More actions for ${t.patientName || 'this order'}`}
+                      items={menuItems}
+                    />
+                  )}
+                  {orderId && !locked && (
+                    <span className="mlist-chevron mlist-phone-only" aria-hidden="true"><Icon name="chevronRight" size={18} /></span>
+                  )}
                 </td>
               </tr>
-            ))}
+              );
+            })}
           </tbody>
         </table>
         <div className="table-footer">

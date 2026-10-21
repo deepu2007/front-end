@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { AppShell } from '../components/Layout';
 import { patientAPI, doctorAPI } from '../services/api';
+import { displayPatientCode } from '../utils/patientCode';
 
 const EMPTY_FORM = {
   firstName: '', lastName: '', dateOfBirth: '', gender: '',
@@ -31,7 +32,7 @@ export default function PatientFormPage() {
     if (isEdit) {
       patientAPI.get(id).then(r => {
         const p = r.data;
-        setPatCode(p.patientCode || `PRV-${String(p.id).padStart(5,'0')}`);
+        setPatCode(displayPatientCode(p.patientCode));
         setForm({
           firstName:              p.firstName || '',
           lastName:               p.lastName || '',
