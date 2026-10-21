@@ -925,7 +925,7 @@ function FlaggedMarkersCard({ triage, m3, readOnly = false }) {
   );
 }
 
-function OverviewTab({ triage, markers, missing, m3, hideAcuteAlert = false, readOnly = false }) {
+function OverviewTab({ triage, markers, missing, m3, hideAcuteAlert = false, readOnly = false, scoreGraph = null }) {
   // When the doctor has flagged markers, those replace the generic Key
   // Biomarkers cards; otherwise the Key Biomarkers show as before.
   const hasFlagged = (triage?.highlightedMarkers || []).length > 0;
@@ -962,6 +962,9 @@ function OverviewTab({ triage, markers, missing, m3, hideAcuteAlert = false, rea
           <RiskSummary triage={triage} markers={markers} />
         </div>
       )}
+
+      {/* The Health Score graph from the patient's Overview tab (journey data); only passed when a scored report exists. */}
+      {scoreGraph && <div style={{ marginBottom:20 }}>{scoreGraph}</div>}
 
       {/* Doctor-flagged markers, or (when none are flagged) the key biomarker cards */}
       {hasFlagged && <FlaggedMarkersCard triage={triage} m3={m3} readOnly={readOnly} />}
@@ -3094,7 +3097,10 @@ export default function TriageReportModal({
 
           {/* Tab panels */}
           <div className="rpt-tab-panel">
-            {tab === 'overview'    && <OverviewTab    triage={triageResult} markers={markers} missing={allMissing} m3={m3Evidence} readOnly={readOnly} />}
+            {tab === 'overview'    && <OverviewTab    triage={triageResult} markers={markers} missing={allMissing} m3={m3Evidence} readOnly={readOnly}
+              scoreGraph={journey && (journey.milestones || []).some(m => m.score != null)
+                ? <HealthScoreHero patient={patient} journey={journey} showGreeting={false} allowMetricToggle />
+                : null} />}
             {tab === 'deterministic' && <DeterministicMarkersTab m3={m3Evidence} triage={triageResult} readOnly={readOnly} />}
             {tab === 'risk' && !readOnly && <RiskErrorBoundary><RiskTab triage={triageResult} markers={markers} /></RiskErrorBoundary>}
             {tab === 'trajectory'  && <TrajectoryTab  triage={triageResult} markers={markers} history={triageHistory} healthRecord={healthRecord} patient={patient} journey={journey} readOnly={readOnly} />}
