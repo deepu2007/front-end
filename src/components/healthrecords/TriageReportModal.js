@@ -2989,8 +2989,8 @@ export default function TriageReportModal({
           <div className="rpt-chrome-actions">
             {!readOnlyProp && (
               <div role="group" aria-label="Report view" className="rpt-seg">
-                <button type="button" className={`rpt-btn ${viewAsPatient ? '' : 'primary'}`} aria-pressed={!viewAsPatient} onClick={() => switchView(false)}>Staff view</button>
                 <button type="button" className={`rpt-btn ${viewAsPatient ? 'primary' : ''}`} aria-pressed={viewAsPatient} onClick={() => switchView(true)}>Patient view</button>
+                <button type="button" className={`rpt-btn ${viewAsPatient ? '' : 'primary'}`} aria-pressed={!viewAsPatient} onClick={() => switchView(false)}>Staff view</button>
               </div>
             )}
             <label style={{ display:'inline-flex', alignItems:'center', gap:6, marginRight:6, fontSize:12, cursor:'pointer' }}>
@@ -3017,8 +3017,8 @@ export default function TriageReportModal({
                 <div className="rpt-hd-actions">
                   {!readOnlyProp && (
                     <div role="group" aria-label="Report view" className="rpt-seg">
-                      <button type="button" className={`rpt-btn ${viewAsPatient ? '' : 'primary'}`} aria-pressed={!viewAsPatient} onClick={() => switchView(false)}>Staff view</button>
                       <button type="button" className={`rpt-btn ${viewAsPatient ? 'primary' : ''}`} aria-pressed={viewAsPatient} onClick={() => switchView(true)}>Patient view</button>
+                      <button type="button" className={`rpt-btn ${viewAsPatient ? '' : 'primary'}`} aria-pressed={!viewAsPatient} onClick={() => switchView(false)}>Staff view</button>
                     </div>
                   )}
                   <button type="button" className="rpt-btn-lg" onClick={handleDownload}>⤓ Export report</button>
