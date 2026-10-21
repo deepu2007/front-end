@@ -19,13 +19,16 @@ import { reportReviewAPI } from '../services/reportReviewApi';
 import { doctorLifestyleItemAPI } from '../services/doctorApi';
 import { useAuth } from '../context/AuthContext';
 import Icon from './Icon';
+import { matchesQuery } from '../utils/searchMatch';
 
 const RISK_BADGE = { HIGH: 'badge-critical', CRITICAL: 'badge-critical', MODERATE: 'badge-moderate', LOW: 'badge-low' };
 const URGENCY_COPY = { IMMEDIATE: 'Doctor attention: immediately', THIS_WEEK: 'Doctor attention: this week' };
 
 const fmtDate = d => (d ? new Date(d).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : '—');
 
-export function usePendingReviews() {
+// `enabled: false` skips the fetch, for a caller that already holds the result
+// and hands it to <ReportReviewCard reviews={…}>.
+export function usePendingReviews(enabled = true) {
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
@@ -42,7 +45,7 @@ export function usePendingReviews() {
     }
   }, []);
 
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => { if (enabled) load(); }, [load, enabled]);
   return { items, setItems, loading, failed, reload: load };
 }
 
@@ -617,12 +620,20 @@ function ReviewPanel({ item, onDone }) {
   );
 }
 
-export default function ReportReviewCard({ limit = 5 }) {
+// Two ways to place it: the default is a card with its own title (doctor home);
+// `bare` drops the card chrome and title, always renders, and takes `query` to
+// filter by patient — for use as a tab body (navigator Escalations & Notes).
+// `reviews` is an already-loaded usePendingReviews() result, so a parent that
+// shows the count doesn't fetch twice.
+export default function ReportReviewCard({ limit = 5, bare = false, query = '', reviews }) {
   const navigate = useNavigate();
   const { user } = useAuth();
   const isDoctor = user?.role === 'DOCTOR';
-  const { items, setItems, loading, failed } = usePendingReviews();
-  const { reviewed, reloadReviewed } = useReviewHistory();
+  const own = usePendingReviews(!reviews);
+  const { items: allItems, setItems, loading, failed } = reviews || own;
+  const items = useMemo(() => allItems.filter(i => matchesQuery(query, i.patientName)), [allItems, query]);
+  const { reviewed: allReviewed, reloadReviewed } = useReviewHistory();
+  const reviewed = useMemo(() => allReviewed.filter(r => matchesQuery(query, r.patientName)), [allReviewed, query]);
   const queue = useLifestyleQueue(isDoctor);
   const [tab, setTab] = useState('review'); // review | reviewed | recs
   const [openId, setOpenId] = useState(null);
@@ -636,7 +647,7 @@ export default function ReportReviewCard({ limit = 5 }) {
     setNotice(`Review recorded for ${item.patientName}${actionCount ? ` · ${actionCount} action${actionCount === 1 ? '' : 's'} added to the care plan` : ''}. It is now under Reviewed.`);
   }
 
-  const nothingToShow = !loading && !failed && items.length === 0 && reviewed.length === 0
+  const nothingToShow = !bare && !loading && !failed && items.length === 0 && reviewed.length === 0
     && queue.pendingTotal === 0 && !queue.q && queue.reviewed.length === 0 && !notice;
   if (nothingToShow) return null;
 
@@ -647,10 +658,12 @@ export default function ReportReviewCard({ limit = 5 }) {
   ];
 
   return (
-    <div className="card fade-in-up" id="report-reviews" style={{ marginBottom: 24 }}>
-      <div className="card-title">
-        AI Actions to Review {items.length > 0 && <span className="badge badge-moderate">{items.length}</span>}
-      </div>
+    <div className={bare ? undefined : 'card fade-in-up'} id="report-reviews" style={bare ? undefined : { marginBottom: 24 }}>
+      {!bare && (
+        <div className="card-title">
+          AI Actions to Review {items.length > 0 && <span className="badge badge-moderate">{items.length}</span>}
+        </div>
+      )}
       <div className="tabs-bar" role="tablist">
         {tabs.map(t => (
           <button key={t.key} type="button" role="tab" aria-selected={tab === t.key}
@@ -670,7 +683,11 @@ export default function ReportReviewCard({ limit = 5 }) {
 
       {tab === 'review' && (loading ? <div className="skeleton skeleton--row" /> : (
         <div className="card-list">
-          {items.length === 0 && !failed && <div className="card-row-meta">Nothing waiting for review.</div>}
+          {items.length === 0 && !failed && (
+            <div className="card-row-meta">
+              {query.trim() && allItems.length > 0 ? 'No reports match your search.' : 'Nothing waiting for review.'}
+            </div>
+          )}
           {items.slice(0, limit).map(item => {
             const level = (item.riskLevel || '').toUpperCase();
             const open = openId === item.triageResultId;

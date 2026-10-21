@@ -9,13 +9,20 @@
 //
 // The Dashboard no longer embeds the queue — it shows the counts and links here.
 //
+// Three tabs: Escalations, Notes, and AI Actions to Review (the reports the AI
+// has flagged for a navigator to look at; the dashboard shows its count and
+// links to ?tab=ai). One search box filters whichever tab is open, in the browser.
+//
 // The overdue count in the header is a light separate fetch, refreshed through
 // the queue's onChanged callback.
 
 import React, { useState, useEffect, useCallback } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { AppShell } from '../components/Layout';
 import EscalationQueue from '../components/EscalationQueue';
-import OpenNotesList from '../components/OpenNotesList';
+import OpenNotesList, { PRIORITY_OPTIONS } from '../components/OpenNotesList';
+import ReportReviewCard, { usePendingReviews } from '../components/ReportReviewCard';
+import ListSearch from '../components/ListSearch';
 import { doctorEscalationAPI } from '../services/doctorApi';
 import { SLA_HOURS, isSlaBreached } from '../utils/escalationState';
 
@@ -23,7 +30,11 @@ export default function NavigatorEscalationsPage() {
   // null = unknown (loading, or the count could not be fetched): the badge is
   // simply omitted rather than showing a wrong zero.
   const [overdue, setOverdue] = useState(null);
-  const [tab, setTab] = useState('escalations'); // escalations | notes
+  const [params] = useSearchParams();
+  const [tab, setTab] = useState(params.get('tab') === 'ai' ? 'ai' : 'escalations'); // escalations | notes | ai
+  const [query, setQuery] = useState('');
+  const [priority, setPriority] = useState('ALL'); // notes tab only
+  const reviews = usePendingReviews();
   const [noteCount, setNoteCount] = useState(null);
 
   useEffect(() => {
@@ -66,7 +77,24 @@ export default function NavigatorEscalationsPage() {
           onClick={() => setTab('notes')}>
           Notes{noteCount != null ? ` (${noteCount})` : ''}
         </button>
+        <button type="button" role="tab" aria-selected={tab === 'ai'}
+          className={`tab-btn${tab === 'ai' ? ' active' : ''}`}
+          onClick={() => setTab('ai')}>
+          AI Actions to Review{reviews.items.length > 0 ? ` (${reviews.items.length})` : ''}
+        </button>
       </div>
+
+      <ListSearch id="esc-search" label="Search escalations and notes"
+        placeholder={tab === 'notes' ? 'Search notes by patient or description'
+          : tab === 'ai' ? 'Search reports by patient' : 'Search escalations by patient or alert'}
+        value={query} onChange={setQuery}
+        filters={tab === 'notes' && (
+          <select className="form-select" aria-label="Filter notes by priority"
+            value={priority} onChange={e => setPriority(e.target.value)}>
+            <option value="ALL">All priorities</option>
+            {PRIORITY_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+          </select>
+        )} />
 
       {tab === 'escalations' ? (
         <section className="card fade-in-up delay-1">
@@ -74,7 +102,12 @@ export default function NavigatorEscalationsPage() {
             Escalations
             {overdue > 0 && <span className="badge badge-critical">{overdue} overdue</span>}
           </div>
-          <EscalationQueue mode="navigator" onChanged={loadOverdue} />
+          <EscalationQueue mode="navigator" onChanged={loadOverdue} query={query} />
+        </section>
+      ) : tab === 'ai' ? (
+        <section className="card fade-in-up delay-1">
+          <div className="card-title">AI Actions to Review</div>
+          <ReportReviewCard bare limit={50} query={query} reviews={reviews} />
         </section>
       ) : (
         <section className="card fade-in-up delay-1 notes-panel">
@@ -82,6 +115,8 @@ export default function NavigatorEscalationsPage() {
           <OpenNotesList
             patientPath={id => `/patients/${id}`}
             onLoaded={setNoteCount}
+            query={query}
+            priority={priority}
           />
         </section>
       )}
