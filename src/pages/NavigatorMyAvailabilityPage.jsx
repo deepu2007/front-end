@@ -16,7 +16,7 @@ import DoctorAvailabilityEditor from '../components/DoctorAvailabilityEditor';
 export default function NavigatorMyAvailabilityPage() {
   return (
     <AppShell breadcrumbs={[{ label: 'My Availability' }]}>
-      <div style={{ fontSize: 13, color: 'var(--text-secondary)', marginBottom: 20, lineHeight: 1.6 }}>
+      <div className="avail-intro" style={{ marginBottom: 20 }}>
         Set the hours patients can book you for, and mark any days off or one-off
         custom hours. Changes take effect immediately.
       </div>
