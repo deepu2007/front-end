@@ -38,7 +38,7 @@ export default function NavigatorEscalationsPage() {
   const [noteCount, setNoteCount] = useState(null);
 
   useEffect(() => {
-    document.title = 'Escalations & Notes — Previu';
+    document.title = 'Recommendation and Escalations — Previu';
     return () => { document.title = 'Previu — Patient Management'; };
   }, []);
 
@@ -55,10 +55,10 @@ export default function NavigatorEscalationsPage() {
   useEffect(() => { loadOverdue(); }, [loadOverdue]);
 
   return (
-    <AppShell breadcrumbs={[{ label: 'Escalations & Notes' }]}>
+    <AppShell breadcrumbs={[{ label: 'Recommendation and Escalations' }]}>
       <div className={`page-header fade-in-up${tab === 'notes' ? ' escalations-header--notes' : ''}`}>
         <div>
-          <div className="page-title">Escalations &amp; Notes</div>
+          <div className="page-title">Recommendation and Escalations</div>
           <div className="page-subtitle">
             Critical results that need a response within {SLA_HOURS} hours. Contact the patient,
             and book any specialist a doctor has suggested.

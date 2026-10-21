@@ -405,7 +405,7 @@ const REPORT_CSS = `
 .rpt-ss-v { font-family:var(--rpt-ff); font-weight:500; font-size:19px; letter-spacing:-.01em; color:var(--rpt-navy); }
 .rpt-ss-v.bad { color:var(--rpt-bad); } .rpt-ss-v.warn { color:var(--rpt-gold-deep); } .rpt-ss-v.good { color:var(--rpt-good); }
 /* tabs — pill look comes from the shared .tabs-bar/.tab-btn in index.css (same
-   control as Escalations & Notes); this only adds what a 9-tab strip needs:
+   control as Recommendation and Escalations); this only adds what a 9-tab strip needs:
    it scrolls sideways instead of overflowing on a phone. */
 .rpt-tabs {
   margin-bottom:26px;

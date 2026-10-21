@@ -11,7 +11,7 @@ import previuLogo from '../assets/previu-logo-white.png';
 const NAV = [
   // ── Navigator + Admin only ───────────────────────────────────────────────
   { to: '/dashboard',       icon: 'chart', label: 'Dashboard',      section: null,         hideForDoctor: true },
-  { to: '/escalations',     icon: 'alert', label: 'Escalations & Notes', section: null,     navigatorOnly: true },
+  { to: '/escalations',     icon: 'alert', label: 'Recommendation and Escalations', section: null,     navigatorOnly: true },
   { to: '/quality-check',   icon: 'clipboard', label: 'Quality check', section: null,       navigatorOrAdminOnly: true },
   { to: '/patients',        icon: 'people', label: 'Patients',        section: 'Clinical',   hideForDoctor: true },
   { to: '/ctc-screenings',  icon: 'clipboard', label: 'CTC Screenings', section: 'Clinical', hideForDoctor: true },
@@ -31,7 +31,7 @@ const NAV = [
   { to: '/doctor/home',          icon: 'stethoscope', label: 'Dashboard',      section: 'Clinical', doctorOnly: true },
   { to: '/doctor/patients',      icon: 'people', label: 'My Patients',    section: null,       doctorOnly: true },
   { to: '/doctor/appointments',  icon: 'calendar', label: 'Appointments',   section: null,       doctorOnly: true },
-  { to: '/doctor/escalations',   icon: 'alert', label: 'Escalations & Notes', section: null,     doctorOnly: true },
+  { to: '/doctor/escalations',   icon: 'alert', label: 'Recommendation and Escalations', section: null,     doctorOnly: true },
   { to: '/doctor/availability',  icon: 'calendar', label: 'My Availability', section: null,    doctorOnly: true },
 
   // ── Team Chat (Navigator↔Doctor) — one nav item, two routes ─────────────
@@ -51,7 +51,7 @@ const DOCTOR_BOTTOM_TABS = [
   { to: '/doctor/patients',     icon: 'people', label: 'Patients'     },
   { to: '/doctor/appointments', icon: 'calendar', label: 'Appointments' },
   // Short label so it fits the five-item bar; fullLabel is the accessible name.
-  { to: '/doctor/escalations',  icon: 'alert', label: 'Esc. & Notes', fullLabel: 'Escalations & Notes' },
+  { to: '/doctor/escalations',  icon: 'alert', label: 'Recs & Esc.', fullLabel: 'Recommendation and Escalations' },
   { to: '/settings',            icon: 'settings', label: 'Settings'     },
 ];
 
