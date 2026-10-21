@@ -58,6 +58,17 @@ export default function TriageReportPage() {
         ← Back to Health Records
       </span>
 
+      <div className="page-header fade-in-up">
+        <div>
+          <div className="page-title">Health report</div>
+          {data?.patient && (
+            <div className="page-subtitle">
+              {`${data.patient.firstName || ''} ${data.patient.lastName || ''}`.trim()} · triage results for this document
+            </div>
+          )}
+        </div>
+      </div>
+
       {error && (
         <div className="alert alert-error" role="alert">{error}</div>
       )}

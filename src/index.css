@@ -3268,23 +3268,6 @@ tr.row-link:focus-visible { outline: 2px solid var(--teal); outline-offset: -2px
     flex-wrap: wrap !important;
   }
 
-  /* Scrollable tabs row */
-  .rpt-tabs {
-    overflow-x: auto !important;
-    -webkit-overflow-scrolling: touch !important;
-    scrollbar-width: none !important;
-    flex-wrap: nowrap !important;
-    gap: 0 !important;
-  }
-
-  .rpt-tabs::-webkit-scrollbar { display: none; }
-
-  .rpt-tab {
-    flex-shrink: 0 !important;
-    padding: 10px 12px 12px !important;
-    font-size: 10px !important;
-  }
-
   /* Content padding */
   .rpt-content {
     padding: 16px 14px 40px !important;
