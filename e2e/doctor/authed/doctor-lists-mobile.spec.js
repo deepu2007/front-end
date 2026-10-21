@@ -451,6 +451,7 @@ test.describe('Doctor lists — phone layout', () => {
 
       await page.goto('/doctor/appointments');
       await page.getByRole('button', { name: 'All', exact: true }).click();
+      await settle(page);
       await expect(appointmentRows(page)).toHaveCount(APPOINTMENTS.all.length, { timeout: 20_000 });
       for (const sel of ['.mlist-count', '.dr-mlist-date', '.dr-mlist-appts .mlist-time', '.dr-mlist-appts .card-row-title',
         '.dr-mlist-appts .card-row-meta', '.dr-mlist-appts .badge', '.dr-mlist-tabs .tab-btn']) {
