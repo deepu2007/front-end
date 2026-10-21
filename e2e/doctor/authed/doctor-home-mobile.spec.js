@@ -5,8 +5,8 @@
 // (doctor-lists-mobile.spec.js). Below 768px: a compact greeting, "Needs you
 // now" first and full width (it stays second in the DOM), the other five
 // tiles as one bordered strip of three cells per row, then the AI actions
-// card and the two summary cards. Above 768px the page is unchanged, and the
-// last tests pin that.
+// card and the two summary cards. From 769px up the page has its desktop
+// layout, pinned by doctor-home-desktop.spec.js.
 //
 // Everything the page reads is answered by page.route, so the specs never
 // depend on what is in the environment, and nothing is written:
@@ -40,7 +40,6 @@ const TZ = 'Asia/Kolkata';
 test.use({ timezoneId: TZ });
 
 const PHONE = { width: 390, height: 844 };
-const DESKTOP = { width: 1280, height: 900 };
 const GUTTER = 16; // .main-content padding on phones
 
 const API = /\/api\//;
@@ -486,53 +485,6 @@ test.describe('Doctor dashboard — phone layout', () => {
         expect(worst, sel).not.toBeNull();
         expect(worst.ratio, `${sel} "${worst.text}"`).toBeGreaterThanOrEqual(4.5);
       }
-    });
-  }
-});
-
-test.describe('Doctor dashboard — desktop unchanged', () => {
-  test.use({ viewport: DESKTOP });
-
-  test.beforeEach(() => {
-    test.skip(!hasSavedSession('doctor'), 'No saved doctor session — set DOCTOR_EMAIL/DOCTOR_PASSWORD to enable');
-  });
-
-  test.afterEach(() => {
-    if (calls) expect(calls.blockedWrites, 'no write may reach the server').toEqual([]);
-    calls = undefined;
-  });
-
-  for (const theme of ['DARK', 'LIGHT']) {
-    test(`at 1280px: six tiles, three per row in DOM order, icons, captions, long labels (${theme.toLowerCase()})`, async ({ page }) => {
-      calls = await stubPage(page, { theme });
-      await openLoaded(page);
-      await expect(page.locator('.app-shell')).toHaveAttribute('data-theme', theme.toLowerCase());
-
-      const buttons = page.locator('.dhome-stats > button');
-      expect(await buttons.evaluateAll(els => els.map(el => el.getAttribute('aria-label')))).toEqual(ARIA);
-      const boxes = await buttons.evaluateAll(els => els.map(el => el.getBoundingClientRect()).map(r => ({ x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width) })));
-      expect(boxes.slice(0, 3).map(b => b.y)).toEqual(Array(3).fill(boxes[0].y));
-      expect(boxes.slice(3).map(b => b.y)).toEqual(Array(3).fill(boxes[3].y));
-      expect(boxes[3].y).toBeGreaterThan(boxes[0].y);
-      expect(new Set(boxes.map(b => b.w)).size).toBe(1);
-
-      await expect(page.locator('.dhome .stat-icon:visible')).toHaveCount(6);
-      await expect(page.locator('.dhome .stat-change:visible')).toHaveCount(6);
-      await expect(page.locator('.dhome-label-short:visible')).toHaveCount(0);
-      await expect(page.locator('.dhome-stats .stat-label')).toHaveText(
-        ['Today', 'Needs you now', 'High-risk patients', 'Coming up', 'Patients in cohort', 'Pending actions'],
-        { useInnerText: true, ignoreCase: true });
-      expect(await page.locator('.dhome-stats').evaluate(el => getComputedStyle(el, '::before').content)).toBe('none');
-      expect(await page.locator('.dhome-stats .stat-value').evaluateAll(els => els.map(el => getComputedStyle(el).fontSize)))
-        .toEqual(Array(6).fill('30px'));
-      expect(await page.locator('.dhome .page-title').evaluate(el => getComputedStyle(el).fontSize)).toBe('26px');
-      // The alert line is not clamped on desktop.
-      const latest = page.locator('.dhome-urgent-latest');
-      expect(await latest.evaluate(el => getComputedStyle(el).display)).toBe('block');
-      // The two summary cards side by side.
-      const cards = page.locator('.dhome .detail-grid--2 > .card');
-      const [a, b] = [await cards.nth(0).boundingBox(), await cards.nth(1).boundingBox()];
-      expect(Math.round(a.y)).toBe(Math.round(b.y));
     });
   }
 });

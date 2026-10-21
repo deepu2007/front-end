@@ -192,8 +192,9 @@ export default function DoctorHomePage() {
     return h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening';
   })();
 
-  // `key` places each tile in the phone grid; `short` is its label in the
-  // phone stat strip (Needs you now keeps its full label there).
+  // `key` places each tile in the grid (phone and desktop, see index.css);
+  // `short` is its label in the phone stat strip (Needs you now keeps its full
+  // label there).
   const stats = [
     { key: 'today', label: 'Today', short: 'Today', value: today.length, sub: `${toSee} still to see`, icon: 'calendar', tone: 'blue',
       to: '/doctor/appointments' },
@@ -221,7 +222,7 @@ export default function DoctorHomePage() {
           <div className="alert alert-error">Some of this page couldn't load — numbers may be incomplete.</div>
         )}
 
-        <div className="stats-row dhome-stats fade-in-up delay-1" style={{ gridTemplateColumns: 'repeat(3, 1fr)' }}>
+        <div className="stats-row dhome-stats fade-in-up delay-1">
           {stats.map(s => {
             const body = (
               <>
@@ -245,7 +246,7 @@ export default function DoctorHomePage() {
                     {repeatAlerts.slice(0, 1).map(g => {
                       const when = fmtTriggered(g.latest.createdAt) || '—';
                       const detail = g.latest.acuteAlertDetail || `Risk level ${g.latest.riskLevel || 'HIGH'}`;
-                      // Phones clamp this line to two; the title keeps the full text.
+                      // Clamped to two lines (phone and desktop); the title keeps the full text.
                       return (
                         <div key={g.key} className="card-row-body">
                           <div className="card-row-title">

@@ -113,6 +113,8 @@
 
   /* Sidebar width */
   --sidebar-w: 228px;
+  /* Vertical space between a page's sections (header, stat row, cards). */
+  --section-gap: 24px;
   /* Total top-bar height INCLUDING the iPhone status-bar inset. In the installed
      PWA the status bar is translucent (apple-mobile-web-app-status-bar-style:
      black-translucent) so the page draws under it; without the inset the clock
@@ -6135,7 +6137,8 @@ tr.row-link:focus-visible { outline: 2px solid var(--teal); outline-offset: -2px
 
 /* ─── Doctor dashboard — phone layout ────────────────────────────────────────
    The doctor's landing screen (DoctorHomePage.jsx, /doctor/home), following
-   the mlist-* pattern of the navigator Dashboard and the doctor lists above.
+   the dr-mlist-* pattern of the doctor lists above (the navigator Dashboard's
+   phone pattern it was first modelled on has since been removed).
    Below 768px:
 
      greeting and date, compact
@@ -6151,12 +6154,14 @@ tr.row-link:focus-visible { outline: 2px solid var(--teal); outline-offset: -2px
    accessibility tree, visually hidden; the short one is aria-hidden. Every
    tile is still its own button with its own destination and aria-label.
 
-   Every rule is scoped to .dhome, which only this page carries; the desktop
-   layout is exactly what it was. The shared phone rules force the stats row
-   to 1fr 1fr with !important (the "Stats rows", "Doctors page fixes" — whose
-   [style*="repeat(3"] selectors match this row's inline style — and the two
-   later .stats-row blocks); the strip grid below out-specifies them, and its
-   grid-template-columns is the only !important here. */
+   Every rule is scoped to .dhome, which only this page carries; from 769px
+   up the page follows "Doctor dashboard — desktop layout" at the end of this
+   file instead. The shared phone rules force the stats row to 1fr 1fr with
+   !important (the "Stats rows" block and the two later .stats-row blocks;
+   the "Doctors page fixes" [style*="repeat(3"] selectors matched this row
+   only while it carried an inline grid, which it no longer does); the strip
+   grid below out-specifies them, and its grid-template-columns is the only
+   !important here. */
 
 /* Desktop: the phone strip's short labels are not shown. */
 .dhome .dhome-label-short { display: none; }
@@ -6474,3 +6479,163 @@ tr.row-link:focus-visible { outline: 2px solid var(--teal); outline-offset: -2px
 .alert-title { font-weight: 700; margin-bottom: 4px; }
 .alert code { font-size: 15px; letter-spacing: 0.5px; }
 .alert .form-hint { margin-top: 6px; color: inherit; font-size: 12px; }
+
+/* ─── Doctor dashboard — desktop layout ──────────────────────────────────────
+   DoctorHomePage.jsx (/doctor/home) from 769px up; the phone layout is the
+   "Doctor dashboard — phone layout" block above and is not touched here. The
+   DOM, reading order, buttons and aria-labels are the same as on phones;
+   grid areas do the arranging:
+
+     greeting and date
+     Needs you now ……………………… full-width panel: icon, count and caption on
+                                   the left, the top patient on the right,
+                                   "View all in Escalations →" as its footer
+     Today | High-risk | Coming up | Cohort | Pending
+                                   one row of five from 1100px; three per row
+                                   (two rows) from 769px to 1100px
+     AI actions card, full width (ReportReviewCard, unchanged)
+     Risk distribution | Appointments
+
+   Sections are --section-gap apart. Every rule is scoped to .dhome; the shared
+   .stats-row/.stat-card/.card/.detail-grid rules are overridden here, not
+   edited. Two !important, both against inline styles in markup this layout
+   does not own: the AI actions card's marginBottom: 24 (ReportReviewCard.jsx)
+   and the Needs you now list's marginTop: 12. */
+@media (min-width: 769px) {
+  .dhome .page-header { margin-bottom: var(--section-gap); }
+  .dhome > .alert { margin-bottom: var(--section-gap); }
+  .dhome #report-reviews { margin-bottom: var(--section-gap) !important; }
+
+  /* 769–1100px: Needs you now, then three tiles per row. */
+  .dhome .stats-row.dhome-stats {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-areas:
+      "urgent urgent  urgent"
+      "today  risk    upcoming"
+      "cohort pending .";
+    gap: 16px;
+    align-items: stretch;
+    margin-bottom: var(--section-gap);
+  }
+  .dhome .dhome-stat--urgent   { grid-area: urgent; }
+  .dhome .dhome-stat--today    { grid-area: today; }
+  .dhome .dhome-stat--risk     { grid-area: risk; }
+  .dhome .dhome-stat--upcoming { grid-area: upcoming; }
+  .dhome .dhome-stat--cohort   { grid-area: cohort; }
+  .dhome .dhome-stat--pending  { grid-area: pending; }
+
+  /* A smaller icon tile on every tile. */
+  .dhome .dhome-stat .stat-card-head { margin-bottom: 10px; }
+  .dhome .dhome-stat .stat-icon {
+    width: 32px;
+    height: 32px;
+    border-radius: var(--radius-sm);
+  }
+  .dhome .dhome-stat .stat-icon svg { width: 16px; height: 16px; }
+
+  /* The five tiles: equal height (the row stretches them), content from the
+     top instead of a button's vertical centring. */
+  .dhome .dhome-stats .stat-card.dhome-cell {
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-start;
+    min-width: 0;
+  }
+  .dhome .dhome-cell .stat-label { overflow-wrap: anywhere; }
+
+  /* The colours the icon tiles carry, on the values too. Needs you now is red
+     only with alerts, like its red edge, so a quiet day's 0 does not alarm. */
+  .dhome .dhome-stat--urgent.stat-card--alert .stat-value { color: var(--red); }
+  .dhome .dhome-stat--risk .stat-value,
+  .dhome .dhome-stat--pending .stat-value { color: var(--amber-text); }
+
+  /* Needs you now with alerts: a grid. The list is display: contents, so its
+     rows (top patient, "+N more" or "No patient has 2+", "View all") are
+     placed beside the count and as the footer, without a DOM change. The
+     .stats-row gap is 16px, so the panel's margin makes up --section-gap. */
+  .dhome .dhome-stats .stat-card.dhome-urgent {
+    min-width: 0;
+    margin-bottom: calc(var(--section-gap) - 16px);
+  }
+  .dhome .dhome-stats .stat-card.dhome-urgent.stat-card--alert {
+    display: grid;
+    grid-template-columns: auto minmax(10rem, 16rem) minmax(0, 1fr);
+    grid-template-rows: auto auto 1fr auto auto;
+    grid-template-areas:
+      "icon label  top"
+      "icon value  top"
+      "icon change top"
+      "icon change more"
+      "all  all    all";
+    column-gap: 16px;
+    align-items: start;
+  }
+  .dhome .dhome-urgent.stat-card--alert .stat-card-head { grid-area: icon; margin: 0; }
+  .dhome .dhome-urgent.stat-card--alert .stat-label { grid-area: label; }
+  .dhome .dhome-urgent.stat-card--alert .stat-value { grid-area: value; }
+  .dhome .dhome-urgent.stat-card--alert .stat-change { grid-area: change; margin-bottom: 4px; }
+  .dhome .dhome-urgent .dhome-urgent-list { display: contents; margin-top: 0 !important; }
+  .dhome .dhome-urgent .dhome-urgent-list:empty { display: none; }
+  /* The right column, with a rule down its left edge. With no 2+ patient,
+     "No patient has 2+ critical alerts." is the list's first row and takes
+     the top patient's place. */
+  .dhome .dhome-urgent-list > .card-row-body,
+  .dhome .dhome-urgent-list > .card-row-meta:first-child { grid-area: top; }
+  .dhome .dhome-urgent-list > .card-row-body + .card-row-meta { grid-area: more; padding-top: 6px; }
+  .dhome .dhome-urgent-list > .card-row-body,
+  .dhome .dhome-urgent-list > .card-row-meta {
+    align-self: stretch;
+    min-width: 0;
+    /* Keeps the alert line a readable length on wide screens. */
+    max-width: 46rem;
+    margin: 0;
+    padding-left: 16px;
+    border-left: 1px solid var(--border);
+  }
+  .dhome .dhome-urgent .card-row-title { overflow-wrap: anywhere; }
+  .dhome .dhome-urgent .dhome-urgent-latest {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    overflow: hidden;
+    margin-top: 4px;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+  }
+  .dhome .dhome-urgent .dhome-urgent-all {
+    grid-area: all;
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    margin: 14px -20px -18px;
+    padding: 0 20px;
+    border-top: 1px solid var(--border);
+    font-size: 11px;
+  }
+
+  /* No alerts (and while loading): one compact line, icon, label, count and
+     caption. The empty list is dropped above, margin and all. */
+  .dhome .dhome-stats .stat-card.dhome-urgent:not(.stat-card--alert) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    column-gap: 12px;
+    padding-top: 12px;
+    padding-bottom: 12px;
+  }
+  .dhome .dhome-urgent:not(.stat-card--alert) .stat-card-head,
+  .dhome .dhome-urgent:not(.stat-card--alert) .stat-label,
+  .dhome .dhome-urgent:not(.stat-card--alert) .stat-change { margin: 0; }
+  .dhome .dhome-urgent:not(.stat-card--alert) .stat-value { font-size: 24px; }
+}
+
+/* 1100px and up: the five tiles share one row. */
+@media (min-width: 1100px) {
+  .dhome .stats-row.dhome-stats {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    grid-template-areas:
+      "urgent urgent urgent   urgent urgent"
+      "today  risk   upcoming cohort pending";
+  }
+}
