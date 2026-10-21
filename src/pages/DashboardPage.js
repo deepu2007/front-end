@@ -1,26 +1,17 @@
 import React, { useState, useEffect } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { AppShell } from '../components/Layout';
-import { patientAPI, appointmentAPI, statsAPI } from '../services/api';
+import { statsAPI } from '../services/api';
 import { useAuth } from '../context/AuthContext';
-import Icon from '../components/Icon';
 import ReportReviewCard from '../components/ReportReviewCard';
 import { doctorEscalationAPI } from '../services/doctorApi';
 import { navigatorStats } from '../utils/escalationState';
-
-// The two dashboard lists' phone layout is the "Dashboard lists — phone layout"
-// block in index.css (dash-mlist-*), built on the mlist-* pattern of the
-// Patients/Appointments lists. Phone-only pieces use mlist-phone-only /
-// mlist-desktop-only; the desktop tables are unchanged.
-const sentenceCase = (s = '') => s.charAt(0).toUpperCase() + s.slice(1).toLowerCase().replace(/_/g, ' ');
 
 export default function DashboardPage() {
   const navigate = useNavigate();
   const { user }  = useAuth();
 
   const [stats,    setStats]    = useState({});
-  const [recent,   setRecent]   = useState([]);
-  const [upcoming, setUpcoming] = useState([]);
   const [loading,  setLoading]  = useState(true);
   // Escalation counts for navigators; null until fetched (shown as an em dash).
   const [esc, setEsc] = useState(null);
@@ -29,30 +20,8 @@ export default function DashboardPage() {
   useEffect(() => {
     const load = async () => {
       try {
-        const [dashRes, patientsRes, apptsRes] = await Promise.allSettled([
-          statsAPI.dashboard(),
-          patientAPI.list({ page: 0, size: 5 }),
-          appointmentAPI.list({ page: 0, size: 10 }),
-        ]);
-
-        if (dashRes.status === 'fulfilled') {
-          setStats(dashRes.value.data || {});
-        }
-
-        if (patientsRes.status === 'fulfilled') {
-          const d = patientsRes.value.data;
-          const list = Array.isArray(d) ? d : (d?.patients || d?.content || []);
-          setRecent(list.slice(0, 5));
-        }
-
-        if (apptsRes.status === 'fulfilled') {
-          const d = apptsRes.value.data;
-          const list = Array.isArray(d) ? d : (d?.content || []);
-          const upcomingList = list
-            .filter(a => ['SCHEDULED','CONFIRMED','PENDING'].includes(a.status?.toUpperCase()))
-            .slice(0, 5);
-          setUpcoming(upcomingList);
-        }
+        const dashRes = await statsAPI.dashboard().catch(() => null);
+        if (dashRes) setStats(dashRes.data || {});
       } finally {
         setLoading(false);
       }
@@ -196,117 +165,14 @@ export default function DashboardPage() {
         <StatCard label="This Month"      value={stats.appointmentsThisMonth} sub="total appointments"     to="/appointments" />
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 22 }}>
-        {/* Recent Patients */}
-        <div className="fade-in-up delay-3">
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
-            <div style={{ fontWeight: 700, fontSize: 15, color: 'var(--text-primary)' }}>Recent Patients</div>
-            <button className="btn btn-ghost btn-sm" onClick={() => navigate('/patients')}>View all →</button>
-          </div>
-          <div className="table-wrap dash-mlist dash-mlist--patients">
-            <table>
-              <thead><tr><th>Patient</th><th>Contact</th><th>Status</th><th></th></tr></thead>
-              <tbody>
-                {loading
-                  ? <tr><td colSpan={3}><div className="loading-state"><div className="spinner"/></div></td></tr>
-                  : recent.length === 0
-                    ? <tr><td colSpan={3}><div className="empty-state" style={{ padding: 30 }}>
-                        <div className="empty-icon empty-icon--badge" aria-hidden="true"><Icon name="people" size={20} /></div>
-                        <div className="empty-title">No patients yet</div>
-                      </div></td></tr>
-                    : recent.map(p => (
-                      <tr key={p.id} className="dash-mlist-row">
-                        <td className="dash-mlist-c-main">
-                          <div className="dash-mlist-name" style={{ fontWeight: 600 }}>{p.firstName} {p.lastName}</div>
-                          <div className="dash-mlist-gender">
-                            <span className="mlist-desktop-only">{p.gender}</span>
-                            <span className="mlist-phone-only">{p.gender && sentenceCase(p.gender)}</span>
-                          </div>
-                          {/* Phones: stretched over the row, so the whole row opens the patient. */}
-                          <Link className="dash-mlist-link mlist-phone-only" to={`/patients/${p.id}`}
-                            data-testid="dashboard-patient-link"
-                            aria-label={`Open ${p.firstName} ${p.lastName}`} />
-                        </td>
-                        <td className="dash-mlist-c-contact">
-                          <div className="dash-mlist-phone">{p.phone || '—'}</div>
-                          <div className="dash-mlist-email" title={p.email || undefined}>{p.email || ''}</div>
-                        </td>
-                        {/* Phones show the status chip only when it is not ACTIVE. */}
-                        <td className={`dash-mlist-c-status${p.status === 'ACTIVE' ? ' dash-mlist-is-active' : ''}`}>
-                          <span className={`badge badge-${
-                            p.status === 'ACTIVE' ? 'active' :
-                            p.status === 'INACTIVE' ? 'inactive' : 'pending'
-                          }`}>
-                            <span className="mlist-desktop-only">{p.status || 'Pending'}</span>
-                            <span className="mlist-phone-only">{sentenceCase(p.status || 'Pending')}</span>
-                          </span>
-                        </td>
-                        <td className="dash-mlist-c-go">
-                          <button className="btn btn-ghost btn-sm"
-                            onClick={() => navigate(`/patients/${p.id}`)}>→</button>
-                        </td>
-                      </tr>
-                    ))
-                }
-              </tbody>
-            </table>
-          </div>
-        </div>
-
-        {/* Upcoming Appointments */}
-        <div className="fade-in-up delay-4">
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
-            <div style={{ fontWeight: 700, fontSize: 15, color: 'var(--text-primary)' }}>Upcoming Appointments</div>
-            <button className="btn btn-ghost btn-sm" onClick={() => navigate('/appointments')}>View all →</button>
-          </div>
-          <div className="table-wrap dash-mlist dash-mlist--appts">
-            <table>
-              <thead><tr><th>Patient</th><th>Date</th><th>Doctor</th><th>Status</th></tr></thead>
-              <tbody>
-                {loading
-                  ? <tr><td colSpan={4}><div className="loading-state"><div className="spinner"/></div></td></tr>
-                  : upcoming.length === 0
-                    ? <tr><td colSpan={4}><div className="empty-state" style={{ padding: 30 }}>
-                        <div className="empty-icon empty-icon--badge" aria-hidden="true"><Icon name="calendar" size={20} /></div>
-                        <div className="empty-title">No upcoming appointments</div>
-                      </div></td></tr>
-                    : upcoming.map(a => (
-                      <tr key={a.id} className="dash-mlist-row">
-                        <td className="dash-mlist-name" style={{ fontWeight: 600 }}>{a.patientName || '—'}</td>
-                        <td className="dash-mlist-c-date">
-                          {a.appointmentDate
-                            ? new Date(a.appointmentDate).toLocaleDateString('en-IN', { day:'2-digit', month:'short' })
-                            : '—'}
-                        </td>
-                        <td className="dash-mlist-c-doctor">{a.doctorName || '—'}</td>
-                        <td className="dash-mlist-c-status">
-                          <span className={`badge badge-${
-                            a.status?.toUpperCase() === 'CONFIRMED' ? 'confirmed' :
-                            a.status?.toUpperCase() === 'SCHEDULED' ? 'confirmed' : 'pending'
-                          }`}>
-                            <span className="mlist-desktop-only">{a.status}</span>
-                            <span className="mlist-phone-only">{a.status && sentenceCase(a.status)}</span>
-                          </span>
-                        </td>
-                      </tr>
-                    ))
-                }
-              </tbody>
-            </table>
-          </div>
-        </div>
-      </div>
-
-      {/* Quick Actions */}
-      <div className="card fade-in-up" style={{ marginTop: 22 }}>
-        <div className="card-title">Quick Actions</div>
-        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }} className="quick-actions">
-          <button className="btn btn-primary"   onClick={() => navigate('/patients/new')}>+ New Patient</button>
-          <button className="btn btn-accent"    onClick={() => navigate('/appointments/new')}>Book Appointment</button>
-          <button className="btn btn-ghost"     onClick={() => navigate('/patients')}>Patient List</button>
-          <button className="btn btn-ghost"     onClick={() => navigate('/appointments')}>All Appointments</button>
-          <button className="btn btn-ghost"     onClick={() => navigate('/doctors')}>Doctors</button>
-        </div>
+      {/* Recent patients / upcoming appointments — counts only; the lists live on /patients and /appointments. */}
+      <div className="stats-row fade-in-up delay-3" style={{ gridTemplateColumns: 'repeat(2, 1fr)' }}>
+        <StatCard label="Recent Patients" value={stats.newThisWeek}
+          sub="added in the last 7 days" to="/patients" />
+        <StatCard label="Upcoming Appointments"
+          value={stats.appointmentsPending == null && stats.appointmentsConfirmed == null
+            ? undefined : (stats.appointmentsPending || 0) + (stats.appointmentsConfirmed || 0)}
+          sub="scheduled or confirmed" to="/appointments" />
       </div>
     </AppShell>
   );
