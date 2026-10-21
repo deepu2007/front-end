@@ -21,5 +21,9 @@ export const reportReviewAPI = {
   // GET /api/report-reviews/lifestyle (doctor only) -> { pending: [], reviewed: [] }
   // of AI lifestyle points ("recommendations"). Accepting or rejecting one goes
   // through doctorLifestyleItemAPI, the same call the patient record screen uses.
-  lifestyle: () => api.get('/report-reviews/lifestyle'),
+  // With any of page (0-based), size (default 25, max 100) or q (max 100 chars)
+  // it returns one page, sorted by the server (report date, then created, then
+  // patient), plus { pendingTotal, page, size }. A server without paging
+  // ignores the params and has no pendingTotal.
+  lifestyle: (params) => api.get('/report-reviews/lifestyle', { params }),
 };

@@ -9,9 +9,11 @@
 // Three tabs: "To review" (the queue), "Reviewed" (what this reviewer already
 // decided, so an Agree doesn't just make the report vanish) and, for doctors
 // only, "Recommendations" — the AI lifestyle points that reach the patient's
-// Lifestyle tab once accepted. Those can also be approved on the health record;
-// both places call the same accept/reject endpoints.
-import React, { useState, useEffect, useCallback } from 'react';
+// Lifestyle tab once accepted. They are listed one page at a time and decided
+// in bulk after a confirm step; the health record still accepts or rejects
+// them one at a time.
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { reportReviewAPI } from '../services/reportReviewApi';
 import { doctorLifestyleItemAPI } from '../services/doctorApi';
@@ -58,19 +60,71 @@ function useReviewHistory() {
   return { reviewed, reloadReviewed: load };
 }
 
+const REC_PAGE_SIZE = 25;
+const REC_BULK_MAX = 50;
+
+// One page of the doctor's lifestyle-point queue, in the server's order. A
+// server without paging (no pendingTotal in the reply) returns every pending
+// point at once and ignores the params; the list is then treated as unpaged
+// and searched in the browser.
 function useLifestyleQueue(enabled) {
-  const [queue, setQueue] = useState({ pending: [], reviewed: [] });
+  const [page, setPage] = useState(0);
+  const [q, setQ] = useState('');
+  const [data, setData] = useState(null); // { key, pending, reviewed, pendingTotal }
+  const [legacy, setLegacy] = useState(false);
   const [failed, setFailed] = useState(false);
-  useEffect(() => {
+  const seq = useRef(0);
+  const serverQ = legacy ? '' : q;
+  const key = `${page}|${serverQ}`;
+
+  const load = useCallback(async () => {
     if (!enabled) return;
-    reportReviewAPI.lifestyle()
-      .then(res => setQueue({
-        pending: Array.isArray(res.data?.pending) ? res.data.pending : [],
-        reviewed: Array.isArray(res.data?.reviewed) ? res.data.reviewed : [],
-      }))
-      .catch(() => setFailed(true));
-  }, [enabled]);
-  return { queue, setQueue, failed };
+    const mine = ++seq.current;
+    setFailed(false);
+    try {
+      const res = await reportReviewAPI.lifestyle({ page, size: REC_PAGE_SIZE, ...(serverQ ? { q: serverQ } : {}) });
+      if (mine !== seq.current) return;
+      const d = res.data || {};
+      const pending = Array.isArray(d.pending) ? d.pending : [];
+      const paged = typeof d.pendingTotal === 'number';
+      setLegacy(!paged);
+      setData({
+        key, pending,
+        reviewed: Array.isArray(d.reviewed) ? d.reviewed : [],
+        pendingTotal: paged ? d.pendingTotal : pending.length,
+      });
+    } catch {
+      if (mine === seq.current) setFailed(true);
+    }
+  }, [enabled, page, serverQ, key]);
+
+  useEffect(() => { load(); }, [load]);
+
+  // Everything on the last page was decided: step back to the one before.
+  useEffect(() => {
+    if (data && data.key === key && data.pending.length === 0 && data.pendingTotal > 0 && page > 0) setPage(p => p - 1);
+  }, [data, key, page]);
+
+  const removeRows = useCallback(ids => {
+    const gone = new Set(ids);
+    setData(d => {
+      if (!d) return d;
+      const pending = d.pending.filter(p => !gone.has(p.id));
+      return { ...d, pending, pendingTotal: Math.max(0, d.pendingTotal - (d.pending.length - pending.length)) };
+    });
+  }, []);
+
+  return {
+    page, setPage, q, setQ,
+    pending: data?.pending || [],
+    reviewed: data?.reviewed || [],
+    pendingTotal: data?.pendingTotal || 0,
+    paged: !legacy,
+    loading: !failed && (!data || data.key !== key),
+    failed,
+    reload: load,
+    removeRows,
+  };
 }
 
 function ReviewedList({ items, onOpen }) {
@@ -127,7 +181,8 @@ function ReviewedList({ items, onOpen }) {
   );
 }
 
-function PointRow({ point, busy, onAccept, onReject }) {
+// A decided point in "Reviewed by you".
+function PointRow({ point }) {
   return (
     <div className="card-row" style={{ alignItems: 'flex-start', gap: 10 }}>
       <div className="card-row-body">
@@ -137,76 +192,323 @@ function PointRow({ point, busy, onAccept, onReject }) {
         </div>
         {point.rationale && <div className="card-row-meta">{point.rationale}</div>}
       </div>
-      {onAccept ? (
-        <div className="toolbar">
-          <button type="button" className="btn btn-primary btn-sm" disabled={busy} onClick={() => onAccept(point)}>Accept</button>
-          <button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={() => onReject(point)}>Reject</button>
-        </div>
-      ) : (
-        <span className={`badge ${point.status === 'ACCEPTED' ? 'badge-low' : 'badge-unknown'}`}>
-          {point.status === 'ACCEPTED' ? 'Accepted' : 'Rejected'}
-        </span>
-      )}
+      <span className={`badge ${point.status === 'ACCEPTED' ? 'badge-low' : 'badge-unknown'}`}>
+        {point.status === 'ACCEPTED' ? 'Accepted' : 'Rejected'}
+      </span>
     </div>
   );
 }
 
-function RecommendationsTab({ queue, setQueue, failed, doctorEmail }) {
-  const [busyId, setBusyId] = useState(null);
-  const [error, setError] = useState('');
+const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
-  async function decide(point, accept) {
-    setBusyId(point.id); setError('');
+const BULK_REASON = {
+  NOT_FOUND: 'it no longer exists',
+  NOT_YOUR_PATIENT: 'the patient is not under your care',
+  ALREADY_REVIEWED: 'it was already reviewed',
+  FAILED: "it couldn't be saved, please try again",
+};
+
+const FOCUSABLE = 'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+// Confirm step for a bulk accept or reject. Focus stays inside while it is
+// open, Escape cancels, and focus goes back to whatever opened it. Portalled
+// to <body> for the same reason as EscalationQueue's dialog: the card's
+// fade-in-up transform would otherwise contain the fixed backdrop.
+function ConfirmDialog({ title, sub, confirmLabel, busy, onConfirm, onClose }) {
+  const ref = useRef(null);
+
+  useEffect(() => {
+    const opener = document.activeElement;
+    ref.current?.querySelector('button')?.focus();
+    return () => { if (opener && opener.focus) opener.focus(); };
+  }, []);
+
+  function onKeyDown(ev) {
+    if (ev.key === 'Escape') { ev.stopPropagation(); if (!busy) onClose(); return; }
+    if (ev.key !== 'Tab') return;
+    const nodes = [...ref.current.querySelectorAll(FOCUSABLE)];
+    if (nodes.length === 0) { ev.preventDefault(); return; }
+    const first = nodes[0];
+    const last = nodes[nodes.length - 1];
+    if (ev.shiftKey && document.activeElement === first) { ev.preventDefault(); last.focus(); }
+    else if (!ev.shiftKey && document.activeElement === last) { ev.preventDefault(); first.focus(); }
+  }
+
+  return createPortal(
+    <div className="dialog-backdrop" onClick={busy ? undefined : onClose}>
+      <div ref={ref} className="dialog rrec-dialog" role="dialog" aria-modal="true"
+        aria-labelledby="rrec-dialog-title" aria-describedby="rrec-dialog-sub"
+        tabIndex={-1} onKeyDown={onKeyDown} onClick={ev => ev.stopPropagation()}>
+        <div className="dialog-title" id="rrec-dialog-title">{title}</div>
+        <div className="dialog-sub" id="rrec-dialog-sub">{sub}</div>
+        <div className="dialog-actions">
+          <button type="button" className="btn btn-ghost" disabled={busy} onClick={onClose}>Cancel</button>
+          <button type="button" className="btn btn-primary" disabled={busy} onClick={onConfirm}>
+            {busy ? 'Saving…' : confirmLabel}
+          </button>
+        </div>
+      </div>
+    </div>,
+    document.body,
+  );
+}
+
+// The recommendation and its rationale; clicking the text shows them in full.
+function RecText({ point }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <button type="button" className={`rrec-text${open ? ' rrec-text--open' : ''}`} aria-expanded={open}
+      onClick={() => setOpen(o => !o)}>
+      <span className="rrec-habit" title={point.habitChange}>{point.habitChange}</span>
+      {point.rationale && <span className="rrec-why" title={point.rationale}>{point.rationale}</span>}
+    </button>
+  );
+}
+
+function RecommendationsTab({ queue }) {
+  const [search, setSearch] = useState(queue.q);
+  const [selected, setSelected] = useState(() => new Set());
+  const [dialog, setDialog] = useState(null); // 'ACCEPT' | 'REJECT'
+  const [busy, setBusy] = useState(false);
+  const [result, setResult] = useState(null); // { action, succeeded, failed: [{ id, reason, point }] }
+  const [error, setError] = useState(null);   // { action, ids }
+  const inFlight = useRef(false);
+  const headerBox = useRef(null);
+  const { setQ, setPage } = queue;
+
+  // Send the search once typing pauses; a new search starts on the first page
+  // with nothing selected.
+  useEffect(() => {
+    const next = search.trim();
+    if (next === queue.q) return undefined;
+    const t = setTimeout(() => { setQ(next); setPage(0); setSelected(new Set()); }, 400);
+    return () => clearTimeout(t);
+  }, [search, queue.q, setQ, setPage]);
+
+  // An older server returns every row at once; search those in the browser.
+  const rows = useMemo(() => {
+    if (queue.paged || !queue.q) return queue.pending;
+    const needle = queue.q.toLowerCase();
+    return queue.pending.filter(p => [p.patientName, p.habitChange, p.domain, p.rationale, p.timeWindow]
+      .some(v => v && String(v).toLowerCase().includes(needle)));
+  }, [queue.pending, queue.paged, queue.q]);
+
+  // Never keep a selection the user can no longer see.
+  useEffect(() => {
+    const ids = new Set(rows.map(p => p.id));
+    setSelected(prev => {
+      const next = new Set([...prev].filter(id => ids.has(id)));
+      return next.size === prev.size ? prev : next;
+    });
+  }, [rows]);
+
+  const selectedRows = rows.filter(p => selected.has(p.id));
+  const count = selectedRows.length;
+  const allOn = rows.length > 0 && count === rows.length;
+  useEffect(() => { if (headerBox.current) headerBox.current.indeterminate = count > 0 && !allOn; });
+
+  function toggle(id) {
+    setSelected(prev => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id); else next.add(id);
+      return next;
+    });
+  }
+
+  function goTo(page) {
+    setPage(page);
+    setSelected(new Set());
+  }
+
+  const blocked = !queue.paged ? 'Bulk actions need the updated server'
+    : busy ? 'Saving…'
+    : count === 0 ? 'Select rows to accept or reject'
+    : count > REC_BULK_MAX ? `Select ${REC_BULK_MAX} or fewer at a time`
+    : '';
+
+  async function runBulk(action, ids) {
+    if (inFlight.current) return;
+    inFlight.current = true;
+    setBusy(true); setError(null); setResult(null);
+    const byId = new Map(queue.pending.map(p => [p.id, p]));
     try {
-      const res = accept
-        ? await doctorLifestyleItemAPI.accept(point.id, doctorEmail)
-        : await doctorLifestyleItemAPI.reject(point.id, doctorEmail);
-      const decided = { ...point, status: res.data?.status || (accept ? 'ACCEPTED' : 'REJECTED'), reviewedAt: res.data?.reviewedAt || new Date().toISOString() };
-      setQueue(q => ({
-        pending: q.pending.filter(i => i.id !== point.id),
-        reviewed: [decided, ...q.reviewed],
-      }));
-    } catch (e) {
-      setError(e?.response?.status === 409
-        ? 'This recommendation was already reviewed.'
-        : "Couldn't save that decision — please try again.");
+      const { data } = await doctorLifestyleItemAPI.bulk(ids, action);
+      const succeeded = Array.isArray(data?.succeeded) ? data.succeeded : [];
+      const failed = (Array.isArray(data?.failed) ? data.failed : []).map(f => ({ ...f, point: byId.get(f.id) }));
+      setDialog(null);
+      setSelected(new Set(failed.map(f => f.id)));
+      setResult({ action, succeeded: succeeded.length, failed });
+      queue.removeRows(succeeded);
+      queue.reload();
+    } catch {
+      setDialog(null);
+      setError({ action, ids });
     } finally {
-      setBusyId(null);
+      inFlight.current = false;
+      setBusy(false);
     }
   }
 
-  // Group the pending points by patient so a doctor can work one patient at a time.
-  // Newest report first (the server orders them too; undated points go last).
-  const newestFirst = (a, b) => (b.drawDate ? Date.parse(b.drawDate) : -Infinity) - (a.drawDate ? Date.parse(a.drawDate) : -Infinity);
-  const byPatient = [];
-  [...queue.pending].sort((a, b) => newestFirst(a, b) || 0).forEach(p => {
-    let group = byPatient.find(g => g.patientId === p.patientId);
-    if (!group) { group = { patientId: p.patientId, name: p.patientName, points: [] }; byPatient.push(group); }
-    group.points.push(p);
-  });
+  const patients = new Set(selectedRows.map(p => p.patientId)).size;
+  const recs = plural(count, 'recommendation', 'recommendations');
+  const pts = plural(patients, 'patient', 'patients');
+  const they = count === 1 ? 'It' : 'They';
+  const DIALOG = {
+    ACCEPT: {
+      title: `Accept ${recs} for ${pts}?`,
+      sub: patients === 1
+        ? `${they} will be added to the patient's Lifestyle tab and care plan.`
+        : `${they} will be added to the patients' Lifestyle tabs and care plans.`,
+      confirmLabel: `Accept ${count}`,
+    },
+    REJECT: {
+      title: `Reject ${recs} for ${pts}?`,
+      sub: patients === 1
+        ? `${they} will not be added to the patient's Lifestyle tab or care plan.`
+        : `${they} will not be added to the patients' Lifestyle tabs or care plans.`,
+      confirmLabel: `Reject ${count}`,
+    },
+  };
+
+  const verb = a => (a === 'ACCEPT' ? 'accepted' : 'rejected');
+  const pageCount = queue.paged ? Math.max(1, Math.ceil(queue.pendingTotal / REC_PAGE_SIZE)) : 1;
+  const from = queue.paged ? queue.page * REC_PAGE_SIZE + 1 : 1;
+  const to = queue.paged ? queue.page * REC_PAGE_SIZE + rows.length : rows.length;
+  const of = queue.paged ? queue.pendingTotal : rows.length;
 
   return (
-    <div>
-      <div className="card-row-meta" style={{ marginBottom: 10 }}>
-        Accepted recommendations appear in the patient's Lifestyle tab (and as care-plan items). You can also
-        review them on the patient's health record.
+    <div className="rrec">
+      <div className="rrec-help">Accepted recommendations go to the patient's Lifestyle tab and care plan.</div>
+      <div className="rrec-title" id="rrec-title">Recommendations ({queue.pendingTotal})</div>
+
+      <div className="rrec-toolbar">
+        <div className="search-input-wrap rrec-search">
+          <label className="mlist-sr-only" htmlFor="rrec-search">Search recommendations</label>
+          <span className="search-icon"><Icon name="search" size={15} /></span>
+          <input id="rrec-search" className="search-input" type="search" maxLength={100}
+            placeholder="Search recommendations" value={search}
+            onChange={e => setSearch(e.target.value.slice(0, 100))} />
+        </div>
+        <div className="rrec-actions" role="group" aria-label="Bulk actions">
+          <label className="rrec-check rrec-check--all">
+            <input ref={headerBox} type="checkbox" checked={allOn} disabled={rows.length === 0}
+              onChange={() => setSelected(allOn ? new Set() : new Set(rows.map(p => p.id)))} />
+            <span className="mlist-sr-only">Select all on this page</span>
+          </label>
+          <span className="rrec-count" aria-live="polite">{count} selected</span>
+          <span className="rrec-spacer" />
+          {blocked && <span className="rrec-hint" id="rrec-hint">{blocked}</span>}
+          <button type="button" className="btn btn-primary btn-sm rrec-btn" disabled={!!blocked}
+            aria-describedby={blocked ? 'rrec-hint' : undefined}
+            onClick={() => { setResult(null); setDialog('ACCEPT'); }}>
+            Accept selected
+          </button>
+          <button type="button" className="btn btn-secondary btn-sm rrec-btn" disabled={!!blocked}
+            aria-describedby={blocked ? 'rrec-hint' : undefined}
+            onClick={() => { setResult(null); setDialog('REJECT'); }}>
+            Reject selected
+          </button>
+        </div>
       </div>
-      {failed && <div className="alert alert-error">Couldn't load recommendations.</div>}
-      {error && <div className="alert alert-error">{error}</div>}
-      {!failed && byPatient.length === 0 && <div className="card-row-meta">No recommendations waiting for review.</div>}
-      {byPatient.map(g => (
-        <div key={g.patientId} style={{ marginBottom: 12 }}>
-          <div className="field-label">{g.name}</div>
-          <div className="card-list">
-            {g.points.map(p => (
-              <PointRow key={p.id} point={p} busy={busyId === p.id}
-                onAccept={pt => decide(pt, true)} onReject={pt => decide(pt, false)} />
-            ))}
+
+      <div role="status">
+        {result && (
+          <div className={`alert ${result.failed.length ? 'alert-warning' : 'alert-success'} rrec-result`}>
+            <div>
+              {result.succeeded} {verb(result.action)}
+              {result.failed.length > 0 && `, ${result.failed.length} failed`}
+            </div>
+            {result.failed.length > 0 && (
+              <ul className="rrec-failures">
+                {result.failed.map(f => (
+                  <li key={f.id}>
+                    {f.point ? `${f.point.habitChange} (${f.point.patientName})` : 'A recommendation'}:{' '}
+                    {BULK_REASON[f.reason] || "it couldn't be saved"}.
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
+      </div>
+      {error && (
+        <div className="alert alert-error rrec-error" role="alert">
+          <span>
+            Couldn't {error.action === 'ACCEPT' ? 'accept' : 'reject'} the selected recommendations. Nothing was changed.
+          </span>
+          <button type="button" className="btn btn-ghost btn-sm rrec-btn" disabled={busy}
+            onClick={() => runBulk(error.action, error.ids)}>
+            Retry
+          </button>
+        </div>
+      )}
+
+      {queue.failed ? (
+        <div className="alert alert-error rrec-error" role="alert">
+          <span>Couldn't load recommendations.</span>
+          <button type="button" className="btn btn-ghost btn-sm rrec-btn" onClick={queue.reload}>Retry</button>
+        </div>
+      ) : queue.loading ? (
+        <div className="skeleton-list" aria-busy="true" aria-label="Loading recommendations">
+          {[0, 1, 2].map(i => <div key={i} className="skeleton skeleton--row" />)}
+        </div>
+      ) : rows.length === 0 ? (
+        <div className="empty-state rrec-empty">
+          <div className="empty-title">{queue.q ? 'No recommendations match' : 'Nothing to review'}</div>
+          <div className="empty-desc">
+            {queue.q ? 'Try a different patient name or wording.' : 'No recommendations are waiting for review.'}
           </div>
         </div>
-      ))}
-      {queue.reviewed.length > 0 && (
+      ) : (
         <>
+          <div className="rrec-table-wrap">
+            <table className="rrec-table" aria-labelledby="rrec-title">
+              <thead>
+                <tr>
+                  <th className="rrec-c-check"><span className="mlist-sr-only">Select</span></th>
+                  <th className="rrec-c-patient">Patient</th>
+                  <th className="rrec-c-text">Recommendation</th>
+                  <th className="rrec-c-focus">Focus area</th>
+                  <th className="rrec-c-window">Window</th>
+                  <th className="rrec-c-date">Report date</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map(p => (
+                  <tr key={p.id} className={`rrec-row${selected.has(p.id) ? ' rrec-row--selected' : ''}`}>
+                    <td className="rrec-c-check">
+                      <label className="rrec-check">
+                        <input type="checkbox" checked={selected.has(p.id)} onChange={() => toggle(p.id)}
+                          aria-label={`Select: ${p.habitChange}, ${p.patientName}`} />
+                      </label>
+                    </td>
+                    <td className="rrec-c-patient">{p.patientName}</td>
+                    <td className="rrec-c-text"><RecText point={p} /></td>
+                    <td className="rrec-c-focus">{p.domain || '—'}</td>
+                    <td className="rrec-c-window">{p.timeWindow || '—'}</td>
+                    <td className="rrec-c-date">{fmtDate(p.drawDate)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <div className="rrec-footer">
+            <span>Showing {from}–{to} of {of}</span>
+            {pageCount > 1 && (
+              <div className="rrec-pager">
+                <button type="button" className="rrec-page-btn" aria-label="Previous page"
+                  disabled={queue.page === 0} onClick={() => goTo(queue.page - 1)}>‹</button>
+                <span>Page {queue.page + 1} of {pageCount}</span>
+                <button type="button" className="rrec-page-btn" aria-label="Next page"
+                  disabled={queue.page + 1 >= pageCount} onClick={() => goTo(queue.page + 1)}>›</button>
+              </div>
+            )}
+          </div>
+        </>
+      )}
+
+      {queue.reviewed.length > 0 && (
+        <div className="rrec-reviewed">
           <div className="field-label" style={{ marginTop: 14 }}>Reviewed by you</div>
           <div className="card-list">
             {queue.reviewed.map(p => (
@@ -216,7 +518,13 @@ function RecommendationsTab({ queue, setQueue, failed, doctorEmail }) {
               </div>
             ))}
           </div>
-        </>
+        </div>
+      )}
+
+      {dialog && (
+        <ConfirmDialog {...DIALOG[dialog]} busy={busy}
+          onConfirm={() => runBulk(dialog, selectedRows.map(p => p.id))}
+          onClose={() => setDialog(null)} />
       )}
     </div>
   );
@@ -315,7 +623,7 @@ export default function ReportReviewCard({ limit = 5 }) {
   const isDoctor = user?.role === 'DOCTOR';
   const { items, setItems, loading, failed } = usePendingReviews();
   const { reviewed, reloadReviewed } = useReviewHistory();
-  const { queue, setQueue, failed: lifestyleFailed } = useLifestyleQueue(isDoctor);
+  const queue = useLifestyleQueue(isDoctor);
   const [tab, setTab] = useState('review'); // review | reviewed | recs
   const [openId, setOpenId] = useState(null);
   const [notice, setNotice] = useState('');
@@ -329,13 +637,13 @@ export default function ReportReviewCard({ limit = 5 }) {
   }
 
   const nothingToShow = !loading && !failed && items.length === 0 && reviewed.length === 0
-    && queue.pending.length === 0 && queue.reviewed.length === 0 && !notice;
+    && queue.pendingTotal === 0 && !queue.q && queue.reviewed.length === 0 && !notice;
   if (nothingToShow) return null;
 
   const tabs = [
     { key: 'review', label: 'To review', count: items.length },
     { key: 'reviewed', label: 'Reviewed', count: null },
-    ...(isDoctor ? [{ key: 'recs', label: 'Recommendations', count: queue.pending.length }] : []),
+    ...(isDoctor ? [{ key: 'recs', label: 'Recommendations', count: queue.pendingTotal }] : []),
   ];
 
   return (
@@ -357,7 +665,7 @@ export default function ReportReviewCard({ limit = 5 }) {
       {tab === 'reviewed' && <ReviewedList items={reviewed} onOpen={id => navigate(patientPath(id))} />}
 
       {tab === 'recs' && isDoctor && (
-        <RecommendationsTab queue={queue} setQueue={setQueue} failed={lifestyleFailed} doctorEmail={user?.email} />
+        <RecommendationsTab queue={queue} />
       )}
 
       {tab === 'review' && (loading ? <div className="skeleton skeleton--row" /> : (

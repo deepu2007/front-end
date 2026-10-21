@@ -4375,6 +4375,239 @@ tr.row-link:focus-visible { outline: 2px solid var(--teal); outline-offset: -2px
   .esc-body { padding-left: 14px; }
 }
 
+/* ─── Doctor recommendations table ──────────────────────────────────────────
+   The Recommendations tab of the doctor's "AI Actions to Review" card
+   (components/ReportReviewCard.jsx): a toolbar (search, select-page, bulk
+   accept / reject), one table, a pager. ONE rendered table: below 768px its
+   rows restyle into a bordered card list, the .stack-table / mlist-* way.
+   Not .table-wrap — its phone rules hide columns 4 and 5.
+
+   Every rule is scoped to an rrec-* class. The bulk bar copies .esc-bulkbar's
+   look rather than sharing it, so the escalation queue is untouched. */
+.rrec-help { font-size: 13px; color: var(--text-secondary); margin-bottom: 10px; }
+.rrec-title { font-size: 15px; font-weight: 700; color: var(--text-primary); margin-bottom: 10px; }
+
+/* Sticks under the top bar while the table scrolls. .main-content is the
+   scroll container and starts below the fixed top bar; -28px cancels its
+   28px top padding (desktop only — phones restyle this below), so rows
+   don't show through above the bar. */
+.rrec-toolbar {
+  position: sticky;
+  top: -28px;
+  z-index: 5;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 0;
+  margin-bottom: 8px;
+  background: var(--bg-surface);
+}
+.rrec-search.search-input-wrap { flex: 0 1 260px; max-width: 320px; }
+.rrec-search .search-input { height: 44px; font-size: 14px; }
+
+/* .esc-bulkbar's look; the blue wash is layered over the surface so the bar
+   stays opaque when it sticks over the rows (dark --blue-bg is translucent). */
+.rrec-actions {
+  flex: 1 1 480px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  padding: 0 10px 0 0;
+  min-height: 46px;
+  background: linear-gradient(var(--blue-bg), var(--blue-bg)), var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+.rrec-spacer { flex: 1; }
+/* Takes the free space and wraps inside it, so the buttons stay on the line. */
+.rrec-hint { flex: 1 1 140px; min-width: 0; text-align: right; font-size: 12.5px; font-weight: 500; color: var(--text-secondary); }
+.rrec .btn.rrec-btn { min-height: 44px; padding: 0 16px; font-size: 13px; }
+.app-shell[data-theme="dark"] .rrec .btn-primary,
+.app-shell[data-theme="dark"] .rrec .btn-primary:hover:not(:disabled),
+:root:has(.app-shell[data-theme="dark"]) .rrec-dialog .btn-primary,
+:root:has(.app-shell[data-theme="dark"]) .rrec-dialog .btn-primary:hover:not(:disabled) {
+  background: var(--brand-accent);
+  color: var(--text-inverse);
+  box-shadow: none;
+}
+
+/* A 44px tap target round each checkbox. */
+.rrec-check {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+.rrec-check input { width: 18px; height: 18px; margin: 0; accent-color: var(--focus-border); cursor: pointer; }
+.rrec-check input:disabled { cursor: not-allowed; }
+.rrec-check:has(input:focus-visible),
+.rrec-text:focus-visible,
+.rrec-page-btn:focus-visible {
+  outline: 2px solid var(--focus-border);
+  outline-offset: 2px;
+}
+.rrec-check input:focus-visible { outline: none; }
+
+.rrec-result { flex-direction: column; align-items: flex-start; gap: 4px; }
+.rrec-failures { padding-left: 18px; font-weight: 400; }
+.rrec-error { justify-content: space-between; flex-wrap: wrap; }
+.rrec .rrec-empty { padding: 28px 12px; }
+
+.rrec-table-wrap {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+}
+.rrec-table { table-layout: fixed; }
+.rrec-table th.rrec-c-check,
+.rrec-table td.rrec-c-check { width: 56px; padding: 0 6px; text-align: center; }
+.rrec-table th.rrec-c-patient { width: 18%; }
+.rrec-table th.rrec-c-focus   { width: 14%; }
+.rrec-table th.rrec-c-window  { width: 12%; }
+.rrec-table th.rrec-c-date    { width: 120px; }
+.rrec-table tbody td { padding: 8px 12px; overflow-wrap: anywhere; }
+.rrec-table td.rrec-c-patient { font-size: 14px; font-weight: 700; }
+.rrec-table td.rrec-c-focus,
+.rrec-table td.rrec-c-window,
+.rrec-table td.rrec-c-date { color: var(--text-secondary); }
+.rrec-table td.rrec-c-date { white-space: nowrap; }
+.rrec-table tbody tr.rrec-row--selected > td { background: var(--blue-bg); }
+/* --text-muted drops below 4.5:1 on the dark theme's blue tint. */
+.rrec-table tr.rrec-row--selected .rrec-why,
+.rrec-table tr.rrec-row--selected td.rrec-c-focus,
+.rrec-table tr.rrec-row--selected td.rrec-c-window,
+.rrec-table tr.rrec-row--selected td.rrec-c-date { color: var(--text-secondary); }
+
+/* The recommendation and its rationale, two lines each until clicked. */
+.rrec-text {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  padding: 4px 0;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.rrec-habit,
+.rrec-why {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  line-height: 1.45;
+}
+.rrec-habit { font-size: 14px; font-weight: 400; color: var(--text-primary); }
+.rrec-why { margin-top: 2px; font-size: 13px; color: var(--text-muted); }
+.rrec-text--open .rrec-habit,
+.rrec-text--open .rrec-why { display: block; -webkit-line-clamp: unset; }
+
+.rrec-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  padding-top: 10px;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+.rrec-pager { display: flex; align-items: center; gap: 8px; }
+.rrec-page-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border: 1.5px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  font-family: var(--font-body);
+  font-size: 18px;
+  cursor: pointer;
+}
+.rrec-page-btn:hover:not(:disabled) { background: var(--bg-hover); }
+.rrec-page-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+@media (max-width: 768px) {
+  /* The bulk bar moves below the list and sticks above the 60px bottom tab
+     bar; the search stays at the top. */
+  .rrec { display: flex; flex-direction: column; }
+  .rrec-toolbar { display: contents; }
+  .rrec-search.search-input-wrap { flex: none; max-width: none; margin-bottom: 10px; }
+  .rrec-search .search-input { font-size: 16px; }
+  .rrec-actions {
+    order: 1;
+    flex: none;
+    position: sticky;
+    bottom: calc(60px + env(safe-area-inset-bottom, 0px));
+    z-index: 5;
+    margin-top: 12px;
+    padding: 0 8px 8px 0;
+    box-shadow: var(--shadow-md);
+  }
+  /* Line 1: checkbox and count. Line 2: the hint. Line 3: both buttons. */
+  .rrec-spacer { flex-basis: 100%; height: 0; }
+  .rrec-hint { order: 1; flex: 1 1 100%; padding-left: 10px; text-align: left; }
+  .rrec .btn.rrec-btn { order: 2; flex: 1 1 0; }
+  .rrec-actions .btn.rrec-btn:first-of-type { margin-left: 8px; }
+  .rrec-reviewed { order: 2; }
+
+  .rrec-table-wrap { border-color: var(--border); }
+  .rrec-table thead { display: none; }
+  .rrec-table,
+  .rrec-table tbody { display: block; width: 100%; }
+
+  /* checkbox | name ............ date
+     checkbox | recommendation (3 lines)
+     checkbox | focus · window          */
+  .rrec-table tbody tr.rrec-row {
+    display: grid;
+    grid-template-columns: 44px auto minmax(0, 1fr) auto;
+    grid-template-rows: 44px auto auto;
+    column-gap: 8px;
+    min-height: 64px;
+    padding: 4px 12px 10px 4px;
+    border-bottom: 1px solid var(--border);
+  }
+  .rrec-table tbody tr.rrec-row:last-child { border-bottom: none; }
+  .rrec-table tbody tr.rrec-row > td,
+  .rrec-table tbody tr.rrec-row:hover > td {
+    display: block;
+    width: auto;
+    padding: 0;
+    border: none;
+    background: transparent;
+  }
+  .rrec-table tbody tr.rrec-row--selected { background: var(--blue-bg); }
+  .rrec-table td.rrec-c-check { grid-column: 1; grid-row: 1 / span 3; }
+  .rrec-table td.rrec-c-patient { grid-column: 2 / span 2; grid-row: 1; align-self: center; min-width: 0; }
+  .rrec-table td.rrec-c-date { grid-column: 4; grid-row: 1; align-self: center; font-size: 12px; color: var(--text-muted); }
+  .rrec-table td.rrec-c-text { grid-column: 2 / span 3; grid-row: 2; }
+  .rrec-table td.rrec-c-focus { grid-column: 2; grid-row: 3; font-size: 12.5px; color: var(--text-muted); }
+  .rrec-table td.rrec-c-window { grid-column: 3 / span 2; grid-row: 3; font-size: 12.5px; color: var(--text-muted); }
+  .rrec-table td.rrec-c-window::before { content: '·'; margin-right: 6px; }
+
+  .rrec-text { display: flex; flex-direction: column; justify-content: flex-start; padding: 2px 0 4px; }
+  .rrec-habit { -webkit-line-clamp: 3; }
+  .rrec-why { display: none; }
+  .rrec-text--open .rrec-why { display: block; }
+}
+
 /* ─── Consent management (Settings → Privacy & consent) ───────────────────
    DPDP Act 2023 §6: a patient sees each consent they have given and can
    withdraw it. Shared so any portal that surfaces consent looks the same. */

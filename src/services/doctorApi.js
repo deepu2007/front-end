@@ -92,6 +92,13 @@ export const doctorLifestyleItemAPI = {
   // POST /api/doctor/lifestyle-items/{id}/reject  { doctorEmail }
   reject: (id, doctorEmail) =>
     api.post(`/doctor/lifestyle-items/${id}/reject`, { doctorEmail }),
+
+  // POST /api/doctor/lifestyle-items/bulk  { ids, action: 'ACCEPT'|'REJECT', priority? }
+  // At most 50 ids. Always 200 with { succeeded: [id], failed: [{ id, reason }] },
+  // reason one of NOT_FOUND, NOT_YOUR_PATIENT, ALREADY_REVIEWED, FAILED.
+  // priority (ACCEPT only) is left unset, as the single accept sends it.
+  bulk: (ids, action, priority) =>
+    api.post('/doctor/lifestyle-items/bulk', { ids, action, priority }),
 };
 
 // ── CRITICAL escalation SLA (Sprint 11) ──────────────────────────────────────
