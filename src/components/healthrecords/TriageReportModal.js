@@ -573,19 +573,21 @@ const REPORT_CSS = `
 .rpt-chip { font-size:10.5px; background:var(--rpt-bg-2); color:var(--rpt-ink-3); border-radius:999px; padding:2px 9px; display:inline-block; font-family:var(--rpt-fs); }
 .rpt-chips { display:flex; flex-wrap:wrap; gap:4px; margin-top:7px; }
 /* Trajectory tab — one compact card per marker (TrajectoryCard) */
-.rpt-traj { --tj-line:var(--rpt-good); --tj-tint:var(--rpt-good-tint); background:var(--rpt-surface); border:1px solid var(--rpt-line); border-radius:24px; padding:24px 28px 20px; margin-bottom:16px; box-shadow:0 1px 2px rgba(26,40,65,.04); }
+.rpt-traj { --tj-line:var(--rpt-good); --tj-tint:var(--rpt-good-tint); background:var(--rpt-surface); border:1px solid var(--rpt-line); border-radius:24px; padding:18px 22px 16px; margin-bottom:0; box-shadow:0 1px 2px rgba(26,40,65,.04); }
 .rpt-traj-bad  { --tj-line:var(--rpt-bad);  --tj-tint:var(--rpt-bad-tint); }
 .rpt-traj-warn { --tj-line:var(--rpt-gold-deep); --tj-tint:var(--rpt-warn-tint); }
+.rpt-traj-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; align-items:start; margin-bottom:16px; }
+@media (max-width:900px) { .rpt-traj-grid { grid-template-columns:1fr; } }
 .rpt-traj-head { display:flex; align-items:flex-start; justify-content:space-between; gap:14px; }
-.rpt-traj-name { font-family:var(--rpt-fs); font-weight:700; font-size:20px; letter-spacing:-.01em; color:var(--rpt-navy); text-transform:capitalize; line-height:1.2; min-width:0; }
-.rpt-traj-now { font-family:var(--rpt-fs); font-weight:700; font-size:44px; line-height:1.1; margin-top:8px; white-space:nowrap; color:var(--rpt-navy); }
-.rpt-traj-now small { font-size:15px; font-weight:400; margin-left:8px; color:var(--rpt-ink-4); }
-.rpt-traj-delta { font-family:var(--rpt-fs); font-weight:700; font-size:14px; color:var(--tj-line); background:var(--tj-tint); border-radius:999px; padding:9px 18px; white-space:nowrap; }
+.rpt-traj-name { font-family:var(--rpt-fs); font-weight:700; font-size:17px; letter-spacing:-.01em; color:var(--rpt-navy); text-transform:capitalize; line-height:1.2; min-width:0; }
+.rpt-traj-now { font-family:var(--rpt-fs); font-weight:700; font-size:34px; line-height:1.1; margin-top:4px; white-space:nowrap; color:var(--rpt-navy); }
+.rpt-traj-now small { font-size:13px; font-weight:400; margin-left:6px; color:var(--rpt-ink-4); }
+.rpt-traj-delta { font-family:var(--rpt-fs); font-weight:700; font-size:13px; color:var(--tj-line); background:var(--tj-tint); border-radius:999px; padding:6px 14px; white-space:nowrap; }
 .rpt-traj-flag { display:inline-block; font-size:9px; font-weight:600; text-transform:uppercase; letter-spacing:.08em; color:var(--rpt-gold-deep); background:var(--rpt-gold-soft); border-radius:999px; padding:1px 8px; margin-top:6px; font-family:var(--rpt-fs); }
-.rpt-traj-curve { display:block; width:100%; height:130px; margin-top:18px; }
+.rpt-traj-curve { display:block; width:100%; height:84px; margin-top:12px; }
 .rpt-traj-area { fill:var(--tj-tint); }
 .rpt-traj-line { fill:none; stroke:var(--tj-line); stroke-width:4; stroke-linecap:round; stroke-linejoin:round; }
-.rpt-traj-foot { display:flex; justify-content:space-between; align-items:baseline; gap:10px; margin:10px 0 14px; font-size:13px; color:var(--rpt-ink-3); font-family:var(--rpt-fs); }
+.rpt-traj-foot { display:flex; justify-content:space-between; align-items:baseline; gap:10px; margin:8px 0 10px; font-size:12px; color:var(--rpt-ink-3); font-family:var(--rpt-fs); }
 .rpt-traj-trend { font-weight:700; text-align:center; }
 .rpt-traj-trend.worse { color:var(--rpt-bad); } .rpt-traj-trend.better { color:var(--rpt-good); }
 .rpt-traj-note { font-size:12px; color:var(--rpt-ink-3); background:var(--rpt-surface-2); border-radius:10px; padding:10px 12px; margin:12px 0; }
@@ -606,7 +608,7 @@ const REPORT_CSS = `
 .rpt-fc-same b { font-family:var(--rpt-ff); font-size:20px; font-weight:500; color:var(--rpt-good); }
 @media (max-width:520px) {
   .rpt-traj { padding:18px 16px 16px; border-radius:20px; }
-  .rpt-traj-now { font-size:36px; }
+  .rpt-traj-now { font-size:30px; }
   .rpt-traj-foot { font-size:11.5px; }
 }
 /* Scored Markers group filter — one marker card at a time */
@@ -1697,7 +1699,7 @@ function TrajectoryTab({ triage, markers, history, healthRecord, patient, journe
 
       {/* Trajectory charts */}
       {charts.length > 0
-        ? charts.map((c, i) => <TrajectoryCard key={i} {...c} readOnly={readOnly} />)
+        ? <div className="rpt-traj-grid">{charts.map((c, i) => <TrajectoryCard key={i} {...c} readOnly={readOnly} />)}</div>
         : gapNote ? null : (
           <div style={{ background:'var(--rpt-surface-2)', border:'1px solid var(--rpt-line)', borderRadius:11, padding:'20px', fontSize:13, color:'var(--rpt-ink-3)', lineHeight:1.6, textAlign:'center' }}>
             No numeric marker values could be parsed for chart generation.
@@ -2987,8 +2989,8 @@ export default function TriageReportModal({
           <div className="rpt-chrome-actions">
             {!readOnlyProp && (
               <div role="group" aria-label="Report view" className="rpt-seg">
-                <button type="button" className={`rpt-btn ${viewAsPatient ? '' : 'primary'}`} aria-pressed={!viewAsPatient} onClick={() => switchView(false)}>Staff view</button>
                 <button type="button" className={`rpt-btn ${viewAsPatient ? 'primary' : ''}`} aria-pressed={viewAsPatient} onClick={() => switchView(true)}>Patient view</button>
+                <button type="button" className={`rpt-btn ${viewAsPatient ? '' : 'primary'}`} aria-pressed={!viewAsPatient} onClick={() => switchView(false)}>Staff view</button>
               </div>
             )}
             <label style={{ display:'inline-flex', alignItems:'center', gap:6, marginRight:6, fontSize:12, cursor:'pointer' }}>
@@ -3015,8 +3017,8 @@ export default function TriageReportModal({
                 <div className="rpt-hd-actions">
                   {!readOnlyProp && (
                     <div role="group" aria-label="Report view" className="rpt-seg">
-                      <button type="button" className={`rpt-btn ${viewAsPatient ? '' : 'primary'}`} aria-pressed={!viewAsPatient} onClick={() => switchView(false)}>Staff view</button>
                       <button type="button" className={`rpt-btn ${viewAsPatient ? 'primary' : ''}`} aria-pressed={viewAsPatient} onClick={() => switchView(true)}>Patient view</button>
+                      <button type="button" className={`rpt-btn ${viewAsPatient ? '' : 'primary'}`} aria-pressed={!viewAsPatient} onClick={() => switchView(false)}>Staff view</button>
                     </div>
                   )}
                   <button type="button" className="rpt-btn-lg" onClick={handleDownload}>⤓ Export report</button>
