@@ -32,6 +32,7 @@ const SRC = path.join(__dirname, '..', 'src');
 // Areas fully migrated onto the shared design system. Add to this list as
 // other areas are converged.
 const CLEAN_GLOBS = [
+  'pages/DoctorsPage.js',
   'pages/DoctorPatientsPage.jsx',
   'components/DoctorAvailabilityEditor.jsx',
   'pages/DoctorMyAvailabilityPage.jsx',
