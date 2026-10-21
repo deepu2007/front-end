@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { doctorPatientAPI } from '../services/doctorApi';
@@ -26,6 +26,23 @@ function fmtDate(iso) {
   return new Date(iso).toLocaleDateString('en-IN', {
     day: 'numeric', month: 'short', year: '2-digit',
   });
+}
+
+// Phone layout (max-width 768px) — see the "Doctor My Patients / Appointments
+// lists — phone layout" block in index.css. Everything tagged mlist-* or
+// dr-mlist-* is either restyled there or shown on only one side of the
+// breakpoint (mlist-phone-only / mlist-desktop-only); the desktop table is
+// untouched.
+//
+// The phone row's muted line: the same values the desktop columns show —
+// age, last visit date, the INV code and the visit count — on one line.
+function phoneDetail(p) {
+  return [
+    p.age != null ? `${p.age} yrs` : null,
+    p.lastVisitDate ? fmtDate(p.lastVisitDate) : null,
+    `INV-${p.shortId}`,
+    `${p.visitCount} visit${p.visitCount !== 1 ? 's' : ''}`,
+  ].filter(Boolean).join(' · ');
 }
 
 export default function DoctorPatientsPage() {
@@ -104,10 +121,13 @@ export default function DoctorPatientsPage() {
              belongs to a doctor anyway — filtering is already done by the
              search + dropdowns in the toolbar below, and patients reach a
              doctor's cohort via a navigator, not by the doctor adding them. */}
-      <div className="page-header fade-in-up">
-        <div>
+      <div className="page-header mlist-header fade-in-up">
+        <div className="mlist-header-text">
           <div className="page-title">My Patients</div>
-          <div className="page-subtitle">Manage and monitor patient health records</div>
+          <div className="page-subtitle mlist-desktop-only">Manage and monitor patient health records</div>
+          {(!loading || totalCount > 0) && (
+            <div className="mlist-count mlist-phone-only">{totalCount} patient{totalCount !== 1 ? 's' : ''}</div>
+          )}
         </div>
       </div>
 
@@ -121,8 +141,10 @@ export default function DoctorPatientsPage() {
              there is no honest version of that chip; DoctorAnalyticsPage
              already declined to add one for the same reason. The other portals
              (PatientListPage, LabTestListPage) use this slot for a plain
-             description of the figure, which is what it does here now. ── */}
-      <div className="stats-row fade-in-up delay-1">
+             description of the figure, which is what it does here now.
+             Phones: one bordered strip (mlist-stats), number above a short
+             label, no icon or caption. ── */}
+      <div className="stats-row mlist-stats dr-mlist-stats fade-in-up delay-1">
         {[
           {
             tint: 'stat-icon--blue',
@@ -134,6 +156,7 @@ export default function DoctorPatientsPage() {
               </svg>
             ),
             label: 'Total patients',
+            short: 'Patients',
             value: stats.total,
             note: 'assigned to you',
           },
@@ -147,6 +170,8 @@ export default function DoctorPatientsPage() {
               </svg>
             ),
             label: 'Critical cases',
+            short: 'Critical',
+            critical: true,
             value: stats.highRisk,
             note: 'triaged critical',
           },
@@ -159,6 +184,7 @@ export default function DoctorPatientsPage() {
               </svg>
             ),
             label: 'Uploads (30 days)',
+            short: 'Uploads (30d)',
             value: stats.recentUploads,
             note: 'across your patients',
           },
@@ -171,63 +197,75 @@ export default function DoctorPatientsPage() {
               </svg>
             ),
             label: 'Pending actions',
+            short: 'Pending',
             value: stats.pendingActions,
             note: 'open items, all your patients',
           },
         ].map((s) => (
-          <div className="stat-card" key={s.label}>
+          <div className={`stat-card${s.critical ? ' dr-mlist-stat-critical' : ''}`} key={s.label}>
             <div className="stat-card-head">
               <div className={`stat-icon ${s.tint}`}>{s.icon}</div>
             </div>
-            <div className="stat-label">{s.label}</div>
+            <div className="stat-label">
+              <span className="mlist-desktop-only">{s.label}</span>
+              <span className="mlist-phone-only">{s.short}</span>
+            </div>
             <div className="stat-value">{s.value}</div>
             <div className="stat-change">{s.note}</div>
           </div>
         ))}
       </div>
 
-      {/* ── Toolbar — canonical .toolbar/.search-input/.form-select ── */}
-      <div className="toolbar fade-in-up delay-2">
+      {/* ── Toolbar — canonical .toolbar/.search-input/.form-select.
+             Phones: the search on its own line, the two dropdowns sharing the
+             next one (dr-mlist-selects is display: contents on desktop). ── */}
+      <div className="toolbar mlist-toolbar dr-mlist-toolbar fade-in-up delay-2">
         <div className="search-input-wrap">
+          <label className="mlist-sr-only" htmlFor="doctor-patient-search">Search patients</label>
           <span className="search-icon"><Icon name="search" size={15} /></span>
           <input
+            id="doctor-patient-search"
             className="search-input"
             type="text"
             placeholder="Search by name, ID, or condition…"
             value={search}
             onChange={e => setSearch(e.target.value)}
-            aria-label="Search patients"
           />
         </div>
-        <select
-          className="form-select"
-          style={{ maxWidth: 180 }}
-          value={triagePriorityFilter}
-          onChange={e => setTriagePriorityFilter(e.target.value)}
-          aria-label="Filter by triage priority"
-        >
-          <option value="ALL">Triage Priority</option>
-          <option value="HIGH">Critical</option>
-          <option value="MODERATE">Moderate</option>
-          <option value="LOW">Low</option>
-        </select>
-        <select
-          className="form-select"
-          style={{ maxWidth: 180 }}
-          value={statusFilter}
-          onChange={e => setStatusFilter(e.target.value)}
-          aria-label="Filter by patient status"
-        >
-          <option value="ALL">All Patients</option>
-          <option value="ACTIVE">Active</option>
-          <option value="FOLLOW_UP">Follow-up</option>
-          <option value="LAB_PENDING">Lab Pending</option>
-        </select>
+        <div className="dr-mlist-selects">
+          <select
+            className="form-select dr-mlist-select"
+            value={triagePriorityFilter}
+            onChange={e => setTriagePriorityFilter(e.target.value)}
+            aria-label="Filter by triage priority"
+          >
+            <option value="ALL">Triage Priority</option>
+            <option value="HIGH">Critical</option>
+            <option value="MODERATE">Moderate</option>
+            <option value="LOW">Low</option>
+          </select>
+          <select
+            className="form-select dr-mlist-select"
+            value={statusFilter}
+            onChange={e => setStatusFilter(e.target.value)}
+            aria-label="Filter by patient status"
+          >
+            <option value="ALL">All Patients</option>
+            <option value="ACTIVE">Active</option>
+            <option value="FOLLOW_UP">Follow-up</option>
+            <option value="LAB_PENDING">Lab Pending</option>
+          </select>
+        </div>
       </div>
 
       {/* ── Patient table — canonical .table-wrap + real <table>, matching
              PatientListPage. Columns: Patient · Age · Last visit · Condition
-             · Triage · Actions ── */}
+             · Triage · Actions.
+             Phones (dr-mlist): one bordered card of rows — initials, the name
+             over a muted "age · last visit · INV code · visits" line, the
+             triage chip and a chevron; the name is a stretched link, so the
+             whole row opens the patient. Age, Last visit and Condition cells
+             are hidden there (Condition was already hidden on phones). ── */}
       {loading ? (
         <div className="table-wrap fade-in-up delay-3">
           <div className="loading-state">
@@ -257,7 +295,7 @@ export default function DoctorPatientsPage() {
             : undefined}
         />
       ) : (
-        <div className="table-wrap fade-in-up delay-3">
+        <div className="table-wrap dr-mlist fade-in-up delay-3">
           <table>
             <thead>
               <tr>
@@ -272,14 +310,16 @@ export default function DoctorPatientsPage() {
             <tbody>
               {filteredPatients.map(p => {
                 const priority = PRIORITY_META[p.triagePriority] || PRIORITY_META.UNKNOWN;
+                const detail = phoneDetail(p);
                 return (
                   <tr
                     key={p.id}
+                    className="dr-mlist-row"
                     onClick={() => navigate(`/doctor/patients/${p.id}`)}
                     style={{ cursor: 'pointer' }}
                   >
-                    <td className="cell-stack">
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                    <td className="cell-stack dr-mlist-c-main">
+                      <div className="mlist-desktop-only" style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                         <div className={`avatar ${avatarTint(p.firstName)}`} aria-hidden="true">
                           {initials(p.firstName, p.lastName)}
                         </div>
@@ -288,6 +328,21 @@ export default function DoctorPatientsPage() {
                           <div className="cell-sub mono">INV-{p.shortId}</div>
                         </div>
                       </div>
+                      {/* Same initials, 4 tints and name key as the navigator
+                          list, so a patient's colour matches across portals. */}
+                      <span className={`avatar mlist-avatar mlist-phone-only ${avatarTint(`${p.firstName}${p.lastName}`, 4)}`} aria-hidden="true">
+                        {initials(p.firstName, p.lastName)}
+                      </span>
+                      {/* stopPropagation: the row's onClick would navigate a second time. */}
+                      <Link
+                        className="dr-mlist-name mlist-row-link mlist-phone-only"
+                        to={`/doctor/patients/${p.id}`}
+                        data-testid="doctor-patient-row-link"
+                        onClick={e => e.stopPropagation()}
+                      >
+                        {p.firstName} {p.lastName}
+                      </Link>
+                      <div className="dr-mlist-sub mlist-phone-only" title={detail}>{detail}</div>
                     </td>
                     <td>{p.age != null ? `${p.age} yrs` : '—'}</td>
                     <td className="cell-stack">
@@ -297,18 +352,20 @@ export default function DoctorPatientsPage() {
                       </div>
                     </td>
                     <td>{p.primaryCondition || '—'}</td>
-                    <td>
+                    <td className="dr-mlist-c-triage">
                       <span className={`badge ${priority.cls}`}>{priority.label}</span>
                     </td>
-                    <td>
+                    <td className="dr-mlist-c-end">
                       {/* The row is clickable for mouse users; this button is the
-                          keyboard and screen-reader path to the same place. */}
+                          keyboard and screen-reader path to the same place
+                          (on phones, the name link is). */}
                       <button
-                        className="btn btn-secondary btn-sm"
+                        className="btn btn-secondary btn-sm mlist-desktop-only"
                         onClick={e => { e.stopPropagation(); navigate(`/doctor/patients/${p.id}`); }}
                       >
                         View →
                       </button>
+                      <span className="mlist-chevron mlist-phone-only" aria-hidden="true"><Icon name="chevronRight" size={18} /></span>
                     </td>
                   </tr>
                 );
@@ -316,7 +373,10 @@ export default function DoctorPatientsPage() {
             </tbody>
           </table>
 
-          <div className="table-footer">
+          {/* Phones (mlist-footer): count on the left, ‹ current › on the
+              right with 44px targets. The page buttons are real <button>s,
+              so they already take focus and Enter/Space. */}
+          <div className="table-footer mlist-footer">
             <span>Showing {filteredPatients.length} of {totalCount} patients</span>
             {totalPages > 1 && (
               <div className="pagination">
@@ -324,7 +384,7 @@ export default function DoctorPatientsPage() {
                   onClick={() => goToPage(page - 1)} aria-label="Previous page">‹</button>
                 {[...Array(Math.min(totalPages, 5))].map((_, i) => (
                   <button key={i}
-                    className={`page-btn ${i === page ? 'active' : ''}`}
+                    className={`page-btn mlist-page-num ${i === page ? 'active' : ''}`}
                     onClick={() => goToPage(i)}
                     aria-label={`Page ${i + 1}`}
                     aria-current={i === page ? 'page' : undefined}>{i + 1}</button>

@@ -5567,6 +5567,208 @@ tr.row-link:focus-visible { outline: 2px solid var(--teal); outline-offset: -2px
   .mlist-footer .mlist-page-gap { display: none; }
 }
 
+/* ─── Doctor My Patients / Appointments lists — phone layout ────────────────
+   DoctorPatientsPage.jsx and DoctorAppointmentsPage.jsx, following the
+   navigator lists above. Below 768px:
+
+   - My Patients: the generic mlist-* header, stat strip, search and footer,
+     the two dropdowns sharing one line, and one bordered card of rows:
+     initials, the name over a muted "age · last visit · INV code · visits"
+     line, the triage chip and a chevron. The name is a stretched link
+     (.mlist-row-link), so the whole row opens the patient.
+   - Appointments: the same header, a phone-only search, the four tabs on one
+     scrolling line, and one bordered card of rows under date headings: a
+     12-hour time, the name over the appointment type, a status chip and a
+     chevron. The rows stay the existing button.card-row elements (the whole
+     row was already the button); the grid below lays them out.
+
+   Still ONE rendered list per page, and the desktop layout is exactly what it was.
+   Every new rule is scoped to a dr-mlist* class that only these two pages
+   carry; the navigator .mlist-rows rules are not used. The shared .table-wrap
+   table-to-card rules and the unscoped td:nth-child(4/5) rules further up
+   (which hid the Triage chip on phones) are out-specified here rather than
+   edited. */
+
+/* Was an inline maxWidth on each dropdown; a class so phones can override it. Same value. */
+.dr-mlist-select { max-width: 180px; }
+/* Groups the two dropdowns; invisible to layout on desktop. */
+.dr-mlist-selects { display: contents; }
+
+@media (max-width: 768px) {
+  /* Stat strip: the generic .mlist-stats strip without the icon tiles. The
+     Critical figure keeps the red its icon tile carries on desktop. */
+  .dr-mlist-stats .stat-card-head { display: none; }
+  .dr-mlist-stats .dr-mlist-stat-critical .stat-value { color: var(--red); }
+
+  /* The two dropdowns: one line under the search, equal halves. */
+  .dr-mlist-toolbar .dr-mlist-selects { display: flex; gap: 8px; }
+  .dr-mlist-toolbar .form-select.dr-mlist-select {
+    flex: 1 1 0;
+    min-width: 0;
+    max-width: none;
+    height: 44px;
+    padding-top: 0;
+    padding-bottom: 0;
+  }
+
+  /* The card of rows. Each row is one grid: initials | name | chip | chevron,
+     with the muted line under the name running on under the chip. The name
+     cell is display: contents so its pieces sit on the row's grid. */
+  .table-wrap.dr-mlist { border: 1px solid var(--border); box-shadow: none; }
+  .dr-mlist tbody tr.dr-mlist-row {
+    position: relative;
+    display: grid;
+    grid-template-columns: 40px minmax(0, 1fr) auto 18px;
+    align-items: center;
+    align-content: center;
+    column-gap: 12px;
+    row-gap: 2px;
+    min-height: 64px;
+    padding: 10px 12px 10px 16px;
+    border-bottom: 1px solid var(--border);
+  }
+  .dr-mlist tbody tr.dr-mlist-row:last-child { border-bottom: none; }
+  .dr-mlist tbody tr.dr-mlist-row:hover { background: var(--bg-hover); }
+  .dr-mlist tbody tr.dr-mlist-row > td,
+  .dr-mlist tbody tr.dr-mlist-row:hover > td {
+    padding: 0;
+    border: none;
+    background: transparent;
+  }
+  /* Age, Last Visit and Condition: their values are on the muted line
+     (Condition apart, which phones already left out). */
+  .dr-mlist tbody tr.dr-mlist-row > td:nth-child(n+2):nth-child(-n+4) { display: none; }
+  .dr-mlist tbody tr.dr-mlist-row > td.dr-mlist-c-main { display: contents; }
+  .dr-mlist .dr-mlist-c-main .avatar.mlist-avatar {
+    grid-column: 1;
+    grid-row: 1 / span 2;
+    width: 40px;
+    height: 40px;
+    font-size: 14px;
+  }
+  .dr-mlist .dr-mlist-name,
+  .dr-mlist .dr-mlist-sub {
+    display: block;
+    min-width: 0;
+    overflow: hidden;
+    line-height: 1.3;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  .dr-mlist .dr-mlist-name {
+    grid-column: 2;
+    grid-row: 1;
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--text-primary);
+  }
+  .dr-mlist .dr-mlist-sub {
+    grid-column: 2 / span 2;
+    grid-row: 2;
+    font-size: 13px;
+    color: var(--text-muted);
+  }
+  /* Triage chip, in sentence case. Shown although the shared td:nth-child(5)
+     rule hides that cell on every other table. */
+  .dr-mlist tbody tr.dr-mlist-row > td.dr-mlist-c-triage {
+    display: block;
+    grid-column: 3;
+    grid-row: 1;
+    justify-self: end;
+  }
+  .dr-mlist .dr-mlist-c-triage .badge {
+    padding: 2px 10px;
+    font-size: 12px;
+    line-height: 1.3;
+    letter-spacing: 0;
+    text-transform: none;
+    white-space: nowrap;
+  }
+  .dr-mlist tbody tr.dr-mlist-row > td.dr-mlist-c-end {
+    display: flex;
+    grid-column: 4;
+    grid-row: 1 / span 2;
+    justify-content: flex-end;
+  }
+
+  /* Appointments tabs: one scrolling line (the shared .tabs-bar phone rules)
+     with 44px targets. The focus ring is drawn inside each tab so the
+     scroller's clip doesn't cut it off. */
+  .tabs-bar.dr-mlist-tabs { display: flex; margin-bottom: 14px; }
+  .dr-mlist-tabs .tab-btn { min-height: 44px; }
+  .dr-mlist-tabs .tab-btn:focus-visible { outline-offset: -2px; }
+  /* Selected tab: the navigator's selected-chip colours. The shared
+     --brand-accent/--text-inverse pill is 3.3:1 in the light theme. */
+  .dr-mlist-tabs .tab-btn.active {
+    background: var(--brand-dark);
+    color: var(--text-on-brand-dark);
+  }
+  .app-shell[data-theme="dark"] .dr-mlist-tabs .tab-btn.active {
+    background: var(--teal);
+    color: var(--text-inverse);
+  }
+
+  /* Appointments: the separate cards become one bordered card of rows. */
+  .card-list.dr-mlist-appts {
+    gap: 0;
+    overflow: hidden;
+    background: var(--bg-surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+  }
+  /* Row: time | name over type | chip | chevron. Fixed time and chevron
+     columns, so names line up from row to row (each row is its own grid). */
+  .dr-mlist-appts .card-row.dr-mlist-appt {
+    display: grid;
+    grid-template-columns: 64px minmax(0, 1fr) auto 18px;
+    align-items: center;
+    column-gap: 10px;
+    min-height: 64px;
+    padding: 10px 12px 10px 16px;
+    border: none;
+    border-bottom: 1px solid var(--border);
+    border-radius: 0;
+    box-shadow: none;
+  }
+  .dr-mlist-appts .card-row.dr-mlist-appt:last-child { border-bottom: none; }
+  .dr-mlist-appts .card-row.dr-mlist-appt:focus-visible { outline-offset: -2px; }
+  .dr-mlist-appts .dr-mlist-appt-who,
+  .dr-mlist-appts .dr-mlist-appt-text { min-width: 0; }
+  .dr-mlist-appts .dr-mlist-appt-text { flex: 1; }
+  .dr-mlist-appts .card-row-title,
+  .dr-mlist-appts .card-row-meta {
+    overflow: hidden;
+    line-height: 1.3;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  .dr-mlist-appts .card-row-title { font-size: 15px; font-weight: 600; }
+  .dr-mlist-appts .card-row-meta { font-size: 13px; }
+  .dr-mlist-appts .dr-mlist-appt .badge {
+    justify-self: end;
+    padding: 2px 10px;
+    font-size: 12px;
+    line-height: 1.3;
+    letter-spacing: 0;
+    text-transform: none;
+    white-space: nowrap;
+  }
+
+  /* Date headings between appointment rows. */
+  .dr-mlist-appts .dr-mlist-date {
+    display: flex;
+    align-items: center;
+    height: 32px;
+    padding: 0 16px;
+    background: var(--bg-subtle);
+    border-bottom: 1px solid var(--border);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    color: var(--text-muted);
+  }
+}
+
 /* ─── CTC Screenings list — phone layout ────────────────────────────────────
    CtcScreeningListPage.js, following the Patients list above. Below 768px
    each row is initials, the name over a muted "gender · age · phone · camp"
