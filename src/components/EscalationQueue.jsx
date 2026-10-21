@@ -402,10 +402,17 @@ function Item({
                 No doctor assigned
               </span>
             )}
+            {/* Without a doctor's handoff, name the patient's own navigator.
+                That is a label only: the escalation is still unassigned in the
+                doctor's workflow (the assign button and tabs ignore it). */}
             {!resolved && (
               e.assignedNavigatorId
                 ? <span>Navigator: <strong>{e.assignedNavigatorName || 'Assigned'}</strong></span>
-                : <span>Unassigned</span>
+                : e.patientNavigatorId
+                  ? (e.patientNavigatorName
+                    ? <span>Navigator: <strong>{e.patientNavigatorName}</strong></span>
+                    : null)
+                  : <span>Unassigned</span>
             )}
             {suggested && (
               <span className={`badge ${booked ? 'badge-active' : 'badge-purple'}`}>
