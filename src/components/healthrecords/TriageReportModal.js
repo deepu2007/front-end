@@ -304,6 +304,8 @@ const REPORT_CSS = `
 .rpt-page .rpt-content { padding-top:0; }
 .rpt-page .rpt-ph { border-top:0; border-radius:0 0 16px 16px; padding:22px 28px; background:linear-gradient(180deg,var(--rpt-surface-2) 0%,var(--rpt-surface) 100%); }
 .rpt-page .rpt-chrome { padding:14px 28px; box-shadow:0 1px 2px rgba(26,40,65,.04); background:var(--rpt-surface); }
+.rpt-ph-date { text-align:right; padding-right:8px; }
+.rpt-ph-date .rpt-ss-v { font-size:22px; }
 .rpt-page .rpt-avatar { width:64px; height:64px; font-size:27px; box-shadow:0 0 0 4px var(--rpt-gold-tint); }
 .rpt-page .rpt-pname { font-size:26px; }
 .rpt-page .rpt-sh { margin-top:34px; }
@@ -2957,7 +2959,16 @@ export default function TriageReportModal({
                 </div>
               </div>
             </div>
-            <RiskSummary triage={triageResult} markers={markers} showScore={!readOnly} />
+            {readOnly ? (
+              <div className="rpt-ph-right">
+                <div className="rpt-ph-date">
+                  <div className="rpt-ss-l">Blood draw date</div>
+                  <div className="rpt-ss-v">{fmtLong(healthRecord?.drawDate)}</div>
+                </div>
+              </div>
+            ) : (
+              <RiskSummary triage={triageResult} markers={markers} />
+            )}
           </div>
 
           {/* Tabs */}
