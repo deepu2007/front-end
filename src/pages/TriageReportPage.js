@@ -55,19 +55,8 @@ export default function TriageReportPage() {
   return (
     <AppShell breadcrumbs={breadcrumbs}>
       <span className="back-link fade-in-up" onClick={backToRecords}>
-        ← Back to Health Records
+        ← Health records
       </span>
-
-      <div className="page-header fade-in-up">
-        <div>
-          <div className="page-title">Health report</div>
-          {data?.patient && (
-            <div className="page-subtitle">
-              {`${data.patient.firstName || ''} ${data.patient.lastName || ''}`.trim()} · triage results for this document
-            </div>
-          )}
-        </div>
-      </div>
 
       {error && (
         <div className="alert alert-error" role="alert">{error}</div>
@@ -88,6 +77,7 @@ export default function TriageReportPage() {
           patient={data.patient}
           triageHistory={data.history}
           onClose={backToRecords}
+          onMessagePatient={() => navigate(`/patients/${patientId}/chat`)}
           onReevaluated={(triageResultId, reevaluation) => {
             setData(prev => (prev && prev.triage?.id === triageResultId
               ? { ...prev, triage: { ...prev.triage, consensusRiskLevel: reevaluation.newRiskLevel, consensusRiskScore: reevaluation.newRiskScore } }

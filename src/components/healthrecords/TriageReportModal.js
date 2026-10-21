@@ -296,21 +296,47 @@ const REPORT_CSS = `
 .rpt-overlay.rpt-page { position:static; inset:auto; background:none; z-index:auto; padding:0; }
 .rpt-page .rpt-shell { max-width:1200px; margin:0 auto; box-shadow:none; overflow:visible; border-radius:12px; }
 .rpt-page .rpt-content { overflow:visible; }
-/* Page mode: the top bar and the patient header read as ONE card — the bar
-   is the card's upper half (aligned to .rpt-content's side padding), the
-   patient header its lower half. */
-.rpt-page .rpt-chrome { margin:0 32px; border:1px solid var(--rpt-line); border-bottom-color:var(--rpt-line-soft); border-radius:16px 16px 0 0; }
-.rpt-page .rpt-content { padding-top:0; }
-.rpt-page .rpt-ph { border-top:0; border-radius:0 0 16px 16px; padding:22px 28px; background:linear-gradient(180deg,var(--rpt-surface-2) 0%,var(--rpt-surface) 100%); }
-.rpt-page .rpt-chrome { padding:14px 28px; box-shadow:0 1px 2px rgba(26,40,65,.04); background:var(--rpt-surface); }
-.rpt-ph-date { text-align:right; padding-right:8px; }
-.rpt-ph-date .rpt-ss-v { font-size:22px; }
-.rpt-page .rpt-avatar { width:64px; height:64px; font-size:27px; box-shadow:0 0 0 4px var(--rpt-gold-tint); }
-.rpt-page .rpt-pname { font-size:26px; }
+/* Page mode (full-page report): its own header — back link is in the page,
+   then eyebrow/title/actions, a patient card and a pill tab bar. The modal
+   keeps the old .rpt-chrome bar. */
+.rpt-page .rpt-content { padding:0 0 60px; overflow:visible; }
 .rpt-page .rpt-sh { margin-top:34px; }
 .rpt-page .rpt-sh:first-child { margin-top:0; }
 .rpt-page .rpt-footer { margin-top:48px; }
-/* Staff/Patient switch as a segmented pill, like the tab strip below it */
+.rpt-hd { display:flex; align-items:flex-end; justify-content:space-between; gap:20px; flex-wrap:wrap; margin:6px 0 28px; }
+.rpt-eyebrow { font-family:var(--rpt-fs); font-size:12px; font-weight:600; letter-spacing:.18em; text-transform:uppercase; color:var(--rpt-gold-deep); }
+.rpt-title { font-family:var(--rpt-ff); font-weight:600; font-size:46px; line-height:1.1; letter-spacing:-.02em; color:var(--rpt-navy); margin:6px 0 8px; }
+.rpt-sub { font-family:var(--rpt-fs); font-size:15px; color:var(--rpt-ink-3); margin:0; }
+.rpt-hd-actions { display:flex; align-items:center; gap:12px; flex-wrap:wrap; }
+.rpt-btn-lg { appearance:none; display:inline-flex; align-items:center; gap:10px; padding:13px 22px; border-radius:14px; font-family:var(--rpt-fs); font-size:15px; font-weight:600; cursor:pointer; border:1px solid var(--rpt-line); background:var(--rpt-surface); color:var(--rpt-navy); box-shadow:0 1px 2px rgba(26,40,65,.04); transition:background .15s,border-color .15s; }
+.rpt-btn-lg:hover { border-color:var(--rpt-gold); background:var(--rpt-gold-tint); }
+.rpt-btn-lg.primary { background:var(--rpt-fill); border-color:var(--rpt-fill); color:#FBF7EE; }
+.rpt-btn-lg.primary:hover { background:var(--rpt-ink-2); }
+.rpt-pcard { display:grid; grid-template-columns:1fr auto; align-items:center; gap:24px; background:var(--rpt-surface); border:1px solid var(--rpt-line); border-radius:28px; padding:26px 40px; margin-bottom:22px; box-shadow:0 1px 2px rgba(26,40,65,.04); }
+.rpt-pcard-left { display:flex; align-items:center; gap:24px; min-width:0; }
+.rpt-pcard .rpt-avatar { width:80px; height:80px; font-size:32px; box-shadow:0 0 0 5px var(--rpt-gold-tint); }
+.rpt-pcard-k { font-family:var(--rpt-fs); font-size:11px; font-weight:600; letter-spacing:.16em; text-transform:uppercase; color:var(--rpt-ink-4); }
+.rpt-pcard .rpt-pname { font-size:32px; font-weight:600; margin:2px 0 6px; }
+.rpt-pcard .rpt-pmeta { text-transform:uppercase; letter-spacing:.06em; font-size:13px; font-weight:500; }
+.rpt-pcard-right { display:flex; align-items:center; gap:36px; flex-wrap:wrap; justify-content:flex-end; }
+.rpt-pcard-stat .rpt-ss-l { text-transform:none; letter-spacing:0; font-size:13px; margin-bottom:6px; color:var(--rpt-ink-4); }
+.rpt-pcard-stat .rpt-ss-v { font-family:var(--rpt-fs); font-weight:600; font-size:20px; letter-spacing:0; }
+.rpt-status { display:inline-flex; align-items:center; gap:10px; border-radius:999px; padding:14px 22px; font-family:var(--rpt-fs); font-size:12.5px; font-weight:700; letter-spacing:.08em; text-transform:uppercase; white-space:nowrap; }
+.rpt-status::before { content:''; width:10px; height:10px; border-radius:50%; background:currentColor; }
+.rpt-status.bad { background:var(--rpt-bad-tint); color:var(--rpt-bad); }
+.rpt-status.warn { background:var(--rpt-warn-tint); color:var(--rpt-gold-deep); }
+.rpt-status.good { background:var(--rpt-good-tint); color:var(--rpt-good); }
+/* page tab bar: full-width track, navy active pill, optimal-ranges switch on the right */
+.rpt-page .rpt-tabs { display:flex; align-items:center; width:100%; padding:7px; gap:6px; background:var(--rpt-surface-2); }
+.rpt-page .rpt-tabs .tab-btn { padding:13px 28px; font-size:16px; font-weight:600; }
+.rpt-page .rpt-tabs .tab-btn.active { background:var(--rpt-fill); color:#FBF7EE; box-shadow:0 4px 12px rgba(26,40,65,.18); }
+.rpt-tab-badge { margin-left:12px; min-width:26px; height:26px; padding:0 8px; display:inline-grid; place-items:center; border-radius:999px; font-size:12px; font-weight:700; background:var(--rpt-bad-tint); color:var(--rpt-bad); }
+.rpt-tabs-right { margin-left:auto; padding:0 20px 0 12px; display:inline-flex; align-items:center; gap:12px; font-family:var(--rpt-fs); font-size:15px; font-weight:600; color:var(--rpt-ink-2); white-space:nowrap; cursor:pointer; flex-shrink:0; }
+.rpt-switch { appearance:none; position:relative; width:46px; height:28px; margin:0; border-radius:999px; background:var(--rpt-line-strong); cursor:pointer; transition:background .18s; }
+.rpt-switch::after { content:''; position:absolute; top:3px; left:3px; width:22px; height:22px; border-radius:50%; background:var(--rpt-surface); box-shadow:0 1px 3px rgba(26,40,65,.3); transition:transform .18s; }
+.rpt-switch:checked { background:var(--rpt-gold); }
+.rpt-switch:checked::after { transform:translateX(18px); }
+/* Staff/Patient switch as a segmented pill */
 .rpt-seg { display:inline-flex; gap:2px; padding:3px; margin-right:6px; background:var(--rpt-bg-2); border:1px solid var(--rpt-line); border-radius:999px; }
 .rpt-seg .rpt-btn { border:0; background:transparent; border-radius:999px; padding:6px 14px; color:var(--rpt-ink-3); }
 .rpt-seg .rpt-btn:hover { background:transparent; color:var(--rpt-ink); }
@@ -2763,7 +2789,7 @@ function LifestyleTab({ triage, patientId, recordId, audience = 'staff', onLoade
 }
 
 export default function TriageReportModal({
-  triageResult, healthRecord, patient, triageHistory: rawTriageHistory = [], onClose, readOnly: readOnlyProp = false,
+  triageResult, healthRecord, patient, triageHistory: rawTriageHistory = [], onClose, onMessagePatient, readOnly: readOnlyProp = false,
   onReevaluated,
   // Render inline as a normal page instead of a fixed overlay portalled to <body>.
   asPage = false,
@@ -2898,7 +2924,7 @@ export default function TriageReportModal({
         { id:'overview',      n:'01', label:'Overview' },
         { id:'deterministic', n:'02', label:'Markers' },
         { id:'trajectory',    n:'03', label:'Trajectory' },
-        { id:'actions',       n:'04', label:'Your Action Items' },
+        { id:'actions',       n:'04', label:'Action items' },
         { id:'lifestyle',     n:'05', label:'Lifestyle' },
       ]
     : [
@@ -2907,7 +2933,7 @@ export default function TriageReportModal({
         { id:'risk',          n:'03', label:'Disease Risk' },
         { id:'trajectory',    n:'04', label:'Trajectory' },
         { id:'convergence',   n:'05', label:'Convergence' },
-        { id:'actions',       n:'06', label:'Patient Action Items' },
+        { id:'actions',       n:'06', label:'Action items' },
         { id:'careplan',      n:'07', label:'Clinical Detail' },
         { id:'lifestyle',     n:'08', label:'Lifestyle' },
         { id:'confounds',     n:'09', label:'Confounds' },
@@ -2920,11 +2946,31 @@ export default function TriageReportModal({
     .filter(t => t.id !== 'trajectory' || hasPriorDraws)
     .map((t, idx) => ({ ...t, n: String(idx + 1).padStart(2, '0') }));
 
+  // Count on the Action items tab: same source ActionPlanTab renders from.
+  const actionCount = (() => {
+    try {
+      return (triageResult?.actionPlanJson
+        ? deserializeActionPlan(triageResult.actionPlanJson)
+        : buildActionPlan(triageResult, allMissing)).length;
+    } catch { return 0; }
+  })();
+  const status = { high:['bad','Review needed'], moderate:['warn','Monitor'], low:['good','On track'] }[rl(triageResult.consensusRiskLevel)];
+  const metaBits = (
+    <>
+      {patient?.age && <span>{patient.age} years</span>}
+      {patient?.age && <span className="rpt-dot" />}
+      {patient?.gender && <span>{patient.gender}</span>}
+      {patient?.bloodType && <><span className="rpt-dot" /><span>Blood {patient.bloodType}</span></>}
+      <span className="rpt-dot" />
+      <span>{/thyrocare/i.test(healthRecord?.labName || '') ? 'Lab Report' : (healthRecord?.labName || 'Lab Report')}</span>
+    </>
+  );
+
   const modal = (
     <div className={`rpt-overlay${asPage ? ' rpt-page' : ''}`}>
       <div className="rpt-shell">
 
-        {/* Chrome */}
+        {!asPage && (
         <div className="rpt-chrome">
           <div className="rpt-brand">
             <div className="rpt-brand-mark">P</div>
@@ -2950,14 +2996,56 @@ export default function TriageReportModal({
               Show optimal markers
             </label>
             <button type="button" className="rpt-btn primary" onClick={handleDownload}>⬇ Download PDF</button>
-            {!asPage && <button type="button" className="rpt-btn ghost" onClick={onClose} title="Close (Esc)">✕</button>}
+            <button type="button" className="rpt-btn ghost" onClick={onClose} title="Close (Esc)">✕</button>
           </div>
         </div>
+        )}
 
         {/* Scrollable content */}
         <div className="rpt-content">
 
-          {/* Patient header */}
+          {asPage ? (
+            <>
+              <div className="rpt-hd">
+                <div>
+                  <div className="rpt-eyebrow">Clinical intelligence report</div>
+                  <h1 className="rpt-title">Health report</h1>
+                  <p className="rpt-sub">A concise overview of {fullName}&rsquo;s latest results</p>
+                </div>
+                <div className="rpt-hd-actions">
+                  {!readOnlyProp && (
+                    <div role="group" aria-label="Report view" className="rpt-seg">
+                      <button type="button" className={`rpt-btn ${viewAsPatient ? '' : 'primary'}`} aria-pressed={!viewAsPatient} onClick={() => switchView(false)}>Staff view</button>
+                      <button type="button" className={`rpt-btn ${viewAsPatient ? 'primary' : ''}`} aria-pressed={viewAsPatient} onClick={() => switchView(true)}>Patient view</button>
+                    </div>
+                  )}
+                  <button type="button" className="rpt-btn-lg" onClick={handleDownload}>⤓ Export report</button>
+                  {onMessagePatient && <button type="button" className="rpt-btn-lg primary" onClick={onMessagePatient}>💬 Message patient</button>}
+                </div>
+              </div>
+              <div className="rpt-pcard">
+                <div className="rpt-pcard-left">
+                  <div className="rpt-avatar">{initials}</div>
+                  <div>
+                    <div className="rpt-pcard-k">Patient</div>
+                    <div className="rpt-pname">{fullName}</div>
+                    <div className="rpt-pmeta">{metaBits}</div>
+                  </div>
+                </div>
+                <div className="rpt-pcard-right">
+                  <div className="rpt-pcard-stat">
+                    <div className="rpt-ss-l">Draw date</div>
+                    <div className="rpt-ss-v">{fmtDate(healthRecord?.drawDate)}</div>
+                  </div>
+                  <div className="rpt-pcard-stat">
+                    <div className="rpt-ss-l">Report generated</div>
+                    <div className="rpt-ss-v">{fmtDate(triageResult.createdAt)}</div>
+                  </div>
+                  {status && <span className={`rpt-status ${status[0]}`}>{status[1]}</span>}
+                </div>
+              </div>
+            </>
+          ) : (
           <div className="rpt-ph">
             <div className="rpt-ph-left">
               <div className="rpt-avatar">{initials}</div>
@@ -2984,14 +3072,22 @@ export default function TriageReportModal({
               <RiskSummary triage={triageResult} markers={markers} />
             )}
           </div>
+          )}
 
           {/* Tabs */}
           <div className="tabs-bar rpt-tabs">
             {TABS.map(t => (
               <button type="button" key={t.id} className={`tab-btn${tab === t.id ? ' active' : ''}`} onClick={() => setTab(t.id)}>
                 {t.label}
+                {asPage && t.id === 'actions' && actionCount > 0 && <span className="rpt-tab-badge">{actionCount}</span>}
               </button>
             ))}
+            {asPage && (
+              <label className="rpt-tabs-right">
+                <input type="checkbox" className="rpt-switch" checked={showOptimal} onChange={e => setShowOptimal(e.target.checked)} />
+                Show optimal ranges
+              </label>
+            )}
           </div>
 
           {/* Tab panels */}

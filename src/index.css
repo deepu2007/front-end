@@ -3272,8 +3272,11 @@ tr.row-link:focus-visible { outline: 2px solid var(--teal); outline-offset: -2px
   .rpt-content {
     padding: 16px 14px 40px !important;
   }
-  .rpt-page .rpt-chrome { margin: 0 14px !important; }
-  .rpt-page .rpt-content { padding-top: 0 !important; }
+  .rpt-page .rpt-content { padding: 0 0 40px !important; }
+  .rpt-title { font-size: 34px !important; }
+  .rpt-pcard { grid-template-columns: 1fr !important; padding: 18px 18px !important; }
+  .rpt-pcard-right { justify-content: flex-start !important; gap: 20px !important; }
+  .rpt-page .rpt-tabs .tab-btn { padding: 10px 16px !important; font-size: 14px !important; }
 
   /* Biomarker grid: 4-col → 2-col */
   .rpt-bm-grid {
