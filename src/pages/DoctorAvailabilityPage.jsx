@@ -39,11 +39,8 @@ export default function DoctorAvailabilityPage() {
       <span className="back-link fade-in-up" onClick={() => navigate('/doctors')}>
         ← Back to Doctors
       </span>
-      <div className="avail-intro" style={{ margin: '12px 0 20px' }}>
-        Editing {name}'s working hours and days off. Patients see this immediately
-        when booking, and {name.startsWith('Dr.') ? name : `Dr. ${name}`} can also edit it themselves from their own portal.
-      </div>
-      <DoctorAvailabilityEditor mode="staff" doctorId={id} />
+      <DoctorAvailabilityEditor mode="staff" doctorId={id} eyebrow="Scheduling" title={`${name}'s availability`}
+        subtitle={`Patients see these hours immediately when booking. ${name.startsWith('Dr.') ? name : `Dr. ${name}`} can also edit them from their own portal.`} />
     </AppShell>
   );
 }

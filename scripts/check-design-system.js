@@ -33,6 +33,10 @@ const SRC = path.join(__dirname, '..', 'src');
 // other areas are converged.
 const CLEAN_GLOBS = [
   'pages/DoctorPatientsPage.jsx',
+  'components/DoctorAvailabilityEditor.jsx',
+  'pages/DoctorMyAvailabilityPage.jsx',
+  'pages/NavigatorMyAvailabilityPage.jsx',
+  'pages/DoctorAvailabilityPage.jsx',
   'pages/DoctorAppointmentsPage.jsx',
   'pages/DoctorAppointmentDetailPage.jsx',
   'pages/DoctorPatientDetailPage.jsx',
