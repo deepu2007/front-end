@@ -15,7 +15,6 @@ import { useAuth } from '../../context/AuthContext';
 import { resolveNavigatorId } from '../../utils/currentNavigator';
 import PatientConfoundsTab from './PatientConfoundsTab';
 import { buildPrintHtml } from '../../utils/triageReportPrint';
-import { buildTimelineSvg, sanitizeSvg } from '../../utils/trajectoryTimeline';
 import {
   buildConvergence,
   buildTrajectoryProjection,
@@ -548,22 +547,22 @@ const REPORT_CSS = `
 .rpt-chip { font-size:10.5px; background:var(--rpt-bg-2); color:var(--rpt-ink-3); border-radius:999px; padding:2px 9px; display:inline-block; font-family:var(--rpt-fs); }
 .rpt-chips { display:flex; flex-wrap:wrap; gap:4px; margin-top:7px; }
 /* Trajectory tab — one compact card per marker (TrajectoryCard) */
-.rpt-traj { background:var(--rpt-surface); border:1px solid var(--rpt-line); border-radius:16px; padding:18px 20px; margin-bottom:12px; }
-.rpt-traj-head { display:flex; align-items:baseline; justify-content:space-between; gap:14px; }
-.rpt-traj-name { font-family:var(--rpt-ff); font-weight:500; font-size:19px; letter-spacing:-.01em; color:var(--rpt-navy); text-transform:capitalize; line-height:1.2; min-width:0; }
-.rpt-traj-now { font-family:var(--rpt-ff); font-weight:500; font-size:26px; line-height:1; white-space:nowrap; }
-.rpt-traj-now small { font-family:var(--rpt-fs); font-size:11px; font-weight:400; margin-left:4px; color:var(--rpt-ink-4); }
+.rpt-traj { --tj-line:var(--rpt-good); --tj-tint:var(--rpt-good-tint); background:var(--rpt-surface); border:1px solid var(--rpt-line); border-radius:24px; padding:24px 28px 20px; margin-bottom:16px; box-shadow:0 1px 2px rgba(26,40,65,.04); }
+.rpt-traj-bad  { --tj-line:var(--rpt-bad);  --tj-tint:var(--rpt-bad-tint); }
+.rpt-traj-warn { --tj-line:var(--rpt-gold-deep); --tj-tint:var(--rpt-warn-tint); }
+.rpt-traj-head { display:flex; align-items:flex-start; justify-content:space-between; gap:14px; }
+.rpt-traj-name { font-family:var(--rpt-fs); font-weight:700; font-size:20px; letter-spacing:-.01em; color:var(--rpt-navy); text-transform:capitalize; line-height:1.2; min-width:0; }
+.rpt-traj-now { font-family:var(--rpt-fs); font-weight:700; font-size:44px; line-height:1.1; margin-top:8px; white-space:nowrap; color:var(--rpt-navy); }
+.rpt-traj-now small { font-size:15px; font-weight:400; margin-left:8px; color:var(--rpt-ink-4); }
+.rpt-traj-delta { font-family:var(--rpt-fs); font-weight:700; font-size:14px; color:var(--tj-line); background:var(--tj-tint); border-radius:999px; padding:9px 18px; white-space:nowrap; }
 .rpt-traj-flag { display:inline-block; font-size:9px; font-weight:600; text-transform:uppercase; letter-spacing:.08em; color:var(--rpt-gold-deep); background:var(--rpt-gold-soft); border-radius:999px; padding:1px 8px; margin-top:6px; font-family:var(--rpt-fs); }
-.rpt-traj-spark { margin:14px 0 4px; max-width:720px; }
-.rpt-traj-spark svg { display:block; width:100%; max-width:none; }
-.rpt-traj-span { max-width:720px; display:flex; justify-content:space-between; gap:10px; font-size:10.5px; color:var(--rpt-ink-4); font-family:var(--rpt-fs); margin-bottom:12px; }
-.rpt-ls-approved { margin:0 0 14px; font-size:12.5px; color:var(--rpt-good); font-family:var(--rpt-fs); }
-.rpt-ls-approved-more { margin-top:2px; color:var(--rpt-ink-4); }
+.rpt-traj-curve { display:block; width:100%; height:130px; margin-top:18px; }
+.rpt-traj-area { fill:var(--tj-tint); }
+.rpt-traj-line { fill:none; stroke:var(--tj-line); stroke-width:4; stroke-linecap:round; stroke-linejoin:round; }
+.rpt-traj-foot { display:flex; justify-content:space-between; align-items:baseline; gap:10px; margin:10px 0 14px; font-size:13px; color:var(--rpt-ink-3); font-family:var(--rpt-fs); }
+.rpt-traj-trend { font-weight:700; text-align:center; }
+.rpt-traj-trend.worse { color:var(--rpt-bad); } .rpt-traj-trend.better { color:var(--rpt-good); }
 .rpt-traj-note { font-size:12px; color:var(--rpt-ink-3); background:var(--rpt-surface-2); border-radius:10px; padding:10px 12px; margin:12px 0; }
-.rpt-traj-stats { display:grid; grid-template-columns:1fr; gap:8px; padding:12px 14px; background:var(--rpt-bg-2); border-radius:10px; }
-.rpt-traj-stats > div { display:flex; justify-content:space-between; align-items:baseline; gap:12px; }
-.rpt-traj-stat-l { font-size:9.5px; text-transform:uppercase; letter-spacing:.08em; color:var(--rpt-ink-4); margin-bottom:3px; font-family:var(--rpt-fs); line-height:1.3; }
-.rpt-traj-stat-v { font-family:var(--rpt-ff); font-size:17px; font-weight:500; line-height:1.15; }
 .rpt-fc-k { font-size:9.5px; font-weight:700; letter-spacing:.12em; text-transform:uppercase; color:var(--rpt-ink-4); font-family:var(--rpt-fs); margin:16px 0 6px; }
 .rpt-fc-plan { display:inline-flex; align-items:center; gap:6px; font-size:11px; font-weight:600; color:var(--rpt-gold-deep); background:var(--rpt-gold-soft); border:1px solid var(--rpt-gold-tint); border-radius:999px; padding:3px 10px; font-family:var(--rpt-fs); }
 .rpt-fc-plan i { width:6px; height:6px; border-radius:50%; background:var(--rpt-gold); }
@@ -580,8 +579,9 @@ const REPORT_CSS = `
 .rpt-fc-same { display:flex; gap:8px; align-items:center; background:var(--rpt-surface-2); border-radius:12px; padding:10px 12px; margin-top:8px; font-size:12px; color:var(--rpt-ink-3); font-family:var(--rpt-fs); }
 .rpt-fc-same b { font-family:var(--rpt-ff); font-size:20px; font-weight:500; color:var(--rpt-good); }
 @media (max-width:520px) {
-  .rpt-traj { padding:16px 14px; }
-  .rpt-traj-stat-l { margin:0; }
+  .rpt-traj { padding:18px 16px 16px; border-radius:20px; }
+  .rpt-traj-now { font-size:36px; }
+  .rpt-traj-foot { font-size:11.5px; }
 }
 /* Scored Markers group filter — one marker card at a time */
 .rpt-filter { display:flex; flex-wrap:wrap; gap:8px; margin:0 0 12px; }
@@ -1502,6 +1502,29 @@ function HeadingBlock({ info, last, unit, yMin, yMax }) {
   );
 }
 
+// Smooth area curve for a trajectory card: readings spaced evenly, joined by
+// S-curves whose control points sit at the horizontal midpoint between
+// neighbours (so it never overshoots a reading). Colours come from the card's
+// rpt-traj-<tone> class.
+function TrendCurve({ points }) {
+  const W = 320, H = 110, T = 10, B = 6;
+  const lo = Math.min(...points), hi = Math.max(...points);
+  const span = hi === lo ? 1 : hi - lo;
+  const step = W / (points.length - 1);
+  const xy = points.map((v, i) => [i * step, T + (1 - (v - lo) / span) * (H - T - B)]);
+  const line = xy.reduce((d, [x, y], i) => {
+    if (i === 0) return `M${x},${y}`;
+    const [px, py] = xy[i - 1], mx = (px + x) / 2;
+    return `${d} C${mx},${py} ${mx},${y} ${x},${y}`;
+  }, '');
+  return (
+    <svg className="rpt-traj-curve" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" role="img" aria-label={`${points.length} readings`}>
+      <path className="rpt-traj-area" d={`${line} L${W},${H} L0,${H} Z`} />
+      <path className="rpt-traj-line" d={line} vectorEffect="non-scaling-stroke" />
+    </svg>
+  );
+}
+
 // ── Trajectory card ───────────────────────────────────────────────────────────
 //
 // One card per prioritised marker: its current value, the SAME Sparkline the
@@ -1519,47 +1542,38 @@ function TrajectoryCard({ markerName, unit, points, drawDates, interventionDate,
     .toLocaleDateString('en-IN', { day:'numeric', month:'short', year:'numeric' });
 
   const worsening = higherIsBetter ? slope < 0 : slope > 0;
-  const lineColor = band === 'bad' ? 'var(--red)' : band === 'warn' ? 'var(--amber)' : 'var(--teal)';
-  const stats = [
-    { l:'Trend', v: velocity, c: worsening ? 'var(--rpt-bad)' : 'var(--rpt-good)' },
-  ];
+  const tone = band === 'bad' ? 'bad' : band === 'warn' ? 'warn' : 'good';
+  const delta = n >= 2 ? Number((last - points[n - 2]).toFixed(2)) : null;
 
   const info = buildHeadingInfo({ markerName, drawDates, last, slope, threshold, yMin, yMax, interventionDate });
 
   return (
-    <div className="rpt-traj">
+    <div className={`rpt-traj rpt-traj-${tone}`}>
       <div className="rpt-traj-head">
-        <div className="rpt-traj-name">{markerName}</div>
-        <div className="rpt-traj-now" style={{ color: lineColor }}>
-          {last}{unit ? <small>{unit}</small> : null}
+        <div>
+          <div className="rpt-traj-name">{markerName}</div>
+          <div className="rpt-traj-now">
+            {last}{unit ? <small>{unit}</small> : null}
+          </div>
         </div>
+        {delta !== null && delta !== 0 && (
+          <span className="rpt-traj-delta">{delta > 0 ? '↑' : '↓'} {Math.abs(delta)}</span>
+        )}
       </div>
       {flagged && <div className="rpt-traj-flag">Flagged</div>}
 
       {n >= 2 ? (
         <>
-          <div className="rpt-traj-spark" dangerouslySetInnerHTML={{ __html: sanitizeSvg(buildTimelineSvg({
-            points, dates: drawDates, decimals: yMax < 20 ? 1 : 0, planStart: interventionDate,
-            forecast: info.canProject ? { sqH: info.sqH, intH: info.intH, endDate: info.endDate } : null,
-            palette: {
-              line: lineColor, area: 'var(--rpt-bg-2)', dot: lineColor, ring: 'var(--rpt-surface)',
-              ink: 'var(--rpt-ink)', muted: 'var(--rpt-ink-4)', plan: 'var(--rpt-gold-deep)', planSoft: 'var(--rpt-gold-soft)',
-              bad: 'var(--rpt-bad)', good: 'var(--rpt-good)', font: 'var(--rpt-fs)',
-            },
-          })) }} />
+          <TrendCurve points={points} />
+          <div className="rpt-traj-foot">
+            <span>{fmtDate(drawDates[0])}</span>
+            <span className={`rpt-traj-trend${worsening ? ' worse' : ' better'}`}>Trend {velocity}</span>
+            <span>{fmtDate(drawDates[n - 1])}</span>
+          </div>
         </>
       ) : (
         <div className="rpt-traj-note">First reading for this marker. Add another report to see how it is changing.</div>
       )}
-
-      <div className="rpt-traj-stats">
-        {stats.map((st, i) => (
-          <div key={i}>
-            <div className="rpt-traj-stat-l">{st.l}</div>
-            <div className="rpt-traj-stat-v" style={{ color: st.c }}>{st.v}</div>
-          </div>
-        ))}
-      </div>
 
       <HeadingBlock info={info} last={last} unit={unit} yMin={yMin} yMax={yMax} />
     </div>
