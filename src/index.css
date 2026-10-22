@@ -2566,6 +2566,48 @@ tr.row-link:focus-visible { outline: 2px solid var(--teal); outline-offset: -2px
 }
 .empty-state .empty-link:hover { text-decoration: underline; }
 .empty-state .empty-link:focus-visible { outline: 2px solid var(--brand-accent); outline-offset: 2px; }
+/* Hero variant — the page's main "nothing here yet": roomier card, larger
+   soft icon tile, display-size title, icon CTA and a green reassurance line. */
+.empty-state--hero {
+  padding: 56px 32px 48px;
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-md);
+}
+.empty-state--hero .empty-icon--badge {
+  width: 72px;
+  height: 72px;
+  margin-bottom: 22px;
+  border: none;
+  border-radius: var(--radius-lg);
+}
+.empty-state--hero .empty-title {
+  font-size: 28px;
+  font-weight: 700;
+  margin-bottom: 12px;
+}
+.empty-state--hero .empty-desc {
+  font-size: 15px;
+  max-width: 52ch;
+}
+.empty-state--hero .empty-actions { margin-top: 28px; }
+.empty-state--hero .btn-primary {
+  gap: 8px;
+  padding: 14px 26px;
+  font-size: 15px;
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-md);
+}
+.empty-state--hero .empty-hint {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin-top: 18px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--green);
+}
+
 /* ─── Card action link ────────────────────────────────────────────────────────
    "View all", "View full breakdown" — the secondary navigation link that sits
    in a card's top-right corner, pointing at a fuller view of what the card
