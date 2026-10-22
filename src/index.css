@@ -7063,6 +7063,76 @@ button.test-chip:hover { background: var(--bg-hover); }
   .appts-mlist .badge--dot::before { display: none; }
 }
 
+/* ─── Patient lab tests: summary strip, order cards, results banner ──────── */
+.lab-summary {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin-bottom: 32px;
+  background: var(--bg-surface); border: 1px solid var(--border);
+  border-radius: var(--radius-lg); box-shadow: var(--shadow-sm); overflow: hidden;
+}
+.lab-summary__item { padding: 18px 24px; border-right: 1px solid var(--border); }
+.lab-summary__item:last-child { border-right: none; }
+.lab-summary__label {
+  font-size: 11px; font-weight: 700; letter-spacing: 0.1em;
+  text-transform: uppercase; color: var(--text-muted);
+}
+.lab-summary__value { margin-top: 6px; font-size: 18px; font-weight: 700; color: var(--text-primary); }
+
+.lab-order-grid {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px;
+}
+.lab-order-card {
+  display: flex; flex-direction: column; gap: 14px; padding: 20px 22px;
+  background: var(--bg-surface); border: 1px solid var(--border);
+  border-radius: var(--radius-lg); box-shadow: var(--shadow-sm);
+}
+.lab-order-card__top { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.lab-order-card__icon {
+  display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+  width: 44px; height: 44px; border-radius: var(--radius-md);
+  background: var(--brand-light); color: var(--amber-text);
+}
+.lab-status {
+  display: inline-flex; align-items: center; gap: 6px;
+  font-size: 11.5px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase;
+}
+.lab-status::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.lab-order-card__name { font-size: 16px; font-weight: 700; color: var(--text-primary); }
+.lab-order-card__meta {
+  display: flex; flex-direction: column; gap: 6px; margin-top: 8px;
+  font-size: 13px; color: var(--text-secondary);
+}
+.lab-order-card__meta > span { display: inline-flex; align-items: center; gap: 6px; }
+.lab-order-card__foot {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  padding-top: 14px; border-top: 1px solid var(--border);
+  font-size: 13px; color: var(--text-secondary);
+}
+.lab-order-card__price { font-size: 15px; font-weight: 700; color: var(--text-primary); }
+.lab-order-card__view {
+  display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%;
+  padding: 11px 14px; border: none; border-radius: var(--radius-md); cursor: pointer;
+  background: var(--bg-subtle); color: var(--amber-text);
+  font-family: var(--font-body); font-size: 13.5px; font-weight: 600;
+}
+.lab-order-card__view:hover { background: var(--bg-hover); }
+
+.lab-results-banner {
+  display: flex; align-items: center; gap: 14px; margin-top: 28px; padding: 16px 20px;
+  background: var(--green-bg); border: 1px solid var(--border); border-radius: var(--radius-lg);
+}
+.lab-results-banner__icon { color: var(--green); display: flex; }
+.lab-results-banner__text { flex: 1; min-width: 0; }
+.lab-results-banner__title { font-size: 14.5px; font-weight: 700; color: var(--text-primary); }
+.lab-results-banner__sub { margin-top: 2px; font-size: 13px; color: var(--text-secondary); }
+
+@media (max-width: 720px) {
+  .lab-summary { grid-template-columns: minmax(0, 1fr); }
+  .lab-summary__item { border-right: none; border-bottom: 1px solid var(--border); padding: 14px 18px; }
+  .lab-summary__item:last-child { border-bottom: none; }
+  .lab-order-grid { grid-template-columns: minmax(0, 1fr); }
+  .lab-results-banner { flex-wrap: wrap; }
+}
+
 /* ─── Markers (patient portal) ───────────────────────────────────────────────
    Stat strip beside the page head, then one panel: toolbar (segmented tabs,
    search, attention chip) over a health-areas rail + two-column marker grid.
