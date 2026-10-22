@@ -6,6 +6,7 @@ import PlanBadge from '../components/PlanBadge';
 import Icon from '../components/Icon';
 import OverflowMenu from '../components/OverflowMenu';
 import avatarTint from '../utils/avatarTint';
+import { displayPatientCode } from '../utils/patientCode';
 
 const BREADCRUMBS = [{ label: 'Patients' }];
 const PAGE_SIZE = 10;
@@ -272,7 +273,7 @@ export default function PatientListPage() {
                     </span>
                   </div>
                 </td>
-                <td><span className="mono">{p.patientCode || p.id}</span></td>
+                <td><span className="mono">{displayPatientCode(p.patientCode) || '—'}</span></td>
                 <td>{p.dateOfBirth ? new Date(p.dateOfBirth).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : '—'}</td>
                 <td>{p.phone || '—'}</td>
                 <td>{p.navigatorName || p.navigator?.name || '—'}</td>

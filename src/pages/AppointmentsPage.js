@@ -4,6 +4,7 @@ import { AppShell } from '../components/Layout';
 import { appointmentAPI } from '../services/api';
 import Icon from '../components/Icon';
 import OverflowMenu from '../components/OverflowMenu';
+import { displayPatientCode } from '../utils/patientCode';
 
 // Phone layout (max-width 768px) — see the "Navigator Patients / Appointments
 // lists — phone layout" block in index.css. Everything tagged mlist-* is
@@ -118,7 +119,7 @@ export default function AppointmentsPage() {
               ? <Link className="mlist-row-link" to={`/patients/${a.patientId}`}>{a.patientName || a.patient?.firstName || '—'}</Link>
               : (a.patientName || a.patient?.firstName || '—')}
           </div>
-          <div className="mono mlist-desktop-only">{a.patientCode || ''}</div>
+          <div className="mono mlist-desktop-only">{displayPatientCode(a.patientCode)}</div>
         </td>
         <td className="mlist-c-who">
           <span className="mlist-desktop-only">{doctor || '—'}</span>

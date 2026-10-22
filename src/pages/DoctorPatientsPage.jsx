@@ -7,6 +7,7 @@ import { AppShell } from '../components/Layout';
 import EmptyState from '../components/EmptyState';
 import avatarTint from '../utils/avatarTint';
 import Icon from '../components/Icon';
+import { displayPatientCode } from '../utils/patientCode';
 
 // Clinical risk vocabulary from the shared design system (index.css) — the
 // same classes the navigator portal uses, so a triage level reads identically
@@ -35,12 +36,12 @@ function fmtDate(iso) {
 // untouched.
 //
 // The phone row's muted line: the same values the desktop columns show —
-// age, last visit date, the INV code and the visit count — on one line.
+// age, last visit date, the patient code and the visit count — on one line.
 function phoneDetail(p) {
   return [
     p.age != null ? `${p.age} yrs` : null,
     p.lastVisitDate ? fmtDate(p.lastVisitDate) : null,
-    `INV-${p.shortId}`,
+    displayPatientCode(p.patientCode),
     `${p.visitCount} visit${p.visitCount !== 1 ? 's' : ''}`,
   ].filter(Boolean).join(' · ');
 }
@@ -325,7 +326,7 @@ export default function DoctorPatientsPage() {
                         </div>
                         <div>
                           <div style={{ fontWeight: 700 }}>{p.firstName} {p.lastName}</div>
-                          <div className="cell-sub mono">INV-{p.shortId}</div>
+                          <div className="cell-sub mono">{displayPatientCode(p.patientCode) || '—'}</div>
                         </div>
                       </div>
                       {/* Same initials, 4 tints and name key as the navigator

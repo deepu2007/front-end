@@ -20,6 +20,7 @@
 
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { matchesQuery } from '../utils/searchMatch';
+import { displayPatientCode } from '../utils/patientCode';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { doctorEscalationAPI } from '../services/doctorApi';
@@ -91,12 +92,12 @@ function formatWhen(iso) {
 }
 
 // The escalation payload carries patientName; if it is missing (patient row
-// gone, or a backend that predates the field) an anonymous "Patient" tells the
-// clinician nothing, so fall back to the start of the patient id — enough to tell
-// two patients apart and to match against the patient record.
-function patientLabel(patientId, patientName) {
+// gone, or a backend that predates the field) fall back to the patient's code
+// (PRV-7K3M9Q) — what staff read out and search by. Never the patient id: that
+// is an internal key, not something to show as if it identified the patient.
+function patientLabel(patientCode, patientName) {
   if (patientName && patientName.trim()) return patientName;
-  return patientId ? `Patient ${String(patientId).slice(0, 8)}` : 'Unknown patient';
+  return displayPatientCode(patientCode) || 'Unknown patient';
 }
 
 const ageMs = e => Date.now() - new Date(e.createdAt).getTime();
@@ -377,7 +378,7 @@ function Item({
           />
         )}
         <div className="esc-main">
-          {showPatient && <div className="esc-patient">{patientLabel(e.patientId, e.patientName)}</div>}
+          {showPatient && <div className="esc-patient">{patientLabel(e.patientCode, e.patientName)}</div>}
           <div className="esc-text">
             {e.acuteAlertDetail || `Risk level ${e.riskLevel || 'HIGH'}`}
           </div>
@@ -622,7 +623,7 @@ export default function EscalationQueue({ mode = 'doctor', onChanged, query = ''
     const byId = new Map();
     tabs.forEach(t => t.items.forEach(e => {
       if (e.patientId && !byId.has(e.patientId)) {
-        byId.set(e.patientId, { id: e.patientId, label: patientLabel(e.patientId, e.patientName) });
+        byId.set(e.patientId, { id: e.patientId, label: patientLabel(e.patientCode, e.patientName) });
       }
     }));
     const counts = new Map();
@@ -655,7 +656,7 @@ export default function EscalationQueue({ mode = 'doctor', onChanged, query = ''
     if (staleOnly && !isResolvedTab) items = items.filter(isStale);
     if (query.trim()) {
       items = items.filter(e => matchesQuery(
-        query, patientLabel(e.patientId, e.patientName), e.acuteAlertDetail, e.riskLevel,
+        query, patientLabel(e.patientCode, e.patientName), e.acuteAlertDetail, e.riskLevel,
         e.acknowledgedByName, e.assignedNavigatorName, e.patientNavigatorName,
         SPECIALTY_LABEL[e.suggestedSpecialty] || e.suggestedSpecialty,
       ));

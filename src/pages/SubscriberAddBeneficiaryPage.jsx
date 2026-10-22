@@ -17,6 +17,7 @@ import { SubscriberAppShell } from '../components/SubscriberLayout';
 import { useSubscriber } from '../context/SubscriberContext';
 import { subscriberAPI } from '../services/api';
 import { useToast } from '../context/ToastContext';
+import { displayPatientCode } from '../utils/patientCode';
 
 function todayISO() {
   return new Date().toISOString().slice(0, 10);
@@ -52,10 +53,14 @@ export default function SubscriberAddBeneficiaryPage() {
       const res = await subscriberAPI.addBeneficiary(subscriber.subscriberId, {
         firstName, lastName, phone, dateOfBirth, gender, relationship, consentGiven,
       });
+      // The new (or matched) beneficiary's code, so the subscriber has it to
+      // quote — dropped when the server sends none.
+      const code = displayPatientCode(res.data.patientCode);
       toast.success(
-        res.data.wasExistingPatient
+        (res.data.wasExistingPatient
           ? 'Linked to your existing family record.'
-          : 'Family member added!'
+          : 'Family member added!')
+        + (code ? ` Patient ID: ${code}` : '')
       );
       navigate('/subscriber/dashboard');
     } catch (err) {
