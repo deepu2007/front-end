@@ -39,6 +39,9 @@ import MyHealthTabs from '../components/MyHealthTabs';
 export default function PatientCurrentMarkersPage() {
   const { patient } = usePatient();
   const [markerHistory, setMarkerHistory] = useState({});
+  // Reported up by EffectivePanelTab once the panel loads — the page head's
+  // stat strip needs the same numbers the panel below is built from.
+  const [counts, setCounts] = useState(null);
 
   const loadMarkerHistory = useCallback(async () => {
     if (!patient?.id) return;
@@ -57,19 +60,32 @@ export default function PatientCurrentMarkersPage() {
 
   return (
     <PatientAppShell breadcrumbs={[{ label: 'My Health', to: '/patient/timeline' }, { label: 'Markers' }]}>
-      <div className="page-shell">
+      <div className="page-shell page-shell--wide">
         <MyHealthTabs />
 
         <PageHead
           eyebrow="My health timeline"
           title="Your current markers"
-          subtitle="A single report doesn't retest everything you've ever had checked. This
-                    pulls together your most recent value for every marker across all your
-                    reports, so a small follow-up test never makes the rest of your history
-                    look like it's gone. Tap a marker to see its trend."
+          subtitle="See what needs attention, then browse your latest results by health area."
+          actions={counts && (
+            <div className="mk-stats">
+              <div className="mk-stat">
+                <div className="mk-stat__value">{counts.current}</div>
+                <div className="mk-stat__label">Current markers</div>
+              </div>
+              <div className="mk-stat">
+                <div className="mk-stat__value mk-stat__value--attn">{counts.attention}</div>
+                <div className="mk-stat__label">Need attention</div>
+              </div>
+              <div className="mk-stat">
+                <div className="mk-stat__value">{counts.areas}</div>
+                <div className="mk-stat__label">Health areas</div>
+              </div>
+            </div>
+          )}
         />
 
-        <EffectivePanelTab patient={patient} patientView markerHistory={markerHistory} />
+        <EffectivePanelTab patient={patient} patientView markerHistory={markerHistory} onLoaded={setCounts} />
       </div>
     </PatientAppShell>
   );
