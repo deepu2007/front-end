@@ -434,6 +434,7 @@ body {
 .notif-item {
   display: flex;
   align-items: flex-start;
+  box-sizing: border-box;
   gap: 10px;
   width: 100%;
   padding: 12px 14px;
@@ -488,6 +489,113 @@ body {
   font-size: 11px;
   color: var(--text-muted);
   margin-top: 2px;
+}
+
+/* Header sub-line, Unread/Read tabs, per-item mark-read, read-state items. */
+.notif-panel-sub {
+  font-family: var(--font-body);
+  font-size: 11.5px;
+  color: var(--text-muted);
+  margin-top: 2px;
+}
+
+.notif-link-btn {
+  border: none;
+  background: none;
+  padding: 4px 0;
+  font-family: var(--font-body);
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--teal);
+  cursor: pointer;
+}
+.notif-link-btn:hover { text-decoration: underline; }
+.notif-link-btn:focus-visible,
+.notif-tab:focus-visible,
+.notif-check-btn:focus-visible,
+.notif-item-main:focus-visible {
+  outline: 2px solid var(--brand-accent);
+  outline-offset: 2px;
+}
+
+.notif-tabs {
+  display: flex;
+  gap: 18px;
+  padding: 0 14px;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-surface);
+}
+
+.notif-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 0;
+  margin-bottom: -1px;
+  border: none;
+  border-bottom: 2px solid transparent;
+  background: none;
+  font-family: var(--font-body);
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+.notif-tab.active { color: var(--text-primary); border-bottom-color: var(--teal); }
+
+.notif-tab-count {
+  min-width: 18px;
+  padding: 1px 6px;
+  border-radius: 99px;
+  background: var(--bg-hover);
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--text-secondary);
+  text-align: center;
+}
+
+.notif-item-main {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: none;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}
+
+.notif-check-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  flex-shrink: 0;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  background: var(--bg-surface);
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s, border-color 0.15s;
+}
+.notif-check-btn:hover { background: var(--green-bg); color: var(--green); border-color: var(--green); }
+
+/* A read item keeps its content but drops the severity accent and fades back. */
+.notif-item--read { border-left-color: transparent; }
+.notif-item--read .notif-item-title { font-weight: 500; color: var(--text-secondary); }
+.notif-item--read .notif-item-icon { opacity: 0.6; }
+
+.notif-panel-footer {
+  padding: 8px 14px;
+  border-top: 1px solid var(--border);
+  background: var(--bg-surface);
+  font-family: var(--font-body);
+  font-size: 11px;
+  color: var(--text-muted);
+  text-align: center;
 }
 
 .notif-empty {
@@ -3927,6 +4035,112 @@ tr.row-link:focus-visible { outline: 2px solid var(--teal); outline-offset: -2px
 @media (max-width: 768px) {
   /* Gap is left to the pages' own 680px two-pane collapse rules. */
   .chat-pane { height: calc(100dvh - var(--topbar-h) - 32px - var(--content-banner-h, 0px)); }
+}
+
+/* ─── Care team page ─────────────────────────────────────────────────────── */
+/* Same fixed-height shell as .chat-pane, with a page header and a member
+   grid stacked above the thread. Never a portal-private stylesheet: these are
+   shared classes, and the member card is usable by any "pick a person" strip. */
+.careteam-page {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  max-width: 1100px;
+  margin: 0 auto;
+  height: calc(100dvh - var(--topbar-h) - 56px - var(--content-banner-h, 0px));
+  min-height: 320px;
+}
+.careteam-header { margin-bottom: 0; flex-shrink: 0; }
+.careteam-hint {
+  margin: 0;
+  flex-shrink: 0;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+.careteam-panel { flex-shrink: 0; padding: 16px 18px; }
+.careteam-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+.careteam-panel-title {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+.careteam-panel-count { font-size: 11.5px; font-weight: 500; color: var(--text-muted); }
+.careteam-filter { margin: 0; }
+.careteam-filter .tab-btn { padding: 6px 14px; font-size: 12.5px; }
+.careteam-note { font-size: 13px; color: var(--text-muted); }
+.careteam-note--error { color: var(--red); }
+
+.careteam-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 12px;
+}
+.careteam-card {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  padding: 14px;
+  text-align: left;
+  cursor: pointer;
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  font-family: var(--font-body);
+  transition: border-color 0.15s, box-shadow 0.15s, background 0.15s;
+}
+.careteam-card:hover { background: var(--bg-subtle); }
+.careteam-card:focus-visible { outline: 2px solid var(--brand-accent); outline-offset: 2px; }
+.careteam-card.active {
+  border-color: var(--member-accent, var(--teal));
+  box-shadow: 0 0 0 1px var(--member-accent, var(--teal));
+  background: var(--bg-subtle);
+}
+.careteam-card-avatar { width: 44px; height: 44px; font-size: 14px; flex-shrink: 0; }
+.careteam-card-body { min-width: 0; }
+.careteam-card-name {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.careteam-card-role { margin-top: 2px; font-size: 12px; color: var(--text-muted); }
+.careteam-card.active .careteam-card-role { color: var(--member-accent, var(--text-muted)); }
+.careteam-card-badge {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  box-sizing: border-box;
+  border-radius: 99px;
+  background: var(--red);
+  color: var(--text-on-brand-dark);
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 18px;
+  text-align: center;
+}
+
+@media (max-width: 768px) {
+  .careteam-page { height: calc(100dvh - var(--topbar-h) - 32px - var(--content-banner-h, 0px)); }
+  .careteam-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .careteam-card { padding: 10px; gap: 8px; }
+  .careteam-card-avatar { width: 36px; height: 36px; font-size: 12px; }
 }
 
 /* ─── Toast stack ────────────────────────────────────────────────────────── */

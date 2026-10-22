@@ -19,6 +19,7 @@ import HumanChatWindow from '../components/chat/HumanChatWindow';
 import NewConversationPicker from '../components/chat/NewConversationPicker';
 import avatarTint, { avatarAccentFill } from '../utils/avatarTint';
 import EmptyState from '../components/EmptyState';
+import { requestMarkNotificationsRead } from '../utils/notificationReadState';
 
 function initials(name) {
   if (!name) return '?';
@@ -226,6 +227,20 @@ export default function PatientCareTeamPage() {
   const active = activeId ? (members.find(m => m.conversationId === activeId) || null) : null;
   const chat = useHumanChat(activeId);
 
+  // Opening a conversation reads it: the server resets the thread's unread
+  // count (useHumanChat), and the same moment clears that member's badge here
+  // and their entry in the notification bell — otherwise both would keep
+  // announcing messages the patient is looking at.
+  useEffect(() => {
+    if (!activeId) return;
+    setMembers(prev => (
+      prev.some(m => m.conversationId === activeId && m.unreadCount > 0)
+        ? prev.map(m => (m.conversationId === activeId ? { ...m, unreadCount: 0 } : m))
+        : prev
+    ));
+    requestMarkNotificationsRead([`msg-${activeId}`]);
+  }, [activeId]);
+
   /**
    * Records a freshly created thread against the member it belongs to.
    *
@@ -361,57 +376,37 @@ export default function PatientCareTeamPage() {
 
   return (
     <PatientAppShell breadcrumbs={[{ label: 'Care Team' }]}>
-      {/* Redesigned per the Figma "Enhance UX/UI Design" reference: a
-          filterable horizontal strip of care-team avatars sits above the
-          thread, always visible, instead of the old fixed 280px vertical
-          list that only fit side-by-side with the chat on desktop and had
-          to be swapped out for a "← Back" control on mobile. The strip is
-          compact at any width, so this page no longer needs a two-pane
-          collapse breakpoint or its own mobile CSS at all. */}
-      <div className="chat-pane" style={{ flexDirection: 'column', gap: 14 }}>
-        {/* Member strip */}
-        <div className="panel" style={{ flexShrink: 0, padding: '14px 16px' }}>
-          {/* Title and filter share one row (Figma reference) — they used to
-              stack as two separate rows (the title's own .panel-head, then a
-              full-width .tabs-bar below it), which cost an extra ~50px of
-              height this panel didn't need and pushed the thread panel below
-              it far enough down that it needed a scroll to see any of it on
-              a phone screen. */}
-          <div className="panel-head" style={{ marginBottom: 16, flexWrap: 'nowrap' }}>
-            {/* Figma reference: a small muted uppercase eyebrow label, not a
-                page-title-weight heading — this strip sits inside the page,
-                it isn't the page's own header. */}
-            <span style={{
-              fontSize: 11, fontWeight: 700, color: 'var(--text-muted)',
-              textTransform: 'uppercase', letterSpacing: '.08em', flexShrink: 0,
-            }}>
-              Care Team
-            </span>
+      <div className="careteam-page">
+        <div className="page-header careteam-header">
+          <div>
+            <h1 className="page-title">Care team</h1>
+            <div className="page-subtitle">Your dedicated health support</div>
+          </div>
+        </div>
+        <p className="careteam-hint">Select a member of your care team to start a secure conversation.</p>
 
-            <div className="tabs-bar" style={{ margin: 0, flexShrink: 1, minWidth: 0 }}>
+        {/* Member panel. A filterable grid of cards rather than the old
+            3-up scrolling strip: four members fit on one row on desktop and
+            reflow to two on a phone, so the page needs no collapse
+            breakpoint of its own. */}
+        <div className="panel careteam-panel">
+          <div className="careteam-panel-head">
+            <div className="careteam-panel-title">
+              Your care team
+              <span className="careteam-panel-count">
+                {members.length} member{members.length === 1 ? '' : 's'}
+              </span>
+            </div>
+
+            <div className="tabs-bar careteam-filter" role="tablist">
               {[['ALL', 'All'], ['DOCTOR', 'Doctors'], ['NAVIGATOR', 'Navigators']].map(([value, label]) => (
                 <button
                   key={value}
                   type="button"
+                  role="tab"
+                  aria-selected={filter === value}
                   className={`tab-btn${filter === value ? ' active' : ''}`}
                   onClick={() => selectFilter(value)}
-                  /* Figma reference uses a mint/teal active pill rather than the
-                     shared .tab-btn.active's brand-accent gold — reusing the
-                     existing --teal token (the same one the Health Score chart
-                     already uses) rather than the shared class's color, since
-                     every other .tabs-bar in the app keeps the gold. Text is
-                     --brand-dark, not --bg-canvas: --bg-canvas is the light
-                     theme's cream page background, which would be near-
-                     invisible on this same light teal fill in that theme;
-                     --brand-dark stays a dark navy in both themes.
-                     Padding/font-size are trimmed from the shared .tab-btn's
-                     defaults (9px 20px / 13.5px) — those sit fine as a
-                     full-width row on their own, but three of them at that
-                     size don't fit beside the title on a narrow phone. */
-                  style={{
-                    padding: '6px 12px', fontSize: 12.5,
-                    ...(filter === value ? { background: 'var(--teal)', color: 'var(--brand-dark)' } : null),
-                  }}
                 >
                   {label}
                 </button>
@@ -419,11 +414,11 @@ export default function PatientCareTeamPage() {
             </div>
           </div>
 
-          {loading && (
-            <div style={{ fontSize: 13, color: 'var(--text-muted)' }}>Loading…</div>
+          {loading && members.length === 0 && (
+            <div className="careteam-note">Loading…</div>
           )}
           {error && (
-            <div style={{ fontSize: 13, color: 'var(--red)' }}>{error}</div>
+            <div className="careteam-note careteam-note--error">{error}</div>
           )}
           {!loading && !error && members.length === 0 && (
             <EmptyState
@@ -435,84 +430,41 @@ export default function PatientCareTeamPage() {
             />
           )}
           {!loading && !error && members.length > 0 && filteredMembers.length === 0 && (
-            <div style={{ fontSize: 13, color: 'var(--text-muted)' }}>
+            <div className="careteam-note">
               No {filter === 'DOCTOR' ? 'doctors' : 'navigators'} on your care team yet.
             </div>
           )}
 
-          {/* A horizontally-scrolling strip, not a wrapping grid — always
-              exactly 3 cards wide on screen, whatever the team size, so
-              this panel's own height never grows at the thread's expense
-              (the whole page's height is fixed — .chat-pane — split
-              between this panel, flexShrink: 0, sized to its content, and
-              the thread below it, flex: 1; a wrapping grid's 2nd/3rd row
-              used to eat directly into the thread's share). A team of 3 or
-              fewer never shows a scrollbar at all — each card's flex-basis
-              is exactly a third of the row regardless of how many members
-              there are, so 1-3 members fill it with no overflow. */}
-          <div style={{
-            display: 'flex', gap: 12, overflowX: 'auto', paddingBottom: 2,
-            scrollSnapType: 'x mandatory',
-          }}>
+          <div className="careteam-grid">
             {filteredMembers.map((m) => {
               const isActive = m.conversationId && m.conversationId === activeId;
               const accent = avatarAccentFill(m.name);
+              const roleLabel = m.role === 'DOCTOR' ? 'Doctor' : 'Navigator';
               return (
                 <button
                   key={m.id}
                   type="button"
                   onClick={() => openMemberThread(m)}
-                  title={`${m.name} — ${m.role === 'DOCTOR' ? 'Doctor' : 'Navigator'}${m.specialty ? ` · ${m.specialty}` : ''}`}
-                  style={{
-                    display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8,
-                    padding: '20px 10px 16px', cursor: 'pointer', minWidth: 0,
-                    // Exactly 3 per row: 2 gaps of 12px removed from the row's
-                    // width, the remainder split three ways. flexShrink: 0
-                    // keeps a 4th+ card from being squeezed into view instead
-                    // of scrolled to — it must be fully off-screen or fully on.
-                    flex: '0 0 calc((100% - 24px) / 3)', scrollSnapAlign: 'start',
-                    background: 'var(--bg-subtle)',
-                    border: isActive ? `2px solid ${accent}` : '1px solid var(--border)',
-                    borderRadius: 'var(--radius-lg)',
-                  }}
+                  aria-pressed={!!isActive}
+                  title={`${m.name} — ${roleLabel}${m.specialty ? ` · ${m.specialty}` : ''}`}
+                  className={`careteam-card${isActive ? ' active' : ''}`}
+                  style={{ '--member-accent': accent }}
                 >
-                  <div style={{ position: 'relative' }}>
-                    <div
-                      className={`avatar ${avatarTint(m.name)}`}
-                      aria-hidden="true"
-                      style={{
-                        width: 56, height: 56, fontSize: 18,
-                        boxShadow: isActive ? `0 0 0 2px var(--bg-subtle), 0 0 0 4px ${accent}` : 'none',
-                      }}
-                    >
-                      {initials(m.name)}
-                    </div>
-                    {m.unreadCount > 0 && (
-                      <span style={{
-                        position: 'absolute', top: -2, right: -2, minWidth: 19, height: 19,
-                        borderRadius: 999, background: 'var(--red)', color: 'var(--text-on-brand-dark)',
-                        fontSize: 10.5, fontWeight: 700, display: 'flex', alignItems: 'center',
-                        justifyContent: 'center', padding: '0 4px', border: '2px solid var(--bg-subtle)',
-                      }}>
-                        {m.unreadCount}
-                      </span>
-                    )}
+                  <div className={`avatar ${avatarTint(m.name)} careteam-card-avatar`} aria-hidden="true">
+                    {initials(m.name)}
                   </div>
-                  <div style={{
-                    fontSize: 14, fontWeight: 700, color: 'var(--text-primary)',
-                    textAlign: 'center', overflow: 'hidden', textOverflow: 'ellipsis',
-                    whiteSpace: 'nowrap', width: '100%',
-                  }}>
-                    {displayFirstName(m.name, m.role)}
+                  <div className="careteam-card-body">
+                    <div className="careteam-card-name">{displayFirstName(m.name, m.role)}</div>
+                    {/* DEF-018: role comes from the MEMBER, not the conversation
+                        — see loadCareTeam()'s header comment. */}
+                    <div className="careteam-card-role">{m.specialty || roleLabel}</div>
                   </div>
-                  {/* DEF-018: role comes from the MEMBER, not the conversation
-                      — see loadCareTeam()'s header comment. */}
-                  <div style={{
-                    fontSize: 11.5, fontWeight: 600,
-                    color: isActive ? accent : 'var(--text-muted)',
-                  }}>
-                    {m.role === 'DOCTOR' ? 'Doctor' : 'Navigator'}
-                  </div>
+                  {m.unreadCount > 0 && (
+                    <span className="careteam-card-badge"
+                      aria-label={`${m.unreadCount} unread message${m.unreadCount === 1 ? '' : 's'}`}>
+                      {m.unreadCount}
+                    </span>
+                  )}
                 </button>
               );
             })}
