@@ -20,6 +20,8 @@ import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { formatMarkerText } from '../utils/markerNames';
 import { useNavigate } from 'react-router-dom';
 import { useNotifications } from '../hooks/useNotifications';
+import { useToast } from '../context/ToastContext';
+import { notificationTarget } from '../utils/notificationTarget';
 import Icon from './Icon';
 
 function relativeTime(iso) {
@@ -38,6 +40,8 @@ function relativeTime(iso) {
 
 /**
  * @param {'PATIENT'|'NAVIGATOR'|'DOCTOR'} role
+ * @param {string} [accountRole] the signed-in staff account's own role (HEALTH_NAVIGATOR, ADMIN,
+ *        SUPPORT_STAFF…) — several share the NAVIGATOR bell but not the same click targets
  * @param {string} [patientId] required for role PATIENT — care plan is patient-scoped
  * @param {boolean} [canReview] the signed-in account is a DOCTOR or HEALTH_NAVIGATOR (not ADMIN)
  * @param {boolean} [canFollowUp] the signed-in account is a HEALTH_NAVIGATOR (not ADMIN)
@@ -45,8 +49,9 @@ function relativeTime(iso) {
  * @param {boolean} [appNotificationsOff] the patient turned in-app notifications
  *        off in Settings. Ignored for every role but PATIENT (see useNotifications).
  */
-export default function NotificationBell({ role, patientId, plan, canReview, canFollowUp, canEscalate, appNotificationsOff }) {
+export default function NotificationBell({ role, accountRole, patientId, plan, canReview, canFollowUp, canEscalate, appNotificationsOff }) {
   const navigate = useNavigate();
+  const { toast } = useToast();
   const [open, setOpen] = useState(false);
   const [tab, setTab] = useState('unread'); // 'unread' | 'read'
   const wrapRef = useRef(null);
@@ -86,7 +91,11 @@ export default function NotificationBell({ role, patientId, plan, canReview, can
     // Opening an item is reading it — it leaves the tray and the count drops.
     markRead([item]);
     setOpen(false);
-    if (item.to) navigate(item.to);
+    // Resolved at click time, for live items and Read-tab snapshots alike, so
+    // a route that has since moved is never followed (utils/notificationTarget.js).
+    const target = notificationTarget(item, role === 'NAVIGATOR' ? (accountRole || role) : role);
+    if (target) navigate(target.path);
+    else toast.info('This item is no longer available');
   }
 
   function handleOpenSettings() {

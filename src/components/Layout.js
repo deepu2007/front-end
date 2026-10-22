@@ -103,6 +103,7 @@ export function Topbar({ breadcrumbs = [], onMenuToggle, isDoctor = false }) {
 
       <div className="topbar-actions">
         <NotificationBell role={user?.role === 'DOCTOR' ? 'DOCTOR' : 'NAVIGATOR'}
+          accountRole={user?.role}
           canReview={user?.role === 'DOCTOR' || user?.role === 'HEALTH_NAVIGATOR'}
           canFollowUp={user?.role === 'HEALTH_NAVIGATOR'}
           canEscalate={['DOCTOR', 'HEALTH_NAVIGATOR', 'ADMIN'].includes(user?.role)} />
