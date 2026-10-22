@@ -1106,6 +1106,16 @@ body {
 /* Left accent for a figure that needs attention (e.g. escalations past SLA). */
 .stat-card--alert { border-left: 3px solid var(--red); }
 
+/* The doctor's patient snapshot mixes plain tiles with a button tile (Open
+   items) and the taller Risk tile. The grid stretches every tile to the row's
+   height and a stretched <button> centres its content, so pin each tile's
+   content to the top, where the other tiles' labels and values sit. */
+.patient-snapshot > .stat-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+}
+
 /* Optional icon tile + trailing menu row above the label. Promoted from the
    doctor portal, which had these locally; available to every portal now. */
 .stat-card-head {

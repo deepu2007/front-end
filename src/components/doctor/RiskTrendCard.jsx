@@ -7,7 +7,8 @@
 // Colour follows *harm*, not arithmetic: a higher score is worse, so a rise is
 // amber/red and a fall is green — a green ▲ on a rising risk score read as
 // "improving". A rise inside the same band stays quiet (amber chip); crossing
-// into a higher band is the loud state (red chip + accent bar).
+// into a higher band is the loud state (red chip). The tile keeps the same
+// border as the other snapshot tiles, so their content lines up.
 
 import React, { useMemo, useState } from 'react';
 import { parseReportMarkers, NORMAL_STATUSES } from '../PatientResultSections';
@@ -187,8 +188,7 @@ export default function RiskTrendCard({ reports = [], onOpen }) {
     <div className="stat-card"
       onClick={onOpen}
       style={{
-        display: 'flex', flexDirection: 'column', gap: 10, cursor: onOpen ? 'pointer' : 'default',
-        ...(crossedUp ? { borderLeft: '3px solid var(--amber)' } : {}),
+        display: 'flex', flexDirection: 'column', gap: 8, cursor: onOpen ? 'pointer' : 'default',
       }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 8 }}>
         <div className="stat-label" style={{ margin: 0 }}>Risk</div>
@@ -215,7 +215,7 @@ export default function RiskTrendCard({ reports = [], onOpen }) {
         <DriverText drivers={drivers} />
         {onOpen && (
           <button type="button" className="card-link" onClick={e => { e.stopPropagation(); onOpen(); }}
-            style={{ whiteSpace: 'nowrap', background: 'none', border: 'none', padding: 0, cursor: 'pointer', font: 'inherit' }}>
+            style={{ whiteSpace: 'nowrap', background: 'none', border: 'none', cursor: 'pointer', font: 'inherit' }}>
             View reports →
           </button>
         )}
