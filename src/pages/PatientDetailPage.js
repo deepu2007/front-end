@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { AppShell } from '../components/Layout';
-import { patientAPI, appointmentAPI, addressAPI, doctorNoteAPI, effectivePanelAPI, healthRecordAPI, healthJourneyAPI } from '../services/api';
+import { patientAPI, appointmentAPI, addressAPI, doctorNoteAPI, healthRecordAPI, healthJourneyAPI } from '../services/api';
 import { doctorActionItemAPI } from '../services/doctorApi';
 import PatientActivityTrail from '../components/PatientActivityTrail';
 import HealthRecordsTab from '../components/healthrecords/HealthRecordsTab';
@@ -68,7 +68,6 @@ export default function PatientDetailPage() {
   const [activeTab,    setActiveTab]    = useState(searchParams.get('tab') || 'Overview');
   const autoOpenRecordId = searchParams.get('recordId') || null;
   const [loading,      setLoading]      = useState(true);
-  const [recommendedRetests, setRecommendedRetests] = useState(0);
   const [latestLifestyleTriage, setLatestLifestyleTriage] = useState(null);
   // Markers the treating doctor flagged as needing attention on the latest report.
   const [flaggedMarkers, setFlaggedMarkers] = useState([]);
@@ -124,24 +123,13 @@ export default function PatientDetailPage() {
       .catch(() => setJourney(null));
   }, [id]);
 
-  // Independent of the load() above, same "fetch on its own, a failure here
-  // is just no badge, never a page error" pattern EffectivePanelTab itself
-  // uses for the same endpoint. Only the count is needed here — the full
-  // breakdown lives in the Current Markers tab this badge points at.
-  useEffect(() => {
-    if (!id) return;
-    effectivePanelAPI.get(id)
-      .then(res => setRecommendedRetests(res.data?.recommendations?.length || 0))
-      .catch(() => {});
-  }, [id]);
-
   // Lifestyle tab needs the patient's most recent BLOOD_TEST triage — the
   // only triage type LifestyleRecommendationService generates a lifestyle
   // plan for (see HealthRecordService.saveTriageResult). triage-history
   // already returns lifestyleRecommendation/lifestyleGeneratedAt/
   // healthRecordId per record, so no extra endpoint is needed — same
   // "failure here is just no content, never a page error" pattern as the
-  // retests badge above.
+  // health-score timeline above.
   useEffect(() => {
     if (!id) return;
     healthRecordAPI.getTriageHistory(id)
@@ -297,16 +285,8 @@ export default function PatientDetailPage() {
                 whether this is a Guardian Dubai customer — and which plan they
                 are on — from every tab of the patient record. */}
             <PlanBadge patient={patient} />
-            {patient.medicalHistory && (
-              <span className="badge badge-confirmed badge-prose">{patient.medicalHistory}</span>
-            )}
             {patient.riskLevel && (
               <span className="badge badge-purple">⚠ {patient.riskLevel} Risk</span>
-            )}
-            {recommendedRetests > 0 && (
-              <span className="badge badge-moderate" title="See the Current Markers tab">
-                🔁 {recommendedRetests} retest{recommendedRetests !== 1 ? 's' : ''} recommended
-              </span>
             )}
             {/* DEF-023: legacy/incomplete record — nudge staff to fix it via
                 the existing Edit action rather than the app assuming a gender. */}
@@ -466,12 +446,12 @@ export default function PatientDetailPage() {
                  and .main-content clips horizontal overflow, so the Status cell
                  was cut to "SCH…" with no way to scroll to it. */
               : <table className="stack-table">
-                  <thead><tr><th>Date</th><th>Doctor</th><th>Type</th><th>Status</th></tr></thead>
+                  <thead><tr><th>Date</th><th>Doctor / Navigator</th><th>Type</th><th>Status</th></tr></thead>
                   <tbody>
                     {upcoming.slice(0, 3).map(a => (
                       <tr key={a.id}>
                         <td data-label="Date">{new Date(a.appointmentDate || a.date).toLocaleDateString('en-IN', { day:'2-digit', month:'short', year:'numeric' })}</td>
-                        <td data-label="Doctor">{a.doctorName || a.doctor?.name || '—'}</td>
+                        <td data-label="Doctor / Navigator">{a.doctorName || a.doctor?.name || (a.navigatorName ? `${a.navigatorName} (Navigator)` : '—')}</td>
                         <td data-label="Type">{a.appointmentType || a.type || '—'}</td>
                         <td data-label="Status"><span className={`badge badge-${a.status?.toLowerCase() === 'confirmed' ? 'confirmed' : a.status?.toLowerCase() === 'scheduled' ? 'confirmed' : 'pending'}`}>{a.status}</span></td>
                       </tr>
@@ -487,11 +467,6 @@ export default function PatientDetailPage() {
       {/* ── APPOINTMENTS ── */}
       {activeTab === 'Appointments' && (
         <div className="fade-in-up">
-          <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 18 }}>
-            <button className="btn btn-accent" onClick={() => navigate(`/appointments/new?patientId=${id}`)}>
-              + Book Appointment
-            </button>
-          </div>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 14, marginBottom: 20 }}>
             <div className="stat-card"><div className="stat-label">Total</div><div className="stat-value" style={{ fontSize: 24 }}>{appointments.length}</div></div>
             <div className="stat-card"><div className="stat-label">Upcoming</div><div className="stat-value" style={{ fontSize: 24 }}>{upcoming.length}</div></div>
@@ -501,7 +476,7 @@ export default function PatientDetailPage() {
           <div className="table-wrap">
             <table>
               <thead>
-                <tr><th>Date & Time</th><th>Doctor</th><th>Type</th><th>Mode</th><th>Status</th><th>Actions</th></tr>
+                <tr><th>Date & Time</th><th>Doctor / Navigator</th><th>Type</th><th>Mode</th><th>Status</th><th>Actions</th></tr>
               </thead>
               <tbody>
                 {appointments.length === 0
@@ -512,7 +487,7 @@ export default function PatientDetailPage() {
                         <strong>{new Date(a.appointmentDate || a.date).toLocaleDateString('en-IN', { day:'2-digit', month:'short', year:'numeric' })}</strong>
                         <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>{a.appointmentTime || a.time || ''}</div>
                       </td>
-                      <td>{a.doctorName || a.doctor?.name || '—'}</td>
+                      <td>{a.doctorName || a.doctor?.name || (a.navigatorName ? `${a.navigatorName} (Navigator)` : '—')}</td>
                       <td>{a.appointmentType || a.type || '—'}</td>
                       <td>{a.consultationMode || a.mode || '—'}</td>
                       <td>
