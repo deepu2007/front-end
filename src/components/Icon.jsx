@@ -338,6 +338,38 @@ const ICONS = {
       <path d="M8.5 8.5v4.8M11.5 8.5v4.8" />
     </>
   ),
+  /** Open / go to — a right-pointing arrow. */
+  arrowRight: (
+    <>
+      <path d="M4 10h12" />
+      <path d="M11.5 5.5 16 10l-4.5 4.5" />
+    </>
+  ),
+  /** Save a file — an arrow into a tray. */
+  download: (
+    <>
+      <path d="M10 3.5v9" />
+      <path d="M6.5 9.5 10 13l3.5-3.5" />
+      <path d="M4 16h12" />
+    </>
+  ),
+  /** Re-fetch — two chasing arrows. */
+  refresh: (
+    <>
+      <path d="M16 8A6.2 6.2 0 0 0 4.6 6.4" />
+      <path d="M4.5 3v3.6h3.6" />
+      <path d="M4 12a6.2 6.2 0 0 0 11.4 1.6" />
+      <path d="M15.5 17v-3.6h-3.6" />
+    </>
+  ),
+  /** Home collection — a house. */
+  home: (
+    <>
+      <path d="M3.5 9.5 10 4l6.5 5.5" />
+      <path d="M5 8.5V16h10V8.5" />
+      <path d="M8.5 16v-4.5h3V16" />
+    </>
+  ),
   /** Booking / order confirmed. */
   check: (
     <>

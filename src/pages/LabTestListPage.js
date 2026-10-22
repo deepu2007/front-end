@@ -14,6 +14,8 @@ const BREADCRUMBS = [{ label: 'Lab Tests' }];
 // there, and the mlist-phone-only / mlist-desktop-only pieces show on one side
 // of the breakpoint only; the desktop table is untouched.
 const sentenceCase = (s = '') => s.charAt(0).toUpperCase() + s.slice(1).toLowerCase().replace(/_/g, ' ');
+const initials = (name = '') => name.split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase() || '—';
+const PAGE_SIZE = 20;
 const createdLabel = (t) => (t.createdAt
   ? new Date(t.createdAt).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })
   : '');
@@ -27,6 +29,7 @@ export default function LabTestListPage() {
   const [listError,   setListError]   = useState('');
   const [search,      setSearch]      = useState('');
   const [statusFilter, setStatus]     = useState('ALL');
+  const [page,        setPage]        = useState(0);
   const [, setTick] = useState(0); // drives countdown re-renders
   const [syncingId,   setSyncingId]   = useState(null);
   const [syncError,   setSyncError]   = useState('');
@@ -44,8 +47,8 @@ export default function LabTestListPage() {
       const res   = await labTestOrderAPI.list({
         status: statusFilter === 'ALL' ? undefined : statusFilter,
         search: search.trim() || undefined,
-        page:   0,
-        size:   20,
+        page,
+        size:   PAGE_SIZE,
       });
       const items = res.data?.items || [];
       setTests(items);
@@ -81,7 +84,7 @@ export default function LabTestListPage() {
     } finally {
       setLoading(false);
     }
-  }, [search, statusFilter]);
+  }, [search, statusFilter, page]);
 
   useEffect(() => {
     const timer = setTimeout(() => { fetchTests(); }, search ? 300 : 0);
@@ -89,6 +92,14 @@ export default function LabTestListPage() {
   }, [fetchTests, search]);
 
   const filtered = tests;
+  const shownTotal = total || tests.length;
+  const hasPrev = page > 0;
+  const hasNext = (page + 1) * PAGE_SIZE < shownTotal;
+  // A new search or filter always starts again from the first page.
+  const changeSearch = (v) => { setSearch(v); setPage(0); };
+  const changeStatus = (v) => { setStatus(v); setPage(0); };
+  // The stats strip only has counts for these statuses.
+  const chipCounts = { ALL: stats.total, ORDERED: stats.ordered, COMPLETED: stats.completed };
 
   // Retries Thyrocare order creation for a local order that has no partner
   // order — see useLabTestBooking.js's handleProceedToPayment: the local
@@ -116,15 +127,15 @@ export default function LabTestListPage() {
     <AppShell breadcrumbs={BREADCRUMBS}>
       <div className="page-header mlist-header fade-in-up">
         <div className="mlist-header-text">
-          <div className="page-title">Lab Tests</div>
-          <div className="page-subtitle mlist-desktop-only">Order, track, and manage patient lab tests</div>
+          <div className="page-title">Lab tests</div>
+          <div className="page-subtitle mlist-desktop-only">Track orders, collections and reports in one place.</div>
           {(!loading || stats.total > 0) && (
             <div className="mlist-count mlist-phone-only">{stats.total} lab test{stats.total !== 1 ? 's' : ''}</div>
           )}
         </div>
         <div className="page-actions">
           <button className="btn btn-primary mlist-primary" onClick={() => navigate('/lab-tests/new')}>
-            <span className="mlist-desktop-only">+ Create Lab Test</span>
+            <span className="mlist-desktop-only btn-with-icon"><Icon name="plus" size={16} /> New lab test</span>
             <span className="mlist-phone-only mlist-btn-label"><Icon name="plus" size={16} /> Create lab test</span>
           </button>
         </div>
@@ -132,25 +143,37 @@ export default function LabTestListPage() {
 
       {/* One bordered strip on phones (mlist-stats), four cards on desktop. */}
       <div className="stats-row mlist-stats fade-in-up delay-1">
-        <div className="stat-card">
-          <div className="stat-label">Total Lab Tests</div>
-          <div className="stat-value">{stats.total}</div>
-          <div className="stat-change">all time</div>
+        <div className="stat-card stat-card--icon">
+          <div className="stat-icon stat-icon--green"><Icon name="vial" size={20} /></div>
+          <div className="stat-body">
+            <div className="stat-label">All lab tests</div>
+            <div className="stat-value">{stats.total}</div>
+            <div className="stat-change">all time</div>
+          </div>
         </div>
-        <div className="stat-card">
-          <div className="stat-label">Ordered</div>
-          <div className="stat-value" style={stats.ordered > 0 ? { color: 'var(--amber-text)' } : undefined}>{stats.ordered}</div>
-          <div className="stat-change">awaiting collection</div>
+        <div className="stat-card stat-card--icon">
+          <div className="stat-icon stat-icon--amber"><Icon name="clock" size={20} /></div>
+          <div className="stat-body">
+            <div className="stat-label">Awaiting collection</div>
+            <div className="stat-value">{stats.ordered}</div>
+            <div className="stat-change">ordered, not yet collected</div>
+          </div>
         </div>
-        <div className="stat-card">
-          <div className="stat-label">Completed</div>
-          <div className="stat-value">{stats.completed}</div>
-          <div className="stat-change">results available</div>
+        <div className="stat-card stat-card--icon">
+          <div className="stat-icon stat-icon--green"><Icon name="check" size={20} /></div>
+          <div className="stat-body">
+            <div className="stat-label">Reports ready</div>
+            <div className="stat-value">{stats.completed}</div>
+            <div className="stat-change">results available</div>
+          </div>
         </div>
-        <div className="stat-card">
-          <div className="stat-label">Created Today</div>
-          <div className="stat-value">{stats.createdToday}</div>
-          <div className="stat-change">new orders</div>
+        <div className="stat-card stat-card--icon">
+          <div className="stat-icon stat-icon--blue"><Icon name="bolt" size={20} /></div>
+          <div className="stat-body">
+            <div className="stat-label">Created today</div>
+            <div className="stat-value">{stats.createdToday}</div>
+            <div className="stat-change">new orders</div>
+          </div>
         </div>
       </div>
 
@@ -176,7 +199,7 @@ export default function LabTestListPage() {
             className="search-input"
             placeholder="Search by patient, plan, test code, order ID, patient code or phone…"
             value={search}
-            onChange={e => setSearch(e.target.value)}
+            onChange={e => changeSearch(e.target.value)}
           />
         </div>
         {/* display: contents on desktop, so the chips stay toolbar items
@@ -187,9 +210,10 @@ export default function LabTestListPage() {
               key={s}
               className={`btn btn-sm mlist-chip ${statusFilter === s ? 'btn-primary' : 'btn-ghost'}`}
               aria-pressed={statusFilter === s}
-              onClick={() => setStatus(s)}
+              onClick={() => changeStatus(s)}
             >
-              {s === 'ALL' ? 'All Status' : s.charAt(0) + s.slice(1).toLowerCase()}
+              {s === 'ALL' ? 'All' : s.charAt(0) + s.slice(1).toLowerCase()}
+              {chipCounts[s] != null && <span className="chip-count">{chipCounts[s]}</span>}
             </button>
           ))}
         </div>
@@ -199,20 +223,19 @@ export default function LabTestListPage() {
         <table>
           <thead>
             <tr>
-              <th>Order ID</th>
               <th>Patient</th>
               <th>Plan</th>
               <th>Tests</th>
-              <th>Price</th>
               <th>Created</th>
+              <th>Price</th>
               <th>Status</th>
-              <th>Actions</th>
+              <th><span className="mlist-sr-only">Actions</span></th>
             </tr>
           </thead>
           <tbody>
             {loading ? (
               <tr>
-                <td colSpan={8}>
+                <td colSpan={7}>
                   <div className="loading-state">
                     <div className="spinner" />
                     Loading lab tests…
@@ -221,14 +244,14 @@ export default function LabTestListPage() {
               </tr>
             ) : filtered.length === 0 ? (
               <tr>
-                <td colSpan={8}>
+                <td colSpan={7}>
                   <div className="empty-state">
                     <div className="empty-icon empty-icon--badge" aria-hidden="true"><Icon name="vial" size={20} /></div>
                     <div className="empty-title">No lab tests found</div>
                     <div className="empty-desc">
                       {search || statusFilter !== 'ALL'
                         ? 'Try adjusting your search or filters'
-                        : 'Click + Create Lab Test to order your first one'}
+                        : 'Click New lab test to order your first one'}
                     </div>
                   </div>
                 </td>
@@ -255,15 +278,16 @@ export default function LabTestListPage() {
               ].filter(Boolean);
               return (
               <tr key={t.id} className="lab-mlist-row">
-                <td className="lab-mlist-c-order">
-                  <span className="mono" title="Thyrocare partner order ID">
-                    {orderId || '—'}
-                  </span>
-                </td>
                 <td className="lab-mlist-c-main">
+                  <div className="patient-cell">
+                  <span className="avatar avatar--t2 mlist-desktop-only" aria-hidden="true">{initials(t.patientName)}</span>
+                  <div className="patient-cell__text">
                   <div className="lab-mlist-name">{t.patientName || '—'}</div>
                   <div className="lab-mlist-sub">
+                    {orderId && <span className="mono mlist-desktop-only" title="Thyrocare partner order ID">{orderId} · </span>}
                     {[displayPatientCode(t.patientCode), t.patientPhone].filter(Boolean).join(' · ')}
+                  </div>
+                  </div>
                   </div>
                   {/* The plan name is what clips, so the order ID and date stay readable. */}
                   <div className="lab-mlist-meta mlist-phone-only">
@@ -285,33 +309,32 @@ export default function LabTestListPage() {
                     planName only as a last resort so a row never renders blank. */}
                 <td className="lab-mlist-c-plan">{plan || '—'}</td>
                 <td className="lab-mlist-c-tests">{t.noOfTests ?? t.testsIncluded?.length ?? '—'}</td>
+                <td className="lab-mlist-c-date">{createdLabel(t) || '—'}</td>
                 <td className="lab-mlist-c-price">
                   {t.price != null
                     ? `${t.currency === 'INR' ? '₹' : (t.currency || '')}${Number(t.price).toLocaleString('en-IN')}`
                     : '—'}
                 </td>
-                <td className="lab-mlist-c-date">{createdLabel(t) || '—'}</td>
                 <td className="lab-mlist-c-status">
-                  <span className={`badge ${STATUS_COLORS[t.status] || 'badge-pending'}`}>
+                  <span className={`badge badge--dot ${STATUS_COLORS[t.status] || 'badge-pending'}`}>
                     <span className="mlist-desktop-only">{t.status || 'Ordered'}</span>
                     <span className="mlist-phone-only">{sentenceCase(t.status || 'Ordered')}</span>
                   </span>
                 </td>
                 <td className="lab-mlist-c-end">
-                  <div className="mlist-desktop-only" style={{ display: 'flex', flexDirection: 'column', gap: 6, alignItems: 'flex-start' }}>
-                    {orderId && (
+                  <div className="mlist-desktop-only">
+                    {orderId ? (
                       <button
                         type="button"
-                        className="btn btn-primary btn-sm"
+                        className="row-open"
                         onClick={() => navigate(`/lab-tests/orders/${orderId}`)}
                         disabled={locked}
-                        title={locked ? `Thyrocare is processing this order. Try again in ~${minsLeft} min.` : undefined}
-                        style={locked ? { opacity: 0.5, cursor: 'not-allowed' } : undefined}
+                        aria-label={locked ? `Order opens in about ${minsLeft} minutes` : `Open lab order for ${t.patientName || 'this patient'}`}
+                        title={locked ? `Thyrocare is processing this order. Try again in ~${minsLeft} min.` : 'View order'}
                       >
-                        {locked ? `~${minsLeft}m` : 'View order →'}
+                        {locked ? <span style={{ fontSize: 11, fontWeight: 700 }}>~{minsLeft}m</span> : <Icon name="arrowRight" size={16} />}
                       </button>
-                    )}
-                    {!orderId && (
+                    ) : (
                       <button
                         type="button"
                         className="btn btn-secondary btn-sm"
@@ -322,21 +345,19 @@ export default function LabTestListPage() {
                         {syncing ? 'Syncing…' : 'Sync to Thyrocare'}
                       </button>
                     )}
-                    {t.patientId && (
-                      <button
-                        type="button"
-                        className="btn btn-ghost btn-sm"
-                        onClick={() => navigate(`/patients/${t.patientId}`)}
-                      >
-                        Patient →
-                      </button>
-                    )}
                   </div>
                   {menuItems.length > 0 && (
                     <OverflowMenu
                       className="mlist-phone-only"
                       label={`More actions for ${t.patientName || 'this order'}`}
                       items={menuItems}
+                    />
+                  )}
+                  {t.patientId && (
+                    <OverflowMenu
+                      className="mlist-desktop-only"
+                      label={`More actions for ${t.patientName || 'this order'}`}
+                      items={[{ label: 'View patient', onSelect: () => navigate(`/patients/${t.patientId}`) }]}
                     />
                   )}
                   {orderId && !locked && (
@@ -352,8 +373,18 @@ export default function LabTestListPage() {
           <span>
             {loading
               ? 'Loading…'
-              : `Showing ${filtered.length} of ${total || tests.length} lab test${(total || tests.length) !== 1 ? 's' : ''}`}
+              : `Showing ${filtered.length} of ${shownTotal} order${shownTotal !== 1 ? 's' : ''}`}
           </span>
+          {(hasPrev || hasNext) && (
+            <div className="pager">
+              <button type="button" className="btn btn-ghost btn-sm" disabled={!hasPrev || loading} onClick={() => setPage(p => p - 1)}>
+                Previous
+              </button>
+              <button type="button" className="btn btn-secondary btn-sm btn-with-icon" disabled={!hasNext || loading} onClick={() => setPage(p => p + 1)}>
+                Next <Icon name="arrowRight" size={14} />
+              </button>
+            </div>
+          )}
         </div>
       </div>
     </AppShell>

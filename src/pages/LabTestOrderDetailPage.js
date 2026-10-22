@@ -6,6 +6,7 @@ import { formatApiError, formatMoney, formatDateTime, statusBadgeClass } from '.
 import './LabTestOrderDetailPage.css';
 
 import Icon from '../components/Icon';
+import OverflowMenu from '../components/OverflowMenu';
 // "SAMPLE_COLLECTED" -> "Sample Collected". Only used for order.previuStatus
 // (our own OrderStatus enum) — Thyrocare's own tracking steps already carry
 // their own statusText/label from the partner API, formatted upstream.
@@ -17,6 +18,19 @@ function formatStatusLabel(status) {
     .join(' ');
 }
 
+const initialsOf = (name = '') => name.split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase() || '—';
+
+// "18:30" -> { clock: '6:30', ampm: 'PM' }. Anything unparseable comes back
+// whole with no suffix, so an odd partner format still shows something.
+function splitClock(t) {
+  const m = /^(\d{1,2}):(\d{2})/.exec(String(t || ''));
+  if (!m) return { clock: t || '—', ampm: '' };
+  const h = Number(m[1]);
+  return { clock: `${h % 12 || 12}:${m[2]}`, ampm: h >= 12 ? 'PM' : 'AM' };
+}
+
+const TESTS_COLLAPSED = 8;
+
 export default function LabTestOrderDetailPage() {
   const { orderId } = useParams();
   const navigate = useNavigate();
@@ -24,6 +38,7 @@ export default function LabTestOrderDetailPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [refreshing, setRefreshing] = useState(false);
+  const [showAllTests, setShowAllTests] = useState(false);
 
   // 28 Jul 2026: new — Cancel Order (Group B: Thyrocare cancel + auto wallet refund)
   const [cancelling, setCancelling] = useState(false);
@@ -183,6 +198,12 @@ export default function LabTestOrderDetailPage() {
   const appt = order?.appointmentDetails;
   const price = order?.price;
   const payment = order?.paymentDetails;
+  const isCancelledOrder = String(order?.orderStatus || '').toLowerCase().includes('cancel');
+  const startClock = splitClock(appt?.startTimeIn24HrFormat);
+  const addressText = order?.address?.addressLine1
+    || [order?.address?.street, order?.address?.city].filter(Boolean).join(', ')
+    || patient?.address
+    || '—';
 
   return (
     <AppShell breadcrumbs={breadcrumbs}>
@@ -256,7 +277,7 @@ export default function LabTestOrderDetailPage() {
 
       <div className="lab-order-detail">
         <span className="back-link fade-in-up" onClick={() => navigate('/lab-tests')}>
-          ← Back to Lab Tests
+          ← All lab tests
         </span>
 
         {loading ? (
@@ -273,98 +294,63 @@ export default function LabTestOrderDetailPage() {
           </div>
         ) : order ? (
           <>
-            <div className="order-hero fade-in-up">
-              <div className="order-hero-main">
-                <h1>
-                  <span className="mono">{order.orderId}</span>
-                </h1>
-                <div className="order-hero-meta">
-                  {order.refOrderNo && (
-                    <span>Ref: <span className="mono">{order.refOrderNo}</span> · </span>
-                  )}
-                  {order.orderType && <span>{order.orderType} collection · </span>}
-                  Placed {formatDateTime(order.orderDate) || '—'}
-                </div>
-                <div style={{ marginTop: 12, display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-                  <span className={`badge ${statusBadgeClass(order.orderStatus)}`}>
+            <div className="order-head fade-in-up">
+              <div>
+                <div className="order-head__eyebrow">Order {order.orderId}</div>
+                <h1 className="order-head__title">{order.planDisplayName || planItem?.name || order.orderId}</h1>
+                <div className="order-head__meta">
+                  <span className={`badge badge--dot ${statusBadgeClass(order.orderStatus)}`}>
                     {order.statusText || order.orderStatus || '—'}
                   </span>
-                  {order.statusDescription && (
-                    <span style={{ fontSize: 13, color: 'var(--text-secondary)' }}>
-                      {order.statusDescription}
-                    </span>
-                  )}
+                  {order.orderType && <span>{order.orderType} collection</span>}
+                  <span>Placed {formatDateTime(order.orderDate) || '—'}</span>
+                  {order.refOrderNo && <span>Ref <span className="mono">{order.refOrderNo}</span></span>}
                 </div>
-                {order.statusComments && (
-                  <p style={{ fontSize: 13, color: 'var(--text-muted)', marginTop: 8, marginBottom: 0 }}>
-                    {order.statusComments}
-                  </p>
-                )}
               </div>
-              {order.otp && (
-                <div className="order-otp">
-                  <div className="order-otp-label">Collection OTP</div>
-                  <div className="order-otp-value">{order.otp}</div>
-                </div>
-              )}
-            </div>
-
-            <div style={{ marginBottom: 16, display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-              <button
-                type="button"
-                className="btn btn-secondary btn-sm"
-                disabled={refreshing}
-                onClick={() => fetchOrder(true)}
-              >
-                {refreshing ? 'Refreshing…' : '↻ Refresh status'}
-              </button>
-              {patient?.attributes?.externalPatientId && (
+              <div className="order-head__actions">
                 <button
                   type="button"
-                  className="btn btn-ghost btn-sm"
-                  onClick={() => navigate(`/patients/${patient.attributes.externalPatientId}`)}
+                  className="btn btn-secondary btn-with-icon"
+                  disabled={refreshing}
+                  onClick={() => fetchOrder(true)}
                 >
-                  View patient profile →
+                  <Icon name="refresh" size={16} /> {refreshing ? 'Refreshing…' : 'Refresh'}
                 </button>
-              )}
-              {/* 28 Jul 2026: new — Group B. Hidden once the order is already
-                  cancelled; backend is idempotent regardless, this just
-                  avoids inviting a pointless click. */}
-              {!String(order.orderStatus || '').toLowerCase().includes('cancel') && (
+                {/* Pull report — for cases where the partner webhook hasn't (yet)
+                    marked the order report-ready but the report already exists
+                    at Thyrocare. Backend call is not idempotent — each click
+                    writes a new health record if it succeeds — so this is left
+                    as a plain button rather than something auto-retried. */}
                 <button
                   type="button"
-                  className="btn btn-secondary btn-sm"
-                  style={{ borderColor: 'var(--red)', color: 'var(--red)' }}
-                  disabled={cancelling}
-                  onClick={handleCancelOrder}
+                  className="btn btn-primary btn-with-icon"
+                  disabled={pullingReport}
+                  onClick={handlePullReport}
                 >
-                  {cancelling ? 'Cancelling…' : '✕ Cancel order'}
+                  <Icon name="download" size={16} /> {pullingReport ? 'Pulling report…' : 'Pull report'}
                 </button>
-              )}
-              {/* 28 Jul 2026: new — Group C. Manual navigator refund — see
-                  handleRequestRefund's comment for why this stays a
-                  navigator-entered amount rather than an automatic full
-                  refund like Group B above. */}
-              <button
-                type="button"
-                className="btn btn-ghost btn-sm"
-                onClick={() => setShowRefundForm(v => !v)}
-              >
-                {showRefundForm ? 'Hide refund form' : 'Request refund'}
-              </button>
-              {/* Pull report — for cases where the partner webhook hasn't (yet)
-                  marked the order report-ready but the report already exists
-                  at Thyrocare. Backend call is not idempotent — each click
-                  writes a new health record if it succeeds — so this is left
-                  as a plain button rather than something auto-retried. */}
-              <button
-                type="button"
-                className="btn btn-secondary btn-sm"
-                disabled={pullingReport}
-                onClick={handlePullReport}
-              >
-                {pullingReport ? 'Pulling report…' : '⬇ Pull report'}
-              </button>
+                {/* 28 Jul 2026: Group B cancel (hidden once cancelled; the
+                    backend is idempotent regardless) and Group C manual
+                    refund — see handleRequestRefund for why the amount stays
+                    navigator-entered. They moved into this menu with the
+                    redesign. */}
+                <OverflowMenu
+                  label="More order actions"
+                  items={[
+                    patient?.attributes?.externalPatientId && {
+                      label: 'View patient profile',
+                      onSelect: () => navigate(`/patients/${patient.attributes.externalPatientId}`),
+                    },
+                    { label: showRefundForm ? 'Hide refund form' : 'Request refund', onSelect: () => setShowRefundForm(v => !v) },
+                    !isCancelledOrder && {
+                      label: cancelling ? 'Cancelling…' : 'Cancel order',
+                      danger: true,
+                      disabled: cancelling,
+                      onSelect: handleCancelOrder,
+                    },
+                  ].filter(Boolean)}
+                />
+              </div>
             </div>
 
             {cancelError && (
@@ -389,8 +375,8 @@ export default function LabTestOrderDetailPage() {
                 <div className="lab-order-card-title">Request refund</div>
                 <p style={{ fontSize: 13, color: 'var(--text-muted)', marginTop: 0, marginBottom: 14 }}>
                   Credits the entered amount straight to the patient's Previu wallet. Use this
-                  for partial refunds or orders paid via the wallet — see the automatic
-                  "Cancel order" button above for a full refund that also cancels with Thyrocare.
+                  for partial refunds or orders paid via the wallet — "Cancel order" in the
+                  menu above gives a full refund that also cancels with Thyrocare.
                 </p>
                 <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', marginBottom: 12 }}>
                   <div style={{ flex: '1 1 160px' }}>
@@ -436,23 +422,14 @@ export default function LabTestOrderDetailPage() {
             <div className="lab-order-detail-grid fade-in-up delay-1">
               <div className="lab-order-detail-main">
                 {tracking.length > 0 && (() => {
-                  // 28 Jul 2026 — fix: Thyrocare's own tracking array has no
-                  // concept of "cancelled" — is_current_status/is_completed
-                  // reflect THEIR pipeline only, so a cancelled order still
-                  // shows "ORDER PLACED" as the current step forever (their
-                  // data was never updated to reflect our cancellation,
-                  // because their pipeline doesn't have a slot for it).
-                  const isCancelled = String(order.orderStatus || '').toLowerCase().includes('cancel');
-
-                  // 28 Jul 2026 — new. Instead of a separate banner floating
-                  // above a row of grey circles, insert a real CANCELLED
-                  // node directly INTO the timeline, right after whichever
-                  // step Thyrocare actually reached before cancellation —
-                  // so the timeline itself reads as one continuous story
-                  // ("reached ASSIGNED, then cancelled") rather than two
-                  // disconnected pieces of information.
+                  // 28 Jul 2026 — Thyrocare's tracking array has no concept of
+                  // "cancelled": is_current_status/is_completed reflect THEIR
+                  // pipeline only, so a cancelled order would show its last
+                  // step as current forever. Insert a CANCELLED node right
+                  // after the last step actually reached, so the stepper
+                  // reads as one story ("reached ASSIGNED, then cancelled").
                   let lastReachedIndex = -1;
-                  if (isCancelled) {
+                  if (isCancelledOrder) {
                     tracking.forEach((step, i) => {
                       const attrs = step.attributes || {};
                       if (attrs.is_completed === true || attrs.is_current_status === true) {
@@ -460,129 +437,131 @@ export default function LabTestOrderDetailPage() {
                       }
                     });
                   }
+                  const steps = tracking.map((step, i) => {
+                    const attrs = step.attributes || {};
+                    const isCurrent = !isCancelledOrder && attrs.is_current_status === true;
+                    const isDone = isCancelledOrder ? i <= lastReachedIndex : attrs.is_completed === true;
+                    return { key: `${step.status}-${i}`, step, state: isCurrent ? 'current' : isDone ? 'done' : 'pending' };
+                  });
+                  if (isCancelledOrder) {
+                    steps.splice(lastReachedIndex + 1, 0, { key: 'cancelled', cancelled: true, state: 'cancelled' });
+                  }
 
                   return (
                   <div className="lab-order-card">
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
-                      <div className="lab-order-card-title">Order tracking</div>
-                      {/* previuStatus (V<next>) is OUR OWN internal status — independent of
+                    <div className="lab-order-card-head">
+                      <div>
+                        <div className="lab-order-card-heading">Order progress</div>
+                        {(order.statusDescription || order.statusComments) && (
+                          <div className="lab-order-card-sub">{order.statusDescription || order.statusComments}</div>
+                        )}
+                      </div>
+                      {/* previuStatus is OUR OWN internal status — independent of
                           the steps below, which are Thyrocare's own tracking, proxied
                           verbatim. The two can legitimately disagree: we mark COMPLETED
                           once we've successfully imported a report, even if Thyrocare's
                           own tracking hasn't reached LAB/FULL REPORTED yet. */}
                       {order.previuStatus && (
                         <span
-                          className={`badge ${statusBadgeClass(order.previuStatus)}`}
+                          className={`badge badge--dot ${statusBadgeClass(order.previuStatus)}`}
                           title="Previu's own order status — independent of Thyrocare's tracking steps below. Set once we've successfully imported the report, even if Thyrocare's own tracking hasn't caught up yet."
                         >
                           Previu: {formatStatusLabel(order.previuStatus)}
                         </span>
                       )}
                     </div>
-                    <ul className="lab-order-tracking">
-                      {tracking.map((step, i) => {
-                        const attrs = step.attributes || {};
-                        // Once cancelled, a step is only ever shown as
-                        // reached-and-done (green) — never "current"
-                        // (highlighted/in-progress) — the timeline's actual
-                        // current/terminal state is the synthetic CANCELLED
-                        // node inserted right after it below.
-                        const isCurrent = !isCancelled && attrs.is_current_status === true;
-                        const isDone = isCancelled ? i <= lastReachedIndex : attrs.is_completed === true;
-                        const isMuted = !isCurrent && !isDone;
-                        return (
-                          <React.Fragment key={`${step.status}-${i}`}>
-                            <li
-                              className={[
-                                isCurrent ? 'is-current' : '',
-                                isDone ? 'is-done' : '',
-                                isMuted ? 'is-muted' : '',
-                              ].filter(Boolean).join(' ')}
-                            >
-                              <span className="lab-order-tracking-dot" aria-hidden />
-                              <div className="lab-order-tracking-title">
-                                {step.statusText || step.status}
-                              </div>
-                              {step.statusDescription && (
-                                <div className="lab-order-tracking-desc">{step.statusDescription}</div>
-                              )}
-                              {step.comments && (
-                                <div className="lab-order-tracking-desc">{step.comments}</div>
-                              )}
-                              {step.timestamp && (
-                                <div className="lab-order-tracking-time">{formatDateTime(step.timestamp)}</div>
-                              )}
-                            </li>
-                            {isCancelled && i === lastReachedIndex && (
-                              <li style={{ borderLeftColor: 'var(--red)' }}>
-                                <span
-                                  className="lab-order-tracking-dot"
-                                  aria-hidden
-                                  style={{ background: 'var(--red)', borderColor: 'var(--red)' }}
-                                />
-                                <div className="lab-order-tracking-title" style={{ color: 'var(--red)' }}>
-                                  CANCELLED
-                                </div>
-                                <div className="lab-order-tracking-desc">
-                                  Order was cancelled here — the steps above reflect Thyrocare's
-                                  own progress up to this point; they won't be updated further.
-                                </div>
-                              </li>
-                            )}
-                          </React.Fragment>
-                        );
-                      })}
-                      {isCancelled && lastReachedIndex === -1 && (
-                        <li style={{ borderLeftColor: 'var(--red)' }}>
-                          <span
-                            className="lab-order-tracking-dot"
-                            aria-hidden
-                            style={{ background: 'var(--red)', borderColor: 'var(--red)' }}
-                          />
-                          <div className="lab-order-tracking-title" style={{ color: 'var(--red)' }}>
-                            CANCELLED
+                    <ol className="h-stepper">
+                      {steps.map(({ key, step, state, cancelled }, n) => (
+                        <li
+                          key={key}
+                          className={`h-stepper__step is-${state}`}
+                          aria-current={state === 'current' ? 'step' : undefined}
+                        >
+                          <span className="h-stepper__node" aria-hidden="true">
+                            {state === 'done' ? <Icon name="check" size={18} /> : cancelled ? '✕' : n + 1}
+                          </span>
+                          <div className="h-stepper__title">
+                            {cancelled ? 'Cancelled' : (step.statusText || step.status)}
                           </div>
+                          {cancelled ? (
+                            <div className="h-stepper__desc">
+                              Cancelled here — the steps before this reflect Thyrocare's own progress.
+                            </div>
+                          ) : (
+                            <>
+                              {step.statusDescription && <div className="h-stepper__desc">{step.statusDescription}</div>}
+                              {step.comments && <div className="h-stepper__desc">{step.comments}</div>}
+                              {step.timestamp && <div className="h-stepper__time">{formatDateTime(step.timestamp)}</div>}
+                            </>
+                          )}
                         </li>
-                      )}
-                    </ul>
+                      ))}
+                    </ol>
                   </div>
                   );
                 })()}
 
                 {patient && (
                   <div className="lab-order-card">
-                    <div className="lab-order-card-title">Patient &amp; tests</div>
-                    <div style={{ marginBottom: 12 }}>
-                      <div style={{ fontWeight: 700, fontSize: 15 }}>{patient.name}</div>
-                      <div style={{ fontSize: 13, color: 'var(--text-muted)', marginTop: 4 }}>
-                        {patient.gender} · {patient.age} {patient.ageType}
-                        {patient.contactNumber && ` · ${patient.contactNumber}`}
+                    <div className="lab-order-card-head">
+                      <div>
+                        <div className="lab-order-card-heading">Patient &amp; tests</div>
+                        <div className="lab-order-card-sub">Collection details for this order</div>
                       </div>
+                      {patient.attributes?.externalPatientId && (
+                        <button
+                          type="button"
+                          className="btn btn-ghost btn-sm btn-with-icon"
+                          onClick={() => navigate(`/patients/${patient.attributes.externalPatientId}`)}
+                        >
+                          View patient <Icon name="arrowRight" size={14} />
+                        </button>
+                      )}
+                    </div>
+                    <div className="order-patient">
+                      <span className="avatar" aria-hidden="true">{initialsOf(patient.name)}</span>
+                      <div>
+                        <div className="order-patient__name">{patient.name}</div>
+                        <div className="order-patient__sub">
+                          {[patient.gender, patient.age && `${patient.age} ${patient.ageType || ''}`.trim(), patient.contactNumber]
+                            .filter(Boolean).join(' · ')}
+                        </div>
+                      </div>
+                      {patient.attributes?.isFastingRequired && (
+                        <span className="badge badge--dot badge-pending order-patient__tag">Fasting required</span>
+                      )}
                     </div>
                     {planItem && (
-                      <div style={{ marginBottom: 12 }}>
-                        <div style={{ fontWeight: 600, fontSize: 14 }}>{planItem.name}</div>
-                        <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-                          {planItem.type} · {planItem.id}
+                      <div className="order-facts">
+                        <div>
+                          <div className="order-facts__label">Package</div>
+                          <div className="order-facts__value">{order.planDisplayName || planItem.name}</div>
+                        </div>
+                        <div>
+                          <div className="order-facts__label">Tests included</div>
+                          <div className="order-facts__value">{tests.length ? `${tests.length} biomarkers` : '—'}</div>
+                        </div>
+                        <div>
+                          <div className="order-facts__label">Type</div>
+                          <div className="order-facts__value">{planItem.type || '—'}</div>
                         </div>
                       </div>
                     )}
                     {tests.length > 0 && (
-                      <>
-                        <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-muted)', marginBottom: 8 }}>
-                          TESTS INCLUDED ({tests.length})
-                        </div>
-                        <ul className="lab-order-tests-list">
-                          {tests.map((t) => (
-                            <li key={t.testId}>{t.testId}</li>
-                          ))}
-                        </ul>
-                      </>
-                    )}
-                    {patient.attributes?.isFastingRequired && (
-                      <div style={{ marginTop: 12 }}>
-                        <span className="badge badge-pending">Fasting required</span>
-                      </div>
+                      <ul className="test-chips">
+                        {(showAllTests ? tests : tests.slice(0, TESTS_COLLAPSED)).map((t) => (
+                          <li key={t.testId} className="test-chip">
+                            <Icon name="check" size={14} /> {t.testId}
+                          </li>
+                        ))}
+                        {tests.length > TESTS_COLLAPSED && (
+                          <li>
+                            <button type="button" className="test-chip" onClick={() => setShowAllTests(v => !v)}>
+                              {showAllTests ? 'Show fewer' : `+ ${tests.length - TESTS_COLLAPSED} more`}
+                            </button>
+                          </li>
+                        )}
+                      </ul>
                     )}
                   </div>
                 )}
@@ -590,31 +569,78 @@ export default function LabTestOrderDetailPage() {
 
               <div className="lab-order-detail-aside">
                 <div className="lab-order-card">
-                  <div className="lab-order-card-title">Appointment</div>
-                  <dl className="lab-order-kv">
-                    <div className="lab-order-kv-row">
-                      <dt>Date</dt>
-                      <dd>{appt?.date || formatDateTime(order.appointmentDate)?.split(',')[0] || '—'}</dd>
-                    </div>
-                    <div className="lab-order-kv-row">
-                      <dt>Time</dt>
-                      <dd>
-                        {appt?.startTimeIn24HrFormat && appt?.endTimeIn24HrFormat
-                          ? `${appt.startTimeIn24HrFormat} – ${appt.endTimeIn24HrFormat}`
-                          : appt?.startTimeIn24HrFormat || '—'}
-                      </dd>
-                    </div>
-                    {appt?.slotDurationInMin && (
-                      <div className="lab-order-kv-row">
-                        <dt>Duration</dt>
-                        <dd>{appt.slotDurationInMin} min</dd>
+                  <div className="appt-card__when">
+                    <span className="appt-card__icon"><Icon name="calendar" size={26} /></span>
+                    <div>
+                      <div className="appt-card__eyebrow">Appointment</div>
+                      <div className="appt-card__date">
+                        {appt?.date || formatDateTime(order.appointmentDate)?.split(',')[0] || '—'}
                       </div>
+                    </div>
+                  </div>
+                  <div className="appt-card__time">
+                    <span className="appt-card__clock">{startClock.clock}</span>
+                    {startClock.ampm && <span className="appt-card__ampm">{startClock.ampm}</span>}
+                    {appt?.slotDurationInMin && (
+                      <span className="appt-card__window">{appt.slotDurationInMin} min window</span>
                     )}
-                  </dl>
+                  </div>
+                  <div className="appt-card__addr">
+                    <Icon name="home" size={20} className="icon" />
+                    <div>
+                      {addressText}
+                      {order.address?.pincode && <> · PIN {order.address.pincode}</>}
+                    </div>
+                  </div>
                 </div>
 
+                {(price || payment) && (
+                  <div className="lab-order-card">
+                    <div className="lab-order-card-heading" style={{ marginBottom: 14 }}>Payment</div>
+                    <dl className="lab-order-kv">
+                      {payment?.payType && (
+                        <div className="lab-order-kv-row">
+                          <dt>Payment type</dt>
+                          <dd>{payment.payType}</dd>
+                        </div>
+                      )}
+                      {price?.totalMrp && (
+                        <div className="lab-order-kv-row">
+                          <dt>MRP</dt>
+                          <dd>{formatMoney(price.totalMrp)}</dd>
+                        </div>
+                      )}
+                      {price?.netPayableAmount != null && (
+                        <div className="lab-order-kv-row">
+                          <dt>Order total</dt>
+                          <dd>{formatMoney(price.netPayableAmount || price.totalSellingPrice)}</dd>
+                        </div>
+                      )}
+                      {payment?.paidAmount != null && (
+                        <div className="lab-order-kv-row">
+                          <dt>Paid</dt>
+                          <dd>{formatMoney(payment.paidAmount)}</dd>
+                        </div>
+                      )}
+                    </dl>
+                    {payment?.unpaidAmount != null && (
+                      <div className="pay-due">
+                        <span className="pay-due__label">Amount due</span>
+                        <span className="pay-due__amount">{formatMoney(payment.unpaidAmount)}</span>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {order.otp && (
+                  <div className="lab-order-card">
+                    <div className="order-facts__label">Collection OTP</div>
+                    <div className="order-otp-value">{order.otp}</div>
+                  </div>
+                )}
+
                 <div className="lab-order-card">
-                  <div className="lab-order-card-title">Contact &amp; address</div>
+                  <div className="lab-order-card-heading" style={{ marginBottom: 14 }}>Contact</div>
                   <dl className="lab-order-kv">
                     <div className="lab-order-kv-row">
                       <dt>Phone</dt>
@@ -625,59 +651,11 @@ export default function LabTestOrderDetailPage() {
                       <dd style={{ fontSize: 12 }}>{order.email || '—'}</dd>
                     </div>
                   </dl>
-                  <p style={{ fontSize: 13, lineHeight: 1.55, marginTop: 12, marginBottom: 0, color: 'var(--text-primary)' }}>
-                    {order.address?.addressLine1
-                      || [order.address?.street, order.address?.city].filter(Boolean).join(', ')
-                      || patient?.address
-                      || '—'}
-                  </p>
-                  {order.address?.pincode && (
-                    <p style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 6, marginBottom: 0 }}>
-                      PIN {order.address.pincode}
-                    </p>
-                  )}
                 </div>
-
-                {(price || payment) && (
-                  <div className="lab-order-card">
-                    <div className="lab-order-card-title">Payment</div>
-                    <dl className="lab-order-kv">
-                      {payment?.payType && (
-                        <div className="lab-order-kv-row">
-                          <dt>Pay type</dt>
-                          <dd>{payment.payType}</dd>
-                        </div>
-                      )}
-                      {payment?.paidAmount != null && (
-                        <div className="lab-order-kv-row">
-                          <dt>Paid</dt>
-                          <dd>{formatMoney(payment.paidAmount)}</dd>
-                        </div>
-                      )}
-                      {payment?.unpaidAmount != null && Number(payment.unpaidAmount) > 0 && (
-                        <div className="lab-order-kv-row">
-                          <dt>Unpaid</dt>
-                          <dd>{formatMoney(payment.unpaidAmount)}</dd>
-                        </div>
-                      )}
-                      {price?.totalMrp && (
-                        <div className="lab-order-kv-row">
-                          <dt>MRP</dt>
-                          <dd>{formatMoney(price.totalMrp)}</dd>
-                        </div>
-                      )}
-                    </dl>
-                    {price?.netPayableAmount != null && (
-                      <div className="lab-order-price-total">
-                        {formatMoney(price.netPayableAmount || price.totalSellingPrice)}
-                      </div>
-                    )}
-                  </div>
-                )}
 
                 {order.phlebo?.name && (
                   <div className="lab-order-card">
-                    <div className="lab-order-card-title">Phlebotomist</div>
+                    <div className="lab-order-card-heading" style={{ marginBottom: 14 }}>Phlebotomist</div>
                     <p style={{ margin: 0, fontWeight: 600 }}>{order.phlebo.name}</p>
                     {order.phlebo.contactNumber && (
                       <p style={{ margin: '6px 0 0', fontSize: 13, color: 'var(--text-muted)' }}>
@@ -686,7 +664,6 @@ export default function LabTestOrderDetailPage() {
                     )}
                   </div>
                 )}
-
               </div>
             </div>
           </>
