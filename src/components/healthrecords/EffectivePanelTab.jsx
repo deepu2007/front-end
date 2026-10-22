@@ -20,6 +20,9 @@
 // window never appear there even if they're stale or never-tested — see
 // EffectivePanelAssembler.buildRecommendations's Javadoc.
 //
+// `onLoaded` (optional) receives {current, attention, areas} once the panel
+// loads, for a page-level stat strip.
+//
 // `patientView` (patient portal only — see PatientCurrentMarkersPage.jsx)
 // drops the standalone Stale and Never Tested cards entirely and renders
 // the remaining two — Current and Recommended Retests — as tabs (defaulting
@@ -125,34 +128,32 @@ function matchesSearch(query, ...fields) {
   return fields.some(f => (f || '').toLowerCase().includes(q));
 }
 
-/** Recommended-tab row, patient view — a card instead of a table row. */
+// Fresh-marker statuses that are not a finding — everything else counts
+// toward "Needs attention" (elevated, low, high, critical, unknown).
+const IN_RANGE_STATUSES = new Set(['normal', 'optimal']);
+const needsAttention = (m) => !IN_RANGE_STATUSES.has((m.status || '').toLowerCase());
+
+// Glyph per BiomarkerDefinition.domain for the health-areas rail. Icon falls
+// back to a neutral glyph for anything not listed.
+const DOMAIN_ICONS = {
+  MET: 'bolt', CARD: 'heart', LIV: 'vial', REN: 'drop', NUT: 'pill',
+  THYR: 'compass', HAE: 'drop', SLP: 'clock', SARC: 'trend', ONC: 'stethoscope',
+};
+
+/** Recommended-tab card, patient view. */
 function PatientRecommendationCard({ rec }) {
   return (
-    <div className="card" style={{ marginBottom: 10, padding: '14px 16px' }}>
-      {/* .pm-rec-header, not an inline display:flex style — index.css has an
-          old, unscoped mobile rule (.card > div[style*="flex"] {
-          flex-direction: column !important; align-items: stretch !important;
-          }) that matches ANY direct child of .card whose inline style
-          attribute contains the literal substring "flex". A nested inline
-          flex row here matched it, forcing the marker name and its badge
-          onto separate stacked lines (and stretching the badge to the
-          card's full width) below 768px — same class of bug fixed
-          elsewhere this session (PatientAppointmentsPage.jsx's .appt-*
-          classes, PatientCarePlanPage.jsx's .careplan-stats-row). */}
-      <div className="pm-rec-header">
-        <div style={{ minWidth: 0 }}>
-          <div style={{ fontWeight: 700, fontSize: 14.5, color: 'var(--text-primary)' }}>
-            {rec.markerName || rec.canonicalCode}
-          </div>
-          <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 2 }}>{rec.canonicalCode}</div>
+    <div className="mk-card mk-card--rec">
+      <div className="mk-card__row">
+        <div className="mk-card__id">
+          <div className="mk-card__name">{rec.markerName || rec.canonicalCode}</div>
+          <div className="mk-card__code">{rec.canonicalCode}</div>
         </div>
-        <span className={`badge ${REASON_BADGE[rec.reason] || 'badge-unknown'}`} style={{ flexShrink: 0, whiteSpace: 'nowrap' }}>
+        <span className={`badge ${REASON_BADGE[rec.reason] || 'badge-unknown'}`}>
           {REASON_LABEL[rec.reason] || rec.reason}
         </span>
       </div>
-      <div style={{ fontSize: 12.5, color: 'var(--text-secondary)', marginTop: 8, lineHeight: 1.5 }}>
-        {rec.detail}
-      </div>
+      <div className="mk-card__detail">{rec.detail}</div>
     </div>
   );
 }
@@ -177,13 +178,13 @@ function MarkerTrendPanel({ points, uid }) {
     : latest.status === 'elevated' || latest.status === 'low' ? 'var(--amber)'
     : 'var(--green)';
   return (
-    <div style={{ marginTop: 10, paddingTop: 10, borderTop: '1px solid var(--border)' }}>
+    <div className="mk-trend">
       <Sparkline points={vals} color={color} width={260} height={40} uid={uid} labels={points.map(drawLabel)} />
-      <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 6, fontSize: 11, color: 'var(--text-muted)' }}>
+      <div className="mk-trend__range">
         <span>{points[0].val} {points[0].unit}</span>
         <span style={{ color, fontWeight: 500 }}>→ {latest.val} {latest.unit}</span>
       </div>
-      <div style={{ fontSize: 10, color: 'var(--text-muted)', marginTop: 2 }}>
+      <div className="mk-trend__count">
         {points.length} draw{points.length !== 1 ? 's' : ''} with this marker
       </div>
     </div>
@@ -191,11 +192,11 @@ function MarkerTrendPanel({ points, uid }) {
 }
 
 /**
- * Current-tab row, patient view — a card instead of a table row. Clickable
- * when markerHistory has a matching series (matchMarkerHistory) for this
- * marker: tapping it expands that marker's own trend below the row,
- * replacing the old Health Story "Marker trends" section's top-6 pick with
- * "click the marker you care about" instead.
+ * Current-tab card, patient view. Clickable when markerHistory has a
+ * matching series (matchMarkerHistory) for this marker: tapping it expands
+ * that marker's own trend below the row, replacing the old Health Story
+ * "Marker trends" section's top-6 pick with "click the marker you care
+ * about" instead.
  */
 function PatientMarkerCard({ marker, markerHistory }) {
   const [expanded, setExpanded] = useState(false);
@@ -203,56 +204,37 @@ function PatientMarkerCard({ marker, markerHistory }) {
   const dotColor = STATUS_DOT_COLOR[badgeClass] || 'var(--text-muted)';
   const trendPoints = matchMarkerHistory(markerHistory, marker.markerName, marker.canonicalCode);
   const hasTrend = trendPoints && trendPoints.length >= 2;
+  const toggle = () => setExpanded(v => !v);
+  const name = marker.markerName || marker.canonicalCode;
 
   return (
     <div
-      className="card"
-      style={{ marginBottom: 8, padding: '12px 16px', cursor: hasTrend ? 'pointer' : 'default' }}
+      className={`mk-card${hasTrend ? ' mk-card--clickable' : ''}`}
       role={hasTrend ? 'button' : undefined}
       tabIndex={hasTrend ? 0 : undefined}
       aria-expanded={hasTrend ? expanded : undefined}
-      aria-label={hasTrend ? `${marker.markerName || marker.canonicalCode} trend` : undefined}
-      onClick={hasTrend ? (() => setExpanded(v => !v)) : undefined}
+      aria-label={hasTrend ? `${name} trend` : undefined}
+      onClick={hasTrend ? toggle : undefined}
       onKeyDown={hasTrend ? (e => {
-        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setExpanded(v => !v); }
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); }
       }) : undefined}
     >
-      {/* .pm-marker-row, not an inline style — this is a direct child of
-          .card, and index.css's unscoped `.card > div[style*="flex"]` rule
-          (see PatientRecommendationCard's own comment above) would force it
-          into a column below 768px if "flex" appeared in its style attribute. */}
-      <div className="pm-marker-row">
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
-          <span aria-hidden="true" style={{
-            width: 8, height: 8, borderRadius: '50%', background: dotColor, flexShrink: 0,
-          }} />
-          <div style={{ minWidth: 0 }}>
-            <div style={{
-              fontWeight: 600, fontSize: 14, color: 'var(--text-primary)',
-              overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
-            }}>
-              {marker.markerName || marker.canonicalCode}
-            </div>
-            <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>{marker.canonicalCode}</div>
-          </div>
+      <div className="mk-card__row">
+        <span className="mk-dot" aria-hidden="true" style={{ background: dotColor }} />
+        <div className="mk-card__id">
+          <div className="mk-card__name" title={name}>{name}</div>
+          <div className="mk-card__code">{marker.canonicalCode}</div>
         </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
-          <div style={{ textAlign: 'right' }}>
-            <div style={{ fontSize: 16, fontWeight: 700, color: 'var(--text-primary)' }}>
-              {marker.valueText || '—'}
-              {marker.unit && <span style={{ fontSize: 11, fontWeight: 500, color: 'var(--text-muted)' }}> {marker.unit}</span>}
-            </div>
-            <span className={`badge ${badgeClass}`} style={{ marginTop: 3, display: 'inline-block' }}>
-              {markerStatusLabel(marker.status)}
-            </span>
+        <div className="mk-card__result">
+          <div className="mk-card__value">
+            {marker.valueText || '—'}
+            {marker.unit && <span className="mk-card__unit"> {marker.unit}</span>}
           </div>
-          {hasTrend && (
-            <Icon name="chevronRight" size={14} style={{
-              color: 'var(--text-muted)', flexShrink: 0, transition: 'transform 0.15s',
-              transform: expanded ? 'rotate(90deg)' : 'none',
-            }} />
-          )}
+          <span className={`badge ${badgeClass}`}>{markerStatusLabel(marker.status)}</span>
         </div>
+        {hasTrend && (
+          <Icon name="chevronRight" size={14} className={`mk-card__chev${expanded ? ' is-open' : ''}`} />
+        )}
       </div>
       {expanded && hasTrend && (
         <MarkerTrendPanel
@@ -265,125 +247,153 @@ function PatientMarkerCard({ marker, markerHistory }) {
 }
 
 /**
- * The patient portal's own rendering of the Current/Recommended split —
- * segmented pill tabs (teal/gold, matching the shared design system's other
- * filter pills), a search box, and card rows grouped into named sections on
- * Current — instead of the plain data table the navigator/doctor view keeps.
- * That view's own JSX (the return path below this component) is untouched.
+ * The patient portal's own rendering of the Current/Recommended split: a
+ * stat strip, one toolbar (segmented Current/Recommended, search, "Needs
+ * attention" filter), then a health-areas rail beside a two-column grid of
+ * marker cards for the selected area. On phones the rail becomes a
+ * horizontally scrolling selector and the grid a single column. The
+ * navigator/doctor view's own JSX (the return path below) is untouched.
  */
 function PatientMarkersView({ panel, activeTab, setActiveTab, hasAnyData, markerHistory }) {
   const [search, setSearch] = useState('');
+  const [attentionOnly, setAttentionOnly] = useState(false);
+  const [areaKey, setAreaKey] = useState(null);
 
-  const filteredRecommendations = (panel.recommendations || [])
-    .filter(r => matchesSearch(search, r.markerName, r.canonicalCode));
-  const filteredFresh = panel.fresh
-    .filter(m => matchesSearch(search, m.markerName, m.canonicalCode));
-  const freshGroups = groupMarkersByDomain(filteredFresh);
+  const recommendations = panel.recommendations || [];
+  const attentionCount = panel.fresh.filter(needsAttention).length;
+  const areaCount = new Set(panel.fresh.map(m => m.domain || 'OTHER')).size;
+  const isCurrent = activeTab === 'Current';
+
+  const items = isCurrent
+    ? panel.fresh.filter(m => (!attentionOnly || needsAttention(m))
+        && matchesSearch(search, m.markerName, m.canonicalCode))
+    : recommendations.filter(r => matchesSearch(search, r.markerName, r.canonicalCode));
+  const groups = groupMarkersByDomain(items);
+  const [selectedKey, selectedItems] = groups.find(([k]) => k === areaKey) || groups[0] || [];
+  const updated = isCurrent && selectedItems
+    ? selectedItems.map(m => m.drawDate).filter(Boolean).sort().pop()
+    : null;
+  const unfiltered = isCurrent ? panel.fresh.length : recommendations.length;
 
   return (
     <div>
-      <style>{`
-        .pm-rec-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
-        .pm-marker-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-      `}</style>
-      <div style={{ display: 'flex', gap: 8, marginBottom: 16 }}>
-        {PATIENT_TABS.map(t => {
-          const active = activeTab === t;
-          const count = t === 'Current' ? panel.fresh.length : (panel.recommendations?.length || 0);
-          const accent = t === 'Current' ? 'var(--teal)' : 'var(--brand-accent)';
-          return (
-            <button
-              key={t} type="button"
-              onClick={() => setActiveTab(t)}
-              style={{
-                flex: 1, padding: '10px 14px', borderRadius: 999, border: 'none',
-                background: active ? accent : 'var(--bg-subtle)',
-                color: active ? 'var(--brand-dark)' : 'var(--text-secondary)',
-                fontWeight: active ? 700 : 500, fontSize: 13.5, cursor: 'pointer',
-                fontFamily: 'var(--font-body)', transition: 'background 0.15s, color 0.15s',
-              }}
-            >
-              {t} ({count})
-            </button>
-          );
-        })}
-      </div>
+      <div className="mk-panel">
+        <div className="mk-toolbar">
+          <div className="mk-seg" role="tablist">
+            {PATIENT_TABS.map(t => (
+              <button
+                key={t} type="button" role="tab"
+                aria-selected={activeTab === t}
+                className={`mk-seg__btn${activeTab === t ? ' active' : ''}`}
+                onClick={() => setActiveTab(t)}
+              >
+                {t}
+                <span className="mk-count">{t === 'Current' ? panel.fresh.length : recommendations.length}</span>
+              </button>
+            ))}
+          </div>
 
-      {hasAnyData && (
-        <div style={{ position: 'relative', marginBottom: 16 }}>
-          <Icon name="search" size={15} style={{
-            position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)',
-            color: 'var(--text-muted)', pointerEvents: 'none',
-          }} />
-          <input
-            type="text"
-            value={search}
-            onChange={e => setSearch(e.target.value)}
-            placeholder="Search markers…"
-            aria-label="Search markers"
-            className="form-input"
-            style={{ width: '100%', paddingLeft: 34 }}
-          />
+          {hasAnyData && (
+            <>
+              <div className="mk-search">
+                <Icon name="search" size={15} className="mk-search__icon" />
+                <input
+                  type="text"
+                  value={search}
+                  onChange={e => setSearch(e.target.value)}
+                  placeholder="Search all markers"
+                  aria-label="Search markers"
+                  className="mk-search__input"
+                />
+              </div>
+              {isCurrent && (
+                <button
+                  type="button"
+                  className={`mk-chip${attentionOnly ? ' active' : ''}`}
+                  aria-pressed={attentionOnly}
+                  onClick={() => setAttentionOnly(v => !v)}
+                >
+                  <span className="mk-dot" aria-hidden="true" style={{ background: 'var(--amber)' }} />
+                  Needs attention
+                  <span className="mk-count">{attentionCount}</span>
+                </button>
+              )}
+            </>
+          )}
         </div>
-      )}
 
-      {!hasAnyData && (
-        <div className="card">
+        {!hasAnyData ? (
           <div className="empty-state">
             <div className="empty-icon empty-icon--badge" aria-hidden="true"><Icon name="vial" size={20} /></div>
             <div className="empty-title">No lab data yet</div>
-            <div className="empty-desc">This patient hasn't had any blood markers recorded.</div>
+            <div className="empty-desc">No blood markers have been recorded yet.</div>
           </div>
-        </div>
-      )}
-
-      {hasAnyData && activeTab === 'Recommended' && (
-        filteredRecommendations.length > 0 ? (
-          filteredRecommendations.map(r => <PatientRecommendationCard key={r.canonicalCode} rec={r} />)
-        ) : panel.recommendations?.length > 0 ? (
-          <div style={{ textAlign: 'center', padding: '32px 0', color: 'var(--text-muted)', fontSize: 13 }}>
-            No markers match "{search}".
-          </div>
-        ) : (
-          <div className="card">
+        ) : groups.length === 0 ? (
+          unfiltered > 0 ? (
+            <div className="mk-none">
+              {search.trim() ? `No markers match "${search}".` : 'No markers need attention right now.'}
+            </div>
+          ) : (
             <div className="empty-state">
               <div className="empty-icon empty-icon--badge" aria-hidden="true"><Icon name="vial" size={20} /></div>
-              <div className="empty-title">Nothing to retest right now</div>
-              <div className="empty-desc">You're up to date — nothing on this list is aged out or overdue.</div>
-            </div>
-          </div>
-        )
-      )}
-
-      {hasAnyData && activeTab === 'Current' && (
-        freshGroups.length > 0 ? (
-          freshGroups.map(([domain, markers]) => (
-            <div key={domain} style={{ marginBottom: 18 }}>
-              <div style={{
-                fontSize: 11, fontWeight: 700, color: 'var(--text-muted)',
-                textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 8,
-              }}>
-                {domainLabel(domain)}
+              <div className="empty-title">{isCurrent ? 'No current markers yet' : 'Nothing to retest right now'}</div>
+              <div className="empty-desc">
+                {isCurrent
+                  ? 'Nothing on file is within its valid window right now.'
+                  : "You're up to date — nothing on this list is aged out or overdue."}
               </div>
-              {markers.map(m => (
-                <PatientMarkerCard key={m.canonicalCode} marker={m} markerHistory={markerHistory} />
-              ))}
             </div>
-          ))
-        ) : panel.fresh.length > 0 ? (
-          <div style={{ textAlign: 'center', padding: '32px 0', color: 'var(--text-muted)', fontSize: 13 }}>
-            No markers match "{search}".
-          </div>
+          )
         ) : (
-          <div className="card">
-            <div className="empty-state">
-              <div className="empty-icon empty-icon--badge" aria-hidden="true"><Icon name="vial" size={20} /></div>
-              <div className="empty-title">No current markers yet</div>
-              <div className="empty-desc">Nothing on file is within its valid window right now.</div>
-            </div>
+          <div className="mk-body">
+            <nav className="mk-rail" aria-label="Health areas">
+              <div className="mk-rail__head">
+                <span>Health areas</span>
+                <span className="mk-count">{groups.length}</span>
+              </div>
+              {groups.map(([key, list]) => {
+                const attn = isCurrent ? list.filter(needsAttention).length : 0;
+                return (
+                  <button
+                    key={key} type="button"
+                    className={`mk-area${key === selectedKey ? ' active' : ''}`}
+                    aria-current={key === selectedKey ? 'true' : undefined}
+                    onClick={() => setAreaKey(key)}
+                  >
+                    <span className="mk-area__icon"><Icon name={DOMAIN_ICONS[key] || 'inbox'} size={16} /></span>
+                    <span className="mk-area__name">{domainLabel(key)}</span>
+                    {attn > 0 && <span className="mk-area__attn">{attn}</span>}
+                    <span className="mk-area__total">{list.length}</span>
+                  </button>
+                );
+              })}
+            </nav>
+
+            <section className="mk-main" aria-label={domainLabel(selectedKey)}>
+              <header className="mk-main__head">
+                <span className="mk-area__icon mk-area__icon--lg">
+                  <Icon name={DOMAIN_ICONS[selectedKey] || 'inbox'} size={20} />
+                </span>
+                <div className="mk-main__titles">
+                  <h2 className="mk-main__title">{domainLabel(selectedKey)}</h2>
+                  <div className="mk-main__sub">
+                    {selectedItems.length} marker{selectedItems.length !== 1 ? 's' : ''}
+                    {isCurrent ? ' · Latest results across all reports' : ' · Worth retesting on your next visit'}
+                  </div>
+                </div>
+                {updated && <div className="mk-main__updated">Updated {fmtDate(updated)}</div>}
+              </header>
+              <div className="mk-grid">
+                {isCurrent
+                  ? selectedItems.map(m => (
+                      <PatientMarkerCard key={m.canonicalCode} marker={m} markerHistory={markerHistory} />
+                    ))
+                  : selectedItems.map(r => <PatientRecommendationCard key={r.canonicalCode} rec={r} />)}
+              </div>
+            </section>
           </div>
-        )
-      )}
+        )}
+      </div>
     </div>
   );
 }
@@ -437,7 +447,7 @@ function MarkerRow({ marker, showOverdue }) {
 
 const PATIENT_TABS = ['Current', 'Recommended'];
 
-export default function EffectivePanelTab({ patient, patientView = false, markerHistory }) {
+export default function EffectivePanelTab({ patient, patientView = false, markerHistory, onLoaded }) {
   const [panel, setPanel]     = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError]     = useState('');
@@ -454,12 +464,20 @@ export default function EffectivePanelTab({ patient, patientView = false, marker
     try {
       const res = await effectivePanelAPI.get(patient.id);
       setPanel(res.data);
+      if (onLoaded) {
+        const fresh = res.data.fresh || [];
+        onLoaded({
+          current: fresh.length,
+          attention: fresh.filter(needsAttention).length,
+          areas: new Set(fresh.map(m => m.domain || 'OTHER')).size,
+        });
+      }
     } catch (err) {
       setError(err.response?.data?.message || 'Could not load current markers.');
     } finally {
       setLoading(false);
     }
-  }, [patient?.id]);
+  }, [patient?.id]); // eslint-disable-line react-hooks/exhaustive-deps -- onLoaded is a setter; re-fetching on its identity would loop
 
   useEffect(() => { load(); }, [load]);
 
