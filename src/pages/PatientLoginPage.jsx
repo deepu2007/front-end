@@ -184,6 +184,16 @@ function sendOtpError(status, data) {
   return 'Could not send the code. Please try again.';
 }
 
+// Canonical Indian mobile: "91" + 10 digits. Accepts "9876543210", "09876543210",
+// "919876543210" and "+91 98765 43210". Anything else is returned as bare digits
+// (e.g. UAE 971…) for the backend to resolve; null when too short to be a number.
+function normalizePhone(raw) {
+  let digits = raw.replace(/\D/g, '');
+  if (digits.length === 11 && digits.startsWith('0')) digits = digits.slice(1);
+  if (digits.length === 10) return `91${digits}`;
+  return digits.length < 10 ? null : digits;
+}
+
 function OtpTab({ onSuccess }) {
   const [step, setStep]       = useState('phone');
   const [phone, setPhone]     = useState('');
@@ -199,8 +209,8 @@ function OtpTab({ onSuccess }) {
 
   async function sendOtp(e) {
     e.preventDefault();
-    const cleaned = phone.replace(/\D/g, '');
-    if (cleaned.length < 10) { setError('Please enter a valid phone number.'); return; }
+    const cleaned = normalizePhone(phone);
+    if (!cleaned) { setError('Please enter a valid phone number.'); return; }
     setError(''); setLoading(true);
     try {
       const res = await fetch(`${API_BASE}/patient-auth/send-otp`, {
@@ -221,7 +231,7 @@ function OtpTab({ onSuccess }) {
     try {
       const res = await fetch(`${API_BASE}/patient-auth/verify-otp`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ phone: phone.replace(/\D/g, ''), otp }),
+        body: JSON.stringify({ phone: normalizePhone(phone), otp }),
       });
       const data = await res.json();
       if (!res.ok) { setError(data.error || 'Incorrect code. Please try again.'); return; }
@@ -236,7 +246,7 @@ function OtpTab({ onSuccess }) {
     try {
       const res = await fetch(`${API_BASE}/patient-auth/send-otp`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ phone: phone.replace(/\D/g, '') }),
+        body: JSON.stringify({ phone: normalizePhone(phone) }),
       });
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
@@ -305,8 +315,8 @@ function PasswordTab({ onSuccess, onUseOtp }) {
 
   async function handleSubmit(e) {
     e.preventDefault();
-    const cleaned = phone.replace(/\D/g, '');
-    if (cleaned.length < 10) { setError('Please enter a valid phone number.'); return; }
+    const cleaned = normalizePhone(phone);
+    if (!cleaned) { setError('Please enter a valid phone number.'); return; }
     if (!password) { setError('Please enter your password.'); return; }
     setError(''); setLoading(true);
     try {
