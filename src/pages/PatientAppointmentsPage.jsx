@@ -660,7 +660,9 @@ export default function PatientAppointmentsPage({ only } = {}) {
   // doctorName/navigatorName are mutually exclusive per AppointmentDTO (see
   // HealthJourneyService's own providerDetail for the same rule), so a
   // navigator appointment is exactly "has no doctorName".
-  const scoped = isNavigatorOnly ? appointments.filter(a => !a.doctorName) : appointments;
+  // The default (Doctor) tab is the mirror image: navigator check-ins live on
+  // their own tab, so they are not listed here.
+  const scoped = appointments.filter(a => isNavigatorOnly ? !a.doctorName : !!a.doctorName);
 
   const byStart = (x, y) => apptStart(x) - apptStart(y);
   const upcomingSorted = scoped.filter(a => bucketOf(a) === 'UPCOMING').sort(byStart);

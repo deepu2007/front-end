@@ -23,13 +23,13 @@ export default function AppointmentsTabs() {
         end
         className={({ isActive }) => `tab-btn${isActive ? ' active' : ''}`}
       >
-        Appointments
+        Doctor
       </NavLink>
       <NavLink
         to="/patient/appointments/navigator"
         className={({ isActive }) => `tab-btn${isActive ? ' active' : ''}`}
       >
-        Navigator
+        Navigator check-ins
       </NavLink>
       <NavLink
         to="/patient/lab-tests"
