@@ -2,7 +2,7 @@
 // Route: /patient/appointments
 // Shows the patient's upcoming and past appointments.
 
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { PatientAppShell } from '../components/PatientLayout';
 import PageHead from '../components/PageHead';
@@ -32,7 +32,7 @@ function formattedTimeTo24h(formatted) {
 
 // ─── "Confirm your follow-up" — books the tentative Health Journey milestone
 // directly with the patient's own assigned Navigator. A dedicated action,
-// not the general "+ Book Appointment" doctor-booking flow above/below it.
+// not the general "+ Book appointment" doctor-booking flow above/below it.
 function ConfirmFollowUpCard({ patientId, milestone, onConfirmed }) {
   const [expanded, setExpanded]         = useState(false);
   // "Later" is a per-visit dismiss, not a persisted snooze — same convention
@@ -341,74 +341,234 @@ function AppointmentCard({ appt, onCancel, patientId, disableCancel = false }) {
   );
 }
 
-/**
- * Past appointments as a horizontally-scrolling, 2-up strip rather than a
- * vertical list — a patient can rack up dozens of past visits, and stacking
- * all of them full-width pushed everything below (nothing, on this page, but
- * it also just made "Past" balloon far past what's worth showing at once).
- * Reuses the score chart's own nav-arrow pattern (PatientTodayView.jsx's
- * .today-chart-nav) rather than inventing a new one.
- */
-function PastAppointmentsCarousel({ past, patientId }) {
-  const containerRef = useRef(null);
-  const [canScrollLeft, setCanScrollLeft]   = useState(false);
-  const [canScrollRight, setCanScrollRight] = useState(false);
+// "09:30" / "09:30:00" -> "9:30 AM". The backend sends a plain LocalTime, so
+// this is formatting only, no timezone math.
+function formatTime12(t) {
+  if (!t) return '';
+  const [h, m] = String(t).split(':').map(Number);
+  if (Number.isNaN(h)) return String(t);
+  return `${h % 12 || 12}:${String(m || 0).padStart(2, '0')} ${h >= 12 ? 'PM' : 'AM'}`;
+}
 
-  const updateScrollButtons = useCallback(() => {
-    const el = containerRef.current;
-    if (!el) return;
-    setCanScrollLeft(el.scrollLeft > 2);
-    setCanScrollRight(el.scrollLeft < el.scrollWidth - el.clientWidth - 2);
-  }, []);
+// Local-time Date for an appointment (date + time), used for sorting and the
+// "In N days" hint.
+function apptStart(a) {
+  const [y, mo, d] = String(a.appointmentDate).slice(0, 10).split('-').map(Number);
+  const [h = 0, m = 0] = String(a.appointmentTime || '00:00').split(':').map(Number);
+  return new Date(y, mo - 1, d, h, m);
+}
 
-  useEffect(() => { updateScrollButtons(); }, [past.length, updateScrollButtons]);
+function daysUntil(date) {
+  const startOfDay = x => new Date(x.getFullYear(), x.getMonth(), x.getDate());
+  const n = Math.round((startOfDay(date) - startOfDay(new Date())) / 86400000);
+  if (n <= 0) return 'Today';
+  return n === 1 ? 'Tomorrow' : `In ${n} days`;
+}
 
-  function scrollByPage(direction) {
-    const el = containerRef.current;
-    if (!el) return;
-    el.scrollBy({ left: direction * el.clientWidth, behavior: 'smooth' });
+const pad2 = n => String(n).padStart(2, '0');
+const icsStamp = d => `${d.getFullYear()}${pad2(d.getMonth() + 1)}${pad2(d.getDate())}`
+  + `T${pad2(d.getHours())}${pad2(d.getMinutes())}00`;
+
+// The API has no duration field, so the calendar entry assumes a 30-minute slot.
+function downloadIcs(appt, title) {
+  const start = apptStart(appt);
+  const end = new Date(start.getTime() + 30 * 60000);
+  const lines = [
+    'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Previu//Appointments//EN',
+    'BEGIN:VEVENT',
+    `UID:${appt.id}@previu`,
+    `DTSTAMP:${icsStamp(new Date())}`,
+    `DTSTART:${icsStamp(start)}`,
+    `DTEND:${icsStamp(end)}`,
+    `SUMMARY:${title}`,
+    appt.location ? `LOCATION:${appt.location}` : null,
+    'END:VEVENT', 'END:VCALENDAR',
+  ].filter(Boolean);
+  const url = URL.createObjectURL(new Blob([lines.join('\r\n')], { type: 'text/calendar' }));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = 'previu-appointment.ics';
+  link.click();
+  URL.revokeObjectURL(url);
+}
+
+function NextAppointmentCard({ appt, onCancel }) {
+  const navigate = useNavigate();
+  const start = apptStart(appt);
+  const isDoctor = !!appt.doctorName;
+  const name = appt.doctorName ?? appt.navigatorName ?? '—';
+  const role = isDoctor ? (appt.doctorSpecialty || 'Your doctor') : 'Your health navigator';
+  const isVideo = appt.consultationMode === 'TELEMEDICINE';
+  const confirmed = appt.status === 'CONFIRMED' || appt.status === 'SCHEDULED';
+
+  return (
+    <section style={{ marginBottom: 36 }}>
+      <div className="appt-section-head">
+        <h2 className="appt-section-title">
+          Next appointment <span className="appt-count">1</span>
+        </h2>
+        <span className="appt-section-hint">{daysUntil(start)}</span>
+      </div>
+      <div className="appt-hero" style={{ marginBottom: 0 }}>
+        <div className="appt-hero__date" aria-hidden="true">
+          <span className="appt-hero__month">{start.toLocaleDateString('en-IN', { month: 'short' })}</span>
+          <span className="appt-hero__day">{start.getDate()}</span>
+          <span className="appt-hero__dow">{start.toLocaleDateString('en-IN', { weekday: 'short' })}</span>
+        </div>
+        <div className="appt-hero__main">
+          <div className="appt-hero__body">
+            <span className="appt-hero__status">{confirmed ? 'Confirmed' : 'Pending'}</span>
+            <h3 className="appt-hero__name">{name}</h3>
+            <div className="appt-hero__role">{role}</div>
+
+            <div className="appt-hero__facts">
+              <div className="appt-fact">
+                <Icon name="clock" size={20} />
+                <div>
+                  <div className="appt-fact__label">{formatTime12(appt.appointmentTime)}</div>
+                </div>
+              </div>
+              <div className="appt-fact">
+                <Icon name={isVideo ? 'video' : 'pin'} size={20} />
+                <div>
+                  <div className="appt-fact__label">{isVideo ? 'Video consultation' : 'In-person visit'}</div>
+                  <div className="appt-fact__sub">
+                    {isVideo ? 'Join from anywhere' : (appt.location || 'Location shared by your care team')}
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div className="appt-hero__actions">
+              <button className="btn btn-accent" type="button"
+                onClick={() => downloadIcs(appt, `Appointment with ${name}`)}>
+                <Icon name="calendar" size={16} /> Add to calendar
+              </button>
+              <button className="btn btn-ghost" type="button" onClick={() => navigate('/patient/care-team')}>
+                <Icon name="chat" size={16} /> Message {isDoctor ? 'care team' : 'navigator'}
+              </button>
+              <button className="btn btn-ghost" type="button" onClick={() => onCancel(appt.id)}
+                style={{ border: 'none' }}>
+                Cancel
+              </button>
+            </div>
+          </div>
+          <div className="appt-hero__footer">
+            <Icon name="check" size={16} />
+            Add it to your calendar so you don't miss it.
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+const HISTORY_FILTERS = [
+  { value: 'ALL',       label: 'All appointments' },
+  { value: 'COMPLETED', label: 'Completed' },
+  { value: 'CANCELLED', label: 'Cancelled' },
+];
+const HISTORY_PAGE = 4;
+
+function HistoryCard({ appt, patientId }) {
+  const { toast } = useToast();
+  const [downloading, setDownloading] = useState(false);
+  const isCancelled = appt.status === 'CANCELLED';
+  const name = appt.doctorName ?? appt.navigatorName ?? '—';
+  const type = appt.appointmentType
+    ? appt.appointmentType.replace(/_/g, ' ').toLowerCase().replace(/^./, c => c.toUpperCase())
+    : (appt.doctorName ? 'Consultation' : 'Navigator check-in');
+  const date = appt.appointmentDate
+    ? new Date(appt.appointmentDate).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })
+    : '—';
+
+  async function handleInvoice() {
+    if (!patientId || downloading) return;
+    setDownloading(true);
+    try {
+      const res = await appointmentAPI.downloadInvoice(patientId, appt.id);
+      const win = window.open(res.data.downloadUrl, '_blank', 'noopener');
+      if (!win) toast.error('Pop-up blocked — please allow pop-ups for this site and try again.');
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Could not generate an invoice for this appointment.');
+    } finally {
+      setDownloading(false);
+    }
   }
 
   return (
-    <div style={{ position: 'relative' }}>
-      <div
-        ref={containerRef}
-        onScroll={updateScrollButtons}
-        style={{
-          display: 'flex', gap: 12, overflowX: 'auto', scrollSnapType: 'x mandatory',
-        }}
-      >
-        {past.map(a => (
-          // flex-basis is exactly half the row (minus half the gap) so
-          // precisely 2 cards are ever fully in view — a 3rd, if there is
-          // one, sits just past the edge rather than peeking in partially.
-          <div key={a.id} style={{ flex: '0 0 calc((100% - 12px) / 2)', minWidth: 0, scrollSnapAlign: 'start' }}>
-            {/* disableCancel — a Past-bucketed appointment is, by definition,
-                one that already happened (bucketOf() puts it here on date,
-                not on status), so it can't be cancelled regardless of what
-                its stored status still says. Without this, an appointment
-                whose status was never advanced to COMPLETED (a data
-                anomaly, not the common case) rendered a working "Cancel"
-                button on a visit that was already over. */}
-            <AppointmentCard appt={a} patientId={patientId} disableCancel />
-          </div>
-        ))}
+    <div className="appt-history-card">
+      <div className="appt-history-card__top">
+        <div className={`avatar ${avatarTint(name)}`} aria-hidden="true" style={{ flexShrink: 0 }}>
+          {initials(name)}
+        </div>
+        <div style={{ minWidth: 0, flex: 1 }}>
+          <div className="appt-history-card__name">{name}</div>
+          <div className="appt-history-card__type">{type}</div>
+        </div>
+        {isCancelled && <span className="badge badge-inactive" style={{ flexShrink: 0 }}>Cancelled</span>}
       </div>
-      {canScrollLeft && (
-        <button type="button" aria-label="Scroll to earlier past appointments"
-          onClick={() => scrollByPage(-1)} className="today-chart-nav today-chart-nav--left">
-          <span aria-hidden="true" style={{ display: 'inline-flex', transform: 'scaleX(-1)' }}>
-            <Icon name="chevronRight" size={14} />
-          </span>
-        </button>
-      )}
-      {canScrollRight && (
-        <button type="button" aria-label="Scroll to more past appointments"
-          onClick={() => scrollByPage(1)} className="today-chart-nav today-chart-nav--right">
-          <Icon name="chevronRight" size={14} />
-        </button>
+      <div className="appt-history-card__when">
+        <Icon name="calendar" size={14} /> {date}
+        {appt.appointmentTime && <>
+          <span aria-hidden="true">·</span> {formatTime12(appt.appointmentTime)}
+        </>}
+      </div>
+      {!isCancelled && (
+        <div className="appt-history-card__links">
+          {/* No per-appointment summary endpoint yet — the health timeline is
+              the closest real page to "what came of this visit". */}
+          <CardLink to="/patient/timeline">View appointment summary</CardLink>
+          {appt.status === 'COMPLETED' && (
+            <button type="button" className="appt-link" onClick={handleInvoice} disabled={downloading}>
+              {downloading ? 'Generating…' : 'Invoice'}
+            </button>
+          )}
+        </div>
       )}
     </div>
+  );
+}
+
+function AppointmentHistory({ items, patientId }) {
+  const [filter, setFilter]     = useState('ALL');
+  const [expanded, setExpanded] = useState(false);
+  const filtered = items.filter(a => filter === 'ALL'
+    || (filter === 'CANCELLED' ? a.status === 'CANCELLED' : a.status !== 'CANCELLED'));
+  const shown = expanded ? filtered : filtered.slice(0, HISTORY_PAGE);
+
+  return (
+    <section>
+      <div className="appt-section-head" style={{ alignItems: 'flex-end' }}>
+        <div>
+          <h2 className="appt-section-title appt-section-title--display">
+            Appointment history <span className="appt-count appt-count--muted">{items.length}</span>
+          </h2>
+          <p className="appt-section-sub">Access visit details and summaries from previous consultations.</p>
+        </div>
+        <select className="form-input" style={{ width: 'auto' }} aria-label="Filter appointment history"
+          value={filter} onChange={e => { setFilter(e.target.value); setExpanded(false); }}>
+          {HISTORY_FILTERS.map(f => <option key={f.value} value={f.value}>{f.label}</option>)}
+        </select>
+      </div>
+      {filtered.length === 0 ? (
+        <EmptyState framed icon="calendar" title="No appointments here" message="Nothing matches this filter." />
+      ) : (
+        <div className="appt-history-grid">
+          {shown.map(a => <HistoryCard key={a.id} appt={a} patientId={patientId} />)}
+        </div>
+      )}
+      {filtered.length > HISTORY_PAGE && (
+        <div className="appt-more">
+          <button type="button" className="appt-link" onClick={() => setExpanded(v => !v)}>
+            {expanded ? 'Show fewer' : `View all ${filtered.length} appointments`}
+            <span aria-hidden="true" style={{ display: 'inline-flex', transform: expanded ? 'rotate(-90deg)' : 'rotate(90deg)' }}>
+              <Icon name="chevronRight" size={14} />
+            </span>
+          </button>
+        </div>
+      )}
+    </section>
   );
 }
 
@@ -502,9 +662,11 @@ export default function PatientAppointmentsPage({ only } = {}) {
   // navigator appointment is exactly "has no doctorName".
   const scoped = isNavigatorOnly ? appointments.filter(a => !a.doctorName) : appointments;
 
-  const upcoming  = scoped.filter(a => bucketOf(a) === 'UPCOMING');
-  const cancelled = scoped.filter(a => bucketOf(a) === 'CANCELLED');
-  const past      = scoped.filter(a => bucketOf(a) === 'PAST');
+  const byStart = (x, y) => apptStart(x) - apptStart(y);
+  const upcomingSorted = scoped.filter(a => bucketOf(a) === 'UPCOMING').sort(byStart);
+  // Cancelled visits sit in the history alongside past ones (newest first);
+  // the history filter separates them again.
+  const history = scoped.filter(a => bucketOf(a) !== 'UPCOMING').sort((x, y) => byStart(y, x));
 
   return (
     <PatientAppShell breadcrumbs={[
@@ -527,7 +689,7 @@ export default function PatientAppointmentsPage({ only } = {}) {
           (below), not a bare ".btn" rule — .btn is the shared button class
           every portal uses, and this page's own <style> tag is otherwise
           unscoped global CSS for as long as the page is mounted. The Figma
-          reference's buttons ("+ Book Appointment", "Choose a time" /
+          reference's buttons ("+ Book appointment", "Choose a time" /
           "Later", "Cancel" / "Book follow-up" / "Invoice") are all fully
           rounded pills, not the shared class's default var(--radius-sm)
           rounded-rect — scoping the override here matches this screen
@@ -613,21 +775,21 @@ export default function PatientAppointmentsPage({ only } = {}) {
       {/* .page-shell so the heading lines up with My Documents and My Care
           Plan — this page ran full bleed. The cancel modal above is
           position:fixed and deliberately stays outside the column. */}
-      <div className="page-shell appt-page">
+      <div className="page-shell appt-page appt-page--wide">
       <AppointmentsTabs />
       <PageHead
-        eyebrow="Your health journey"
-        title={isNavigatorOnly ? 'Navigator Appointments' : 'My Appointments'}
+        eyebrow={isNavigatorOnly ? 'Your care team' : 'Your health journey'}
+        title={isNavigatorOnly ? 'Navigator check-ins' : 'My appointments'}
         subtitle={isNavigatorOnly
           ? 'Follow-up check-ins with your assigned navigator.'
-          : 'View and manage your upcoming visits.'}
+          : 'Everything you need for your upcoming and previous visits.'}
         // No self-service booking flow for a navigator visit the way there
         // is for a doctor visit (/patient/appointments/book) — the only way
         // one gets on this list is the "Confirm your follow-up" card below,
         // when the Health Journey has a tentative one ready.
         actions={isNavigatorOnly ? null : (
           <button className="btn btn-accent" onClick={() => navigate('/patient/appointments/book')}>
-            + Book Appointment
+            + Book appointment
           </button>
         )}
       />
@@ -652,12 +814,11 @@ export default function PatientAppointmentsPage({ only } = {}) {
             />
           )}
 
-          {/* Upcoming */}
-          <section style={{ marginBottom: 36 }}>
-            <SectionHeading label="Upcoming" count={upcoming.length} badgeClass="badge-active" />
-            {upcoming.length === 0 ? (
-              /* Was one line of grey text with a span acting as a link — no
-                 icon, no heading, no keyboard affordance. */
+          {/* Upcoming — the soonest visit gets the hero card; any others
+              follow as compact cards. */}
+          {upcomingSorted.length === 0 ? (
+            <section style={{ marginBottom: 36 }}>
+              <SectionHeading label="Upcoming" count={0} badgeClass="badge-active" />
               <EmptyState
                 framed
                 icon="calendar"
@@ -670,38 +831,24 @@ export default function PatientAppointmentsPage({ only } = {}) {
                 action={isNavigatorOnly ? undefined
                   : { label: 'Book an appointment', onClick: () => navigate('/patient/appointments/book') }}
               />
-            ) : (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-                {upcoming.map(a => (
-                  <AppointmentCard key={a.id} appt={a} onCancel={handleCancel} patientId={patient?.id} />
-                ))}
-              </div>
-            )}
-          </section>
-
-          {/* Cancelled — DEF-017. Its own section rather than folded into Past.
-              The patient booked these and may have paid for them, so they belong
-              in the record; they just are not something to attend, and they are
-              not history either. */}
-          {cancelled.length > 0 && (
-            <section style={{ marginBottom: 36 }}>
-              <SectionHeading label="Cancelled" count={cancelled.length} badgeClass="badge-inactive" />
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-                {cancelled.map(a => (
-                  <AppointmentCard key={a.id} appt={a} onCancel={handleCancel} patientId={patient?.id} />
-                ))}
-              </div>
             </section>
+          ) : (
+            <>
+              <NextAppointmentCard appt={upcomingSorted[0]} onCancel={handleCancel} />
+              {upcomingSorted.length > 1 && (
+                <section style={{ marginBottom: 36 }}>
+                  <SectionHeading label="Also upcoming" count={upcomingSorted.length - 1} badgeClass="badge-active" />
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                    {upcomingSorted.slice(1).map(a => (
+                      <AppointmentCard key={a.id} appt={a} onCancel={handleCancel} patientId={patient?.id} />
+                    ))}
+                  </div>
+                </section>
+              )}
+            </>
           )}
 
-          {/* Past — a horizontally-scrolling 2-up strip, not a vertical
-              list (see PastAppointmentsCarousel's own header comment). */}
-          {past.length > 0 && (
-            <section>
-              <SectionHeading label="Past" count={past.length} badgeClass="badge-confirmed" />
-              <PastAppointmentsCarousel past={past} patientId={patient?.id} />
-            </section>
-          )}
+          {history.length > 0 && <AppointmentHistory items={history} patientId={patient?.id} />}
         </>
       )}
       </div>
