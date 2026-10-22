@@ -41,17 +41,18 @@ function relativeTime(iso) {
  * @param {string} [patientId] required for role PATIENT — care plan is patient-scoped
  * @param {boolean} [canReview] the signed-in account is a DOCTOR or HEALTH_NAVIGATOR (not ADMIN)
  * @param {boolean} [canFollowUp] the signed-in account is a HEALTH_NAVIGATOR (not ADMIN)
+ * @param {boolean} [canEscalate] the signed-in account is a DOCTOR, HEALTH_NAVIGATOR or ADMIN (not SUPPORT_STAFF)
  * @param {boolean} [appNotificationsOff] the patient turned in-app notifications
  *        off in Settings. Ignored for every role but PATIENT (see useNotifications).
  */
-export default function NotificationBell({ role, patientId, plan, canReview, canFollowUp, appNotificationsOff }) {
+export default function NotificationBell({ role, patientId, plan, canReview, canFollowUp, canEscalate, appNotificationsOff }) {
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
   const [tab, setTab] = useState('unread'); // 'unread' | 'read'
   const wrapRef = useRef(null);
 
   const { turnedOff, items, readItems, loading, error, unreadCount, hasCritical, markRead, markAllRead, refresh } =
-    useNotifications({ role, patientId, plan, canReview, canFollowUp, appNotificationsOff, enabled: true });
+    useNotifications({ role, patientId, plan, canReview, canFollowUp, canEscalate, appNotificationsOff, enabled: true });
 
   // Close on outside click and on Escape. Both, not just the click: a dropdown
   // that traps focus with no keyboard way out is unusable with a screen reader.
