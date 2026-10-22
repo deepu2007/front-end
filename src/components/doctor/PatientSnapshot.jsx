@@ -53,7 +53,7 @@ export default function PatientSnapshot({
     .sort((a, b) => a.appointmentDate.localeCompare(b.appointmentDate))[0];
 
   return (
-    <div className="stats-row fade-in-up delay-1">
+    <div className="stats-row patient-snapshot fade-in-up delay-1">
       <RiskTrendCard reports={reports} onOpen={onOpenReports} />
 
       <Tile label="Open items"
