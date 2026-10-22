@@ -15,8 +15,10 @@ import { subscriberAPI } from '../services/api';
 import { useToast } from '../context/ToastContext';
 import EmptyState from '../components/EmptyState';
 import RiskBadge from '../components/RiskBadge';
+import { displayPatientCode } from '../utils/patientCode';
 
 function BeneficiaryCard({ beneficiary, onClick }) {
+  const code = displayPatientCode(beneficiary.patientCode);
   return (
     <div
       className="card"
@@ -41,6 +43,7 @@ function BeneficiaryCard({ beneficiary, onClick }) {
             Previu Age {beneficiary.previuAge}
           </span>
         )}
+        {code && <span className="mono" data-testid="beneficiary-code">{code}</span>}
       </div>
       <div style={{ fontSize: 13, color: 'var(--text-muted)' }}>
         {beneficiary.carePlanStatus === 'ACTION_PLAN_SET' ? 'Action plan set' : 'No action plan yet'}

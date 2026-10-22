@@ -2319,6 +2319,17 @@ tr.row-link:focus-visible { outline: 2px solid var(--teal); outline-offset: -2px
 /* ─── Mono ID text ───────────────────────────────────────────────────────── */
 .mono { font-family: var(--font-mono); font-size: 12px; color: var(--text-muted); }
 
+/* The patient's own code on the patient Settings hero (PatientSettingsPage),
+   under the phone/email line — light text on the brand-dark gradient in both
+   themes, muted like that line. */
+.settings-hero-code {
+  margin-top: 3px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--text-on-brand-dark);
+  opacity: 0.6;
+}
+
 /* ─── Loading / Error ────────────────────────────────────────────────────── */
 .loading-state {
   display: flex;

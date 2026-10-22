@@ -1,4 +1,5 @@
 import Icon from '../components/Icon';
+import { displayPatientCode } from '../utils/patientCode';
 // src/pages/DoctorPatientDetailPage.jsx
 //
 // Sprint 11 changes:
@@ -653,7 +654,7 @@ export default function DoctorPatientDetailPage() {
               patient.age ? `${patient.age} yrs` : null,
               patient.gender,
               patient.phone,
-              `PRV-${patient.shortId}`,
+              displayPatientCode(patient.patientCode),
             ].filter(Boolean).join(' · ')}
           </div>
           <div className="patient-meta-lg" style={{ marginTop: 4 }}>

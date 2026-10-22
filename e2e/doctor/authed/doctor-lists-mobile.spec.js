@@ -55,7 +55,8 @@ const PATIENTS = FIRST_NAMES.map((firstName, i) => ({
   id: `e2e-dp-${i + 1}`,
   firstName,
   lastName: i === 1 ? LONG_LAST : 'Stub',
-  shortId: `A${1000 + i}`,
+  shortId: `A${1000 + i}`, // deprecated; the pages show patientCode, never this
+  patientCode: `PRV-7K3M${i}Q`,
   age: i === 2 ? null : 30 + i,
   lastVisitDate: i === 4 ? null : `2026-10-${String(10 + i).padStart(2, '0')}`,
   visitCount: i % 3,
@@ -244,12 +245,12 @@ test.describe('Doctor lists — phone layout', () => {
     await expect(page.getByRole('button', { name: 'View →' })).toHaveCount(0);
     for (const btn of await page.locator('button', { hasText: 'View →' }).all()) await expect(btn).toBeHidden();
 
-    // The muted line: age · last visit · INV code · visits, with the full text in a title.
+    // The muted line: age · last visit · patient code · visits, with the full text in a title.
     const subs = page.locator('.dr-mlist-sub');
-    await expect(subs.nth(0)).toHaveText('30 yrs · 10 Oct 26 · INV-A1000 · 0 visits');
-    await expect(subs.nth(0)).toHaveAttribute('title', '30 yrs · 10 Oct 26 · INV-A1000 · 0 visits');
-    await expect(subs.nth(2)).toHaveText('12 Oct 26 · INV-A1002 · 2 visits'); // no age
-    await expect(subs.nth(4)).toHaveText('34 yrs · INV-A1004 · 1 visit');     // no last visit
+    await expect(subs.nth(0)).toHaveText('30 yrs · 10 Oct 26 · PRV-7K3M0Q · 0 visits');
+    await expect(subs.nth(0)).toHaveAttribute('title', '30 yrs · 10 Oct 26 · PRV-7K3M0Q · 0 visits');
+    await expect(subs.nth(2)).toHaveText('12 Oct 26 · PRV-7K3M2Q · 2 visits'); // no age
+    await expect(subs.nth(4)).toHaveText('34 yrs · PRV-7K3M4Q · 1 visit');     // no last visit
 
     // Triage chip visible on every row, in sentence case.
     const chips = page.locator('.dr-mlist-c-triage .badge');
@@ -488,8 +489,8 @@ test.describe('Doctor lists — desktop unchanged', () => {
       await expect(page.locator('.stat-icon:visible')).toHaveCount(4);
       await expect(page.locator('.stat-label')).toHaveText(['Total patients', 'Critical cases', 'Uploads (30 days)', 'Pending actions'], { useInnerText: true, ignoreCase: true });
       expect(await page.locator('.dr-mlist-select').evaluateAll(els => els.map(el => getComputedStyle(el).maxWidth))).toEqual(['180px', '180px']);
-      // The INV code and the visit count, as before.
-      await expect(page.locator('.dr-mlist tbody tr').first().locator('.cell-sub.mono')).toHaveText('INV-A1000');
+      // The patient code and the visit count.
+      await expect(page.locator('.dr-mlist tbody tr').first().locator('.cell-sub.mono')).toHaveText('PRV-7K3M0Q');
       await expect(page.locator('.dr-mlist tbody tr').first().locator('td').nth(2)).toContainText('0 visits');
       // Desktop chips stay upper case; the row's own avatar keeps its 5-tint pick.
       expect(await page.locator('.dr-mlist tbody .badge').first().evaluate(el => getComputedStyle(el).textTransform)).toBe('uppercase');

@@ -18,6 +18,7 @@ import PatientConfoundsTab from '../components/healthrecords/PatientConfoundsTab
 import PrivacyConsentSection from '../components/PrivacyConsentSection';
 import PushNotificationsSection from '../components/PushNotificationsSection';
 import InstallAppSection from '../components/InstallAppSection';
+import { displayPatientCode } from '../utils/patientCode';
 import {
   HEALTH_PROFILE_ANCHOR,
   SYMPTOM_LOG_ANCHOR,
@@ -614,6 +615,14 @@ export default function PatientSettingsPage() {
           <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.6)' }}>
             {patient?.phone} {patient?.email ? `· ${patient.email}` : ''}
           </div>
+          {/* The patient's own code, read-only — what they quote to their
+              navigator. From GET /patients/{id} (PatientContext's profile);
+              the login response's cached patient carries no code. */}
+          {displayPatientCode(profile?.patientCode) && (
+            <div className="settings-hero-code" data-testid="patient-code">
+              Patient ID: {displayPatientCode(profile.patientCode)}
+            </div>
+          )}
           {avatarUrl && (
             <button
               type="button"
