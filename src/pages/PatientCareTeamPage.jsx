@@ -385,10 +385,10 @@ export default function PatientCareTeamPage() {
         </div>
         <p className="careteam-hint">Select a member of your care team to start a secure conversation.</p>
 
-        {/* Member panel. A filterable grid of cards rather than the old
-            3-up scrolling strip: four members fit on one row on desktop and
-            reflow to two on a phone, so the page needs no collapse
-            breakpoint of its own. */}
+        {/* Member panel. A filterable single row of cards that scrolls
+            sideways once the team outgrows it (4 across on desktop, 2 on
+            tablet, one and a peek on a phone), so the thread below never
+            loses height to a large team. */}
         <div className="panel careteam-panel">
           <div className="careteam-panel-head">
             <div className="careteam-panel-title">

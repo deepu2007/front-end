@@ -4123,9 +4123,19 @@ tr.row-link:focus-visible { outline: 2px solid var(--teal); outline-offset: -2px
 .careteam-note--error { color: var(--red); }
 
 .careteam-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  /* One row, then scroll sideways: a large team never pushes the thread down.
+     Four cards fit across on desktop; the next one peeks on narrower screens
+     so it is obvious there is more. */
+  display: flex;
   gap: 12px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+  scroll-snap-type: x proximity;
+  -webkit-overflow-scrolling: touch;
+}
+.careteam-grid > .careteam-card {
+  flex: 0 0 calc((100% - 36px) / 4);
+  scroll-snap-align: start;
 }
 .careteam-card {
   position: relative;
@@ -4178,9 +4188,14 @@ tr.row-link:focus-visible { outline: 2px solid var(--teal); outline-offset: -2px
   text-align: center;
 }
 
+@media (max-width: 1000px) {
+  .careteam-grid > .careteam-card { flex-basis: calc((100% - 12px) / 2); }
+}
+
 @media (max-width: 768px) {
   .careteam-page { height: calc(100dvh - var(--topbar-h) - 32px - var(--content-banner-h, 0px)); }
-  .careteam-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .careteam-grid { gap: 8px; }
+  .careteam-grid > .careteam-card { flex-basis: 72%; }
   .careteam-card { padding: 10px; gap: 8px; }
   .careteam-card-avatar { width: 36px; height: 36px; font-size: 12px; }
 }
