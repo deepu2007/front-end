@@ -7044,3 +7044,21 @@ button.test-chip:hover { background: var(--bg-hover); }
   .appt-history-grid { grid-template-columns: minmax(0, 1fr); }
   .appt-section-head { flex-wrap: wrap; }
 }
+
+/* ─── Navigator Appointments list — desktop, Lab Tests style ────────────────
+   AppointmentsPage.js. Every rule is scoped to .appts-mlist (the page's own
+   table-wrap), so the shared mlist-*, badge, patient-cell and row-open rules
+   are untouched. Phones keep the layout in the "Navigator Patients /
+   Appointments lists — phone layout" block. */
+.appts-mlist .appts-sub { margin-top: 2px; font-size: 11px; color: var(--text-muted); }
+@media (min-width: 769px) {
+  .appts-mlist .appts-name { font-weight: 700; }
+  .appts-mlist .mlist-c-status .badge { white-space: nowrap; }
+  .appts-mlist .appts-actions { display: flex; align-items: center; gap: 8px; }
+}
+@media (max-width: 768px) {
+  /* The phone row keeps the name as a plain block, and its chip has no dot. */
+  .appts-mlist .patient-cell,
+  .appts-mlist .patient-cell__text { display: contents; }
+  .appts-mlist .badge--dot::before { display: none; }
+}

@@ -5,8 +5,8 @@
 // one bordered card of compact rows — initials, name, a muted detail line and
 // a chevron for patients; 12-hour time, patient, doctor and a status chip
 // under date headings for appointments — instead of the stacked table cells
-// with a "View →" button on every patient. Above 768px the desktop table is
-// unchanged, and the last test pins that.
+// with a "View →" button on every patient. Above 768px each page keeps its
+// desktop table, and the last test pins that.
 //
 // The patient list, dashboard stats, appointments and the caller's own
 // profile (which carries the theme) are stubbed with page.route, and every
@@ -202,12 +202,14 @@ test.describe('Patients and Appointments lists — desktop layout unchanged', ()
     await expect(page.locator('.patients-table .avatar:visible')).toHaveCount(0);
 
     await openAppointments(page);
+    // The Appointments desktop table now follows Lab Tests — its details are
+    // pinned in appointments-desktop.spec.js.
     await expect(page.locator('.appointments-table thead th')).toHaveText([
-      'Date & Time', 'Patient', 'Doctor', 'Type', 'Mode', 'Status', 'Actions',
+      'Date & Time', 'Patient', 'Doctor / Navigator', 'Type', 'Mode', 'Status', 'Actions',
     ]);
-    await expect(page.getByRole('button', { name: '+ Book Appointment' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Book appointment' })).toBeVisible();
     await expect(page.getByText('All scheduled appointments across patients')).toBeVisible();
-    await expect(page.getByLabel('Search appointments')).toBeHidden();
+    await expect(page.getByLabel('Search appointments')).toBeVisible();
     await expect(page.locator('.mlist-date-row:visible')).toHaveCount(0);
     await expect(page.locator('.appointments-table tbody tr:visible')).toHaveCount(APPOINTMENTS.length);
   });
