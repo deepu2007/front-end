@@ -5502,6 +5502,14 @@ tr.row-link:focus-visible { outline: 2px solid var(--teal); outline-offset: -2px
 .mlist-menu-item:disabled { opacity: 0.5; cursor: not-allowed; }
 .mlist-menu-item--danger { color: var(--red); }
 
+/* Doctor Appointments: "Showing N of M appointments" beside the search box
+   (under it on phones) while a search is active. */
+.dr-appt-search-count {
+  font-size: 13px;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
 /* !important: these are visibility switches and must beat each element's own
    display (.btn, .avatar, the table rows). */
 @media (min-width: 769px) {

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
@@ -32,6 +32,13 @@ function initials(first = '', last = '') {
 // them by that).
 const patientName = (a) => [a.patient?.firstName, a.patient?.lastName].filter(Boolean).join(' ');
 
+// The search box matches the patient's name and the appointment type, both as
+// stored ("follow_up") and as read ("Follow up"); nothing else on the row.
+const searchText = (a) => {
+  const type = a.appointmentType || 'Consultation';
+  return `${patientName(a)} ${type} ${sentenceCase(type)}`.toLowerCase();
+};
+
 export default function DoctorAppointmentsPage() {
   const navigate = useNavigate();
   const { user }  = useAuth();
@@ -42,6 +49,7 @@ export default function DoctorAppointmentsPage() {
   const [error,        setError]        = useState(null);
   const [filter,       setFilter]       = useState('upcoming');
   const [search,       setSearch]       = useState('');
+  const searchRef = useRef(null);
 
   // Dynamic page title
   useEffect(() => {
@@ -74,12 +82,18 @@ export default function DoctorAppointmentsPage() {
 
   useEffect(() => { fetchAppointments(); }, [fetchAppointments]);
 
-  // Backend returns pre-filtered list; use directly. The phone-only search
-  // narrows the loaded rows by patient name, on top of the tab.
+  // Backend returns pre-filtered list; use directly. The search narrows the
+  // loaded rows of the current tab in the browser (the endpoint returns every
+  // appointment in the tab), and the text is kept across tab switches.
   const needle = search.trim().toLowerCase();
-  const displayed = needle
-    ? appointments.filter(a => patientName(a).toLowerCase().includes(needle))
-    : appointments;
+  const displayed = useMemo(() => (needle
+    ? appointments.filter(a => searchText(a).includes(needle))
+    : appointments), [appointments, needle]);
+
+  const clearSearch = () => {
+    setSearch('');
+    searchRef.current?.focus();
+  };
 
   return (
     <AppShell breadcrumbs={[{ label: 'Appointments' }]}>
@@ -97,18 +111,32 @@ export default function DoctorAppointmentsPage() {
         </div>
       </div>
 
-      <div className="toolbar mlist-toolbar mlist-phone-only">
+      {/* One search box at every width, above the tabs. The result line is a
+          live region that stays mounted (so screen readers announce changes)
+          and is taken out of the layout while the box is empty. */}
+      <div className="toolbar mlist-toolbar">
         <div className="search-input-wrap">
           <label className="mlist-sr-only" htmlFor="doctor-appointment-search">Search appointments</label>
           <span className="search-icon"><Icon name="search" size={15} /></span>
           <input
             id="doctor-appointment-search"
+            ref={searchRef}
             className="search-input"
             type="text"
-            placeholder="Search by patient name…"
+            placeholder="Search by patient or type…"
+            maxLength={100}
             value={search}
             onChange={e => setSearch(e.target.value)}
           />
+        </div>
+        <div
+          id="doctor-appointment-search-count"
+          className={needle && !loading ? 'dr-appt-search-count' : 'mlist-sr-only'}
+          aria-live="polite"
+        >
+          {needle && !loading
+            ? `Showing ${displayed.length} of ${appointments.length} appointment${appointments.length !== 1 ? 's' : ''}`
+            : ''}
         </div>
       </div>
 
@@ -144,7 +172,8 @@ export default function DoctorAppointmentsPage() {
         <EmptyState
           icon="calendar"
           title="No appointments match"
-          message="Try a different patient name."
+          message="Try a different patient name or appointment type."
+          action={{ label: 'Clear search', onClick: clearSearch }}
         />
       ) : displayed.length === 0 ? (
         <EmptyState
