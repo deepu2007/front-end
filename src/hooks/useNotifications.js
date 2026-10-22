@@ -36,6 +36,9 @@ import { doctorTab } from '../utils/escalationState';
 import { labOrdersFrom, labTestReminders } from '../utils/labTestReminders';
 import { labReportAlerts } from '../utils/labReportAlerts';
 import { isLabTestSuggestion, LAB_TEST_ORDER_PATH } from '../utils/labTestSuggestion';
+import {
+  NOTIFICATIONS_READ_EVENT, isRead, loadReadState, readStateKey, saveReadState, withMarkedRead,
+} from '../utils/notificationReadState';
 
 const API_BASE = process.env.REACT_APP_API_URL
   || 'https://previuagenticplatform-production.up.railway.app/api';
@@ -96,9 +99,22 @@ async function getJson(path) {
  *        nothing is fetched or polled and the item list is empty.
  */
 export function useNotifications({ role, patientId, enabled = true, plan, canReview = false, canFollowUp = false, appNotificationsOff = false }) {
-  const [items, setItems]     = useState([]);
+  // Everything the sources currently report, read or not. `items` returned
+  // below is this minus what the user has already cleared.
+  const [allItems, setAllItems] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError]     = useState(null);
+
+  // Read state is applied on top of each poll — see utils/notificationReadState.js.
+  const storageKey = readStateKey(role, patientId);
+  const [readState, setReadState] = useState(() => loadReadState(storageKey));
+  const readStateRef = useRef(readState);
+  const allItemsRef = useRef([]);
+  useEffect(() => {
+    const loaded = loadReadState(storageKey);
+    readStateRef.current = loaded;
+    setReadState(loaded);
+  }, [storageKey]);
 
   // Survives re-renders so an in-flight poll that resolves after unmount (or
   // after the role changes) cannot write into stale state.
@@ -234,6 +250,9 @@ export function useNotifications({ role, patientId, enabled = true, plan, canRev
         title: r.title,
         body: r.meta,
         at: new Date().toISOString(),
+        // Stamped "now" on every poll, so reading one would un-read it on the
+        // next. The reminder is per day: cleared today, back tomorrow.
+        revisedAt: startOfToday(),
         to: r.to,
       }));
     } else if (labOrdersRes.status === 'rejected') {
@@ -392,7 +411,8 @@ export function useNotifications({ role, patientId, enabled = true, plan, canRev
       return new Date(b.at || 0) - new Date(a.at || 0);
     });
 
-    setItems(next);
+    allItemsRef.current = next;
+    setAllItems(next);
     // Only surface an error when EVERY source failed — one endpoint being down
     // shouldn't make the bell claim it is broken while still holding real items.
     setError(anySourceFailed && next.length === 0
@@ -408,7 +428,8 @@ export function useNotifications({ role, patientId, enabled = true, plan, canRev
   useEffect(() => {
     if (!turnedOff) return;
     generationRef.current++;
-    setItems([]);
+    allItemsRef.current = [];
+    setAllItems([]);
     setError(null);
     setLoading(false);
   }, [turnedOff]);
@@ -432,18 +453,49 @@ export function useNotifications({ role, patientId, enabled = true, plan, canRev
     };
   }, [load, active]);
 
+  // ── Read / unread ─────────────────────────────────────────────────────
+  const markRead = useCallback((targets) => {
+    const wanted = new Set(targets.map(t => (typeof t === 'string' ? t : t.id)));
+    const current = readStateRef.current;
+    const fresh = allItemsRef.current.filter(i => wanted.has(i.id) && !isRead(i, current));
+    if (fresh.length === 0) return;
+    const nextState = withMarkedRead(current, fresh);
+    readStateRef.current = nextState;
+    setReadState(nextState);
+    saveReadState(storageKey, nextState);
+  }, [storageKey]);
+
+  // Screens that clear a notification as a side effect (opening a care-team
+  // conversation) ask by id rather than owning this state.
+  useEffect(() => {
+    const onRequest = (e) => markRead(e.detail?.ids || []);
+    window.addEventListener(NOTIFICATIONS_READ_EVENT, onRequest);
+    return () => window.removeEventListener(NOTIFICATIONS_READ_EVENT, onRequest);
+  }, [markRead]);
+
+  const items = allItems.filter(i => !isRead(i, readState));
+
   return {
     turnedOff,
     items,
+    readItems: readState.history,
     loading,
     error,
     unreadCount: items.length,
     hasCritical: items.some(i => i.severity === 'CRITICAL' || i.severity === 'URGENT'),
+    markRead,
+    markAllRead: () => markRead(items),
     refresh: load,
   };
 }
 
 // ── Helpers ─────────────────────────────────────────────────────────────────
+
+function startOfToday() {
+  const d = new Date();
+  d.setHours(0, 0, 0, 0);
+  return d.toISOString();
+}
 
 /**
  * A patient's conversations (PATIENT_NAVIGATOR/PATIENT_DOCTOR) all live on

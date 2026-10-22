@@ -47,9 +47,10 @@ function relativeTime(iso) {
 export default function NotificationBell({ role, patientId, plan, canReview, canFollowUp, appNotificationsOff }) {
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
+  const [tab, setTab] = useState('unread'); // 'unread' | 'read'
   const wrapRef = useRef(null);
 
-  const { turnedOff, items, loading, error, unreadCount, hasCritical, refresh } =
+  const { turnedOff, items, readItems, loading, error, unreadCount, hasCritical, markRead, markAllRead, refresh } =
     useNotifications({ role, patientId, plan, canReview, canFollowUp, appNotificationsOff, enabled: true });
 
   // Close on outside click and on Escape. Both, not just the click: a dropdown
@@ -75,12 +76,14 @@ export default function NotificationBell({ role, patientId, plan, canReview, can
       // Refresh on OPEN rather than relying on the poll — the user clicking the
       // bell is the strongest signal they want current data, and the poll
       // interval is deliberately slow (see useNotifications).
-      if (!prev) refresh();
+      if (!prev) { refresh(); setTab('unread'); }
       return !prev;
     });
   }, [refresh]);
 
   function handleItemClick(item) {
+    // Opening an item is reading it — it leaves the tray and the count drops.
+    markRead([item]);
     setOpen(false);
     if (item.to) navigate(item.to);
   }
@@ -118,10 +121,30 @@ export default function NotificationBell({ role, patientId, plan, canReview, can
       {open && (
         <div className="notif-panel" role="dialog" aria-label="Notifications">
           <div className="notif-panel-header">
-            <span className="notif-panel-title">Notifications</span>
+            <div>
+              <div className="notif-panel-title">Notifications</div>
+              <div className="notif-panel-sub">
+                {unreadCount > 0 ? `${unreadCount} need your attention` : 'Nothing needs your attention'}
+              </div>
+            </div>
             {unreadCount > 0 && (
-              <span className="notif-panel-count">{unreadCount}</span>
+              <button type="button" className="notif-link-btn" onClick={markAllRead}>
+                Mark all read
+              </button>
             )}
+          </div>
+
+          <div className="notif-tabs" role="tablist">
+            <button type="button" role="tab" aria-selected={tab === 'unread'}
+              className={`notif-tab${tab === 'unread' ? ' active' : ''}`}
+              onClick={() => setTab('unread')}>
+              Unread <span className="notif-tab-count">{unreadCount}</span>
+            </button>
+            <button type="button" role="tab" aria-selected={tab === 'read'}
+              className={`notif-tab${tab === 'read' ? ' active' : ''}`}
+              onClick={() => setTab('read')}>
+              Read <span className="notif-tab-count">{readItems.length}</span>
+            </button>
           </div>
 
           <div className="notif-list">
@@ -137,28 +160,46 @@ export default function NotificationBell({ role, patientId, plan, canReview, can
               </div>
             )}
 
-            {!turnedOff && loading && items.length === 0 && (
+            {tab === 'unread' && !turnedOff && loading && items.length === 0 && (
               <div className="notif-empty">Loading…</div>
             )}
 
-            {!loading && error && (
+            {tab === 'unread' && !loading && error && (
               <div className="notif-empty notif-empty--error">{error}</div>
             )}
 
-            {!turnedOff && !loading && !error && items.length === 0 && (
+            {tab === 'unread' && !turnedOff && !loading && !error && items.length === 0 && (
               <div className="notif-empty">
                 <div className="notif-empty-icon"><Icon name="check" size={20} /></div>
                 You&rsquo;re all caught up
               </div>
             )}
 
-            {items.map(item => (
-              <button
-                type="button"
-                key={item.id}
-                className={`notif-item notif-item--${item.severity.toLowerCase()}`}
-                onClick={() => handleItemClick(item)}
-              >
+            {tab === 'unread' && items.map(item => (
+              <div key={item.id} className={`notif-item notif-item--${item.severity.toLowerCase()}`}>
+                <button type="button" className="notif-item-main" onClick={() => handleItemClick(item)}>
+                  <span className="notif-item-icon" aria-hidden="true">{item.icon}</span>
+                  <span className="notif-item-text">
+                    <span className="notif-item-title">{formatMarkerText(item.title)}</span>
+                    {item.body && <span className="notif-item-body">{formatMarkerText(item.body)}</span>}
+                    <span className="notif-item-time">{relativeTime(item.at)}</span>
+                  </span>
+                </button>
+                <button type="button" className="notif-check-btn" title="Mark as read"
+                  aria-label={`Mark "${item.title}" as read`} onClick={() => markRead([item])}>
+                  <Icon name="check" size={14} />
+                </button>
+              </div>
+            ))}
+
+            {tab === 'read' && readItems.length === 0 && (
+              <div className="notif-empty">No read notifications yet</div>
+            )}
+
+            {tab === 'read' && readItems.map(item => (
+              <button type="button" key={item.id}
+                className={`notif-item notif-item--read notif-item--${(item.severity || 'info').toLowerCase()}`}
+                onClick={() => handleItemClick(item)}>
                 <span className="notif-item-icon" aria-hidden="true">{item.icon}</span>
                 <span className="notif-item-text">
                   <span className="notif-item-title">{formatMarkerText(item.title)}</span>
@@ -168,6 +209,10 @@ export default function NotificationBell({ role, patientId, plan, canReview, can
               </button>
             ))}
           </div>
+
+          {tab === 'read' && readItems.length > 0 && (
+            <div className="notif-panel-footer">Showing your last 20 read notifications</div>
+          )}
         </div>
       )}
     </div>
