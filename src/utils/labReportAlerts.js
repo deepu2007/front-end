@@ -17,7 +17,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 /**
  * @param {object[]} records  GET /patients/{id}/health-records
  * @param {Date}     [now]
- * @returns {{id:string, title:string, body:string, at:string, to:string}[]} newest first
+ * @returns {{id:string, title:string, body:string, at:string, triageResultId:(string|undefined)}[]} newest first
  */
 export function labReportAlerts(records, now = new Date()) {
   return (Array.isArray(records) ? records : [])
@@ -32,7 +32,8 @@ export function labReportAlerts(records, now = new Date()) {
       title: 'Your lab report is ready',
       body: r.labName ? `New report from ${r.labName}` : 'A new report was added to My Documents',
       at: r.uploadedAt,
-      // The analysed result when there is one, otherwise the document list.
-      to: r.latestTriage?.id ? `/patient/results/${r.latestTriage.id}` : '/patient/records',
+      // The analysed result, when there is one — the bell links to it rather
+      // than the document list (see utils/notificationTarget.js).
+      triageResultId: r.latestTriage?.id,
     }));
 }

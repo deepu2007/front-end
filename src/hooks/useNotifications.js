@@ -35,9 +35,9 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { doctorTab } from '../utils/escalationState';
 import { labOrdersFrom, labTestReminders } from '../utils/labTestReminders';
 import { labReportAlerts } from '../utils/labReportAlerts';
-import { isLabTestSuggestion, LAB_TEST_ORDER_PATH } from '../utils/labTestSuggestion';
+import { isLabTestSuggestion } from '../utils/labTestSuggestion';
 import {
-  NOTIFICATIONS_READ_EVENT, isRead, loadReadState, readStateKey, saveReadState, withMarkedRead,
+  NOTIFICATIONS_READ_EVENT, isRead, loadReadState, readStateKey, saveReadState, withAllMarkedRead, withMarkedRead,
 } from '../utils/notificationReadState';
 
 const API_BASE = process.env.REACT_APP_API_URL
@@ -205,14 +205,14 @@ export function useNotifications({ role, patientId, enabled = true, plan, canRev
             ? `From ${c.counterpartName}`
             : 'In one of your conversations',
           at: c.lastMessageAt || c.createdAt,
-          // Deep-links to the specific thread — see messagesRouteFor. Without
-          // conversationId, every message notification for the same role
-          // pointed at the same generic inbox URL, so clicking one just
-          // navigated to (or, if already there, did nothing on top of)
-          // whichever conversation that inbox's own "auto-select most
+          // Deep-links to the specific thread (see utils/notificationTarget.js).
+          // Without conversationId, every message notification for the same
+          // role pointed at the same generic inbox URL, so clicking one just
+          // opened whichever conversation that inbox's own "auto-select most
           // recently active" effect had already picked — not the one the
           // notification was actually about.
-          to: `${messagesRouteFor(role, c.conversationType)}?conversationId=${c.id}`,
+          kind: 'chat',
+          ref: { conversationId: c.id, conversationType: c.conversationType },
         }));
     } else if (conversationsRes.status === 'rejected') {
       anySourceFailed = true;
@@ -234,8 +234,9 @@ export function useNotifications({ role, patientId, enabled = true, plan, canRev
           // strips its own [AUTO] metadata now (see ActionItemDescription).
           body: i.description,
           at: i.createdAt,
+          kind: 'carePlan',
           // A doctor's lab-test suggestion goes straight to the order flow.
-          to: isLabTestSuggestion(i.description) ? LAB_TEST_ORDER_PATH : '/patient/care-plan',
+          ref: { patientId, itemId: i.id, labTestSuggestion: isLabTestSuggestion(i.description) },
         }));
     } else if (carePlanRes.status === 'rejected') {
       anySourceFailed = true;
@@ -256,7 +257,8 @@ export function useNotifications({ role, patientId, enabled = true, plan, canRev
         // Stamped "now" on every poll, so reading one would un-read it on the
         // next. The reminder is per day: cleared today, back tomorrow.
         revisedAt: startOfToday(),
-        to: r.to,
+        kind: 'labDay',
+        ref: { patientId, orderId: r.id },
       }));
     } else if (labOrdersRes.status === 'rejected') {
       anySourceFailed = true;
@@ -273,7 +275,8 @@ export function useNotifications({ role, patientId, enabled = true, plan, canRev
           title: a.title,
           body: a.body,
           at: a.at,
-          to: a.to,
+          kind: 'labReport',
+          ref: { patientId, recordId: a.id, triageResultId: a.triageResultId },
         }));
     } else if (recordsRes.status === 'rejected') {
       anySourceFailed = true;
@@ -290,7 +293,8 @@ export function useNotifications({ role, patientId, enabled = true, plan, canRev
         title: 'AI report awaiting your review',
         body: [r.patientName, r.acuteAlertDetail || r.keyFindings].filter(Boolean).join(' — '),
         at: r.createdAt,
-        to: role === 'DOCTOR' ? '/doctor/home#report-reviews' : '/dashboard#report-reviews',
+        kind: 'review',
+        ref: { patientId: r.patientId, triageResultId: r.triageResultId },
       }));
     } else if (reviewsRes.status === 'rejected') {
       anySourceFailed = true;
@@ -322,7 +326,8 @@ export function useNotifications({ role, patientId, enabled = true, plan, canRev
           // clicked, so a doctor with several open escalations had to find
           // the right patient themselves after landing on My Patients; the
           // escalation response already carries patientId, just unused here.
-          to: escalationRouteFor(role, e.patientId),
+          kind: 'escalation',
+          ref: { patientId: e.patientId, escalationId: e.id },
         });
       });
     } else if (escalationsRes.status === 'rejected') {
@@ -344,7 +349,8 @@ export function useNotifications({ role, patientId, enabled = true, plan, canRev
               : 'Escalation assigned to you',
             body: [e.patientName, e.acuteAlertDetail].filter(Boolean).join(' — '),
             at: e.assignedAt || e.createdAt,
-            to: escalationRouteFor('NAVIGATOR', e.patientId),
+            kind: 'escalationAssigned',
+            ref: { patientId: e.patientId, escalationId: e.id },
           });
         });
     } else if (assignedRes.status === 'rejected') {
@@ -366,7 +372,8 @@ export function useNotifications({ role, patientId, enabled = true, plan, canRev
           title: meta.title,
           body: f.patientName ? `With ${f.patientName}` : 'Book to confirm',
           at: f.firstNotifiedAt,
-          to: escalationRouteFor('NAVIGATOR', f.patientId),
+          kind: 'followUp',
+          ref: { patientId: f.patientId, escalationId: f.id },
         });
         if (f.fiveDayBeforeActive) {
           next.push({
@@ -378,7 +385,8 @@ export function useNotifications({ role, patientId, enabled = true, plan, canRev
               ? `${f.patientName}'s proposed follow-up is in 5 days or less — still not booked`
               : 'Proposed follow-up in 5 days or less — still not booked',
             at: f.firstNotifiedAt,
-            to: escalationRouteFor('NAVIGATOR', f.patientId),
+            kind: 'followUp',
+            ref: { patientId: f.patientId, escalationId: f.id },
           });
         }
       });
@@ -404,7 +412,8 @@ export function useNotifications({ role, patientId, enabled = true, plan, canRev
         // No `at`: this is a standing state, not an event, and stamping it
         // with "now" on every poll would make it look perpetually new.
         at: null,
-        to: '/patient/subscription',
+        kind: 'plan',
+        ref: { patientId },
       });
     }
 
@@ -457,16 +466,28 @@ export function useNotifications({ role, patientId, enabled = true, plan, canRev
   }, [load, active]);
 
   // ── Read / unread ─────────────────────────────────────────────────────
+  const commitReadState = useCallback((nextState) => {
+    readStateRef.current = nextState;
+    setReadState(nextState);
+    saveReadState(storageKey, nextState);
+  }, [storageKey]);
+
   const markRead = useCallback((targets) => {
     const wanted = new Set(targets.map(t => (typeof t === 'string' ? t : t.id)));
     const current = readStateRef.current;
     const fresh = allItemsRef.current.filter(i => wanted.has(i.id) && !isRead(i, current));
     if (fresh.length === 0) return;
-    const nextState = withMarkedRead(current, fresh);
-    readStateRef.current = nextState;
-    setReadState(nextState);
-    saveReadState(storageKey, nextState);
-  }, [storageKey]);
+    commitReadState(withMarkedRead(current, fresh));
+  }, [commitReadState]);
+
+  // A watermark rather than a marker per item — see allReadUpTo in
+  // utils/notificationReadState.js.
+  const markAllRead = useCallback(() => {
+    const current = readStateRef.current;
+    const fresh = allItemsRef.current.filter(i => !isRead(i, current));
+    if (fresh.length === 0) return;
+    commitReadState(withAllMarkedRead(current, fresh));
+  }, [commitReadState]);
 
   // Screens that clear a notification as a side effect (opening a care-team
   // conversation) ask by id rather than owning this state.
@@ -487,7 +508,7 @@ export function useNotifications({ role, patientId, enabled = true, plan, canRev
     unreadCount: items.length,
     hasCritical: items.some(i => i.severity === 'CRITICAL' || i.severity === 'URGENT'),
     markRead,
-    markAllRead: () => markRead(items),
+    markAllRead,
     refresh: load,
   };
 }
@@ -498,38 +519,6 @@ function startOfToday() {
   const d = new Date();
   d.setHours(0, 0, 0, 0);
   return d.toISOString();
-}
-
-/**
- * A patient's conversations (PATIENT_NAVIGATOR/PATIENT_DOCTOR) all live on
- * one page, but staff (navigator/doctor) split across TWO separate inboxes
- * by conversation type — patient-initiated threads on
- * PatientMessagesInboxPage.jsx, and NAVIGATOR_DOCTOR/SUBSCRIBER_NAVIGATOR
- * "team" threads on TeamInboxPage.jsx (see that file's header comment).
- * This used to ignore conversationType entirely and always send staff to
- * the patient-messages inbox — a team-chat notification (e.g. a doctor
- * messaging a navigator) would land on a page that doesn't even list that
- * conversation, whose own auto-select would then open something unrelated.
- */
-function messagesRouteFor(role, conversationType) {
-  if (role === 'PATIENT') return '/patient/care-team';
-  const isTeamThread = conversationType === 'NAVIGATOR_DOCTOR' || conversationType === 'SUBSCRIBER_NAVIGATOR';
-  if (role === 'DOCTOR') return isTeamThread ? '/doctor/team-chat' : '/doctor/patient-messages';
-  return isTeamThread ? '/team-chat' : '/patient-messages';
-}
-
-/**
- * The patient detail route a critical escalation is actually about. Falls
- * back to the plain patient-list page only when patientId is somehow absent
- * (defensive — GET /doctor/critical-escalations always includes it today) —
- * that fallback was previously the ONLY behavior, so every escalation
- * notification landed a doctor/navigator on My Patients with no indication
- * of which of their patients it was for, regardless of which one they'd
- * clicked.
- */
-function escalationRouteFor(role, patientId) {
-  if (!patientId) return role === 'DOCTOR' ? '/doctor/patients' : '/dashboard';
-  return role === 'DOCTOR' ? `/doctor/patients/${patientId}` : `/patients/${patientId}`;
 }
 
 /**
