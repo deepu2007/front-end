@@ -14,6 +14,7 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import avatarTint, { avatarAccentFill } from '../../utils/avatarTint';
+import textLang from '../../utils/textLang';
 import Icon from '../Icon';
 import { useToast } from '../../context/ToastContext';
 
@@ -108,6 +109,10 @@ export default function HumanChatWindow({
   }
 
   function handleKeyDown(e) {
+    // A phonetic/IME keyboard (Malayalam, Hindi) uses Enter to commit the
+    // word being composed — sending then would post a half-typed word.
+    // keyCode 229 covers browsers that don't set isComposing on that keydown.
+    if (e.nativeEvent.isComposing || e.keyCode === 229) return;
     if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleSend(); }
   }
 
@@ -233,7 +238,7 @@ export default function HumanChatWindow({
                     {m.senderName}
                   </div>
                 )}
-                <div style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>{m.body}</div>
+                <div lang={textLang(m.body)} style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>{m.body}</div>
                 <div style={{
                   fontSize: 10, marginTop: 4, textAlign: 'right',
                   // 0.6 -> 0.75: legible without drawing the eye off the
