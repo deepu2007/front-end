@@ -27,8 +27,7 @@ function Tile({ label, children, sub, onClick, ariaLabel }) {
   if (!onClick) return <div className="stat-card">{body}</div>;
   // Clickable tile: a real button, so it is keyboard-reachable.
   return (
-    <button type="button" className="stat-card" onClick={onClick} aria-label={ariaLabel}
-      style={{ width: '100%', textAlign: 'left', font: 'inherit', color: 'inherit', cursor: 'pointer' }}>
+    <button type="button" className="stat-card patient-snapshot-button" onClick={onClick} aria-label={ariaLabel}>
       {body}
     </button>
   );

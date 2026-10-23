@@ -1224,6 +1224,120 @@ body {
   justify-content: flex-start;
 }
 
+/* Open items: a <button> that looks like the other tiles. */
+.patient-snapshot .patient-snapshot-button {
+  width: 100%;
+  text-align: left;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+/* The Risk tile (RiskTrendCard.jsx), stacked: label and date, the score with
+   its band and change chips, the chart, then the drivers line with the link. */
+.patient-snapshot .risk-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  cursor: default;
+}
+.patient-snapshot .risk-card--link { cursor: pointer; }
+.patient-snapshot .risk-card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+}
+.patient-snapshot .risk-card-head .stat-label { margin: 0; }
+.patient-snapshot .risk-card-latest { font-size: 11px; color: var(--text-muted); }
+.patient-snapshot .risk-card-value {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.patient-snapshot .risk-card-value .stat-value { margin: 0; }
+.patient-snapshot .risk-card-max { font-size: 13px; color: var(--text-muted); }
+.patient-snapshot .risk-card .chip.chip-muted { background: var(--bg-subtle); color: var(--text-muted); }
+.patient-snapshot .risk-chart { display: block; overflow: visible; }
+.patient-snapshot .risk-chart-hit { outline: none; cursor: default; }
+.patient-snapshot .risk-card-foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 8px;
+  font-size: 12px;
+  color: var(--text-secondary);
+  border-top: 1px solid var(--border);
+  padding-top: 10px;
+}
+.patient-snapshot .risk-card-marker { color: var(--text-primary); }
+/* Specific enough to beat .card-link:hover: the link has no hover fill here. */
+.patient-snapshot .risk-card .risk-card-link {
+  white-space: nowrap;
+  background: none;
+  border: none;
+  cursor: pointer;
+  font: inherit;
+}
+
+/* Wide screens: the strip is one compact row. Risk takes two shares and lays
+   out as   RISK  Latest report · date          View reports →
+            53 /100 MODERATE | chart (drawn at its pixel size)
+            was-LOW chip     |
+            Worse since last report: …  (at most two lines)          */
+@media (min-width: 1200px) {
+  .patient-snapshot.stats-row { grid-template-columns: minmax(0, 2fr) repeat(3, minmax(0, 1fr)); }
+  .patient-snapshot .stat-change { font-size: 13px; }
+  .patient-snapshot .risk-card {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr) auto;
+    grid-template-areas:
+      "head    head    link"
+      "value   chart   chart"
+      "drivers drivers drivers";
+    column-gap: 18px;
+    row-gap: 8px;
+    align-items: start;
+  }
+  .patient-snapshot .risk-card-head { grid-area: head; }
+  .patient-snapshot .risk-card-value {
+    grid-area: value;
+    display: grid;
+    grid-template-columns: repeat(3, auto);
+    justify-content: start;
+    align-items: baseline;
+    gap: 8px 6px;
+  }
+  .patient-snapshot .risk-card-value .chip { grid-column: 1 / -1; justify-self: start; }
+  .patient-snapshot .risk-chart { grid-area: chart; }
+  /* The footer dissolves so the drivers line and the link sit on the card's grid. */
+  .patient-snapshot .risk-card-foot { display: contents; }
+  .patient-snapshot .risk-card-drivers {
+    grid-area: drivers;
+    border-top: 1px solid var(--border);
+    padding-top: 8px;
+    font-size: 13px;
+    color: var(--text-secondary);
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    overflow: hidden;
+  }
+  /* Centred on the label's line without making that row taller than the label. */
+  .patient-snapshot .risk-card .risk-card-link {
+    grid-area: link;
+    justify-self: end;
+    align-self: center;
+    margin-block: -10px;
+    font-size: 13px;
+  }
+  /* Last/Next visit: 22px so "18 Sept 2026" fits; the 30px line box keeps
+     their values on the same line as the other tiles'. */
+  .patient-snapshot > .stat-card:nth-child(n+3) .stat-value { font-size: 22px; line-height: 30px; }
+}
+
 /* Optional icon tile + trailing menu row above the label. Promoted from the
    doctor portal, which had these locally; available to every portal now. */
 .stat-card-head {
