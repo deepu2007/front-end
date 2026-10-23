@@ -850,48 +850,6 @@ function BmCard({ m, readOnly = false }) {
 
 // ── Tab 01 — Overview ─────────────────────────────────────────────────────────
 
-/** Ring + score + band + Markers count. Shared by the report header and the
- *  Overview tab. showScore=false (patient view) shows nothing at all: the
- *  ring and number are staff-only, and the Markers count alone was dropped
- *  from the patient header. */
-function RiskSummary({ triage, markers, showScore = true }) {
-  if (!showScore) return null;
-  const headScore = headlineScore(triage);
-  const score  = headScore ?? 0;
-  const rs = 7, ringSize = 86;
-  const r2 = (ringSize - rs) / 2;
-  const C2 = 2 * Math.PI * r2;
-  const offset = C2 * (1 - score / 100);
-  const rColor = score >= 70 ? 'var(--rpt-bad)' : score >= 40 ? 'var(--rpt-warn)' : 'var(--rpt-good)';
-  const nBad = markers.filter(m => m.status === 'bad').length;
-  const nWarn = markers.filter(m => m.status === 'warn').length;
-  return (
-    <div className="rpt-ph-right">
-      {showScore && (
-        <div className="rpt-ring">
-          <svg width={ringSize} height={ringSize}>
-            <circle cx={ringSize/2} cy={ringSize/2} r={r2} fill="none" stroke="var(--rpt-line)" strokeWidth={rs} />
-            <circle cx={ringSize/2} cy={ringSize/2} r={r2} fill="none" stroke={rColor} strokeWidth={rs}
-              strokeDasharray={C2} strokeDashoffset={offset} strokeLinecap="round"
-              transform={`rotate(-90 ${ringSize/2} ${ringSize/2})`} />
-          </svg>
-          <div>
-            <div className="rpt-ring-score">{headScore ?? '—'}<sup>/100</sup></div>
-            <div className="rpt-ring-label">Risk Score</div>
-            <div className="rpt-ring-band" style={{ color:riskColor(triage.deterministicRiskLevel) }}>
-              {headScore != null ? String(triage.deterministicRiskLevel||'—').toUpperCase() : '—'}
-            </div>
-          </div>
-        </div>
-      )}
-      <div className="rpt-sum-stats">
-        {/* Random Forest tile removed (Sep 2026, RF disabled). */}
-        <div><div className="rpt-ss-l">Markers</div><div className={`rpt-ss-v ${nBad > 0 ? 'bad' : nWarn > 0 ? 'warn' : 'good'}`}>{markers.length}</div></div>
-      </div>
-    </div>
-  );
-}
-
 /** Patient-view header: the report's Health score, 100 − the risk score (the
  *  same framing and arithmetic as the patient app's Health Score graph, so the
  *  two never disagree), drawn like the staff Risk Score ring but climbing as the
@@ -981,14 +939,6 @@ function OverviewTab({ triage, markers, missing, m3, hideAcuteAlert = false, rea
             <div className="rpt-acute-title">Acute Alert — Immediate Clinical Review Required</div>
             <div className="rpt-acute-body">{triage.acuteAlertDetail}</div>
           </div>
-        </div>
-      )}
-
-      {/* Same graphic as the report header; patients get no score, so nothing
-          extra here (their header shows no summary either). */}
-      {!readOnly && (
-        <div style={{ marginBottom:20 }}>
-          <RiskSummary triage={triage} markers={markers} />
         </div>
       )}
 
@@ -3095,7 +3045,8 @@ export default function TriageReportModal({
                 </div>
               </div>
             </div>
-            {readOnly ? (
+            {/* Staff see no risk score/ring here; only the patient view has a summary. */}
+            {readOnly && (
               <div className="rpt-ph-right">
                 <HealthScoreRing triage={triageResult} />
                 <div className="rpt-ph-date">
@@ -3103,8 +3054,6 @@ export default function TriageReportModal({
                   <div className="rpt-ss-v">{fmtLong(healthRecord?.drawDate)}</div>
                 </div>
               </div>
-            ) : (
-              <RiskSummary triage={triageResult} markers={markers} />
             )}
           </div>
           )}
