@@ -385,13 +385,16 @@ function UploadModal({ patientId, patient, onClose, onUploaded }) {
 
 // ── Record Row ────────────────────────────────────────────────────────────────
 
-function RecordRow({ record, onDownload, onDelete, onShowReport, onRerunTriage, isRerunning, onReupload, onUpdateMeta, onRetryTriage, isRetrying, onResolveMismatch, isResolvingMismatch }) {
+function RecordRow({ record, onDownload, onDelete, onShowReport, onRerunTriage, isRerunning, onReupload, onUpdateMeta, onRetryTriage, isRetrying, onResolveMismatch, isResolvingMismatch, triageBusy }) {
   const [downloading, setDownloading] = useState(false);
   const [editing,     setEditing]     = useState(false);
   const [editDate,    setEditDate]    = useState(record.drawDate || '');
   const [editLab,     setEditLab]     = useState(record.labName  || '');
   const [saving,      setSaving]      = useState(false);
   const typeConfig = getTypeConfig(record.recordType);
+  // Extraction / triage is running: block actions that would start a second run, edit or remove the record under it.
+  const busy = triageBusy || SERVER_RUNNING.includes(record.processingStatus);
+  const busyTitle = 'Triage is in progress. Please wait for it to finish.';
 
   const handleDownload = async () => {
     setDownloading(true);
@@ -502,16 +505,16 @@ function RecordRow({ record, onDownload, onDelete, onShowReport, onRerunTriage, 
           });
 
           if ((isTr || isExt) && hasTxt) return (
-            <button type="button" onClick={() => onRerunTriage(record)} disabled={isRerunning}
-              title={isTr ? 'Regenerate triage with updated clinical logic' : 'Run triage on this report'}
-              style={btnStyle('var(--green)', 'var(--green-bg)')}>
+            <button type="button" onClick={() => onRerunTriage(record)} disabled={isRerunning || busy}
+              title={busy ? busyTitle : isTr ? 'Regenerate triage with updated clinical logic' : 'Run triage on this report'}
+              style={btnStyle('var(--green)', 'var(--green-bg)', isRerunning || busy)}>
               {isRerunning ? 'Running…' : isTr ? 'Re-run' : 'Run Triage'}
             </button>
           );
 
           if (isExt && !hasTxt) return (
-            <button type="button" onClick={() => onReupload(record)}
-              title="Extraction incomplete — re-upload the PDF"
+            <button type="button" onClick={() => onReupload(record)} disabled={busy}
+              title={busy ? busyTitle : 'Extraction incomplete — re-upload the PDF'}
               style={btnStyle('var(--amber)', 'var(--amber-bg)')}>
               ↑ Re-upload
             </button>
@@ -522,9 +525,9 @@ function RecordRow({ record, onDownload, onDelete, onShowReport, onRerunTriage, 
           // re-uploading, and unlike the buttons above it never touches that
           // scheduler's own attempt count, so it stays available indefinitely.
           if (record.processingStatus === 'FAILED') return (
-            <button type="button" onClick={() => onRetryTriage(record)} disabled={isRetrying}
-              title="Retry server-side triage"
-              style={btnStyle('var(--red)', 'var(--red-bg)', isRetrying)}>
+            <button type="button" onClick={() => onRetryTriage(record)} disabled={isRetrying || busy}
+              title={busy ? busyTitle : 'Retry server-side triage'}
+              style={btnStyle('var(--red)', 'var(--red-bg)', isRetrying || busy)}>
               {isRetrying ? 'Retrying…' : 'Retry'}
             </button>
           );
@@ -539,9 +542,9 @@ function RecordRow({ record, onDownload, onDelete, onShowReport, onRerunTriage, 
           // the FAILED button below; retryTriage() (re-)extracts text and
           // runs triage regardless of which status it's called from.
           if (record.processingStatus === 'EXTRACTING') return (
-            <button type="button" onClick={() => onRetryTriage(record)} disabled={isRetrying}
-              title="Run triage now instead of waiting for the automatic retry"
-              style={btnStyle('var(--amber)', 'var(--amber-bg)', isRetrying)}>
+            <button type="button" onClick={() => onRetryTriage(record)} disabled={isRetrying || busy}
+              title={busy ? busyTitle : 'Run triage now instead of waiting for the automatic retry'}
+              style={btnStyle('var(--amber)', 'var(--amber-bg)', isRetrying || busy)}>
               {isRetrying ? 'Running…' : '▶ Run Triage'}
             </button>
           );
@@ -571,19 +574,19 @@ function RecordRow({ record, onDownload, onDelete, onShowReport, onRerunTriage, 
         }}>
           {downloading ? 'Preparing…' : '⬇ Download'}
         </button>
-        <button type="button" onClick={() => setEditing(e => !e)}
-          title="Edit draw date or lab name"
+        <button type="button" onClick={() => setEditing(e => !e)} disabled={busy}
+          title={busy ? busyTitle : 'Edit draw date or lab name'}
           aria-label="Edit record"
           style={{
             padding: '6px 10px', border: '1px solid var(--border)',
             borderRadius: 7, background: editing ? 'var(--bg-canvas)' : 'var(--bg-surface)',
-            cursor: 'pointer', fontSize: 12, fontWeight: 600, color: 'var(--text-secondary)',
+            cursor: busy ? 'not-allowed' : 'pointer', opacity: busy ? 0.5 : 1, fontSize: 12, fontWeight: 600, color: 'var(--text-secondary)',
             whiteSpace: 'nowrap',
           }}>✎ Edit</button>
-        <button type="button" onClick={() => onDelete(record)} title="Delete"
+        <button type="button" onClick={() => onDelete(record)} disabled={busy} title={busy ? busyTitle : 'Delete'}
           aria-label="Delete record" style={{
           padding: '6px 8px', border: '1px solid var(--red)',
-          borderRadius: 7, background: 'var(--bg-surface)', cursor: 'pointer',
+          borderRadius: 7, background: 'var(--bg-surface)', cursor: busy ? 'not-allowed' : 'pointer', opacity: busy ? 0.5 : 1,
           fontSize: 12, color: 'var(--red)', whiteSpace: 'nowrap',
         }}>Delete</button>
       </div>
@@ -1126,6 +1129,7 @@ export default function HealthRecordsTab({ patient, autoOpenRecordId = null }) {
                   isRetrying={retryingRecordId === record.id}
                   onResolveMismatch={handleOpenResolveMismatch}
                   isResolvingMismatch={resolvingMismatchRecordId === record.id}
+                  triageBusy={triagingRecordId === record.id && isTriaging}
                 />
                 {SERVER_RUNNING.includes(record.processingStatus) && triagingRecordId !== record.id && (
                   <div style={{ padding: '0 14px 10px' }}><ServerTriageBanner /></div>
