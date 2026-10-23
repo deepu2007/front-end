@@ -163,7 +163,7 @@ for (const file of allFiles) {
 
 // ── Rule 2 (clean areas): no hardcoded hex, no inline font names ───────────
 const HEX = /#[0-9a-fA-F]{3,8}\b/;
-const INLINE_FONT = /(Playfair Display|DM Sans|DM Mono)/;
+const INLINE_FONT = /(Playfair Display|Fraunces|DM Sans|DM Mono)/;
 
 // ── Rule 2a (repo-wide, since the Oct 2026 hex passes): no hardcoded hex ────
 // Every file under src/ is held to the no-hex rule EXCEPT these, each of which
