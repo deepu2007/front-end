@@ -140,7 +140,7 @@ on a tinted background; keep `--amber` for decorative fills, borders and icons.
 
 ```css
 --font-body:    'DM Sans', sans-serif        /* all body text, labels, inputs, buttons */
---font-display: 'Playfair Display', serif    /* headings, patient names, hero text */
+--font-display: 'Fraunces', Georgia, serif    /* headings, patient names, hero text */
 --font-mono:    'DM Mono', monospace         /* IDs, metrics, code, lab values */
 ```
 

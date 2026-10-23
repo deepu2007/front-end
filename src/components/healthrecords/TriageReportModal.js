@@ -282,7 +282,7 @@ const REPORT_CSS = `
   --rpt-info:#152844; --rpt-info-tint:#e8edf5;
   /* Font stacks — Inter Tight + Cormorant Garamond now preloaded in index.html */
   --rpt-fs:"Inter Tight","DM Sans",-apple-system,sans-serif;
-  --rpt-ff:"Cormorant Garamond","Playfair Display","Georgia",serif;
+  --rpt-ff:"Cormorant Garamond","Fraunces","Georgia",serif;
   --rpt-fm:"JetBrains Mono","DM Mono",ui-monospace,Menlo,monospace;
 }
 .rpt-overlay {

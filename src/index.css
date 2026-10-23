@@ -90,7 +90,7 @@
 
   /* Typography */
   --font-body:    'DM Sans', sans-serif;
-  --font-display: 'Playfair Display', serif;
+  --font-display: 'Fraunces', Georgia, serif;
   --font-mono:    'DM Mono', monospace;
 
   /* Focus state for text fields (.form-input, .search-input). Tokens so the

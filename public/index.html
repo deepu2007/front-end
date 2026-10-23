@@ -16,12 +16,19 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <!--
-      All six typefaces loaded at page init — eliminates FOUT when
-      TriageReportModal injects its CSS at runtime.
-      Playfair Display extended to include 400;500;600 so font-weight:500
-      in DoctorPortal.css resolves to a real cut rather than synthesised.
+      App fonts: DM Sans (body), Fraunces (display headings), DM Mono (IDs and
+      lab values). Only these three are needed to paint a page.
     -->
-    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=DM+Mono:wght@400;500&family=Playfair+Display:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400;1,500&family=Inter+Tight:wght@400;500;600;700&family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500;1,600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=DM+Mono:wght@400;500&family=Fraunces:ital,opsz,wght@0,9..144,400..700;1,9..144,400..600&display=swap" rel="stylesheet">
+    <!--
+      Report fonts: used only by the AI report modal (TriageReportModal) and the
+      printed trajectory report (trajectoryPrintParts), never by the app shell.
+      Loaded without blocking first paint — media="print" is ignored for
+      rendering, then switched to "all" once downloaded — so they are ready by
+      the time anyone opens a report, with no FOUT.
+    -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600;700&family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500;1,600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+    <noscript><link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600;700&family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500;1,600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet"></noscript>
   </head>
   <body>
     <noscript>You need to enable JavaScript to run this app.</noscript>
