@@ -104,7 +104,8 @@ export function Topbar({ breadcrumbs = [], onMenuToggle, isDoctor = false }) {
       <div className="topbar-actions">
         <NotificationBell role={user?.role === 'DOCTOR' ? 'DOCTOR' : 'NAVIGATOR'}
           canReview={user?.role === 'DOCTOR' || user?.role === 'HEALTH_NAVIGATOR'}
-          canFollowUp={user?.role === 'HEALTH_NAVIGATOR'} />
+          canFollowUp={user?.role === 'HEALTH_NAVIGATOR'}
+          canEscalate={['DOCTOR', 'HEALTH_NAVIGATOR', 'ADMIN'].includes(user?.role)} />
         <button className="topbar-icon-btn" title="Help" aria-label="Help"><Icon name="help" size={17} /></button>
         <AccountMenu
           initials={

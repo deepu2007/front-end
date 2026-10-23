@@ -89,6 +89,9 @@ async function getJson(path) {
  * @param {boolean} [options.canFollowUp] true only for a HEALTH_NAVIGATOR account. The follow-up
  *        endpoint is `hasRole('HEALTH_NAVIGATOR')`, so an ADMIN (shown the NAVIGATOR bell) gets a
  *        403, which a fetch() guard treats as an expired session and signs the admin out.
+ * @param {boolean} [options.canEscalate] true only for a DOCTOR, HEALTH_NAVIGATOR or ADMIN account.
+ *        Both escalation sources are under /doctor/**, which SecurityConfig limits to those three,
+ *        so a SUPPORT_STAFF account (shown the NAVIGATOR bell) got a 403 and was signed out.
  * @param {object}  [options.plan]     patient plan from PatientContext. When
  *        the patient is neither on a paid plan nor covered by a subscriber, a
  *        standing "upgrade" item is added and stays until that changes — it is
@@ -98,7 +101,7 @@ async function getJson(path) {
  *        honoured for role PATIENT — staff bells are never affected. When set,
  *        nothing is fetched or polled and the item list is empty.
  */
-export function useNotifications({ role, patientId, enabled = true, plan, canReview = false, canFollowUp = false, appNotificationsOff = false }) {
+export function useNotifications({ role, patientId, enabled = true, plan, canReview = false, canFollowUp = false, canEscalate = false, appNotificationsOff = false }) {
   // Everything the sources currently report, read or not. `items` returned
   // below is this minus what the user has already cleared.
   const [allItems, setAllItems] = useState([]);
@@ -143,7 +146,7 @@ export function useNotifications({ role, patientId, enabled = true, plan, canRev
     // No patientId: the endpoint returns the OPEN queue across all patients.
     // It used to 400 without one, which is why there was no escalation surface
     // at all (TC-N002) — see DoctorPortalController.getCriticalEscalations.
-    sources.push(role === 'PATIENT'
+    sources.push(role === 'PATIENT' || !canEscalate
       ? Promise.resolve(null)
       : getJson(role === 'DOCTOR'
           // A doctor's list includes what a navigator already acknowledged but
@@ -162,7 +165,7 @@ export function useNotifications({ role, patientId, enabled = true, plan, canRev
     // Navigator-only — escalations a doctor has handed to this navigator. They
     // are already acknowledged, so the open queue above no longer lists them;
     // without this the hand-off would be silent.
-    sources.push(role === 'NAVIGATOR'
+    sources.push(role === 'NAVIGATOR' && canEscalate
       ? getJson('/doctor/critical-escalations?view=ACTIVE&assignedToMe=true')
       : Promise.resolve(null));
 
@@ -419,7 +422,7 @@ export function useNotifications({ role, patientId, enabled = true, plan, canRev
       ? 'Could not load notifications.'
       : null);
     setLoading(false);
-  }, [role, patientId, active, canReview, canFollowUp, plan?.isPaid, plan?.loading]);
+  }, [role, patientId, active, canReview, canFollowUp, canEscalate, plan?.isPaid, plan?.loading]);
 
   // Turning in-app notifications off clears what is already shown, not just
   // future polls. The generation bump discards a poll that was in flight when
