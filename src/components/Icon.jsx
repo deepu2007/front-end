@@ -274,6 +274,19 @@ const ICONS = {
       <circle cx="10" cy="14" r="0.8" />
     </>
   ),
+  /** Theme toggle — shown while the portal is dark (switches to light). */
+  sun: (
+    <>
+      <circle cx="10" cy="10" r="3.2" />
+      <path d="M10 3v1.8M10 15.2V17M3 10h1.8M15.2 10H17M5.05 5.05l1.27 1.27M13.68 13.68l1.27 1.27M14.95 5.05l-1.27 1.27M6.32 13.68l-1.27 1.27" />
+    </>
+  ),
+  /** Theme toggle — shown while the portal is light (switches to dark). */
+  moon: (
+    <>
+      <path d="M16 11.6A6.4 6.4 0 0 1 8.4 4a6.4 6.4 0 1 0 7.6 7.6Z" />
+    </>
+  ),
   /** Contraindication — a thing the patient must NOT do. */
   ban: (
     <>

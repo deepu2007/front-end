@@ -13,6 +13,8 @@ import {
 import { usePatient } from '../context/PatientContext';
 import NotificationBell from './NotificationBell';
 import AccountMenu from './AccountMenu';
+import ThemeToggle from './ThemeToggle';
+import api from '../services/api';
 import avatarTint from '../utils/avatarTint';
 import Icon from './Icon';
 import previuLogo from '../assets/previu-logo-white.png';
@@ -146,7 +148,7 @@ function UploadReportButton() {
 }
 
 export function PatientTopbar({ breadcrumbs = [], onMenuToggle }) {
-  const { patient, profile, plan, logout, avatarUrl } = usePatient();
+  const { patient, profile, plan, logout, avatarUrl, refreshProfile } = usePatient();
   const navigate = useNavigate();
 
   const initials = patient
@@ -187,6 +189,9 @@ export function PatientTopbar({ breadcrumbs = [], onMenuToggle }) {
         <UploadReportButton />
         <NotificationBell role="PATIENT" patientId={patient?.id} plan={plan}
           appNotificationsOff={profile?.appNotificationPreference === false} />
+        <ThemeToggle
+          isDark={profile?.theme === 'DARK'}
+          onChange={async next => { await api.put(`/patients/${patient.id}`, { theme: next }); refreshProfile(); }} />
         <AccountMenu
           initials={initials}
           avatarUrl={avatarUrl}

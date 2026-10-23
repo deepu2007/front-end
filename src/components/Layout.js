@@ -5,6 +5,9 @@ import { useNavigatorProfile } from '../context/NavigatorContext';
 import ForcePasswordChange from './ForcePasswordChange';
 import AccountMenu from './AccountMenu';
 import NotificationBell from './NotificationBell';
+import ThemeToggle from './ThemeToggle';
+import { navigatorAPI } from '../services/api';
+import { resolveNavigatorId } from '../utils/currentNavigator';
 import Icon from './Icon';
 import previuLogo from '../assets/previu-logo-white.png';
 
@@ -58,6 +61,13 @@ const DOCTOR_BOTTOM_TABS = [
 export function Topbar({ breadcrumbs = [], onMenuToggle, isDoctor = false }) {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
+  const { theme, refreshProfile } = useNavigatorProfile();
+
+  const handleThemeChange = async next => {
+    const userId = await resolveNavigatorId(user);
+    await navigatorAPI.update(userId, { theme: next });
+    refreshProfile();
+  };
 
   return (
     <header className="topbar">
@@ -107,6 +117,7 @@ export function Topbar({ breadcrumbs = [], onMenuToggle, isDoctor = false }) {
           canReview={user?.role === 'DOCTOR' || user?.role === 'HEALTH_NAVIGATOR'}
           canFollowUp={user?.role === 'HEALTH_NAVIGATOR'}
           canEscalate={['DOCTOR', 'HEALTH_NAVIGATOR', 'ADMIN'].includes(user?.role)} />
+        <ThemeToggle isDark={theme !== 'LIGHT'} onChange={handleThemeChange} />
         <button className="topbar-icon-btn" title="Help" aria-label="Help"><Icon name="help" size={17} /></button>
         <AccountMenu
           initials={
