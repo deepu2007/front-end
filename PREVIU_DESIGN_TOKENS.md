@@ -44,7 +44,7 @@ misleading people (it claimed cards were `8px`, badges `4–6px` and inputs
    PDF builder `utils/patientReportPrint.js` (same reason: a standalone print
    window with no `:root` tokens); Razorpay's checkout
    SDK (takes a literal hex); and WhatsApp's own brand green.
-3. **`CLEAN_GLOBS` only:** no inline font names (`Playfair Display` /
+3. **`CLEAN_GLOBS` only:** no inline font names (`Fraunces` / `Playfair Display` /
    `DM Sans` / `DM Mono` as literals) and no page-level `.css` imports.
    `CLEAN_GLOBS` is the converged set for those two rules and is **meant to
    grow**.
@@ -140,7 +140,7 @@ on a tinted background; keep `--amber` for decorative fills, borders and icons.
 
 ```css
 --font-body:    'DM Sans', sans-serif        /* all body text, labels, inputs, buttons */
---font-display: 'Playfair Display', serif    /* headings, patient names, hero text */
+--font-display: 'Fraunces', Georgia, serif    /* headings, patient names, hero text */
 --font-mono:    'DM Mono', monospace         /* IDs, metrics, code, lab values */
 ```
 
@@ -153,6 +153,12 @@ These three have **no token**. They are loaded but must be referenced
 deliberately; there is no `var()` for them, and writing the family name inline
 fails the design check in a converged file. If you need one routinely, give it
 a token first.
+
+Fraunces is a variable font (weights 400–700, optical-size axis). Loaded in
+`public/index.html` together with DM Sans and DM Mono. Playfair Display was
+the display face before and is no longer loaded — don't reference it. Inter
+Tight, Cormorant Garamond and JetBrains Mono exist only for the AI report modal
+and printed reports; they load non-blocking and must not be used in the app UI.
 
 ### Usage rules
 | Context | Font | Weight |

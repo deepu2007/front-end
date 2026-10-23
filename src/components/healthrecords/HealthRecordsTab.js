@@ -258,7 +258,7 @@ function UploadModal({ patientId, patient, onClose, onUploaded }) {
             <div style={{ fontSize: 10, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '1.2px', color: 'var(--brand-accent)', marginBottom: 2 }}>
               UPLOAD DOCUMENT
             </div>
-            <div style={{ fontFamily: "'Playfair Display', serif", fontSize: 18, color: 'var(--text-primary)' }}>
+            <div style={{ fontFamily: 'var(--font-display)', fontSize: 18, color: 'var(--text-primary)' }}>
               Add Health Record
             </div>
           </div>
@@ -1026,7 +1026,7 @@ export default function HealthRecordsTab({ patient, autoOpenRecordId = null }) {
           <div style={{ fontSize: 10, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '1.2px', color: 'var(--brand-accent)', marginBottom: 1 }}>
             CLINICAL DOCUMENTS
           </div>
-          <div style={{ fontFamily: "'Playfair Display', serif", fontSize: 18, color: 'var(--text-primary)' }}>
+          <div style={{ fontFamily: 'var(--font-display)', fontSize: 18, color: 'var(--text-primary)' }}>
             Health Records
           </div>
         </div>

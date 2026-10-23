@@ -203,7 +203,7 @@
 }
 
 .lt-risk-title {
-  font-family: 'Playfair Display', serif;
+  font-family: var(--font-display);
   font-size: 20px;
   color: var(--text-primary);
   margin-bottom: 2px;
@@ -490,7 +490,7 @@
 }
 
 .lt-card-title {
-  font-family: 'Playfair Display', serif;
+  font-family: var(--font-display);
   font-size: 17px;
   color: var(--text-primary);
   margin-bottom: 4px;
@@ -512,7 +512,7 @@
 }
 
 .lt-page-header h1 {
-  font-family: 'Playfair Display', serif;
+  font-family: var(--font-display);
   font-size: 26px;
   color: var(--text-primary);
   margin-bottom: 4px;

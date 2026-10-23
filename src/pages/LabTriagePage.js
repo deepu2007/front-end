@@ -33,7 +33,7 @@ export default function LabTriagePage() {
           AI-POWERED
         </div>
         <h1 style={{
-          fontFamily: "'Playfair Display', serif",
+          fontFamily: 'var(--font-display)',
           fontSize: 26, color: 'var(--brand-dark)', marginBottom: 4, fontWeight: 700,
           margin: '0 0 4px'
         }}>

@@ -92,7 +92,7 @@
   /* Noto Sans Devanagari/Malayalam come after DM Sans, so they only fill in
      the glyphs DM Sans lacks — Malayalam and Hindi text; English is unchanged. */
   --font-body:    'DM Sans', 'Noto Sans Devanagari', 'Noto Sans Malayalam', sans-serif;
-  --font-display: 'Playfair Display', serif;
+  --font-display: 'Fraunces', Georgia, serif;
   --font-mono:    'DM Mono', monospace;
 
   /* Focus state for text fields (.form-input, .search-input). Tokens so the
