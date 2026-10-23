@@ -97,6 +97,7 @@ function ServerTriageBanner() {
       <div style={{ flex: 1 }}>
         <span style={{ fontWeight: 600, color: 'var(--amber-text)' }}>Triage in progress…</span>
         <span style={{ color: 'var(--text-secondary)', marginLeft: 6 }}>Running on the server. You can leave this page; it will show here when it finishes.</span>
+        <div style={{ color: 'var(--text-secondary)', marginTop: 2 }}>ETA is about 1 minute. Please check back after some time.</div>
         <div className="progress-indeterminate" />
       </div>
     </div>
@@ -132,6 +133,9 @@ function TriageProgressBanner({ recordId, stage, triageError }) {
         <span style={{ color: 'var(--text-secondary)', marginLeft: 6 }}>
           {isFailed ? (triageError || 'Unknown error') : info.label}
         </span>
+        {!isDone && !isFailed && !isHeld && (
+          <div style={{ color: 'var(--text-secondary)', marginTop: 2 }}>ETA is about 1 minute. Please check back after some time.</div>
+        )}
         {!isDone && !isFailed && !isHeld && (
           <div style={{ marginTop: 4, height: 3, background: 'var(--bg-hover)', borderRadius: 100, overflow: 'hidden' }}>
             <div style={{
@@ -436,7 +440,7 @@ function RecordRow({ record, onDownload, onDelete, onShowReport, onRerunTriage, 
           <span style={{ fontWeight: 600, fontSize: 13, color: 'var(--text-primary)' }}>
             {typeConfig.label}
           </span>
-          <StatusChip status={record.processingStatus} />
+          {!SERVER_RUNNING.includes(record.processingStatus) && <StatusChip status={record.processingStatus} />}
           {record.latestTriage && <RiskBadge triage={record.latestTriage} />}
           {record.latestTriage?.hasAcuteAlert && (
             <span style={{ fontSize: 11, color: 'var(--red)', fontWeight: 700 }}>ACUTE ALERT</span>
