@@ -823,15 +823,18 @@ export default function PatientAppointmentsPage({ only } = {}) {
               <SectionHeading label="Upcoming" count={0} badgeClass="badge-active" />
               <EmptyState
                 framed
+                hero
                 icon="calendar"
                 title="Nothing scheduled"
                 message={isNavigatorOnly
                   ? 'Your navigator schedules these directly with you. If a follow-up '
                     + 'is ready to confirm, you\'ll see it above.'
-                  : 'Book a consultation and your doctor will review your reports '
-                    + 'with you. Confirmed visits show up here with the joining details.'}
+                  : 'Book a consultation when you\u2019re ready. Your doctor will review your '
+                    + 'reports and confirmed visits will appear here with joining details.'}
                 action={isNavigatorOnly ? undefined
-                  : { label: 'Book an appointment', onClick: () => navigate('/patient/appointments/book') }}
+                  : { label: 'Book an appointment', icon: 'plus', onClick: () => navigate('/patient/appointments/book') }}
+                hint={isNavigatorOnly ? undefined : 'Choose a time that works for you'}
+                hintIcon="check"
               />
             </section>
           ) : (

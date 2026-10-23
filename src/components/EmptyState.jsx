@@ -38,6 +38,9 @@
 //                     component also renders INSIDE cards (the tab panels on
 //                     SubscriberBeneficiaryDetailPage, PatientActivityTrail),
 //                     where a second border would nest inside the first
+//   hero            — larger, softer presentation for a page's main empty state
+//                     (bigger icon tile, display-size title, CTA with an icon).
+//                     `action.icon` / `hintIcon` take names from the shared Icon set
 //   compact         — tighter padding, for empty states inside small summary
 //                     cards rather than filling a whole page
 import React from 'react';
@@ -52,9 +55,11 @@ export default function EmptyState({
   hint,
   framed = false,
   compact = false,
+  hero = false,
+  hintIcon,
 }) {
   const isNamedIcon = ICON_NAMES.includes(icon);
-  const className = `empty-state${framed && !compact ? ' empty-state--panel' : ''}`;
+  const className = `empty-state${framed && !compact ? ' empty-state--panel' : ''}${hero && !compact ? ' empty-state--hero' : ''}`;
 
   return (
     <div className={className} style={compact ? { padding: '20px 12px' } : undefined}>
@@ -86,6 +91,7 @@ export default function EmptyState({
         <div className="empty-actions">
           {action && (
             <button type="button" className="btn btn-primary" onClick={action.onClick}>
+              {action.icon && <Icon name={action.icon} size={16} />}
               {action.label}
             </button>
           )}
@@ -97,7 +103,12 @@ export default function EmptyState({
         </div>
       )}
 
-      {hint && <div className="empty-hint">{hint}</div>}
+      {hint && (
+        <div className="empty-hint">
+          {hintIcon && <Icon name={hintIcon} size={14} />}
+          {hint}
+        </div>
+      )}
     </div>
   );
 }
