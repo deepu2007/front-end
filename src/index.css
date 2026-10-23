@@ -354,6 +354,13 @@ body {
 
 .topbar-icon-btn:hover { background: rgba(255,255,255,0.12); color: #fff; }
 
+/* Theme toggle is desktop-only; below 768px the topbar is already crowded and
+   Settings still carries the preference. Written as .topbar-icon-btn.* so it
+   outranks .topbar-icon-btn's display: flex above. */
+@media (max-width: 768px) {
+  .topbar-icon-btn.topbar-theme-toggle { display: none; }
+}
+
 /* ─── Notification bell (DEF-027) ─────────────────────────────────────────── */
 /* The bell used to be a <button title="Notifications">🔔</button> with no
    handler, in all three portals. NotificationBell.jsx + useNotifications.js
