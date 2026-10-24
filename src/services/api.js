@@ -37,7 +37,10 @@ api.interceptors.response.use(
   (res) => res,
   (err) => {
     const status = err.response?.status;
-    if (status === 401 || status === 403) handleSessionExpired();
+    // A call can opt out of the 403 half with `treat403AsForbidden`: some endpoints refuse a valid login for a business reason (e.g. a
+    // report belonging to a patient that is not assigned to this navigator), and that must not end the session. 401 still does.
+    const forbiddenIsNotExpiry = status === 403 && err.config?.treat403AsForbidden;
+    if ((status === 401 || status === 403) && !forbiddenIsNotExpiry) handleSessionExpired();
     return Promise.reject(err);
   }
 );
@@ -665,7 +668,7 @@ export const patientNavigatorAPI = {
 export const scanQualityAPI = {
   queue:   () => api.get('/scan-quality/queue'),
   approved: (limit = 50) => api.get('/scan-quality/approved', { params: { limit } }),
-  detail:  (recordId) => api.get(`/scan-quality/${recordId}`),
+  detail:  (recordId) => api.get(`/scan-quality/${recordId}`, { treat403AsForbidden: true }),
   resolve: (recordId, resolutions, confirmAgreed = false, columnDates = null, undatedColumn = null, addRows = null, removeAddedRows = null) =>
     api.post(`/scan-quality/${recordId}/resolve`, {
       resolutions, confirmAgreed, ...(columnDates ? { columnDates } : {}), ...(Number.isInteger(undatedColumn) ? { undatedColumn } : {}),

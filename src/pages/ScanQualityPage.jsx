@@ -426,8 +426,10 @@ function Report({ recordId }) {
       setDates((prev) => (Object.keys(prev).length ? prev
         : Object.fromEntries((r.data.columns || []).map((c) => [c.index, c.date || '']))));
       setError('');
-    } catch {
-      setError('Could not load this report.');
+    } catch (e) {
+      setError(e?.response?.status === 403
+        ? 'This report belongs to a patient who is not assigned to you, so only their navigator or an admin can review it.'
+        : 'Could not load this report.');
     }
   }, [recordId]);
   useEffect(() => { load(); }, [load]);
