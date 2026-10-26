@@ -5830,6 +5830,27 @@ tr.row-link:focus-visible { outline: 2px solid var(--teal); outline-offset: -2px
   box-shadow: none;
 }
 
+/* Patient onboarding (/patient/onboarding, first login). The light values are
+   the ones the page used to set inline. Dark theme: --brand-dark and
+   --text-inverse both collapse to the same near-black, so the hero heading,
+   the current step dot and the "Get started" button all vanished into the
+   page. Heading goes cream, the main action gold with near-black text, the
+   current dot gold and the others a mid grey that still reads on black. */
+.patient-onboarding .patient-onboarding__title { color: var(--text-inverse); }
+.patient-onboarding .patient-onboarding__dot { background: var(--bg-hover); }
+.patient-onboarding .patient-onboarding__dot--current { background: var(--brand-dark); }
+.patient-onboarding .patient-onboarding__start {
+  color: var(--text-on-brand-dark);
+  background: var(--brand-dark);
+}
+.app-shell[data-theme="dark"] .patient-onboarding .patient-onboarding__title { color: var(--text-primary); }
+.app-shell[data-theme="dark"] .patient-onboarding .patient-onboarding__dot { background: var(--text-muted); }
+.app-shell[data-theme="dark"] .patient-onboarding .patient-onboarding__dot--current { background: var(--brand-accent); }
+.app-shell[data-theme="dark"] .patient-onboarding .patient-onboarding__start {
+  color: var(--text-inverse);
+  background: var(--brand-accent);
+}
+
 /* Scan quality: the few lines of a text page we can read a result from (blood / urine culture, procalcitonin) */
 .find-card { margin-top: 12px; padding: 12px 14px; border: 1px solid var(--border-soft, var(--border)); border-left: 3px solid var(--amber); border-radius: 8px; background: var(--bg-card, transparent); }
 .find-page { font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--text-muted); margin-bottom: 6px; }
