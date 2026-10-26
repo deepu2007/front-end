@@ -47,9 +47,9 @@ function WelcomeStep({ onNext }) {
         <div className="empty-icon empty-icon--badge" aria-hidden="true">
           <Icon name="stethoscope" size={24} />
         </div>
-        <h1 style={{
+        <h1 className="patient-onboarding__title" style={{
           fontFamily: 'var(--font-display)', fontSize: 24,
-          color: 'var(--text-inverse)', margin: '0 0 10px', lineHeight: 1.3,
+          margin: '0 0 10px', lineHeight: 1.3,
         }}>
           Welcome to Previu Health
         </h1>
@@ -93,7 +93,7 @@ function WelcomeStep({ onNext }) {
         </div>
       ))}
 
-      <button type="button" onClick={onNext} style={primaryBtn}>
+      <button type="button" onClick={onNext} className="patient-onboarding__start" style={primaryBtn}>
         Get started →
       </button>
     </div>
@@ -272,7 +272,7 @@ export default function PatientOnboardingPage() {
 
   return (
     <PatientAppShell breadcrumbs={[{ label: 'Getting started' }]}>
-      <div style={{
+      <div className="patient-onboarding" style={{
         maxWidth: 560, margin: '0 auto',
         padding: '24px 0 60px',
       }}>
@@ -281,12 +281,13 @@ export default function PatientOnboardingPage() {
           display: 'flex', gap: 6, justifyContent: 'center', marginBottom: 28,
         }}>
           {[1, 2, 3].map(s => (
-            <div key={s} style={{
-              width: s === step ? 24 : 8, height: 8,
-              borderRadius: 4,
-              background: s === step ? 'var(--brand-dark)' : 'var(--bg-hover)',
-              transition: 'all 0.3s',
-            }} />
+            <div key={s}
+              className={`patient-onboarding__dot${s === step ? ' patient-onboarding__dot--current' : ''}`}
+              style={{
+                width: s === step ? 24 : 8, height: 8,
+                borderRadius: 4,
+                transition: 'all 0.3s',
+              }} />
           ))}
         </div>
 
@@ -314,10 +315,11 @@ const subtext = {
   fontFamily: 'var(--font-body)', lineHeight: 1.7, margin: 0,
 };
 
+// Colours come from .patient-onboarding__start in index.css, which flips them
+// for the dark theme — an inline colour here would override that.
 const primaryBtn = {
   flex: 1, border: 'none', borderRadius: 10,
   padding: '13px 18px', fontSize: 15, fontWeight: 600,
-  color: 'var(--text-on-brand-dark)', background: 'var(--brand-dark)',
   cursor: 'pointer', fontFamily: 'var(--font-body)',
 };
 
