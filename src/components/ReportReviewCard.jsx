@@ -586,7 +586,10 @@ function ReviewPanel({ item, onDone }) {
         <label key={a.id} className="card-row" style={{ cursor: 'pointer', alignItems: 'flex-start', gap: 10 }}>
           <input type="checkbox" checked={accepted.includes(a.id)} onChange={() => toggle(a.id)} style={{ marginTop: 3 }} />
           <div className="card-row-body">
-            <div className="card-row-title">{a.title} <span className="badge badge-unknown">{a.priority}</span></div>
+            <div className="card-row-title">
+              {a.title} <span className="badge badge-unknown">{a.priority}</span>
+              {a.source === 'PATIENT_PLAN' && <span className="badge badge-confirmed" title="This is also on the action items the patient sees">On patient's plan</span>}
+            </div>
             <div className="card-row-meta">{[a.detail, a.timeframe].filter(Boolean).join(' · ')}</div>
           </div>
         </label>
