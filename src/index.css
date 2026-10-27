@@ -7835,3 +7835,7 @@ button.test-chip:hover { background: var(--bg-hover); }
   .mk-main__title { font-size: 20px; }
   .mk-grid { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* Field-level validation (server `errors` map or client checks) */
+.form-input.is-invalid, .form-select.is-invalid { border-color: var(--red); }
+.form-error { margin-top: 4px; font-size: 12px; color: var(--red); }
