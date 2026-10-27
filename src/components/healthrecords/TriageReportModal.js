@@ -37,6 +37,7 @@ import {
 } from '../../utils/triageUtils';
 import { buildWhatsAppDraft, openWhatsAppDraft } from '../../utils/whatsappUtils';
 import { watiAPI } from '../../services/api';
+import ReportReviewStatus from '../ReportReviewStatus';
 
 // ErrorBoundary for Disease Risk tab — Layer 1 IP surface.
 // claudeRawResponse parsing involves multiple steps; any failure degrades gracefully.
@@ -3057,6 +3058,9 @@ export default function TriageReportModal({
             )}
           </div>
           )}
+
+          {/* Staff only: has the navigator / doctor reviewed this report yet? */}
+          {!readOnlyProp && <ReportReviewStatus triageResultId={triageResult.id} />}
 
           {/* Tabs */}
           <div className="tabs-bar rpt-tabs">

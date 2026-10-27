@@ -18,6 +18,10 @@ export const reportReviewAPI = {
   // drawDate, riskLevel, riskScore, outcome, note, acceptedActionCount, reviewedAt }
   reviewed: () => api.get('/report-reviews/reviewed'),
 
+  // GET /api/report-reviews/status/{triageResultId} -> { navigator, doctor }, each
+  // { role, reviewed, outcome, reviewerName, reviewedAt }: who has reviewed one report.
+  status: (triageResultId) => api.get(`/report-reviews/status/${triageResultId}`),
+
   // GET /api/report-reviews/lifestyle (doctor only) -> { pending: [], reviewed: [] }
   // of AI lifestyle points ("recommendations"). Accepting or rejecting one goes
   // through doctorLifestyleItemAPI, the same call the patient record screen uses.
