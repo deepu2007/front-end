@@ -512,25 +512,15 @@ ${titleBlock(`${sMarkers} / Markers`, 'Your healthy foundation', i === 0 && !opt
 
   // ── staff: disease risk + intervention window ───────────────────────────
   if (staff) {
-    const lc = (m) => String(m.name || '').toLowerCase();
-    const tone = (pct, hi, mid) => (pct >= hi ? 'bad' : pct >= mid ? 'warn' : 'good');
+    // The same estimates the Disease Risk tab shows (triageUtils.buildDiseaseRisks) — this used to be a second copy of the formula
+    // that was fed a different marker list and printed 16% where the screen said 80%.
     const TONE = { bad: ['#bd5c56', 'High'], warn: ['#9d7129', 'Elevated'], good: ['#347453', 'Low'] };
-    const riskCard = (kicker, title, pct, t, detail) => `
-<div class="dr"><div class="kick">${esc(kicker)}</div><div class="dr-t">${esc(title)}</div>
-  <div class="dr-v" style="color:${TONE[t][0]}">${pct}%</div><span class="chip ${t === 'bad' ? 'red' : t === 'warn' ? 'amber' : 'good'}">${TONE[t][1]}</span>
-  <p class="body" style="margin-top:6pt">${esc(detail)}</p></div>`;
-    const cards = [];
-    const cvd = markers.filter(m => ['ldl', 'hdl', 'triglyceride', 'cholesterol', 'crp', 'apob', 'homocysteine'].some(k => lc(m).includes(k)));
-    if (cvd.length) {
-      const pct = Math.min(Math.round((Number.isFinite(riskNum) ? riskNum : 0) * 0.35), 95);
-      cards.push(riskCard('10-year ASCVD', 'Cardiovascular disease', pct, tone(pct, 60, 35), `Based on: ${cvd.map(m => `${friendlyName(m.name)} ${m.value}`).join(', ')}`));
-    }
-    const met = markers.filter(m => ['glucose', 'hba1c', 'insulin', 'homa', 'triglyceride', 'hdl'].some(k => lc(m).includes(k)));
-    if (met.length) {
-      const bad = met.filter(m => m.status !== 'good').length;
-      const pct = Math.min(Math.round(bad / Math.max(met.length, 1) * 80), 85);
-      cards.push(riskCard('Current presence', 'Metabolic syndrome', pct, tone(pct, 50, 25), `${bad} of ${met.length} metabolic markers are outside the optimal range.`));
-    }
+    const toneOf = (r) => (r.band === 'High' ? 'bad' : r.band === 'Low' ? 'good' : 'warn');
+    const riskCard = (r) => { const t = toneOf(r); return `
+<div class="dr"><div class="kick">${esc(r.window)}</div><div class="dr-t">${esc(r.name)}</div>
+  <div class="dr-v" style="color:${TONE[t][0]}">${r.pct}%</div><span class="chip ${t === 'bad' ? 'red' : t === 'warn' ? 'amber' : 'good'}">${esc(r.band)}</span>
+  <p class="body" style="margin-top:6pt">${esc(cut(r.summary || '', 420))}</p></div>`; };
+    const cards = buildDiseaseRisks(triage, markers).risks.map(riskCard);
     const ivDate = triage?.interventionStartDate || patient?.interventionStartDate || null;
     addPage('', 'Disease risk', `
 ${titleBlock(`${sRisk} / Disease risk`, 'What the markers point to')}

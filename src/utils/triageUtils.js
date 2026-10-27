@@ -261,10 +261,12 @@ export function buildDiseaseRisks(triage, markers = []) {
     const bad  = metDrivers.filter(m => _statusCls(m.status) === 'bad').length;
     const warn = metDrivers.filter(m => _statusCls(m.status) === 'warn').length;
     const metScore = bad + warn * 0.5;
-    const metLevel = metScore >= 3 ? 'high' : metScore >= 1 ? 'moderate' : 'low';
+    const pct = Math.min(Math.round(metScore / metDrivers.length * 80), 90);
+    // Band from the percentage shown, so a 16% card can never read "Elevated".
+    const metLevel = pct >= 50 ? 'high' : pct >= 25 ? 'moderate' : 'low';
     risks.push({
       name: 'Metabolic Syndrome',
-      pct: Math.min(Math.round(metScore / metDrivers.length * 80), 90),
+      pct,
       band: metLevel === 'high' ? 'High' : metLevel === 'moderate' ? 'Elevated' : 'Low',
       color: metLevel,
       window: 'Estimated risk',

@@ -1594,7 +1594,9 @@ function TrajectoryTab({ triage, markers, history, healthRecord, patient, journe
 
 // ── Tab 05 — Convergence ──────────────────────────────────────────────────────
 
-function ConvergenceTab({ triage, markers }) {
+// riskMarkers: the full marker list. `markers` may have the optimal ones filtered out for display, but a risk estimate must not
+// depend on that toggle (the denominator changes), so Disease Risk is always computed from everything.
+function ConvergenceTab({ triage, markers, riskMarkers = markers }) {
 
   // The systems / patterns / root drivers / outcome model now comes from
   // triageUtils.buildConvergence, so the PDF export renders the same chain.
@@ -1602,7 +1604,7 @@ function ConvergenceTab({ triage, markers }) {
   // export shipped a five-row system summary that appears nowhere in this UI,
   // and the exported report was a different document rather than a shorter one.
   const { systems: sysGroups, patterns: PATTERNS, drivers: ALL_DRIVERS,
-          outcomes: OUTCOMES_MODEL, outOfRange, borderline } = buildConvergence(markers, buildDiseaseRisks(triage, markers).risks);
+          outcomes: OUTCOMES_MODEL, outOfRange, borderline } = buildConvergence(markers, buildDiseaseRisks(triage, riskMarkers).risks);
 
   const activeSysList = sysGroups.filter(s => s.markers.length > 0 || s.label === 'Sleep & Recovery');
   const activeDrivers = ALL_DRIVERS.filter(d => d.active);
@@ -2999,9 +3001,9 @@ export default function TriageReportModal({
                 ? <HealthScoreHero patient={patient} journey={journey} showGreeting={false} allowMetricToggle={!readOnly} />
                 : null} />}
             {tab === 'deterministic' && <DeterministicMarkersTab m3={m3Evidence} triage={triageResult} readOnly={readOnly} />}
-            {tab === 'risk' && !readOnly && <RiskErrorBoundary><RiskTab triage={triageResult} markers={markers} /></RiskErrorBoundary>}
+            {tab === 'risk' && !readOnly && <RiskErrorBoundary><RiskTab triage={triageResult} markers={allMarkers} /></RiskErrorBoundary>}
             {tab === 'trajectory'  && <TrajectoryTab  triage={triageResult} markers={markers} history={triageHistory} healthRecord={healthRecord} patient={patient} journey={journey} readOnly={readOnly} />}
-            {tab === 'convergence' && !readOnly && <ConvergenceTab triage={triageResult} markers={markers} />}
+            {tab === 'convergence' && !readOnly && <ConvergenceTab triage={triageResult} markers={markers} riskMarkers={allMarkers} />}
             {tab === 'actions'     && <ActionPlanTab  triage={triageResult} missing={allMissing} patientId={patient?.id} recordId={healthRecord?.id} navigatorId={navigatorId} patient={patient} drawDate={healthRecord?.drawDate} readOnly={readOnly} />}
             {tab === 'careplan' && !readOnly && <CarePlanTab triage={triageResult} />}
             {tab === 'lifestyle'   && <LifestyleTab   triage={triageResult} patientId={patient?.id} recordId={healthRecord?.id} audience={readOnly ? 'patient' : 'staff'} onLoaded={setLifestyleLive} />}
