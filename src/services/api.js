@@ -371,6 +371,13 @@ export const recordAPI = {
     api.delete(`/patients/${patientId}/records/${recordId}`),
 };
 
+// ─── Report feature switches ───────────────────────────────────────────────
+// Which optional parts of the health report the server has switched on
+// (previu.report.clinical-detail-enabled in application.properties).
+export const reportConfigAPI = {
+  get: () => api.get('/config/report'),
+};
+
 // ─── Pre-Call Briefing ─────────────────────────────────────────────────────
 export const preCallBriefingAPI = {
   get: (patientId) => api.get(`/patients/${patientId}/pre-call-briefing`),

@@ -35,6 +35,7 @@
 // Colours are literal hex: this window has no app stylesheet. They are declared
 // once, as custom properties on :root inside the document, below.
 
+import { isClinicalDetailEnabled } from './reportConfig';
 import {
   buildActionPlan,
   buildConvergence,
@@ -312,7 +313,10 @@ export const buildPatientPrintHtml = ({
   const sTraj = hasTrajectory ? num() : null;
   const sConv = staff ? num() : null;
   const sActions = num(), sLifestyle = num();
-  const sClin = staff ? num() : null;
+  // Clinical Detail is switched by previu.report.clinical-detail-enabled on the server (off by default); without it the section
+  // is left out and takes no number.
+  const showClinical = staff && isClinicalDetailEnabled();
+  const sClin = showClinical ? num() : null;
 
   const contents = staff ? [
     [sSummary, 'Clinical Summary', 'Risk score, alerts, findings and the recommendation.'],
@@ -322,7 +326,7 @@ export const buildPatientPrintHtml = ({
     [sConv, 'Convergence', 'How systems, patterns and root drivers connect.'],
     [sActions, 'Patient Action Items', 'The prioritised steps for the patient.'],
     [sLifestyle, 'Lifestyle', 'The lifestyle plan and who reviewed it.'],
-    [sClin, 'Clinical Detail', 'Navigator actions, safety, monitoring and continuity.'],
+    ...(showClinical ? [[sClin, 'Clinical Detail', 'Navigator actions, safety, monitoring and continuity.']] : []),
   ] : [
     [sSummary, 'Your Summary', 'Your overall result and what to look at first.'],
     [sMarkers, 'Markers', showOptimal ? 'Every marker grouped by how much attention it needs.' : 'The markers that need attention or are worth watching.'],
@@ -751,7 +755,7 @@ ${titleBlock(`${sLifestyle} / Lifestyle`, 'Your lifestyle plan')}
   }
 
   // ── staff: clinical detail (layers 11-16) ───────────────────────────────
-  if (staff) {
+  if (showClinical) {
     let l11 = null;
     try { l11 = JSON.parse(String(triage?.claudeRawResponse || '{}').replace(/```json|```/g, '').trim())?.layers_11_18 || null; } catch { l11 = null; }
     const has = l11 && (l11.intervention_plan || l11.clinical_briefing || l11.safety_flags || l11.monitoring_protocol || l11.memory_integration || l11.communication_protocol);

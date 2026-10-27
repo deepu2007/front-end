@@ -15,6 +15,7 @@ import { useAuth } from '../../context/AuthContext';
 import { resolveNavigatorId } from '../../utils/currentNavigator';
 import PatientConfoundsTab from './PatientConfoundsTab';
 import { buildPrintHtml } from '../../utils/triageReportPrint';
+import { useReportConfig } from '../../utils/reportConfig';
 import {
   buildConvergence,
   buildDiseaseRisks,
@@ -2741,6 +2742,7 @@ export default function TriageReportModal({
   }, [user, readOnly]);
 
   useEffect(() => { injectCss(); }, []);
+  const { clinicalDetailEnabled } = useReportConfig();
 
   useEffect(() => {
     if (asPage) return undefined;
@@ -2848,6 +2850,8 @@ export default function TriageReportModal({
   const hasPriorDraws = Array.isArray(triageHistory) && triageHistory.length > 0;
   const TABS = ALL_TABS
     .filter(t => t.id !== 'trajectory' || hasPriorDraws)
+    // Clinical Detail is switched by previu.report.clinical-detail-enabled on the server (off by default).
+    .filter(t => t.id !== 'careplan' || clinicalDetailEnabled)
     .map((t, idx) => ({ ...t, n: String(idx + 1).padStart(2, '0') }));
 
   // Count on the Action items tab: same source ActionPlanTab renders from.
@@ -3005,7 +3009,7 @@ export default function TriageReportModal({
             {tab === 'trajectory'  && <TrajectoryTab  triage={triageResult} markers={markers} history={triageHistory} healthRecord={healthRecord} patient={patient} journey={journey} readOnly={readOnly} />}
             {tab === 'convergence' && !readOnly && <ConvergenceTab triage={triageResult} markers={markers} riskMarkers={allMarkers} />}
             {tab === 'actions'     && <ActionPlanTab  triage={triageResult} missing={allMissing} patientId={patient?.id} recordId={healthRecord?.id} navigatorId={navigatorId} patient={patient} drawDate={healthRecord?.drawDate} readOnly={readOnly} />}
-            {tab === 'careplan' && !readOnly && <CarePlanTab triage={triageResult} />}
+            {tab === 'careplan' && !readOnly && clinicalDetailEnabled && <CarePlanTab triage={triageResult} />}
             {tab === 'lifestyle'   && <LifestyleTab   triage={triageResult} patientId={patient?.id} recordId={healthRecord?.id} audience={readOnly ? 'patient' : 'staff'} onLoaded={setLifestyleLive} />}
             {tab === 'confounds' && !readOnly && (
               <PatientConfoundsTab

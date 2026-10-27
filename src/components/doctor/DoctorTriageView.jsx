@@ -20,6 +20,7 @@
 
 import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useReportConfig } from '../../utils/reportConfig';
 import TriageReportModal, {
   OverviewTab, DeterministicMarkersTab, RiskTab, TrajectoryTab,
   ConvergenceTab, ActionPlanTab, CarePlanTab,
@@ -1184,6 +1185,7 @@ export default function DoctorTriageView({
   const navigate = useNavigate();
   // Optimal markers are left out of the PDF unless this is ticked.
   const [showOptimal, setShowOptimal] = useState(false);
+  const { clinicalDetailEnabled } = useReportConfig();
 
   const ALL_TABS = [
     { id: 'overview',      n: '01', label: 'Overview' },
@@ -1275,6 +1277,8 @@ export default function DoctorTriageView({
   // no earlier draw, and renumber the rest so the strip never skips a number.
   const TABS = ALL_TABS
     .filter(t => t.id !== 'trajectory' || triageHistory.length > 0)
+    // Clinical Detail is switched by previu.report.clinical-detail-enabled on the server (off by default).
+    .filter(t => t.id !== 'careplan' || clinicalDetailEnabled)
     .map((t, idx) => ({ ...t, n: String(idx + 1).padStart(2, '0') }));
 
   const healthRecord = {
@@ -1438,7 +1442,7 @@ export default function DoctorTriageView({
           />
         )}
 
-        {tab === 'careplan' && (
+        {tab === 'careplan' && clinicalDetailEnabled && (
           <CarePlanTab triage={triageResult} />
         )}
 
