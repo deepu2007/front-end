@@ -38,6 +38,7 @@
 import {
   buildActionPlan,
   buildConvergence,
+  buildDiseaseRisks,
   deserializeCheckedState,
   deserializeActionPlan,
   buildMarkerChartData,
@@ -689,7 +690,7 @@ ${insightGood.length || insightBad.length ? `<div class="insight">
 
   // ── staff: convergence ──────────────────────────────────────────────────
   if (staff) {
-    const cv = buildConvergence(markers);
+    const cv = buildConvergence(markers, buildDiseaseRisks(triage, markers).risks);
     const sevOf = (m) => (m.status === 'bad' ? 'bad' : m.status === 'warn' ? 'warn' : 'good');
     const lvTone = (lvl) => (lvl === 'danger' ? 'bad' : lvl === 'warn' ? 'warn' : 'good');
     const colour = { bad: '#bd5c56', warn: '#9d7129', good: '#347453', off: '#8a958f' };
@@ -702,15 +703,15 @@ ${insightGood.length || insightBad.length ? `<div class="insight">
     const patRows = cv.patterns.map(pt => row(pt.label, pt.v, lvTone(pt.level))).join('');
     const drvRows = cv.drivers.map(dr => row(String(dr.label).replace(/\n/g, ' ') + (dr.active ? '' : ' · not indicated'),
       dr.active ? `${dr.v} — feeds ${dr.feeds.join(', ')}` : dr.v, dr.active ? 'bad' : 'off')).join('');
-    const outRows = cv.outcomes.map(o => row(String(o.label).replace(/\n/g, ' '), o.active ? 'Indicated by an active root driver' : 'Not currently indicated', o.active ? 'bad' : 'off')).join('');
+    const outRows = cv.outcomes.map(o => row(o.name, o.why, o.active ? 'bad' : 'off')).join('');
     addPage('', 'Convergence', `
 ${titleBlock(`${sConv} / Convergence`, "Biomarkers don't move alone", cv.outOfRange.length || cv.borderline.length
   ? chip(`${cv.outOfRange.length} critical · ${cv.borderline.length} borderline`, cv.outOfRange.length ? 'red' : 'amber', false) : chip('All within range', 'good', false))}
-<p class="lead">Sleep, inflammation, glucose and cardiovascular risk move together long before symptoms appear. Read left to right: biomarkers, the patterns they form, the root drivers beneath them, and the outcomes they can lead to.</p>
+<p class="lead">Sleep, inflammation, glucose and cardiovascular risk move together long before symptoms appear. Read left to right: biomarkers, the patterns they form, the root drivers beneath them, and the areas of health they can affect.</p>
 <div class="gcard"><div class="grp-h"><span>Biomarker systems</span></div>${sysRows}</div>
 <div class="gcard"><div class="grp-h"><span>Patterns</span></div>${patRows}</div>
 <div class="gcard"><div class="grp-h"><span>Root drivers</span></div>${drvRows}</div>
-<div class="gcard"><div class="grp-h"><span>Outcome risks</span></div>${outRows}</div>`);
+<div class="gcard"><div class="grp-h"><span>Areas affected</span></div>${outRows}</div>`);
   }
 
   // ── 04 action items + 05 lifestyle ─────────────────────────────────────
