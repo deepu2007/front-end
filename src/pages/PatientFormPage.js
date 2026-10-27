@@ -21,6 +21,7 @@ export default function PatientFormPage() {
   const [doctors, setDoctors] = useState([]);
   const [saving,  setSaving]  = useState(false);
   const [error,   setError]   = useState('');
+  const [fieldErrors, setFieldErrors] = useState({});
   const [patCode, setPatCode] = useState('');
   // Set only when the server generated a login password for this new patient.
   // While it is set the form stays put instead of navigating to the record, so
@@ -55,6 +56,7 @@ export default function PatientFormPage() {
 
   const set = (k) => (e) => {
     const val = e.target.value;
+    setFieldErrors(fe => (fe[k] ? { ...fe, [k]: undefined } : fe));
     setForm(f => ({
       ...f,
       [k]: val,
@@ -64,8 +66,19 @@ export default function PatientFormPage() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    setSaving(true);
     setError('');
+    // Mirror the backend's phone rule so the user is told which field is wrong
+    // before the round trip: optional +, then 10-15 digits.
+    const phoneOk = (v) => /^\+?[0-9]{10,15}$/.test((v || '').replace(/[\s-]/g, ''));
+    const local = {};
+    if (!phoneOk(form.phone)) local.phone = 'Enter a valid phone number (10–15 digits, optional leading +)';
+    if (!phoneOk(form.emergencyContactPhone)) local.emergencyContactPhone = 'Enter a valid phone number (10–15 digits, optional leading +)';
+    setFieldErrors(local);
+    if (Object.keys(local).length) {
+      setError('Please fix the highlighted fields.');
+      return;
+    }
+    setSaving(true);
     try {
       if (isEdit) {
         await patientAPI.update(id, form);
@@ -87,7 +100,13 @@ export default function PatientFormPage() {
         navigate(`/patients/${newId}`);
       }
     } catch (err) {
-      setError(err.response?.data?.message || 'Failed to save patient. Please check the form.');
+      const fe = err.response?.data?.errors;
+      if (fe && typeof fe === 'object') {
+        setFieldErrors(fe);
+        setError('Please fix the highlighted fields: ' + Object.values(fe).join('; '));
+      } else {
+        setError(err.response?.data?.message || 'Failed to save patient. Please check the form.');
+      }
       setSaving(false);
     }
   };
@@ -196,7 +215,8 @@ export default function PatientFormPage() {
           <div className="form-grid">
             <div className="form-group">
               <label className="form-label">Mobile Number <span className="required">*</span></label>
-              <input className="form-input" value={form.phone} onChange={set('phone')} placeholder="+91 XXXXX XXXXX" required />
+              <input className={`form-input${fieldErrors.phone ? ' is-invalid' : ''}`} value={form.phone} onChange={set('phone')} placeholder="+91 XXXXX XXXXX" required />
+              {fieldErrors.phone && <div className="form-error">{fieldErrors.phone}</div>}
             </div>
 <div className="form-group">
               <label className="form-label">Email Address <span className="required">*</span></label>
@@ -208,7 +228,8 @@ export default function PatientFormPage() {
             </div>
             <div className="form-group">
               <label className="form-label">Emergency Contact Phone <span className="required">*</span></label>
-              <input className="form-input" value={form.emergencyContactPhone} onChange={set('emergencyContactPhone')} placeholder="+91 XXXXX XXXXX" required />
+              <input className={`form-input${fieldErrors.emergencyContactPhone ? ' is-invalid' : ''}`} value={form.emergencyContactPhone} onChange={set('emergencyContactPhone')} placeholder="+91 XXXXX XXXXX" required />
+              {fieldErrors.emergencyContactPhone && <div className="form-error">{fieldErrors.emergencyContactPhone}</div>}
             </div>
             <div className="form-group">
               <label className="form-label">Relationship</label>
