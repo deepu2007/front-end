@@ -4,7 +4,7 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { healthRecordAPI } from '../../services/api';
-import { useAutoTriage, TRIAGE_STAGES, isScanImage } from './useAutoTriage';
+import { useAutoTriage, useInflightTriage, TRIAGE_STAGES, isScanImage } from './useAutoTriage';
 import PhotoQualityNotice, { usePhotoQuality } from './PhotoQualityNotice';
 import PhotoCapture from './PhotoCapture';
 import IdentityMismatchModal from './IdentityMismatchModal';
@@ -683,6 +683,13 @@ export default function HealthRecordsTab({ patient, autoOpenRecordId = null }) {
     identityMismatch, runAutoTriage, confirmIdentityMismatch, cancelIdentityMismatch,
     reset: resetTriage,
   } = useAutoTriage();
+
+  // A triage this tab started before the navigator switched away is still running in the background (see useInflightTriage); adopt
+  // it on return so its progress bar shows again. When this instance started the run itself, its own state stays authoritative.
+  const inflight = useInflightTriage();
+  const adoptedRun = !triagingRecordId && inflight ? inflight : null;
+  const bannerRecordId = triagingRecordId || adoptedRun?.recordId || null;
+  const bannerStage = triagingRecordId ? autoTriageStage : adoptedRun?.stage;
   const triageClearTimer = useRef(null);
 
   // Cleanup timer on unmount to prevent setState-after-unmount warning
@@ -708,9 +715,16 @@ export default function HealthRecordsTab({ patient, autoOpenRecordId = null }) {
 
   useEffect(() => { loadRecords(); }, [loadRecords]);
 
+  // The adopted run settled (or moved on to another record): refresh so the row shows its result.
+  const adoptedRecordId = adoptedRun?.recordId;
+  useEffect(() => {
+    if (!adoptedRecordId) return undefined;
+    return () => { loadRecords(); };
+  }, [adoptedRecordId, loadRecords]);
+
   // While the server is triaging any record, keep the list fresh so the row turns into its new result by itself. Stops after about ten
   // minutes (a record stuck there is the retry scheduler's to deal with, not worth polling for ever).
-  const serverRunning = records.some(r => SERVER_RUNNING.includes(r.processingStatus) && r.id !== triagingRecordId);
+  const serverRunning = records.some(r => SERVER_RUNNING.includes(r.processingStatus) && r.id !== bannerRecordId);
   useEffect(() => {
     if (!serverRunning) return undefined;
     let ticks = 0;
@@ -764,7 +778,7 @@ export default function HealthRecordsTab({ patient, autoOpenRecordId = null }) {
   // identity-mismatch modal appeared — before the user answered it — because
   // handleUploaded's/handleRerunTriage's unconditional resetTriage() call
   // wiped the first pending confirmation out from under the still-open modal.
-  const pipelineBusy = isTriaging || autoTriageStage === 'AWAITING_IDENTITY_CONFIRMATION';
+  const pipelineBusy = isTriaging || !!adoptedRun || autoTriageStage === 'AWAITING_IDENTITY_CONFIRMATION';
 
   const handleUploaded = async (newRecord, file) => {
     // Add record to list immediately so user sees it right away
@@ -1129,16 +1143,16 @@ export default function HealthRecordsTab({ patient, autoOpenRecordId = null }) {
                   isRetrying={retryingRecordId === record.id}
                   onResolveMismatch={handleOpenResolveMismatch}
                   isResolvingMismatch={resolvingMismatchRecordId === record.id}
-                  triageBusy={triagingRecordId === record.id && isTriaging}
+                  triageBusy={bannerRecordId === record.id && (triagingRecordId ? isTriaging : !!adoptedRun)}
                 />
-                {SERVER_RUNNING.includes(record.processingStatus) && triagingRecordId !== record.id && (
+                {SERVER_RUNNING.includes(record.processingStatus) && bannerRecordId !== record.id && (
                   <div style={{ padding: '0 14px 10px' }}><ServerTriageBanner /></div>
                 )}
-                {triagingRecordId === record.id && (
+                {bannerRecordId === record.id && (
                   <div style={{ padding: '0 14px 10px' }}>
                     <TriageProgressBanner
                       recordId={record.id}
-                      stage={autoTriageStage}
+                      stage={bannerStage}
                       triageError={autoTriageError}
                     />
                   </div>
