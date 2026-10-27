@@ -35,9 +35,11 @@
 // Colours are literal hex: this window has no app stylesheet. They are declared
 // once, as custom properties on :root inside the document, below.
 
+import { isClinicalDetailEnabled } from './reportConfig';
 import {
   buildActionPlan,
   buildConvergence,
+  buildDiseaseRisks,
   deserializeCheckedState,
   deserializeActionPlan,
   buildMarkerChartData,
@@ -311,7 +313,10 @@ export const buildPatientPrintHtml = ({
   const sTraj = hasTrajectory ? num() : null;
   const sConv = staff ? num() : null;
   const sActions = num(), sLifestyle = num();
-  const sClin = staff ? num() : null;
+  // Clinical Detail is switched by previu.report.clinical-detail-enabled on the server (off by default); without it the section
+  // is left out and takes no number.
+  const showClinical = staff && isClinicalDetailEnabled();
+  const sClin = showClinical ? num() : null;
 
   const contents = staff ? [
     [sSummary, 'Clinical Summary', 'Risk score, alerts, findings and the recommendation.'],
@@ -321,7 +326,7 @@ export const buildPatientPrintHtml = ({
     [sConv, 'Convergence', 'How systems, patterns and root drivers connect.'],
     [sActions, 'Patient Action Items', 'The prioritised steps for the patient.'],
     [sLifestyle, 'Lifestyle', 'The lifestyle plan and who reviewed it.'],
-    [sClin, 'Clinical Detail', 'Navigator actions, safety, monitoring and continuity.'],
+    ...(showClinical ? [[sClin, 'Clinical Detail', 'Navigator actions, safety, monitoring and continuity.']] : []),
   ] : [
     [sSummary, 'Your Summary', 'Your overall result and what to look at first.'],
     [sMarkers, 'Markers', showOptimal ? 'Every marker grouped by how much attention it needs.' : 'The markers that need attention or are worth watching.'],
@@ -511,25 +516,15 @@ ${titleBlock(`${sMarkers} / Markers`, 'Your healthy foundation', i === 0 && !opt
 
   // ── staff: disease risk + intervention window ───────────────────────────
   if (staff) {
-    const lc = (m) => String(m.name || '').toLowerCase();
-    const tone = (pct, hi, mid) => (pct >= hi ? 'bad' : pct >= mid ? 'warn' : 'good');
+    // The same estimates the Disease Risk tab shows (triageUtils.buildDiseaseRisks) — this used to be a second copy of the formula
+    // that was fed a different marker list and printed 16% where the screen said 80%.
     const TONE = { bad: ['#bd5c56', 'High'], warn: ['#9d7129', 'Elevated'], good: ['#347453', 'Low'] };
-    const riskCard = (kicker, title, pct, t, detail) => `
-<div class="dr"><div class="kick">${esc(kicker)}</div><div class="dr-t">${esc(title)}</div>
-  <div class="dr-v" style="color:${TONE[t][0]}">${pct}%</div><span class="chip ${t === 'bad' ? 'red' : t === 'warn' ? 'amber' : 'good'}">${TONE[t][1]}</span>
-  <p class="body" style="margin-top:6pt">${esc(detail)}</p></div>`;
-    const cards = [];
-    const cvd = markers.filter(m => ['ldl', 'hdl', 'triglyceride', 'cholesterol', 'crp', 'apob', 'homocysteine'].some(k => lc(m).includes(k)));
-    if (cvd.length) {
-      const pct = Math.min(Math.round((Number.isFinite(riskNum) ? riskNum : 0) * 0.35), 95);
-      cards.push(riskCard('10-year ASCVD', 'Cardiovascular disease', pct, tone(pct, 60, 35), `Based on: ${cvd.map(m => `${friendlyName(m.name)} ${m.value}`).join(', ')}`));
-    }
-    const met = markers.filter(m => ['glucose', 'hba1c', 'insulin', 'homa', 'triglyceride', 'hdl'].some(k => lc(m).includes(k)));
-    if (met.length) {
-      const bad = met.filter(m => m.status !== 'good').length;
-      const pct = Math.min(Math.round(bad / Math.max(met.length, 1) * 80), 85);
-      cards.push(riskCard('Current presence', 'Metabolic syndrome', pct, tone(pct, 50, 25), `${bad} of ${met.length} metabolic markers are outside the optimal range.`));
-    }
+    const toneOf = (r) => (r.band === 'High' ? 'bad' : r.band === 'Low' ? 'good' : 'warn');
+    const riskCard = (r) => { const t = toneOf(r); return `
+<div class="dr"><div class="kick">${esc(r.window)}</div><div class="dr-t">${esc(r.name)}</div>
+  <div class="dr-v" style="color:${TONE[t][0]}">${r.pct}%</div><span class="chip ${t === 'bad' ? 'red' : t === 'warn' ? 'amber' : 'good'}">${esc(r.band)}</span>
+  <p class="body" style="margin-top:6pt">${esc(cut(r.summary || '', 420))}</p></div>`; };
+    const cards = buildDiseaseRisks(triage, markers).risks.map(riskCard);
     const ivDate = triage?.interventionStartDate || patient?.interventionStartDate || null;
     addPage('', 'Disease risk', `
 ${titleBlock(`${sRisk} / Disease risk`, 'What the markers point to')}
@@ -689,7 +684,7 @@ ${insightGood.length || insightBad.length ? `<div class="insight">
 
   // ── staff: convergence ──────────────────────────────────────────────────
   if (staff) {
-    const cv = buildConvergence(markers);
+    const cv = buildConvergence(markers, buildDiseaseRisks(triage, markers).risks);
     const sevOf = (m) => (m.status === 'bad' ? 'bad' : m.status === 'warn' ? 'warn' : 'good');
     const lvTone = (lvl) => (lvl === 'danger' ? 'bad' : lvl === 'warn' ? 'warn' : 'good');
     const colour = { bad: '#bd5c56', warn: '#9d7129', good: '#347453', off: '#8a958f' };
@@ -702,15 +697,15 @@ ${insightGood.length || insightBad.length ? `<div class="insight">
     const patRows = cv.patterns.map(pt => row(pt.label, pt.v, lvTone(pt.level))).join('');
     const drvRows = cv.drivers.map(dr => row(String(dr.label).replace(/\n/g, ' ') + (dr.active ? '' : ' · not indicated'),
       dr.active ? `${dr.v} — feeds ${dr.feeds.join(', ')}` : dr.v, dr.active ? 'bad' : 'off')).join('');
-    const outRows = cv.outcomes.map(o => row(String(o.label).replace(/\n/g, ' '), o.active ? 'Indicated by an active root driver' : 'Not currently indicated', o.active ? 'bad' : 'off')).join('');
+    const outRows = cv.outcomes.map(o => row(o.name, o.why, o.active ? 'bad' : 'off')).join('');
     addPage('', 'Convergence', `
 ${titleBlock(`${sConv} / Convergence`, "Biomarkers don't move alone", cv.outOfRange.length || cv.borderline.length
   ? chip(`${cv.outOfRange.length} critical · ${cv.borderline.length} borderline`, cv.outOfRange.length ? 'red' : 'amber', false) : chip('All within range', 'good', false))}
-<p class="lead">Sleep, inflammation, glucose and cardiovascular risk move together long before symptoms appear. Read left to right: biomarkers, the patterns they form, the root drivers beneath them, and the outcomes they can lead to.</p>
+<p class="lead">Sleep, inflammation, glucose and cardiovascular risk move together long before symptoms appear. Read left to right: biomarkers, the patterns they form, the root drivers beneath them, and the areas of health they can affect.</p>
 <div class="gcard"><div class="grp-h"><span>Biomarker systems</span></div>${sysRows}</div>
 <div class="gcard"><div class="grp-h"><span>Patterns</span></div>${patRows}</div>
 <div class="gcard"><div class="grp-h"><span>Root drivers</span></div>${drvRows}</div>
-<div class="gcard"><div class="grp-h"><span>Outcome risks</span></div>${outRows}</div>`);
+<div class="gcard"><div class="grp-h"><span>Areas affected</span></div>${outRows}</div>`);
   }
 
   // ── 04 action items + 05 lifestyle ─────────────────────────────────────
@@ -760,7 +755,7 @@ ${titleBlock(`${sLifestyle} / Lifestyle`, 'Your lifestyle plan')}
   }
 
   // ── staff: clinical detail (layers 11-16) ───────────────────────────────
-  if (staff) {
+  if (showClinical) {
     let l11 = null;
     try { l11 = JSON.parse(String(triage?.claudeRawResponse || '{}').replace(/```json|```/g, '').trim())?.layers_11_18 || null; } catch { l11 = null; }
     const has = l11 && (l11.intervention_plan || l11.clinical_briefing || l11.safety_flags || l11.monitoring_protocol || l11.memory_integration || l11.communication_protocol);

@@ -15,8 +15,10 @@ import { useAuth } from '../../context/AuthContext';
 import { resolveNavigatorId } from '../../utils/currentNavigator';
 import PatientConfoundsTab from './PatientConfoundsTab';
 import { buildPrintHtml } from '../../utils/triageReportPrint';
+import { useReportConfig } from '../../utils/reportConfig';
 import {
   buildConvergence,
+  buildDiseaseRisks,
   buildTrajectoryProjection,
   buildYScale,
   isHigherBetter,
@@ -1230,114 +1232,11 @@ function DeterministicMarkersTab({ m3, triage, readOnly = false }) {
 // ── Tab 03 — Disease Risk ─────────────────────────────────────────────────────
 
 function RiskTab({ triage, markers }) {
-  // Derive risk estimates from marker data
-  const score = triage.consensusRiskScore ?? 0;
-  const level = rl(triage.consensusRiskLevel);
-
-  const badCount  = markers.filter(m => m.status === 'bad').length;
-  const warnCount = markers.filter(m => m.status === 'warn').length;
-
-  // ── Disease Risk: prefer claudeRawResponse.diseaseRisks when available ──────
-  // v5.4 prompt instructs Claude to include a diseaseRisks array in the response.
-  // This provides AI-computed risk probabilities per disease category.
-  // Falls back to marker-derived logic for legacy records (v5.3 and earlier).
-  const claudeResult   = parseJson(triage.claudeRawResponse);
-  const organThreat    = claudeResult?.organ_threat;
-  const claudeRisks    = claudeResult?.diseaseRisks || claudeResult?.disease_risks || [];
-
-  const buildFromClaude = (claudeRisks.length >= 1);
-
-  // Build disease risk cards from claudeRawResponse when available
-  let risks = [];
-
-  if (buildFromClaude) {
-    risks = claudeRisks.map(r => {
-      const pct = typeof r.probability === 'number' ? Math.round(r.probability * 100)
-                : typeof r.risk        === 'number' ? Math.round(r.risk)
-                : typeof r.percentage  === 'number' ? Math.round(r.percentage)
-                : 0;
-      const band  = pct >= 70 ? 'High' : pct >= 40 ? 'Elevated' : pct >= 20 ? 'Borderline' : 'Low';
-      const color = pct >= 70 ? 'high' : pct >= 40 ? 'moderate' : 'low';
-      // Map drivers from marker names if provided
-      const drivers = (r.markers || r.drivers || r.contributors || [])
-        .slice(0, 5)
-        .map(m => {
-          if (typeof m === 'string') return { name: m, w: 'info' };
-          const mObj  = markers.find(mk => mk.name?.toLowerCase().includes((m.name || m).toLowerCase()));
-          return { name: m.name || m.marker || m, w: mObj ? statusCls(mObj.status) : 'info' };
-        });
-      return {
-        name: r.disease || r.name || r.category,
-        pct,
-        band,
-        color,
-        window: r.window || r.timeframe || '10-year estimated',
-        baseline: r.baseline || r.populationAvg || 'Population average',
-        summary: r.summary || r.description || r.detail || '',
-        contributors: drivers,
-      };
-    }).filter(r => r.name);
-  }
-
-  // Build disease risk cards from available marker signals (legacy fallback)
-  const hasMarker = (name) => markers.some(m => m.name?.toLowerCase().includes(name.toLowerCase()));
-  const getMarker = (name) => markers.find(m => m.name?.toLowerCase().includes(name.toLowerCase()));
-
-  if (!buildFromClaude) {
-
-  // CVD
-  const cvdDrivers = markers.filter(m =>
-    ['ldl','hdl','triglyceride','cholesterol','crp','troponin','bnp','apob','homocysteine'].some(k => m.name?.toLowerCase().includes(k))
-  );
-  if (cvdDrivers.length > 0 || hasMarker('ldl') || hasMarker('crp')) {
-    risks.push({
-      name: 'Cardiovascular Disease',
-      pct: Math.min(Math.round(score * 0.35), 95),
-      band: level === 'high' ? 'Elevated' : level === 'moderate' ? 'Borderline' : 'Low',
-      color: level,
-      window: '10-year ASCVD',
-      baseline: '8% population avg',
-      summary: triage.claudeKeyFindings || 'Based on available lipid and inflammatory markers.',
-      contributors: cvdDrivers.slice(0,5).map(m => ({ name:`${m.name} ${m.value ?? ''}`, w: statusCls(m.status) })),
-    });
-  }
-
-  // Metabolic
-  const metDrivers = markers.filter(m =>
-    ['glucose','hba1c','insulin','homa','triglyceride','hdl'].some(k => m.name?.toLowerCase().includes(k))
-  );
-  if (metDrivers.length > 0) {
-    const metScore = metDrivers.filter(m => m.status !== 'good').length;
-    const metLevel = metScore >= 3 ? 'high' : metScore >= 1 ? 'moderate' : 'low';
-    risks.push({
-      name: 'Metabolic Syndrome',
-      pct: Math.min(Math.round(metScore / Math.max(metDrivers.length,1) * 80), 90),
-      band: metLevel === 'high' ? 'High' : metLevel === 'moderate' ? 'Elevated' : 'Low',
-      color: metLevel,
-      window: 'Estimated risk',
-      baseline: 'NCEP criteria',
-      summary: `${metScore} of ${metDrivers.length} metabolic markers are outside optimal range.`,
-      contributors: metDrivers.slice(0,4).map(m => ({ name:`${m.name} ${m.value ?? ''}`, w: statusCls(m.status) })),
-    });
-  }
-
-  // Renal
-  const renalDrivers = markers.filter(m => ['egfr','creatinine','urea','kidney','uacr'].some(k => m.name?.toLowerCase().includes(k)));
-  if (renalDrivers.length > 0) {
-    const rBad = renalDrivers.filter(m => m.status !== 'good').length;
-    risks.push({
-      name: 'Chronic Kidney Disease',
-      pct: Math.min(Math.round(rBad / Math.max(renalDrivers.length,1) * 40), 60),
-      band: rBad > 0 ? 'Low–Moderate' : 'Low',
-      color: rBad > 0 ? 'moderate' : 'low',
-      window: '10-year CKD-3',
-      baseline: '7% age-matched',
-      summary: `${rBad} renal marker${rBad !== 1 ? 's' : ''} outside optimal range.`,
-      contributors: renalDrivers.map(m => ({ name:`${m.name} ${m.value ?? ''}`, w: statusCls(m.status) })),
-    });
-  }
-
-  } // end if (!buildFromClaude)
+  // Disease Risk cards come from triageUtils.buildDiseaseRisks (the AI's per-disease estimates, else a marker-based fallback for
+  // older records) so the Convergence tab and the PDF export read the same numbers.
+  const claudeResult = parseJson(triage.claudeRawResponse);
+  const organThreat  = claudeResult?.organ_threat;
+  const { risks, fromClaude: buildFromClaude } = buildDiseaseRisks(triage, markers);
 
   // Organ threat banner — shown when v5.4 organ_threat.present = true
   const showOrganThreat = organThreat?.present === true;
@@ -1696,7 +1595,9 @@ function TrajectoryTab({ triage, markers, history, healthRecord, patient, journe
 
 // ── Tab 05 — Convergence ──────────────────────────────────────────────────────
 
-function ConvergenceTab({ triage, markers }) {
+// riskMarkers: the full marker list. `markers` may have the optimal ones filtered out for display, but a risk estimate must not
+// depend on that toggle (the denominator changes), so Disease Risk is always computed from everything.
+function ConvergenceTab({ triage, markers, riskMarkers = markers }) {
 
   // The systems / patterns / root drivers / outcome model now comes from
   // triageUtils.buildConvergence, so the PDF export renders the same chain.
@@ -1704,7 +1605,7 @@ function ConvergenceTab({ triage, markers }) {
   // export shipped a five-row system summary that appears nowhere in this UI,
   // and the exported report was a different document rather than a shorter one.
   const { systems: sysGroups, patterns: PATTERNS, drivers: ALL_DRIVERS,
-          outcomes: OUTCOMES_MODEL, outOfRange, borderline } = buildConvergence(markers);
+          outcomes: OUTCOMES_MODEL, outOfRange, borderline } = buildConvergence(markers, buildDiseaseRisks(triage, riskMarkers).risks);
 
   const activeSysList = sysGroups.filter(s => s.markers.length > 0 || s.label === 'Sleep & Recovery');
   const activeDrivers = ALL_DRIVERS.filter(d => d.active);
@@ -1780,14 +1681,14 @@ function ConvergenceTab({ triage, markers }) {
     if (!d.active) return;
     outcomeItems.forEach((o, oi) => {
       if (outcomeActive(o)) {
-        const match = d.feeds.some(f => o.label.toLowerCase().replace('\n',' ').includes(f.toLowerCase().split(' ')[0]));
+        const match = d.feeds.includes(o.name);
         if (match) connectors.push(makePath(2, di, 3, oi, '#B08050', true));
       }
     });
   });
 
-  const colTitles = ['BIOMARKERS','PATTERNS','ROOT DRIVERS','OUTCOME RISKS'];
-  const colSubs   = ['Multiple systems','Hidden connections',"What's really causing",'Where it can lead'];
+  const colTitles = ['BIOMARKERS','PATTERNS','ROOT DRIVERS','AREAS AFFECTED'];
+  const colSubs   = ['Multiple systems','Hidden connections',"What's really causing",'Where to look closer'];
 
   // outOfRange / borderline now come from buildConvergence above.
 
@@ -2104,6 +2005,26 @@ function ConvergenceTab({ triage, markers }) {
                 <span key={j} className="rpt-badge warn" style={{ fontSize:9.5 }}>→ {f}</span>
               ))}
             </div>
+          </div>
+        ))}
+      </div>
+
+      {/* Areas affected — plain-language read-out of the right-hand column of the diagram */}
+      <div style={{ padding:'12px 14px', marginBottom:14, background:'var(--rpt-surface-2)',
+        border:'1px solid var(--rpt-line)', borderRadius:9 }}>
+        <div style={{ fontSize:10, fontWeight:700, textTransform:'uppercase', letterSpacing:'.1em',
+          color:'var(--rpt-navy)', fontFamily:'var(--rpt-fs)', marginBottom:4 }}>
+          Areas affected
+        </div>
+        <p style={{ fontSize:12, lineHeight:1.55, color:'var(--rpt-ink-3)', margin:'0 0 8px' }}>
+          These are the parts of health this patient's abnormal markers connect to. A highlighted area is a place to look more
+          closely, not a diagnosis. The Disease Risk tab has the estimated risk.
+        </p>
+        {OUTCOMES_MODEL.map(o => (
+          <div key={o.key} style={{ display:'flex', gap:8, fontSize:12, lineHeight:1.5, padding:'2px 0',
+            color: o.active ? 'var(--rpt-ink-2)' : 'var(--rpt-ink-4)' }}>
+            <strong style={{ minWidth:170, color: o.active ? 'var(--rpt-navy)' : 'var(--rpt-ink-4)' }}>{o.name}</strong>
+            <span>{o.why}</span>
           </div>
         ))}
       </div>
@@ -2821,6 +2742,7 @@ export default function TriageReportModal({
   }, [user, readOnly]);
 
   useEffect(() => { injectCss(); }, []);
+  const { clinicalDetailEnabled } = useReportConfig();
 
   useEffect(() => {
     if (asPage) return undefined;
@@ -2928,6 +2850,8 @@ export default function TriageReportModal({
   const hasPriorDraws = Array.isArray(triageHistory) && triageHistory.length > 0;
   const TABS = ALL_TABS
     .filter(t => t.id !== 'trajectory' || hasPriorDraws)
+    // Clinical Detail is switched by previu.report.clinical-detail-enabled on the server (off by default).
+    .filter(t => t.id !== 'careplan' || clinicalDetailEnabled)
     .map((t, idx) => ({ ...t, n: String(idx + 1).padStart(2, '0') }));
 
   // Count on the Action items tab: same source ActionPlanTab renders from.
@@ -3081,11 +3005,11 @@ export default function TriageReportModal({
                 ? <HealthScoreHero patient={patient} journey={journey} showGreeting={false} allowMetricToggle={!readOnly} />
                 : null} />}
             {tab === 'deterministic' && <DeterministicMarkersTab m3={m3Evidence} triage={triageResult} readOnly={readOnly} />}
-            {tab === 'risk' && !readOnly && <RiskErrorBoundary><RiskTab triage={triageResult} markers={markers} /></RiskErrorBoundary>}
+            {tab === 'risk' && !readOnly && <RiskErrorBoundary><RiskTab triage={triageResult} markers={allMarkers} /></RiskErrorBoundary>}
             {tab === 'trajectory'  && <TrajectoryTab  triage={triageResult} markers={markers} history={triageHistory} healthRecord={healthRecord} patient={patient} journey={journey} readOnly={readOnly} />}
-            {tab === 'convergence' && !readOnly && <ConvergenceTab triage={triageResult} markers={markers} />}
+            {tab === 'convergence' && !readOnly && <ConvergenceTab triage={triageResult} markers={markers} riskMarkers={allMarkers} />}
             {tab === 'actions'     && <ActionPlanTab  triage={triageResult} missing={allMissing} patientId={patient?.id} recordId={healthRecord?.id} navigatorId={navigatorId} patient={patient} drawDate={healthRecord?.drawDate} readOnly={readOnly} />}
-            {tab === 'careplan' && !readOnly && <CarePlanTab triage={triageResult} />}
+            {tab === 'careplan' && !readOnly && clinicalDetailEnabled && <CarePlanTab triage={triageResult} />}
             {tab === 'lifestyle'   && <LifestyleTab   triage={triageResult} patientId={patient?.id} recordId={healthRecord?.id} audience={readOnly ? 'patient' : 'staff'} onLoaded={setLifestyleLive} />}
             {tab === 'confounds' && !readOnly && (
               <PatientConfoundsTab

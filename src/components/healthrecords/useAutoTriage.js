@@ -17,7 +17,7 @@
 //
 // RF model moved server-side (Sprint 10) for IP protection + version control.
 
-import { useState, useCallback, useRef, useEffect } from 'react';
+import { useState, useCallback, useRef, useEffect, useSyncExternalStore } from 'react';
 // RFModel.js removed — RF scoring is fully server-side via POST /api/rf-score
 import { healthRecordAPI } from '../../services/api';
 // `api` is the default axios instance export — same file, used for /triage/cardiac
@@ -57,6 +57,28 @@ export const TRIAGE_STAGES = {
   AWAITING_IDENTITY_CONFIRMATION: { label: 'Waiting for confirmation…', step: -3 },
   CANCELLED:   { label: 'Upload cancelled',          step: -4 },
 };
+
+// ── In-flight run (survives the tab unmounting) ────────────────────────────────
+// The pipeline keeps running in the background when the navigator switches away from the Health Records tab, but the hook's own
+// state is thrown away with the component. This module-level snapshot lets a freshly mounted tab pick the run back up and show
+// its progress bar. Only active stages are kept: once a run settles, the record list is the source of truth.
+let inflight = null; // { recordId, stage }
+const inflightListeners = new Set();
+const ACTIVE_STAGES = ['EXTRACTING', 'SAVING_TEXT', 'SCAN_READING', 'CLAUDE', 'RF', 'SAVING'];
+
+function setInflight(next) {
+  inflight = next;
+  inflightListeners.forEach(l => l());
+}
+function subscribeInflight(l) {
+  inflightListeners.add(l);
+  return () => inflightListeners.delete(l);
+}
+
+/** The run currently in flight anywhere in the app, as { recordId, stage }, or null. */
+export function useInflightTriage() {
+  return useSyncExternalStore(subscribeInflight, () => inflight);
+}
 
 // ── Hook ────────────────────────────────────────────────────────────────────────
 
@@ -107,8 +129,17 @@ export function useAutoTriage() {
     return () => { isMountedRef.current = false; };
   }, []);
 
+  // Record this hook's current run belongs to — the key for the in-flight snapshot above.
+  const runRecordIdRef = useRef(null);
+
   const safeSetStage = useCallback((s) => {
     if (isMountedRef.current) setStage(s);
+    // Deliberately not guarded by isMountedRef: this is what a remounted tab reads.
+    const recordId = runRecordIdRef.current;
+    if (recordId) {
+      if (ACTIVE_STAGES.includes(s)) setInflight({ recordId, stage: s });
+      else if (inflight?.recordId === recordId) setInflight(null);
+    }
   }, []);
   const safeSetError = useCallback((e) => {
     if (isMountedRef.current) setTriageError(e);
@@ -239,6 +270,7 @@ export function useAutoTriage() {
     // upload) must pass their own retryTriage or keep the old "scanned PDF" message.
     const retryTriageFn       = apiOverrides.retryTriage || (apiOverrides.saveExtractedText ? null : healthRecordAPI.retryTriage);
 
+    runRecordIdRef.current = record.id;
     safeSetStage('IDLE');
     safeSetError(null);
     setIdentityMismatch(null);

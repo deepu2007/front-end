@@ -166,6 +166,134 @@ export function groupByPriority(items) {
 // buildConvergence
 // ─────────────────────────────────────────────────────────────────────────────
 
+// ─────────────────────────────────────────────────────────────────────────────
+// buildDiseaseRisks
+// ─────────────────────────────────────────────────────────────────────────────
+
+const _riskLevel = (level) => {
+  const s = String(level || '').toLowerCase();
+  return s === 'high' ? 'high' : (s === 'moderate' || s === 'medium') ? 'moderate' : s === 'low' ? 'low' : 'unknown';
+};
+const _statusCls = (s) => s === 'bad' || s === 'critical' ? 'bad' : s === 'warn' || s === 'elevated' ? 'warn' : s === 'good' || s === 'normal' ? 'good' : 'info';
+const _parseJson = (raw) => {
+  if (!raw) return null;
+  try { return JSON.parse(raw.replace(/```json|```/g, '').trim()); } catch { return null; }
+};
+
+/** Which Convergence pathway a Disease Risk card speaks to (null when it maps to none of them). */
+export function outcomeKeyForRisk(name) {
+  const n = String(name || '').toLowerCase();
+  if (/cardio|ascvd|heart/.test(n))                      return 'heart';
+  if (/diabet|glyc|metabolic/.test(n))                   return 'sugar';
+  if (/neuro|dementia|alzheimer|brain/.test(n))          return 'brain';
+  if (/cancer|oncolog/.test(n))                          return 'cancer';
+  if (/kidney|renal|liver|hepat/.test(n))                return 'organs';
+  return null;
+}
+
+/**
+ * The Disease Risk cards for a triage: the AI's per-disease estimates when the record carries them, otherwise a rule-based
+ * estimate from the markers (older records). Shared by the Disease Risk tab, the Convergence tab and the PDF export so all three
+ * agree on what the risk is.
+ *
+ * @returns {{risks: Array, fromClaude: boolean}}
+ */
+export function buildDiseaseRisks(triage, markers = []) {
+  const score = triage?.consensusRiskScore ?? 0;
+  const level = _riskLevel(triage?.consensusRiskLevel);
+  const claudeResult = _parseJson(triage?.claudeRawResponse);
+  const claudeRisks  = claudeResult?.diseaseRisks || claudeResult?.disease_risks || [];
+  const fromClaude   = claudeRisks.length >= 1;
+  let risks = [];
+
+  if (fromClaude) {
+    risks = claudeRisks.map(r => {
+      const pct = typeof r.probability === 'number' ? Math.round(r.probability * 100)
+                : typeof r.risk        === 'number' ? Math.round(r.risk)
+                : typeof r.percentage  === 'number' ? Math.round(r.percentage)
+                : 0;
+      const band  = pct >= 70 ? 'High' : pct >= 40 ? 'Elevated' : pct >= 20 ? 'Borderline' : 'Low';
+      const color = pct >= 70 ? 'high' : pct >= 40 ? 'moderate' : 'low';
+      const drivers = (r.markers || r.drivers || r.contributors || [])
+        .slice(0, 5)
+        .map(m => {
+          if (typeof m === 'string') return { name: m, w: 'info' };
+          const mObj = markers.find(mk => mk.name?.toLowerCase().includes((m.name || m).toLowerCase()));
+          return { name: m.name || m.marker || m, w: mObj ? _statusCls(mObj.status) : 'info' };
+        });
+      return {
+        name: r.disease || r.name || r.category,
+        pct, band, color,
+        window: r.window || r.timeframe || '10-year estimated',
+        baseline: r.baseline || r.populationAvg || 'Population average',
+        summary: r.summary || r.description || r.detail || '',
+        contributors: drivers,
+      };
+    }).filter(r => r.name);
+    return { risks, fromClaude };
+  }
+
+  // Legacy fallback — marker-derived.
+  const hasMarker = (name) => markers.some(m => m.name?.toLowerCase().includes(name.toLowerCase()));
+
+  const cvdDrivers = markers.filter(m =>
+    ['ldl','hdl','triglyceride','cholesterol','crp','troponin','bnp','apob','homocysteine'].some(k => m.name?.toLowerCase().includes(k))
+  );
+  if (cvdDrivers.length > 0 || hasMarker('ldl') || hasMarker('crp')) {
+    risks.push({
+      name: 'Cardiovascular Disease',
+      pct: Math.min(Math.round(score * 0.35), 95),
+      band: level === 'high' ? 'Elevated' : level === 'moderate' ? 'Borderline' : 'Low',
+      color: level,
+      window: '10-year ASCVD',
+      baseline: '8% population avg',
+      summary: triage?.claudeKeyFindings || 'Based on available lipid and inflammatory markers.',
+      contributors: cvdDrivers.slice(0,5).map(m => ({ name:`${m.name} ${m.value ?? ''}`, w: _statusCls(m.status) })),
+    });
+  }
+
+  // Metabolic syndrome is defined by several criteria together (NCEP: three of five). Scoring it from a single marker turned one
+  // borderline TG/HDL ratio into "80% Elevated", so it needs at least three metabolic markers, and a borderline one counts half.
+  const metDrivers = markers.filter(m =>
+    ['glucose','hba1c','insulin','homa','triglyceride','hdl'].some(k => m.name?.toLowerCase().includes(k))
+  );
+  if (metDrivers.length >= 3) {
+    const bad  = metDrivers.filter(m => _statusCls(m.status) === 'bad').length;
+    const warn = metDrivers.filter(m => _statusCls(m.status) === 'warn').length;
+    const metScore = bad + warn * 0.5;
+    const pct = Math.min(Math.round(metScore / metDrivers.length * 80), 90);
+    // Band from the percentage shown, so a 16% card can never read "Elevated".
+    const metLevel = pct >= 50 ? 'high' : pct >= 25 ? 'moderate' : 'low';
+    risks.push({
+      name: 'Metabolic Syndrome',
+      pct,
+      band: metLevel === 'high' ? 'High' : metLevel === 'moderate' ? 'Elevated' : 'Low',
+      color: metLevel,
+      window: 'Estimated risk',
+      baseline: 'NCEP criteria',
+      summary: `${bad + warn} of ${metDrivers.length} metabolic markers are outside optimal range.`,
+      contributors: metDrivers.slice(0,4).map(m => ({ name:`${m.name} ${m.value ?? ''}`, w: _statusCls(m.status) })),
+    });
+  }
+
+  const renalDrivers = markers.filter(m => ['egfr','creatinine','urea','kidney','uacr'].some(k => m.name?.toLowerCase().includes(k)));
+  if (renalDrivers.length > 0) {
+    const rBad = renalDrivers.filter(m => m.status !== 'good').length;
+    risks.push({
+      name: 'Chronic Kidney Disease',
+      pct: Math.min(Math.round(rBad / Math.max(renalDrivers.length,1) * 40), 60),
+      band: rBad > 0 ? 'Low–Moderate' : 'Low',
+      color: rBad > 0 ? 'moderate' : 'low',
+      window: '10-year CKD-3',
+      baseline: '7% age-matched',
+      summary: `${rBad} renal marker${rBad !== 1 ? 's' : ''} outside optimal range.`,
+      contributors: renalDrivers.map(m => ({ name:`${m.name} ${m.value ?? ''}`, w: _statusCls(m.status) })),
+    });
+  }
+
+  return { risks, fromClaude: false };
+}
+
 /**
  * Derives the Convergence tab's model from a marker list: which body systems
  * the markers belong to, which multi-system patterns that implies, which root
@@ -182,10 +310,11 @@ export function groupByPriority(items) {
  * the print HTML.
  *
  * @param {Array<{name:string,value:*,status:string}>} markers
+ * @param {Array|null} risks  Disease Risk cards from buildDiseaseRisks; keeps the pathways consistent with that tab
  * @returns {{systems:Array, patterns:Array, drivers:Array, outcomes:Array,
  *            outOfRange:Array, borderline:Array}}
  */
-export function buildConvergence(markers = []) {
+export function buildConvergence(markers = [], risks = null) {
   const SYS = [
     { label: 'Sleep & Recovery',   sub: 'Sleep duration, HRV, Deep sleep, REM',      color: '#2A3E63', icon: '🌙',
       keys: [] },                                     // wearable — no lab markers
@@ -242,25 +371,25 @@ export function buildConvergence(markers = []) {
       v: joinMatching(/crp|il-6/i, 'hs-CRP, IL-6'),
       active: abnormalIn('Inflammation'),
       detail: 'Persistent low-grade inflammation — ASCVD multiplier and cellular damage driver.',
-      feeds: ['Cardiovascular Disease', 'Neurodegenerative Risks', 'Cancer Risk'],
+      feeds: ['Heart & blood vessels', 'Brain health', 'Cancer risk'],
       patterns: ['Chronic Systemic Inflammation', 'Insulin Resistance Cluster'] },
     { label: 'INSULIN\nRESISTANCE', color: '#3A7A4C', icon: '⚙️',
       v: joinMatching(/hba1c|insulin|homa/i, 'HbA1c, HOMA-IR'),
       active: abnormalIn('Glucose Metabolism'),
       detail: 'Hepatic insulin resistance driving glycemic dysregulation and cardiovascular trajectory.',
-      feeds: ['Cardiovascular Disease', 'Type 2 Diabetes', 'Liver & Kidney Dysfunction'],
+      feeds: ['Heart & blood vessels', 'Blood sugar & diabetes', 'Liver & kidneys'],
       patterns: ['Insulin Resistance Cluster', 'Atherogenic Dyslipidemia'] },
     { label: 'STRESS &\nRECOVERY DEFICIT', color: '#4A3A8A', icon: '🔋',
       v: 'HRV · Cortisol · Sleep',
       active: false,                                  // wearable-driven; no lab signal yet
       detail: 'HPA axis dysregulation affecting autonomic and metabolic recovery.',
-      feeds: ['Neurodegenerative Risks', 'Cardiovascular Disease'],
+      feeds: ['Brain health', 'Heart & blood vessels'],
       patterns: ['Hormonal Dysregulation'] },
     { label: 'METABOLIC\nOVERLOAD', color: '#B08050', icon: '⚖️',
       v: joinMatching(/triglyceride|ldl|chol/i, 'Triglycerides, LDL'),
       active: abnormalIn('Cardiovascular'),
       detail: 'Excess lipid and metabolic burden driving multi-pathway cardiovascular and hepatic risk.',
-      feeds: ['Cardiovascular Disease', 'Type 2 Diabetes'],
+      feeds: ['Heart & blood vessels', 'Blood sugar & diabetes'],
       patterns: ['Atherogenic Dyslipidemia', 'Insulin Resistance Cluster'] },
   ];
 
@@ -269,22 +398,33 @@ export function buildConvergence(markers = []) {
   // Flattening them silently collapses that layout, so a renderer that wants a
   // single line replaces the newline itself (the print HTML does).
   const OUTCOMES = [
-    { label: 'CARDIOVASCULAR\nDISEASE',     icon: '♡' },
-    { label: 'TYPE 2\nDIABETES',            icon: '💧' },
-    { label: 'NEURODEGENERATIVE\nRISKS',    icon: '❋' },
-    { label: 'CANCER\nRISK',                icon: '○' },
-    { label: 'LIVER & KIDNEY\nDYSFUNCTION', icon: '⬡' },
+    { key: 'heart',  name: 'Heart & blood vessels',  label: 'HEART &\nBLOOD VESSELS', icon: '♡' },
+    { key: 'sugar',  name: 'Blood sugar & diabetes', label: 'BLOOD SUGAR\n& DIABETES', icon: '💧' },
+    { key: 'brain',  name: 'Brain health',           label: 'BRAIN\nHEALTH',          icon: '❋' },
+    { key: 'cancer', name: 'Cancer risk',            label: 'CANCER\nRISK',           icon: '○' },
+    { key: 'organs', name: 'Liver & kidneys',        label: 'LIVER &\nKIDNEYS',       icon: '⬡' },
   ];
 
-  // An outcome is live when some ACTIVE driver feeds it. Matching on the first
-  // word keeps the driver's `feeds` labels ("Cardiovascular Disease") aligned
-  // with the outcome labels without demanding they be spelled identically.
-  const outcomes = OUTCOMES.map(o => ({
-    ...o,
-    active: drivers.some(d => d.active
-      && d.feeds.some(f => o.label.toLowerCase().replace('\n', ' ')
-            .includes(f.toLowerCase().split(' ')[0]))),
-  }));
+  // A pathway is "influenced" when an active root driver feeds it AND the Disease Risk tab does not rate it Low. Without that second
+  // test this tab lit up Cardiovascular next to a "Low, 8%" estimate on Disease Risk, and the two tabs read as contradicting each
+  // other. When no estimate exists for a pathway (most of them have none), the drivers alone decide.
+  const plainName = (d) => String(d.label).replace(/\n/g, ' ').toLowerCase();
+  const outcomes = OUTCOMES.map(o => {
+    const feeding = drivers.filter(d => d.active && d.feeds.includes(o.name));
+    const est = Array.isArray(risks) ? risks.find(r => outcomeKeyForRisk(r.name) === o.key) : null;
+    const lowEstimate = !!est && est.pct < 20;
+    const active = feeding.length > 0 && !lowEstimate;
+    let why;
+    if (active) {
+      why = `Influenced by ${feeding.map(plainName).join(' and ')}.`
+        + (est ? ` Estimated risk: ${est.band.toLowerCase()} (${est.pct}%).` : '');
+    } else if (feeding.length > 0) {
+      why = `Some related markers are off, but the estimated risk is low (${est.pct}%).`;
+    } else {
+      why = 'Nothing in this report points here.';
+    }
+    return { ...o, active, why };
+  });
 
   return {
     systems,
