@@ -6,6 +6,7 @@ import React, { createContext, useContext, useState, useEffect, useCallback } fr
 import { useNavigate } from 'react-router-dom';
 import { patientAPI } from '../services/api';
 import { careTeamAPI } from '../services/careTeamAPI';
+import { isLanguage } from '../services/languageAPI';
 import { dropPushSubscription } from '../utils/pushSubscription';
 
 const PatientContext = createContext(null);
@@ -134,6 +135,16 @@ export function PatientProvider({ children }) {
 
   useEffect(() => { refreshProfile(); }, [refreshProfile]);
 
+  // Preferred language ('en' | 'ml' | 'hi'), or null while unknown — a profile
+  // that hasn't loaded, or a backend that predates the field. The profile's
+  // value wins; Settings fills the gap from GET /api/me/language and sets the
+  // patient's new choice straight away after a save, until the refreshed
+  // profile carries it.
+  const [languageOverride, setPreferredLanguage] = useState(null);
+  useEffect(() => { setPreferredLanguage(null); }, [profile?.preferredLanguage]);
+  const preferredLanguage = languageOverride
+    ?? (isLanguage(profile?.preferredLanguage) ? profile.preferredLanguage : null);
+
   const refreshCareTeam = useCallback(() => {
     if (!patientId) { setCareTeam(null); return; }
     careTeamAPI.list(patientId)
@@ -187,6 +198,7 @@ export function PatientProvider({ children }) {
     setProfile(null);
     setCareTeam(null);
     setAvatarUrl(null);
+    setPreferredLanguage(null);
     navigate('/login');
   }
 
@@ -216,6 +228,7 @@ export function PatientProvider({ children }) {
   return (
     <PatientContext.Provider
       value={{ patient, profile, plan, careTeam, careNavigator, avatarUrl,
+               preferredLanguage, setPreferredLanguage,
                logout, refreshPatient, refreshProfile, refreshCareTeam }}
     >
       {children}
