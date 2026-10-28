@@ -7843,3 +7843,62 @@ button.test-chip:hover { background: var(--bg-hover); }
 /* Field-level validation (server `errors` map or client checks) */
 .form-input.is-invalid, .form-select.is-invalid { border-color: var(--red); }
 .form-error { margin-top: 4px; font-size: 12px; color: var(--red); }
+
+/* Ask Previu in Malayalam / Hindi — the line under a translated message
+   (MessageBubble.jsx's TranslationNote). Only ever rendered for a translated
+   message, so English-only chat is untouched. */
+.chat-translation {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  max-width: 100%;
+  min-width: 0;
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--text-muted);
+}
+.chat-translation--user { align-items: flex-end; text-align: right; }
+.chat-translation__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px;
+  padding: 0 2px;
+}
+.chat-translation--user .chat-translation__meta { justify-content: flex-end; }
+.chat-translation__toggle {
+  padding: 0;
+  border: none;
+  background: none;
+  font: inherit;
+  color: var(--amber-text);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+.chat-translation__toggle:focus-visible {
+  outline: 2px solid var(--brand-accent);
+  outline-offset: 2px;
+  border-radius: var(--radius-sm);
+}
+.chat-translation__warning {
+  padding: 6px 10px;
+  border: 1px solid var(--amber);
+  border-radius: var(--radius-sm);
+  background: var(--amber-bg);
+  color: var(--amber-text);
+  font-weight: 600;
+}
+.chat-translation__english {
+  max-width: 100%;
+  padding: 8px 12px;
+  border: 1px dashed var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg-subtle);
+  color: var(--text-secondary);
+  font-size: 12.5px;
+  text-align: left;
+  white-space: pre-wrap;
+  word-break: break-word;
+}

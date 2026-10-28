@@ -46,6 +46,13 @@ export function handleSessionExpired() {
 //     session to expire), and never for /auth/ endpoints.
 // The original response is returned untouched, so callers' own error handling
 // still runs.
+//
+// NEVER_ENDS_SESSION lists API paths whose 401/403 must not log anyone out:
+// Ask Previu's translation (services/chatTranslateAPI.js) falls back to English
+// on any failure, and a session that has really expired is still caught by
+// the chat request that runs alongside it.
+const NEVER_ENDS_SESSION = ['/chat/translate'];
+
 export function installFetchSessionGuard(apiBase) {
   if (typeof window === 'undefined' || window.__previuFetchGuard) return;
   window.__previuFetchGuard = true;
@@ -56,6 +63,7 @@ export function installFetchSessionGuard(apiBase) {
     if (res.status === 401 || res.status === 403) {
       const url = typeof input === 'string' ? input : input?.url || '';
       if (url.startsWith(apiBase) && !url.startsWith(`${apiBase}/auth/`)
+          && !NEVER_ENDS_SESSION.some(p => url.split('?')[0] === `${apiBase}${p}`)
           && localStorage.getItem('previu_token')) {
         handleSessionExpired();
       }

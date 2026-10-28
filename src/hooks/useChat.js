@@ -9,6 +9,8 @@ import { sendChatMessage, buildTriageContext } from '../services/chatService';
 import { useAutoTriage, isScanImage } from '../components/healthrecords/useAutoTriage';
 import { healthRecordAPI } from '../services/api';
 import { persistsWhenDone } from '../constants/chatToolLabels';
+import { translate } from '../services/chatTranslateAPI';
+import { chatLanguage } from '../utils/chatLanguage';
 
 // Helpers for the tool status pills. A pill is created when a step starts and
 // must be resolved when it finishes — a pill left in 'running' animates
@@ -70,6 +72,36 @@ function isKeepableNarration(text) {
   return trimmed.length > 0 && !TOOL_NARRATION_ONLY.test(trimmed);
 }
 
+// Strip ALL XML tool narration from text_delta — never show to patient.
+// Claude leaks various XML tag formats depending on model version:
+//   <function_calls>, <invoke>, <function_calling_result>  ← older format
+//   <tool_call>, <tool_response>, </tool_call>, </tool_response>  ← newer format
+//   Raw JSON parameter dumps
+// Strategy: once ANY XML tag is detected, cut from that point to end of stream.
+function stripToolXml(accumulated) {
+  const xmlStartIdx = accumulated.search(
+    /<function_calls>|<invoke |<function_calling_result>|<tool_call|<tool_response|<\/tool_|<function_calls>|<invoke/
+  );
+  return xmlStartIdx > -1
+    ? accumulated.slice(0, xmlStartIdx).trim()  // keep only text before XML starts
+    : accumulated;
+}
+
+// A reply bubble once its "out" translation has come back. Only the bubble's
+// text changes — never a card, a tool pill, or the English in apiMessages.
+// ok: the translation, with the English and any safety-check flags kept so
+// the patient can check it. disabled: the English, exactly as today.
+// Anything else (fallback, an error, a timeout): the English plus a short note
+// in the patient's language saying it couldn't be translated.
+function withTranslation(message, english, result, lang) {
+  const settled = { ...message, streaming: false, awaitingTranslation: false };
+  if (result.ok) {
+    return { ...settled, text: result.text, english, flags: result.flags ?? [], translationLang: lang };
+  }
+  if (result.disabled) return { ...settled, text: english };
+  return { ...settled, text: english, translationFailed: true, translationLang: lang };
+}
+
 export function useChat(patient, triageContext) {
   // Keep triageContext in a ref so sendMessage always reads the latest value.
   // Without this, the useCallback closure captures triageContext at hook creation
@@ -97,6 +129,12 @@ export function useChat(patient, triageContext) {
   // ref-backed Map is the right tool here.
   const pendingFilesRef = useRef(new Map());
 
+  // Ask Previu in Malayalam / Hindi. Once the server says translation is
+  // switched off, stop asking for the rest of this conversation.
+  const translateOffRef = useRef(false);
+  // Ties each reply bubble to its "out" translation when that lands.
+  const bubbleSeqRef = useRef(0);
+
   // Mirror useAutoTriage's stage into whichever upload_status widget message
   // is currently active. uploadIdRef (not array index) survives re-renders
   // and concurrent widget insertions safely.
@@ -113,19 +151,64 @@ export function useChat(patient, triageContext) {
     if (!text.trim() || isLoading) return;
     setError(null);
 
+    // Malayalam / Hindi (script, or Manglish / Hinglish in Latin letters).
+    // null for English — then nothing below differs from a plain turn.
+    const language = translateOffRef.current ? null : chatLanguage(text);
+
     // Add user message
-    const userMsg = { role: 'user', content: text };
-    const nextApiMessages = [...apiMessages, userMsg];
-    setApiMessages(nextApiMessages);
-    setDisplayMessages(prev => [...prev, { role: 'user', text }]);
+    const userDisplay = { role: 'user', text };
+    setDisplayMessages(prev => [...prev, userDisplay]);
 
     // Add empty assistant bubble — we'll stream into it
-    setDisplayMessages(prev => [
-      ...prev,
-      { role: 'assistant', text: '', streaming: true, toolStatuses: [] },
-    ]);
+    const firstBubble = { role: 'assistant', text: '', streaming: true, toolStatuses: [] };
+    setDisplayMessages(prev => [...prev, firstBubble]);
 
     setIsLoading(true);
+
+    // Inbound: the patient's message goes to Ask Previu in English. The bubble
+    // keeps what they typed, with the English beside it. If translation is
+    // off or fails, the original is sent exactly as it always was — and the
+    // reply is then left in English too (replyLang stays null).
+    let apiText = text;
+    let replyLang = null;
+    if (language) {
+      const inbound = await translate(text, 'in');
+      if (inbound.disabled) translateOffRef.current = true;
+      if (inbound.ok) {
+        apiText = inbound.english || inbound.text;
+        replyLang = language.replyLang;
+      }
+    }
+    const translating = replyLang !== null;
+    const nextBubbleId = () => `t${++bubbleSeqRef.current}`;
+    let bubbleId = translating ? nextBubbleId() : null;
+    if (translating) {
+      const firstId = bubbleId;
+      setDisplayMessages(prev => prev.map(m => {
+        if (m === userDisplay) return { ...m, english: apiText, translationLang: language.lang };
+        if (m === firstBubble) return { ...m, tid: firstId, awaitingTranslation: true };
+        return m;
+      }));
+    }
+
+    const userMsg = { role: 'user', content: apiText };
+    const nextApiMessages = [...apiMessages, userMsg];
+    setApiMessages(nextApiMessages);
+
+    // Outbound: while translating, a bubble's English streams in hidden (the
+    // typing cursor shows instead), and each bubble is translated once, when
+    // it is finished — narration closed off before a tool, or the end of the
+    // turn. bubbleText mirrors the bubble's text as onChunk builds it.
+    let bubbleText = '';
+    const pendingTranslations = [];
+    const translateBubble = (tid, english) => {
+      pendingTranslations.push(
+        translate(english, 'out', replyLang).then(result => {
+          if (result.disabled) translateOffRef.current = true;
+          setDisplayMessages(prev => prev.map(m => (m.tid === tid ? withTranslation(m, english, result, replyLang) : m)));
+        })
+      );
+    };
 
     // Track which steps (tool + action) have already been shown, to avoid duplicates
     const shownTools = new Set();
@@ -182,24 +265,13 @@ export function useChat(patient, triageContext) {
         },
 
         onChunk: (chunk) => {
+          if (translating) bubbleText = stripToolXml(bubbleText + chunk);
           setDisplayMessages(prev => {
             const next = [...prev];
             const last = next[next.length - 1];
             if (last?.role !== 'assistant') return next;
 
-            // Strip ALL XML tool narration from text_delta — never show to patient.
-            // Claude leaks various XML tag formats depending on model version:
-            //   <function_calls>, <invoke>, <function_calling_result>  ← older format
-            //   <tool_call>, <tool_response>, </tool_call>, </tool_response>  ← newer format
-            //   Raw JSON parameter dumps
-            // Strategy: once ANY XML tag is detected, cut from that point to end of stream.
-            const accumulated = last.text + chunk;
-            const xmlStartIdx = accumulated.search(
-              /<function_calls>|<invoke |<function_calling_result>|<tool_call|<tool_response|<\/tool_|<function_calls>|<invoke/
-            );
-            const cleanedText = xmlStartIdx > -1
-              ? accumulated.slice(0, xmlStartIdx).trim()  // keep only text before XML starts
-              : accumulated;
+            const cleanedText = stripToolXml(last.text + chunk);
 
             next[next.length - 1] = { ...last, text: cleanedText, streaming: true };
             return next;
@@ -218,6 +290,19 @@ export function useChat(patient, triageContext) {
           if (shownTools.has(stepKey)) return;
           shownTools.add(stepKey);
 
+          // Translating: narration kept below is a finished bubble, so it is
+          // translated now; the post-tool answer gets a bubble of its own.
+          // Only the narration text goes out — never the tool or its input.
+          let closedNarration = null;
+          if (translating) {
+            if (isKeepableNarration(bubbleText)) {
+              closedNarration = { tid: bubbleId, english: bubbleText.trim() };
+              bubbleId = nextBubbleId();
+            }
+            bubbleText = '';
+          }
+          const openBubble = translating ? { tid: bubbleId, awaitingTranslation: true } : {};
+
           setDisplayMessages(prev => {
             const next = [...prev];
             const last = next[next.length - 1];
@@ -235,6 +320,7 @@ export function useChat(patient, triageContext) {
               next.push({
                 role: 'assistant', text: '', streaming: true,
                 toolStatuses: [{ toolName, action, status: 'running' }],
+                ...openBubble,
               });
               return next;
             }
@@ -250,6 +336,8 @@ export function useChat(patient, triageContext) {
             };
             return next;
           });
+
+          if (closedNarration) translateBubble(closedNarration.tid, closedNarration.english);
         },
       });
 
@@ -266,6 +354,11 @@ export function useChat(patient, triageContext) {
       const appointmentPaymentCardSnapshot = capturedAppointmentPaymentCard;
       capturedAppointmentPaymentCard = null;
 
+      // Translating: the last bubble is finished too. With no text (a turn
+      // that ended on a tool) there is nothing to translate, so stop waiting.
+      const finalEnglish = translating ? bubbleText.trim() : '';
+      const finalBubble = translating && !finalEnglish ? { awaitingTranslation: false } : {};
+
       let finalAssistantText = '';
       setDisplayMessages(prev => {
         // The turn is over, so no tool can still be running. onToolResult
@@ -276,7 +369,7 @@ export function useChat(patient, triageContext) {
         const last = next[next.length - 1];
         if (last?.role === 'assistant') {
           finalAssistantText = last.text;
-          next[next.length - 1] = { ...last, streaming: false };
+          next[next.length - 1] = { ...last, streaming: false, ...finalBubble };
         }
 
         // Inject widget(s) in same batch as streaming-done
@@ -380,6 +473,8 @@ export function useChat(patient, triageContext) {
 
       // capturedMarkerTrend is cleared before setDisplayMessages (see snapshot above).
 
+      if (finalEnglish) translateBubble(bubbleId, finalEnglish);
+
     } catch (err) {
       setDisplayMessages(prev => {
         // Whatever was mid-flight when this blew up is not running any more.
@@ -391,12 +486,17 @@ export function useChat(patient, triageContext) {
             streaming: false,
             text: last.text || 'Sorry, something went wrong. Please try again.',
             error: true,
+            ...(translating ? { awaitingTranslation: false } : {}),
           };
         }
         return next;
       });
       setError(err.message);
     } finally {
+      // Hold the input until every translated bubble has landed, so the next
+      // message can't be sent ahead of this turn's reply. translate() settles
+      // within 8 s and never rejects.
+      if (pendingTranslations.length) await Promise.all(pendingTranslations);
       setIsLoading(false);
     }
   }, [apiMessages, isLoading, patient]);

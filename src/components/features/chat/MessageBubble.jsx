@@ -4,7 +4,7 @@
 // gold/cream palette that never changed with the patient's theme, which is
 // why the assistant screen stayed light even when the patient was in DARK).
 
-import React from 'react';
+import React, { useState } from 'react';
 import ToolStatusCard from './ToolStatusCard';
 import AssistantMark from './AssistantMark';
 import MarkerTrendWidget from './MarkerTrendWidget';
@@ -14,6 +14,9 @@ import AppointmentPaymentCard from './AppointmentPaymentCard';
 import { TRIAGE_STAGES } from '../../healthrecords/useAutoTriage';
 import { RECORD_TYPES_QUICK } from '../../../constants/recordTypes';
 import Icon from '../../Icon';
+import textLang from '../../../utils/textLang';
+import { chatTranslationLabels } from '../../../constants/chatTranslationLabels';
+import { hasSafetyFlag } from '../../../services/chatTranslateAPI';
 
 // 17 Jul 2026: chat-based upload (Sprint 15). 'UPLOADING' precedes
 // useAutoTriage's own pipeline (the raw multipart save), so it isn't part of
@@ -28,6 +31,54 @@ const UPLOAD_STAGE_LABELS = {
 // shared with the chat header and the welcome bubble (AssistantMark.jsx).
 function AssistantAvatar({ size = 32 }) {
   return <AssistantMark size={size} />;
+}
+
+// Ask Previu in Malayalam / Hindi (useChat.js): the line under a translated
+// message. Under the patient's own message, the English Previu actually
+// received; under a reply, "Translated by AI" with the English one tap away —
+// shown straight away, under a warning, when the safety check flagged the
+// translation (a handling note alone doesn't); or, when translation failed, a note that the reply is in
+// English. Labels are in the patient's language. Renders nothing for an
+// untranslated message, so English-only chat is unchanged.
+function TranslationNote({ message, isUser }) {
+  const { english, flags, translationFailed, translationLang } = message;
+  // Handling notes (e.g. ESCALATION_KEPT_IN_ENGLISH) don't warn; any other
+  // flag does — see chatTranslateAPI.js.
+  const flagged = !isUser && hasSafetyFlag(flags);
+  const [open, setOpen] = useState(flagged);
+  if (!english && !translationFailed) return null;
+
+  const labels = chatTranslationLabels(translationLang);
+  const className = `chat-translation${isUser ? ' chat-translation--user' : ''}`;
+
+  if (translationFailed) {
+    return (
+      <div className={className} lang={translationLang}>
+        <span className="chat-translation__meta">{labels.couldNotTranslate}</span>
+      </div>
+    );
+  }
+
+  const toggle = (
+    <button type="button" className="chat-translation__toggle" aria-expanded={open} onClick={() => setOpen(o => !o)}>
+      {isUser
+        ? (open ? labels.hideUnderstood : labels.seeUnderstood)
+        : (open ? labels.hideEnglish : labels.seeEnglish)}
+    </button>
+  );
+
+  return (
+    <div className={className}>
+      {flagged && (
+        <div className="chat-translation__warning" role="note" lang={translationLang}>{labels.pleaseCheck}</div>
+      )}
+      <div className="chat-translation__meta" lang={translationLang}>
+        {!isUser && <><span>{labels.translatedByAi}</span><span aria-hidden="true">·</span></>}
+        {toggle}
+      </div>
+      {open && <div className="chat-translation__english" lang="en">{english}</div>}
+    </div>
+  );
 }
 
 export default function MessageBubble({ message, timestamp, compact, onConfirmUploadType, showAvatar = true }) {
@@ -249,6 +300,10 @@ export default function MessageBubble({ message, timestamp, compact, onConfirmUp
 
   const isUser = role === 'user';
   const avatarSz = compact ? 28 : 32;
+  // A reply waiting on its translation keeps the typing cursor and hides the
+  // English streaming in underneath it (useChat.js).
+  const shownText = message.awaitingTranslation ? '' : text;
+  const showCursor = streaming || message.awaitingTranslation;
 
   return (
     <div style={{
@@ -288,8 +343,8 @@ export default function MessageBubble({ message, timestamp, compact, onConfirmUp
         )}
 
         {/* Bubble */}
-        {(text || streaming) && (
-          <div style={{
+        {(shownText || showCursor) && (
+          <div lang={textLang(shownText)} style={{
             padding: compact ? '9px 13px' : '11px 15px',
             borderRadius: isUser
               ? '18px 18px 4px 18px'
@@ -313,8 +368,8 @@ export default function MessageBubble({ message, timestamp, compact, onConfirmUp
             wordBreak: 'break-word',
             ...(error ? { borderColor: 'var(--red)', background: 'var(--red-bg)' } : {}),
           }}>
-            {text}
-            {streaming && (
+            {shownText}
+            {showCursor && (
               <span style={{
                 display: 'inline-block', width: 7, height: 13,
                 background: isUser ? 'rgba(255,255,255,0.7)' : 'var(--brand-accent)',
@@ -325,8 +380,14 @@ export default function MessageBubble({ message, timestamp, compact, onConfirmUp
           </div>
         )}
 
+        {/* Mounted only once the translation has landed, so a flagged reply
+            starts with its English open. */}
+        {(message.english || message.translationFailed) && (
+          <TranslationNote message={message} isUser={isUser} />
+        )}
+
         {/* Timestamp */}
-        {timestamp && !streaming && (
+        {timestamp && !showCursor && (
           <span style={{
             fontSize: 10, color: 'var(--text-muted)',
             marginTop: 1,
