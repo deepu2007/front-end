@@ -19,8 +19,6 @@ import { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { PatientAppShell } from '../components/PatientLayout';
 import { usePatient } from '../context/PatientContext';
-import { useToast } from '../context/ToastContext';
-import { healthRecordAPI } from '../services/api';
 import Icon from '../components/Icon';
 import { AskPreviuBar } from './PatientTodayPage';
 import { buildMarkerHistoryMap } from '../utils/markerHistory';
@@ -50,7 +48,6 @@ export default function PatientTriageResultPage() {
   const { triageId }          = useParams();
   const navigate              = useNavigate();
   const { patient }           = usePatient();
-  const { toast }             = useToast();
   const [result, setResult]   = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError]     = useState(null);
@@ -64,7 +61,6 @@ export default function PatientTriageResultPage() {
   // Fetched lazily, only when the patient explicitly asks to see it — same
   // "generate on demand, never in bulk" principle StorageService applies to
   // presigned URLs.
-  const [downloading, setDownloading]     = useState(false);
 
   useEffect(() => {
     if (!patient?.id || fetchedRef.current) return;
@@ -131,24 +127,6 @@ export default function PatientTriageResultPage() {
   // HealthRecordsTab.js's handleShowReport.
   const handleViewFullReport = () => {
     if (result?.id) navigate(`/patient/results/${result.id}/report`);
-  };
-
-  // ── Download the original uploaded lab report (raw PDF/image from R2) ───
-  // Presigned URL generated on demand only — never cached or pre-fetched.
-  const handleDownloadOriginal = async () => {
-    if (!patient?.id || !result?.healthRecordId) return;
-    setDownloading(true);
-    try {
-      const res = await healthRecordAPI.getDownloadUrl(patient.id, result.healthRecordId);
-      const win = window.open(res.data.downloadUrl, '_blank', 'noopener');
-      if (!win) {
-        toast.error('Pop-up blocked — please allow pop-ups for this site and try again.');
-      }
-    } catch {
-      toast.error('Could not generate a download link. Please try again.');
-    } finally {
-      setDownloading(false);
-    }
   };
 
   if (loading) {
@@ -354,7 +332,7 @@ export default function PatientTriageResultPage() {
                 fontFamily: 'var(--font-body)', lineHeight: 1.6, margin: '0 0 14px',
               }}>
                 This page shows your results in plain language. You can also see the
-                complete clinical report or download the original file you uploaded.
+                complete clinical report.
               </p>
               <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
                 {/* --text-primary, not --brand-dark: --brand-dark goes
@@ -373,22 +351,6 @@ export default function PatientTriageResultPage() {
                   }}
                 >
                   📄 View full clinical report
-                </button>
-                <button
-                  type="button"
-                  onClick={handleDownloadOriginal}
-                  disabled={downloading}
-                  style={{
-                    flex: 1, border: '1.5px solid var(--border)',
-                    borderRadius: 10, padding: '11px 16px',
-                    fontSize: 13, fontWeight: 600,
-                    cursor: downloading ? 'not-allowed' : 'pointer',
-                    opacity: downloading ? 0.6 : 1,
-                    color: 'var(--text-primary)', background: 'var(--bg-subtle)',
-                    fontFamily: 'var(--font-body)', minWidth: 180,
-                  }}
-                >
-                  {downloading ? '⏳ Preparing…' : '⬇ Download original report'}
                 </button>
               </div>
             </section>
