@@ -737,7 +737,7 @@ export default function PatientSettingsPage() {
           </div>
         )}
         <form onSubmit={handleUpdateProfile}>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14, marginBottom: 14 }}>
+          <div className="form-grid" style={{ gap: 14, marginBottom: 14 }}>
             <div>
               <label style={labelStyle}>First Name <span style={{ color: 'var(--red)' }}>*</span></label>
               <input
