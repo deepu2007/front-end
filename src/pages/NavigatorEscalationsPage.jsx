@@ -11,7 +11,8 @@
 //
 // Three tabs: Escalations, Notes, and AI Actions to Review (the reports the AI
 // has flagged for a navigator to look at; the dashboard shows its count and
-// links to ?tab=ai). One search box filters whichever tab is open, in the browser.
+// links to ?tab=ai). The Escalations tab also takes ?queue=mine|open|progress
+// and ?filter=overdue, which the dashboard's escalation cards link to. One search box filters whichever tab is open, in the browser.
 //
 // The overdue count in the header is a light separate fetch, refreshed through
 // the queue's onChanged callback.
@@ -102,7 +103,9 @@ export default function NavigatorEscalationsPage() {
             Escalations
             {overdue > 0 && <span className="badge badge-critical">{overdue} overdue</span>}
           </div>
-          <EscalationQueue mode="navigator" onChanged={loadOverdue} query={query} />
+          <EscalationQueue mode="navigator" onChanged={loadOverdue} query={query}
+            initialTab={['mine', 'open', 'progress'].includes(params.get('queue')) ? params.get('queue') : undefined}
+            overdueOnly={params.get('filter') === 'overdue'} />
         </section>
       ) : tab === 'ai' ? (
         <section className="card fade-in-up delay-1">

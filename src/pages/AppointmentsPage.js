@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { AppShell } from '../components/Layout';
 import { appointmentAPI } from '../services/api';
 import Icon from '../components/Icon';
@@ -17,6 +17,19 @@ const PHONE_QUERY = '(max-width: 768px)';
 // Pending chip always came up empty.
 const FILTERS = ['ALL', 'SCHEDULED', 'CONFIRMED', 'COMPLETED', 'CANCELLED', 'NO_SHOW'];
 const FILTER_LABELS = { ALL: 'All', NO_SHOW: 'No-show' };
+const WHEN_LABELS = { today: 'Today', month: 'This month', upcoming: 'Upcoming' };
+
+// Date-window filters for the dashboard's Today / This Month / Upcoming cards.
+function inWindow(a, when) {
+  const day = a.appointmentDate?.slice(0, 10) || '';
+  const now = new Date();
+  const pad = n => String(n).padStart(2, '0');
+  const today = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+  if (when === 'today') return day === today;
+  if (when === 'month') return day.slice(0, 7) === today.slice(0, 7);
+  if (when === 'upcoming') return ['SCHEDULED', 'CONFIRMED'].includes(a.status?.toUpperCase());
+  return true;
+}
 
 const STATUS_COLORS = {
   SCHEDULED: 'badge-pending',
@@ -73,7 +86,10 @@ export default function AppointmentsPage() {
   const isPhone = useIsPhone();
   const [appointments, setAppointments] = useState([]);
   const [loading, setLoading]           = useState(true);
-  const [filter, setFilter]             = useState('ALL');
+  // Dashboard cards deep-link here: ?status=SCHEDULED|CONFIRMED, ?when=today|month|upcoming.
+  const [params] = useSearchParams();
+  const [filter, setFilter]             = useState(FILTERS.includes(params.get('status')) ? params.get('status') : 'ALL');
+  const [when, setWhen]                 = useState(Object.keys(WHEN_LABELS).includes(params.get('when')) ? params.get('when') : null);
   const [search, setSearch]             = useState('');
   const [query, setQuery]               = useState('');
 
@@ -98,6 +114,7 @@ export default function AppointmentsPage() {
   const needle = search.trim().toLowerCase();
   const filtered = appointments.filter(a =>
     (activeFilter === 'ALL' || a.status?.toUpperCase() === activeFilter)
+    && (!when || inWindow(a, when))
     && (!needle || patientName(a).toLowerCase().includes(needle)));
 
   const cancelAppointment = async (a) => {
@@ -231,6 +248,12 @@ export default function AppointmentsPage() {
               {FILTER_LABELS[s] || s.charAt(0) + s.slice(1).toLowerCase()}
             </button>
           ))}
+          {when && (
+            <button className="btn btn-sm mlist-chip btn-primary" aria-label="Clear date filter"
+              onClick={() => setWhen(null)}>
+              {WHEN_LABELS[when]} ✕
+            </button>
+          )}
         </div>
       </div>
 
@@ -245,7 +268,7 @@ export default function AppointmentsPage() {
             {loading
               ? <tr><td colSpan={7}><div className="loading-state"><div className="spinner" />Loading appointments…</div></td></tr>
               : filtered.length === 0
-                ? <tr><td colSpan={7}><div className="empty-state"><div className="empty-icon empty-icon--badge" aria-hidden="true"><Icon name="calendar" size={20} /></div><div className="empty-title">{needle ? 'No appointments match' : 'No appointments found'}</div><div className="empty-desc">{needle || activeFilter !== 'ALL' ? 'Try adjusting your search or filters' : 'Click Book appointment to schedule the first one'}</div></div></td></tr>
+                ? <tr><td colSpan={7}><div className="empty-state"><div className="empty-icon empty-icon--badge" aria-hidden="true"><Icon name="calendar" size={20} /></div><div className="empty-title">{needle ? 'No appointments match' : 'No appointments found'}</div><div className="empty-desc">{needle || activeFilter !== 'ALL' || when ? 'Try adjusting your search or filters' : 'Click Book appointment to schedule the first one'}</div></div></td></tr>
                 : rows
             }
           </tbody>

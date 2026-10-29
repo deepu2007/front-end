@@ -540,14 +540,15 @@ function Item({
 
 // ── The queue ────────────────────────────────────────────────────────────────
 
-export default function EscalationQueue({ mode = 'doctor', onChanged, query = '' }) {
+export default function EscalationQueue({ mode = 'doctor', onChanged, query = '', initialTab, overdueOnly: initialOverdueOnly = false }) {
   const isDoctor = mode === 'doctor';
 
   const [lists, setLists]     = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError]     = useState(null);
 
-  const [tab, setTab]                 = useState(isDoctor ? 'open' : 'mine');
+  const [tab, setTab]                 = useState(initialTab || (isDoctor ? 'open' : 'mine'));
+  const [overdueOnly, setOverdueOnly] = useState(initialOverdueOnly);
   const [priority, setPriority]       = useState('ALL');
   const [patientFilter, setPatientFilter] = useState('ALL');   // 'ALL' | patientId
   const [staleOnly, setStaleOnly]     = useState(false);
@@ -654,6 +655,7 @@ export default function EscalationQueue({ mode = 'doctor', onChanged, query = ''
     let items = patientItems;
     if (priority !== 'ALL') items = items.filter(e => e.priority === priority);
     if (staleOnly && !isResolvedTab) items = items.filter(isStale);
+    if (overdueOnly && !isResolvedTab) items = items.filter(isSlaBreached);
     if (query.trim()) {
       items = items.filter(e => matchesQuery(
         query, patientLabel(e.patientCode, e.patientName), e.acuteAlertDetail, e.riskLevel,
@@ -662,7 +664,7 @@ export default function EscalationQueue({ mode = 'doctor', onChanged, query = ''
       ));
     }
     return [...items].sort(isResolvedTab ? byResolvedDesc : byUrgency);
-  }, [current, patientItems, priority, staleOnly, isResolvedTab, query]);
+  }, [current, patientItems, priority, staleOnly, overdueOnly, isResolvedTab, query]);
 
   // Drop selections that are no longer on screen (tab switch, filter, refresh)
   // so a bulk action can never touch a row the user cannot see.
@@ -771,7 +773,7 @@ export default function EscalationQueue({ mode = 'doctor', onChanged, query = ''
             key={t.key}
             type="button"
             className={`tab-btn${t.key === current.key ? ' active' : ''}`}
-            onClick={() => { setTab(t.key); setStaleOnly(false); setNotice(null); }}
+            onClick={() => { setTab(t.key); setStaleOnly(false); setOverdueOnly(false); setNotice(null); }}
           >
             {t.label} ({t.items.length})
           </button>
@@ -810,6 +812,16 @@ export default function EscalationQueue({ mode = 'doctor', onChanged, query = ''
 
       {notice && (
         <div className={`alert alert-${notice.tone}`} role="status">{notice.text}</div>
+      )}
+
+      {overdueOnly && !isResolvedTab && (
+        <div className="esc-banner">
+          <span>Showing only escalations past the {SLA_HOURS}h SLA.</span>
+          <span className="esc-toolbar-spacer" />
+          <button type="button" className="btn btn-secondary btn-sm" onClick={() => setOverdueOnly(false)}>
+            Show all
+          </button>
+        </div>
       )}
 
       {!isResolvedTab && staleCount > 0 && (
