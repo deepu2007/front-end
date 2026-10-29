@@ -138,14 +138,20 @@ export const inviteAPI = {
 
 // ─── Patients ─────────────────────────────────────────────────────────────
 export const patientAPI = {
+  // status (ACTIVE/PENDING/INACTIVE) and joined (week|month) are filtered by
+  // the server, so paging and totals describe the filtered set.
   list: (params) => {
+    const filters = {
+      ...(params?.status && { status: params.status }),
+      ...(params?.joined && { joined: params.joined }),
+    };
     if (params?.search) {
       return api.get('/patients/search', {
-        params: { searchTerm: params.search, page: params.page || 0, size: params.size || 10 }
+        params: { searchTerm: params.search, page: params.page || 0, size: params.size || 10, ...filters }
       });
     }
     return api.get('/patients', {
-      params: { page: params?.page || 0, size: params?.size || 10 }
+      params: { page: params?.page || 0, size: params?.size || 10, ...filters }
     });
   },
   get:    (id)       => api.get(`/patients/${id}`),

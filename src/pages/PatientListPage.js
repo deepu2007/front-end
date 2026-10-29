@@ -10,7 +10,6 @@ import { displayPatientCode } from '../utils/patientCode';
 
 const BREADCRUMBS = [{ label: 'Patients' }];
 const PAGE_SIZE = 10;
-const FILTER_FETCH_SIZE = 1000;
 
 const STATUS_COLORS = {
   ACTIVE:   'badge-active',
@@ -44,29 +43,20 @@ export default function PatientListPage() {
   const fetchPatients = useCallback(async () => {
     setLoading(true);
     try {
-      // The API pages and searches but cannot filter by status or join date, so
-      // while one is active fetch a wide page and filter + paginate here.
-      const clientFilter = statusFilter !== 'ALL' || !!joined;
       const res = await patientAPI.list({
-        page: clientFilter ? 0 : page - 1,
-        size: clientFilter ? FILTER_FETCH_SIZE : PAGE_SIZE,
+        page: page - 1,
+        size: PAGE_SIZE,
         ...(search && { search }),
+        ...(statusFilter !== 'ALL' && { status: statusFilter }),
+        ...(joined && { joined }),
       });
-      let rows = Array.isArray(res.data) ? res.data : (res.data.content || res.data.patients || []);
-      if (clientFilter) {
-        const since = joined === 'week' ? Date.now() - 7 * 86_400_000
-          : joined === 'month' ? new Date(new Date().getFullYear(), new Date().getMonth(), 1).getTime() : null;
-        rows = rows.filter(p => (statusFilter === 'ALL' || p.status === statusFilter)
-          && (since == null || (p.createdAt && new Date(p.createdAt).getTime() >= since)));
-        setTotal(Math.max(1, Math.ceil(rows.length / PAGE_SIZE)));
-        setCount(rows.length);
-        setPatients(rows.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE));
-      } else if (Array.isArray(res.data)) {
-        setPatients(rows);
+      // Support both paginated { content, totalPages, totalElements } and plain array
+      if (Array.isArray(res.data)) {
+        setPatients(res.data);
         setTotal(1);
-        setCount(rows.length);
+        setCount(res.data.length);
       } else {
-        setPatients(rows);
+        setPatients(res.data.content || res.data.patients || []);
         setTotal(res.data.totalPages || 1);
         setCount(res.data.totalElements || 0);
       }
@@ -200,8 +190,7 @@ export default function PatientListPage() {
         </div>
         {/* display: contents on desktop, so the chips stay toolbar items
             there; on phones this is their own horizontally scrolling line.
-            Status and join-date filtering happens in the browser — see
-            fetchPatients. */}
+            Status and join date are filtered by the API. */}
         <div className="mlist-chips" role="group" aria-label="Filter by status">
           {['ALL', 'ACTIVE', 'PENDING', 'INACTIVE'].map(s => (
             <button
