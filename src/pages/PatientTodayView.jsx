@@ -37,11 +37,13 @@ const DEFAULT_CHART_W = 320;
 // CHART_H isn't a constant here — HealthScoreChart picks it from the
 // container's width (flatter on a phone-width card) — see its own comment.
 const PAD_X = 12; // breathing room so the first/last dot isn't clipped
-// A label's own two-line content height (10px date line + 11px description
-// line at 1.3 line-height) — an earlier pass measured this wrong (20px) and
-// its label row overlapped the row next to it; every offset below is sized
-// against this same, now-correct number.
-const LABEL_H = 27;
+// A label's own content height: a 10px date line + a description that wraps
+// to at most two 11px lines (1.3 line-height). The description used to be a
+// single ellipsised line, which cut "HDL cholesterol +5 markers monitored"
+// down to "HDL cholesterol +5 ma…" on a phone. An earlier pass measured this
+// wrong (20px) and its label row overlapped the row next to it; every offset
+// below is sized against this same number.
+const LABEL_H = 38;
 // Gap between the plot's own top/bottom edge and the label row nearest it.
 // Also what clears an "above" label from a non-latest point's own
 // score-number annotation just above its dot (see PAD_TOP below) — the
@@ -54,7 +56,7 @@ const LABEL_GAP = 14;
 // spot below it (see HealthScoreChart's per-point render: labelAbove).
 // Sized so the two never overlap even when the topmost-scored point on the
 // chart happens to land on an odd index.
-const PAD_TOP = 48;
+const PAD_TOP = 59;
 // PAD_BOTTOM: room for one label row — every point alternates between this
 // row and the mirrored one above (PAD_TOP), so unlike an earlier version of
 // this chart that stacked odd-indexed labels into a second row here, this
@@ -158,7 +160,7 @@ function HealthScoreChart({ journey, metric = 'health' }) {
   // story" bar below it — the fixed 170 was tuned back when the chart sat
   // in a narrower, unmeasured mobile card and had no such competition for
   // vertical space.
-  const CHART_H = containerWidth < 400 ? 166 : 206;
+  const CHART_H = containerWidth < 400 ? 190 : 217;
 
   const latestScore = past[past.length - 1].healthScore;
   const scores = past.map(p => p.healthScore);
@@ -347,7 +349,8 @@ function HealthScoreChart({ journey, metric = 'health' }) {
                     <div title={p.isBaseline ? 'Baseline' : p.label} style={{
                       color: isFuture ? 'var(--amber)' : solidDot ? 'var(--teal)' : 'var(--text-muted)',
                       fontWeight: isLatest || isFuture ? 700 : 500, fontSize: 11,
-                      whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
+                      overflow: 'hidden', overflowWrap: 'anywhere',
+                      display: '-webkit-box', WebkitBoxOrient: 'vertical', WebkitLineClamp: 2,
                     }}>
                       {p.isBaseline ? 'Baseline' : isFuture ? `${p.label} →` : p.label}
                     </div>
