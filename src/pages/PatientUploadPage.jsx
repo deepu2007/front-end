@@ -29,6 +29,8 @@ import PhotoCapture from '../components/healthrecords/PhotoCapture';
 import IdentityMismatchModal from '../components/healthrecords/IdentityMismatchModal';
 import { RECORD_TYPES } from '../constants/recordTypes';
 import Icon from '../components/Icon';
+import { extractPdfText } from '../utils/pdfText';
+import { extractReportDate, formatSuggestion, toLocalIsoDate } from '../utils/reportDate';
 
 const MAX_FILE_MB = 20;
 
@@ -56,7 +58,7 @@ const PATIENT_STAGE_LABELS = {
 
 // ── Upload form ───────────────────────────────────────────────────────────────
 export default function PatientUploadPage() {
-  const { patient }    = usePatient();
+  const { patient, profile } = usePatient();
   const navigate       = useNavigate();
   const fileInputRef   = useRef(null);
   const statusRef      = useRef(null);
@@ -69,6 +71,16 @@ export default function PatientUploadPage() {
   const [uploading,  setUploading]  = useState(false);
   const [error,      setError]      = useState('');
   const photoProblems = usePhotoQuality(file, recordType);
+
+  // "Date of test" suggested from the picked report (utils/reportDate.js). Only ever a suggestion:
+  // once the patient edits the date it is theirs, a result from an older pick is ignored, and a
+  // suggestion only replaces an empty field or the previous suggestion.
+  const [dateHint, setDateHint] = useState(null); // { date, source } shown under the field
+  const dateEditedRef  = useRef(false);
+  const pickRef        = useRef(0);
+  const suggestionRef  = useRef(null);
+  const drawDateRef    = useRef(drawDate);
+  drawDateRef.current  = drawDate;
   const [capturing, setCapturing] = useState(false);
 
   // useAutoTriage declared before useEffect that references its state values
@@ -102,6 +114,33 @@ export default function PatientUploadPage() {
     }
     setFile(f);
     setError('');
+    pickRef.current += 1;
+    suggestTestDate(f, pickRef.current); // not awaited: never holds up the pick
+  }
+
+  // Never throws: no date, a scanned PDF, an unreadable file or any error is just "no suggestion".
+  async function suggestTestDate(f, pick) {
+    let found = null;
+    try {
+      const isPdf = f.type === 'application/pdf' || /\.pdf$/i.test(f.name || '');
+      const text = isPdf ? await extractPdfText(f, { maxPages: 2 }) : '';
+      found = extractReportDate(text, f.name, { dob: profile?.dateOfBirth || patient?.dateOfBirth });
+    } catch {
+      found = null;
+    }
+    if (pick !== pickRef.current || dateEditedRef.current) return;
+    const previous = suggestionRef.current;
+    const current = drawDateRef.current;
+    if (current !== '' && current !== previous) return;
+    if (found) {
+      suggestionRef.current = found.date;
+      setDrawDate(found.date);
+      setDateHint(found);
+    } else if (previous) {
+      suggestionRef.current = null;
+      setDrawDate('');
+      setDateHint(null);
+    }
   }
 
   async function handleUpload() {
@@ -472,8 +511,13 @@ export default function PatientUploadPage() {
                 id="drawDate"
                 type="date"
                 value={drawDate}
-                onChange={e => setDrawDate(e.target.value)}
-                max={new Date().toISOString().split('T')[0]}
+                onChange={e => {
+                  dateEditedRef.current = true;
+                  setDateHint(null);
+                  setDrawDate(e.target.value);
+                }}
+                max={toLocalIsoDate(new Date())}
+                aria-describedby={dateHint ? 'drawDateHint' : undefined}
                 style={{
                   width: '100%', boxSizing: 'border-box',
                   border: '1.5px solid var(--border)',
@@ -486,6 +530,11 @@ export default function PatientUploadPage() {
                 onFocus={e => (e.target.style.borderColor = 'var(--brand-accent)')}
                 onBlur={e  => (e.target.style.borderColor = 'var(--border)')}
               />
+              {dateHint && (
+                <div id="drawDateHint" className="form-hint upload-date-hint">
+                  {`${dateHint.source === 'filename' ? 'Taken from the file name' : 'Found in your report'}: ${formatSuggestion(dateHint.date)}. Change it if it's wrong.`}
+                </div>
+              )}
             </div>
             <div>
               <label htmlFor="labName" style={{
