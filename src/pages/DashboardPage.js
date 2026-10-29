@@ -84,7 +84,7 @@ export default function DashboardPage() {
     if (!to) return <div className={cls}>{body}</div>;
     return (
       <button type="button" className={`${cls} card--link`} onClick={() => navigate(to)}
-        aria-label={`${label}: ${loading ? '—' : (value ?? '—')}. Open ${to.split('/').pop()}`}>
+        aria-label={`${label}: ${loading ? '—' : (value ?? '—')}. View the list.`}>
         {body}
       </button>
     );
@@ -127,14 +127,18 @@ export default function DashboardPage() {
           </div>
           <div className="stats-row fade-in-up delay-1">
             <StatCard label="Assigned to me" value={esc?.assigned}
+              to="/escalations?queue=mine"
               sub={esc?.toBook > 0
                 ? `${esc.toBook} specialist booking${esc.toBook === 1 ? '' : 's'} to make`
                 : 'handed over by a doctor'} />
             <StatCard label="Needs response" value={esc?.needsResponse}
+              to="/escalations?queue=open"
               sub="not yet acknowledged" state={esc?.needsResponse > 0 ? 'attention' : undefined} />
             <StatCard label="Overdue" value={esc?.overdue}
+              to="/escalations?queue=open&filter=overdue"
               sub="past the 2h SLA" state={esc?.overdue > 0 ? 'critical' : undefined} />
             <StatCard label="In progress" value={esc?.inProgress}
+              to="/escalations?queue=progress"
               sub="acknowledged, being worked" />
           </div>
         </>
@@ -147,9 +151,9 @@ export default function DashboardPage() {
       </div>
       <div className="stats-row fade-in-up delay-1">
         <StatCard label="Total Patients"  value={stats.totalPatients} sub="all registered" to="/patients" />
-        <StatCard label="Active"          value={stats.totalActive}   sub="currently enrolled" to="/patients" />
-        <StatCard label="New This Month"  value={stats.newThisMonth}  sub={`since 1 ${new Date().toLocaleString('en-IN',{month:'short'})}`} to="/patients" />
-        <StatCard label="New This Week"   value={stats.newThisWeek}   sub="last 7 days" to="/patients" />
+        <StatCard label="Active"          value={stats.totalActive}   sub="currently enrolled" to="/patients?status=ACTIVE" />
+        <StatCard label="New This Month"  value={stats.newThisMonth}  sub={`since 1 ${new Date().toLocaleString('en-IN',{month:'short'})}`} to="/patients?joined=month" />
+        <StatCard label="New This Week"   value={stats.newThisWeek}   sub="last 7 days" to="/patients?joined=week" />
       </div>
 
       {/* Stats row 2 — Appointments */}
@@ -158,20 +162,20 @@ export default function DashboardPage() {
         Appointments
       </div>
       <div className="stats-row fade-in-up delay-2">
-        <StatCard label="Today"           value={stats.appointmentsToday}     sub="scheduled today"       to="/appointments" />
-        <StatCard label="Pending"         value={stats.appointmentsPending}   sub="awaiting confirmation"  state={stats.appointmentsPending > 0 ? 'attention' : undefined} to="/appointments" />
-        <StatCard label="Confirmed"       value={stats.appointmentsConfirmed} sub="ready to go"            to="/appointments" />
-        <StatCard label="This Month"      value={stats.appointmentsThisMonth} sub="total appointments"     to="/appointments" />
+        <StatCard label="Today"           value={stats.appointmentsToday}     sub="scheduled today"       to="/appointments?when=today" />
+        <StatCard label="Pending"         value={stats.appointmentsPending}   sub="awaiting confirmation"  state={stats.appointmentsPending > 0 ? 'attention' : undefined} to="/appointments?status=SCHEDULED" />
+        <StatCard label="Confirmed"       value={stats.appointmentsConfirmed} sub="ready to go"            to="/appointments?status=CONFIRMED" />
+        <StatCard label="This Month"      value={stats.appointmentsThisMonth} sub="total appointments"     to="/appointments?when=month" />
       </div>
 
       {/* Recent patients / upcoming appointments / AI reviews — counts only; the lists live on /patients, /appointments and /escalations. */}
       <div className="stats-row fade-in-up delay-3" style={{ gridTemplateColumns: `repeat(${isNavigator ? 3 : 2}, 1fr)` }}>
         <StatCard label="Recent Patients" value={stats.newThisWeek}
-          sub="added in the last 7 days" to="/patients" />
+          sub="added in the last 7 days" to="/patients?joined=week" />
         <StatCard label="Upcoming Appointments"
           value={stats.appointmentsPending == null && stats.appointmentsConfirmed == null
             ? undefined : (stats.appointmentsPending || 0) + (stats.appointmentsConfirmed || 0)}
-          sub="scheduled or confirmed" to="/appointments" />
+          sub="scheduled or confirmed" to="/appointments?when=upcoming" />
         {isNavigator && (
           <StatCard label="AI Actions to Review"
             value={reviews.loading || reviews.failed ? undefined : reviews.items.length}

@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { AppShell } from '../components/Layout';
 import { patientAPI, statsAPI } from '../services/api';
 import PlanBadge from '../components/PlanBadge';
@@ -30,7 +30,11 @@ export default function PatientListPage() {
   const [stats, setStats]         = useState({});
   const [loading, setLoading]     = useState(true);
   const [search, setSearch]       = useState('');
-  const [statusFilter, setStatus] = useState('ALL');
+  // Dashboard cards deep-link here: ?status=ACTIVE, ?joined=week|month.
+  const [params] = useSearchParams();
+  const [statusFilter, setStatus] = useState(
+    ['ACTIVE', 'PENDING', 'INACTIVE'].includes(params.get('status')) ? params.get('status') : 'ALL');
+  const [joined, setJoined]       = useState(['week', 'month'].includes(params.get('joined')) ? params.get('joined') : null);
   const [page, setPage]           = useState(1);
   const [totalPages, setTotal]    = useState(1);
   const [totalCount, setCount]    = useState(0);
@@ -39,13 +43,13 @@ export default function PatientListPage() {
   const fetchPatients = useCallback(async () => {
     setLoading(true);
     try {
-      const params = {
+      const res = await patientAPI.list({
         page: page - 1,
         size: PAGE_SIZE,
         ...(search && { search }),
         ...(statusFilter !== 'ALL' && { status: statusFilter }),
-      };
-      const res = await patientAPI.list(params);
+        ...(joined && { joined }),
+      });
       // Support both paginated { content, totalPages, totalElements } and plain array
       if (Array.isArray(res.data)) {
         setPatients(res.data);
@@ -61,7 +65,7 @@ export default function PatientListPage() {
     } finally {
       setLoading(false);
     }
-  }, [page, search, statusFilter]);
+  }, [page, search, statusFilter, joined]);
 
   useEffect(() => {
     const t = setTimeout(fetchPatients, search ? 400 : 0);
@@ -186,8 +190,7 @@ export default function PatientListPage() {
         </div>
         {/* display: contents on desktop, so the chips stay toolbar items
             there; on phones this is their own horizontally scrolling line.
-            NB: the status chips do not filter today — patientAPI.list drops
-            the status param before the request. */}
+            Status and join date are filtered by the API. */}
         <div className="mlist-chips" role="group" aria-label="Filter by status">
           {['ALL', 'ACTIVE', 'PENDING', 'INACTIVE'].map(s => (
             <button
@@ -199,6 +202,12 @@ export default function PatientListPage() {
               {s === 'ALL' ? 'All Status' : s.charAt(0) + s.slice(1).toLowerCase()}
             </button>
           ))}
+          {joined && (
+            <button className="btn btn-sm mlist-chip btn-primary" aria-label="Clear joined filter"
+              onClick={() => { setJoined(null); setPage(1); }}>
+              {joined === 'week' ? 'New this week' : 'New this month'} ✕
+            </button>
+          )}
         </div>
       </div>
 
