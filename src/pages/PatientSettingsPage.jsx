@@ -4,8 +4,9 @@
 // change their password.
 // Uses PUT /api/patients/{id}, GET /api/patient-auth/me,
 // POST /api/patient-auth/change-password,
-// GET/POST/PUT /api/patients/{id}/addresses, and
-// PUT /api/patients/{id}/notification-preferences
+// GET/POST/PUT /api/patients/{id}/addresses,
+// PUT /api/patients/{id}/notification-preferences, and
+// GET/PATCH /api/me/language
 
 import React, { useState, useEffect, useRef } from 'react';
 import { useLocation, NavLink } from 'react-router-dom';
@@ -18,6 +19,7 @@ import PatientConfoundsTab from '../components/healthrecords/PatientConfoundsTab
 import PrivacyConsentSection from '../components/PrivacyConsentSection';
 import PushNotificationsSection from '../components/PushNotificationsSection';
 import InstallAppSection from '../components/InstallAppSection';
+import { getLanguage, setLanguage } from '../services/languageAPI';
 import { displayPatientCode } from '../utils/patientCode';
 import {
   HEALTH_PROFILE_ANCHOR,
@@ -32,12 +34,15 @@ const CONFOUND_ANCHOR = 'confound-log';
 const PRIVACY_ANCHOR = 'privacy';
 // The bell links here when the patient has turned in-app notifications off.
 const NOTIFICATIONS_ANCHOR = 'notifications';
+// Ask Previu can send the patient straight to their language choice.
+const LANGUAGE_ANCHOR = 'language';
 const ANCHOR_TABS = {
   [HEALTH_PROFILE_ANCHOR]: 'health',
   [SYMPTOM_LOG_ANCHOR]: 'health',
   [CONFOUND_ANCHOR]: 'health',
   [PRIVACY_ANCHOR]: 'privacy',
   [NOTIFICATIONS_ANCHOR]: 'preferences',
+  [LANGUAGE_ANCHOR]: 'preferences',
 };
 
 const SETTINGS_TABS = [
@@ -100,7 +105,8 @@ function Section({ title, children, id }) {
 }
 
 export default function PatientSettingsPage() {
-  const { patient, refreshPatient, profile, refreshProfile, avatarUrl } = usePatient();
+  const { patient, refreshPatient, profile, refreshProfile, avatarUrl,
+          preferredLanguage, setPreferredLanguage } = usePatient();
   const location = useLocation();
 
   // Lazy initializer so a deep link (e.g. the profile-gate's
@@ -205,6 +211,25 @@ export default function PatientSettingsPage() {
   React.useEffect(() => {
     if (profile?.theme) setTheme(profile.theme);
   }, [profile?.theme]);
+
+  // Preferred language — held in PatientContext so Ask Previu can read it.
+  // From the profile when it carries one, else GET /api/me/language once the
+  // profile has loaded without it. Hidden altogether when the endpoint isn't
+  // there (404 before backend #337 is deployed) or the GET fails, rather than
+  // showing a control that can't save. languageAPI never ends the session.
+  const [languageHidden, setLanguageHidden] = useState(false);
+  const [languageSaving, setLanguageSaving] = useState(false);
+  const [languageMsg,    setLanguageMsg]    = useState({ type: '', text: '' });
+  const languageFetched = useRef(false);
+
+  useEffect(() => {
+    if (!profile || preferredLanguage || languageFetched.current) return;
+    languageFetched.current = true;
+    getLanguage().then(res => {
+      if (res.ok) setPreferredLanguage(res.preferredLanguage);
+      else setLanguageHidden(true);
+    });
+  }, [profile, preferredLanguage, setPreferredLanguage]);
 
   // Notification channels. Undefined = ON: the backend defaults both to true,
   // and a backend that predates these fields omits them entirely.
@@ -468,6 +493,26 @@ export default function PatientSettingsPage() {
       setTodayViewMsg({ type: 'error',
         text: err.response?.data?.message || 'Failed to update. Please try again.' });
     } finally { setTodayViewSaving(false); }
+  }
+
+  // ── Language ────────────────────────────────────────────────────────────
+  // The previous choice stays selected until the PATCH confirms the new one.
+  // A 404 means the backend predates the endpoint, so the setting goes away
+  // quietly; anything else (400, 401, 403, 5xx, network) shows the error.
+  async function handleLanguageChange(next) {
+    if (next === preferredLanguage || languageSaving) return;
+    setLanguageSaving(true); setLanguageMsg({ type: '', text: '' });
+    const res = await setLanguage(next);
+    setLanguageSaving(false);
+    if (res.ok) {
+      setPreferredLanguage(res.preferredLanguage);
+      refreshProfile();
+      setLanguageMsg({ type: 'success', text: 'Language updated.' });
+    } else if (res.status === 404) {
+      setLanguageHidden(true);
+    } else {
+      setLanguageMsg({ type: 'error', text: res.message || 'Failed to update. Please try again.' });
+    }
   }
 
   // ── Notification channels ──────────────────────────────────────────────
@@ -932,6 +977,73 @@ export default function PatientSettingsPage() {
           })}
         </div>
       </Section>
+
+      {/* ── Language ──
+             Last in Preferences so nothing above it moves. Each option names
+             itself in its own script. English is titled in --font-display like
+             the cards above; Malayalam and Hindi in --font-body, which carries
+             the Noto fallbacks (--font-display does not). */}
+      {preferredLanguage && !languageHidden && (
+      <Section title="🌐 Language" id={LANGUAGE_ANCHOR}>
+        {languageMsg.text && (
+          <div style={{
+            padding: '10px 14px', borderRadius: 8, fontSize: 13, marginBottom: 16,
+            background: languageMsg.type === 'success' ? 'var(--green-bg)' : 'var(--red-bg)',
+            color:      languageMsg.type === 'success' ? 'var(--green)' : 'var(--red)',
+            border:     `1px solid ${languageMsg.type === 'success' ? 'var(--green)' : 'var(--red)'}`,
+          }}>
+            {languageMsg.type === 'success' ? '✓ ' : '⚠️ '}{languageMsg.text}
+          </div>
+        )}
+        <div style={{ fontSize: 13, color: 'var(--text-secondary)', marginBottom: 16, lineHeight: 1.6 }}>
+          Choose the language you would like to use with Previu.
+        </div>
+        <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap' }}>
+          {[
+            { value: 'en', label: 'English',  desc: 'English' },
+            { value: 'ml', label: 'മലയാളം',  desc: 'Malayalam' },
+            { value: 'hi', label: 'हिन्दी',     desc: 'Hindi' },
+          ].map(opt => {
+            const selected = preferredLanguage === opt.value;
+            return (
+              <div
+                key={opt.value}
+                className="card"
+                role="button"
+                tabIndex={0}
+                aria-pressed={selected}
+                aria-disabled={languageSaving}
+                onClick={() => handleLanguageChange(opt.value)}
+                onKeyDown={e => {
+                  if (!languageSaving && (e.key === 'Enter' || e.key === ' ')) {
+                    e.preventDefault();
+                    handleLanguageChange(opt.value);
+                  }
+                }}
+                style={{
+                  flex: '1 1 160px', marginBottom: 0,
+                  cursor: languageSaving ? 'not-allowed' : 'pointer',
+                  border: `2px solid ${selected ? 'var(--brand-accent)' : 'var(--border)'}`,
+                  opacity: languageSaving && !selected ? 0.6 : 1,
+                  transition: 'border-color 0.15s',
+                }}
+              >
+                <div lang={opt.value} style={{
+                  fontFamily: opt.value === 'en' ? 'var(--font-display)' : 'var(--font-body)',
+                  fontSize: 15, fontWeight: 700,
+                  color: 'var(--text-primary)', marginBottom: 6,
+                }}>
+                  {selected ? '✓ ' : ''}{opt.label}
+                </div>
+                <div style={{ fontSize: 12.5, color: 'var(--text-secondary)', lineHeight: 1.5 }}>
+                  {opt.desc}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </Section>
+      )}
       </div>
 
       <div style={{ display: activeTab === 'profile' ? 'block' : 'none' }}>
