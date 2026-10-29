@@ -7905,3 +7905,11 @@ button.test-chip:hover { background: var(--bg-hover); }
   white-space: pre-wrap;
   word-break: break-word;
 }
+
+/* Upload Report: the suggested "date of test" under the field (PatientUploadPage.jsx). Muted small
+   text from .form-hint; this only spaces it from the input. */
+.upload-date-hint {
+  margin-top: 6px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}

@@ -28,13 +28,17 @@ const loadPdfJs = () => {
   return pdfjsPromise;
 };
 
-/** Extracts a PDF's text layer in the browser. Resolves to '' for image-only (scanned) PDFs. */
-export const extractPdfText = async (file) => {
+/**
+ * Extracts a PDF's text layer in the browser. Resolves to '' for image-only (scanned) PDFs.
+ * `maxPages` reads only the first N pages (the upload page's date suggestion); the default is every page.
+ */
+export const extractPdfText = async (file, { maxPages } = {}) => {
   const lib = await loadPdfJs();
   const pdf = await lib.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise;
   try {
     const pages = [];
-    for (let i = 1; i <= pdf.numPages; i += 1) {
+    const last = maxPages > 0 ? Math.min(pdf.numPages, maxPages) : pdf.numPages;
+    for (let i = 1; i <= last; i += 1) {
       const page = await pdf.getPage(i);
       const content = await page.getTextContent();
       pages.push(itemsToText(content.items));
