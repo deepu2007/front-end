@@ -16,6 +16,8 @@ const NAV = [
   { to: '/dashboard',       icon: 'chart', label: 'Dashboard',      section: null,         hideForDoctor: true },
   { to: '/escalations',     icon: 'alert', label: 'Recommendation and Escalations', section: null,     navigatorOnly: true },
   { to: '/quality-check',   icon: 'clipboard', label: 'Quality check', section: null,       navigatorOrAdminOnly: true },
+  // Front-desk queue: ADMIN / HEALTH_NAVIGATOR / SUPPORT_STAFF (hideForDoctor).
+  { to: '/clinic/queue',    icon: 'clock', label: "Today's clinic", section: null,         hideForDoctor: true },
   { to: '/patients',        icon: 'people', label: 'Patients',        section: 'Clinical',   hideForDoctor: true },
   { to: '/ctc-screenings',  icon: 'clipboard', label: 'CTC Screenings', section: 'Clinical', hideForDoctor: true },
   { to: '/appointments',    icon: 'calendar', label: 'Appointments',    section: null,         hideForDoctor: true },
