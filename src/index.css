@@ -8234,7 +8234,7 @@ button.consult-tile:focus-visible, .consult-step:focus-visible, .consult-dtab:fo
 @media (max-width: 1100px) { .consult-glance { grid-template-columns: 1fr 1fr; } }
 @media (max-width: 900px) {
   .consult--drawer { grid-template-columns: minmax(0, 1fr); }
-  .consult-header { position: static; padding: 12px 14px; }
+  .consult-header { position: relative; top: auto; padding: 12px 14px; }
   .consult-header__actions { width: 100%; justify-content: space-between; }
   .consult-signhint { text-align: left; }
   .consult-ctxbtn { display: none; }
