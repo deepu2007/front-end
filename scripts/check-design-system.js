@@ -108,6 +108,11 @@ const CLEAN_GLOBS = [
   'components/healthrecords/IdentityMismatchModal.jsx',
   'components/SymptomLogSection.jsx',
   'context/ToastContext.jsx',
+  // Clinic queue / vitals intake — new in Oct 2026, strict from the first commit.
+  'pages/ClinicQueuePage.jsx',
+  'components/VitalsIntakeForm.jsx',
+  'utils/clinicQueue.js',
+  'utils/vitalsForm.js',
 ];
 
 // The one stylesheet allowed to define tokens and the shared class library.
