@@ -78,6 +78,9 @@ const CLEAN_GLOBS = [
   'pages/PatientLabTestsPage.jsx',
   'pages/PatientHealthTimeline.jsx',
   'pages/PatientCarePlanPage.jsx',
+  'pages/PatientVisitsPage.jsx',
+  'pages/PatientVisitSummaryPage.jsx',
+  'components/VisitReadyCard.jsx',
   'pages/PatientRecordsPage.jsx',
   // CTC camp screenings — new in Sep 2026, held to the strict rules from the
   // first commit rather than converged later.

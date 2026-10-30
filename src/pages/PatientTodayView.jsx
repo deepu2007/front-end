@@ -20,6 +20,7 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Icon from '../components/Icon';
+import VisitReadyCard from '../components/VisitReadyCard';
 import { formatShortDate, AskPreviuBar } from './PatientTodayPage';
 import { formatMarkerText } from '../utils/markerNames';
 import {
@@ -738,6 +739,7 @@ export default function PatientTodayView({ patient, summary, journey, labReminde
 
   return (
     <div className="page-shell page-shell--wide today-page" style={{ display: 'flex', flexDirection: 'column' }}>
+      <VisitReadyCard />
       <HealthScoreHero patient={patient} journey={journey} />
 
       {/* ── Attention card ── */}
