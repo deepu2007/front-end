@@ -241,7 +241,7 @@ export default function PatientDetailPage() {
   // Health-score graph shows only when there is a scored report. With flagged
   // markers it takes two of the three columns and the Flagged card sits beside it.
   const showScoreGraph = !!journey && (journey.milestones || []).some(m => m.score != null);
-  const upcoming = appointments.filter(a => ['UPCOMING', 'CONFIRMED', 'PENDING', 'SCHEDULED'].includes(a.status?.toUpperCase()));
+  const upcoming = appointments.filter(a => ['UPCOMING', 'CONFIRMED', 'PENDING', 'SCHEDULED', 'ARRIVED', 'IN_CONSULTATION'].includes(a.status?.toUpperCase()));
   const past     = appointments.filter(a => ['COMPLETED', 'CANCELLED', 'NO_SHOW'].includes(a.status?.toUpperCase()));
 
   // Undefined = ON: the backend defaults both to true, and a backend that
@@ -494,7 +494,8 @@ export default function PatientDetailPage() {
                         <span className={`badge badge-${
                           a.status?.toUpperCase() === 'COMPLETED' ? 'active' :
                           a.status?.toUpperCase() === 'CANCELLED' || a.status?.toUpperCase() === 'NO_SHOW' ? 'inactive' :
-                          a.status?.toUpperCase() === 'CONFIRMED' ? 'confirmed' : 'pending'
+                          a.status?.toUpperCase() === 'CONFIRMED' ? 'confirmed' :
+                          a.status?.toUpperCase() === 'IN_CONSULTATION' ? 'purple' : 'pending'
                         }`}>{a.status}</span>
                       </td>
                       <td>

@@ -45,6 +45,10 @@ const CLEAN_GLOBS = [
   'components/doctor/PatientSnapshot.jsx',
   'components/doctor/RiskTrendCard.jsx',
   'components/doctor/VisitPanel.jsx',
+  'components/doctor/ConsultationPanel.jsx',
+  'components/doctor/PrescriptionBuilder.jsx',
+  'components/doctor/NextPatientCard.jsx',
+  'components/doctor/LabTestSuggestionPicker.jsx',
   'pages/DoctorTriageReportsPage.jsx',
   'components/doctor/DoctorTriageView.jsx',
   'components/EscalationQueue.jsx',
@@ -78,6 +82,9 @@ const CLEAN_GLOBS = [
   'pages/PatientLabTestsPage.jsx',
   'pages/PatientHealthTimeline.jsx',
   'pages/PatientCarePlanPage.jsx',
+  'pages/PatientVisitsPage.jsx',
+  'pages/PatientVisitSummaryPage.jsx',
+  'components/VisitReadyCard.jsx',
   'pages/PatientRecordsPage.jsx',
   // CTC camp screenings — new in Sep 2026, held to the strict rules from the
   // first commit rather than converged later.
@@ -108,6 +115,11 @@ const CLEAN_GLOBS = [
   'components/healthrecords/IdentityMismatchModal.jsx',
   'components/SymptomLogSection.jsx',
   'context/ToastContext.jsx',
+  // Clinic queue / vitals intake — new in Oct 2026, strict from the first commit.
+  'pages/ClinicQueuePage.jsx',
+  'components/VitalsIntakeForm.jsx',
+  'utils/clinicQueue.js',
+  'utils/vitalsForm.js',
 ];
 
 // The one stylesheet allowed to define tokens and the shared class library.

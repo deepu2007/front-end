@@ -1,0 +1,45 @@
+{
+  "visitId": "11111111-1111-4111-8111-111111111111",
+  "date": "2026-10-28T10:30:00",
+  "doctorName": "Dr. Priya Nair",
+  "doctorSpecialty": "General Medicine",
+  "clinicName": "Previu Clinic, Indiranagar",
+  "diagnosis": "High blood pressure (I10) with borderline cholesterol",
+  "diagnosisCodes": ["I10", "E78.0"],
+  "doctorId": "22222222-2222-4222-8222-222222222222",
+  "adviceForPatient": "Cut down on salt and walk for 30 minutes daily. Come back sooner if you feel dizzy.",
+  "vitals": {
+    "measuredAt": "2026-10-28T10:05:00",
+    "source": "NAVIGATOR",
+    "recordedByName": "Asha",
+    "appointmentId": "33333333-3333-4333-8333-333333333333",
+    "visitId": "11111111-1111-4111-8111-111111111111",
+    "systolic": 152,
+    "diastolic": 94,
+    "pulse": 78,
+    "spo2": 97,
+    "temperatureC": 36.8,
+    "weightKg": 74.5,
+    "heightCm": 172,
+    "waistCm": 92,
+    "bmi": 25.2,
+    "flags": ["BP_HIGH"]
+  },
+  "prescription": {
+    "id": "44444444-4444-4444-8444-444444444444",
+    "rxNumber": "RX-2026-000123",
+    "signedAt": "2026-10-28T11:00:00",
+    "pdfPath": "/api/patients/p/prescriptions/44444444-4444-4444-8444-444444444444/pdf",
+    "items": [
+      { "drugName": "Amlodipine", "strength": "5 mg", "dose": "1 tablet", "frequency": "1-0-0", "durationDays": 30, "instructions": "Take after breakfast", "plainTiming": "Morning" },
+      { "drugName": "Atorvastatin", "strength": "10 mg", "dose": "1 tablet", "frequency": "0-0-1", "durationDays": 30, "instructions": null, "plainTiming": "Night" }
+    ]
+  },
+  "nextSteps": [
+    { "id": "s1", "description": "Lab tests suggested: Lipid profile, HbA1c. Repeat in 6 weeks.", "priority": "MEDIUM", "dueDate": "2026-12-09", "completed": false },
+    { "id": "s2", "description": "Check your blood pressure at home each morning", "priority": "LOW", "dueDate": null, "completed": false },
+    { "id": "s3", "description": "Book follow-up appointment (in 4 weeks)", "priority": "MEDIUM", "dueDate": "2026-11-25", "completed": false }
+  ],
+  "followUpWeeks": 4,
+  "allergies": "Penicillin"
+}

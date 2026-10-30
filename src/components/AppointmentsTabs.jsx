@@ -37,6 +37,12 @@ export default function AppointmentsTabs() {
       >
         Lab Tests
       </NavLink>
+      <NavLink
+        to="/patient/visits"
+        className={({ isActive }) => `tab-btn${isActive ? ' active' : ''}`}
+      >
+        Visit summaries
+      </NavLink>
     </div>
   );
 }

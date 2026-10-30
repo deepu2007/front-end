@@ -20,7 +20,7 @@ function initials(name) {
   return name.trim().split(/\s+/).map(w => w[0]).slice(0, 2).join('').toUpperCase();
 }
 
-export default function PatientSearchPicker({ onSelect, onClose }) {
+export default function PatientSearchPicker({ onSelect, onClose, title = 'Message a patient' }) {
   const [query, setQuery] = useState('');
   const [results, setResults] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -68,13 +68,13 @@ export default function PatientSearchPicker({ onSelect, onClose }) {
     <div
       role="dialog"
       aria-modal="true"
-      aria-label="Message a patient"
+      aria-label={title}
       className="dialog-backdrop"
       onClick={onClose}
     >
       <div className="dialog dialog--picker" onClick={(e) => e.stopPropagation()}>
         <div className="picker-head">
-          <div className="picker-title">Message a patient</div>
+          <div className="picker-title">{title}</div>
           <button type="button" className="picker-close" onClick={onClose} aria-label="Close">
             ✕
           </button>

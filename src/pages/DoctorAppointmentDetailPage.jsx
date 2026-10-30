@@ -27,6 +27,7 @@ import { appointmentAPI } from '../services/api';
 import avatarTint from '../utils/avatarTint';
 import Icon from '../components/Icon';
 import VisitPanel from '../components/doctor/VisitPanel';
+import ConsultationPanel from '../components/doctor/ConsultationPanel';
 
 // Same shared badge vocabulary the list uses, so a status looks identical in
 // both places.
@@ -36,6 +37,8 @@ const STATUS_META = {
   COMPLETED: { label: 'Completed', cls: 'badge-active'    },
   CANCELLED: { label: 'Cancelled', cls: 'badge-inactive'  },
   PENDING:   { label: 'Pending',   cls: 'badge-pending'   },
+  ARRIVED:   { label: 'Arrived',   cls: 'badge-pending'   },
+  IN_CONSULTATION: { label: 'In consultation', cls: 'badge-purple' },
   NO_SHOW:   { label: 'No show',   cls: 'badge-inactive'  },
 };
 
@@ -161,6 +164,7 @@ export default function DoctorAppointmentDetailPage() {
   const patientPhone = appointment.patient?.phone ?? appointment.patientPhone;
 
   const [firstName = '', lastName = ''] = (patientName || '').split(' ');
+  const onStatusChange = status => setAppointment(a => ({ ...a, status }));
 
   return (
     <AppShell breadcrumbs={breadcrumbs}>
@@ -238,10 +242,17 @@ export default function DoctorAppointmentDetailPage() {
         )}
       </div>
 
-      <VisitPanel
+      <ConsultationPanel
         appointment={appointment}
         patientId={patientId}
-        onStatusChange={status => setAppointment(a => ({ ...a, status }))}
+        onStatusChange={onStatusChange}
+      />
+
+      <VisitPanel
+        compact
+        appointment={appointment}
+        patientId={patientId}
+        onStatusChange={onStatusChange}
       />
 
       {/* Provenance — a rescheduled appointment is a different row from the one

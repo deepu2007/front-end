@@ -69,10 +69,13 @@ import NavigatorEscalationsPage from './pages/NavigatorEscalationsPage';
 import ScanQualityPage from './pages/ScanQualityPage';
 import DoctorMyAvailabilityPage from './pages/DoctorMyAvailabilityPage';
 import NavigatorMyAvailabilityPage from './pages/NavigatorMyAvailabilityPage';
+import ClinicQueuePage from './pages/ClinicQueuePage';
 import PatientPreviuAgePage    from './pages/PatientPreviuAgePage';
 import PatientHealthTimeline   from './pages/PatientHealthTimeline';
 import PatientOnboardingPage   from './pages/PatientOnboardingPage';
 import PatientCarePlanPage     from './pages/PatientCarePlanPage';
+import PatientVisitsPage       from './pages/PatientVisitsPage';
+import PatientVisitSummaryPage from './pages/PatientVisitSummaryPage';
 import PatientTriageResultPage from './pages/PatientTriageResultPage';
 import PatientTriageReportPage from './pages/PatientTriageReportPage';
 import DoctorTriageReportPage from './pages/DoctorTriageReportPage';
@@ -209,6 +212,9 @@ function AppRoutes() {
         element={<PrivateRoute><ErrorBoundary label="Quality check"><ScanQualityPage /></ErrorBoundary></PrivateRoute>} />
       <Route path="/escalations"
         element={<PrivateRoute><ErrorBoundary label="Escalations"><NavigatorEscalationsPage /></ErrorBoundary></PrivateRoute>} />
+      {/* Front-desk queue — navigator/admin/support (the nav item is hidden for doctors). */}
+      <Route path="/clinic/queue"
+        element={<PrivateRoute allowedRoles={['ADMIN', 'HEALTH_NAVIGATOR', 'SUPPORT_STAFF']}><ErrorBoundary label="Today's clinic"><ClinicQueuePage /></ErrorBoundary></PrivateRoute>} />
       <Route path="/patients"  element={<PrivateRoute><PatientListPage /></PrivateRoute>} />
       <Route path="/patients/new" element={<PrivateRoute><PatientFormPage /></PrivateRoute>} />
       <Route path="/patients/:id" element={<PrivateRoute><PatientDetailPage /></PrivateRoute>} />
@@ -351,6 +357,10 @@ function AppRoutes() {
         element={<PatientRoute><PatientRecordsPage /></PatientRoute>} />
       <Route path="/patient/care-team"
         element={<PatientRoute><PatientCareTeamPage /></PatientRoute>} />
+      <Route path="/patient/visits"
+        element={<PatientRoute><PatientVisitsPage /></PatientRoute>} />
+      <Route path="/patient/visits/:visitId"
+        element={<PatientRoute><PatientVisitSummaryPage /></PatientRoute>} />
 
       {/* ── Guardian Dubai — subscriber portal routes ── */}
       {/* Wrapped in ErrorBoundary (30 Jul 2026) — a blank white screen with

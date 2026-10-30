@@ -13,6 +13,7 @@ import EmptyState from '../components/EmptyState';
 import Icon from '../components/Icon';
 import DistributionBar from '../components/DistributionBar';
 import ReportReviewCard from '../components/ReportReviewCard';
+import NextPatientCard from '../components/doctor/NextPatientCard';
 import { useAuth } from '../context/AuthContext';
 import avatarTint from '../utils/avatarTint';
 import {
@@ -27,6 +28,8 @@ const STATUS_META = {
   COMPLETED: { label: 'Completed', cls: 'badge-active'    },
   NO_SHOW:   { label: 'No show',   cls: 'badge-inactive'  },
   PENDING:   { label: 'Pending',   cls: 'badge-pending'   },
+  ARRIVED:   { label: 'Arrived',   cls: 'badge-pending'   },
+  IN_CONSULTATION: { label: 'In consultation', cls: 'badge-purple' },
 };
 
 const initials = (first = '', last = '') =>
@@ -281,6 +284,8 @@ export default function DoctorHomePage() {
             );
           })}
         </div>
+
+        <NextPatientCard />
 
         <ReportReviewCard />
 

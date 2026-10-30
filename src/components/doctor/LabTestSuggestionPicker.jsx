@@ -6,6 +6,11 @@
 // panel, and sets when to repeat. It creates one HIGH care-plan action item the
 // patient can act on with one tap. See utils/labTestSuggestion.js for why this
 // is an action item and not an order.
+//
+// Styled with index.css classes only (it used to read --rpt-* tokens that exist
+// only inside the report modal, so it was unstyled anywhere else). `priority`
+// defaults to HIGH for the triage view; the visit consultation passes MEDIUM
+// because visit next steps may not be URGENT/HIGH.
 
 import React, { useEffect, useState } from 'react';
 import { effectivePanelAPI } from '../../services/api';
@@ -19,15 +24,7 @@ const WEEK_OPTIONS = [2, 4, 8, 12];
 
 const REASON_LABEL = { STALE: 'Retest', NEVER_TESTED: 'Baseline needed' };
 
-const chipStyle = on => ({
-  border: `1px solid ${on ? 'var(--rpt-gold)' : 'var(--rpt-line-strong)'}`,
-  background: on ? 'var(--rpt-gold-tint)' : 'var(--rpt-bg)',
-  color: 'var(--brand-dark)', borderRadius: 99, padding: '6px 12px',
-  fontSize: 12, fontFamily: 'var(--rpt-fs)', cursor: 'pointer',
-  fontWeight: on ? 700 : 500,
-});
-
-export default function LabTestSuggestionPicker({ patientId, onAddItem }) {
+export default function LabTestSuggestionPicker({ patientId, onAddItem, priority = 'HIGH' }) {
   const [options, setOptions]   = useState([]);   // [{ name, reason }]
   const [loaded, setLoaded]     = useState(false);
   const [markers, setMarkers]   = useState([]);   // selected names
@@ -62,7 +59,7 @@ export default function LabTestSuggestionPicker({ patientId, onAddItem }) {
       description: buildLabTestSuggestion({
         markers, panelName: panel ? PANEL_TIER_DISPLAY_NAMES[panel] : undefined, weeks, note,
       }),
-      priority: 'HIGH',
+      priority,
       dueDate: dueDateInWeeks(weeks),
     });
     setMarkers([]); setPanel(''); setNote('');
@@ -70,58 +67,41 @@ export default function LabTestSuggestionPicker({ patientId, onAddItem }) {
   };
 
   return (
-    <div style={{
-      background: 'var(--rpt-surface)', border: '1px solid var(--rpt-line)',
-      borderRadius: 11, padding: '14px 16px', marginBottom: 16,
-    }}>
-      <div style={{
-        fontSize: 11, fontWeight: 700, letterSpacing: '.1em', textTransform: 'uppercase',
-        color: 'var(--rpt-ink-3)', fontFamily: 'var(--rpt-fs)', marginBottom: 4,
-      }}>
-        Suggest lab tests
-      </div>
-      <div style={{ fontSize: 12, color: 'var(--rpt-ink-3)', fontFamily: 'var(--rpt-fs)', marginBottom: 12 }}>
-        The patient gets a High-priority care-plan item with a one-tap link to order.
+    <div className="card" style={{ background: 'var(--bg-subtle)', boxShadow: 'none', marginBottom: 16 }}>
+      <div className="card-title">Suggest lab tests</div>
+      <div className="form-hint" style={{ marginBottom: 12 }}>
+        The patient gets a care-plan item with a one-tap link to order.
       </div>
 
-      <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--rpt-ink-3)', marginBottom: 6, fontFamily: 'var(--rpt-fs)' }}>
-        Recommended retests
-      </div>
-      <div role="group" aria-label="Recommended retests" style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 12 }}>
-        {!loaded && <span style={{ fontSize: 12, color: 'var(--rpt-ink-4)' }}>Loading…</span>}
+      <div className="field-label">Recommended retests</div>
+      <div role="group" aria-label="Recommended retests" style={{ display: 'flex', flexWrap: 'wrap', gap: 8, margin: '6px 0 12px' }}>
+        {!loaded && <span className="form-hint">Loading…</span>}
         {loaded && options.length === 0 && (
-          <span style={{ fontSize: 12, color: 'var(--rpt-ink-4)', fontFamily: 'var(--rpt-fs)' }}>
-            Nothing is due for retest. You can still pick a panel.
-          </span>
+          <span className="form-hint">Nothing is due for retest. You can still pick a panel.</span>
         )}
         {options.map(o => (
           <button key={o.name} type="button" aria-pressed={markers.includes(o.name)}
-            onClick={() => toggle(o.name)} style={chipStyle(markers.includes(o.name))}>
+            className={`btn btn-sm ${markers.includes(o.name) ? 'btn-primary' : 'btn-secondary'}`}
+            onClick={() => toggle(o.name)}>
             {o.name}{REASON_LABEL[o.reason] ? ` · ${REASON_LABEL[o.reason]}` : ''}
           </button>
         ))}
       </div>
 
       <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
-        <select value={panel} onChange={e => setPanel(e.target.value)} aria-label="Suggested panel"
-          style={{ border: '1px solid var(--rpt-line-strong)', borderRadius: 7, padding: '8px 10px', fontSize: 12, fontFamily: 'var(--rpt-fs)', color: 'var(--brand-dark)', background: 'var(--rpt-bg)' }}>
+        <select className="form-select" style={{ width: 'auto' }} value={panel}
+          onChange={e => setPanel(e.target.value)} aria-label="Suggested panel">
           <option value="">No panel</option>
           {OFFERED_PANELS.map(c => <option key={c} value={c}>{PANEL_TIER_DISPLAY_NAMES[c]}</option>)}
         </select>
-        <select value={weeks} onChange={e => setWeeks(Number(e.target.value))} aria-label="Repeat in"
-          style={{ border: '1px solid var(--rpt-line-strong)', borderRadius: 7, padding: '8px 10px', fontSize: 12, fontFamily: 'var(--rpt-fs)', color: 'var(--brand-dark)', background: 'var(--rpt-bg)' }}>
+        <select className="form-select" style={{ width: 'auto' }} value={weeks}
+          onChange={e => setWeeks(Number(e.target.value))} aria-label="Repeat in">
           {WEEK_OPTIONS.map(w => <option key={w} value={w}>In {w} weeks</option>)}
         </select>
-        <input type="text" value={note} maxLength={120} onChange={e => setNote(e.target.value)}
-          placeholder="Optional note for the patient" aria-label="Note for the patient"
-          style={{ flex: '1 1 200px', border: '1px solid var(--rpt-line-strong)', borderRadius: 7, padding: '8px 12px', fontSize: 13, fontFamily: 'var(--rpt-fs)', color: 'var(--brand-dark)', background: 'var(--rpt-bg)', outline: 'none' }} />
-        <button type="button" onClick={submit} disabled={!canSubmit}
-          style={{
-            background: canSubmit ? 'var(--brand-dark)' : 'var(--rpt-ink-5)',
-            color: 'var(--text-on-brand-dark)', border: 'none', borderRadius: 7,
-            padding: '8px 18px', fontSize: 13, fontWeight: 600, fontFamily: 'var(--rpt-fs)',
-            cursor: canSubmit ? 'pointer' : 'not-allowed',
-          }}>
+        <input className="form-input" type="text" value={note} maxLength={120} style={{ flex: '1 1 200px', width: 'auto' }}
+          onChange={e => setNote(e.target.value)}
+          placeholder="Optional note for the patient" aria-label="Note for the patient" />
+        <button type="button" className="btn btn-primary btn-sm" onClick={submit} disabled={!canSubmit}>
           {saving ? '…' : 'Suggest tests'}
         </button>
       </div>

@@ -15,8 +15,8 @@ const PHONE_QUERY = '(max-width: 768px)';
 
 // The statuses an appointment actually has — there is no PENDING, so the old
 // Pending chip always came up empty.
-const FILTERS = ['ALL', 'SCHEDULED', 'CONFIRMED', 'COMPLETED', 'CANCELLED', 'NO_SHOW'];
-const FILTER_LABELS = { ALL: 'All', NO_SHOW: 'No-show' };
+const FILTERS = ['ALL', 'SCHEDULED', 'CONFIRMED', 'ARRIVED', 'IN_CONSULTATION', 'COMPLETED', 'CANCELLED', 'NO_SHOW'];
+const FILTER_LABELS = { ALL: 'All', NO_SHOW: 'No-show', IN_CONSULTATION: 'In consultation' };
 const WHEN_LABELS = { today: 'Today', month: 'This month', upcoming: 'Upcoming' };
 
 // Date-window filters for the dashboard's Today / This Month / Upcoming cards.
@@ -34,6 +34,8 @@ function inWindow(a, when) {
 const STATUS_COLORS = {
   SCHEDULED: 'badge-pending',
   CONFIRMED: 'badge-confirmed',
+  ARRIVED: 'badge-pending',
+  IN_CONSULTATION: 'badge-purple',
   COMPLETED: 'badge-active',
   CANCELLED: 'badge-inactive',
   NO_SHOW:   'badge-inactive',

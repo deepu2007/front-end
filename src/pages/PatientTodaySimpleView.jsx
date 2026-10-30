@@ -14,6 +14,7 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import Icon from '../components/Icon';
+import VisitReadyCard from '../components/VisitReadyCard';
 import { formatShortDate, AskPreviuBar } from './PatientTodayPage';
 import { formatMarkerText } from '../utils/markerNames';
 import { buildAttention, summarizeHealthScore } from './PatientTodayView';
@@ -57,6 +58,8 @@ export default function PatientTodaySimpleView({ patient, summary, journey, labR
         <h1 className="today-simple-name">Hi, {patient?.firstName || 'there'}</h1>
         <p className="today-simple-sub">Your health, made simple.</p>
       </header>
+
+      <VisitReadyCard />
 
       {/* ── Up next ── */}
       <section className={`card today-next ${next ? '' : 'today-next--clear'}`} aria-label="Up next">
