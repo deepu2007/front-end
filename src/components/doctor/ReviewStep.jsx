@@ -10,7 +10,7 @@ import React from 'react';
 const ICON = { ok: ['✓', 'Complete'], todo: ['!', 'Needs attention'], warn: ['!', 'Check'], optional: ['–', 'Optional'] };
 
 export default function ReviewStep({
-  rows, patientName, canSign, signing, saveState, signProblem, confirming, onEdit, onViewContext, onBack, onSign,
+  rows, patientName, canSign, locked = false, signing, saveState, signProblem, confirming, onEdit, onViewContext, onBack, onSign,
 }) {
   const name = (patientName || 'the patient').split(' ')[0];
   return (
@@ -30,19 +30,21 @@ export default function ReviewStep({
                 </div>
                 <div className="consult-check__sum">{r.summary}</div>
               </div>
-              {r.key === 'check' && onViewContext && <button type="button" className="consult-link" onClick={onViewContext}>View</button>}
+              {r.key === 'check' && onViewContext && <button type="button" className="consult-link" onClick={onViewContext} aria-label="View open items in the context panel">View</button>}
               {r.step && <button type="button" className="consult-link" onClick={() => onEdit(r.step)} aria-label={`Edit ${r.title}`}>Edit</button>}
             </li>
           );
         })}
       </ul>
 
-      <div className="alert alert-success" style={{ marginTop: 12 }}>
-        <div className="grow">
-          On sign: the visit summary and any prescription are sent to {name}’s app, the appointment is completed and the follow-up item is created.
-          Your private notes stay private.
+      {!locked && (
+        <div className="alert alert-success" style={{ marginTop: 12 }}>
+          <div className="grow">
+            On sign: the visit summary and any prescription are sent to {name}’s app, the appointment is completed and the follow-up item is created.
+            Your private notes stay private.
+          </div>
         </div>
-      </div>
+      )}
 
       {signProblem && !confirming && (
         <div className="alert alert-error" role="alert" style={{ marginTop: 12 }}><div className="grow">{signProblem}</div></div>
@@ -50,11 +52,13 @@ export default function ReviewStep({
 
       <div className="consult-foot">
         <button type="button" className="btn btn-ghost" onClick={onBack}>← Back</button>
-        <div style={{ textAlign: 'right' }}>
-          <button type="button" className="btn btn-accent btn-lg" disabled={!canSign || signing || saveState === 'saving'} onClick={onSign}
-            aria-describedby={canSign ? undefined : 'review-sign-hint'}>Sign &amp; complete visit</button>
-          {!canSign && <div className="form-hint" id="review-sign-hint" style={{ marginTop: 8 }}>Add a diagnosis to enable signing.</div>}
-        </div>
+        {locked ? <span className="badge badge-active">Signed</span> : (
+          <div style={{ textAlign: 'right' }}>
+            <button type="button" className="btn btn-accent btn-lg" disabled={!canSign || signing || saveState === 'saving'} onClick={onSign}
+              aria-describedby={canSign ? undefined : 'review-sign-hint'}>Sign &amp; complete visit</button>
+            {!canSign && <div className="form-hint" id="review-sign-hint" style={{ marginTop: 8 }}>Add a diagnosis to enable signing.</div>}
+          </div>
+        )}
       </div>
     </section>
   );

@@ -8126,7 +8126,7 @@ button.consult-tile:focus-visible, .consult-step:focus-visible, .consult-dtab:fo
   font-size: 12px; font-weight: 700; color: var(--text-primary); white-space: nowrap;
 }
 .consult-chip--flag { background: var(--red-bg); color: var(--red); border-color: var(--red); }
-.consult-chip--add { cursor: pointer; font-family: var(--font-body); }
+.consult-chip--add { cursor: pointer; font-family: var(--font-body); min-height: 28px; } /* a tap target, unlike the read-only vitals chips */
 .consult-chip--add:hover { background: var(--bg-hover); }
 
 /* Tier 2 — step bar (progress + navigation) */
@@ -8161,6 +8161,7 @@ button.consult-tile:focus-visible, .consult-step:focus-visible, .consult-dtab:fo
   display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 6px;
 }
 .consult-field .form-input, .consult-field .form-textarea, .consult-field .form-select { width: 100%; }
+.consult-tags { display: inline-flex; gap: 6px; flex-wrap: wrap; }
 .consult-opt { text-transform: none; letter-spacing: 0; font-weight: 500; color: var(--text-muted); }
 .consult-tag { font-size: 10.5px; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; padding: 2px 9px; border-radius: 100px; white-space: nowrap; }
 .consult-tag--patient { background: var(--blue-bg); color: var(--blue); }
@@ -8219,7 +8220,7 @@ button.consult-tile:focus-visible, .consult-step:focus-visible, .consult-dtab:fo
 .consult-dsec__h--now { color: var(--red); }
 .consult-item { display: flex; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--border); font-size: 13px; }
 .consult-item:last-child { border-bottom: 0; }
-.consult-item input[type="checkbox"] { margin-top: 3px; flex: none; }
+.consult-item input[type="checkbox"] { width: 24px; height: 24px; margin: 0; flex: none; align-self: flex-start; cursor: pointer; accent-color: var(--brand-accent); } /* a real tap target (was 13px wide) */
 .consult-item__body { min-width: 0; flex: 1; }
 .consult-item__title { font-weight: 600; overflow-wrap: anywhere; }
 .consult-item__meta { font-size: 12px; color: var(--text-muted); display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin-top: 2px; }
@@ -8240,6 +8241,7 @@ button.consult-tile:focus-visible, .consult-step:focus-visible, .consult-dtab:fo
   .consult-ctxbtn { display: none; }
   .consult-header .menu { right: auto; left: 0; }
   .card.consult-header .btn:not(.btn-sm) { width: auto; }
+  .card.consult-header .btn.btn-icon { width: 36px; flex: none; } /* the mobile `.card .btn {width:100%}` rule squeezed ⋯ to 19px */
   .consult-header__actions .btn-accent { margin-left: auto; }
   .consult-tile--vitals, .consult-tile--allergy, .consult-tile--attn { order: 0; }
   .consult-glance { display: flex; overflow-x: auto; gap: 8px; padding-bottom: 4px; scroll-snap-type: x proximity;
@@ -8261,6 +8263,15 @@ button.consult-tile:focus-visible, .consult-step:focus-visible, .consult-dtab:fo
     display: flex; gap: 8px; position: sticky; bottom: 0; z-index: 7; padding: 10px 0; margin-top: 4px; background: var(--bg-canvas);
   }
   .consult-bottombar .btn { justify-content: center; min-height: 44px; }
+}
+/* The shared .btn-primary is --brand-dark: near-black on the dark theme's near-black cards, so the button vanishes
+   (only its label shows). Inside the consultation — step cards, the mobile bottom bar, the context drawer and dialogs —
+   use the dark theme's teal accent, the same way .btn-secondary already does. */
+.app-shell[data-theme="dark"] :is(.consult-work, .consult-bottombar, .consult-drawer, .dialog) .btn-primary {
+  background: var(--teal); color: var(--text-inverse);
+}
+.app-shell[data-theme="dark"] :is(.consult-work, .consult-bottombar, .consult-drawer, .dialog) .btn-primary:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--teal) 82%, var(--text-primary)); box-shadow: none;
 }
 /* A dropdown menu that opens below its trigger (the base .menu opens upward). */
 .menu--down { top: calc(100% + 6px); bottom: auto; }

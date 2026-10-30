@@ -249,7 +249,7 @@ export default function ConsultationPanel({ appointment, patientId, patientName,
               <PrescriptionBuilder ref={c.builderRef} key={c.visitId} patientId={patientId} visitId={c.visitId}
                 diagnosisText={form.diagnosisText} advice={form.adviceForPatient} allergies={c.allergies}
                 initial={c.rxInitial} readOnly={locked} onItemsChange={c.setRxItems}
-                noMedicines={c.noMedicines} onNoMedicinesChange={c.setNoMedicines} />
+                noMedicines={c.noMedicines} onNoMedicinesChange={c.setNoMedicines} active={step === 'prescription'} />
             )}
             <div className="consult-foot" style={{ borderTop: 0, marginTop: 0, paddingTop: 0, marginBottom: 14 }}>
               <button type="button" className="btn btn-ghost" onClick={goBack}>← Back</button>
@@ -263,7 +263,7 @@ export default function ConsultationPanel({ appointment, patientId, patientName,
           )}
 
           {step === 'review' && (
-            <ReviewStep rows={rows} patientName={patientName} canSign={canSign && !locked} signing={c.signing} saveState={c.saveState}
+            <ReviewStep rows={rows} patientName={patientName} canSign={canSign} locked={locked} signing={c.signing} saveState={c.saveState}
               signProblem={c.signProblem} confirming={c.confirming} onEdit={setStep} onViewContext={() => openDrawer('attention')} onBack={goBack} onSign={c.askToSign} />
           )}
 

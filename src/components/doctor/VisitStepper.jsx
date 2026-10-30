@@ -18,13 +18,12 @@ export default function VisitStepper({ current, states, subtitles, onSelect }) {
           return (
             <li key={s.key}>
               <button type="button" className={`consult-step${on ? ' consult-step--on' : ''}${done ? ' consult-step--done' : ''}`}
-                aria-current={on ? 'step' : undefined} onClick={() => onSelect(s.key)}>
+                aria-current={on ? 'step' : undefined} onClick={() => onSelect(s.key)}
+                aria-label={`${s.label}${done ? ' (complete)' : state === 'optional' ? ' (optional)' : ''}`}>
                 <span className="consult-step__n" aria-hidden="true">{done ? '✓' : i + 1}</span>
                 <span className="consult-step__text">
                   <span className="consult-step__full">{s.label}</span>
                   <span className="consult-step__short">{s.short}</span>
-                  {done && <span className="sr-only"> (complete)</span>}
-                  {state === 'optional' && <span className="sr-only"> (optional)</span>}
                   <span className="consult-step__sub">{subtitles[s.key] || ' '}</span>
                 </span>
               </button>

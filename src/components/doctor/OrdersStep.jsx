@@ -7,9 +7,10 @@
 // in the visit form (useConsultation); lab tests are folded into ONE lab-suggestion
 // step by utils/labOrders.js.
 
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import useLabRecommendations, { REASON_LABEL } from '../../hooks/useLabRecommendations';
 import { VisibleToPatient } from './ConsultTags';
+import { followUpSentence } from '../../utils/consultSteps';
 import { NEXT_STEP_PRIORITIES, NEXT_STEP_MAX_CHARS, FOLLOW_UP_WEEKS } from '../../utils/consultation';
 import {
   labOrderFromSteps, instructionSteps, addLabTest, removeLabTest, setLabWeeks, filterTestOptions, topRecommended,
@@ -60,6 +61,31 @@ function TestSearch({ options, selected, disabled, onPick }) {
           ))}
         </ul>
       )}
+    </div>
+  );
+}
+
+/* ── Follow-up: a radiogroup (None / 2 / 4 / 8 / 12 weeks) ─────────────────── */
+const FOLLOW_UP_OPTIONS = [{ v: '', t: 'None' }, ...FOLLOW_UP_WEEKS.map(w => ({ v: String(w), t: `${w} wks` }))];
+
+// Arrow keys move the selection (WAI-ARIA radio group); only the checked radio is in the Tab order.
+function FollowUpPicker({ value, disabled, onChange }) {
+  const refs = useRef([]);
+  const checkedIndex = Math.max(0, FOLLOW_UP_OPTIONS.findIndex(o => o.v === String(value ?? '')));
+  const onKeyDown = e => {
+    const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+    if (!step || disabled) return;
+    e.preventDefault();
+    const n = (checkedIndex + step + FOLLOW_UP_OPTIONS.length) % FOLLOW_UP_OPTIONS.length;
+    onChange(FOLLOW_UP_OPTIONS[n].v);
+    refs.current[n]?.focus();
+  };
+  return (
+    <div className="consult-seg" role="radiogroup" aria-labelledby="followup-label" aria-describedby="followup-explain" onKeyDown={onKeyDown}>
+      {FOLLOW_UP_OPTIONS.map((o, i) => (
+        <button key={o.t} type="button" role="radio" className="consult-seg__btn" disabled={disabled} ref={el => { refs.current[i] = el; }}
+          aria-checked={i === checkedIndex} tabIndex={i === checkedIndex ? 0 : -1} onClick={() => onChange(o.v)}>{o.t}</button>
+      ))}
     </div>
   );
 }
@@ -168,16 +194,9 @@ export default function OrdersStep({
       </div>
 
       <div className="consult-field">
-        <div className="consult-field__head"><span className="form-label" id="followup-label">Follow-up visit</span></div>
-        <div className="consult-seg" role="radiogroup" aria-labelledby="followup-label">
-          {[{ v: '', t: 'None' }, ...FOLLOW_UP_WEEKS.map(w => ({ v: String(w), t: `${w} wks` }))].map(o => (
-            <button key={o.t} type="button" role="radio" className="consult-seg__btn" disabled={locked}
-              aria-checked={String(form.followUpWeeks) === o.v} onClick={() => setField('followUpWeeks', o.v)}>{o.t}</button>
-          ))}
-        </div>
-        <div className="form-hint" style={{ marginTop: 6 }}>
-          Signing adds a “Book follow-up appointment” item for the care team; it doesn't create the appointment.
-        </div>
+        <div className="consult-field__head"><span className="form-label" id="followup-label">Follow-up visit</span><VisibleToPatient /></div>
+        <FollowUpPicker value={form.followUpWeeks} disabled={locked} onChange={v => setField('followUpWeeks', v)} />
+        <div className="form-hint" style={{ marginTop: 6 }} id="followup-explain" aria-live="polite">{followUpSentence(form.followUpWeeks)}</div>
       </div>
 
       <div className="consult-foot">

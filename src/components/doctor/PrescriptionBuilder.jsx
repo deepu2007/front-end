@@ -12,6 +12,8 @@
 // blocks anything.
 //   ref.current.addMedicines(prescription) → {added, duplicates, overLimit}
 // copies a previous prescription's rows into the draft (utils/copyMedicines.js).
+// `active` is false while the step is hidden: the builder stays mounted but must not
+// claim the shared #consult-step-title id (the visible step owns it).
 // The parent hears about the rows through onItemsChange (the stepper and the
 // review count them) and owns the "No medicines needed" flag.
 
@@ -116,7 +118,7 @@ function DrugSearch({ disabled, onPick, atLimit }) {
 const PrescriptionBuilder = forwardRef(function PrescriptionBuilder(
   {
     patientId, visitId, diagnosisText, advice, allergies, initial, readOnly = false, onSaved,
-    onItemsChange, noMedicines = false, onNoMedicinesChange,
+    onItemsChange, noMedicines = false, onNoMedicinesChange, active = true,
   }, ref,
 ) {
   const { toast } = useToast();
@@ -225,9 +227,9 @@ const PrescriptionBuilder = forwardRef(function PrescriptionBuilder(
   const hasAdvisory = advisory.allergyConflicts.length > 0 || advisory.duplicates.length > 0;
 
   return (
-    <section className="card consult-work" data-testid="prescription-builder" aria-labelledby="consult-step-title">
+    <section className="card consult-work" data-testid="prescription-builder" aria-labelledby={active ? 'consult-step-title' : undefined}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-        <h2 className="consult-work__title" id="consult-step-title" tabIndex={-1} style={{ marginBottom: 0 }}>Prescription</h2>
+        <h2 className="consult-work__title" id={active ? 'consult-step-title' : undefined} tabIndex={-1} style={{ marginBottom: 0 }}>Prescription</h2>
         <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
           {rx?.rxNumber && <span className="badge badge-active mono">{rx.rxNumber}</span>}
           <span className={`badge ${locked ? 'badge-active' : 'badge-pending'}`}>{locked ? 'Signed' : 'Draft'}</span>

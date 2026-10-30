@@ -16,7 +16,8 @@ export default function AssessmentStep({
       <div className="consult-work__why">What you found and what the patient should know. Autosaved — move between steps freely.</div>
 
       <div className="consult-field">
-        <div className="consult-field__head"><label className="form-label" htmlFor="visit-dx">Diagnosis</label>{!locked && <RequiredTag />}</div>
+        <div className="consult-field__head"><label className="form-label" htmlFor="visit-dx">Diagnosis</label>
+          <span className="consult-tags"><VisibleToPatient />{!locked && <RequiredTag />}</span></div>
         <textarea id="visit-dx" className="form-textarea" style={{ minHeight: 92 }} disabled={locked} value={form.diagnosisText}
           onChange={e => setField('diagnosisText', e.target.value)} placeholder="Working or final diagnosis" />
       </div>

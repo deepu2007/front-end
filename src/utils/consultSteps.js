@@ -135,3 +135,10 @@ export function orderSummaryText({ tests = [], instructionCount = 0, followUpWee
   if (followUpWeeks !== '' && followUpWeeks != null && Number(followUpWeeks) > 0) parts.push(`follow-up in ${Number(followUpWeeks)} weeks`);
   return parts.join(' · ');
 }
+
+/** What signing will do for the chosen follow-up (changes with the week count). */
+export function followUpSentence(value) {
+  const weeks = value === '' || value == null ? 0 : Number(value);
+  if (!weeks) return 'No follow-up item will be added when you sign.';
+  return `Signing adds a “Book follow-up appointment (in ${weeks} week${weeks === 1 ? '' : 's'})” item for the care team; it doesn't create the appointment.`;
+}

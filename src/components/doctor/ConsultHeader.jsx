@@ -51,7 +51,8 @@ function AdminMenu({ status, onDetails, onRecord, onClose }) {
     return () => { document.removeEventListener('mousedown', onDoc); document.removeEventListener('keydown', onKey); };
   }, [open]);
 
-  const run = fn => () => { setOpen(false); fn(); };
+  // Focus goes back to ⋯ first, so a dialog the item opens captures it as its opener and returns here.
+  const run = fn => () => { setOpen(false); btnRef.current?.focus(); fn(); };
   return (
     <div className="menu-wrap" ref={wrapRef}>
       <button type="button" ref={btnRef} className="btn btn-ghost btn-icon" aria-label="More actions" aria-haspopup="menu"

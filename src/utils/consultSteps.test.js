@@ -1,6 +1,6 @@
 import {
   STEPS, parseStepParam, withStepParam, nextStepKey, prevStepKey, canSign, stepStates, stepSubtitles,
-  reviewRows, orderSummaryText, ordersTouched,
+  reviewRows, orderSummaryText, ordersTouched, followUpSentence,
 } from './consultSteps';
 
 const form = (o = {}) => ({ diagnosisText: '', diagnosisCodes: '', adviceForPatient: '', followUpWeeks: '', nextSteps: [], ...o });
@@ -104,5 +104,19 @@ describe('reviewRows', () => {
   test('orderSummaryText', () => {
     expect(orderSummaryText({ tests: ['HbA1c', 'UACR'], instructionCount: 1, followUpWeeks: 4 })).toBe('HbA1c, UACR · 1 instruction · follow-up in 4 weeks');
     expect(orderSummaryText({})).toBe('');
+  });
+});
+
+describe('followUpSentence', () => {
+  test('says nothing is added for None', () => {
+    expect(followUpSentence('')).toMatch(/No follow-up item/);
+    expect(followUpSentence(null)).toMatch(/No follow-up item/);
+    expect(followUpSentence('0')).toMatch(/No follow-up item/);
+  });
+  test('names the week count, as a string or a number', () => {
+    expect(followUpSentence('4')).toContain('(in 4 weeks)');
+    expect(followUpSentence(12)).toContain('(in 12 weeks)');
+    expect(followUpSentence(1)).toContain('(in 1 week)');
+    expect(followUpSentence(2)).toMatch(/doesn't create the appointment/);
   });
 });
