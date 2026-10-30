@@ -1,17 +1,13 @@
-// PrescriptionBuilder (components/doctor/PrescriptionBuilder.jsx) inside the consultation.
+// PrescriptionBuilder (components/doctor/PrescriptionBuilder.jsx) inside the v2 "Prescription" step
+// (visible only on ?step=prescription; it stays mounted, hidden, on the other steps).
 const { test, expect, shot } = require('./test');
-const F = require('./fixtures');
+const { PATIENT, openConsult, L } = require('./consult-helpers');
 
 test.use({ role: 'DOCTOR' });
 
-const APPT = F.IDS.apptWaiting;
-const PATIENT = F.IDS.patientChitra;
-
-async function open(page, api, { rx } = {}) {
-  api.state.queue = [F.queueEntry({ appointmentId: APPT, patientId: PATIENT, patientName: 'Chitra Rao', status: 'IN_CONSULTATION', token: 'A02', arrivedAt: F.localDateTime(25), consultationStartedAt: F.localDateTime(2) })];
-  api.state.appointments[APPT] = F.appointment({ status: 'IN_CONSULTATION' });
-  if (rx) api.state.prescriptions[rx.id] = rx;
-  await page.goto(`/doctor/appointments/${APPT}`);
+/** Open the Prescription step. `rx` = items of an existing draft for the visit. */
+async function open(page, api, { rx, ...rest } = {}) {
+  await openConsult(page, api, { step: 'prescription', ...(rx ? { rx } : {}), ...rest });
   await expect(page.getByTestId('prescription-builder')).toBeVisible();
   return page.getByTestId('prescription-builder');
 }
@@ -188,9 +184,8 @@ test.describe('rows', () => {
   });
 
   test('at most 20 medicines: the search box is disabled at the limit', async ({ page, api }) => {
-    api.state.visits.vPre = F.visit({ id: 'vPre', appointmentId: APPT, patientId: PATIENT });
-    const items = Array.from({ length: 20 }, (_, i) => ({ id: `i${i}`, position: i, drugName: `Drug ${i + 1}`, dose: '1 tablet', frequency: '1-0-1', durationDays: 5 }));
-    const b = await open(page, api, { rx: F.prescription({ id: 'rxFull', visitId: 'vPre', items }) });
+    const items = Array.from({ length: 20 }, (_, i) => ({ drugName: `Drug ${i + 1}`, dose: '1 tablet', frequency: '1-0-1', durationDays: 5 }));
+    const b = await open(page, api, { rx: items });
     await expect(b.locator('tbody tr')).toHaveCount(20);
     await expect(search(b)).toBeDisabled();
     await expect(search(b)).toHaveAttribute('placeholder', 'Limit of 20 medicines reached');
@@ -241,9 +236,12 @@ test.describe('advisory check, save, pdf', () => {
 
   test('Save draft POSTs the contract body, later edits PUT the same prescription', async ({ page, api }) => {
     const b = await open(page, api);
-    await page.getByLabel('Diagnosis (required to sign)').fill('Viral fever');
-    await page.getByLabel(/Advice for the patient/).fill('Rest');
     await add(b);
+    // Diagnosis and advice live on the Assessment step; the prescription carries them when saved.
+    await L.step(page, /Assessment/).click();
+    await L.dx(page).fill('Viral fever');
+    await L.advice(page).fill('Rest');
+    await L.step(page, /Prescription/).click();
     await b.getByLabel('Medicine 1 instructions').fill('after food');
     await expect(b).toContainText('Unsaved changes — saved automatically when you sign.');
     await expect(b.getByRole('button', { name: 'Save draft' })).toBeEnabled();
@@ -269,26 +267,23 @@ test.describe('advisory check, save, pdf', () => {
   });
 
   test('an existing draft for the visit is loaded back into the table', async ({ page, api }) => {
-    // The visit id is only known once the page creates it; pre-seed by claiming it through the mock.
-    api.state.visits.vPre = F.visit({ id: 'vPre', appointmentId: APPT, patientId: PATIENT });
-    const rx = F.prescription({ id: 'rxPre', visitId: 'vPre', items: [
-      { id: 'a', position: 1, drugName: 'Pantoprazole', strength: '40 mg', form: 'Tablet', dose: '1 tablet', frequency: '1-0-0', durationDays: 7, instructions: 'before food' },
-      { id: 'b', position: 0, drugName: 'Paracetamol', strength: '500 mg', form: 'Tablet', dose: '1 tablet', frequency: '1-0-1', durationDays: 5 },
+    const b = await open(page, api, { rx: [
+      { position: 1, drugName: 'Pantoprazole', strength: '40 mg', form: 'Tablet', dose: '1 tablet', frequency: '1-0-0', durationDays: 7, instructions: 'before food' },
+      { position: 0, drugName: 'Paracetamol', strength: '500 mg', form: 'Tablet', dose: '1 tablet', frequency: '1-0-1', durationDays: 5 },
     ] });
-    const b = await open(page, api, { rx });
     await expect(b.getByLabel('Medicine 1 name')).toHaveValue('Paracetamol'); // ordered by position
     await expect(b.getByLabel('Medicine 2 name')).toHaveValue('Pantoprazole');
     await expect(b.getByLabel('Medicine 2 instructions')).toHaveValue('before food');
     await expect(b.getByRole('button', { name: 'Draft saved' })).toBeVisible();
   });
 
-  test('"Print / Download PDF" saves the draft, fetches the blob endpoint with auth and opens a tab (no stray download)', async ({ page, api }) => {
+  test('"Print / PDF" saves the draft, fetches the blob endpoint with auth and opens a tab (no stray download)', async ({ page, api }) => {
     const b = await open(page, api);
     await add(b);
     const downloads = [];
     page.on('download', (d) => downloads.push(d));
     const popupP = page.waitForEvent('popup', { timeout: 8000 });
-    await b.getByRole('button', { name: 'Print / Download PDF' }).click();
+    await b.getByRole('button', { name: 'Print / PDF' }).click();
     const pdfCall = await api.waitForCall('GET', /^\/doctor\/prescriptions\/[^/]+\/pdf$/);
     const rxId = Object.keys(api.state.prescriptions)[0];
     expect(pdfCall.path).toBe(`/doctor/prescriptions/${rxId}/pdf`);
@@ -305,10 +300,10 @@ test.describe('advisory check, save, pdf', () => {
 
   test('PDF is disabled with no medicines and the failure path toasts', async ({ page, api }) => {
     const b = await open(page, api);
-    await expect(b.getByRole('button', { name: 'Print / Download PDF' })).toBeDisabled();
+    await expect(b.getByRole('button', { name: 'Print / PDF' })).toBeDisabled();
     await add(b);
     api.override('GET', /^\/doctor\/prescriptions\/[^/]+\/pdf$/, () => ({ status: 500, json: { message: 'render failed' } }));
-    await b.getByRole('button', { name: 'Print / Download PDF' }).click();
+    await b.getByRole('button', { name: 'Print / PDF' }).click();
     await expect(page.getByRole('alert').filter({ hasText: "Couldn't open the PDF" })).toBeVisible();
   });
 });
