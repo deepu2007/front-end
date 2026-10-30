@@ -85,7 +85,7 @@ const PATIENT_NAV = [
   { to: '/patient/timeline',     icon: 'trend', label: 'My Health Story',   section: 'Health', alsoActiveOn: ['/patient/care-plan'] },
   { to: '/patient/records',      icon: 'folder', label: 'My Documents',      section: 'Health' },
   { to: '/patient/care-team',    icon: 'stethoscope', label: 'Care Team',         section: 'Health' },
-  { to: '/patient/appointments', icon: 'calendar', label: 'My Appointments',   section: 'Health', alsoActiveOn: ['/patient/lab-tests'] },
+  { to: '/patient/appointments', icon: 'calendar', label: 'My Appointments',   section: 'Health', alsoActiveOn: ['/patient/lab-tests', '/patient/visits'] },
 ];
 
 function PlanBlock({ plan }) {

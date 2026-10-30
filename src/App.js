@@ -74,6 +74,8 @@ import PatientPreviuAgePage    from './pages/PatientPreviuAgePage';
 import PatientHealthTimeline   from './pages/PatientHealthTimeline';
 import PatientOnboardingPage   from './pages/PatientOnboardingPage';
 import PatientCarePlanPage     from './pages/PatientCarePlanPage';
+import PatientVisitsPage       from './pages/PatientVisitsPage';
+import PatientVisitSummaryPage from './pages/PatientVisitSummaryPage';
 import PatientTriageResultPage from './pages/PatientTriageResultPage';
 import PatientTriageReportPage from './pages/PatientTriageReportPage';
 import DoctorTriageReportPage from './pages/DoctorTriageReportPage';
@@ -355,6 +357,10 @@ function AppRoutes() {
         element={<PatientRoute><PatientRecordsPage /></PatientRoute>} />
       <Route path="/patient/care-team"
         element={<PatientRoute><PatientCareTeamPage /></PatientRoute>} />
+      <Route path="/patient/visits"
+        element={<PatientRoute><PatientVisitsPage /></PatientRoute>} />
+      <Route path="/patient/visits/:visitId"
+        element={<PatientRoute><PatientVisitSummaryPage /></PatientRoute>} />
 
       {/* ── Guardian Dubai — subscriber portal routes ── */}
       {/* Wrapped in ErrorBoundary (30 Jul 2026) — a blank white screen with

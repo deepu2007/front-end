@@ -7991,3 +7991,42 @@ button.test-chip:hover { background: var(--bg-hover); }
 }
 .vitals-prev strong { color: var(--text-primary); }
 .vitals-bmi { font-size: 13px; color: var(--text-secondary); margin: 2px 0 12px; }
+
+/* ─── Visit summary (patient portal: PatientVisitSummaryPage) ────────────────
+   Shared building blocks for the signed-visit screen. Vitals value tiles, the
+   plain-language medicine rows and the next-step rows. Everything else on that
+   page is .card / .card-title / .badge / .alert / .btn. */
+.visit-meta { font-size: 13px; color: var(--text-secondary); margin: 0 0 20px; }
+.visit-section { margin-bottom: 16px; }
+.visit-text { font-size: 15px; line-height: 1.6; color: var(--text-primary); margin: 0; overflow-wrap: anywhere; }
+.visit-subtle { font-size: 12px; color: var(--text-muted); margin: 10px 0 0; }
+
+.visit-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; }
+.visit-tile {
+  background: var(--bg-subtle);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+.visit-tile__label { font-size: 12px; color: var(--text-secondary); }
+.visit-tile__value { font-family: var(--font-display); font-size: 22px; font-weight: 700; color: var(--text-primary); line-height: 1.2; }
+.visit-tile__unit { font-family: var(--font-body); font-size: 12px; font-weight: 400; color: var(--text-muted); margin-left: 3px; }
+
+.visit-list { list-style: none; margin: 0; padding: 0; }
+.visit-list > li { padding: 12px 0; border-top: 1px solid var(--border); }
+.visit-list > li:first-child { border-top: 0; padding-top: 0; }
+.visit-list > li:last-child { padding-bottom: 0; }
+.visit-item__name { font-size: 15px; font-weight: 700; color: var(--text-primary); }
+.visit-item__detail { font-size: 13px; color: var(--text-secondary); margin-top: 2px; line-height: 1.5; }
+.visit-item__row { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.visit-item--done .visit-item__name { text-decoration: line-through; color: var(--text-muted); }
+.visit-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+
+@media (max-width: 480px) {
+  .visit-tiles { grid-template-columns: repeat(2, 1fr); }
+  .visit-actions .btn { flex: 1 1 100%; justify-content: center; }
+}
