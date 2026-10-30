@@ -427,9 +427,9 @@ export default function TeamInboxPage() {
                   aria-label={`${e.name}, ${label}${e.unreadCount > 0 ? `, ${e.unreadCount} unread` : ''}`}
                   title={`${e.name} — ${label}`}
                   style={{
-                    display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8,
-                    padding: '20px 10px 16px', cursor: isStarting ? 'progress' : 'pointer', minWidth: 0,
-                    flex: '0 0 calc((100% - 24px) / 3)', scrollSnapAlign: 'start',
+                    display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4,
+                    padding: '10px 8px 8px', cursor: isStarting ? 'progress' : 'pointer',
+                    flex: '0 0 calc((100% - 48px) / 5)', minWidth: 96, scrollSnapAlign: 'start',
                     background: 'var(--bg-subtle)',
                     border: isActive ? `2px solid ${accent}` : '1px solid var(--border)',
                     borderRadius: 'var(--radius-lg)',
@@ -440,7 +440,7 @@ export default function TeamInboxPage() {
                       className={`avatar ${avatarTint(e.name)}`}
                       aria-hidden="true"
                       style={{
-                        width: 56, height: 56, fontSize: 18,
+                        width: 40, height: 40, fontSize: 14,
                         boxShadow: isActive ? `0 0 0 2px var(--bg-subtle), 0 0 0 4px ${accent}` : 'none',
                       }}
                     >
@@ -448,7 +448,7 @@ export default function TeamInboxPage() {
                     </div>
                     {e.unreadCount > 0 && (
                       <span aria-hidden="true" style={{
-                        position: 'absolute', top: -2, right: -2, minWidth: 19, height: 19,
+                        position: 'absolute', top: -2, right: -2, minWidth: 17, height: 17,
                         borderRadius: 999, background: 'var(--red)', color: 'var(--text-on-brand-dark)',
                         fontSize: 10.5, fontWeight: 700, display: 'flex', alignItems: 'center',
                         justifyContent: 'center', padding: '0 4px', border: '2px solid var(--bg-subtle)',
@@ -458,14 +458,14 @@ export default function TeamInboxPage() {
                     )}
                   </div>
                   <div style={{
-                    fontSize: 14, fontWeight: 700, color: 'var(--text-primary)',
+                    fontSize: 13, fontWeight: 700, color: 'var(--text-primary)',
                     textAlign: 'center', overflow: 'hidden', textOverflow: 'ellipsis',
                     whiteSpace: 'nowrap', width: '100%',
                   }}>
                     {displayFirstName(e.name, e.role)}
                   </div>
                   <div style={{
-                    fontSize: 11.5, fontWeight: 600,
+                    fontSize: 11, fontWeight: 600,
                     color: isActive ? accent : 'var(--text-muted)',
                   }}>
                     {isStarting ? 'Opening…' : label}
