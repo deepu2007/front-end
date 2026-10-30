@@ -416,7 +416,7 @@ export default function PatientCarePlanPage() {
 
   return (
     <PatientAppShell breadcrumbs={[{ label: 'My Health', to: '/patient/timeline' }, { label: 'Care Plan' }]}>
-      <div className="page-shell">
+      <div className="page-shell page-shell--health">
         <MyHealthTabs />
         <PageHead
           eyebrow="Your health journey"

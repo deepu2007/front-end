@@ -440,7 +440,7 @@ export default function PatientHealthTimeline() {
   // page whose topbar went blank.
   return (
     <PatientAppShell breadcrumbs={[{ label: 'My Health', to: '/patient/timeline' }, { label: 'Health Story' }]}>
-      <div className="page-shell">
+      <div className="page-shell page-shell--health">
         <MyHealthTabs />
 
         {/* The title was a plain <div>, so this page had no h1 at all — a
