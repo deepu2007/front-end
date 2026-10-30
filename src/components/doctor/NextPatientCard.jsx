@@ -9,10 +9,9 @@
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useToast } from '../../context/ToastContext';
-import { getNextInQueue, getClinicQueue, startConsultation } from '../../services/visitApi';
-import { doctorPatientAPI } from '../../services/doctorApi';
 import { useAuth } from '../../context/AuthContext';
+import { useToast } from '../../context/ToastContext';
+import { getNextInQueue, getClinicQueue, startConsultation, getPatientAllergies } from '../../services/visitApi';
 import { VITAL_FLAG_LABELS, formatWaiting, vitalsSummary } from '../../utils/consultation';
 
 const REFRESH_MS = 30000;
@@ -34,7 +33,7 @@ export default function NextPatientCard() {
   const { toast } = useToast();
   const [next, setNext] = useState(null);
   const [queue, setQueue] = useState([]);
-  const [allergies, setAllergies] = useState(null);
+  const [allergies, setAllergies] = useState(undefined); // undefined = loading, null = not available, '' = none recorded
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
   const [calling, setCalling] = useState(false);
@@ -59,12 +58,9 @@ export default function NextPatientCard() {
   useEffect(() => {
     if (!nextPatientId || allergyFor.current === nextPatientId) return;
     allergyFor.current = nextPatientId;
-    setAllergies(null);
-    doctorPatientAPI.getDetail(nextPatientId, user?.email)
-      .then(res => {
-        const d = res.data || {};
-        setAllergies(d.allergies ?? d.patient?.allergies ?? d.profile?.allergies ?? '');
-      })
+    setAllergies(undefined);
+    getPatientAllergies(nextPatientId, user?.email)
+      .then(setAllergies)
       .catch(() => setAllergies(null));
   }, [nextPatientId, user?.email]);
 
@@ -110,6 +106,12 @@ export default function NextPatientCard() {
           </div>
           {allergies && (
             <div className="alert alert-warning" role="note"><div className="grow"><strong>Allergies:</strong> {allergies}</div></div>
+          )}
+          {allergies === null && (
+            <div className="alert alert-info" role="note"><div className="grow"><strong>Allergies:</strong> not available — check the patient record.</div></div>
+          )}
+          {allergies === '' && (
+            <div className="alert alert-info" role="note"><div className="grow"><strong>Allergies:</strong> No allergies recorded</div></div>
           )}
           <div className="field-group">
             <div className="field-label">Complaint</div>

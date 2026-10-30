@@ -15,9 +15,9 @@ import React, {
 } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
-import { doctorNoteAPI, doctorPatientAPI } from '../../services/doctorApi';
+import { doctorNoteAPI } from '../../services/doctorApi';
 import {
-  ensureVisit, updateVisit, signVisit, startConsultation, getPatientVitals,
+  ensureVisit, updateVisit, signVisit, startConsultation, getPatientVitals, getPatientAllergies,
 } from '../../services/visitApi';
 import { listPatientPrescriptions, signPrescription } from '../../services/prescriptionApi';
 import {
@@ -25,6 +25,7 @@ import {
   createDebouncer, describeSignFailure, draftKey, formFromVisit, isDraftDirty, isLabSuggestionStep,
   signConsultation,
 } from '../../utils/consultation';
+import useDialogFocus from '../../hooks/useDialogFocus';
 import LabTestSuggestionPicker from './LabTestSuggestionPicker';
 import PrescriptionBuilder from './PrescriptionBuilder';
 import { VitalsLine } from './NextPatientCard';
@@ -58,6 +59,8 @@ function SaveIndicator({ state, savedAt, onRetry }) {
 
 function ConfirmSignDialog({ busy, diagnosis, problem, onCancel, onConfirm }) {
   const confirmRef = useRef(null);
+  const dialogRef = useRef(null);
+  useDialogFocus(dialogRef);
   useEffect(() => { confirmRef.current?.focus(); }, []);
   useEffect(() => {
     const onKey = e => { if (e.key === 'Escape' && !busy) onCancel(); };
@@ -66,7 +69,7 @@ function ConfirmSignDialog({ busy, diagnosis, problem, onCancel, onConfirm }) {
   }, [busy, onCancel]);
   return (
     <div className="dialog-backdrop" onMouseDown={e => { if (e.target === e.currentTarget && !busy) onCancel(); }}>
-      <div className="dialog" role="dialog" aria-modal="true" aria-labelledby="sign-title">
+      <div className="dialog" role="dialog" aria-modal="true" aria-labelledby="sign-title" ref={dialogRef}>
         <div className="dialog-title" id="sign-title">Sign &amp; complete this visit?</div>
         <div className="dialog-sub">
           Signing locks the diagnosis, advice, next steps and any prescription. The patient will be able to see the
@@ -98,7 +101,7 @@ export default function ConsultationPanel({ appointment, patientId, onStatusChan
   const [saveState, setSaveState] = useState('saved');
   const [savedAt, setSavedAt] = useState(null);
   const [vitals, setVitals] = useState(undefined);        // undefined=loading, null=none/unavailable
-  const [allergies, setAllergies] = useState('');
+  const [allergies, setAllergies] = useState(undefined);   // undefined = loading, null = not available, '' = none recorded
   const [rxList, setRxList] = useState(null);             // null = loading
   const [notes, setNotes] = useState([]);
   const [noteDraft, setNoteDraft] = useState('');
@@ -155,9 +158,9 @@ export default function ConsultationPanel({ appointment, patientId, onStatusChan
     let live = true;
     loadRx();
     getPatientVitals(patientId, 1).then(r => live && setVitals(r[0] || null)).catch(() => live && setVitals(null));
-    doctorPatientAPI.getDetail(patientId, user?.email)
-      .then(res => { const d = res.data || {}; if (live) setAllergies(d.allergies ?? d.patient?.allergies ?? d.profile?.allergies ?? ''); })
-      .catch(() => {});
+    getPatientAllergies(patientId, user?.email)
+      .then(a => live && setAllergies(a))
+      .catch(() => live && setAllergies(null));
     doctorNoteAPI.listByPatient(patientId).then(res => live && setNotes(unwrap(res))).catch(() => {});
     return () => { live = false; };
   }, [visitId, patientId, user?.email, loadRx]);
@@ -305,6 +308,16 @@ export default function ConsultationPanel({ appointment, patientId, onStatusChan
             <div className="grow"><strong>Allergies:</strong> {allergies}</div>
           </div>
         )}
+        {allergies === null && (
+          <div className="alert alert-warning" style={{ marginTop: 12 }} role="note">
+            <div className="grow"><strong>Allergies:</strong> not available — check the patient record before prescribing.</div>
+          </div>
+        )}
+        {allergies === '' && (
+          <div className="alert alert-info" style={{ marginTop: 12 }} role="note">
+            <div className="grow"><strong>Allergies:</strong> No allergies recorded</div>
+          </div>
+        )}
       </div>
 
       <div className="card fade-in-up delay-2">
@@ -345,8 +358,8 @@ export default function ConsultationPanel({ appointment, patientId, onStatusChan
         <div className="card-title">Next steps <span className="badge badge-purple">Visible to patient</span></div>
         {form.nextSteps.length === 0 && <div className="field-text" style={{ marginBottom: 10 }}>No next steps yet.</div>}
         {form.nextSteps.map((s, i) => (
-          <div key={i} className="form-group" style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'flex-start' }}>
-            <div style={{ flex: '1 1 260px', minWidth: 0 }}>
+          <div key={i} className="form-group step-row">
+            <div className="step-row-desc">
               <input className="form-input" disabled={locked} maxLength={NEXT_STEP_MAX_CHARS} aria-label={`Next step ${i + 1}`}
                 value={s.description} onChange={e => setStep(i, { description: e.target.value })} placeholder="What should the patient do?" />
               {isLabSuggestionStep(s) && <div className="form-hint">Lab-test suggestion — the patient gets a one-tap order link.</div>}

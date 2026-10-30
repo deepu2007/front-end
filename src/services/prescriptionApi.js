@@ -8,32 +8,34 @@
 import api from './api';
 
 const body = res => res.data;
+// 403 = "not your prescription", not an expired session (see services/api.js).
+const FORBID = { treat403AsForbidden: true };
 
 /** GET /doctor/drugs?q= (min 2 chars, ≤20) → [{id, name, strength, form, genericName}] */
 export const searchDrugs = (q, options = {}) =>
-  api.get('/doctor/drugs', { params: { q }, ...options }).then(res => (Array.isArray(res.data) ? res.data : []));
+  api.get('/doctor/drugs', { params: { q }, ...FORBID, ...options }).then(res => (Array.isArray(res.data) ? res.data : []));
 
 /** POST /doctor/prescriptions → Prescription (DRAFT) */
-export const createPrescription = payload => api.post('/doctor/prescriptions', payload).then(body);
+export const createPrescription = payload => api.post('/doctor/prescriptions', payload, FORBID).then(body);
 
 /** PUT /doctor/prescriptions/{id} → Prescription; replaces items, DRAFT only. */
-export const updatePrescription = (id, payload) => api.put(`/doctor/prescriptions/${id}`, payload).then(body);
+export const updatePrescription = (id, payload) => api.put(`/doctor/prescriptions/${id}`, payload, FORBID).then(body);
 
-export const getPrescription = id => api.get(`/doctor/prescriptions/${id}`).then(body);
+export const getPrescription = id => api.get(`/doctor/prescriptions/${id}`, FORBID).then(body);
 
 export const listPatientPrescriptions = patientId =>
-  api.get(`/doctor/patients/${patientId}/prescriptions`).then(res => (Array.isArray(res.data) ? res.data : []));
+  api.get(`/doctor/patients/${patientId}/prescriptions`, FORBID).then(res => (Array.isArray(res.data) ? res.data : []));
 
 /** POST /doctor/prescriptions/check → {allergyConflicts: [{drug, allergy}], duplicates: [drug]} (advisory only) */
 export const checkPrescription = (patientId, drugNames, options = {}) =>
-  api.post('/doctor/prescriptions/check', { patientId, drugNames }, options).then(body);
+  api.post('/doctor/prescriptions/check', { patientId, drugNames }, { ...FORBID, ...options }).then(body);
 
 /** POST /doctor/prescriptions/{id}/sign → Prescription (SIGNED, idempotent) */
-export const signPrescription = id => api.post(`/doctor/prescriptions/${id}/sign`).then(body);
+export const signPrescription = id => api.post(`/doctor/prescriptions/${id}/sign`, null, FORBID).then(body);
 
 /** GET /doctor/prescriptions/{id}/pdf → Blob (application/pdf) */
 export const fetchPrescriptionPdf = id =>
-  api.get(`/doctor/prescriptions/${id}/pdf`, { responseType: 'blob' }).then(res => res.data);
+  api.get(`/doctor/prescriptions/${id}/pdf`, { ...FORBID, responseType: 'blob' }).then(res => res.data);
 
 /**
  * Fetch the PDF with auth and open it in a new tab, or download it when
@@ -42,8 +44,12 @@ export const fetchPrescriptionPdf = id =>
 export async function openPrescriptionPdf(id, filename = 'prescription.pdf') {
   const blob = await fetchPrescriptionPdf(id);
   const url = URL.createObjectURL(new Blob([blob], { type: 'application/pdf' }));
-  const win = window.open(url, '_blank', 'noopener');
-  if (!win) {
+  // No 'noopener' feature: it makes window.open() return null even when the tab
+  // opened, which would ALSO trigger the download fallback below. The PDF is a
+  // same-origin blob, so severing the opener buys nothing.
+  const win = window.open(url, '_blank');
+  if (win) win.opener = null;
+  else {
     const a = document.createElement('a');
     a.href = url; a.download = filename;
     document.body.appendChild(a); a.click(); a.remove();

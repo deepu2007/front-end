@@ -21,11 +21,12 @@ import {
 import {
   FREQUENCY_PRESETS, MAX_ITEMS, itemFromDrug, itemsFromPrescription, validateItems,
   buildPrescriptionBody, moveItem, checkableDrugNames, drugNamesKey, shouldSearchDrugs,
-  describeItem, isValidFrequency, plainTiming,
+  describeItem, isValidFrequency, frequencyText,
 } from '../../utils/prescription';
 
 // The medicine table deliberately does not use .table-wrap: on phones that class
-// hides columns 4-5 (days, instructions) and stacks the rows.
+// hides columns 4-5 (days, instructions). .rx-table (index.css) stacks each row into a
+// labelled card below 640px instead, so no field needs sideways scrolling.
 const SEARCH_DEBOUNCE_MS = 300;
 const CHECK_DEBOUNCE_MS = 700;
 
@@ -125,6 +126,12 @@ const PrescriptionBuilder = forwardRef(function PrescriptionBuilder(
   const dirtyRef = useRef(dirty);
   dirtyRef.current = dirty;
 
+  // After signing, the panel reloads the prescriptions; adopt the signed copy so the
+  // Rx number shows (this component only reads `initial` on mount otherwise).
+  useEffect(() => {
+    if (initial?.status === 'SIGNED') { setRx(initial); setItems(itemsFromPrescription(initial)); setDirty(false); }
+  }, [initial]);
+
   const locked = readOnly || rx?.status === 'SIGNED';
   const validation = useMemo(() => validateItems(items), [items]);
 
@@ -211,8 +218,13 @@ const PrescriptionBuilder = forwardRef(function PrescriptionBuilder(
         </div>
       </div>
 
-      <div className={`alert ${allergies ? 'alert-warning' : 'alert-info'}`} style={{ margin: '12px 0' }} role="note">
-        <div className="grow"><strong>Patient allergies:</strong> {allergies || 'None recorded'}</div>
+      <div className={`alert ${allergies || allergies === null ? 'alert-warning' : 'alert-info'}`} style={{ margin: '12px 0' }} role="note">
+        <div className="grow">
+          <strong>Patient allergies:</strong>{' '}
+          {allergies === undefined ? 'Checking…'
+            : allergies === null ? 'Not available — check the patient record before prescribing'
+              : (allergies || 'No allergies recorded')}
+        </div>
       </div>
 
       {hasAdvisory && (
@@ -241,7 +253,7 @@ const PrescriptionBuilder = forwardRef(function PrescriptionBuilder(
           <div className="empty-desc">{locked ? 'No prescription was issued for this visit.' : 'Search above to add the first one. A visit can be signed without a prescription.'}</div></div>
       ) : (
         <div style={{ overflowX: 'auto', border: '1px solid var(--border)', borderRadius: 'var(--radius-md)' }}>
-          <table>
+          <table className="rx-table">
             <thead>
               <tr><th>Medicine</th><th>Dose</th><th>Frequency</th><th>Days</th><th>Instructions</th>{!locked && <th aria-label="Actions" />}</tr>
             </thead>
@@ -251,7 +263,7 @@ const PrescriptionBuilder = forwardRef(function PrescriptionBuilder(
                 const customFreq = !FREQUENCY_PRESETS.includes(it.frequency);
                 return (
                   <tr key={it.key}>
-                    <td style={{ minWidth: 160 }}>
+                    <td data-label="Medicine" style={{ minWidth: 140 }}>
                       {locked ? <strong>{it.drugName} {it.strength}</strong> : (
                         <>
                           <input className="form-input" aria-label={`Medicine ${i + 1} name`} value={it.drugName}
@@ -261,7 +273,7 @@ const PrescriptionBuilder = forwardRef(function PrescriptionBuilder(
                         </>
                       )}
                     </td>
-                    <td style={{ minWidth: 110 }}>
+                    <td data-label="Dose" style={{ minWidth: 96 }}>
                       {locked ? it.dose : (
                         <>
                           <input className="form-input" aria-label={`Medicine ${i + 1} dose`} value={it.dose}
@@ -270,8 +282,8 @@ const PrescriptionBuilder = forwardRef(function PrescriptionBuilder(
                         </>
                       )}
                     </td>
-                    <td style={{ minWidth: 190 }}>
-                      {locked ? <>{it.frequency}<div className="card-row-meta">{plainTiming(it.frequency)}</div></> : (
+                    <td data-label="Frequency" style={{ minWidth: 168 }}>
+                      {locked ? <>{it.frequency}<div className="card-row-meta">{frequencyText(it.frequency)}</div></> : (
                         <>
                           <div role="group" aria-label={`Medicine ${i + 1} frequency`} style={{ display: 'flex', gap: 4, flexWrap: 'wrap', marginBottom: 6 }}>
                             {FREQUENCY_PRESETS.map(p => (
@@ -287,11 +299,11 @@ const PrescriptionBuilder = forwardRef(function PrescriptionBuilder(
                           {(e.frequency || (customFreq && it.frequency && !isValidFrequency(it.frequency))) && (
                             <div className="form-hint" role="alert">{validation.itemErrors[i]?.frequency}</div>
                           )}
-                          {plainTiming(it.frequency) && <div className="card-row-meta">{plainTiming(it.frequency)}</div>}
+                          {frequencyText(it.frequency) && <div className="card-row-meta">{frequencyText(it.frequency)}</div>}
                         </>
                       )}
                     </td>
-                    <td style={{ minWidth: 80 }}>
+                    <td data-label="Days" style={{ minWidth: 72 }}>
                       {locked ? it.durationDays : (
                         <>
                           <input className="form-input" type="number" min="1" max="365" inputMode="numeric"
@@ -301,7 +313,7 @@ const PrescriptionBuilder = forwardRef(function PrescriptionBuilder(
                         </>
                       )}
                     </td>
-                    <td style={{ minWidth: 160 }}>
+                    <td data-label="Instructions" style={{ minWidth: 120 }}>
                       {locked ? (it.instructions || '—') : (
                         <>
                           <input className="form-input" maxLength={200} aria-label={`Medicine ${i + 1} instructions`}
@@ -312,7 +324,7 @@ const PrescriptionBuilder = forwardRef(function PrescriptionBuilder(
                       )}
                     </td>
                     {!locked && (
-                      <td style={{ whiteSpace: 'nowrap' }}>
+                      <td data-label="" style={{ whiteSpace: 'nowrap' }}>
                         <button type="button" className="btn btn-ghost btn-sm" aria-label={`Move medicine ${i + 1} up`}
                           disabled={i === 0} onClick={() => edit(l => moveItem(l, i, i - 1))}>↑</button>
                         <button type="button" className="btn btn-ghost btn-sm" aria-label={`Move medicine ${i + 1} down`}

@@ -8044,3 +8044,27 @@ button.test-chip:hover { background: var(--bg-hover); }
   .visit-tiles { grid-template-columns: repeat(2, 1fr); }
   .visit-actions .btn { flex: 1 1 100%; justify-content: center; }
 }
+
+/* ── Prescription medicine table (components/doctor/PrescriptionBuilder.jsx) ──
+   Wide on desktop; below 900px every row becomes a labelled card (the td's
+   data-label is shown above its field) so dose / frequency / days / instructions
+   are all on screen without scrolling the table sideways. The inline min-widths
+   on the cells are for desktop only, hence !important here. */
+/* Desktop: tighter cells and inputs that shrink to their column, so the whole row
+   (incl. the reorder / remove buttons) fits the content area next to the sidebar. */
+.rx-table th, .rx-table td { padding-left: 8px; padding-right: 8px; }
+.rx-table td .form-input { width: 100%; min-width: 0; }
+@media (max-width: 900px) {
+  .rx-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .rx-table, .rx-table tbody, .rx-table tr, .rx-table td { display: block; width: 100%; box-sizing: border-box; }
+  .rx-table tr { padding: 12px; border-bottom: 1px solid var(--border); }
+  .rx-table tr:last-child { border-bottom: 0; }
+  .rx-table td { min-width: 0 !important; padding: 6px 0; border: 0; white-space: normal !important; }
+  .rx-table td::before { content: attr(data-label); display: block; margin-bottom: 4px; font-size: 12px; font-weight: 600; color: var(--text-muted); }
+  .rx-table td[data-label=""]::before { display: none; }
+}
+
+/* One next-step row in the consultation: description grows, priority / due date / Remove
+   wrap under it on a phone. .form-group is a column, so the row direction is set here. */
+.step-row { flex-direction: row; flex-wrap: wrap; align-items: flex-start; gap: 8px; }
+.step-row-desc { flex: 1 1 260px; min-width: 0; }

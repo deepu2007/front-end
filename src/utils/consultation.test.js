@@ -144,3 +144,16 @@ describe('formatWaiting', () => {
     expect(formatWaiting(m)).toBe(s);
   });
 });
+
+describe('createDebouncer default timers', () => {
+  test('works with the real timers (regression: "Illegal invocation" when setTimeout was called as timers.set)', () => {
+    jest.useFakeTimers();
+    const fn = jest.fn();
+    const d = createDebouncer(fn, 50);
+    d.call(1); d.call(2);
+    jest.advanceTimersByTime(60);
+    expect(fn).toHaveBeenCalledTimes(1);
+    expect(fn).toHaveBeenCalledWith(2);
+    jest.useRealTimers();
+  });
+});
