@@ -60,7 +60,7 @@ export default function PatientCurrentMarkersPage() {
 
   return (
     <PatientAppShell breadcrumbs={[{ label: 'My Health', to: '/patient/timeline' }, { label: 'Markers' }]}>
-      <div className="page-shell page-shell--wide">
+      <div className="page-shell page-shell--health">
         <MyHealthTabs />
 
         <PageHead

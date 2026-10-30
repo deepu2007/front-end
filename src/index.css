@@ -2809,6 +2809,11 @@ tr.row-link:focus-visible { outline: 2px solid var(--teal); outline-offset: -2px
    edge-to-edge (.main-content's own 32px padding is the only margin), not a
    centered narrower block. */
 .page-shell--wide { max-width: none; }
+/* The four My Health tabs (Health Story, Care Plan, Markers, Lifestyle) share
+   one column width so the tab bar and heading sit at the same left edge on
+   every tab. Narrower pages here used to centre a 680px column while Markers
+   ran wide, so the tabs jumped sideways when switching between them. */
+.page-shell--health { max-width: 1200px; }
 
 .page-head {
   display: flex;

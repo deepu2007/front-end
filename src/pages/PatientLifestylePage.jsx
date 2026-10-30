@@ -62,7 +62,7 @@ export default function PatientLifestylePage() {
 
   return (
     <PatientAppShell breadcrumbs={[{ label: 'My Health', to: '/patient/timeline' }, { label: 'Lifestyle' }]}>
-      <div className="page-shell">
+      <div className="page-shell page-shell--health">
         <MyHealthTabs />
 
         <PageHead
