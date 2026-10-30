@@ -118,7 +118,7 @@ export function computeTrendPct(past) {
 
 // ── static SVG for the PDF ──────────────────────────────────────────────────
 // Same layout rules as HealthScoreChart (equal spacing, labels alternating below/above, solid line, dashed amber run to the planned
-// follow-up) at a fixed width, with plain <text> labels instead of the screen's foreignObject. pal: { teal, amber, muted, border, surface, font }.
+// follow-up) at a fixed width, with plain <text> labels instead of the screen's foreignObject. pal: { teal, amber, muted, border, surface, font, intervention }.
 const W = 600, H = 206, PAD_X = 12, LABEL_W = 130, LABEL_H = 27, LABEL_GAP = 14, PAD_TOP = 48, PAD_BOTTOM = LABEL_GAP + LABEL_H + 9;
 const xmlEsc = (v) => String(v ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const clip = (t, n) => (t.length > n ? `${t.slice(0, n - 1)}…` : t);
@@ -159,8 +159,9 @@ export function buildHealthScoreSvg(journey, pal) {
 
   const marks = points.map((p, i) => {
     const isLatest = i === latestIdx, isFuture = p.kind === 'future', isStarted = p.kind === 'started';
-    const solidDot = isLatest || isStarted;
-    const r = isLatest ? 7 : isFuture ? 6 : 4.5;
+    const solidDot = isLatest;
+    const iv = pal.intervention || '#2563eb'; // "Started care" = Previu intervention: blue dot + ring + halo
+    const r = isLatest ? 7 : isFuture ? 6 : isStarted ? 5 : 4.5;
     const above = i % 2 === 1;
     const ly = above ? PAD_TOP - LABEL_GAP - LABEL_H : H - PAD_BOTTOM + LABEL_GAP;
     const natural = p.x - LABEL_W / 2;
@@ -172,9 +173,10 @@ export function buildHealthScoreSvg(journey, pal) {
   ${isLatest ? `<circle cx="${p.x}" cy="${p.y}" r="${r * 3.4}" fill="${pal.teal}" fill-opacity=".14"/>` : ''}
   ${above ? `<line x1="${p.x}" y1="${PAD_TOP - 2}" x2="${p.x}" y2="${ly + LABEL_H + 2}" stroke="${pal.border}" stroke-width="1"/>` : ''}
   ${!isLatest && (p.healthScore != null || isStarted) ? `<text x="${p.x}" y="${p.y - r - 4}" text-anchor="middle" font-size="12" font-weight="700" fill="${pal.teal}" font-family="${pal.font}">${xmlEsc(p.healthScore ?? Math.round(axisMin + axisRange * (1 - (p.y - PAD_TOP) / plotH)))}</text>` : ''}
-  <circle cx="${p.x}" cy="${p.y}" r="${r}" fill="${solidDot ? pal.teal : pal.surface}" stroke="${isFuture ? pal.amber : solidDot ? 'none' : pal.teal}" stroke-width="${isFuture ? 1.5 : solidDot ? 0 : 2}"${isFuture ? ' stroke-dasharray="2 2"' : ''}/>
+  ${isStarted ? `<circle cx="${p.x}" cy="${p.y}" r="15" fill="${iv}" fill-opacity=".18"/><circle cx="${p.x}" cy="${p.y}" r="11" fill="none" stroke="${iv}" stroke-opacity=".45" stroke-width="1.25"/>` : ''}
+  <circle cx="${p.x}" cy="${p.y}" r="${r}" fill="${isStarted ? iv : solidDot ? pal.teal : pal.surface}" stroke="${isFuture ? pal.amber : solidDot ? 'none' : pal.teal}" stroke-width="${isFuture ? 1.5 : solidDot ? 0 : 2}"${isFuture ? ' stroke-dasharray="2 2"' : ''}/>
   <text x="${tx}" y="${ly + 10}" text-anchor="${anchor}" font-size="10" fill="${pal.muted}" font-family="${pal.font}">${xmlEsc(formatShortDate(p.date))}</text>
-  <text x="${tx}" y="${ly + 23}" text-anchor="${anchor}" font-size="11" font-weight="${isLatest || isFuture ? 700 : 500}" fill="${isFuture ? pal.amber : solidDot ? pal.teal : pal.muted}" font-family="${pal.font}">${xmlEsc(clip(text, 24))}</text>
+  <text x="${tx}" y="${ly + 23}" text-anchor="${anchor}" font-size="11" font-weight="${isLatest || isFuture ? 700 : 500}" fill="${isFuture ? pal.amber : isStarted ? iv : solidDot ? pal.teal : pal.muted}" font-family="${pal.font}">${xmlEsc(clip(text, 24))}</text>
 </g>`;
   }).join('');
 
