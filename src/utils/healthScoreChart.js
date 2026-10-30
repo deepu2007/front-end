@@ -160,7 +160,7 @@ export function buildHealthScoreSvg(journey, pal) {
   const marks = points.map((p, i) => {
     const isLatest = i === latestIdx, isFuture = p.kind === 'future', isStarted = p.kind === 'started';
     const solidDot = isLatest;
-    const iv = pal.intervention || '#2563eb'; // "Started care" = Previu intervention: blue dot + ring + halo
+    const iv = pal.intervention || pal.teal; // "Started care" = Previu intervention: blue dot + ring + halo
     const r = isLatest ? 7 : isFuture ? 6 : isStarted ? 5 : 4.5;
     const above = i % 2 === 1;
     const ly = above ? PAD_TOP - LABEL_GAP - LABEL_H : H - PAD_BOTTOM + LABEL_GAP;
