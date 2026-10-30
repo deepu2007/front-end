@@ -10,10 +10,11 @@
  *     icons are cached, cache-first. Hashed filenames are immutable, so this is
  *     safe, and it keeps a tab open across a deploy from losing its lazy chunks.
  */
-const VERSION = 'v1';
+const VERSION = 'v2';
 const SHELL_CACHE = `previu-shell-${VERSION}`;
 const STATIC_CACHE = `previu-static-${VERSION}`;
 const MAX_STATIC_ENTRIES = 120;
+const SHELL_PATHS = ['/offline.html', '/offline.js', '/icons/icon-192.png'];
 
 // A response that followed a redirect (e.g. a host with cleanUrls turning
 // /offline.html into /offline) cannot be served for a navigation — the browser
@@ -25,7 +26,7 @@ async function plain(res) {
 
 async function precacheShell() {
   const cache = await caches.open(SHELL_CACHE);
-  for (const path of ['/offline.html', '/icons/icon-192.png']) {
+  for (const path of SHELL_PATHS) {
     const res = await fetch(path);
     if (!res.ok) throw new Error(`precache ${path}: ${res.status}`);
     await cache.put(path, await plain(res));
@@ -65,6 +66,12 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(
       fetch(request).catch(() => caches.match('/offline.html')),
     );
+    return;
+  }
+
+  // offline.html's script must load while offline, so serve it from the shell cache.
+  if (url.pathname === '/offline.js') {
+    event.respondWith(caches.match('/offline.js').then((hit) => hit || fetch(request)));
     return;
   }
 
