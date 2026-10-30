@@ -41,6 +41,10 @@ export const updateVisit = (id, payload) => api.put(`/doctor/visits/${id}`, payl
 /** POST /doctor/visits/{id}/sign → Visit. Idempotent. */
 export const signVisit = id => api.post(`/doctor/visits/${id}/sign`, null, FORBID).then(body);
 
+/** GET /doctor/patients/{patientId}/visits → Visit[] newest first (the History tab). */
+export const listPatientVisits = patientId =>
+  api.get(`/doctor/patients/${patientId}/visits`, LOAD).then(res => (Array.isArray(res.data) ? res.data : []));
+
 // ── Vitals (read) ────────────────────────────────────────────────────────────
 /** GET /clinic/patients/{id}/vitals?limit= → VitalsReading[] newest first. */
 export const getPatientVitals = (patientId, limit = 1) =>
@@ -55,10 +59,22 @@ export const getPatientVitals = (patientId, limit = 1) =>
  * that as "not available", never as "none". Rejects on failure; callers treat
  * that the same as null.
  */
+const allergiesOf = d => {
+  if (!('allergies' in d)) return null;
+  return typeof d.allergies === 'string' ? d.allergies.trim() : '';
+};
+
 export const getPatientAllergies = (patientId, doctorEmail) =>
+  api.get(`/doctor/patients/${patientId}`, { params: { doctorEmail }, ...LOAD })
+    .then(res => allergiesOf(res.data || {}));
+
+/**
+ * The same GET as getPatientAllergies, keeping what the consultation header needs
+ * as well: { allergies (see above), age, gender }. One request, not two.
+ */
+export const getPatientSnapshot = (patientId, doctorEmail) =>
   api.get(`/doctor/patients/${patientId}`, { params: { doctorEmail }, ...LOAD })
     .then(res => {
       const d = res.data || {};
-      if (!('allergies' in d)) return null;
-      return typeof d.allergies === 'string' ? d.allergies.trim() : '';
+      return { allergies: allergiesOf(d), age: d.age ?? null, gender: d.gender || null };
     });
