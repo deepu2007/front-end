@@ -17,6 +17,8 @@ const STATUS_META = {
   COMPLETED:  { label: 'Completed',  cls: 'badge-active'    },
   CANCELLED:  { label: 'Cancelled',  cls: 'badge-inactive'  },
   PENDING:    { label: 'Pending',    cls: 'badge-pending'   },
+  ARRIVED:   { label: 'Arrived',   cls: 'badge-pending'   },
+  IN_CONSULTATION: { label: 'In consultation', cls: 'badge-purple' },
   NO_SHOW:    { label: 'No show',    cls: 'badge-inactive'  },
 };
 
