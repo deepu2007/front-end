@@ -49,7 +49,10 @@ const fmtDate = v => (v
   ? new Date(v).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })
   : '—');
 
-export default function VisitPanel({ appointment, patientId, onStatusChange }) {
+// `compact` is set when ConsultationPanel is on the page: it owns the private
+// notes and the follow-up, so only the briefing, open items and the
+// complete / no-show buttons remain here.
+export default function VisitPanel({ appointment, patientId, onStatusChange, compact = false }) {
   const navigate = useNavigate();
   const { user } = useAuth();
   const { toast } = useToast();
@@ -218,6 +221,7 @@ export default function VisitPanel({ appointment, patientId, onStatusChange }) {
         )}
       </div>
 
+      {!compact && (
       <div className="card fade-in-up delay-4">
         <div className="card-title">Notes for this visit</div>
         {visitNotes.map(n => (
@@ -236,9 +240,10 @@ export default function VisitPanel({ appointment, patientId, onStatusChange }) {
           {saving ? 'Saving…' : 'Save note'}
         </button>
       </div>
+      )}
 
       <div className="card fade-in-up delay-4">
-        <div className="card-title">After the visit</div>
+        <div className="card-title">{compact ? 'Close without a summary' : 'After the visit'}</div>
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
           {!closed ? (
             <>
@@ -251,6 +256,7 @@ export default function VisitPanel({ appointment, patientId, onStatusChange }) {
             <span className="field-text">This visit is {appointment.status.replace('_', ' ').toLowerCase()}.</span>
           )}
         </div>
+        {!compact && (
         <div className="field-group" style={{ marginTop: 16 }}>
           <label className="form-label" htmlFor="follow-up-weeks">Follow-up</label>
           <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
@@ -266,6 +272,7 @@ export default function VisitPanel({ appointment, patientId, onStatusChange }) {
             Adds a dated item for the care team to book — it doesn't create the appointment itself.
           </div>
         </div>
+        )}
       </div>
     </>
   );
