@@ -1182,10 +1182,10 @@ body {
   .today-hero-footer { margin-top: 8px; padding-top: 8px; }
   .today-greeting-name { font-size: 21px !important; }
 
-  /* One full-width card per swipe; the 85% width left the next card sliced
-     off at the edge. "View all" above is the path to the rest. */
-  .today-chapter-card { padding: 14px; flex-basis: 100%; max-width: none; scroll-snap-align: center; }
-  .today-chapters-row { scroll-snap-type: x mandatory; }
+  /* Latest and Upcoming sit side by side so both are visible without
+     swiping; a lone card grows to fill the row, a third one scrolls in. */
+  .today-chapter-card { padding: 12px; flex: 1 0 calc(50% - 6px); min-width: 0; max-width: none; }
+  .today-chapters-row { scroll-snap-type: none; }
   .today-chapter-title { font-size: 15px !important; }
   .today-chapter-note { padding: 6px 8px !important; }
 
