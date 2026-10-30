@@ -214,7 +214,7 @@ function AppRoutes() {
         element={<PrivateRoute><ErrorBoundary label="Escalations"><NavigatorEscalationsPage /></ErrorBoundary></PrivateRoute>} />
       {/* Front-desk queue — navigator/admin/support (the nav item is hidden for doctors). */}
       <Route path="/clinic/queue"
-        element={<PrivateRoute allowedRoles={['ADMIN', 'HEALTH_NAVIGATOR', 'SUPPORT_STAFF']}><ErrorBoundary label="Today's clinic"><ClinicQueuePage /></ErrorBoundary></PrivateRoute>} />
+        element={<PrivateRoute allowedRoles={['ADMIN', 'HEALTH_NAVIGATOR']}><ErrorBoundary label="Today's clinic"><ClinicQueuePage /></ErrorBoundary></PrivateRoute>} />
       <Route path="/patients"  element={<PrivateRoute><PatientListPage /></PrivateRoute>} />
       <Route path="/patients/new" element={<PrivateRoute><PatientFormPage /></PrivateRoute>} />
       <Route path="/patients/:id" element={<PrivateRoute><PatientDetailPage /></PrivateRoute>} />

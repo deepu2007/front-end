@@ -80,7 +80,8 @@ module.exports = defineConfig({
     {
       name: 'chromium',
       use: { ...devices['Desktop Chrome'] },
-      testIgnore: ['**/setup/**', '**/authed/**'],
+      // mocked/ has its own config (playwright.mocked.config.js) and needs no deployment.
+      testIgnore: ['**/setup/**', '**/authed/**', '**/mocked/**'],
     },
 
     // Logged-in specs: reuse the session a *.setup.js project already saved.

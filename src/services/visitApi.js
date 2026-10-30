@@ -8,7 +8,11 @@
 import api from './api';
 import { LOAD_TIMEOUT_MS } from './doctorApi';
 
-const LOAD = { timeout: LOAD_TIMEOUT_MS };
+// A 403 from these doctor-owned endpoints means "not your appointment / visit"
+// (the panels show their own message). Without the flag the axios interceptor in
+// api.js would treat it as an expired session and log the doctor out.
+const FORBID = { treat403AsForbidden: true };
+const LOAD = { timeout: LOAD_TIMEOUT_MS, ...FORBID };
 const body = res => res.data;
 
 // ── Queue ────────────────────────────────────────────────────────────────────
@@ -22,23 +26,39 @@ export const getClinicQueue = (params = {}) =>
 
 /** POST /doctor/appointments/{id}/start-consultation → QueueEntry (ARRIVED → IN_CONSULTATION). */
 export const startConsultation = appointmentId =>
-  api.post(`/doctor/appointments/${appointmentId}/start-consultation`).then(body);
+  api.post(`/doctor/appointments/${appointmentId}/start-consultation`, null, FORBID).then(body);
 
 // ── Visit ────────────────────────────────────────────────────────────────────
 /** POST /doctor/visits {appointmentId} → Visit (idempotent get-or-create). */
 export const ensureVisit = appointmentId =>
-  api.post('/doctor/visits', { appointmentId }).then(body);
+  api.post('/doctor/visits', { appointmentId }, FORBID).then(body);
 
 export const getVisit = id => api.get(`/doctor/visits/${id}`, LOAD).then(body);
 
 /** PUT /doctor/visits/{id} → Visit. DRAFT only (409 once signed). */
-export const updateVisit = (id, payload) => api.put(`/doctor/visits/${id}`, payload).then(body);
+export const updateVisit = (id, payload) => api.put(`/doctor/visits/${id}`, payload, FORBID).then(body);
 
 /** POST /doctor/visits/{id}/sign → Visit. Idempotent. */
-export const signVisit = id => api.post(`/doctor/visits/${id}/sign`).then(body);
+export const signVisit = id => api.post(`/doctor/visits/${id}/sign`, null, FORBID).then(body);
 
 // ── Vitals (read) ────────────────────────────────────────────────────────────
 /** GET /clinic/patients/{id}/vitals?limit= → VitalsReading[] newest first. */
 export const getPatientVitals = (patientId, limit = 1) =>
   api.get(`/clinic/patients/${patientId}/vitals`, { params: { limit }, ...LOAD })
     .then(res => (Array.isArray(res.data) ? res.data : []));
+
+// ── Patient allergies ────────────────────────────────────────────────────────
+/**
+ * Allergies from GET /doctor/patients/{id} (top-level `allergies`; null/blank =
+ * none recorded). Resolves to a string ('' = none recorded) or null when the
+ * response has no `allergies` field at all (older backend) — callers must show
+ * that as "not available", never as "none". Rejects on failure; callers treat
+ * that the same as null.
+ */
+export const getPatientAllergies = (patientId, doctorEmail) =>
+  api.get(`/doctor/patients/${patientId}`, { params: { doctorEmail }, ...LOAD })
+    .then(res => {
+      const d = res.data || {};
+      if (!('allergies' in d)) return null;
+      return typeof d.allergies === 'string' ? d.allergies.trim() : '';
+    });

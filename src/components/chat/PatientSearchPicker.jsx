@@ -14,6 +14,7 @@
 
 import React, { useState, useEffect, useRef } from 'react';
 import { patientAPI } from '../../services/api';
+import useDialogFocus from '../../hooks/useDialogFocus';
 
 function initials(name) {
   if (!name) return '?';
@@ -28,8 +29,15 @@ export default function PatientSearchPicker({ onSelect, onClose, title = 'Messag
   const [starting, setStarting] = useState(null);
   const debounceRef = useRef(null);
   const inputRef = useRef(null);
+  const dialogRef = useRef(null);
+  useDialogFocus(dialogRef);
 
   useEffect(() => { inputRef.current?.focus(); }, []);
+  useEffect(() => {
+    const onKey = (e) => { if (e.key === 'Escape') onClose(); };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [onClose]);
 
   useEffect(() => {
     clearTimeout(debounceRef.current);
@@ -72,7 +80,7 @@ export default function PatientSearchPicker({ onSelect, onClose, title = 'Messag
       className="dialog-backdrop"
       onClick={onClose}
     >
-      <div className="dialog dialog--picker" onClick={(e) => e.stopPropagation()}>
+      <div className="dialog dialog--picker" ref={dialogRef} onClick={(e) => e.stopPropagation()}>
         <div className="picker-head">
           <div className="picker-title">{title}</div>
           <button type="button" className="picker-close" onClick={onClose} aria-label="Close">

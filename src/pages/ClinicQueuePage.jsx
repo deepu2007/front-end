@@ -11,6 +11,7 @@ import { AppShell } from '../components/Layout';
 import Icon from '../components/Icon';
 import VitalsIntakeForm from '../components/VitalsIntakeForm';
 import PatientSearchPicker from '../components/chat/PatientSearchPicker';
+import useDialogFocus from '../hooks/useDialogFocus';
 import { useToast } from '../context/ToastContext';
 import { clinicQueueAPI } from '../services/clinicQueueApi';
 import { doctorAPI } from '../services/api';
@@ -79,7 +80,8 @@ function QueueCard({ entry, now, busy, onCheckIn, onVitals }) {
       {status === 'ARRIVED' && (
         <div className="queue-card-actions">
           <button type="button" className="btn btn-secondary btn-sm"
-            onClick={() => onVitals(entry)} aria-label={`Record vitals for ${entry.patientName || 'patient'}`}>
+            onClick={() => onVitals(entry)}
+            aria-label={`${entry.vitalsRecorded ? 'Record again, vitals' : 'Record vitals'} for ${entry.patientName || 'patient'}`}>
             {entry.vitalsRecorded ? 'Record again' : 'Record vitals'}
           </button>
         </div>
@@ -95,6 +97,8 @@ function WalkInDialog({ patient, doctors, onClose, onCreated }) {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const selectRef = useRef(null);
+  const dialogRef = useRef(null);
+  useDialogFocus(dialogRef);
   useEffect(() => { selectRef.current?.focus(); }, []);
   useEffect(() => {
     const onKey = (e) => { if (e.key === 'Escape' && !saving) onClose(); };
@@ -118,7 +122,7 @@ function WalkInDialog({ patient, doctors, onClose, onCreated }) {
 
   return (
     <div className="dialog-backdrop" onClick={saving ? undefined : onClose}>
-      <form className="dialog" role="dialog" aria-modal="true" aria-labelledby="walkin-title"
+      <form className="dialog" role="dialog" aria-modal="true" aria-labelledby="walkin-title" ref={dialogRef}
         onClick={(e) => e.stopPropagation()} onSubmit={submit} noValidate>
         <div className="dialog-title" id="walkin-title">Walk-in</div>
         <div className="dialog-sub">{patient.name} will be checked in straight away.</div>

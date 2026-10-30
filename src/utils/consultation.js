@@ -82,7 +82,13 @@ export const isDraftDirty = (form, savedKey) => draftKey(form) !== savedKey;
  * Trailing-edge debounce with flush/cancel, so Sign can force a pending save.
  * `fn` receives the latest arguments.
  */
-export function createDebouncer(fn, ms, timers = { set: setTimeout, clear: clearTimeout }) {
+export function createDebouncer(fn, ms, timers = {
+  // Arrow wrappers, not `{ set: setTimeout }`: calling timers.set(...) would invoke
+  // setTimeout with `this === timers`, which browsers reject ("Illegal invocation")
+  // — that crashed the consultation panel on the first keystroke.
+  set: (cb, delay) => setTimeout(cb, delay),
+  clear: (h) => clearTimeout(h),
+}) {
   let handle = null;
   let lastArgs = null;
   const run = () => { handle = null; const a = lastArgs; lastArgs = null; return fn(...a); };

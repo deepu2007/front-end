@@ -12,6 +12,7 @@
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useToast } from '../context/ToastContext';
+import useDialogFocus from '../hooks/useDialogFocus';
 import { vitalsAPI, saveIntake } from '../services/vitalsApi';
 import {
   VITAL_FIELDS, EMPTY_VITALS, validateVitals, hasAnyVital, computeBmi, bpHint,
@@ -50,6 +51,8 @@ export default function VitalsIntakeForm({ patientId, patientName, appointmentId
   const [formError, setFormError] = useState('');
   const [previous, setPrevious] = useState({ state: 'loading', reading: null });
   const firstRef = useRef(null);
+  const dialogRef = useRef(null);
+  useDialogFocus(dialogRef);
 
   useEffect(() => { firstRef.current?.focus(); }, []);
   useEffect(() => {
@@ -99,11 +102,18 @@ export default function VitalsIntakeForm({ patientId, patientName, appointmentId
       return;
     }
     let intakeFailed = false;
+    let intakeError = null;
     if (intake) {
       if (!appointmentId) intakeFailed = true; // intake is keyed by appointment
-      else { try { await saveIntake(appointmentId, intake); } catch (err) { intakeFailed = true; } }
+      else { try { await saveIntake(appointmentId, intake); } catch (err) { intakeFailed = true; intakeError = err; } }
     }
     setSaving(false);
+    if (intakeFailed && !hasAnyVital(values)) {
+      // Nothing was saved (no vitals were entered), so don't claim "vitals saved":
+      // keep the form open so the note is not lost.
+      setFormError(errMessage(intakeError, 'Could not save the chief complaint / medicines note. Please try again.'));
+      return;
+    }
     if (intakeFailed) {
       toast.warning('Vitals saved, but the chief complaint / medicines note could not be saved. Add it again from the visit.');
     } else {
@@ -149,6 +159,7 @@ export default function VitalsIntakeForm({ patientId, patientName, appointmentId
         role="dialog"
         aria-modal="true"
         aria-labelledby="vitals-title"
+        ref={dialogRef}
         onClick={(e) => e.stopPropagation()}
         onSubmit={handleSubmit}
         noValidate

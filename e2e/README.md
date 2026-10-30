@@ -90,3 +90,16 @@ npx playwright test -c playwright.walkthrough.config.js --project=walkthrough-do
   run), so they can be fetched with `git fetch origin walkthrough/qa-screenshots` instead of downloading the artifact zip.
 - In CI: run the **Walkthrough screenshots (Playwright)** workflow manually (Actions > Run workflow) and download the
   `walkthrough-screenshots` artifact. It needs the `DOCTOR_EMAIL` and `DOCTOR_PASSWORD` repository secrets.
+
+## Mocked clinic-visit suite (no backend, no credentials)
+
+`e2e/mocked/` drives the clinic-visit screens (navigator queue + vitals, doctor next-patient / consultation /
+prescription, patient visit summaries) in a real Chromium against the local CRA build. Every API call is answered by
+the stateful mock in `e2e/mocked/mockApi.js` (bodies per `docs/visit-workflow-contract.md`, fixtures in
+`e2e/mocked/fixtures.js`); an unmocked API request fails the test. Separate from the deployed-app config above.
+
+```bash
+npm run test:e2e:mocked                  # builds build/ if stale, serves it on :4173, runs e2e/mocked/**
+npm run test:e2e:mocked -- -g "queue"    # extra args go to playwright
+MOCKED_SHOT_DIR=/some/dir npm run test:e2e:mocked   # where qa-*.png screenshots go
+```

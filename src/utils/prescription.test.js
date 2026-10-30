@@ -2,6 +2,7 @@ import {
   FREQUENCY_REGEX, FREQUENCY_PRESETS, isValidFrequency, plainTiming, isValidDuration,
   validateItem, validateItems, emptyItem, toItemInput, buildPrescriptionBody, moveItem,
   checkableDrugNames, drugNamesKey, shouldSearchDrugs, MAX_ITEMS, itemFromDrug,
+  describeFrequency, frequencyText, describeItem,
 } from './prescription';
 
 const okItem = (o = {}) => emptyItem({ drugName: 'Paracetamol', dose: '1 tablet', frequency: '1-0-1', durationDays: 5, ...o });
@@ -97,10 +98,37 @@ describe('helpers', () => {
     expect(checkableDrugNames(items)).toEqual(['Aspirin', 'aspirin']);
     expect(drugNamesKey(items)).toBe('aspirin|aspirin');
   });
+  test('identical names are all sent so the server can flag the duplicate', () => {
+    expect(checkableDrugNames([okItem({ drugName: 'Paracetamol' }), okItem({ drugName: ' Paracetamol ' })])).toEqual(['Paracetamol', 'Paracetamol']);
+  });
   test('search needs 2+ chars', () => {
     expect(shouldSearchDrugs('p')).toBe(false);
     expect(shouldSearchDrugs(' p ')).toBe(false);
     expect(shouldSearchDrugs('pa')).toBe(true);
     expect(shouldSearchDrugs(null)).toBe(false);
+  });
+});
+
+describe('custom frequency in plain language', () => {
+  test.each([
+    ['0.5-0-1', 'Morning 0.5, night 1'],
+    ['1-1-0', 'Morning 1, afternoon 1'],
+    ['2-0-2', 'Morning 2, night 2'],
+    ['1-1-1-1', 'Morning 1, afternoon 1, evening 1, night 1'],
+    ['0-1.5-0-1', 'Afternoon 1.5, night 1'],
+    ['0-0-0', 'No doses'],
+  ])('%s -> %s', (f, text) => { expect(describeFrequency(f)).toBe(text); });
+  test('invalid patterns have no description', () => {
+    expect(describeFrequency('abc')).toBeNull();
+    expect(describeFrequency('')).toBeNull();
+    expect(describeFrequency(null)).toBeNull();
+  });
+  test('frequencyText keeps the contract wording for presets and falls back for custom', () => {
+    expect(frequencyText('1-0-1')).toBe('Morning and night');
+    expect(frequencyText('0.5-0-1')).toBe('Morning 0.5, night 1');
+    expect(frequencyText('x')).toBeNull();
+  });
+  test('the on-screen preview line carries the custom reading', () => {
+    expect(describeItem(okItem({ frequency: '0.5-0-1' }))).toContain('(Morning 0.5, night 1)');
   });
 });
