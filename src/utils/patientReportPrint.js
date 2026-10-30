@@ -590,7 +590,7 @@ ${cards.length ? `<div class="dr-grid">${cards.join('')}</div>` : '<p class="lea
 
     const overallPal = {
       ink: '#17231d', muted: '#6c7b72', line: '#dce5dc', border: '#dce5dc', dark: '#173f30', good: '#286a49', goodBg: '#e0f0e5',
-      bad: '#bd5c56', badBg: '#f7e7e4', amber: '#b8892f', teal: '#0f7468', card: '#fffefa', surface: '#fffefa',
+      bad: '#bd5c56', badBg: '#f7e7e4', amber: '#b8892f', teal: '#0f7468', intervention: '#2563eb', card: '#fffefa', surface: '#fffefa',
       font: "'DejaVu Sans',Verdana,Geneva,sans-serif",
     };
     const scoreGraph = journey ? healthScoreCardHtml(journey, overallPal) : '';

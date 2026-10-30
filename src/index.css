@@ -72,6 +72,12 @@
      original, softer values. */
   --chart-glow-inner: 0.7;
   --chart-glow-mid: 0.32;
+  /* Previu-intervention marker on the Health Score chart: a solid dot with a
+     translucent halo and a thin ring. --blue is navy in the light theme, so it
+     would not read as "blue" at dot size; this is its own bright blue. */
+  --intervention:       #2563eb;
+  --intervention-halo:  rgba(37,99,235,0.18);
+  --intervention-ring:  rgba(37,99,235,0.45);
   --green:   #2a744b;   /* AA on canvas/hover; was #2d7a4f (4.3–4.5:1) */
   --green-bg:#e8f5ee;
   --amber:   #b8843a;   /* decorative gold — fills, borders, icons */
@@ -188,6 +194,9 @@
   --teal-bg:    rgba(45,212,191,0.14);
   --chart-glow-inner: 0.45;
   --chart-glow-mid: 0.16;
+  --intervention:       #60a5fa;
+  --intervention-halo:  rgba(96,165,250,0.20);
+  --intervention-ring:  rgba(96,165,250,0.50);
   --green:    #34d399;
   --green-bg: rgba(52,211,153,0.14);
   --amber:      #d4a24c;

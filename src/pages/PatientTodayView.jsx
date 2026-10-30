@@ -239,7 +239,9 @@ function HealthScoreChart({ journey, metric = 'health' }) {
     el.scrollBy({ left: direction * containerWidth * 0.8, behavior: 'smooth' });
   }
 
+  const legendItem = { display: 'inline-flex', alignItems: 'center', gap: 6 };
   return (
+    <div>
     <div style={{ position: 'relative', display: 'flex' }}>
       <div
         ref={containerRef}
@@ -291,8 +293,11 @@ function HealthScoreChart({ journey, metric = 'health' }) {
             // point) instead of a separate floating overlay with no date
             // of its own.
             const isStarted = p.kind === 'started';
-            const solidDot = isLatest || isStarted;
-            const r = isLatest ? 7 : isFuture ? 6 : 4.5;
+            // "Started care" is where Previu's intervention begins, so it gets
+            // the intervention marker (blue dot + ring + halo) instead of a
+            // teal node — see the legend below the chart.
+            const solidDot = isLatest;
+            const r = isLatest ? 7 : isFuture ? 6 : isStarted ? 5 : 4.5;
             // A centered label box would run off the canvas for a point
             // near either edge — the first point in particular, whose x sits
             // at PAD_X, far short of half LABEL_W. Clamping the BOX back
@@ -331,13 +336,20 @@ function HealthScoreChart({ journey, metric = 'health' }) {
                     {p.healthScore ?? Math.round(axisMin + axisRange * (1 - (p.y - PAD_TOP) / plotH))}
                   </text>
                 )}
+                {isStarted && (
+                  <>
+                    <circle cx={p.x} cy={p.y} r={15} fill="var(--intervention-halo)" />
+                    <circle cx={p.x} cy={p.y} r={11} fill="none" stroke="var(--intervention-ring)" strokeWidth="1.25" />
+                  </>
+                )}
                 <circle
                   cx={p.x} cy={p.y} r={r}
-                  fill={solidDot ? 'var(--teal)' : 'var(--bg-surface)'}
+                  fill={isStarted ? 'var(--intervention)' : solidDot ? 'var(--teal)' : 'var(--bg-surface)'}
                   stroke={isFuture ? 'var(--amber)' : solidDot ? 'none' : 'var(--teal)'}
                   strokeWidth={isFuture ? 1.5 : solidDot ? 0 : 2}
                   strokeDasharray={isFuture ? '2 2' : undefined}
                 />
+                {isStarted && <title>Previu intervention: care started {formatShortDate(p.date)}</title>}
                 <foreignObject x={labelX} y={labelY} width={LABEL_W} height={LABEL_H}>
                   {/* eslint-disable-next-line react/no-unknown-property */}
                   <div xmlns="http://www.w3.org/1999/xhtml" style={{
@@ -347,7 +359,7 @@ function HealthScoreChart({ journey, metric = 'health' }) {
                     <div style={{ color: 'var(--text-muted)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}
                       title={formatShortDate(p.date)}>{formatShortDate(p.date)}</div>
                     <div title={p.isBaseline ? 'Baseline' : p.label} style={{
-                      color: isFuture ? 'var(--amber)' : solidDot ? 'var(--teal)' : 'var(--text-muted)',
+                      color: isFuture ? 'var(--amber)' : isStarted ? 'var(--intervention)' : solidDot ? 'var(--teal)' : 'var(--text-muted)',
                       fontWeight: isLatest || isFuture ? 700 : 500, fontSize: 11,
                       overflow: 'hidden', overflowWrap: 'anywhere',
                       display: '-webkit-box', WebkitBoxOrient: 'vertical', WebkitLineClamp: 2,
@@ -376,6 +388,29 @@ function HealthScoreChart({ journey, metric = 'health' }) {
           <Icon name="chevronRight" size={14} />
         </button>
       )}
+    </div>
+    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px 18px', marginTop: 8, fontSize: 11, color: 'var(--text-muted)' }}>
+      <span style={legendItem}>
+        <svg width="14" height="14" aria-hidden="true"><circle cx="7" cy="7" r="4.5" fill="var(--bg-surface)" stroke="var(--teal)" strokeWidth="2" /></svg>
+        Lab report
+      </span>
+      {points.some(p => p.kind === 'started') && (
+        <span style={legendItem}>
+          <svg width="22" height="22" aria-hidden="true">
+            <circle cx="11" cy="11" r="10" fill="var(--intervention-halo)" />
+            <circle cx="11" cy="11" r="7.5" fill="none" stroke="var(--intervention-ring)" />
+            <circle cx="11" cy="11" r="4" fill="var(--intervention)" />
+          </svg>
+          Previu intervention
+        </span>
+      )}
+      {future && (
+        <span style={legendItem}>
+          <svg width="14" height="14" aria-hidden="true"><circle cx="7" cy="7" r="5" fill="var(--bg-surface)" stroke="var(--amber)" strokeDasharray="2 2" /></svg>
+          Planned follow-up
+        </span>
+      )}
+    </div>
     </div>
   );
 }
