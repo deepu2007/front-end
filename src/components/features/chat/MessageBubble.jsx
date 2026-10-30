@@ -380,6 +380,17 @@ export default function MessageBubble({ message, timestamp, compact, onConfirmUp
           </div>
         )}
 
+        {/* The model ran out of tokens mid-reply (chatService.js `truncated`).
+            Held back while a translation is pending so the note comes in the
+            reply's own language. */}
+        {message.truncated && !message.awaitingTranslation && (
+          <div className="chat-translation" lang={message.translationLang || textLang(text)}>
+            <div className="chat-translation__warning" role="note">
+              {chatTranslationLabels(message.translationLang || textLang(text)).cutShort}
+            </div>
+          </div>
+        )}
+
         {/* Mounted only once the translation has landed, so a flagged reply
             starts with its English open. */}
         {(message.english || message.translationFailed) && (
