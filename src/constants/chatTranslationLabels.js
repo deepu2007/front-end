@@ -16,6 +16,7 @@ export const CHAT_TRANSLATION_LABELS = {
     hideUnderstood: 'Hide what Previu understood',
     pleaseCheck: 'Please check: see English',
     couldNotTranslate: "Couldn't translate this reply",
+    cutShort: 'This reply was cut short. Ask me to continue.',
   },
   // needs native review
   ml: {
@@ -26,6 +27,7 @@ export const CHAT_TRANSLATION_LABELS = {
     hideUnderstood: 'Previu മനസ്സിലാക്കിയത് മറയ്ക്കുക',
     pleaseCheck: 'ദയവായി പരിശോധിക്കുക: ഇംഗ്ലീഷ് കാണുക',
     couldNotTranslate: 'ഈ മറുപടി വിവർത്തനം ചെയ്യാൻ കഴിഞ്ഞില്ല',
+    cutShort: 'ഈ മറുപടി പൂർത്തിയായില്ല. തുടരാൻ എന്നോട് ആവശ്യപ്പെടുക.',
   },
   // needs native review
   hi: {
@@ -36,6 +38,7 @@ export const CHAT_TRANSLATION_LABELS = {
     hideUnderstood: 'Previu ने जो समझा, उसे छिपाएँ',
     pleaseCheck: 'कृपया जाँचें: अंग्रेज़ी देखें',
     couldNotTranslate: 'इस जवाब का अनुवाद नहीं हो सका',
+    cutShort: 'यह जवाब अधूरा रह गया। आगे जारी रखने के लिए मुझसे कहें।',
   },
 };
 

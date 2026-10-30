@@ -222,7 +222,7 @@ export function useChat(patient, triageContext) {
     let capturedAppointmentPaymentCard = null;
 
     try {
-      const { finalMessages } = await sendChatMessage({
+      const { finalMessages, truncated } = await sendChatMessage({
         messages: nextApiMessages,
         patient,
         triageContext: contextOverride ?? triageContextRef.current,
@@ -369,7 +369,11 @@ export function useChat(patient, triageContext) {
         const last = next[next.length - 1];
         if (last?.role === 'assistant') {
           finalAssistantText = last.text;
-          next[next.length - 1] = { ...last, streaming: false, ...finalBubble };
+          next[next.length - 1] = {
+            ...last, streaming: false, ...finalBubble,
+            // The reply hit the model's token limit — MessageBubble says so.
+            ...(truncated && last.text ? { truncated: true } : {}),
+          };
         }
 
         // Inject widget(s) in same batch as streaming-done

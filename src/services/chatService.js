@@ -77,7 +77,8 @@ export function buildTriageContext(welcomeSummary) {
  * @param {function} onToolResult Called when a tool call returns { toolName, input, result }
  *                   — input is included so the caller can tell WHICH action of a
  *                   multi-action tool finished (toolRouter.js dispatches on input.action)
- * @returns {Promise<string>}  Final full assistant text
+ * @returns {Promise<{fullText:string, finalMessages:object[], truncated:boolean}>}
+ *          truncated: the last reply hit the model's token limit and stops mid-sentence
  */
 export async function sendChatMessage({ messages, patient, triageContext, onChunk, onToolUse, onToolResult }) {
   const jwt = localStorage.getItem('previu_token');
@@ -86,6 +87,10 @@ export async function sendChatMessage({ messages, patient, triageContext, onChun
   // if the patient already picked a test, we don't need the full list anymore
   let conversationMessages = pruneCatalogFromHistory([...messages]);
   let fullText = '';
+  // True when the LAST model turn ended on stop_reason "max_tokens": the reply
+  // the patient sees stops mid-sentence. Last turn wins — a tool turn that was
+  // cut short is followed by a fresh answer turn.
+  let truncated = false;
   let symptomSaveNudged = false; // 9 Jul 2026 — see nudge logic below
   let syntheticMessageIndex = -1; // index of the nudge message, if one gets added — never sent to Anthropic tainted with extra fields, just tracked separately
 
@@ -119,8 +124,9 @@ export async function sendChatMessage({ messages, patient, triageContext, onChun
     }
 
     // Parse the SSE stream from the backend
-    const { text, toolUseBlocks, stopReason } = await parseStream(response.body, onChunk);
+    const { text, toolUseBlocks, stopReason, hitMaxTokens } = await parseStream(response.body, onChunk);
     fullText += text;
+    truncated = hitMaxTokens;
 
     // 15 Jul 2026: log every turn's tool outcome — added while diagnosing
     // "download latest triage report" getting a generic "I can't do that"
@@ -237,7 +243,7 @@ export async function sendChatMessage({ messages, patient, triageContext, onChun
   const uiFacingMessages = syntheticMessageIndex === -1
     ? conversationMessages
     : conversationMessages.filter((_, idx) => idx !== syntheticMessageIndex);
-  return { fullText, finalMessages: uiFacingMessages };
+  return { fullText, finalMessages: uiFacingMessages, truncated };
 }
 
 /**
@@ -535,6 +541,7 @@ async function parseStream(body, onChunk) {
   let text      = '';
   const toolUseBlocks   = [];
   let stopReason        = 'end_turn';
+  let hitMaxTokens      = false;
 
   while (true) {
     const { done, value } = await reader.read();
@@ -569,6 +576,12 @@ async function parseStream(body, onChunk) {
           stopReason = 'tool_use';
           break;
 
+        case 'stop':
+          // Backend forwards Anthropic's stop_reason. stopReason above is left
+          // alone (the tool loop depends on it); max_tokens is tracked apart.
+          if (event.stop_reason === 'max_tokens') hitMaxTokens = true;
+          break;
+
         case 'error':
           throw new Error(event.message ?? 'Stream error');
 
@@ -578,5 +591,5 @@ async function parseStream(body, onChunk) {
     }
   }
 
-  return { text, toolUseBlocks, stopReason };
+  return { text, toolUseBlocks, stopReason, hitMaxTokens };
 }
