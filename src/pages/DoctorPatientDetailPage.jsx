@@ -17,13 +17,19 @@ import { displayPatientCode } from '../utils/patientCode';
 //   escalation fetch here is a belt-and-braces approach so the badge works even
 //   if the DTO field hasn't been deployed yet — it merges both sources.
 
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { AppShell } from '../components/Layout';
 import DoctorTriageView, { DoctorNotesTab } from '../components/doctor/DoctorTriageView';
 import DoctorDocumentsSection from '../components/doctor/DoctorDocumentsSection';
 import SlideOverDrawer from '../components/doctor/SlideOverDrawer';
 import PatientSnapshot from '../components/doctor/PatientSnapshot';
+import SafetyStrip from '../components/doctor/SafetyStrip';
+import VisitsTab from '../components/doctor/VisitsTab';
+import VitalsTab from '../components/doctor/VitalsTab';
+import OpenItemsList from '../components/doctor/OpenItemsList';
+import useDoctorPatientClinicData from '../hooks/useDoctorPatientClinicData';
+import { buildTimeline, lastSignedVisit } from '../utils/visitTimeline';
 import {
   WhatThisMeans, WhatToDoNext, parseReportMarkers, NORMAL_STATUSES,
 } from '../components/PatientResultSections';
@@ -51,10 +57,10 @@ function initials(first, last) {
 
 function InfoRow({ label, value }) {
   return (
-    <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, padding: '7px 0', borderBottom: '1px solid var(--bg-subtle)', fontSize: 13 }}>
-      <span style={{ color: 'var(--text-muted)', fontWeight: 600, fontSize: 11, textTransform: 'uppercase', letterSpacing: '0.5px', flexShrink: 0 }}>{label}</span>
-      <span style={{ color: 'var(--text-primary)', fontWeight: 600, textAlign: 'right', minWidth: 0, overflowWrap: 'anywhere' }}>
-        {value ?? <span style={{ color: 'var(--text-muted)', fontWeight: 400 }}>—</span>}
+    <div className="prec-kv">
+      <span className="prec-kv__k">{label}</span>
+      <span className="prec-kv__v">
+        {value ?? <span className="prec-kv__none">—</span>}
       </span>
     </div>
   );
@@ -381,7 +387,13 @@ export default function DoctorPatientDetailPage() {
   const [drawer, setDrawer] = useState(null); // null | 'documents' | 'notes' | 'items'
   // "View" from My Patients lands on the patient's details; the triage
   // report is one click away on its own tab.
-  const [activeTab, setActiveTab] = useState('Patient Details');
+  const [activeTab, setActiveTab] = useState('Overview');
+  // A visit to expand and scroll to once the Visits tab shows (set by the Last visit
+  // tile's "Open →" and the vitals table's "Visit →").
+  const [focusVisitId, setFocusVisitId] = useState(null);
+  const handleFocusHandled = useCallback(() => setFocusVisitId(null), []);
+  const openVisit = (id) => { setSelectedReportId(null); setFocusVisitId(id); setActiveTab('Visits'); };
+  const goToTab = (tab) => { setSelectedReportId(null); setActiveTab(tab); };
   // Which health record's triage report is open on the Health Records tab;
   // null = the list of records.
   const [selectedReportId, setSelectedReportId] = useState(null);
@@ -459,6 +471,21 @@ export default function DoctorPatientDetailPage() {
     loadExtras(isCancelled);
     return () => { cancelled = true; };
   }, [patientId, user?.email, loadExtras, mergeEscalations]);
+
+  // Vitals, this doctor's visits and prescriptions: loaded after the patient, each on its own.
+  const clinicRaw = useDoctorPatientClinicData(patientId, user?.email, !!patient);
+  const clinic = useMemo(() => {
+    const section = (name) => ({ ...clinicRaw[name], reload: () => clinicRaw.reload(name) });
+    return { vitals: section('vitals'), visits: section('visits'), prescriptions: section('prescriptions') };
+  }, [clinicRaw]);
+  const today = useMemo(() => new Date(), [patientId]); // eslint-disable-line react-hooks/exhaustive-deps
+  const timeline = useMemo(() => buildTimeline({
+    visits: clinic.visits.data, prescriptions: clinic.prescriptions.data,
+    vitals: clinic.vitals.data, appointments,
+  }, today), [clinic.visits.data, clinic.prescriptions.data, clinic.vitals.data, appointments, today]);
+  const signedVisitCount = timeline.rows.filter(r => r.kind === 'visit').length;
+  const latestSigned = useMemo(
+    () => lastSignedVisit(clinic.visits.data, appointments), [clinic.visits.data, appointments]);
 
   useEffect(() => {
     if (patient) {
@@ -676,64 +703,104 @@ export default function DoctorPatientDetailPage() {
         </div>
       </div>
 
+      {/* Tier 1 — safety strip: allergies, active medicines, latest vitals. Always visible. */}
+      <SafetyStrip
+        patient={patient}
+        vitals={clinic.vitals}
+        prescriptions={clinic.prescriptions}
+        today={today}
+        onOpenVisits={() => goToTab('Visits')}
+        onOpenVitals={() => goToTab('Vitals')}
+      />
+
+      {/* Tier 2 — orientation: risk, open items, last visit, next visit. */}
       <PatientSnapshot
         reports={triageReports}
         doctorItems={doctorItems}
         lifestyleItems={lifestyleItems}
         appointments={appointments}
+        lastSignedVisit={latestSigned}
+        fallbackLastVisitDate={patient.lastVisitDate}
+        onOpenVisit={openVisit}
         onOpenItems={() => setDrawer('items')}
         onOpenReports={() => { setSelectedReportId(triageReports[0]?.id ?? null); setActiveTab('Health Records'); }}
       />
 
+      {/* Tier 3 — one tab per question. */}
       <div className="tabs-bar fade-in-up delay-2">
-        {['Patient Details', 'Health Records'].map(t => (
+        {['Overview', 'Visits', 'Vitals', 'Health Records'].map(t => (
           <button key={t} className={`tab-btn ${activeTab === t ? 'active' : ''}`}
-            onClick={() => { setSelectedReportId(null); setActiveTab(t); }}>
+            aria-current={activeTab === t ? 'page' : undefined}
+            onClick={() => goToTab(t)}>
             {t}
+            {t === 'Visits' && clinic.visits.status === 'ready' && signedVisitCount > 0 && (
+              <span className="tab-count tab-count--neutral">{signedVisitCount}</span>
+            )}
           </button>
         ))}
       </div>
 
-      {activeTab === 'Patient Details' && (
-        <div className="detail-grid">
-          <div className="card fade-in-up">
-            <div className="card-title"><span className="card-title-icon"><Icon name="phone" size={15} /></span>Contact Details</div>
-            <InfoRow label="Mobile"  value={patient.phone} />
-            <InfoRow label="Email"   value={patient.email} />
-            <InfoRow label="Age"     value={patient.age ? `${patient.age} yrs` : null} />
-            <InfoRow label="Gender"  value={patient.gender} />
+      {/* Overview: clinical content first; contact / care team / summary in a side card. */}
+      {activeTab === 'Overview' && (
+        <div className="prec-overview">
+          <div className="prec-overview__main fade-in-up">
+            {triageReports[0] ? (
+              <ErrorBoundary label="Patient-facing summary">
+                <WhatThisMeans
+                  result={triageReports[0]}
+                  markers={parseReportMarkers(triageReports[0])}
+                  markerHistory={buildMarkerHistoryMap(triageReports)}
+                  audience="doctor"
+                />
+                <WhatToDoNext result={triageReports[0]} title="AI recommendations" audience="doctor" />
+              </ErrorBoundary>
+            ) : (
+              <div className="card">
+                <div className="empty-state prec-empty">
+                  <div className="empty-title">No health records yet</div>
+                  <div className="empty-desc">The summary and AI recommendations appear once a report has been triaged.</div>
+                </div>
+              </div>
+            )}
           </div>
-          <div className="card fade-in-up delay-1">
-            <div className="card-title"><span className="card-title-icon"><Icon name="pill" size={15} /></span>Clinical Summary</div>
-            {/* Same source as "What this means" below (the latest report's
-                flagged markers). patient.primaryCondition is only the first
-                60 characters of the AI key-findings text, which names markers
-                that are fine as often as ones that aren't. */}
+          <aside className="card prec-side fade-in-up delay-1" aria-label="Patient details">
+            <h3 className="prec-side__h">Contact</h3>
+            <InfoRow label="Mobile" value={patient.phone} />
+            <InfoRow label="Email" value={patient.email} />
+            <h3 className="prec-side__h">Care team</h3>
+            <InfoRow label="Navigator" value={patient.navigatorName || 'Unassigned'} />
+            <h3 className="prec-side__h">Clinical summary</h3>
+            {/* Same source as "What this means" (the latest report's flagged markers).
+                patient.primaryCondition is only the first 60 characters of the AI
+                key-findings text, which names markers that are fine as often as ones that aren't. */}
             <InfoRow label="Flagged markers" value={flaggedSummary} />
             <InfoRow label="Triage priority" value={patient.triagePriority} />
-            <InfoRow label="Triage score"    value={patient.triageScore} />
-            <InfoRow label="Last visit"      value={patient.lastVisitDate ? fmtDate(patient.lastVisitDate) : null} />
-            <InfoRow label="Visits"          value={patient.visitCount} />
-          </div>
-          <div className="card fade-in-up delay-2">
-            <div className="card-title"><span className="card-title-icon"><Icon name="compass" size={15} /></span>Care Team</div>
-            <InfoRow label="Navigator" value={patient.navigatorName || 'Unassigned'} />
-          </div>
+            <InfoRow label="Triage score" value={patient.triageScore} />
+            <InfoRow label="Visits" value={patient.visitCount} />
+          </aside>
         </div>
       )}
 
-      {/* The two sections the patient reads on their results screen, from the
-          latest report. Shared component: PatientResultSections. */}
-      {activeTab === 'Patient Details' && triageReports[0] && (
-        <div className="fade-in-up" style={{ marginTop: 24 }}>
-          <ErrorBoundary label="Patient-facing summary">
-            <WhatThisMeans
-              result={triageReports[0]}
-              markers={parseReportMarkers(triageReports[0])}
-              markerHistory={buildMarkerHistoryMap(triageReports)}
-              audience="doctor"
+      {activeTab === 'Visits' && (
+        <div className="fade-in-up">
+          <ErrorBoundary label="Visits">
+            <VisitsTab
+              rows={timeline.rows}
+              visits={clinic.visits}
+              prescriptions={clinic.prescriptions}
+              vitals={clinic.vitals}
+              focusVisitId={focusVisitId}
+              onFocusHandled={handleFocusHandled}
+              onReload={clinicRaw.reload}
             />
-            <WhatToDoNext result={triageReports[0]} title="AI recommendations" audience="doctor" />
+          </ErrorBoundary>
+        </div>
+      )}
+
+      {activeTab === 'Vitals' && (
+        <div className="fade-in-up">
+          <ErrorBoundary label="Vitals">
+            <VitalsTab vitals={clinic.vitals} timelineRows={timeline.rows} onOpenVisit={openVisit} onReload={clinicRaw.reload} />
           </ErrorBoundary>
         </div>
       )}
@@ -828,26 +895,7 @@ export default function DoctorPatientDetailPage() {
         icon="note"
         onClose={() => setDrawer(null)}
       >
-        {doctorItems.filter(i => !i.completed).length === 0 ? (
-          <div className="field-text">Nothing outstanding.</div>
-        ) : (
-          <div className="card-list">
-            {doctorItems.filter(i => !i.completed).map(i => (
-              <label key={i.id} className="card-row" style={{ cursor: 'pointer' }}>
-                <input type="checkbox" checked={false}
-                  onChange={() => handleToggleItem(i.id, true)}
-                  aria-label={`Mark done: ${i.description}`} />
-                <div className="card-row-body">
-                  <div className="card-row-title">{i.description}</div>
-                  <div className="card-row-meta">
-                    {i.priority || 'ROUTINE'}
-                    {i.dueDate ? ` · due ${new Date(i.dueDate).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}` : ''}
-                  </div>
-                </div>
-              </label>
-            ))}
-          </div>
-        )}
+        <OpenItemsList items={doctorItems} onToggle={handleToggleItem} />
       </SlideOverDrawer>
 
       <SlideOverDrawer
