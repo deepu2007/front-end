@@ -82,9 +82,11 @@ export const TOOL_STATUS = {
   'show_marker_trend':                    { emoji: '📊', label: 'Pulling up your test history…' },
   'get_panel_pricing':                    { emoji: '💡', label: 'Getting your panel details…' },
   'download_triage_report':               { emoji: '📄', label: 'Preparing your report…' },
+  // `silent`: questionnaire answers are captured quietly from the conversation
+  // — no "Saving…" or "Answers saved" pill, so the chat doesn't read like a
+  // form being filled in. Only a FAILED save is shown (see ToolStatusCard).
   'submit_symptom_answers':               { emoji: '📝', label: 'Saving your answers…',
-                                            doneLabel: 'Answers saved',
-                                            errorLabel: 'Answers not saved', persist: true },
+                                            errorLabel: 'Answers not saved', silent: true },
   'add_navigator_note':                   { emoji: '📝', label: 'Sending your note to your navigator…',
                                             doneLabel: 'Note sent to your navigator',
                                             errorLabel: 'Note not sent', persist: true },
