@@ -240,6 +240,8 @@ test.describe('latest vitals tile', () => {
 test.describe('the strip is on every tab', () => {
   test('Overview, Visits, Vitals, Health Records and an open report all keep it, with the same content', async ({ page, api }) => {
     await openRecord(page, api);
+    await expect(L.meds(page)).toContainText('Paracetamol'); // all three tiles loaded before the text is taken
+    await expect(L.vitals(page)).toContainText('BP 150/95');
     const before = await L.strip(page).innerText();
     for (const tab of ['Visits', 'Vitals', 'Health Records', 'Overview']) {
       await L.tab(page, tab).click();
