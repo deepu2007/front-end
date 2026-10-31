@@ -26,11 +26,11 @@ const SHOT_DIR = process.env.MOCKED_SHOT_DIR
   || '/tmp/claude-0/-home-user/9cc80a68-522f-5d0c-b73b-24c4e6036c5b/scratchpad/shots';
 
 /**
- * Screenshot named qa-<name>.png in SHOT_DIR (outside the repo). The portals scroll inside
+ * Screenshot named <prefix>-<name>.png (default prefix qa) in SHOT_DIR (outside the repo). The portals scroll inside
  * their shell rather than the document, so the viewport is temporarily grown to the full
  * content height (capped) to capture the whole screen.
  */
-async function shot(page, name) {
+async function shot(page, name, prefix = 'qa') {
   require('fs').mkdirSync(SHOT_DIR, { recursive: true });
   const vp = page.viewportSize();
   const h = await page.evaluate(() => {
@@ -43,7 +43,7 @@ async function shot(page, name) {
   }).catch(() => vp.height);
   const grown = Math.min(Math.max(h, vp.height), 5000);
   if (grown !== vp.height) { await page.setViewportSize({ width: vp.width, height: grown }); await page.waitForTimeout(150); }
-  await page.screenshot({ path: `${SHOT_DIR}/qa-${name}.png` });
+  await page.screenshot({ path: `${SHOT_DIR}/${prefix}-${name}.png` });
   if (grown !== vp.height) await page.setViewportSize(vp);
 }
 
