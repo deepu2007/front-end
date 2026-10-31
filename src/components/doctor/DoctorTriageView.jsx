@@ -124,13 +124,13 @@ function ReportHeader({ report, patient, onDownload, onPatientView, showOptimal,
     }}>
       <div className="rpt-dr-ring-col" style={{ display:'flex', alignItems:'center', gap:12 }}>
         <svg width={ringSize} height={ringSize} style={{ flexShrink: 0 }}>
-          <circle cx={ringSize/2} cy={ringSize/2} r={r2} fill="none" stroke="var(--rpt-line)" strokeWidth={rs}/>
+          <circle cx={ringSize/2} cy={ringSize/2} r={r2} fill="none" stroke="var(--rpt-line-strong)" strokeWidth={rs}/>
           <circle cx={ringSize/2} cy={ringSize/2} r={r2} fill="none" stroke={rColor} strokeWidth={rs}
             strokeDasharray={C2} strokeDashoffset={offset} strokeLinecap="round"
             transform={`rotate(-90 ${ringSize/2} ${ringSize/2})`}/>
         </svg>
         <div>
-          <div style={{ fontFamily:'var(--rpt-ff)', fontWeight:500, fontSize:30, lineHeight:1, color:'var(--brand-dark)' }}>
+          <div style={{ fontFamily:'var(--rpt-ff)', fontWeight:500, fontSize:30, lineHeight:1, color:'var(--rpt-ink)' }}>
             {score}<sup style={{ fontSize:11, color:'var(--rpt-ink-4)' }}>/100</sup>
           </div>
           <div style={{ fontSize:9, textTransform:'uppercase', letterSpacing:'.14em', color:'var(--rpt-ink-4)', marginTop:3 }}>Risk Score</div>
@@ -142,7 +142,7 @@ function ReportHeader({ report, patient, onDownload, onPatientView, showOptimal,
 
       <div className="rpt-dr-meta-col" style={{ fontSize:12, color:'var(--rpt-ink-3)', display:'flex', flexDirection:'column', gap:4, minWidth:0 }}>
         <div style={{ fontSize:11, overflowWrap:'anywhere' }}>
-          Report <strong style={{ color:'var(--brand-dark)' }}>{reportId}</strong>
+          Report <strong style={{ color:'var(--rpt-ink)' }}>{reportId}</strong>
         </div>
         <div style={{ display:'flex', alignItems:'center', gap:6, flexWrap:'wrap' }}>
           <span>Generated <strong>{fmtDate(report.createdAt)}</strong></span>
@@ -190,8 +190,8 @@ function ReportHeader({ report, patient, onDownload, onPatientView, showOptimal,
             title="See this report exactly as the patient sees it"
             style={{
               marginLeft: 8,
-              background: 'transparent', color: 'var(--brand-dark)',
-              border: '1px solid var(--rpt-line)', borderRadius: 7,
+              background: 'transparent', color: 'var(--rpt-ink)',
+              border: '1px solid var(--rpt-line-strong)', borderRadius: 7,
               padding: '7px 13px', fontSize: 12, fontWeight: 600,
               cursor: 'pointer', fontFamily: 'var(--rpt-fs)', flexShrink: 0,
             }}
@@ -598,7 +598,7 @@ function PreviuAgeWidget({ patientId, apiBase }) {
           <div style={{ display: 'flex', alignItems: 'baseline', gap: 6 }}>
             <span style={{
               fontFamily: 'var(--rpt-ff)', fontSize: 40, fontWeight: 500,
-              color: 'var(--brand-dark)', lineHeight: 1,
+              color: 'var(--rpt-ink)', lineHeight: 1,
             }}>
               {previuAgeVal}
             </span>
@@ -784,7 +784,7 @@ function DoctorPrescriptionSection({ patientId, doctorItems, onToggleItem, onAdd
           style={{
             flex: '1 1 240px', border: `1px solid ${isEmpty ? 'var(--red)' : 'var(--rpt-line-strong)'}`,
             borderRadius: 7, padding: '8px 12px', fontSize: 13,
-            fontFamily: 'var(--rpt-fs)', color: 'var(--brand-dark)',
+            fontFamily: 'var(--rpt-fs)', color: 'var(--rpt-ink)',
             background: 'var(--rpt-bg)', outline: 'none',
           }}
         />
@@ -794,7 +794,7 @@ function DoctorPrescriptionSection({ patientId, doctorItems, onToggleItem, onAdd
           style={{
             border: '1px solid var(--rpt-line-strong)', borderRadius: 7,
             padding: '8px 10px', fontSize: 12, fontFamily: 'var(--rpt-fs)',
-            color: 'var(--brand-dark)', background: 'var(--rpt-bg)',
+            color: 'var(--rpt-ink)', background: 'var(--rpt-bg)',
             cursor: 'pointer',
           }}
           aria-label="Priority"
@@ -866,7 +866,7 @@ function DoctorPrescriptionSection({ patientId, doctorItems, onToggleItem, onAdd
             <div>
               <div style={{
                 fontSize: 10, fontWeight: 700, textTransform: 'uppercase',
-                letterSpacing: '.12em', color: 'var(--brand-dark)',
+                letterSpacing: '.12em', color: 'var(--rpt-ink)',
                 marginBottom: 3, fontFamily: 'var(--rpt-fs)',
                 display: 'flex', alignItems: 'center', gap: 6,
               }}>
