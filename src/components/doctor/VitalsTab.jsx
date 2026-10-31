@@ -172,7 +172,7 @@ function ReadingsTable({ readings, rowFor, onOpenVisit }) {
             const known = new Set(['BP_HIGH', 'BP_LOW', 'SPO2_LOW', 'FEVER', 'TACHYCARDIA', 'BRADYCARDIA']);
             return (
               <tr key={`${r.measuredAt}-${i}`}>
-                <td data-label="Date"><span><strong>{fmtDayFull(localDay(r.measuredAt))}</strong> <span className="prec-vx__sub">{localTime(r.measuredAt)}</span></span></td>
+                <td data-label="Date" id={`reading-date-${i}`}><span><strong>{fmtDayFull(localDay(r.measuredAt))}</strong> <span className="prec-vx__sub">{localTime(r.measuredAt)}</span></span></td>
                 <td data-label="BP" className={bpFlag ? 'prec-flag' : undefined}>
                   <span>{r.systolic != null && r.diastolic != null ? <>{r.systolic}/{r.diastolic}<FlagMark flag={bpFlag} /></> : '—'}</span>
                 </td>
@@ -197,7 +197,7 @@ function ReadingsTable({ readings, rowFor, onOpenVisit }) {
                 </td>
                 <td data-label="By">{sourceShort(r.source, r.recordedByName)}</td>
                 <td data-label="Visit" className="prec-table__act">
-                  {row && <button type="button" className="card-link" onClick={() => onOpenVisit(row.id)}>Visit →</button>}
+                  {row && <button type="button" className="card-link" aria-describedby={`reading-date-${i}`} onClick={() => onOpenVisit(row.id)}>Visit →</button>}
                 </td>
               </tr>
             );

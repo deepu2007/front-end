@@ -8266,11 +8266,12 @@ button.consult-tile:focus-visible, .consult-step:focus-visible, .consult-dtab:fo
 }
 /* The shared .btn-primary is --brand-dark: near-black on the dark theme's near-black cards, so the button vanishes
    (only its label shows). Inside the consultation — step cards, the mobile bottom bar, the context drawer and dialogs —
-   use the dark theme's teal accent, the same way .btn-secondary already does. */
-.app-shell[data-theme="dark"] :is(.consult-work, .consult-bottombar, .consult-drawer, .dialog) .btn-primary {
+   use the dark theme's teal accent, the same way .btn-secondary already does. The patient record's error states (.prec-empty,
+   "Couldn’t load … Retry") are the same case. */
+.app-shell[data-theme="dark"] :is(.consult-work, .consult-bottombar, .consult-drawer, .dialog, .prec-empty) .btn-primary {
   background: var(--teal); color: var(--text-inverse);
 }
-.app-shell[data-theme="dark"] :is(.consult-work, .consult-bottombar, .consult-drawer, .dialog) .btn-primary:hover:not(:disabled) {
+.app-shell[data-theme="dark"] :is(.consult-work, .consult-bottombar, .consult-drawer, .dialog, .prec-empty) .btn-primary:hover:not(:disabled) {
   background: color-mix(in srgb, var(--teal) 82%, var(--text-primary)); box-shadow: none;
 }
 /* A dropdown menu that opens below its trigger (the base .menu opens upward). */
@@ -8283,6 +8284,16 @@ button.consult-tile:focus-visible, .consult-step:focus-visible, .consult-dtab:fo
    Vitals charts/table. Built on the shared tile (.consult-tile), chip
    (.consult-chip), tab (.tabs-bar) and card classes; only what those lack is
    defined here, so every portal can reuse it. */
+
+/* The orientation strip never pushes past the content area: columns may shrink (minmax(0,…)), and from 769px down to tablet
+   widths (the sidebar still takes 228px) it is two by two, as on a phone, instead of four squeezed columns. */
+@media (max-width: 1199px) { .patient-snapshot.stats-row { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (max-width: 900px) { .patient-snapshot.stats-row { grid-template-columns: 1fr 1fr !important; } }
+
+/* Inline text buttons inside the tiles (History, Trends →, Open →): a 24px tap target (WCAG 2.5.8) without changing how the sentence reads. */
+.consult-tile__m .consult-link, .patient-snapshot .consult-link { display: inline-flex; align-items: center; min-height: 24px; min-width: 24px; }
+/* A blood pressure is one value: never break "150/95" across two lines in a narrow table cell. */
+.prec-table td[data-label="BP"] > span { white-space: nowrap; }
 
 /* Count pill that is information, not an alarm (.tab-count is red). */
 .tab-count--neutral { background: var(--bg-hover); color: var(--text-primary); }
@@ -8414,3 +8425,8 @@ button.consult-tile:focus-visible, .consult-step:focus-visible, .consult-dtab:fo
 .prec-items { display: flex; flex-direction: column; gap: 16px; }
 .prec-items__h { margin-bottom: 6px; }
 .prec-items__row { cursor: pointer; }
+
+/* Entrance and loading animations stand still for people who ask for less motion (nothing is hidden by them: they use fill-mode both on final state). */
+@media (prefers-reduced-motion: reduce) {
+  .fade-in-up, .skeleton { animation: none; }
+}

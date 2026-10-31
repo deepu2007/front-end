@@ -7,17 +7,42 @@
 // space with the actual clinical tabs). Generic shell, not tied to either
 // use case — pass whatever content as children.
 
-import React, { useEffect } from 'react';
+import React, { useEffect, useRef } from 'react';
 import Icon from '../Icon';
 
+const FOCUSABLE = 'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])';
+
 export default function SlideOverDrawer({ open, title, icon, onClose, children }) {
-  // Close on Escape — standard expectation for any overlay/drawer.
+  const panelRef = useRef(null);
+  // Callers pass a fresh onClose every render; keep it in a ref so the effect below
+  // runs once per open/close and does not steal focus back on every re-render.
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+
+  // Modal behaviour: focus moves in when it opens, Tab stays inside, Escape closes,
+  // and focus goes back to whatever opened it.
   useEffect(() => {
-    if (!open) return;
-    function handleKey(e) { if (e.key === 'Escape') onClose(); }
+    if (!open) return undefined;
+    const opener = document.activeElement;
+    const items = () => Array.from(panelRef.current?.querySelectorAll(FOCUSABLE) || []).filter(el => !el.disabled);
+    (items()[0] || panelRef.current)?.focus();
+    function handleKey(e) {
+      if (e.key === 'Escape') { onCloseRef.current(); return; }
+      if (e.key !== 'Tab') return;
+      const list = items();
+      if (list.length === 0) { e.preventDefault(); return; }
+      const first = list[0];
+      const last = list[list.length - 1];
+      const inside = panelRef.current?.contains(document.activeElement);
+      if (e.shiftKey && (document.activeElement === first || !inside)) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && (document.activeElement === last || !inside)) { e.preventDefault(); first.focus(); }
+    }
     document.addEventListener('keydown', handleKey);
-    return () => document.removeEventListener('keydown', handleKey);
-  }, [open, onClose]);
+    return () => {
+      document.removeEventListener('keydown', handleKey);
+      if (opener && typeof opener.focus === 'function' && document.contains(opener)) opener.focus();
+    };
+  }, [open]);
 
   if (!open) return null;
 
@@ -42,8 +67,11 @@ export default function SlideOverDrawer({ open, title, icon, onClose, children }
 
       {/* Panel — full width on mobile, capped on desktop */}
       <div
+        ref={panelRef}
+        tabIndex={-1}
         onClick={(e) => e.stopPropagation()}
         style={{
+          outline: 'none',
           position: 'relative', height: '100%',
           width: 'min(420px, 100vw)',
           background: 'var(--bg-subtle)',

@@ -131,17 +131,19 @@ function VisitRow({ row, expanded, onToggle, onPdf, pdfBusy }) {
         <small>{row.type}</small>
       </div>
       <div className="prec-visit__main">
-        <h3 className="prec-visit__title" tabIndex={-1}>{row.headline || 'Diagnosis not recorded'}</h3>
+        <h3 className="prec-visit__title" id={`visit-title-${row.id}`} tabIndex={-1}>{row.headline || 'Diagnosis not recorded'}</h3>
         <RowChips row={row} />
         {expanded && <Expanded row={row} id={panelId} />}
       </div>
       <div className="prec-visit__actions">
         {row.pdfRxId && (
-          <button type="button" className="btn btn-secondary btn-sm" disabled={pdfBusy} onClick={() => onPdf(row)}>
+          <button type="button" className="btn btn-secondary btn-sm" disabled={pdfBusy} onClick={() => onPdf(row)}
+            aria-describedby={`visit-title-${row.id}`}>
             {pdfBusy ? 'Opening…' : 'Prescription PDF'}
           </button>
         )}
         <button type="button" className="btn btn-ghost btn-sm" aria-expanded={expanded} aria-controls={expanded ? panelId : undefined}
+          aria-describedby={`visit-title-${row.id}`}
           onClick={() => onToggle(row.id)}>
           <span aria-hidden="true">{expanded ? '▾' : '▸'} </span>{expanded ? 'Collapse' : 'Details'}
         </button>

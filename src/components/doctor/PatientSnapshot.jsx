@@ -13,6 +13,7 @@ import { Link } from 'react-router-dom';
 import RiskTrendCard from './RiskTrendCard';
 import { groupOpenItems } from '../../utils/actionItems';
 import { humanise } from '../../utils/appointmentDisplay';
+import { toDay } from '../../utils/activeMedicines';
 
 function fmtDay(value) {
   if (!value) return null;
@@ -43,17 +44,22 @@ function Tile({ label, children, sub, onClick, ariaLabel, urgent, textValue }) {
 export default function PatientSnapshot({
   reports = [], doctorItems = [], lifestyleItems = [], appointments = [],
   lastSignedVisit = null, fallbackLastVisitDate = null, onOpenVisit,
-  onOpenItems, onOpenReports,
+  onOpenItems, onOpenReports, itemsStatus = 'ready',
 }) {
   const openItems = doctorItems.filter(i => !i.completed);
   const { now: urgentItems, routine: routineItems } = groupOpenItems(doctorItems);
-  const itemsText = urgentItems.length > 0
+  // A call that has not answered, or failed, is not "nothing open": say so instead of "0 / All caught up".
+  const itemsUnknown = itemsStatus === 'loading' || itemsStatus === 'failed';
+  const itemsText = itemsUnknown ? (itemsStatus === 'failed' ? 'Couldn’t load' : 'Loading…')
+    : urgentItems.length > 0
     ? `${urgentItems.length} urgent${routineItems.length ? ` · ${routineItems.length} routine` : ''}`
     : routineItems.length > 0 ? `${routineItems.length} routine` : '0';
-  const overdue = openItems.filter(i => i.dueDate && new Date(i.dueDate) < new Date(new Date().toDateString()));
+  // Calendar days compared as local 'YYYY-MM-DD' strings (a bare due date parsed as UTC midnight shifts a day in some zones).
+  const todayLocal = toDay(new Date());
+  const overdue = openItems.filter(i => i.dueDate && String(i.dueDate).slice(0, 10) < todayLocal);
   const pendingReview = lifestyleItems.filter(i => i.status === 'PENDING_REVIEW');
 
-  const todayIso = new Date().toISOString().slice(0, 10);
+  const todayIso = todayLocal; // the doctor's local day (toISOString() is the UTC day: wrong for 5.5h a day in IST)
   const live = appointments.filter(a => a.status !== 'CANCELLED');
   const last = live
     .filter(a => a.appointmentDate && a.appointmentDate < todayIso && a.status !== 'NO_SHOW')
@@ -68,11 +74,12 @@ export default function PatientSnapshot({
       <RiskTrendCard reports={reports} onOpen={onOpenReports} />
 
       <Tile label="Open items"
-        onClick={onOpenItems}
-        urgent={urgentItems.length > 0}
+        onClick={itemsUnknown ? undefined : onOpenItems}
+        urgent={!itemsUnknown && urgentItems.length > 0}
         textValue
         ariaLabel={`Open items: ${itemsText}. Show the list`}
-        sub={overdue.length > 0 ? `${overdue.length} overdue · Review →`
+        sub={itemsUnknown ? (itemsStatus === 'failed' ? 'See the notice above to retry' : ' ')
+          : overdue.length > 0 ? `${overdue.length} overdue · Review →`
           : openItems.length > 0 ? 'Review →'
           : pendingReview.length > 0 ? `${pendingReview.length} lifestyle suggestion${pendingReview.length === 1 ? '' : 's'} to review`
           : 'All caught up'}>

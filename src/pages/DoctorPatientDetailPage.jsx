@@ -722,6 +722,7 @@ export default function DoctorPatientDetailPage() {
         lastSignedVisit={latestSigned}
         fallbackLastVisitDate={patient.lastVisitDate}
         onOpenVisit={openVisit}
+        itemsStatus={extrasFailed.includes('action items') ? 'failed' : extrasLoading ? 'loading' : 'ready'}
         onOpenItems={() => setDrawer('items')}
         onOpenReports={() => { setSelectedReportId(triageReports[0]?.id ?? null); setActiveTab('Health Records'); }}
       />

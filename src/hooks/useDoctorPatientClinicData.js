@@ -12,13 +12,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { getPatientVitals, listPatientVisits } from '../services/visitApi';
 import { listPatientPrescriptions } from '../services/prescriptionApi';
+import { LOAD_TIMEOUT_MS } from '../services/doctorApi';
 
 export const VITALS_LIMIT = 50;
 
 const LOADERS = {
   vitals: patientId => getPatientVitals(patientId, VITALS_LIMIT),
   visits: patientId => listPatientVisits(patientId),
-  prescriptions: patientId => listPatientPrescriptions(patientId),
+  prescriptions: patientId => listPatientPrescriptions(patientId, { timeout: LOAD_TIMEOUT_MS }),
 };
 const SECTIONS = Object.keys(LOADERS);
 
