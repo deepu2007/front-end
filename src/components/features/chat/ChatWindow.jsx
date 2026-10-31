@@ -216,8 +216,27 @@ export default function ChatWindow({
     }
   }, [initialPrompt, autoSend, inputDisabled, onSend]);
 
+  // Keep the newest content in view without the screen bouncing. The old
+  // smooth scrollIntoView fired on every streamed update, so overlapping
+  // smooth animations (plus the tool chip and reply bubble changing height
+  // together) made the chat jump up and down. Now: one instant scroll of this
+  // container only, and only while the patient is already at the bottom — or
+  // when they have just sent a message — so reading earlier messages is never
+  // interrupted.
+  const scrollAreaRef = useRef(null);
+  const stickToBottomRef = useRef(true);
+  const handleScrollArea = useCallback(() => {
+    const el = scrollAreaRef.current;
+    if (!el) return;
+    stickToBottomRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 120;
+  }, []);
+
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
+    const el = scrollAreaRef.current;
+    if (!el) return;
+    const last = displayMessages[displayMessages.length - 1];
+    if (last?.role === 'user') stickToBottomRef.current = true;
+    if (stickToBottomRef.current) el.scrollTop = el.scrollHeight;
   }, [displayMessages]);
 
   const handleNavigate = useCallback((path) => { navigate(path); }, [navigate]);
@@ -332,7 +351,7 @@ export default function ChatWindow({
           situation. overflow-anchor:none disables that behavior for this
           container so a resize doesn't fight with the current scroll
           position. */}
-      <div style={{
+      <div ref={scrollAreaRef} onScroll={handleScrollArea} style={{
         flex: 1, minHeight: 0, overflowY: 'auto', overflowAnchor: 'none',
         padding: compact ? '12px 14px' : '16px 20px',
         display: 'flex', flexDirection: 'column',
