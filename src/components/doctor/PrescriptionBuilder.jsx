@@ -10,6 +10,12 @@
 // which saves pending edits and resolves the draft's id (null when there are
 // no medicines), so "Sign & complete" can sign it. The advisory check never
 // blocks anything.
+//   ref.current.addMedicines(prescription) → {added, duplicates, overLimit}
+// copies a previous prescription's rows into the draft (utils/copyMedicines.js).
+// `active` is false while the step is hidden: the builder stays mounted but must not
+// claim the shared #consult-step-title id (the visible step owns it).
+// The parent hears about the rows through onItemsChange (the stepper and the
+// review count them) and owns the "No medicines needed" flag.
 
 import React, {
   forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState, useCallback,
@@ -18,6 +24,7 @@ import { useToast } from '../../context/ToastContext';
 import {
   searchDrugs, createPrescription, updatePrescription, checkPrescription, openPrescriptionPdf,
 } from '../../services/prescriptionApi';
+import { mergeCopiedMedicines } from '../../utils/copyMedicines';
 import {
   FREQUENCY_PRESETS, MAX_ITEMS, itemFromDrug, itemsFromPrescription, validateItems,
   buildPrescriptionBody, moveItem, checkableDrugNames, drugNamesKey, shouldSearchDrugs,
@@ -109,7 +116,10 @@ function DrugSearch({ disabled, onPick, atLimit }) {
 
 /* ── Builder ──────────────────────────────────────────────────────────────── */
 const PrescriptionBuilder = forwardRef(function PrescriptionBuilder(
-  { patientId, visitId, diagnosisText, advice, allergies, initial, readOnly = false, onSaved }, ref,
+  {
+    patientId, visitId, diagnosisText, advice, allergies, initial, readOnly = false, onSaved,
+    onItemsChange, noMedicines = false, onNoMedicinesChange, active = true,
+  }, ref,
 ) {
   const { toast } = useToast();
   const [rx, setRx] = useState(initial || null);            // last server copy
@@ -118,6 +128,7 @@ const PrescriptionBuilder = forwardRef(function PrescriptionBuilder(
   const [saving, setSaving] = useState(false);
   const [showErrors, setShowErrors] = useState(false);
   const [pdfBusy, setPdfBusy] = useState(false);
+  const [showPreview, setShowPreview] = useState(false);
   const [advisory, setAdvisory] = useState({ allergyConflicts: [], duplicates: [], failed: false });
   const itemsRef = useRef(items);
   itemsRef.current = items;
@@ -134,6 +145,8 @@ const PrescriptionBuilder = forwardRef(function PrescriptionBuilder(
 
   const locked = readOnly || rx?.status === 'SIGNED';
   const validation = useMemo(() => validateItems(items), [items]);
+
+  useEffect(() => { onItemsChange?.(items); }, [items, onItemsChange]);
 
   const edit = useCallback(updater => { setItems(updater); setDirty(true); }, []);
   const patchRow = (i, patch) => edit(list => list.map((r, idx) => (idx === i ? { ...r, ...patch } : r)));
@@ -186,7 +199,12 @@ const PrescriptionBuilder = forwardRef(function PrescriptionBuilder(
       return rxRef.current.id;
     },
     hasUnsavedProblems: () => itemsRef.current.length > 0 && !validateItems(itemsRef.current).ok,
-  }), [save, locked]);
+    addMedicines(source) {
+      const result = mergeCopiedMedicines(itemsRef.current, source);
+      if (result.added > 0) edit(() => result.items);
+      return result;
+    },
+  }), [save, locked, edit]);
 
   const onSaveClick = async () => {
     try { await save(); } catch (err) {
@@ -209,14 +227,15 @@ const PrescriptionBuilder = forwardRef(function PrescriptionBuilder(
   const hasAdvisory = advisory.allergyConflicts.length > 0 || advisory.duplicates.length > 0;
 
   return (
-    <div className="card fade-in-up delay-3" data-testid="prescription-builder">
+    <section className="card consult-work" data-testid="prescription-builder" aria-labelledby={active ? 'consult-step-title' : undefined}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-        <div className="card-title" style={{ marginBottom: 0 }}>Prescription</div>
+        <h2 className="consult-work__title" id={active ? 'consult-step-title' : undefined} tabIndex={-1} style={{ marginBottom: 0 }}>Prescription</h2>
         <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
           {rx?.rxNumber && <span className="badge badge-active mono">{rx.rxNumber}</span>}
           <span className={`badge ${locked ? 'badge-active' : 'badge-pending'}`}>{locked ? 'Signed' : 'Draft'}</span>
         </div>
       </div>
+      <div className="consult-work__why">The patient sees the medicines once you sign. A visit can be signed without a prescription.</div>
 
       <div className={`alert ${allergies || allergies === null ? 'alert-warning' : 'alert-info'}`} style={{ margin: '12px 0' }} role="note">
         <div className="grow">
@@ -250,7 +269,7 @@ const PrescriptionBuilder = forwardRef(function PrescriptionBuilder(
 
       {items.length === 0 ? (
         <div className="empty-state"><div className="empty-title">No medicines yet</div>
-          <div className="empty-desc">{locked ? 'No prescription was issued for this visit.' : 'Search above to add the first one. A visit can be signed without a prescription.'}</div></div>
+          <div className="empty-desc">{locked ? 'No prescription was issued for this visit.' : 'Search above to add the first one, or mark that none are needed.'}</div></div>
       ) : (
         <div style={{ overflowX: 'auto', border: '1px solid var(--border)', borderRadius: 'var(--radius-md)' }}>
           <table className="rx-table">
@@ -341,18 +360,28 @@ const PrescriptionBuilder = forwardRef(function PrescriptionBuilder(
         </div>
       )}
 
+      {!locked && items.length === 0 && (
+        <label className="form-check" style={{ display: 'flex', gap: 8, alignItems: 'center', marginTop: 10, cursor: 'pointer' }}>
+          <input type="checkbox" checked={noMedicines} onChange={e => onNoMedicinesChange?.(e.target.checked)} />
+          <span className="field-text">No medicines needed for this visit</span>
+        </label>
+      )}
+
       {showErrors && validation.formError && <div className="alert alert-error" role="alert" style={{ marginTop: 10 }}>{validation.formError}</div>}
 
       {items.length > 0 && (
         <div className="field-group" style={{ marginTop: 16 }}>
-          <div className="field-label">Preview</div>
-          <div className="card" style={{ background: 'var(--bg-subtle)', boxShadow: 'none' }} aria-label="Prescription preview">
+          <div>
+            <button type="button" className="consult-link" aria-expanded={showPreview} aria-controls="rx-preview"
+              onClick={() => setShowPreview(p => !p)}>{showPreview ? 'Hide preview' : 'Show preview'}</button>
+          </div>
+          {showPreview && <div className="card" id="rx-preview" style={{ background: 'var(--bg-subtle)', boxShadow: 'none' }} aria-label="Prescription preview">
             <div className="card-row-meta">℞ {rx?.rxNumber || 'Draft — not yet signed'}</div>
             <ol style={{ margin: '8px 0 0', paddingLeft: 20 }}>
               {items.filter(i => i.drugName.trim()).map(i => <li key={i.key} className="field-text">{describeItem(i)}{i.instructions ? ` · ${i.instructions}` : ''}</li>)}
             </ol>
             {(advice || '').trim() && <div className="field-text" style={{ marginTop: 8 }}><strong>Advice:</strong> {advice}</div>}
-          </div>
+          </div>}
         </div>
       )}
 
@@ -363,11 +392,11 @@ const PrescriptionBuilder = forwardRef(function PrescriptionBuilder(
           </button>
         )}
         <button type="button" className="btn btn-secondary btn-sm" disabled={pdfBusy || items.length === 0} onClick={onPdf}>
-          {pdfBusy ? 'Preparing PDF…' : 'Print / Download PDF'}
+          {pdfBusy ? 'Preparing PDF…' : 'Print / PDF'}
         </button>
         {!locked && dirty && <span className="card-row-meta" style={{ alignSelf: 'center' }}>Unsaved changes — saved automatically when you sign.</span>}
       </div>
-    </div>
+    </section>
   );
 });
 

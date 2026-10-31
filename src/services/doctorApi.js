@@ -25,8 +25,10 @@ export const doctorAppointmentAPI = {
 
   // PATCH /api/doctor/appointments/{id}/status  { status: 'COMPLETED' | 'NO_SHOW' }
   // Guarded server-side: only the appointment's own doctor may call it.
+  // A 403 here means "not your appointment" (the caller shows its own message) —
+  // it must not be read as an expired session and log the doctor out.
   updateStatus: (id, status) =>
-    api.patch(`/doctor/appointments/${id}/status`, { status }),
+    api.patch(`/doctor/appointments/${id}/status`, { status }, { treat403AsForbidden: true }),
 };
 
 // ── Triage reports (mostly read-only from triage_results) ────────────────────
@@ -59,7 +61,7 @@ export const doctorActionItemAPI = {
   create: (data) => api.post('/doctor/action-items', data),
 
   // PUT /api/doctor/action-items/{id}  { completed: true|false }
-  update: (id, data) => api.put(`/doctor/action-items/${id}`, data),
+  update: (id, data) => api.put(`/doctor/action-items/${id}`, data, { treat403AsForbidden: true }),
 };
 
 // ── Clinical notes ────────────────────────────────────────────────────────────

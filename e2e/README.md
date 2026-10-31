@@ -103,3 +103,8 @@ npm run test:e2e:mocked                  # builds build/ if stale, serves it on 
 npm run test:e2e:mocked -- -g "queue"    # extra args go to playwright
 MOCKED_SHOT_DIR=/some/dir npm run test:e2e:mocked   # where qa-*.png screenshots go
 ```
+
+The doctor appointment page (`/doctor/appointments/:id`, v2: sticky header, glance strip, four-step flow, context drawer) is covered by
+`doctor-consultation.spec.js` (flow, autosave, sign), `doctor-prescription.spec.js` (the builder on `?step=prescription`) and
+`doctor-consultation-v2-{tier1,steps,review,drawer,menu-states,responsive,a11y}.spec.js`, which share the seeding and locators in
+`consult-helpers.js` (`openConsult(page, api, {step, status, vitals, allergies, visit, rx, context, ...})`).

@@ -221,7 +221,27 @@ function buildRoutes(state) {
     state.notes.unshift(n);
     return json(201, n);
   });
-  add('GET', /^\/doctor\/(triage-reports|action-items|lifestyle-items)$/, () => ok([]));
+  // Context drawer data: seed state.triageReports / state.actionItems / state.patientVisitsStaff (default: empty).
+  add('GET', /^\/doctor\/triage-reports$/, () => ok(state.triageReports || []));
+  add('GET', /^\/doctor\/action-items$/, () => ok(state.actionItems || []));
+  add('GET', /^\/doctor\/lifestyle-items$/, () => ok([]));
+  add('PUT', /^\/doctor\/action-items\/([^/]+)$/, ({ m, body }) => {
+    const it = (state.actionItems || []).find((i) => i.id === m[1]);
+    if (!it) return notFound();
+    Object.assign(it, body);
+    return ok(it);
+  });
+  add('GET', /^\/doctor\/patients\/([^/]+)\/visits$/, () => ok(state.patientVisitsStaff || []));
+  // Guarded close-out (complete / no-show). `state.statusRefusal` simulates the server's 409 for NO_SHOW once arrived.
+  add('PATCH', /^\/doctor\/appointments\/([^/]+)\/status$/, ({ m, body }) => {
+    const e = entryById(m[1]);
+    if (body?.status === 'NO_SHOW' && e && ['ARRIVED', 'IN_CONSULTATION'].includes(e.status)) {
+      return json(409, { status: 409, message: 'A patient who has already arrived cannot be marked as a no-show.' });
+    }
+    if (e) e.status = body.status;
+    if (state.appointments[m[1]]) state.appointments[m[1]].status = body.status;
+    return ok({ id: m[1], status: body.status });
+  });
 
   // ── prescriptions (BE-3) ───────────────────────────────────────────────
   add('GET', /^\/doctor\/drugs$/, ({ query }) => {

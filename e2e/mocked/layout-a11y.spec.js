@@ -2,32 +2,12 @@
 // new clinic-visit screens. Every state also writes a screenshot (qa-*.png).
 const { test, expect, shot, noHorizontalScroll } = require('./test');
 const F = require('./fixtures');
+const {
+  PATIENT, openConsult, L, unnamedControls, todayVisitTag,
+} = require('./consult-helpers');
 
 const APPT = F.IDS.apptWaiting;
-const PATIENT = F.IDS.patientChitra;
 const WIDTHS = [1280, 390];
-
-/** Controls without an accessible name inside `root` (aria-label / labelledby / label / text / title). */
-async function unnamedControls(page, rootSelector = 'body') {
-  return page.evaluate((sel) => {
-    const root = document.querySelector(sel);
-    const out = [];
-    const nameOf = (el) => {
-      if (el.getAttribute('aria-label')) return el.getAttribute('aria-label');
-      const by = el.getAttribute('aria-labelledby');
-      if (by) return by.split(/\s+/).map((id) => document.getElementById(id)?.textContent || '').join(' ').trim();
-      if (el.id) { const l = document.querySelector(`label[for="${CSS.escape(el.id)}"]`); if (l) return l.textContent.trim(); }
-      const wrap = el.closest('label'); if (wrap) return wrap.textContent.trim();
-      if (el.tagName === 'BUTTON' || el.getAttribute('role') === 'option') return (el.textContent || '').trim() || el.getAttribute('title') || '';
-      return el.getAttribute('title') || '';
-    };
-    root.querySelectorAll('input:not([type=hidden]), select, textarea, button, [role=combobox]').forEach((el) => {
-      if (el.offsetParent === null && getComputedStyle(el).position !== 'fixed') return; // not rendered
-      if (!nameOf(el)) out.push(`${el.tagName.toLowerCase()}${el.className ? '.' + String(el.className).split(' ')[0] : ''}`);
-    });
-    return out;
-  }, rootSelector);
-}
 
 async function tabbedNames(page, max) {
   const seen = [];
@@ -148,65 +128,72 @@ test.describe('navigator queue', () => {
 test.describe('doctor consultation', () => {
   test.use({ role: 'DOCTOR' });
 
-  async function seed(page, api, { withRx = true, status = 'IN_CONSULTATION' } = {}) {
-    api.state.queue = [F.queueEntry({ appointmentId: APPT, patientId: PATIENT, patientName: 'Chitra Rao', status, token: 'A02', arrivedAt: F.localDateTime(25), consultationStartedAt: F.localDateTime(2), reason: 'Fever since two days' })];
-    api.state.appointments[APPT] = F.appointment({ status });
-    api.state.vitals[PATIENT] = [F.vitalsReading({ systolic: 150, diastolic: 95, pulse: 104, temperatureC: 38.4, spo2: 97, weightKg: 70, heightCm: 170 })];
-    api.state.notes = [{ id: 'n1', patientId: PATIENT, content: `Visit ${new Date().toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}: Anxious about results`, authorName: 'Dr. Priya Nair', createdAt: F.localDateTime(10) }];
-    await page.goto(`/doctor/appointments/${APPT}`);
-    await expect(page.getByTestId('consultation-panel')).toBeVisible();
+  /** Open the page, add two medicines, a diagnosis and one instruction; end on `finish` step. */
+  async function seed(page, api, { withRx = true, status = 'IN_CONSULTATION', finish = 'assessment' } = {}) {
+    await openConsult(page, api, {
+      status,
+      notes: [{ id: 'n1', patientId: PATIENT, content: `${todayVisitTag()}: Anxious about results`, authorName: 'Dr. Priya Nair', createdAt: F.localDateTime(10) }],
+    });
     if (withRx) {
-      const b = page.getByTestId('prescription-builder');
+      await L.step(page, /Prescription/).click();
       for (const [q, n] of [['para', /Paracetamol 500 mg/], ['panto', /Pantoprazole/]]) {
-        await b.getByRole('combobox', { name: 'Add a medicine' }).fill(q);
-        await b.getByRole('option', { name: n }).click();
+        await L.rxSearch(page).fill(q);
+        await page.getByRole('option', { name: n }).click();
       }
-      await b.getByLabel('Medicine 1 instructions').fill('after food, with a full glass of water');
-      await b.getByLabel('Medicine 2 custom frequency').fill('0.5-0-1');
+      await page.getByLabel('Medicine 1 instructions').fill('after food, with a full glass of water');
+      await page.getByLabel('Medicine 2 custom frequency').fill('0.5-0-1');
     }
-    await page.getByLabel('Diagnosis (required to sign)').fill('Viral fever with mild throat infection');
-    await page.getByRole('button', { name: '+ Add next step' }).click();
-    await page.getByLabel('Next step 1', { exact: true }).fill('Repeat CBC in two weeks if the fever persists');
+    await L.step(page, /Orders/).click();
+    await page.getByRole('button', { name: '+ Add instruction' }).click();
+    await page.getByLabel('Instruction 1', { exact: true }).fill('Repeat CBC in two weeks if the fever persists');
+    await L.step(page, /Assessment/).click();
+    await L.dx(page).fill('Viral fever with mild throat infection');
+    if (finish !== 'assessment') await L.step(page, new RegExp(finish)).click();
   }
 
   for (const w of WIDTHS) {
-    test(`consultation page at ${w}px: no horizontal page scroll; medicine rows and next-step rows usable`, async ({ page, api }) => {
+    test(`consultation page at ${w}px: no horizontal page scroll on any step; medicine rows and instruction rows usable`, async ({ page, api }) => {
       await page.setViewportSize({ width: w, height: w === 390 ? 844 : 900 });
       await seed(page, api);
       await page.waitForTimeout(1300); // let the autosave settle so the screenshot is stable
-      expect(await noHorizontalScroll(page), 'page').toBe(true);
+      expect(await noHorizontalScroll(page), 'assessment').toBe(true);
       await shot(page, `consult-${w}`);
 
-      const b = page.getByTestId('prescription-builder');
-      await b.scrollIntoViewIfNeeded();
+      await L.step(page, /Prescription/).click();
+      const b = L.builder(page);
+      await expect(b).toBeVisible();
+      expect(await noHorizontalScroll(page), 'prescription').toBe(true);
       await shot(page, `consult-rx-${w}`);
-      // Every medicine field can be reached: either visible, or via the table's own horizontal scroll.
-      const wrapper = b.locator('table').locator('xpath=..');
-      const { scrollW, clientW } = await wrapper.evaluate((e) => ({ scrollW: e.scrollWidth, clientW: e.clientWidth }));
-      console.log(`[${w}px] medicine table scrollWidth=${scrollW} clientWidth=${clientW}`);
       for (const label of ['Medicine 1 name', 'Medicine 1 dose', 'Medicine 1 duration in days', 'Medicine 1 instructions', 'Remove medicine 1']) {
         const el = b.getByLabel(label, { exact: true });
         await el.scrollIntoViewIfNeeded();
         await expect(el, label).toBeInViewport();
+        const bx = await el.boundingBox();
+        expect(bx.x + bx.width, label).toBeLessThanOrEqual(w + 1);
       }
-      // Next-step row: input, priority, due date and Remove all fit the viewport width (they wrap).
-      const row = page.getByLabel('Next step 1', { exact: true }).locator('xpath=ancestor::div[contains(@class,"form-group")][1]');
-      const rb = await row.boundingBox();
-      expect(rb.x + rb.width).toBeLessThanOrEqual(w + 1);
-      for (const label of ['Priority for step 1', 'Due date for step 1', 'Remove next step 1']) {
-        const bx = await page.getByLabel(label, { exact: true }).boundingBox();
+
+      await L.step(page, /Orders/).click();
+      expect(await noHorizontalScroll(page), 'orders').toBe(true);
+      for (const label of ['Instruction 1', 'Priority for instruction 1', 'Due date for instruction 1', 'Remove instruction 1']) {
+        const el = page.getByLabel(label, { exact: true });
+        await el.scrollIntoViewIfNeeded();
+        const bx = await el.boundingBox();
         expect(bx.x + bx.width, label).toBeLessThanOrEqual(w + 1);
         expect(bx.x, label).toBeGreaterThanOrEqual(0);
       }
       await shot(page, `consult-nextsteps-${w}`);
+
+      await L.step(page, /Review/).click();
+      expect(await noHorizontalScroll(page), 'review').toBe(true);
+      await shot(page, `consult-review-${w}`);
     });
   }
 
   test('sign dialog at 390px fits and is operable', async ({ page, api }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await seed(page, api, { withRx: false });
-    await page.getByRole('button', { name: 'Sign & complete visit' }).click();
-    const dlg = page.getByRole('dialog', { name: 'Sign & complete this visit?' });
+    await L.signHeader(page).click();
+    const dlg = L.signDialog(page);
     await expect(dlg).toBeVisible();
     const box = await dlg.boundingBox();
     expect(box.x + box.width).toBeLessThanOrEqual(391);
@@ -215,27 +202,32 @@ test.describe('doctor consultation', () => {
     await shot(page, 'sign-dialog-390');
   });
 
-  test('every form control in the consultation panel has an accessible name', async ({ page, api }) => {
+  test('every form control on every step of the consultation page has an accessible name', async ({ page, api }) => {
     await seed(page, api);
-    expect(await unnamedControls(page, '[data-testid=consultation-panel]')).toEqual([]);
-  });
-
-  test('keyboard: the Sign button, diagnosis, search box and Save draft are in the Tab order', async ({ page, api }) => {
-    await seed(page, api);
-    await page.locator('.page-actions').focus().catch(() => {});
-    await page.evaluate(() => document.activeElement?.blur());
-    const names = await tabbedNames(page, 140);
-    for (const want of ['Diagnosis (required to sign)', 'Add a medicine', 'Save draft', 'Print / Download PDF', 'Sign & complete visit']) {
-      expect(names.some((n) => n.includes(want)), `${want} reachable by Tab`).toBe(true);
+    for (const step of ['Assessment', 'Prescription', 'Orders', 'Review']) {
+      await L.step(page, new RegExp(step)).click();
+      expect(await unnamedControls(page, '[data-testid=consultation-panel]'), step).toEqual([]);
     }
   });
 
-  test('stacked states at 1280px: NextPatientCard, signed visit, drug-search popup', async ({ page, api }) => {
-    await seed(page, api);
-    const b = page.getByTestId('prescription-builder');
-    await b.getByRole('combobox', { name: 'Add a medicine' }).fill('para');
-    await expect(b.getByRole('listbox')).toBeVisible();
-    await b.scrollIntoViewIfNeeded();
+  test('keyboard: the header Sign button, diagnosis, search box and Save draft are in the Tab order', async ({ page, api }) => {
+    await seed(page, api, { finish: 'Prescription' });
+    await page.evaluate(() => document.activeElement?.blur());
+    const names = await tabbedNames(page, 140);
+    for (const want of ['Sign & complete', 'Add a medicine', 'Save draft', 'Print / PDF']) {
+      expect(names.some((n) => n.includes(want)), `${want} reachable by Tab:\n${names.join('\n')}`).toBe(true);
+    }
+    await L.step(page, /Assessment/).click();
+    await page.evaluate(() => document.activeElement?.blur());
+    const names2 = await tabbedNames(page, 60);
+    expect(names2.some((n) => n.includes('Diagnosis')), 'diagnosis reachable by Tab').toBe(true);
+  });
+
+  test('stacked states at 1280px: the drug-search popup on the Prescription step', async ({ page, api }) => {
+    await seed(page, api, { finish: 'Prescription' });
+    await L.rxSearch(page).fill('para');
+    await expect(L.builder(page).getByRole('listbox')).toBeVisible();
+    await L.builder(page).scrollIntoViewIfNeeded();
     await shot(page, 'consult-drug-popup-1280');
   });
 
@@ -252,8 +244,8 @@ test.describe('doctor consultation', () => {
 
   test('signed, read-only consultation at 1280 and 390', async ({ page, api }) => {
     await seed(page, api);
-    await page.getByRole('button', { name: 'Sign & complete visit' }).click();
-    await page.getByRole('dialog').getByRole('button', { name: 'Sign & complete' }).click();
+    await L.signHeader(page).click();
+    await L.signDialog(page).getByRole('button', { name: 'Sign & complete' }).click();
     await expect(page.getByRole('alert').filter({ hasText: 'Visit signed and completed' })).toBeVisible();
     for (const w of WIDTHS) {
       await page.setViewportSize({ width: w, height: 900 });
@@ -327,32 +319,38 @@ test.describe('dark theme', () => {
     }
   });
 
-  test('consultation panel in dark theme', async ({ page, api }) => {
-    api.state.role = 'HEALTH_NAVIGATOR';
+  test('consultation page in dark theme: header, tiles, steps, review and drawer', async ({ page, api }) => {
     // The consultation is a doctor screen; use the doctor session but the dark profile.
     await page.context().addInitScript(({ s }) => {
       localStorage.setItem('previu_token', s.token); localStorage.setItem('previu_user', JSON.stringify(s.user));
     }, { s: F.SESSIONS.DOCTOR });
     api.state.role = 'DOCTOR';
-    api.state.queue = [F.queueEntry({ appointmentId: APPT, patientId: PATIENT, patientName: 'Chitra Rao', status: 'IN_CONSULTATION', token: 'A02', arrivedAt: F.localDateTime(25), consultationStartedAt: F.localDateTime(2) })];
-    api.state.appointments[APPT] = F.appointment({ status: 'IN_CONSULTATION' });
-    api.state.vitals[PATIENT] = [F.vitalsReading({ systolic: 150, diastolic: 95, pulse: 104, temperatureC: 38.4 })];
-    await page.goto(`/doctor/appointments/${APPT}`);
-    const panel = page.getByTestId('consultation-panel');
-    await expect(panel).toBeVisible();
-    await page.getByLabel('Diagnosis (required to sign)').fill('Viral fever');
-    const b = page.getByTestId('prescription-builder');
-    await b.getByRole('combobox', { name: 'Add a medicine' }).fill('para');
-    await b.getByRole('option', { name: /Paracetamol 500 mg/ }).click();
-    await b.getByLabel('Medicine 1 custom frequency').fill('abc');
-    await b.getByRole('button', { name: 'Save draft' }).click();
+    await openConsult(page, api, { context: true });
     await expect(page.locator('.app-shell')).toHaveAttribute('data-theme', 'dark');
+    await L.dx(page).fill('Viral fever');
+    await L.step(page, /Prescription/).click();
+    await L.rxSearch(page).fill('para');
+    await page.getByRole('option', { name: /Paracetamol 500 mg/ }).click();
+    await L.builder(page).getByLabel('Medicine 1 custom frequency').fill('abc');
+    await L.builder(page).getByRole('button', { name: 'Save draft' }).click();
     await page.waitForTimeout(1300);
     await shot(page, 'consult-dark');
-    for (const sel of ['[data-testid=consultation-panel] .form-label', '[data-testid=consultation-panel] .field-text', '[data-testid=consultation-panel] .card-row-meta', '[data-testid=consultation-panel] .alert-warning', '[data-testid=prescription-builder] th', '[data-testid=prescription-builder] .form-hint', '[data-testid=consultation-panel] .badge']) {
-      const rows = await contrast(page, sel);
-      console.log(`[dark] ${sel}`, JSON.stringify(rows.map((r) => r.ratio)));
-      for (const r of rows) expect(r.ratio, `${sel} "${r.text}"`).toBeGreaterThanOrEqual(3);
-    }
+    const check = async (sels, min = 4.5) => {
+      for (const sel of sels) {
+        const rows = await contrast(page, sel);
+        console.log(`[dark] ${sel}`, JSON.stringify(rows.map((r) => r.ratio)));
+        for (const r of rows) expect(r.ratio, `${sel} "${r.text}"`).toBeGreaterThanOrEqual(min);
+      }
+    };
+    await check(['[data-testid=consult-header] .consult-header__name', '[data-testid=consult-header] .consult-header__sub', '[data-testid=status-badge]',
+      '.consult-save', '.consult-signhint', '.consult-tile__k', '.consult-tile__v', '.consult-tile__m', '.consult-chip', '.consult-step__sub',
+      '.consult-step__full', '[data-testid=prescription-builder] th', '[data-testid=prescription-builder] .form-hint', '.consult-tag', '.consult-work__why']);
+    await L.step(page, /Review/).click();
+    await shot(page, 'consult-review-dark');
+    await check(['.consult-check__title', '.consult-check__sum', '.consult-check__icon', '.consult-tag', '.consult-link']);
+    await page.getByTestId('tile-attention').click();
+    await expect(L.drawer(page)).toBeVisible();
+    await shot(page, 'consult-drawer-dark');
+    await check(['.consult-drawer__title', '.consult-dtab', '.consult-dsec__h', '.consult-item__title', '.consult-item__meta', '.consult-dtab__n']);
   });
 });
