@@ -1505,6 +1505,8 @@ body {
 input::placeholder, textarea::placeholder { color: var(--text-muted); opacity: 1; }
 
 .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+/* Held, not refused: the click is queued behind the running save (Sign & complete during an autosave). */
+.btn[aria-disabled="true"]:not(:disabled) { opacity: 0.6; cursor: progress; }
 
 .btn-primary {
   background: var(--brand-dark);

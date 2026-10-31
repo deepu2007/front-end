@@ -253,11 +253,16 @@ export default function useConsultation({ appointment, patientId, onStatusChange
 
   // ── Sign ───────────────────────────────────────────────────────────────────
   const diagnosisBlank = !canSign(form);
-  const askToSign = useCallback(() => {
-    if (diagnosisBlank) { toast.warning('Add a diagnosis before signing'); return; }
+  // Not while a save is running: the click waits for it (the header button shows aria-disabled, but stays clickable so a
+  // click that straddles the autosave starting is held, not lost) and then carries on with what was just saved.
+  const savingRef = useRef(false);
+  savingRef.current = saveState === 'saving';
+  const askToSign = useCallback(async () => {
+    if (savingRef.current) await saveChain.current;
+    if (!canSign(formRef.current)) { toast.warning('Add a diagnosis before signing'); return; }
     if (builderRef.current?.hasUnsavedProblems()) { toast.warning('Fix the highlighted medicine rows (or remove them) before signing'); return; }
     setSignProblem(null); setConfirming(true);
-  }, [diagnosisBlank, toast]);
+  }, [toast]);
 
   const doSign = async () => {
     setSigning(true); setSignProblem(null);

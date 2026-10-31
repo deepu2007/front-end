@@ -1,7 +1,8 @@
 // Regression for the flaky "Sign & complete" clicks: the header button used to be disabled while an autosave was in
 // flight, so a click that straddled the autosave starting (mouse down on an enabled button, autosave begins, mouse up on a
 // now-disabled one) produced no click at all: no toast, no dialog. Found from a Playwright trace (see the PR notes).
-// Saves are now serialised and the button stays enabled.
+// The button now carries aria-disabled (not the native attribute) while a save runs: still "no signing mid-save", but a
+// click is held until the save finishes instead of being lost, and saves are serialised.
 const { test, expect } = require('./test');
 const { openConsult, L, visitPuts } = require('./consult-helpers');
 
@@ -22,12 +23,26 @@ function slowAutosave(api, ms = 900) {
   return stats;
 }
 
-test('Sign & complete stays enabled while the draft is being saved', async ({ page, api }) => {
+test('mid-save the button is aria-disabled (no signing before the save) but not natively disabled', async ({ page, api }) => {
   slowAutosave(api);
   await openConsult(page, api);
   await L.dx(page).fill('Viral fever');
   await expect(L.save(page)).toHaveText('Saving…'); // the autosave timer fired and the PUT is in flight
-  await expect(L.signHeader(page)).toBeEnabled();
+  await expect(L.signHeader(page)).toBeDisabled(); // aria-disabled counts
+  await expect(L.signHeader(page)).toHaveAttribute('aria-disabled', 'true');
+  await expect(L.signHeader(page)).not.toHaveAttribute('disabled', /.*/);
+  await expect(L.save(page)).toContainText('Saved');
+  await expect(L.signHeader(page)).not.toHaveAttribute('aria-disabled', /.*/);
+});
+
+test('a click DURING the save is held until the save finishes, then opens the confirmation', async ({ page, api }) => {
+  const stats = slowAutosave(api, 900);
+  await openConsult(page, api);
+  await L.dx(page).fill('Viral fever');
+  await expect(L.save(page)).toHaveText('Saving…');
+  await L.signHeader(page).dispatchEvent('click'); // a human click that lands mid-save (Playwright's own click would wait for "enabled")
+  await expect(L.signDialog(page)).toBeVisible();
+  expect(stats.inflight, 'the dialog opened only after the save ended').toBe(0);
 });
 
 test('a click that starts before the autosave and ends during it still opens the confirmation (not swallowed)', async ({ page, api }) => {
