@@ -247,10 +247,10 @@ async function expectRiseChip(page) {
 }
 
 async function expectOpenItemsButton(page) {
-  const items = page.getByRole('button', { name: 'Open items: 14. Show the list' });
+  const items = page.getByRole('button', { name: 'Open items: 14 routine. Show the list' });
   await expect(items).toHaveJSProperty('tagName', 'BUTTON');
   await expect(items).toHaveCSS('text-align', 'left');
-  await expect(items.locator('.stat-value')).toHaveText('14');
+  await expect(items.locator('.stat-value')).toHaveText('14 routine');
 
   // Tab from "View reports" (the Risk tile's last stop) lands on it.
   await cards(page).first().locator('.card-link').focus();
