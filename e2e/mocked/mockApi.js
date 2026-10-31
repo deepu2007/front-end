@@ -85,6 +85,8 @@ function buildRoutes(state) {
   add('GET', /^\/report-reviews\/lifestyle$/, () => ok({ pending: [], reviewed: [], pendingTotal: 0, page: 0, size: 25 }));
   add('GET', /^\/stats\/dashboard$/, () => ok({}));
   add('GET', /^\/public\/client-config$/, () => ok({}));
+  // Report switches read by the triage report view (utils/reportConfig.js): everything off.
+  add('GET', /^\/config\/report$/, () => ok({ clinicalDetailEnabled: false }));
 
   // ── queue (navigator + doctor) ─────────────────────────────────────────
   add('GET', /^\/clinic\/queue$/, ({ query }) => {
@@ -207,6 +209,8 @@ function buildRoutes(state) {
       primaryCondition: 'Hypertension', triagePriority: 'MEDIUM', triageScore: 52, lastVisitDate: null, visitCount: 2,
       shortId: 'PRV-AAAA', patientCode: 'PRV-7K3M9Q', navigatorId: null, navigatorName: null,
       ...(state.omitAllergiesField ? {} : { allergies: p.allergies || null }),
+      // Per-test overrides of the detail body (navigatorName, visitCount, lastVisitDate, …).
+      ...(state.patientDetail || {}),
     });
   });
   // Staff/self read of a patient (PatientDTO.Response — has allergies; DOCTOR is allowed).

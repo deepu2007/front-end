@@ -23,8 +23,9 @@ export const updatePrescription = (id, payload) => api.put(`/doctor/prescription
 
 export const getPrescription = id => api.get(`/doctor/prescriptions/${id}`, FORBID).then(body);
 
-export const listPatientPrescriptions = patientId =>
-  api.get(`/doctor/patients/${patientId}/prescriptions`, FORBID).then(res => (Array.isArray(res.data) ? res.data : []));
+// `options` lets a caller bound the wait (the patient record passes a load timeout so a hung call becomes an error with Retry).
+export const listPatientPrescriptions = (patientId, options = {}) =>
+  api.get(`/doctor/patients/${patientId}/prescriptions`, { ...FORBID, ...options }).then(res => (Array.isArray(res.data) ? res.data : []));
 
 /** POST /doctor/prescriptions/check → {allergyConflicts: [{drug, allergy}], duplicates: [drug]} (advisory only) */
 export const checkPrescription = (patientId, drugNames, options = {}) =>

@@ -163,7 +163,7 @@ export default function useConsultation({ appointment, patientId, onStatusChange
   }, [patientId, visitId]);
 
   // ── Autosave ───────────────────────────────────────────────────────────────
-  const saveDraft = useCallback(async () => {
+  const saveBody = useCallback(async () => {
     if (!visitId || locked) return true;
     const payload = buildDraftPayload(formRef.current);
     const key = JSON.stringify(payload);
@@ -181,6 +181,16 @@ export default function useConsultation({ appointment, patientId, onStatusChange
       return false;
     }
   }, [visitId, locked, toast]);
+  // One save at a time, in order. A save asked for while another is in flight (the autosave timer firing just as the
+  // doctor presses Sign) waits for it and then re-reads the form, so it either finds nothing left to send or sends the
+  // newest text — two PUTs can never race and leave an older diagnosis on the server. This is also what lets the Sign
+  // button stay enabled while an autosave runs: disabling it for those ~100 ms swallowed a click that landed on it.
+  const saveChain = useRef(Promise.resolve(true));
+  const saveDraft = useCallback(() => {
+    const next = saveChain.current.then(() => saveBody(), () => saveBody());
+    saveChain.current = next;
+    return next;
+  }, [saveBody]);
   const saveRef = useRef(saveDraft);
   saveRef.current = saveDraft;
   const debouncer = useMemo(() => createDebouncer(() => saveRef.current(), AUTOSAVE_MS), []);
@@ -243,11 +253,16 @@ export default function useConsultation({ appointment, patientId, onStatusChange
 
   // ── Sign ───────────────────────────────────────────────────────────────────
   const diagnosisBlank = !canSign(form);
-  const askToSign = useCallback(() => {
-    if (diagnosisBlank) { toast.warning('Add a diagnosis before signing'); return; }
+  // Not while a save is running: the click waits for it (the header button shows aria-disabled, but stays clickable so a
+  // click that straddles the autosave starting is held, not lost) and then carries on with what was just saved.
+  const savingRef = useRef(false);
+  savingRef.current = saveState === 'saving';
+  const askToSign = useCallback(async () => {
+    if (savingRef.current) await saveChain.current;
+    if (!canSign(formRef.current)) { toast.warning('Add a diagnosis before signing'); return; }
     if (builderRef.current?.hasUnsavedProblems()) { toast.warning('Fix the highlighted medicine rows (or remove them) before signing'); return; }
     setSignProblem(null); setConfirming(true);
-  }, [diagnosisBlank, toast]);
+  }, [toast]);
 
   const doSign = async () => {
     setSigning(true); setSignProblem(null);

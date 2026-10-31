@@ -108,3 +108,9 @@ The doctor appointment page (`/doctor/appointments/:id`, v2: sticky header, glan
 `doctor-consultation.spec.js` (flow, autosave, sign), `doctor-prescription.spec.js` (the builder on `?step=prescription`) and
 `doctor-consultation-v2-{tier1,steps,review,drawer,menu-states,responsive,a11y}.spec.js`, which share the seeding and locators in
 `consult-helpers.js` (`openConsult(page, api, {step, status, vitals, allergies, visit, rx, context, ...})`).
+
+The doctor's patient record (`/doctor/patients/:id`) is covered by `doctor-patient-record.spec.js` (first pass) and
+`doctor-patient-record-{safety,tiles,visits,vitals,isolation,responsive,a11y}.spec.js`, which share the seeding, failure and
+contrast helpers in `patient-record-helpers.js` (`openRecord(page, api, {now, allergies, prescriptions, vitalsList, items, ...}, tweak)`;
+pass `now: FIXED_NOW` to pin the browser clock so medicine and staleness boundaries are exact on any date).
+`doctor-consultation-sign-autosave.spec.js` guards the Sign & complete button against the autosave (see the PR notes).

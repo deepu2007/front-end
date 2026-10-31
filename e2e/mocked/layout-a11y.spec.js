@@ -9,7 +9,8 @@ const {
 const APPT = F.IDS.apptWaiting;
 const WIDTHS = [1280, 390];
 
-async function tabbedNames(page, max) {
+/** Press Tab up to `max` times, returning the focused names; stops early once `done(seen)` is true (each press is a round trip). */
+async function tabbedNames(page, max, done = () => false) {
   const seen = [];
   for (let i = 0; i < max; i++) {
     await page.keyboard.press('Tab');
@@ -17,6 +18,7 @@ async function tabbedNames(page, max) {
       const a = document.activeElement;
       return a ? (a.getAttribute('aria-label') || a.labels?.[0]?.textContent || a.textContent || a.id || a.tagName).trim().slice(0, 60) : '';
     }));
+    if (done(seen)) break;
   }
   return seen;
 }
@@ -55,8 +57,9 @@ test.describe('navigator queue', () => {
   test('keyboard: Walk-in, filters, check-in and record-vitals buttons are reachable in Tab order', async ({ page }) => {
     await page.goto('/clinic/queue');
     await expect(page.getByTestId('queue-card').first()).toBeVisible();
-    const names = await tabbedNames(page, 80);
-    for (const want of ['Walk-in', 'Check in Asha Menon', 'Check in Bharat Kulkarni', 'Record vitals for Chitra Rao', 'Record again, vitals for Dev Malhotra']) {
+    const wants = ['Walk-in', 'Check in Asha Menon', 'Check in Bharat Kulkarni', 'Record vitals for Chitra Rao', 'Record again, vitals for Dev Malhotra'];
+    const names = await tabbedNames(page, 80, (seen) => wants.every((w) => seen.some((n) => n.includes(w))));
+    for (const want of wants) {
       expect(names.some((n) => n.startsWith(want) || n.includes(want)), `${want} in tab order:\n${names.join('\n')}`).toBe(true);
     }
     // Walk-in comes before the cards, check-in before record-vitals (visual order).
@@ -213,13 +216,15 @@ test.describe('doctor consultation', () => {
   test('keyboard: the header Sign button, diagnosis, search box and Save draft are in the Tab order', async ({ page, api }) => {
     await seed(page, api, { finish: 'Prescription' });
     await page.evaluate(() => document.activeElement?.blur());
-    const names = await tabbedNames(page, 140);
-    for (const want of ['Sign & complete', 'Add a medicine', 'Save draft', 'Print / PDF']) {
+    const wants = ['Sign & complete', 'Add a medicine', 'Save draft', 'Print / PDF'];
+    // 140 presses at ~100 ms each under load ran into the 30 s test timeout; stop as soon as everything has been seen.
+    const names = await tabbedNames(page, 140, (seen) => wants.every((w) => seen.some((n) => n.includes(w))));
+    for (const want of wants) {
       expect(names.some((n) => n.includes(want)), `${want} reachable by Tab:\n${names.join('\n')}`).toBe(true);
     }
     await L.step(page, /Assessment/).click();
     await page.evaluate(() => document.activeElement?.blur());
-    const names2 = await tabbedNames(page, 60);
+    const names2 = await tabbedNames(page, 60, (seen) => seen.some((n) => n.includes('Diagnosis')));
     expect(names2.some((n) => n.includes('Diagnosis')), 'diagnosis reachable by Tab').toBe(true);
   });
 

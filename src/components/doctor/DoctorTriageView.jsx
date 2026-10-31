@@ -28,6 +28,7 @@ import TriageReportModal, {
   parseModel3Evidence, rl, fmtDate,
 } from '../healthrecords/TriageReportModal';
 import EmptyState from '../EmptyState';
+import { cleanActionItemText } from '../../utils/actionItems';
 import ErrorBoundary from '../ErrorBoundary';
 import EffectivePanelTab from '../healthrecords/EffectivePanelTab';
 import PatientConfoundsTab from '../healthrecords/PatientConfoundsTab';
@@ -873,7 +874,7 @@ function DoctorPrescriptionSection({ patientId, doctorItems, onToggleItem, onAdd
                 <span>Doctor</span>
                 <span className={`rpt-badge ${pm.cls}`}>{pm.label}</span>
               </div>
-              <div className="rpt-atitle">{item.description}</div>
+              <div className="rpt-atitle">{cleanActionItemText(item.description)}</div>
               {item.dueDate && (
                 <div style={{ fontSize: 11, color: 'var(--rpt-ink-4)', marginTop: 4 }}>
                   Due {new Date(item.dueDate).toLocaleDateString('en-IN', { day:'numeric', month:'short', year:'2-digit' })}
@@ -926,7 +927,7 @@ function DoctorPrescriptionSection({ patientId, doctorItems, onToggleItem, onAdd
                     Doctor · Done
                   </div>
                   <div className="rpt-atitle" style={{ textDecoration: 'line-through', color: 'var(--rpt-ink-3)' }}>
-                    {item.description}
+                    {cleanActionItemText(item.description)}
                   </div>
                 </div>
                 <div className="rpt-awin">

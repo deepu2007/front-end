@@ -110,7 +110,7 @@ export default function ConsultHeader({
         )}
         <AdminMenu status={appointment.status} onDetails={onDetails} onRecord={onRecord} onClose={onCloseVisit} />
         {showWork && !signed && (
-          <button type="button" className="btn btn-accent" disabled={!canSign || signing || saveState === 'saving'} onClick={onSign}
+          <button type="button" className="btn btn-accent" disabled={!canSign || signing} aria-disabled={saveState === 'saving' ? true : undefined} onClick={onSign}
             aria-describedby={canSign ? undefined : 'consult-sign-hint'}>Sign &amp; complete</button>
         )}
       </div>
