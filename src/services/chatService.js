@@ -71,7 +71,9 @@ export function buildTriageContext(welcomeSummary) {
  * Tool calls (Previu API calls) are still executed client-side via toolRouter.js.
  *
  * @param {object[]} messages  Anthropic-format conversation history
- * @param {object}   patient   Patient identity from localStorage
+ * @param {object}   patient   Patient identity from localStorage. Only `patient.id` is sent: the server
+ *                   rebuilds name/age/gender from the database (ChatController.trustedPatient), so the
+ *                   browser no longer transmits them.
  * @param {function} onChunk   Called with each streamed text delta string
  * @param {function} onToolUse Called when a tool call starts { toolName, input }
  * @param {function} onToolResult Called when a tool call returns { toolName, input, result }
@@ -105,7 +107,7 @@ export async function sendChatMessage({ messages, patient, triageContext, onChun
       },
       body: JSON.stringify({
         messages: conversationMessages,
-        patient,
+        patient: { id: patient?.id },
         // Clinical context for system prompt injection — enables answers about patient's own results
         ...(triageContext ? { triageContext } : {}),
       }),
