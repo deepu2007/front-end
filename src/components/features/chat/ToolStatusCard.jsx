@@ -19,6 +19,10 @@ export default function ToolStatusCard({ toolName, action, status }) {
   const running = status === 'running';
   const failed  = status === 'error';
 
+  // Silent tools (e.g. questionnaire answers) never show a pill unless the
+  // step failed — a failed step must not vanish silently.
+  if (meta.silent && !failed) return null;
+
   // A pill with no status is a finished step, not a running one. It used to
   // default to running, so any step whose completion was never signalled sat
   // there animating under the answer it had already produced.
