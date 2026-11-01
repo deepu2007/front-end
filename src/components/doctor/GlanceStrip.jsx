@@ -7,7 +7,7 @@
 import React from 'react';
 import { vitalChips, vitalsHeading, unplacedFlags, localTime } from '../../utils/consultVitals';
 
-function VitalsTile({ vitals, appointmentDate }) {
+function VitalsTile({ vitals, appointmentDate, onRecord }) {
   const heading = vitalsHeading(vitals, appointmentDate);
   const chips = vitalChips(vitals);
   return (
@@ -26,12 +26,17 @@ function VitalsTile({ vitals, appointmentDate }) {
               {unplacedFlags(vitals).map(t => <span key={t} className="consult-chip consult-chip--flag">{t}</span>)}
             </div>
           )}
+      {onRecord && vitals !== undefined && (
+        <button type="button" className="consult-link" onClick={onRecord} style={{ marginTop: 6 }}>
+          {chips.length === 0 ? 'Record vitals' : 'Record new reading'}
+        </button>
+      )}
     </div>
   );
 }
 
 export default function GlanceStrip({
-  appointment, visit, vitals, allergies, attention, contextStatus, onOpenAttention,
+  appointment, visit, vitals, allergies, attention, contextStatus, onOpenAttention, onRecordVitals,
 }) {
   const reason = visit?.chiefComplaint || appointment.reason || 'Not recorded';
   const heading = vitalsHeading(vitals, appointment.appointmentDate);
@@ -60,7 +65,7 @@ export default function GlanceStrip({
         <div className="consult-tile__k"><span aria-hidden="true">⚠ </span>Allergies</div>
         <div className="consult-tile__v">{allergyText}</div>
       </div>
-      <VitalsTile vitals={vitals} appointmentDate={appointment.appointmentDate} />
+      <VitalsTile vitals={vitals} appointmentDate={appointment.appointmentDate} onRecord={onRecordVitals} />
       <button type="button" className={`consult-tile consult-tile--attn${n > 0 ? ' consult-tile--bad' : ''}`} data-testid="tile-attention" onClick={onOpenAttention}
         aria-label={`Needs attention: ${attnValue}. ${risk}. Open details`}>
         <div className="consult-tile__k">Needs attention</div>

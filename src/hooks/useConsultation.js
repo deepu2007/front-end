@@ -227,6 +227,11 @@ export default function useConsultation({ appointment, patientId, onStatusChange
     return result;
   }, [locked, toast]);
 
+  const reloadVitals = useCallback(() => {
+    if (!patientId) return;
+    getPatientVitals(patientId, 1).then(r => setVitals(r[0] || null)).catch(() => {});
+  }, [patientId]);
+
   // ── Private notes ──────────────────────────────────────────────────────────
   const visitNotes = notes.filter(n => (n.content || '').startsWith(`${visitTag}:`));
   const saveNote = async () => {
@@ -299,7 +304,7 @@ export default function useConsultation({ appointment, patientId, onStatusChange
     // form + autosave
     form, setField, setNextSteps, saveState, savedAt, saveDraft,
     // context
-    vitals, patient, queueEntry, allergies, context, toggleItem, history, loadHistory, notes, visitNotes,
+    vitals, reloadVitals, patient, queueEntry, allergies, context, toggleItem, history, loadHistory, notes, visitNotes,
     visitTag, noteDraft, setNoteDraft, noteSaving, saveNote,
     // prescriptions
     allRx, rxList, rxInitial, previousRx, builderRef, rxItems, setRxItems, medicineSummary,

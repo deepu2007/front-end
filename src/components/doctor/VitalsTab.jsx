@@ -208,7 +208,10 @@ function ReadingsTable({ readings, rowFor, onOpenVisit }) {
   );
 }
 
-export default function VitalsTab({ vitals, timelineRows, onOpenVisit, onReload }) {
+export default function VitalsTab({ vitals, timelineRows, onOpenVisit, onReload, onRecord }) {
+  const recordBtn = onRecord && (
+    <button type="button" className="btn btn-primary btn-sm" onClick={onRecord}>Record vitals</button>
+  );
   const readings = useMemo(() => newestFirst(vitals.data), [vitals.data]);
   const latest = readings[0] || null;
   const rowFor = useMemo(() => reading => timelineRows.find(r => r.kind === 'visit'
@@ -236,11 +239,13 @@ export default function VitalsTab({ vitals, timelineRows, onOpenVisit, onReload 
       <div className="card"><div className="empty-state prec-empty">
         <div className="empty-title">No vitals recorded yet</div>
         <div className="empty-desc">Readings taken at the clinic, by a navigator or by the patient will appear here with a trend.</div>
+        {recordBtn}
       </div></div>
     );
   }
   return (
     <div data-testid="vitals-panel">
+      {recordBtn && <div className="toolbar" style={{ justifyContent: 'flex-end', marginBottom: 12 }}>{recordBtn}</div>}
       <div className="prec-charts">
         <BloodPressureCard readings={readings} latest={latest} />
         <SimpleCard title="Weight" readings={readings} field="weightKg" unit=" kg" color="var(--teal)" latest={latest}
