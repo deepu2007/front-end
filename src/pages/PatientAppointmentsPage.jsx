@@ -321,10 +321,10 @@ function AppointmentCard({ appt, onCancel, patientId, disableCancel = false }) {
               >
                 Book follow-up
               </button>
-              {/* No per-appointment "notes" endpoint exists yet — this points
-                  at the health timeline, the closest real page to "what came
-                  of this visit", rather than a dead link. */}
-              <CardLink to="/patient/timeline">View notes</CardLink>
+              {/* No per-appointment visit lookup yet (the patient visit list
+                  doesn't carry appointmentId), so this opens the visit
+                  summaries list rather than a single visit. */}
+              <CardLink to="/patient/visits">View notes</CardLink>
               <button
                 className="btn btn-ghost"
                 type="button"
@@ -516,9 +516,10 @@ function HistoryCard({ appt, patientId }) {
       </div>
       {!isCancelled && (
         <div className="appt-history-card__links">
-          {/* No per-appointment summary endpoint yet — the health timeline is
-              the closest real page to "what came of this visit". */}
-          <CardLink to="/patient/timeline">View appointment summary</CardLink>
+          {/* The patient visit list doesn't carry appointmentId yet, so we
+              can't deep-link to one visit; the visit summaries list is the
+              page that actually holds the summary. */}
+          <CardLink to="/patient/visits">View appointment summary</CardLink>
           {appt.status === 'COMPLETED' && (
             <button type="button" className="appt-link" onClick={handleInvoice} disabled={downloading}>
               {downloading ? 'Generating…' : 'Invoice'}
