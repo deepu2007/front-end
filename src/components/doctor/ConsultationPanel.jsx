@@ -14,6 +14,7 @@
 // the medicine rows the sign sequence saves. Signing runs from the header OR the
 // Review step through the same confirm dialog (useConsultation.doSign).
 
+import VitalsIntakeForm from '../VitalsIntakeForm';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useToast } from '../../context/ToastContext';
@@ -122,6 +123,7 @@ export default function ConsultationPanel({ appointment, patientId, patientName,
 
   // ── Dialogs / close-out ────────────────────────────────────────────────────
   const [showDetails, setShowDetails] = useState(false);
+  const [recordingVitals, setRecordingVitals] = useState(false);
   const [closing, setClosing] = useState(null);       // 'COMPLETED' | 'NO_SHOW' | null
   const [closeBusy, setCloseBusy] = useState(false);
   const [closeProblem, setCloseProblem] = useState(null);
@@ -241,6 +243,7 @@ export default function ConsultationPanel({ appointment, patientId, patientName,
         canSign={canSign} signing={c.signing} onSign={c.askToSign}
         onContext={() => (drawer.open ? closeDrawer() : openDrawer())} contextOpen={drawer.open} />
       <GlanceStrip appointment={appointment} visit={c.visit} vitals={c.vitals} allergies={c.allergies} attention={attention}
+        onRecordVitals={c.locked || !patientId ? undefined : () => setRecordingVitals(true)}
         contextStatus={c.context.status} onOpenAttention={() => (drawer.open && drawer.tab === 'attention' ? closeDrawer() : openDrawer('attention'))} />
       <VisitStepper current={step} states={states} subtitles={subtitles} onSelect={setStep} />
 
@@ -298,6 +301,11 @@ export default function ConsultationPanel({ appointment, patientId, patientName,
         <ContextDrawer open={drawer.open} modal={narrow} tab={drawer.tab} onTab={tab => updateDrawer({ open: true, tab })} onClose={closeDrawer}
           attentionCount={attention.urgentCount} ctx={ctx} />
       </div>
+
+      {recordingVitals && (
+        <VitalsIntakeForm patientId={patientId} patientName={patientName} appointmentId={appointment.id}
+          onClose={() => setRecordingVitals(false)} onSaved={() => { c.reloadVitals(); }} />
+      )}
 
       {/* The header button and the Review button both end here. */}
       {c.confirming && (

@@ -9,6 +9,9 @@
 // toast instead of asking the nurse to re-enter and double-record them.
 //
 // Props: { patientId, patientName, appointmentId?, onClose(), onSaved?() }
+// Without an appointmentId (the doctor's patient record) only vitals are asked for: the
+// chief complaint / medicines note is keyed by appointment.
+// Doctors record from the consultation screen and the patient's Vitals tab too.
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useToast } from '../context/ToastContext';
@@ -200,6 +203,7 @@ export default function VitalsIntakeForm({ patientId, patientName, appointmentId
           {bmi == null && <span className="form-hint"> (needs weight and height)</span>}
         </div>
 
+        {appointmentId && (<>
         <div className="form-group">
           <label className="form-label" htmlFor="vitals-complaint">Chief complaint</label>
           <textarea id="vitals-complaint" className="form-textarea" rows={2} maxLength={500}
@@ -210,6 +214,7 @@ export default function VitalsIntakeForm({ patientId, patientName, appointmentId
           <textarea id="vitals-meds" className="form-textarea" rows={2} maxLength={1000}
             value={currentMedicines} onChange={(e) => setCurrentMedicines(e.target.value)} />
         </div>
+        </>)}
 
         {formError && <div className="alert alert-error" role="alert">{formError}</div>}
 

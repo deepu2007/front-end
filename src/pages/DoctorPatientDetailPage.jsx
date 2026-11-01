@@ -20,6 +20,7 @@ import { displayPatientCode } from '../utils/patientCode';
 import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { AppShell } from '../components/Layout';
+import VitalsIntakeForm from '../components/VitalsIntakeForm';
 import DoctorTriageView, { DoctorNotesTab } from '../components/doctor/DoctorTriageView';
 import DoctorDocumentsSection from '../components/doctor/DoctorDocumentsSection';
 import SlideOverDrawer from '../components/doctor/SlideOverDrawer';
@@ -393,6 +394,7 @@ export default function DoctorPatientDetailPage() {
     ['Overview', 'Visits', 'Vitals', 'Health Records'].includes(searchParams.get('tab')) ? searchParams.get('tab') : 'Overview'));
   // A visit to expand and scroll to once the Visits tab shows (set by the Last visit
   // tile's "Open →" and the vitals table's "Visit →").
+  const [recordingVitals, setRecordingVitals] = useState(false);
   const [focusVisitId, setFocusVisitId] = useState(() => searchParams.get('visit') || null);
   const handleFocusHandled = useCallback(() => setFocusVisitId(null), []);
   const openVisit = (id) => { setSelectedReportId(null); setFocusVisitId(id); setActiveTab('Visits'); };
@@ -805,7 +807,7 @@ export default function DoctorPatientDetailPage() {
       {activeTab === 'Vitals' && (
         <div className="fade-in-up">
           <ErrorBoundary label="Vitals">
-            <VitalsTab vitals={clinic.vitals} timelineRows={timeline.rows} onOpenVisit={openVisit} onReload={clinicRaw.reload} />
+            <VitalsTab vitals={clinic.vitals} timelineRows={timeline.rows} onOpenVisit={openVisit} onReload={clinicRaw.reload} onRecord={() => setRecordingVitals(true)} />
           </ErrorBoundary>
         </div>
       )}
@@ -877,6 +879,11 @@ export default function DoctorPatientDetailPage() {
           />
         </ErrorBoundary>
       </div>
+      )}
+
+      {recordingVitals && (
+        <VitalsIntakeForm patientId={patientId} patientName={patient ? `${patient.firstName} ${patient.lastName}` : ''}
+          onClose={() => setRecordingVitals(false)} onSaved={() => clinicRaw.reload('vitals')} />
       )}
 
       {/* ── Documents / Notes — slide-over drawers, opened from the hero
