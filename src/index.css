@@ -8073,6 +8073,11 @@ button.test-chip:hover { background: var(--bg-hover); }
   .rx-table td[data-label=""]::before { display: none; }
 }
 
+/* Brief highlight when "View" points at an already-open context drawer. */
+@keyframes consult-drawer-flash { 0%, 60% { box-shadow: 0 0 0 3px var(--brand-accent); } 100% { box-shadow: 0 0 0 0 transparent; } }
+.consult-drawer--flash { animation: consult-drawer-flash 1.4s ease-out; }
+@media (prefers-reduced-motion: reduce) { .consult-drawer--flash { animation: none; outline: 2px solid var(--brand-accent); } }
+
 /* One next-step row in the consultation: description grows, priority / due date / Remove
    wrap under it on a phone. .form-group is a column, so the row direction is set here. */
 .step-row { flex-direction: row; flex-wrap: wrap; align-items: flex-start; gap: 8px; }
