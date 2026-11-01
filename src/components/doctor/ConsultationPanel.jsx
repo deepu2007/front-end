@@ -249,6 +249,11 @@ export default function ConsultationPanel({ appointment, patientId, patientName,
           {locked && (
             <div className="alert alert-success" style={{ marginBottom: 12 }}>
               <div className="grow">Signed {c.visit.signedAt ? new Date(c.visit.signedAt).toLocaleString('en-IN') : ''}. This visit is now read-only.</div>
+              {patientId && (
+                <button type="button" className="consult-link" onClick={() => navigate(`/doctor/patients/${patientId}?tab=Visits${c.visitId ? `&visit=${c.visitId}` : ''}`)}>
+                  View in patient’s visits →
+                </button>
+              )}
             </div>
           )}
 

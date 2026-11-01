@@ -18,7 +18,7 @@ import { displayPatientCode } from '../utils/patientCode';
 //   if the DTO field hasn't been deployed yet — it merges both sources.
 
 import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { AppShell } from '../components/Layout';
 import DoctorTriageView, { DoctorNotesTab } from '../components/doctor/DoctorTriageView';
 import DoctorDocumentsSection from '../components/doctor/DoctorDocumentsSection';
@@ -387,10 +387,13 @@ export default function DoctorPatientDetailPage() {
   const [drawer, setDrawer] = useState(null); // null | 'documents' | 'notes' | 'items'
   // "View" from My Patients lands on the patient's details; the triage
   // report is one click away on its own tab.
-  const [activeTab, setActiveTab] = useState('Overview');
+  // `?tab=Visits&visit=<id>` (from a signed consultation) opens straight onto that visit.
+  const [searchParams] = useSearchParams();
+  const [activeTab, setActiveTab] = useState(() => (
+    ['Overview', 'Visits', 'Vitals', 'Health Records'].includes(searchParams.get('tab')) ? searchParams.get('tab') : 'Overview'));
   // A visit to expand and scroll to once the Visits tab shows (set by the Last visit
   // tile's "Open →" and the vitals table's "Visit →").
-  const [focusVisitId, setFocusVisitId] = useState(null);
+  const [focusVisitId, setFocusVisitId] = useState(() => searchParams.get('visit') || null);
   const handleFocusHandled = useCallback(() => setFocusVisitId(null), []);
   const openVisit = (id) => { setSelectedReportId(null); setFocusVisitId(id); setActiveTab('Visits'); };
   const goToTab = (tab) => { setSelectedReportId(null); setActiveTab(tab); };
