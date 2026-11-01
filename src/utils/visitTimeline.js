@@ -78,6 +78,7 @@ export function buildTimeline({ visits, prescriptions, vitals, appointments } = 
     const day = (appt?.appointmentDate && localDay(appt.appointmentDate)) || localDay(v.signedAt) || localDay(v.createdAt);
     return {
       kind: 'visit', id: v.id, visitId: v.id, appointmentId: v.appointmentId || null, day,
+      appointmentDate: appt?.appointmentDate || null,
       sortKey: String(v.signedAt || v.createdAt || day || ''),
       type: typeLabel(appt), headline: diagnosisHeadline(v.diagnosisText), diagnosisText: v.diagnosisText || '',
       vitals: readingForVisit(v, vitals), rx, medicineCount,

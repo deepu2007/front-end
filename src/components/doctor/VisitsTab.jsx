@@ -21,6 +21,7 @@ import { filterTimeline } from '../../utils/visitTimeline';
 import { fmtDayShort, fmtDayFull } from '../../utils/activeMedicines';
 import { vitalChips } from '../../utils/consultVitals';
 import { frequencyText } from '../../utils/prescription';
+import { fmtDate } from '../../hooks/useConsultation';
 import { cleanActionItemText } from '../../utils/actionItems';
 
 export const SCOPE_NOTE = 'Showing visits you signed with this patient. Visits by other doctors aren’t included.';
@@ -92,7 +93,17 @@ function Prescription({ rx }) {
   );
 }
 
-function Expanded({ row, id }) {
+// Private notes written during the consultation are saved as "Visit <date>: <text>"
+// (useConsultation's visitTag); show the ones that belong to this visit's day.
+function visitNotes(row, notes) {
+  if (!row.appointmentDate) return [];
+  const tag = `Visit ${fmtDate(row.appointmentDate)}:`;
+  return (notes || []).filter(n => (n.content || '').startsWith(tag))
+    .map(n => ({ ...n, text: n.content.slice(tag.length).trim() })).filter(n => n.text);
+}
+
+function Expanded({ row, id, notes }) {
+  const privateNotes = visitNotes(row, notes);
   return (
     <div className="prec-vx" id={id}>
       <section className="prec-vx__sec" aria-label="Advice given">
@@ -105,6 +116,20 @@ function Expanded({ row, id }) {
       {row.rx.length > 0
         ? row.rx.map(rx => <Prescription key={rx.id} rx={rx} />)
         : <p className="prec-vx__sub">No signed prescription for this visit.</p>}
+      {privateNotes.length > 0 && (
+        <section className="prec-vx__sec" aria-label="Private notes">
+          <div className="prec-vx__head">
+            <span>Private note{privateNotes.length > 1 ? 's' : ''}</span>
+            <span className="consult-tag consult-tag--private">Private · care team only</span>
+          </div>
+          {privateNotes.map(n => (
+            <div key={n.id}>
+              <p className="prec-vx__text">{n.text}</p>
+              <p className="prec-vx__sub">{[n.authorName, n.createdAt && fmtDate(n.createdAt)].filter(Boolean).join(' · ')}</p>
+            </div>
+          ))}
+        </section>
+      )}
       {row.nextSteps.length > 0 && (
         <section className="prec-vx__sec" aria-label="Next steps given">
           <div className="prec-vx__head"><span>Next steps given</span></div>
@@ -122,7 +147,7 @@ function Expanded({ row, id }) {
   );
 }
 
-function VisitRow({ row, expanded, onToggle, onPdf, pdfBusy }) {
+function VisitRow({ row, expanded, onToggle, onPdf, pdfBusy, notes }) {
   const panelId = `visit-detail-${row.id}`;
   return (
     <article className="prec-visit" id={`visit-${row.id}`} data-testid="visit-row" aria-label={`${row.headline || 'Visit'} on ${fmtDayFull(row.day)}`}>
@@ -133,7 +158,7 @@ function VisitRow({ row, expanded, onToggle, onPdf, pdfBusy }) {
       <div className="prec-visit__main">
         <h3 className="prec-visit__title" id={`visit-title-${row.id}`} tabIndex={-1}>{row.headline || 'Diagnosis not recorded'}</h3>
         <RowChips row={row} />
-        {expanded && <Expanded row={row} id={panelId} />}
+        {expanded && <Expanded row={row} id={panelId} notes={notes} />}
       </div>
       <div className="prec-visit__actions">
         {row.pdfRxId && (
@@ -153,7 +178,7 @@ function VisitRow({ row, expanded, onToggle, onPdf, pdfBusy }) {
 }
 
 export default function VisitsTab({
-  rows, visits, prescriptions, vitals, focusVisitId, onFocusHandled, onReload,
+  rows, visits, prescriptions, vitals, focusVisitId, onFocusHandled, onReload, notes,
 }) {
   const { toast } = useToast();
   const [query, setQuery] = useState('');
@@ -239,7 +264,7 @@ export default function VisitsTab({
         <div className="prec-visit-list">
           {shown.map(row => (
             <VisitRow key={row.id} row={row} expanded={expanded.has(row.id)} onToggle={toggle}
-              onPdf={openPdf} pdfBusy={busyId === row.id} />
+              onPdf={openPdf} pdfBusy={busyId === row.id} notes={notes} />
           ))}
         </div>
       )}

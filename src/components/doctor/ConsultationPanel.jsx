@@ -103,6 +103,21 @@ export default function ConsultationPanel({ appointment, patientId, patientName,
   });
   const updateDrawer = useCallback(next => { setDrawer(next); writeDrawer(next); }, []);
   const openDrawer = tab => updateDrawer({ open: true, tab: tab || drawer.tab });
+  // "View" on the review step. If the drawer is already open on Attention there is nothing
+  // to open, so bring it into view, focus it and flash it — otherwise the click looks dead.
+  const viewOpenItems = () => {
+    const wasShowing = drawer.open && drawer.tab === 'attention';
+    openDrawer('attention');
+    if (!wasShowing) return;
+    const el = document.querySelector('[data-testid="context-drawer"]');
+    if (!el) return;
+    el.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    el.querySelector('[role="tab"][aria-selected="true"]')?.focus({ preventScroll: true });
+    el.classList.remove('consult-drawer--flash');
+    void el.offsetWidth; // restart the animation on repeat clicks
+    el.classList.add('consult-drawer--flash');
+    setTimeout(() => el.classList.remove('consult-drawer--flash'), 1400);
+  };
   const closeDrawer = useCallback(() => updateDrawer({ ...drawer, open: false }), [drawer, updateDrawer]);
 
   // ── Dialogs / close-out ────────────────────────────────────────────────────
@@ -234,6 +249,11 @@ export default function ConsultationPanel({ appointment, patientId, patientName,
           {locked && (
             <div className="alert alert-success" style={{ marginBottom: 12 }}>
               <div className="grow">Signed {c.visit.signedAt ? new Date(c.visit.signedAt).toLocaleString('en-IN') : ''}. This visit is now read-only.</div>
+              {patientId && (
+                <button type="button" className="consult-link" onClick={() => navigate(`/doctor/patients/${patientId}?tab=Visits${c.visitId ? `&visit=${c.visitId}` : ''}`)}>
+                  View in patient’s visits →
+                </button>
+              )}
             </div>
           )}
 
@@ -264,7 +284,7 @@ export default function ConsultationPanel({ appointment, patientId, patientName,
 
           {step === 'review' && (
             <ReviewStep rows={rows} patientName={patientName} canSign={canSign} locked={locked} signing={c.signing} saveState={c.saveState}
-              signProblem={c.signProblem} confirming={c.confirming} onEdit={setStep} onViewContext={() => openDrawer('attention')} onBack={goBack} onSign={c.askToSign} />
+              signProblem={c.signProblem} confirming={c.confirming} onEdit={setStep} onViewContext={viewOpenItems} onBack={goBack} onSign={c.askToSign} />
           )}
 
           <div className="consult-bottombar">
