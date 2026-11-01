@@ -8048,20 +8048,27 @@ button.test-chip:hover { background: var(--bg-hover); }
 }
 
 /* ── Prescription medicine table (components/doctor/PrescriptionBuilder.jsx) ──
-   Wide on desktop; below 900px every row becomes a labelled card (the td's
-   data-label is shown above its field) so dose / frequency / days / instructions
-   are all on screen without scrolling the table sideways. The inline min-widths
-   on the cells are for desktop only, hence !important here. */
-/* Desktop: tighter cells and inputs that shrink to their column, so the whole row
-   (incl. the reorder / remove buttons) fits the content area next to the sidebar. */
+   The builder shares the screen with the patient-context drawer, so its width — not
+   the viewport's — decides the layout. The section is a size container; when it is
+   narrower than 900px every row becomes a labelled card (dose + days side by side,
+   the rest full width) so nothing is squeezed or scrolls sideways. The inline
+   min-widths on the cells are for the wide table only, hence !important there. */
+.rx-builder { container-type: inline-size; container-name: rx; }
 .rx-table th, .rx-table td { padding-left: 8px; padding-right: 8px; }
+.rx-table tbody td { vertical-align: top; padding-top: 12px; padding-bottom: 12px; }
 .rx-table td .form-input { width: 100%; min-width: 0; }
-@media (max-width: 900px) {
+.rx-table .rx-actions { display: flex; gap: 4px; justify-content: flex-end; }
+@container rx (max-width: 900px) {
   .rx-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
-  .rx-table, .rx-table tbody, .rx-table tr, .rx-table td { display: block; width: 100%; box-sizing: border-box; }
-  .rx-table tr { padding: 12px; border-bottom: 1px solid var(--border); }
+  .rx-table, .rx-table tbody { display: block; width: 100%; }
+  .rx-table tr {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 12px;
+    padding: 12px; box-sizing: border-box; border-bottom: 1px solid var(--border);
+  }
   .rx-table tr:last-child { border-bottom: 0; }
-  .rx-table td { min-width: 0 !important; padding: 6px 0; border: 0; white-space: normal !important; }
+  .rx-table td { display: block; min-width: 0 !important; padding: 6px 0; border: 0; white-space: normal !important; }
+  .rx-table td[data-label="Medicine"], .rx-table td[data-label="Frequency"],
+  .rx-table td[data-label="Instructions"], .rx-table td[data-label=""] { grid-column: 1 / -1; }
   .rx-table td::before { content: attr(data-label); display: block; margin-bottom: 4px; font-size: 12px; font-weight: 600; color: var(--text-muted); }
   .rx-table td[data-label=""]::before { display: none; }
 }

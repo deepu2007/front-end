@@ -227,7 +227,7 @@ const PrescriptionBuilder = forwardRef(function PrescriptionBuilder(
   const hasAdvisory = advisory.allergyConflicts.length > 0 || advisory.duplicates.length > 0;
 
   return (
-    <section className="card consult-work" data-testid="prescription-builder" aria-labelledby={active ? 'consult-step-title' : undefined}>
+    <section className="card consult-work rx-builder" data-testid="prescription-builder" aria-labelledby={active ? 'consult-step-title' : undefined}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
         <h2 className="consult-work__title" id={active ? 'consult-step-title' : undefined} tabIndex={-1} style={{ marginBottom: 0 }}>Prescription</h2>
         <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
@@ -344,12 +344,14 @@ const PrescriptionBuilder = forwardRef(function PrescriptionBuilder(
                     </td>
                     {!locked && (
                       <td data-label="" style={{ whiteSpace: 'nowrap' }}>
+                        <div className="rx-actions">
                         <button type="button" className="btn btn-ghost btn-sm" aria-label={`Move medicine ${i + 1} up`}
                           disabled={i === 0} onClick={() => edit(l => moveItem(l, i, i - 1))}>↑</button>
                         <button type="button" className="btn btn-ghost btn-sm" aria-label={`Move medicine ${i + 1} down`}
                           disabled={i === items.length - 1} onClick={() => edit(l => moveItem(l, i, i + 1))}>↓</button>
                         <button type="button" className="btn btn-ghost btn-sm" aria-label={`Remove medicine ${i + 1}`}
                           onClick={() => edit(l => l.filter((_, idx) => idx !== i))}>Remove</button>
+                        </div>
                       </td>
                     )}
                   </tr>
