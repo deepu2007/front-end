@@ -37,9 +37,8 @@ function ChartCard({ title, summary, flagged, children, single, legend, testId }
         <h3 className="prec-chart__title">{title}</h3>
         <span className={`prec-chart__sum${flagged ? ' prec-flag' : ''}`}>{summary}</span>
       </div>
-      {children}
-      {legend}
-      {single && <p className="prec-chart__note">{NO_TREND}</p>}
+      {/* One reading is a dot, not a trend: show the value (header) and say why there is no chart. */}
+      {single ? <p className="prec-chart__note">{NO_TREND}</p> : <>{children}{legend}</>}
     </div>
   );
 }
