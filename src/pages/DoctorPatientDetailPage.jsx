@@ -794,6 +794,7 @@ export default function DoctorPatientDetailPage() {
               prescriptions={clinic.prescriptions}
               vitals={clinic.vitals}
               focusVisitId={focusVisitId}
+              notes={notes}
               onFocusHandled={handleFocusHandled}
               onReload={clinicRaw.reload}
             />
