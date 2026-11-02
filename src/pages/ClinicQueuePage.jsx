@@ -39,7 +39,7 @@ const apiError = (e, fallback) => {
 };
 const doctorLabel = (d) => `Dr. ${[d.firstName, d.lastName].filter(Boolean).join(' ') || d.name || ''}`.trim();
 
-function QueueCard({ entry, now, busy, onCheckIn, onVitals }) {
+function QueueCard({ entry, now, busy, onCheckIn, onVitals, onStart }) {
   const status = String(entry.status || '').toUpperCase();
   const long = isLongWait(entry, now);
   const wait = waitMinutes(entry, now);
@@ -83,6 +83,10 @@ function QueueCard({ entry, now, busy, onCheckIn, onVitals }) {
             onClick={() => onVitals(entry)}
             aria-label={`${entry.vitalsRecorded ? 'Record again, vitals' : 'Record vitals'} for ${entry.patientName || 'patient'}`}>
             {entry.vitalsRecorded ? 'Record again' : 'Record vitals'}
+          </button>
+          <button type="button" className="btn btn-primary btn-sm" disabled={busy}
+            onClick={() => onStart(entry)} aria-label={`Start consultation for ${entry.patientName || 'patient'}`}>
+            {busy ? 'Starting…' : 'Start consultation'}
           </button>
         </div>
       )}
@@ -224,6 +228,21 @@ export default function ClinicQueuePage() {
     }
   }
 
+  async function handleStart(entry) {
+    setBusyId(entry.appointmentId);
+    try {
+      await clinicQueueAPI.startConsultation(entry.appointmentId);
+      toast.success(`${entry.patientName || 'Patient'} is now in consultation`);
+    } catch (e) {
+      toast.error(e?.response?.status === 409
+        ? 'This patient is no longer waiting. Refreshing the queue.'
+        : apiError(e, 'Could not start the consultation. Please try again.'));
+    } finally {
+      setBusyId(null);
+      load(true);
+    }
+  }
+
   const isToday = date === todayIso();
   const unknownCount = buckets.other.length;
 
@@ -232,7 +251,7 @@ export default function ClinicQueuePage() {
       <div className="page-header fade-in-up">
         <div>
           <div className="page-title">Today's clinic</div>
-          <div className="page-subtitle">Check patients in, record vitals and add walk-ins</div>
+          <div className="page-subtitle">Check patients in, record vitals, start consultations and add walk-ins</div>
         </div>
         <div className="page-actions">
           <button type="button" className="btn btn-primary" onClick={() => setPickingPatient(true)}>
@@ -303,7 +322,7 @@ export default function ClinicQueuePage() {
                         {buckets[c.key].map((e) => (
                           <QueueCard key={e.appointmentId} entry={e} now={now}
                             busy={busyId === e.appointmentId}
-                            onCheckIn={handleCheckIn} onVitals={setVitalsFor} />
+                            onCheckIn={handleCheckIn} onVitals={setVitalsFor} onStart={handleStart} />
                         ))}
                       </ul>
                     )}
