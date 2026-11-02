@@ -17,6 +17,9 @@ export const clinicQueueAPI = {
   // POST /api/clinic/queue/check-in {appointmentId} -> QueueEntry (409 if already arrived/closed)
   checkIn: (appointmentId) => api.post('/clinic/queue/check-in', { appointmentId }),
 
+  // POST /api/clinic/queue/start-consultation {appointmentId} -> QueueEntry (ARRIVED -> IN_CONSULTATION; 409 otherwise)
+  startConsultation: (appointmentId) => api.post('/clinic/queue/start-consultation', { appointmentId }),
+
   // POST /api/clinic/queue/walk-in {patientId, doctorId, reason?} -> QueueEntry
   walkIn: ({ patientId, doctorId, reason }) =>
     api.post('/clinic/queue/walk-in', { patientId, doctorId, ...(reason && { reason }) }),
