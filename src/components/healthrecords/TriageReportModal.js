@@ -15,6 +15,7 @@ import { useAuth } from '../../context/AuthContext';
 import { resolveNavigatorId } from '../../utils/currentNavigator';
 import PatientConfoundsTab from './PatientConfoundsTab';
 import { buildPrintHtml } from '../../utils/triageReportPrint';
+import { systemDisplayName } from '../../utils/systemLabels';
 import { useReportConfig } from '../../utils/reportConfig';
 import {
   buildConvergence,
@@ -1137,7 +1138,7 @@ function DeterministicMarkersTab({ m3, triage, readOnly = false }) {
           </div>
           {Object.entries(m3.systems).map(([sys, sev]) => (
             <div key={sys} className="rpt-mrow">
-              <div className="rpt-mn">{sys.charAt(0) + sys.slice(1).toLowerCase()}</div>
+              <div className="rpt-mn">{systemDisplayName(sys)}</div>
               <div className="rpt-mv" />
               {/* Empty cell (not .rpt-ref, whose ::before adds a "ref " prefix):
                   keeps the badge in the same grid column as the marker rows. */}
@@ -1176,7 +1177,7 @@ function DeterministicMarkersTab({ m3, triage, readOnly = false }) {
             name={(m.name || m.code || '—').toUpperCase()}
             value={m.value ?? '—'}
             unit={m.unit}
-            refText={m.range || (m.system ? m.system.charAt(0) + m.system.slice(1).toLowerCase() : '—')}
+            refText={m.range || (m.system ? systemDisplayName(m.system) : '—')}
             badge={m.notCounted
               ? <span><Badge level={sevBadgeLevel(m.severity)} label={m.severity || '—'} /> <span style={{ fontSize:10.5, color:'var(--rpt-ink-4)' }}>not counted</span></span>
               : <Badge level={sevBadgeLevel(m.severity)} label={m.severity || '—'} />}
