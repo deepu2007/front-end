@@ -47,6 +47,29 @@ cannot be relied on — both incidents above turned on exactly that.
 If work genuinely depends on an unmerged PR, say so in the body and let the
 dependency be a merge-order note. Do not encode it as the base branch.
 
+## UI enhancements
+
+**The bar is Linear's website or Apple Notes: simple purpose, simple
+architecture, simple design, simple implementation.** Every decision should
+improve the user experience (UX), developer experience (DX) and agent
+experience (AX) at once, without breaking anything.
+
+- Cut taglines, helper text and secondary labels. If a screen needs them to
+  make sense, fix the layout instead.
+- Prefer deleting to adding: fewer elements, fewer classes, fewer props.
+- Reuse the shared classes in `src/index.css`; no new patterns when an existing
+  one fits.
+- AX: keep semantic HTML, real labels/roles and stable names so agents (and
+  assistive tech) can read and drive the screen.
+
+### Design approval comes before implementation
+
+**For every UI enhancement, share the design idea as a screenshot and get the
+user's approval before writing the implementation.** Render a quick mock
+(static HTML using the real tokens from `src/index.css`, shot with Playwright
+at `deviceScaleFactor: 2`), show it, and wait for a yes. Do not build first and
+show afterwards. Revise the mock until approved; only then implement.
+
 ## Styling
 
 `PREVIU_DESIGN_TOKENS.md` is the authoritative reference and its rules are
