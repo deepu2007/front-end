@@ -36,6 +36,7 @@
 // once, as custom properties on :root inside the document, below.
 
 import { isClinicalDetailEnabled } from './reportConfig';
+import { systemDisplayName, systemOrganWord } from './systemLabels';
 import {
   buildActionPlan,
   buildConvergence,
@@ -134,10 +135,8 @@ const SEVERITY_KEY = [
 ];
 
 // Body systems, as the reader meets them.
-const SYSTEM_LABEL = { HEMATOLOGIC: 'Haematologic', HEMATOLOGICAL: 'Haematologic' };
-const systemLabel = (s) => SYSTEM_LABEL[String(s).toUpperCase()] || cap(s);
-const SYSTEM_ORGAN = { RENAL: 'kidney', HEPATIC: 'liver', THYROID: 'thyroid', METABOLIC: 'metabolic',
-  CARDIOVASCULAR: 'heart', HEMATOLOGIC: 'blood', HAEMATOLOGIC: 'blood', NUTRITIONAL: 'nutrient' };
+// (names live in systemLabels.js, shared with the on-screen Organ Systems panel)
+const systemLabel = systemDisplayName;
 
 const joinList = (items) => (items.length <= 1 ? items.join('') : `${items.slice(0, -1).join(', ')}, ${items[items.length - 1]}`);
 
@@ -245,7 +244,7 @@ export const buildPatientPrintHtml = ({
 
   const systems = Object.entries(m3.systems || {});
   const calmSystems = systems.filter(([, sev]) => levelWord(sev) === 'OPTIMAL')
-    .map(([s]) => SYSTEM_ORGAN[String(s).toUpperCase()] || String(s).toLowerCase());
+    .map(([s]) => systemOrganWord(s));
 
   // The ring: a health score out of 100. The triage's consensus risk score runs
   // the other way (higher = riskier), so it is inverted. Without a risk score
