@@ -33,8 +33,11 @@ jobs:
         with:
           node-version: '20'
 
+      # Push/PR runs skip the Claude-backed suites (llmclient, biomarker, layer9,
+      # chat, layer11): each triage is ~20 Sonnet calls on the QA backend's key.
+      # The nightly schedule and manual dispatch run everything.
       - name: Run tests
-        run: node tests/run.js
+        run: node tests/run.js ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && 'all' || '' }}
         env:
           PREVIU_API_URL:   ${{ secrets.PREVIU_API_URL }}
           DOCTOR_EMAIL:     ${{ secrets.DOCTOR_EMAIL }}

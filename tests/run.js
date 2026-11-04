@@ -4,7 +4,8 @@
 //
 // Requirements: Node 18+ (built-in fetch). No npm install needed.
 // Usage:
-//   node tests/run.js                  — run all suites
+//   node tests/run.js                  — run every suite EXCEPT the Claude-backed ones
+//   node tests/run.js all              — run every suite, Claude-backed included
 //   node tests/run.js auth             — run one suite by name
 //   node tests/run.js llmclient layer9 — run multiple suites
 //
@@ -83,10 +84,18 @@ const ALL_SUITES = {
 };
 
 // ── Parse CLI args ────────────────────────────────────────────────────────────
+// Suites that POST to /triage/cardiac or /chat/message, so each run bills the
+// backend's Anthropic key (a full-panel triage is ~20 Sonnet calls). They run
+// only when named explicitly or via `all` — CI does that on the nightly
+// schedule and workflow_dispatch, not on every push/PR.
+const CLAUDE_SUITES = ['llmclient', 'biomarker', 'layer9', 'chat', 'layer11'];
+
 const args = process.argv.slice(2).map(a => a.toLowerCase());
 let suitesToRun;
 
 if (args.length === 0) {
+  suitesToRun = Object.entries(ALL_SUITES).filter(([name]) => !CLAUDE_SUITES.includes(name));
+} else if (args.includes('all')) {
   suitesToRun = Object.entries(ALL_SUITES);
 } else {
   suitesToRun = args.map(name => {
