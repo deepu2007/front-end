@@ -1,0 +1,61 @@
+LOTUS PATHOLOGY CENTRE
+NABL Accredited | Reg. No. SYN-611238
+*** SYNTHETIC TEST REPORT - NOT A REAL PATIENT ***
+
+Name : Arjun Sharma(21Y/F)  Sample ID : 6112380465  Mobile : 9399712866  Email : arjun.sharma33@example.com  UHID : UHID68238464  Address : Flat 23, Cedar Villas, Temple Street, Chennai 600020  Date : 26/08/2026 08:51  Referred By : Dr. Das
+
+COMPLETE BLOOD COUNT (CBC)
+------------------------------------------------------------------------------
+Investigation                              Result  Unit          Reference Range
+Total RBC Count                              2.53 L million/cumm  4.00 - 5.50
+PCV                                          46.8   %             36.0 - 50.0
+MCH                                          30.2   pg            27.0 - 32.0
+MCHC                                        101.4 H g/dL          31.5 - 36.0
+RDW-CV                                       13.1   %             11.5 - 14.5
+WBC Count                                   26935 H /cumm         4000 - 11000
+Neutrophils                                    61   %             40 - 70
+Lymphocytes                                    34   %             20 - 40
+Eosinophils                                     9 H %             1 - 6
+Monocytes                                       3   %             2 - 10
+Absolute Neutrophil Count                    6948   /cumm         2000 - 7000
+Absolute Lymphocyte Count                    4673 H /cumm         1000 - 3000
+Eosinophils (Absolute)                        342   /cumm         20 - 500
+Absolute Monocyte Count                        75 L /cumm         200 - 800
+Absolute Basophil Count                        81   /cumm         0 - 100
+PDW                                           6.1 L fL            9.0 - 17.0
+
+CARDIAC RISK MARKERS
+------------------------------------------------------------------------------
+Investigation                              Result  Unit          Reference Range
+C-Reactive Protein (hsCRP)                   0.13 L mg/L          0.20 - 3.00
+Homocysteine                                 19.4 H µmol/L        5.0 - 15.0
+Troponin I                                  0.000   ng/mL         0.000 - 0.040
+CK-MB                                          17   U/L           5 - 25
+BNP                                             4 L pg/mL         5 - 100
+
+SEROLOGY
+------------------------------------------------------------------------------
+Investigation                              Result  Unit          Reference Range
+HBsAg                                   Non-Reactive                 Non-Reactive
+
+URINE ROUTINE EXAMINATION
+------------------------------------------------------------------------------
+Investigation                              Result  Unit          Reference Range
+Specific Gravity                            1.026                 1.005 - 1.030
+pH (Urine)                                    6.1                 5.0 - 7.5
+Urine Protein                                 Nil                 Nil
+Sugar (Urine)                                 Nil                 Nil
+Urine Ketones                              Absent                 Absent
+Blood (Urine)                              Absent                 Absent
+Urine Nitrite                            Positive *               Negative
+Leukocyte Esterase (Urine)               Negative                 Negative
+Urine Bilirubin                          Negative                 Negative
+Pus Cells (Urine)                             0-1   /HPF          0-5
+Epithelial Cells (Urine)                      1-2   /HPF          0-5
+Casts (Urine)                           Hyaline 0-1 *               Nil
+Bacteria (Urine)                           Absent                 Absent
+
+Clinical correlation advised. Values in the grey zone (TSH 4.0 - 10.0) should be repeated after 6 weeks.
+
+*** End of Report ***
+Results should be interpreted in clinical context. Reference ranges are lab specific.

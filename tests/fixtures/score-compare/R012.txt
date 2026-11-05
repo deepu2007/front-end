@@ -1,0 +1,44 @@
+LOTUS PATHOLOGY CENTRE
+NABL Accredited | Reg. No. SYN-273144
+*** SYNTHETIC TEST REPORT - NOT A REAL PATIENT ***
+
+Patient Name : Rahul Menon  |  Age/Sex : 60Y / M
+Sample ID : 2731440265  |  Mobile No : 9910467944
+Email Id : rahul.menon47@example.com  |  UHID : UHID20393771
+Address : Flat 29, Maple Court, Park Street, Pune 411001
+Collected : 16/01/2026 09:38  |  Ref. By : Dr. Reddy
+
+KIDNEY FUNCTION TEST
+------------------------------------------------------------------------------
+Uric Acid                    4.0  mg/dL    (3.5 - 7.0)      |  Serum Creatinine            1.93H mg/dL    (0.60 - 1.20)
+   prev Uric Acid: 3.2
+Urea Nitrogen, Blood          39H mg/dL    (7 - 20)      |  eGFR                         114  mL/min/1.73m²(90 - 125)
+
+----- Page 1 of 2 -----
+Patient Name : Rahul Menon   Sample ID : 2731440265
+Lotus Pathology Centre  |  Lab Director: Dr. A. Verma, MD (Pathology)
+This is a computer generated report. Results relate only to the sample tested.
+
+   prev Urea Nitrogen, Blood: 42
+
+Interpretation: Desirable < 200 mg/dL, Borderline High 200 - 239 mg/dL, High >= 240 mg/dL. LDL goal < 100 mg/dL.
+
+THYROID PROFILE
+------------------------------------------------------------------------------
+TSH                         1.45  µIU/mL   (0.50 - 4.00)      |  T3 Total                    1.18  ng/mL    (0.87 - 1.78)
+   prev TSH: 1.35
+T4 Total                    5.15L µg/dL    (5.48 - 14.28)      |  FT3                         3.16  pg/mL    (2.30 - 4.20)
+   prev T4 Total: 4.71
+Free T4                     2.09H ng/dL    (0.80 - 1.80)
+   prev Free T4: 2.37
+
+Interpretation: Desirable < 200 mg/dL, Borderline High 200 - 239 mg/dL, High >= 240 mg/dL. LDL goal < 100 mg/dL.
+
+URINE MICROALBUMIN
+------------------------------------------------------------------------------
+Urine Albumin/Creatinine    14.2  mg/g     (0.0 - 29.0)
+
+Comments: Vitamin D deficiency < 20 ng/mL, insufficiency 20 - 29 ng/mL, sufficiency 30 - 100 ng/mL.
+
+*** End of Report ***
+Results should be interpreted in clinical context. Reference ranges are lab specific.

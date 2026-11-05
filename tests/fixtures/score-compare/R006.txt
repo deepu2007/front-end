@@ -1,0 +1,89 @@
+SUNRISE DIAGNOSTICS
+NABL Accredited | Reg. No. SYN-119446
+*** SYNTHETIC TEST REPORT - NOT A REAL PATIENT ***
+
+Name : Diya Khan(74Y/M)  Sample ID : 1194466173  Mobile : 9799516531  Email : diya.khan48@example.com  UHID : UHID93332478  Address : Flat 35, Maple Court, Park Street, Kochi 682016  Date : 19/01/2026 09:45  Referred By : Dr. Das
+
+THYROID PROFILE
+------------------------------------------------------------------------------
+TSH
+Method : Immunoturbidimetry
+4.21 H    µIU/mL    0.50 - 4.00
+Previous result: 5.30 on 16/11/2025
+Triiodothyronine (T3)
+Method : Photometry
+1.43    ng/mL    0.87 - 1.78
+Thyroxine (T4)
+Method : Electrical Impedance
+8.26    µg/dL    5.48 - 14.28
+Previous result: 7.05 on 15/02/2025
+Free Triiodothyronine
+Method : Immunoturbidimetry
+3.83    pg/mL    2.30 - 4.20
+Previous result: 2.99 on 11/11/2025
+Free T4
+1.42    ng/dL    0.80 - 1.80
+
+Method note: eGFR calculated using CKD-EPI 2021. Stage 3 CKD: 30 - 59 mL/min/1.73m2.
+
+
+----- Page 1 of 2 -----
+Patient Name : Diya Khan   Sample ID : 1194466173
+Sunrise Diagnostics  |  Lab Director: Dr. A. Verma, MD (Pathology)
+This is a computer generated report. Results relate only to the sample tested.
+
+CARDIAC RISK MARKERS
+------------------------------------------------------------------------------
+High Sensitivity C-Reactive Protein
+Method : Electrical Impedance
+2.41    mg/L    0.20 - 3.00
+Previous result: 2.80 on 22/11/2025
+Homocysteine
+Method : Electrical Impedance
+20.7 H    µmol/L    5.0 - 15.0
+Previous result: 23.9 on 20/12/2025
+Troponin I
+Method : HPLC
+0.013    ng/mL    0.000 - 0.040
+Previous result: 0.010 on 11/09/2025
+Creatine Kinase MB (CK-MB)
+Method : IFCC
+5    U/L    5 - 25
+Previous result: 5 on 18/11/2025
+BNP
+Method : IFCC
+126 H    pg/mL    5 - 100
+Previous result: 129 on 01/01/2025
+
+Clinical correlation advised. Values in the grey zone (TSH 4.0 - 10.0) should be repeated after 6 weeks.
+
+URINE ROUTINE EXAMINATION
+------------------------------------------------------------------------------
+pH
+Method : Immunoturbidimetry
+6.1        5.0 - 7.5
+Protein
+Method : Immunoturbidimetry
+Nil        Nil
+Glucose
+Nil        Nil
+Blood
+Absent        Absent
+Nitrite
+Method : Photometry
+Negative        Negative
+Pus Cells
+4-6 *    /HPF    0-5
+Epithelial Cells
+Method : Photometry
+1-2    /HPF    0-5
+Casts
+Method : Photometry
+Nil        Nil
+Bacteria
+Absent        Absent
+
+Note: Fasting glucose 100 - 125 mg/dL indicates impaired fasting glucose; >= 126 mg/dL suggestive of diabetes. HbA1c >= 6.5 %.
+
+*** End of Report ***
+Results should be interpreted in clinical context. Reference ranges are lab specific.

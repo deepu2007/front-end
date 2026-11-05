@@ -1,0 +1,89 @@
+MERIDIAN CLINICAL LABORATORY
+NABL Accredited | Reg. No. SYN-658350
+*** SYNTHETIC TEST REPORT - NOT A REAL PATIENT ***
+
+Patient Name : Karan Sharma  |  Age/Sex : 36Y / F
+Sample ID : 6583507949  |  Mobile No : 9526642612
+Email Id : karan.sharma78@example.com  |  UHID : UHID97969902
+Address : Flat 40, Cedar Villas, Park Street, Kochi 682016
+Collected : 15/03/2026 07:02  |  Ref. By : Dr. Menon
+
+LIVER FUNCTION TEST
+------------------------------------------------------------------------------
+Bilirubin Total
+1.61 H    mg/dL    0.20 - 1.20
+Previous result: 1.92 on 13/11/2025
+SGOT
+25    U/L    10 - 40
+Previous result: 28 on 17/08/2025
+Alanine Aminotransferase (ALT/SGPT)
+Method : Photometry
+18    U/L    10 - 40
+Previous result: 17 on 04/06/2025
+Alkaline Phosphatase (ALP)
+Method : IFCC
+138 H    U/L    43 - 115
+Gamma Glutamyl Transferase (GGT)
+Method : HPLC
+90 H    U/L    10 - 55
+Previous result: 75 on 26/07/2025
+
+Note: Fasting glucose 100 - 125 mg/dL indicates impaired fasting glucose; >= 126 mg/dL suggestive of diabetes. HbA1c >= 6.5 %.
+
+KIDNEY FUNCTION TEST
+------------------------------------------------------------------------------
+Uric Acid
+Method : CLIA
+4.8    mg/dL    3.5 - 7.0
+Serum Creatinine
+Method : ECLIA
+0.89    mg/dL    0.60 - 1.20
+BUN
+Method : Calculated
+33 H    mg/dL    7 - 20
+eGFR
+Method : Enzymatic
+107    mL/min/1.73m²    90 - 125
+
+Clinical correlation advised. Values in the grey zone (TSH 4.0 - 10.0) should be repeated after 6 weeks.
+
+
+----- Page 1 of 2 -----
+Patient Name : Karan Sharma   Sample ID : 6583507949
+Meridian Clinical Laboratory  |  Lab Director: Dr. A. Verma, MD (Pathology)
+This is a computer generated report. Results relate only to the sample tested.
+
+GLUCOSE & DIABETES PROFILE
+------------------------------------------------------------------------------
+Fasting Blood Sugar
+Method : HPLC
+93    mg/dL    70 - 99
+Previous result: 102 on 21/02/2025
+Post Prandial Glucose (PPBS)
+Method : CLIA
+79 L    mg/dL    90 - 139
+Insulin - Fasting
+Method : CLIA
+8.4    µIU/mL    2.5 - 12.0
+Previous result: 6.8 on 06/09/2025
+HOMA-IR
+Method : Immunoturbidimetry
+0.38 L        0.50 - 2.00
+Previous result: 0.40 on 04/09/2025
+
+Interpretation: Desirable < 200 mg/dL, Borderline High 200 - 239 mg/dL, High >= 240 mg/dL. LDL goal < 100 mg/dL.
+
+IRON STUDIES
+------------------------------------------------------------------------------
+Iron, Serum
+Method : Immunoturbidimetry
+280 H    µg/dL    70 - 180
+Previous result: 231 on 19/01/2025
+TIBC
+Method : Enzymatic
+374    µg/dL    250 - 400
+
+Clinical correlation advised. Values in the grey zone (TSH 4.0 - 10.0) should be repeated after 6 weeks.
+
+*** End of Report ***
+Results should be interpreted in clinical context. Reference ranges are lab specific.

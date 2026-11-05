@@ -1,0 +1,38 @@
+MERIDIAN CLINICAL LABORATORY
+NABL Accredited | Reg. No. SYN-708040
+*** SYNTHETIC TEST REPORT - NOT A REAL PATIENT ***
+
+Name : Neha Iyer(50Y/F)  Sample ID : 7080401580  Mobile : 9985963193  Email : neha.iyer81@example.com  UHID : UHID35327877  Address : Flat 3, Orchid Heights, Temple Street, Bengaluru 560001  Date : 09/05/2026 07:11  Referred By : Dr. Khan
+
+GLUCOSE & DIABETES PROFILE
+------------------------------------------------------------------------------
+Fasting Blood Sugar : 143 mg/dL [H]  (Ref: 70 - 99)
+HbA1c : 5.4 %  (Ref: 4.6 - 5.6)  (prev: 6.4)
+HOMA-IR : 2.98  [H]  (Ref: 0.50 - 2.00)  (prev: 2.45)
+
+THYROID PROFILE
+------------------------------------------------------------------------------
+TSH - Ultrasensitive : 1.22 µIU/mL  (Ref: 0.50 - 4.00)
+T3 Total : 1.59 ng/mL  (Ref: 0.87 - 1.78)
+Thyroxine (T4) : 5.76 µg/dL  (Ref: 5.48 - 14.28)  (prev: 4.52)
+Free T3 : 2.33 pg/mL  (Ref: 2.30 - 4.20)
+Free T4 : 2.01 ng/dL [H]  (Ref: 0.80 - 1.80)
+
+Note: Fasting glucose 100 - 125 mg/dL indicates impaired fasting glucose; >= 126 mg/dL suggestive of diabetes. HbA1c >= 6.5 %.
+
+CARDIAC RISK MARKERS
+------------------------------------------------------------------------------
+hs-CRP : 1.16 mg/L  (Ref: 0.20 - 3.00)  (prev: 1.48)
+Homocysteine : 13.8 µmol/L  (Ref: 5.0 - 15.0)
+Troponin I : 0.018 ng/mL  (Ref: 0.000 - 0.040)  (prev: 0.020)
+Creatine Kinase MB (CK-MB) : 33 U/L [H]  (Ref: 5 - 25)  (prev: 27)
+BNP : 25 pg/mL  (Ref: 5 - 100)
+
+Method note: eGFR calculated using CKD-EPI 2021. Stage 3 CKD: 30 - 59 mL/min/1.73m2.
+
+URINE MICROALBUMIN
+------------------------------------------------------------------------------
+Microalbumin/Creatinine Ratio : 20.9 mg/g  (Ref: 0.0 - 29.0)
+
+*** End of Report ***
+Results should be interpreted in clinical context. Reference ranges are lab specific.

@@ -1,0 +1,125 @@
+METROPATH REFERENCE LABS
+NABL Accredited | Reg. No. SYN-401692
+*** SYNTHETIC TEST REPORT - NOT A REAL PATIENT ***
+
+Name : Priya Gupta(44Y/M)  Sample ID : 4016925462  Mobile : 9223848369  Email : priya.gupta70@example.com  UHID : UHID31633991  Address : Flat 35, Palm Grove Apartments, MG Road, Kochi 682016  Date : 08/09/2026 07:56  Referred By : Dr. Patel
+
+COMPLETE BLOOD COUNT (CBC)
+------------------------------------------------------------------------------
+RBC Count
+4.55    10^6/µL    4.00 - 5.50
+Previous result: 5.11 on 06/11/2025
+Packed Cell Volume (PCV)
+Method : IFCC
+41.1    %    36.0 - 50.0
+Previous result: 37.5 on 01/05/2025
+Mean Corpuscular Hb (MCH)
+27.6    pg    27.0 - 32.0
+Previous result: 26.3 on 07/01/2025
+MCHC
+Method : CLIA
+328    g/L    315 - 360
+Previous result: 300 on 09/04/2025
+Red Cell Distribution Width
+Method : Calculated
+13.9    %    11.5 - 14.5
+Previous result: 14.7 on 18/10/2025
+Total Leukocyte Count (TLC)
+12.5 H    10^3/µL    4.00 - 11.0
+Neutrophils
+Method : Calculated
+65    %    40 - 70
+Lymphocytes %
+Method : Enzymatic
+13 L    %    20 - 40
+Eosinophils
+Method : HPLC
+4    %    1 - 6
+Previous result: 4 on 02/11/2025
+Monocytes
+Method : Immunoturbidimetry
+13 H    %    2 - 10
+Absolute Neutrophil Count
+11.8 H    10^3/µL    2.00 - 7.00
+Previous result: 11.6 on 01/11/2025
+Absolute Lymphocyte Count
+Method : Calculated
+1.02    10^3/µL    1.00 - 3.00
+Eosinophils (Absolute)
+Method : Electrical Impedance
+0.184    10^3/µL    0.0200 - 0.500
+Previous result: 0.230 on 09/09/2025
+Absolute Monocyte Count
+Method : CLIA
+0.477    10^3/µL    0.200 - 0.800
+Absolute Basophil Count
+0.00600    10^3/µL    0 - 0.100
+PLT Count
+Method : Enzymatic
+77.8 L    10^3/µL    150 - 410
+Previous result: 87.5 on 28/02/2025
+MPV
+Method : CLIA
+8.4    fL    7.5 - 11.5
+Previous result: 9.1 on 10/07/2025
+Platelet Distribution Width (PDW)
+8.3 L    %    9.0 - 17.0
+
+Comments: Vitamin D deficiency < 20 ng/mL, insufficiency 20 - 29 ng/mL, sufficiency 30 - 100 ng/mL.
+
+LIVER FUNCTION TEST
+------------------------------------------------------------------------------
+Bilirubin Total
+Method : Immunoturbidimetry
+11.1    µmol/L    3.42 - 20.5
+Previous result: 10.8 on 20/08/2025
+AST (SGOT)
+Method : Calculated
+3 L    U/L    10 - 40
+Previous result: 3 on 26/08/2025
+Alkaline Phosphatase (ALP)
+Method : Enzymatic
+107    U/L    43 - 115
+Previous result: 110 on 28/07/2025
+Gamma Glutamyl Transferase (GGT)
+Method : Calculated
+12    U/L    10 - 55
+Previous result: 14 on 04/07/2025
+
+Interpretation: Desirable < 200 mg/dL, Borderline High 200 - 239 mg/dL, High >= 240 mg/dL. LDL goal < 100 mg/dL.
+
+THYROID PROFILE
+------------------------------------------------------------------------------
+Thyroid Stimulating Hormone (TSH)
+Method : HPLC
+2.63    mIU/L    0.50 - 4.00
+Previous result: 2.17 on 09/02/2025
+T3 Total
+Method : Photometry
+96.0    ng/dL    87.0 - 178
+Previous result: 117 on 18/04/2025
+T4 Total
+Method : Photometry
+167    nmol/L    70.5 - 184
+Free Triiodothyronine
+3.80    pg/mL    2.30 - 4.20
+Previous result: 4.63 on 11/09/2025
+Free T4
+Method : ECLIA
+0.63 L    ng/dL    0.80 - 1.80
+
+Note: Fasting glucose 100 - 125 mg/dL indicates impaired fasting glucose; >= 126 mg/dL suggestive of diabetes. HbA1c >= 6.5 %.
+
+IRON STUDIES
+------------------------------------------------------------------------------
+Iron, Serum
+84    µg/dL    70 - 180
+Previous result: 73 on 11/01/2025
+Total Iron Binding Capacity
+Method : HPLC
+260    µg/dL    250 - 400
+
+Note: Fasting glucose 100 - 125 mg/dL indicates impaired fasting glucose; >= 126 mg/dL suggestive of diabetes. HbA1c >= 6.5 %.
+
+*** End of Report ***
+Results should be interpreted in clinical context. Reference ranges are lab specific.

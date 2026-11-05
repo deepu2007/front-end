@@ -1,0 +1,56 @@
+MERIDIAN CLINICAL LABORATORY
+NABL Accredited | Reg. No. SYN-178004
+*** SYNTHETIC TEST REPORT - NOT A REAL PATIENT ***
+
+Patient Name : Rohan Iyer
+Age / Sex    : 27 Years / Female
+Sample ID    : 1780042404    Ph: 9863322676
+Email        : rohan.iyer97@example.com
+UHID         : UHID82345463
+Address      : Flat 10, Orchid Heights, Temple Street, Bengaluru 560001
+Collected    : 03/08/2026 09:23
+Referred By  : Dr. Menon
+
+COMPLETE BLOOD COUNT (CBC)
+------------------------------------------------------------------------------
+Haemoglobin : 12.3 g/dL  (Ref: 12.0 - 16.5)
+RBC Count : 8.58 million/cumm [H]  (Ref: 4.00 - 5.50)
+PCV : 45.4 %  (Ref: 36.0 - 50.0)
+MCV : 84.1 fL  (Ref: 80.0 - 100.0)
+MCH : 30.1 pg  (Ref: 27.0 - 32.0)
+MCHC : 26.1 g/dL [L]  (Ref: 31.5 - 36.0)
+RDW : 12.6 %  (Ref: 11.5 - 14.5)
+Total WBC Count : 6403 /cumm  (Ref: 4000 - 11000)
+Lymphocytes : 51 % [H]  (Ref: 20 - 40)
+Eosinophils : 5 %  (Ref: 1 - 6)
+Monocytes : 3 %  (Ref: 2 - 10)
+Basophils : 1 %  (Ref: 0 - 1)
+Absolute Neutrophil Count : 4388 /cumm  (Ref: 2000 - 7000)
+Absolute Lymphocyte Count : 2848 /cumm  (Ref: 1000 - 3000)
+Absolute Eosinophil Count : 7 /cumm [L]  (Ref: 20 - 500)
+Absolute Monocyte Count : 413 /cumm  (Ref: 200 - 800)
+Platelet Count : 150648 /cumm  (Ref: 150000 - 410000)
+MPV : 11.5 fL  (Ref: 7.5 - 11.5)
+
+GLUCOSE & DIABETES PROFILE
+------------------------------------------------------------------------------
+FBS : 77 mg/dL  (Ref: 70 - 99)
+Post Prandial Glucose (PPBS) : 354 mg/dL [H]  (Ref: 90 - 139)
+Glycosylated Haemoglobin (HbA1c) : 8.9 % [H]  (Ref: 4.6 - 5.6)
+Insulin - Fasting : 5.0 µIU/mL  (Ref: 2.5 - 12.0)
+HOMA-IR : 0.35  [L]  (Ref: 0.50 - 2.00)
+
+Comments: Vitamin D deficiency < 20 ng/mL, insufficiency 20 - 29 ng/mL, sufficiency 30 - 100 ng/mL.
+
+IRON STUDIES
+------------------------------------------------------------------------------
+Iron : 241 µg/dL [H]  (Ref: 70 - 180)
+Total Iron Binding Capacity : 254 µg/dL  (Ref: 250 - 400)
+Ferritin : 228.9 ng/mL  (Ref: 30.0 - 250.0)
+
+URINE MICROALBUMIN
+------------------------------------------------------------------------------
+Urine Albumin/Creatinine Ratio (UACR) : 23.5 mg/g  (Ref: 0.0 - 29.0)
+
+*** End of Report ***
+Results should be interpreted in clinical context. Reference ranges are lab specific.

@@ -1,0 +1,128 @@
+MERIDIAN CLINICAL LABORATORY
+NABL Accredited | Reg. No. SYN-531865
+*** SYNTHETIC TEST REPORT - NOT A REAL PATIENT ***
+
+Patient Name : Imran Reddy
+Age / Sex    : 59 Years / Female
+Sample ID    : 5318655358    Ph: 9485751938
+Email        : imran.reddy30@example.com
+UHID         : UHID22161862
+Address      : Flat 16, Cedar Villas, MG Road, Chennai 600020
+Collected    : 04/09/2026 07:14
+Referred By  : Dr. Nair
+
+COMPLETE BLOOD COUNT (CBC)
+------------------------------------------------------------------------------
+Haemoglobin
+Method : CLIA
+18.5 H    g/dL    12.0 - 16.5
+Previous result: 21.0 on 07/12/2025
+RBC Count
+4.18    million/cumm    4.00 - 5.50
+Previous result: 4.49 on 04/05/2025
+Mean Corpuscular Volume (MCV)
+66.1 L    fL    80.0 - 100.0
+MCH
+Method : Calculated
+31.1    pg    27.0 - 32.0
+Previous result: 33.3 on 17/08/2025
+Mean Corpuscular Hb Conc. (MCHC)
+Method : Electrical Impedance
+43.7 H    g/dL    31.5 - 36.0
+RDW-CV
+Method : CLIA
+13.9    %    11.5 - 14.5
+Previous result: 15.1 on 15/11/2025
+Total WBC Count
+Method : Immunoturbidimetry
+8151    /cumm    4000 - 11000
+Previous result: 6934 on 22/07/2025
+Lymphocytes
+Method : IFCC
+29    %    20 - 40
+Previous result: 31 on 13/06/2025
+Eosinophils
+Method : Electrical Impedance
+7 H    %    1 - 6
+Previous result: 7 on 19/12/2025
+Basophils
+2 H    %    0 - 1
+Absolute Neutrophil Count
+Method : Electrical Impedance
+1,663 L    /cumm    2000 - 7000
+Previous result: 1578 on 08/02/2025
+Absolute Lymphocyte Count
+Method : HPLC
+1125    /cumm    1000 - 3000
+Absolute Eosinophil Count
+Method : Photometry
+27    /cumm    20 - 500
+Previous result: 26 on 20/09/2025
+Platelets
+Method : Electrical Impedance
+201166    /cumm    150000 - 410000
+MPV
+Method : CLIA
+13.7 H    fL    7.5 - 11.5
+Previous result: 11.7 on 07/09/2025
+Platelet Distribution Width (PDW)
+Method : HPLC
+28.6 H    fL    9.0 - 17.0
+
+Note: Fasting glucose 100 - 125 mg/dL indicates impaired fasting glucose; >= 126 mg/dL suggestive of diabetes. HbA1c >= 6.5 %.
+
+LIPID PROFILE
+------------------------------------------------------------------------------
+Total Cholesterol
+173    mg/dL    130 - 200
+Triglycerides
+38 L    mg/dL    60 - 150
+Previous result: 43 on 24/09/2025
+LDL Cholesterol
+129    mg/dL    50 - 130
+Non HDL Cholesterol
+Method : Calculated
+137    mg/dL    80 - 160
+Apolipoprotein B (ApoB)
+Method : Electrical Impedance
+85    mg/dL    50 - 110
+Previous result: 81 on 12/08/2025
+
+Interpretation: Desirable < 200 mg/dL, Borderline High 200 - 239 mg/dL, High >= 240 mg/dL. LDL goal < 100 mg/dL.
+
+GLUCOSE & DIABETES PROFILE
+------------------------------------------------------------------------------
+Fasting Plasma Glucose (FBS)
+Method : Immunoturbidimetry
+134 H    mg/dL    70 - 99
+Previous result: 137 on 28/10/2025
+Glucose - 2 Hr Post Prandial
+Method : Photometry
+91    mg/dL    90 - 139
+HbA1c
+Method : ECLIA
+5.3    %    4.6 - 5.6
+Fasting Insulin
+9.6    µIU/mL    2.5 - 12.0
+HOMA IR Index
+Method : CLIA
+1.61        0.50 - 2.00
+Previous result: 1.75 on 18/02/2025
+
+Comments: Vitamin D deficiency < 20 ng/mL, insufficiency 20 - 29 ng/mL, sufficiency 30 - 100 ng/mL.
+
+VITAMIN PROFILE
+------------------------------------------------------------------------------
+25-Hydroxy Vitamin D
+Method : ECLIA
+38.5    ng/mL    30.0 - 80.0
+Previous result: 38.5 on 27/10/2025
+Vitamin B12
+Method : ECLIA
+805    pg/mL    300 - 900
+Previous result: 789 on 02/04/2025
+
+Clinical correlation advised. Values in the grey zone (TSH 4.0 - 10.0) should be repeated after 6 weeks.
+
+*** End of Report ***
+Results should be interpreted in clinical context. Reference ranges are lab specific.

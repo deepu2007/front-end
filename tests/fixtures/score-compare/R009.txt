@@ -1,0 +1,47 @@
+MERIDIAN CLINICAL LABORATORY
+NABL Accredited | Reg. No. SYN-647064
+*** SYNTHETIC TEST REPORT - NOT A REAL PATIENT ***
+
+Patient Name : Neha Gupta  |  Age/Sex : 77Y / M
+Sample ID : 6470646236  |  Mobile No : 9559431209
+Email Id : neha.gupta44@example.com  |  UHID : UHID80007380
+Address : Flat 26, Jasmine Residency, Park Street, Chennai 600020
+Collected : 08/04/2026 07:40  |  Ref. By : Dr. Sharma
+
+COMPLETE BLOOD COUNT (CBC)
+------------------------------------------------------------------------------
+Haemoglobin : 12.5 g/dL  (Ref: 12.0 - 16.5)
+RBC Count : 5.45 million/cumm  (Ref: 4.00 - 5.50)
+Packed Cell Volume (PCV) : 40.9 %  (Ref: 36.0 - 50.0)
+MCV : 91.5 fL  (Ref: 80.0 - 100.0)
+Mean Corpuscular Hb (MCH) : 29.4 pg  (Ref: 27.0 - 32.0)
+MCHC : 31.7 g/dL  (Ref: 31.5 - 36.0)
+Total WBC Count : 5237 /cumm  (Ref: 4000 - 11000)
+Neutrophils : 49 %  (Ref: 40 - 70)
+Lymphocytes : 42 % [H]  (Ref: 20 - 40)
+Eosinophils : 5 %  (Ref: 1 - 6)
+Monocytes : 3 %  (Ref: 2 - 10)
+Basophils : 1 %  (Ref: 0 - 1)
+Neutrophils (Absolute) : 2566 /cumm  (Ref: 2000 - 7000)
+Lymphocytes (Absolute) : 2200 /cumm  (Ref: 1000 - 3000)
+Absolute Eosinophil Count : 262 /cumm  (Ref: 20 - 500)
+Absolute Monocyte Count : 157 /cumm [L]  (Ref: 200 - 800)
+Absolute Basophil Count : 52 /cumm  (Ref: 0 - 100)
+Platelet Count : 190310 /cumm  (Ref: 150000 - 410000)
+Mean Platelet Volume (MPV) : 11.1 fL  (Ref: 7.5 - 11.5)
+Platelet Distribution Width (PDW) : 15.2 fL  (Ref: 9.0 - 17.0)
+
+Comments: Vitamin D deficiency < 20 ng/mL, insufficiency 20 - 29 ng/mL, sufficiency 30 - 100 ng/mL.
+
+CARDIAC RISK MARKERS
+------------------------------------------------------------------------------
+High Sensitivity C-Reactive Protein : 2.21 mg/L  (Ref: 0.20 - 3.00)
+Homocysteine : 10.5 µmol/L  (Ref: 5.0 - 15.0)
+Troponin I : 0.012 ng/mL  (Ref: 0.000 - 0.040)
+CK-MB : 24 U/L  (Ref: 5 - 25)
+BNP : 119 pg/mL [H]  (Ref: 5 - 100)
+
+Clinical correlation advised. Values in the grey zone (TSH 4.0 - 10.0) should be repeated after 6 weeks.
+
+*** End of Report ***
+Results should be interpreted in clinical context. Reference ranges are lab specific.

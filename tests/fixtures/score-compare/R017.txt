@@ -1,0 +1,44 @@
+MERIDIAN CLINICAL LABORATORY
+NABL Accredited | Reg. No. SYN-825570
+*** SYNTHETIC TEST REPORT - NOT A REAL PATIENT ***
+
+Patient Name : Kabir Das
+Age / Sex    : 32 Years / Male
+Sample ID    : 8255704185    Ph: 9262479686
+Email        : kabir.das80@example.com
+UHID         : UHID61429259
+Address      : Flat 10, Cedar Villas, Park Street, Kochi 682016
+Collected    : 13/09/2026 07:21
+Referred By  : Dr. Gupta
+
+GLUCOSE & DIABETES PROFILE
+------------------------------------------------------------------------------
+Fasting Blood Sugar : 46 mg/dL [L]  (Ref: 70 - 99)
+Post Prandial Glucose (PPBS) : 103 mg/dL  (Ref: 90 - 139)
+HbA1c : 5.5 %  (Ref: 4.6 - 5.6)
+Fasting Insulin : 10.2 µIU/mL  (Ref: 2.5 - 12.0)
+HOMA-IR : 1.81   (Ref: 0.50 - 2.00)
+
+VITAMIN PROFILE
+------------------------------------------------------------------------------
+Vitamin B12 : 230 pg/mL [L]  (Ref: 300 - 900)
+
+Note: Fasting glucose 100 - 125 mg/dL indicates impaired fasting glucose; >= 126 mg/dL suggestive of diabetes. HbA1c >= 6.5 %.
+
+IRON STUDIES
+------------------------------------------------------------------------------
+Iron : 162 µg/dL  (Ref: 70 - 180)
+Total Iron Binding Capacity : 359 µg/dL  (Ref: 250 - 400)
+Ferritin : 600.8 ng/mL [H]  (Ref: 30.0 - 250.0)
+
+Clinical correlation advised. Values in the grey zone (TSH 4.0 - 10.0) should be repeated after 6 weeks.
+
+CARDIAC RISK MARKERS
+------------------------------------------------------------------------------
+C-Reactive Protein (hsCRP) : 0.96 mg/L  (Ref: 0.20 - 3.00)
+Homocysteine, Serum : 13.5 µmol/L  (Ref: 5.0 - 15.0)
+CK-MB : 42 U/L [H]  (Ref: 5 - 25)
+B-type Natriuretic Peptide (BNP) : 12 pg/mL  (Ref: 5 - 100)
+
+*** End of Report ***
+Results should be interpreted in clinical context. Reference ranges are lab specific.

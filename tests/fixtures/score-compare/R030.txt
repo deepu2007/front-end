@@ -1,0 +1,91 @@
+METROPATH REFERENCE LABS
+NABL Accredited | Reg. No. SYN-448634
+*** SYNTHETIC TEST REPORT - NOT A REAL PATIENT ***
+
+Name : Kabir Das(34Y/M)  Sample ID : 4486348857  Mobile : 9802866052  Email : kabir.das91@example.com  UHID : UHID12529935  Address : Flat 16, Palm Grove Apartments, MG Road, Pune 411001  Date : 06/05/2026 10:07  Referred By : Dr. Nair
+
+LIPID PROFILE
+------------------------------------------------------------------------------
+Cholesterol - Total
+Method : Photometry
+268 H    mg/dL    130 - 200
+Previous result: 239 on 14/07/2025
+TG
+Method : CLIA
+294 H    mg/dL    60 - 150
+Previous result: 324 on 17/10/2025
+HDL  Cholesterol
+Method : IFCC
+95 H    MG/DL    35 - 70
+Previous result: 108 on 14/06/2025
+VLDL CHOLESTEROL
+Method : ECLIA
+59 H    mg/dL    5 - 30
+Previous result: 71 on 25/07/2025
+Non-HDL Cholesterol
+Method : Immunoturbidimetry
+173 H    mg/dl    80 - 160
+Previous result: 219 on 03/03/2025
+Apolipoprotein B (ApoB)
+Method : Photometry
+102    mg/dL    50 - 110
+
+Interpretation: Desirable < 200 mg/dL, Borderline High 200 - 239 mg/dL, High >= 240 mg/dL. LDL goal < 100 mg/dL.
+
+LIVER FUNCTION TEST
+------------------------------------------------------------------------------
+Bilirubin  - Total
+0.34    mg/dL    0.20 - 1.20
+Previous result: 0.39 on 10/03/2025
+SGOT
+29    U/L    10 - 40
+Previous result: 33 on 22/01/2025
+ALT  (SGPT)
+Method : Electrical Impedance
+5 L    U/L    10 - 40
+Alkaline Phosphatase (ALP)
+Method : IFCC
+138 H    U/L    43 - 115
+Previous result: 171 on 12/10/2025
+
+Clinical correlation advised. Values in the grey zone (TSH 4.0 - 10.0) should be repeated after 6 weeks.
+
+----- Page 1 of 2 -----
+Patient Name : Kabir Das   Sample ID : 4486348857
+MetroPath Reference Labs  |  Lab Director: Dr. A. Verma, MD (Pathology)
+This is a computer generated report. Results relate only to the sample tested.
+
+
+THYROID PROFILE
+------------------------------------------------------------------------------
+TSH
+0.77    µIU/ml    0.50 - 4.00
+Previous result: 0.71 on 07/05/2025
+T3 Total
+Method : Photometry
+1.59    ng/mL    0.87 - 1.78
+THYROXINE (T4)
+Method : Electrical Impedance
+8.17    ΜG/DL    5.48 - 14.28
+Previous result: 8.24 on 17/09/2025
+Free T4
+1.60    ng/dl    0.80 - 1.80
+Previous result: 1.83 on 04/07/2025
+
+Comments: Vitamin D deficiency < 20 ng/mL, insufficiency 20 - 29 ng/mL, sufficiency 30 - 100 ng/mL.
+
+IRON STUDIES
+------------------------------------------------------------------------------
+TIBC
+Method : HPLC
+285    µg/dL    250 - 400
+Previous result: 241 on 05/07/2025
+Ferritin
+Method : Immunoturbidimetry
+50.6    ng/mL    30.0 - 250.0
+Previous result: 45.9 on 27/08/2025
+
+Note: Fasting glucose 100 - 125 mg/dL indicates impaired fasting glucose; >= 126 mg/dL suggestive of diabetes. HbA1c >= 6.5 %.
+
+*** End of Report ***
+Results should be interpreted in clinical context. Reference ranges are lab specific.

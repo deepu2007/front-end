@@ -1,0 +1,33 @@
+LOTUS PATHOLOGY CENTRE
+NABL Accredited | Reg. No. SYN-654020
+*** SYNTHETIC TEST REPORT - NOT A REAL PATIENT ***
+
+Name : Kabir Iyer(54Y/M)  Sample ID : 6540200767  Mobile : 9423508355  Email : kabir.iyer36@example.com  UHID : UHID18997098  Address : Flat 8, Maple Court, Lake View Road, Pune 411001  Date : 12/03/2026 08:45  Referred By : Dr. Khan
+
+LIVER FUNCTION TEST
+------------------------------------------------------------------------------
+Bilirubin Total : 0.15 mg/dL [L]  (Ref: 0.20 - 1.20)
+SGOT : 16 U/L  (Ref: 10 - 40)
+ALT (SGPT) : 31 U/L  (Ref: 10 - 40)
+Alkaline Phosphatase (ALP) : 159 U/L [H]  (Ref: 43 - 115)
+GGT : 18 U/L  (Ref: 10 - 55)
+
+IRON STUDIES
+------------------------------------------------------------------------------
+Serum Iron : 206 µg/dL [H]  (Ref: 70 - 180)
+Total Iron Binding Capacity : 915 µg/dL [H]  (Ref: 250 - 400)
+Ferritin : 33.1 ng/mL  (Ref: 30.0 - 250.0)
+
+SEROLOGY
+------------------------------------------------------------------------------
+Hepatitis B Surface Antigen (HBsAg) : Non-Reactive   (Ref: Non-Reactive)
+Anti-HCV : Non-Reactive   (Ref: Non-Reactive)
+
+URINE MICROALBUMIN
+------------------------------------------------------------------------------
+Microalbumin/Creatinine Ratio : 40.7 mg/g [H]  (Ref: 0.0 - 29.0)
+
+Interpretation: Desirable < 200 mg/dL, Borderline High 200 - 239 mg/dL, High >= 240 mg/dL. LDL goal < 100 mg/dL.
+
+*** End of Report ***
+Results should be interpreted in clinical context. Reference ranges are lab specific.

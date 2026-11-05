@@ -1,0 +1,35 @@
+APEX HEALTH LABS
+NABL Accredited | Reg. No. SYN-279639
+*** SYNTHETIC TEST REPORT - NOT A REAL PATIENT ***
+
+Patient Name : Rahul Sharma  |  Age/Sex : 40Y / M
+Sample ID : 2796395615  |  Mobile No : 9489337669
+Email Id : rahul.sharma61@example.com  |  UHID : UHID92723678
+Address : Flat 10, Cedar Villas, Lake View Road, Bengaluru 560001
+Collected : 15/05/2026 09:28  |  Ref. By : Dr. Singh
+
+LIPID PROFILE
+------------------------------------------------------------------------------
+Investigation                              Result    Previous  Unit          Reference Range
+Total Cholesterol                            3.49         3.14  mmol/L        3.36 - 5.17
+HDL Cholesterol                             0.879 L      0.841  mmol/L        0.905 - 1.81
+LDL Cholesterol                              2.25               mmol/L        1.29 - 3.36
+Cholesterol - VLDL                          0.362               mmol/L        0.129 - 0.776
+Non-HDL Cholesterol                          2.61         3.27  mmol/L        2.07 - 4.14
+Apolipoprotein B (ApoB)                        72           58  mg/dL         50 - 110
+
+Comments: Vitamin D deficiency < 20 ng/mL, insufficiency 20 - 29 ng/mL, sufficiency 30 - 100 ng/mL.
+
+LIVER FUNCTION TEST
+------------------------------------------------------------------------------
+Investigation                              Result    Previous  Unit          Reference Range
+Bilirubin - Total                            15.7               µmol/L        3.42 - 20.5
+SGOT                                           11               U/L           10 - 40
+Alanine Aminotransferase (ALT/SGPT)            38           44  U/L           10 - 40
+Alkaline Phosphatase (ALP)                     21 L         20  U/L           43 - 115
+GGT                                             9 L             U/L           10 - 55
+
+Method note: eGFR calculated using CKD-EPI 2021. Stage 3 CKD: 30 - 59 mL/min/1.73m2.
+
+*** End of Report ***
+Results should be interpreted in clinical context. Reference ranges are lab specific.

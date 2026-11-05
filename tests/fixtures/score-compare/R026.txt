@@ -1,0 +1,39 @@
+LOTUS PATHOLOGY CENTRE
+NABL Accredited | Reg. No. SYN-271696
+*** SYNTHETIC TEST REPORT - NOT A REAL PATIENT ***
+
+Patient Name : Sana Gupta
+Age / Sex    : 45 Years / Male
+Sample ID    : 2716964280    Ph: 9981995888
+Email        : sana.gupta51@example.com
+UHID         : UHID18384072
+Address      : Flat 24, Orchid Heights, Lake View Road, Bengaluru 560001
+Collected    : 20/09/2026 08:33
+Referred By  : Dr. Singh
+
+LIPID PROFILE
+------------------------------------------------------------------------------
+Total Cholesterol : 188 mg/dL  (Ref: 130 - 200)
+Triglycerides : 92 mg/dL  (Ref: 60 - 150)
+HDL Cholesterol : 61 mg/dL  (Ref: 35 - 70)
+Cholesterol - LDL (Calculated) : 109 mg/dL  (Ref: 50 - 130)
+VLDL Cholesterol : 18 mg/dL  (Ref: 5 - 30)
+Apolipoprotein B (ApoB) : 61 mg/dL  (Ref: 50 - 110)
+
+Clinical correlation advised. Values in the grey zone (TSH 4.0 - 10.0) should be repeated after 6 weeks.
+
+THYROID PROFILE
+------------------------------------------------------------------------------
+TSH - Ultrasensitive : 1.33 µIU/mL  (Ref: 0.50 - 4.00)
+Total T3 : 1.05 ng/mL  (Ref: 0.87 - 1.78)
+T4 Total : 11.36 µg/dL  (Ref: 5.48 - 14.28)
+Free T3 : 2.95 pg/mL  (Ref: 2.30 - 4.20)
+Free T4 : 0.64 ng/dL [L]  (Ref: 0.80 - 1.80)
+
+VITAMIN PROFILE
+------------------------------------------------------------------------------
+Vitamin D Total : 224.7 ng/mL [H]  (Ref: 30.0 - 80.0)
+Vitamin B12 : 790 pg/mL  (Ref: 300 - 900)
+
+*** End of Report ***
+Results should be interpreted in clinical context. Reference ranges are lab specific.

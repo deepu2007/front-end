@@ -1,0 +1,46 @@
+SUNRISE DIAGNOSTICS
+NABL Accredited | Reg. No. SYN-917811
+*** SYNTHETIC TEST REPORT - NOT A REAL PATIENT ***
+
+Patient Name : Vikram Nair
+Age / Sex    : 68 Years / Female
+Sample ID    : 9178112337    Ph: 9321927055
+Email        : vikram.nair99@example.com
+UHID         : UHID62144901
+Address      : Flat 19, Palm Grove Apartments, Lake View Road, Bengaluru 560001
+Collected    : 15/09/2026 06:47
+Referred By  : Dr. Iyer
+
+LIPID PROFILE
+------------------------------------------------------------------------------
+Investigation                              Result  Unit          Reference Range
+Total Cholesterol                              79 L mg/dL         130 - 200
+Triglycerides                                 142   mg/dL         60 - 150
+Cholesterol - HDL                              13 L mg/dL         35 - 70
+LDL Cholesterol                                38 L mg/dL         50 - 130
+VLDL Cholesterol                               28   mg/dL         5 - 30
+Non-HDL Cholesterol                            66 L mg/dL         80 - 160
+Apolipoprotein B (ApoB)                        83   mg/dL         50 - 110
+
+Note: Fasting glucose 100 - 125 mg/dL indicates impaired fasting glucose; >= 126 mg/dL suggestive of diabetes. HbA1c >= 6.5 %.
+
+LIVER FUNCTION TEST
+------------------------------------------------------------------------------
+Investigation                              Result  Unit          Reference Range
+Bilirubin Total                              0.35   mg/dL         0.20 - 1.20
+AST (SGOT)                                      6 L U/L           10 - 40
+ALT (SGPT)                                     29   U/L           10 - 40
+Alkaline Phosphatase (ALP)                    115   U/L           43 - 115
+GGT                                            79 H U/L           10 - 55
+
+THYROID PROFILE
+------------------------------------------------------------------------------
+Investigation                              Result  Unit          Reference Range
+TSH - Ultrasensitive                         6.69 H µIU/mL        0.50 - 4.00
+T3 Total                                     0.92   ng/mL         0.87 - 1.78
+T4 Total                                     5.91   µg/dL         5.48 - 14.28
+Free Triiodothyronine                        3.39   pg/mL         2.30 - 4.20
+FT4                                          1.48   ng/dL         0.80 - 1.80
+
+*** End of Report ***
+Results should be interpreted in clinical context. Reference ranges are lab specific.

@@ -1,0 +1,35 @@
+MERIDIAN CLINICAL LABORATORY
+NABL Accredited | Reg. No. SYN-402536
+*** SYNTHETIC TEST REPORT - NOT A REAL PATIENT ***
+
+Patient Name : Diya Reddy
+Age / Sex    : 40 Years / Female
+Sample ID    : 4025361522    Ph: 9386768894
+Email        : diya.reddy35@example.com
+UHID         : UHID44504686
+Address      : Flat 36, Orchid Heights, MG Road, Bengaluru 560001
+Collected    : 22/02/2026 06:38
+Referred By  : Dr. Das
+
+KIDNEY FUNCTION TEST
+------------------------------------------------------------------------------
+Uric Acid, Serum : 1.3 mg/dL [L]  (Ref: 3.5 - 7.0)
+Serum Creatinine : 0.91 mg/dL  (Ref: 0.60 - 1.20)
+Urea Nitrogen, Blood : 18 mg/dL  (Ref: 7 - 20)
+eGFR : 92 mL/min/1.73m²  (Ref: 90 - 125)
+
+GLUCOSE & DIABETES PROFILE
+------------------------------------------------------------------------------
+Fasting Plasma Glucose (FBS) : 75 mg/dL  (Ref: 70 - 99)
+Glucose - 2 Hr Post Prandial : 133 mg/dL  (Ref: 90 - 139)
+HbA1c : 5.1 %  (Ref: 4.6 - 5.6)
+Fasting Insulin : 7.2 µIU/mL  (Ref: 2.5 - 12.0)
+HOMA-IR : 1.75   (Ref: 0.50 - 2.00)
+
+SEROLOGY
+------------------------------------------------------------------------------
+HBsAg : Non-Reactive   (Ref: Non-Reactive)
+Anti-HCV : Reactive  [*]  (Ref: Non-Reactive)
+
+*** End of Report ***
+Results should be interpreted in clinical context. Reference ranges are lab specific.

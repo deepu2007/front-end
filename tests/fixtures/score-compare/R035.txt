@@ -1,0 +1,49 @@
+MERIDIAN CLINICAL LABORATORY
+NABL Accredited | Reg. No. SYN-610845
+*** SYNTHETIC TEST REPORT - NOT A REAL PATIENT ***
+
+Name : Aarav Gupta(62Y/M)  Sample ID : 6108453493  Mobile : 9409624987  Email : aarav.gupta63@example.com  UHID : UHID81544974  Address : Flat 26, Orchid Heights, Park Street, Kochi 682016  Date : 09/06/2026 08:48  Referred By : Dr. Singh
+
+LIVER FUNCTION TEST
+------------------------------------------------------------------------------
+Bilirubin Total : 0.94 mg/dL  (Ref: 0.20 - 1.20)
+AST (SGOT) : 16 U/L  (Ref: 10 - 40)
+ALT (SGPT) : 17 U/L  (Ref: 10 - 40)
+Alkaline Phosphatase (ALP) : 56 U/L  (Ref: 43 - 115)
+Gamma GT : 48 U/L  (Ref: 10 - 55)  (prev: 45)
+
+THYROID PROFILE
+------------------------------------------------------------------------------
+Thyroid Stimulating Hormone (TSH) : 3.79 µIU/mL  (Ref: 0.50 - 4.00)  (prev: 4.83)
+T3 Total : 0.94 ng/mL  (Ref: 0.87 - 1.78)  (prev: 0.92)
+Total T4 : 14.26 µg/dL  (Ref: 5.48 - 14.28)  (prev: 13.87)
+Free T3 : 2.76 pg/mL  (Ref: 2.30 - 4.20)
+Free T4 : 1.22 ng/dL  (Ref: 0.80 - 1.80)
+
+Method note: eGFR calculated using CKD-EPI 2021. Stage 3 CKD: 30 - 59 mL/min/1.73m2.
+
+SEROLOGY
+------------------------------------------------------------------------------
+HBsAg : Non-Reactive   (Ref: Non-Reactive)
+Anti-HCV : Non-Reactive   (Ref: Non-Reactive)
+
+Clinical correlation advised. Values in the grey zone (TSH 4.0 - 10.0) should be repeated after 6 weeks.
+
+URINE ROUTINE EXAMINATION
+------------------------------------------------------------------------------
+Specific Gravity : 1.017   (Ref: 1.005 - 1.030)
+pH (Urine) : 6.4   (Ref: 5.0 - 7.5)  (prev: 5.6)
+Protein : Nil   (Ref: Nil)
+Glucose : Nil   (Ref: Nil)
+Urine Ketones : Absent   (Ref: Absent)
+Urine Occult Blood : Absent   (Ref: Absent)
+Urine Nitrite : Negative   (Ref: Negative)
+Leukocyte Esterase (Urine) : Negative   (Ref: Negative)
+Urine Bilirubin : Negative   (Ref: Negative)
+Pus Cells : 0-1 /HPF  (Ref: 0-5)
+Epithelial Cells (Urine) : 1-2 /HPF  (Ref: 0-5)
+Urine Casts : Nil   (Ref: Nil)
+Bacteria : Absent   (Ref: Absent)
+
+*** End of Report ***
+Results should be interpreted in clinical context. Reference ranges are lab specific.

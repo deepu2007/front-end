@@ -1,0 +1,47 @@
+MERIDIAN CLINICAL LABORATORY
+NABL Accredited | Reg. No. SYN-413855
+*** SYNTHETIC TEST REPORT - NOT A REAL PATIENT ***
+
+Patient Name : Meera Sharma  |  Age/Sex : 56Y / F
+Sample ID : 4138555041  |  Mobile No : 9173704979
+Email Id : meera.sharma42@example.com  |  UHID : UHID70586488
+Address : Flat 33, Maple Court, Temple Street, Chennai 600020
+Collected : 24/03/2026 06:28  |  Ref. By : Dr. Menon
+
+LIVER FUNCTION TEST
+------------------------------------------------------------------------------
+Bilirubin Total             31.6H µmol/L   (3.42 - 20.5)      |  AST (SGOT)                     6L U/L      (10 - 40)
+   prev Bilirubin Total: 30.5
+ALT (SGPT)                    24  U/L      (10 - 40)      |  Alkaline Phosphatase          48  U/L      (43 - 115)
+   prev ALT (SGPT): 23
+GGT                           36  U/L      (10 - 55)
+   prev GGT: 43
+
+
+----- Page 1 of 2 -----
+Patient Name : Meera Sharma   Sample ID : 4138555041
+Meridian Clinical Laboratory  |  Lab Director: Dr. A. Verma, MD (Pathology)
+This is a computer generated report. Results relate only to the sample tested.
+
+Interpretation: Desirable < 200 mg/dL, Borderline High 200 - 239 mg/dL, High >= 240 mg/dL. LDL goal < 100 mg/dL.
+
+KIDNEY FUNCTION TEST
+------------------------------------------------------------------------------
+Serum Uric Acid              149L µmol/L   (208 - 416)      |  Creatinine                   245H µmol/L   (53.0 - 106)
+   prev Serum Uric Acid: 125
+Blood Urea Nitrogen (BUN)      14  mg/dl    (7 - 20)      |  eGFR                          98  ML/MIN/1.73M²(90 - 125)
+   prev Blood Urea Nitrogen : 13
+
+Comments: Vitamin D deficiency < 20 ng/mL, insufficiency 20 - 29 ng/mL, sufficiency 30 - 100 ng/mL.
+
+GLUCOSE & DIABETES PROFILE
+------------------------------------------------------------------------------
+Glucose - Fasting           3.39L mmol/L   (3.89 - 5.49)      |  PPG                         5.72  MMOL/L   (5.00 - 7.71)
+   prev Glucose - Fasting: 3.05
+HbA1c                        5.2  %        (4.6 - 5.6)      |  Fasting Insulin             16.2H MIU/L    (2.5 - 12.0)
+   prev HbA1c: 4.9
+
+Interpretation: Desirable < 200 mg/dL, Borderline High 200 - 239 mg/dL, High >= 240 mg/dL. LDL goal < 100 mg/dL.
+
+*** End of Report ***
+Results should be interpreted in clinical context. Reference ranges are lab specific.

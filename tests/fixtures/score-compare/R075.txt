@@ -1,0 +1,41 @@
+APEX HEALTH LABS
+NABL Accredited | Reg. No. SYN-939166
+*** SYNTHETIC TEST REPORT - NOT A REAL PATIENT ***
+
+Name : Meera Khan(64Y/M)  Sample ID : 9391661107  Mobile : 9417307783  Email : meera.khan43@example.com  UHID : UHID19855527  Address : Flat 25, Maple Court, MG Road, Pune 411001  Date : 19/01/2026 09:04  Referred By : Dr. Sharma
+
+LIVER FUNCTION TEST
+------------------------------------------------------------------------------
+Investigation                              Result    Previous  Unit          Reference Range
+Alanine Aminotransferase                       38           48  U/L           10 - 40
+(ALT/SGPT)
+Alkaline Phosphatase (ALP)                    113          119  U/L           43 - 115
+GGT                                            12           11  U/L           10 - 55
+
+Note: Fasting glucose 100 - 125 mg/dL indicates impaired fasting glucose; >= 126 mg/dL suggestive of diabetes. HbA1c >= 6.5 %.
+
+SEROLOGY
+------------------------------------------------------------------------------
+Investigation                              Result  Unit          Reference Range
+
+----- Page 1 of 2 -----
+Patient Name : Meera Khan   Sample ID : 9391661107
+Apex Health Labs  |  Lab Director: Dr. A. Verma, MD (Pathology)
+This is a computer generated report. Results relate only to the sample tested.
+
+Hepatitis B Surface Antigen             Non-Reactive                 Non-Reactive
+(HBsAg)
+Anti-HCV                                Non-Reactive                 Non-Reactive
+
+Interpretation: Desirable < 200 mg/dL, Borderline High 200 - 239 mg/dL, High >= 240 mg/dL. LDL goal < 100 mg/dL.
+
+URINE MICROALBUMIN
+------------------------------------------------------------------------------
+Investigation                              Result    Previous  Unit          Reference Range
+URI. ALBUMIN/CREATININE RATIO                80.2 H       87.3  mg/g          0.0 - 29.0
+(UA/C)
+
+Comments: Vitamin D deficiency < 20 ng/mL, insufficiency 20 - 29 ng/mL, sufficiency 30 - 100 ng/mL.
+
+*** End of Report ***
+Results should be interpreted in clinical context. Reference ranges are lab specific.

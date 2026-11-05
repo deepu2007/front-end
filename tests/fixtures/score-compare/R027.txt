@@ -1,0 +1,46 @@
+LOTUS PATHOLOGY CENTRE
+NABL Accredited | Reg. No. SYN-396980
+*** SYNTHETIC TEST REPORT - NOT A REAL PATIENT ***
+
+Patient Name : Kabir Reddy  |  Age/Sex : 38Y / F
+Sample ID : 3969805203  |  Mobile No : 9579353628
+Email Id : kabir.reddy41@example.com  |  UHID : UHID82533012
+Address : Flat 27, Maple Court, MG Road, Bengaluru 560001
+Collected : 14/01/2026 08:00  |  Ref. By : Dr. Khan
+
+LIVER FUNCTION TEST
+------------------------------------------------------------------------------
+Investigation                              Result    Previous  Unit          Reference Range
+Bilirubin  Total                             9.58         7.63  ΜMOL/L        3.42 - 20.5
+AST (SGOT)                                     64 H         71  U/L           10 - 40
+Alkaline Phosphatase (ALP)                    106           99  U/L           43 - 115
+Gamma GT                                       26               U/L           10 - 55
+
+Note: Fasting glucose 100 - 125 mg/dL indicates impaired fasting glucose; >= 126 mg/dL suggestive of diabetes. HbA1c >= 6.5 %.
+
+----- Page 1 of 2 -----
+Patient Name : Kabir Reddy   Sample ID : 3969805203
+Lotus Pathology Centre  |  Lab Director: Dr. A. Verma, MD (Pathology)
+This is a computer generated report. Results relate only to the sample tested.
+
+
+KIDNEY FUNCTION TEST
+------------------------------------------------------------------------------
+Investigation                              Result    Previous  Unit          Reference Range
+Uric Acid, Serum                              762 H        797  µmol/L        208 - 416
+Creatinine                                   40.7 L       41.0  µmol/L        53.0 - 106
+BUN                                            12           10  mg/dL         7 - 20
+ESTIMATED  GFR (CKD-EPI)                      116           99  ML/MIN/1.73M² 90 - 125
+
+Method note: eGFR calculated using CKD-EPI 2021. Stage 3 CKD: 30 - 59 mL/min/1.73m2.
+
+URINE MICROALBUMIN
+------------------------------------------------------------------------------
+Investigation                              Result    Previous  Unit          Reference Range
+Urine  Albumin/Creatinine                    13.7         12.5  MG/G          0.0 - 29.0
+Ratio (UACR)
+
+Method note: eGFR calculated using CKD-EPI 2021. Stage 3 CKD: 30 - 59 mL/min/1.73m2.
+
+*** End of Report ***
+Results should be interpreted in clinical context. Reference ranges are lab specific.

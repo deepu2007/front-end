@@ -1,0 +1,50 @@
+SUNRISE DIAGNOSTICS
+NABL Accredited | Reg. No. SYN-932029
+*** SYNTHETIC TEST REPORT - NOT A REAL PATIENT ***
+
+Patient Name : Rohan Singh
+Age / Sex    : 29 Years / Female
+Sample ID    : 9320295132    Ph: 9851745348
+Email        : rohan.singh83@example.com
+UHID         : UHID92869419
+Address      : Flat 32, Cedar Villas, Temple Street, Bengaluru 560001
+Collected    : 25/01/2026 06:02
+Referred By  : Dr. Patel
+
+LIPID PROFILE
+------------------------------------------------------------------------------
+Investigation                              Result    Previous  Unit          Reference Range
+TG                                           2.85 H       2.91  mmol/L        0.677 - 1.69
+HDL-C                                        1.73               mmol/L        0.905 - 1.81
+LDL Cholesterol                              1.73         2.01  mmol/L        1.29 - 3.36
+VLDL Cholesterol                             1.29 H       1.12  mmol/L        0.129 - 0.776
+Non HDL Cholesterol                          3.03               mmol/L        2.07 - 4.14
+Apolipoprotein B (ApoB)                       172 H        220  mg/dL         50 - 110
+
+THYROID PROFILE
+------------------------------------------------------------------------------
+Investigation                              Result    Previous  Unit          Reference Range
+TSH                                          0.41 L       0.48  mIU/L         0.50 - 4.00
+T3 Total                                      109               ng/dL         87.0 - 178
+T4 Total                                      178          184  nmol/L        70.5 - 184
+Free T3                                      3.86               pg/mL         2.30 - 4.20
+Free T4                                      1.54         1.90  ng/dL         0.80 - 1.80
+
+Interpretation: Desirable < 200 mg/dL, Borderline High 200 - 239 mg/dL, High >= 240 mg/dL. LDL goal < 100 mg/dL.
+
+SEROLOGY
+------------------------------------------------------------------------------
+Investigation                              Result  Unit          Reference Range
+HBsAg                                   Non-Reactive                 Non-Reactive
+Anti-HCV                                Non-Reactive                 Non-Reactive
+
+URINE MICROALBUMIN
+------------------------------------------------------------------------------
+Investigation                              Result    Previous  Unit          Reference Range
+Urine Albumin/Creatinine                     21.1         21.3  mg/g          0.0 - 29.0
+Ratio (UACR)
+
+Clinical correlation advised. Values in the grey zone (TSH 4.0 - 10.0) should be repeated after 6 weeks.
+
+*** End of Report ***
+Results should be interpreted in clinical context. Reference ranges are lab specific.

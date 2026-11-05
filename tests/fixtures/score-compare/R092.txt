@@ -1,0 +1,24 @@
+MERIDIAN CLINICAL LABORATORY
+NABL Accredited | Reg. No. SYN-255219
+*** SYNTHETIC TEST REPORT - NOT A REAL PATIENT ***
+
+Name : Kabir Iyer(72Y/M)  Sample ID : 2552199561  Mobile : 9486857487  Email : kabir.iyer27@example.com  UHID : UHID41275614  Address : Flat 9, Orchid Heights, Station Road, Bengaluru 560001  Date : 11/04/2026 08:06  Referred By : Dr. Patel
+
+IRON STUDIES
+------------------------------------------------------------------------------
+Iron, Serum : 350 µg/dL [H]  (Ref: 70 - 180)
+Total Iron Binding Capacity : 329 µg/dL  (Ref: 250 - 400)
+Serum Ferritin : 23.3 ng/mL [L]  (Ref: 30.0 - 250.0)
+
+CARDIAC RISK MARKERS
+------------------------------------------------------------------------------
+hs-CRP : 0.15 mg/L [L]  (Ref: 0.20 - 3.00)
+Homocysteine, Serum : 10.3 µmol/L  (Ref: 5.0 - 15.0)
+Troponin I : 0.037 ng/mL  (Ref: 0.000 - 0.040)
+Creatine Kinase MB (CK-MB) : 13 U/L  (Ref: 5 - 25)
+BNP : 243 pg/mL [H]  (Ref: 5 - 100)
+
+Interpretation: Desirable < 200 mg/dL, Borderline High 200 - 239 mg/dL, High >= 240 mg/dL. LDL goal < 100 mg/dL.
+
+*** End of Report ***
+Results should be interpreted in clinical context. Reference ranges are lab specific.

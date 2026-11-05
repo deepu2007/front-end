@@ -61,3 +61,29 @@ jobs:
           PATIENT_PHONE: ${{ secrets.PATIENT_PHONE }}
           PATIENT_PASSWORD: ${{ secrets.PATIENT_PASSWORD }}
 ```
+
+## Claude vs deterministic score (`scorecompare`, TC-214–218)
+
+Live comparison of the two scoring paths through the Java API. For each sampled report in
+`tests/fixtures/score-compare/` (100 synthetic reports, no patient data) it registers a throwaway
+patient, uploads the report text, waits for the server-side triage (real Claude calls), reads the
+Claude and deterministic scores from `/triage-history`, then deactivates the patient.
+
+It is Claude-backed (~20 Sonnet calls per report), so it runs only on the nightly schedule and manual
+dispatch, or by name:
+
+```bash
+SCORECOMPARE_SAMPLE=5 node tests/run.js scorecompare
+```
+
+| Env | Default | Meaning |
+|---|---|---|
+| `SCORECOMPARE_SAMPLE` | 10 | reports to run, evenly spread over the 100 |
+| `SCORECOMPARE_MIN_WITHIN_ONE` | 0.70 | min share of reports whose two risk levels differ by at most one tier |
+| `SCORECOMPARE_MAX_UNDER` | 0.10 | max share where Claude says HIGH and the deterministic engine says LOW |
+| `SCORECOMPARE_TRIAGE_TIMEOUT_S` | 300 | per-report wait for triage |
+
+The two thresholds are provisional starting values, not a clinical standard. Tighten them once a few
+nights of results exist. Output: `tests/results/score-compare.json` (uploaded as the `score-compare`
+artifact) and a per-report table in the Actions run summary. Needs `NAVIGATOR_EMAIL` /
+`NAVIGATOR_PASSWORD` (or an ADMIN `DOCTOR_EMAIL`) to register patients and upload records.

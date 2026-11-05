@@ -1,0 +1,29 @@
+SUNRISE DIAGNOSTICS
+NABL Accredited | Reg. No. SYN-989008
+*** SYNTHETIC TEST REPORT - NOT A REAL PATIENT ***
+
+Name : Meera Iyer(33Y/F)  Sample ID : 9890087042  Mobile : 9805694760  Email : meera.iyer73@example.com  UHID : UHID46434700  Address : Flat 13, Orchid Heights, Lake View Road, Kochi 682016  Date : 02/04/2026 08:04  Referred By : Dr. Patel
+
+LIPID PROFILE
+------------------------------------------------------------------------------
+Triglycerides : 63 mg/dL  (Ref: 60 - 150)
+Cholesterol - HDL : 68 mg/dL  (Ref: 35 - 70)
+LDL Cholesterol : 103 mg/dL  (Ref: 50 - 130)
+VLDL Cholesterol : 13 mg/dL  (Ref: 5 - 30)
+Apolipoprotein B (ApoB) : 89 mg/dL  (Ref: 50 - 110)
+
+GLUCOSE & DIABETES PROFILE
+------------------------------------------------------------------------------
+Fasting Blood Sugar : 81 mg/dL  (Ref: 70 - 99)
+Glycosylated Haemoglobin (HbA1c) : 12.5 % [H]  (Ref: 4.6 - 5.6)
+Fasting Insulin : 2.0 µIU/mL [L]  (Ref: 2.5 - 12.0)
+HOMA-IR : 1.13   (Ref: 0.50 - 2.00)
+
+Comments: Vitamin D deficiency < 20 ng/mL, insufficiency 20 - 29 ng/mL, sufficiency 30 - 100 ng/mL.
+
+URINE MICROALBUMIN
+------------------------------------------------------------------------------
+Urine Albumin/Creatinine Ratio (UACR) : 19.6 mg/g  (Ref: 0.0 - 29.0)
+
+*** End of Report ***
+Results should be interpreted in clinical context. Reference ranges are lab specific.

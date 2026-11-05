@@ -1,0 +1,65 @@
+METROPATH REFERENCE LABS
+NABL Accredited | Reg. No. SYN-621573
+*** SYNTHETIC TEST REPORT - NOT A REAL PATIENT ***
+
+Patient Name : Meera Iyer
+Age / Sex    : 64 Years / Female
+Sample ID    : 6215735752    Ph: 9347146914
+Email        : meera.iyer35@example.com
+UHID         : UHID16863676
+Address      : Flat 37, Orchid Heights, Temple Street, Kochi 682016
+Collected    : 05/03/2026 10:09
+Referred By  : Dr. Patel
+
+COMPLETE BLOOD COUNT (CBC)
+------------------------------------------------------------------------------
+Investigation                              Result  Unit          Reference Range
+HAEMOGLOBIN                                  15.6   g/dL          12.0 - 16.5
+Total RBC Count                              5.11   million/cumm  4.00 - 5.50
+PCV                                          81.6 H %             36.0 - 50.0
+MCV                                         148.0 H fL            80.0 - 100.0
+MCH                                          87.4 H pg            27.0 - 32.0
+MCHC                                         32.4   g/dL          31.5 - 36.0
+RDW                                          12.7   %             11.5 - 14.5
+Total WBC Count                             15307 H /cumm         4000 - 11000
+Neutrophils                                    27 L %             40 - 70
+Lymphocytes                                    98 H %             20 - 40
+Eosinophils                                     7 H %             1 - 6
+Basophils                                       0   %             0 - 1
+Absolute Neutrophil Count                    6517   /cumm         2000 - 7000
+Lymphocytes (Absolute)                       2581   /cumm         1000 - 3000
+Eosinophils (Absolute)                        443   /cumm         20 - 500
+Monocytes (Absolute)                           72 L /cumm         200 - 800
+Absolute Basophil Count                        15   /cumm         0 - 100
+Platelets                                  121411 L /cumm         150000 - 410000
+MPV                                           9.8   fL            7.5 - 11.5
+PDW                                          12.5   fL            9.0 - 17.0
+
+Interpretation: Desirable < 200 mg/dL, Borderline High 200 - 239 mg/dL, High >= 240 mg/dL. LDL goal < 100 mg/dL.
+
+GLUCOSE & DIABETES PROFILE
+------------------------------------------------------------------------------
+Investigation                              Result  Unit          Reference Range
+Fasting Plasma Glucose (FBS)                  234 H mg/dL         70 - 99
+Post Prandial Glucose (PPBS)                  120   mg/dL         90 - 139
+HbA1c                                         4.9   %             4.6 - 5.6
+Fasting Insulin                              19.5 H µIU/mL        2.5 - 12.0
+
+THYROID PROFILE
+------------------------------------------------------------------------------
+Investigation                              Result  Unit          Reference Range
+Thyroid Stimulating Hormone (TSH)            2.22   µIU/mL        0.50 - 4.00
+T3 Total                                     1.34   ng/mL         0.87 - 1.78
+T4 Total                                    10.77   µg/dL         5.48 - 14.28
+Free T3                                      4.07   pg/mL         2.30 - 4.20
+Free T4                                      0.88   ng/dL         0.80 - 1.80
+
+IRON STUDIES
+------------------------------------------------------------------------------
+Investigation                              Result  Unit          Reference Range
+Iron, Serum                                   139   µg/dL         70 - 180
+TIBC                                           99 L µg/dL         250 - 400
+Ferritin                                     61.2   ng/mL         30.0 - 250.0
+
+*** End of Report ***
+Results should be interpreted in clinical context. Reference ranges are lab specific.

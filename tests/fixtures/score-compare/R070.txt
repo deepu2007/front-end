@@ -1,0 +1,48 @@
+APEX HEALTH LABS
+NABL Accredited | Reg. No. SYN-239292
+*** SYNTHETIC TEST REPORT - NOT A REAL PATIENT ***
+
+Patient Name : Arjun Khan
+Age / Sex    : 19 Years / Female
+Sample ID    : 2392926042    Ph: 9467488156
+Email        : arjun.khan50@example.com
+UHID         : UHID96456742
+Address      : Flat 29, Palm Grove Apartments, MG Road, Bengaluru 560001
+Collected    : 18/04/2026 10:55
+Referred By  : Dr. Reddy
+
+LIVER FUNCTION TEST
+------------------------------------------------------------------------------
+Investigation                              Result    Previous  Unit          Reference Range
+Bilirubin  - Total                           16.8         17.2  µmol/L        3.42 - 20.5
+
+----- Page 1 of 2 -----
+Patient Name : Arjun Khan   Sample ID : 2392926042
+Apex Health Labs  |  Lab Director: Dr. A. Verma, MD (Pathology)
+This is a computer generated report. Results relate only to the sample tested.
+
+AST (SGOT)                                     38           30  U/L           10 - 40
+ALT (SGPT)                                     52 H             U/L           10 - 40
+ALP                                            33 L         26  U/L           43 - 115
+GGT                                            44           55  U/L           10 - 55
+
+Note: Fasting glucose 100 - 125 mg/dL indicates impaired fasting glucose; >= 126 mg/dL suggestive of diabetes. HbA1c >= 6.5 %.
+
+CARDIAC RISK MARKERS
+------------------------------------------------------------------------------
+Investigation                              Result    Previous  Unit          Reference Range
+HS-CRP                                      0.567 H      0.623  mg/dL         0.0200 - 0.300
+Homocysteine                                  6.8          5.4  µmol/L        5.0 - 15.0
+CK-MB                                           4 L          5  U/L           5 - 25
+
+Interpretation: Desirable < 200 mg/dL, Borderline High 200 - 239 mg/dL, High >= 240 mg/dL. LDL goal < 100 mg/dL.
+
+SEROLOGY
+------------------------------------------------------------------------------
+Investigation                              Result  Unit          Reference Range
+HBsAg                                   Non-Reactive                 Non-Reactive
+
+Note: Fasting glucose 100 - 125 mg/dL indicates impaired fasting glucose; >= 126 mg/dL suggestive of diabetes. HbA1c >= 6.5 %.
+
+*** End of Report ***
+Results should be interpreted in clinical context. Reference ranges are lab specific.

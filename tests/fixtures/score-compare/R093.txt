@@ -1,0 +1,44 @@
+APEX HEALTH LABS
+NABL Accredited | Reg. No. SYN-927073
+*** SYNTHETIC TEST REPORT - NOT A REAL PATIENT ***
+
+Patient Name : Isha Singh  |  Age/Sex : 53Y / F
+Sample ID : 9270733640  |  Mobile No : 9861061343
+Email Id : isha.singh75@example.com  |  UHID : UHID18712732
+Address : Flat 35, Orchid Heights, Station Road, Chennai 600020
+Collected : 17/07/2026 07:33  |  Ref. By : Dr. Gupta
+
+GLUCOSE & DIABETES PROFILE
+------------------------------------------------------------------------------
+Fasting Plasma Glucose      4.83  mmol/L   (3.89 - 5.49)      |  Post Prandial Glucose       5.99  mmol/L   (5.00 - 7.71)
+   prev Fasting Plasma Gluco: 5.38
+Glycosylated Haemoglobin     5.3  %        (4.6 - 5.6)      |  Fasting Insulin             12.8H MIU/L    (2.5 - 12.0)
+   prev Glycosylated Haemogl: 5.9
+HOMA-IR                     1.17           (0.50 - 2.00)
+   prev HOMA-IR: 1.37
+
+
+----- Page 1 of 2 -----
+Patient Name : Isha Singh   Sample ID : 9270733640
+Apex Health Labs  |  Lab Director: Dr. A. Verma, MD (Pathology)
+This is a computer generated report. Results relate only to the sample tested.
+
+Method note: eGFR calculated using CKD-EPI 2021. Stage 3 CKD: 30 - 59 mL/min/1.73m2.
+
+VITAMIN PROFILE
+------------------------------------------------------------------------------
+VITAMIN D TOTAL             61.7L nmol/L   (74.9 - 200)      |  Vitamin B12                  469  pmol/L   (221 - 664)
+
+Interpretation: Desirable < 200 mg/dL, Borderline High 200 - 239 mg/dL, High >= 240 mg/dL. LDL goal < 100 mg/dL.
+
+CARDIAC RISK MARKERS
+------------------------------------------------------------------------------
+hs-CRP                     0.485H mg/dL    (0.0200 - 0.300)      |  Homocysteine, Serum         39.6H ΜMOL/L   (5.0 - 15.0)
+   prev hs-CRP: 0.572
+BNP                           74  PG/ML    (5 - 100)
+   prev BNP: 93
+
+Method note: eGFR calculated using CKD-EPI 2021. Stage 3 CKD: 30 - 59 mL/min/1.73m2.
+
+*** End of Report ***
+Results should be interpreted in clinical context. Reference ranges are lab specific.

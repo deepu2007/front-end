@@ -1,0 +1,83 @@
+SUNRISE DIAGNOSTICS
+NABL Accredited | Reg. No. SYN-633847
+*** SYNTHETIC TEST REPORT - NOT A REAL PATIENT ***
+
+Patient Name : Anika Khan
+Age / Sex    : 25 Years / Male
+Sample ID    : 6338476326    Ph: 9960467960
+Email        : anika.khan49@example.com
+UHID         : UHID92278748
+Address      : Flat 19, Maple Court, Lake View Road, Pune 411001
+Collected    : 15/06/2026 06:28
+Referred By  : Dr. Patel
+
+CARDIAC RISK MARKERS
+------------------------------------------------------------------------------
+hs-CRP
+0.423 H    mg/dL    0.0200 - 0.300
+Previous result: 0.417 on 14/06/2025
+Homocysteine
+Method : IFCC
+8.3    µmol/L    5.0 - 15.0
+Previous result: 8.6 on 21/09/2025
+Troponin I
+Method : ECLIA
+
+----- Page 1 of 2 -----
+Patient Name : Anika Khan   Sample ID : 6338476326
+Sunrise Diagnostics  |  Lab Director: Dr. A. Verma, MD (Pathology)
+This is a computer generated report. Results relate only to the sample tested.
+
+0.007    ng/mL    0.000 - 0.040
+Previous result: 0.006 on 04/01/2025
+B-type Natriuretic Peptide (BNP)
+83    pg/mL    5 - 100
+Previous result: 104 on 01/07/2025
+
+Method note: eGFR calculated using CKD-EPI 2021. Stage 3 CKD: 30 - 59 mL/min/1.73m2.
+
+URINE ROUTINE EXAMINATION
+------------------------------------------------------------------------------
+Specific Gravity
+1.030        1.005 - 1.030
+Protein
+Nil        Nil
+Urine Glucose
+Method : Calculated
+Trace *        Nil
+Ketones
+Method : IFCC
+Absent        Absent
+Blood
+Absent        Absent
+Urine Nitrite
+Negative        Negative
+Urine Leukocyte Esterase
+Negative        Negative
+Urobilinogen
+Method : Calculated
+Normal        Normal
+Epithelial Cells (Urine)
+1-2    /HPF    0-5
+Urine Casts
+Method : HPLC
+Nil        Nil
+Crystals
+Method : HPLC
+Nil        Nil
+Bacteria (Urine)
+Method : ECLIA
+Absent        Absent
+
+Comments: Vitamin D deficiency < 20 ng/mL, insufficiency 20 - 29 ng/mL, sufficiency 30 - 100 ng/mL.
+
+URINE MICROALBUMIN
+------------------------------------------------------------------------------
+Urine Albumin/Creatinine Ratio (UACR)
+Method : ECLIA
+21.7    mg/g    0.0 - 29.0
+
+Interpretation: Desirable < 200 mg/dL, Borderline High 200 - 239 mg/dL, High >= 240 mg/dL. LDL goal < 100 mg/dL.
+
+*** End of Report ***
+Results should be interpreted in clinical context. Reference ranges are lab specific.

@@ -1,0 +1,68 @@
+METROPATH REFERENCE LABS
+NABL Accredited | Reg. No. SYN-240107
+*** SYNTHETIC TEST REPORT - NOT A REAL PATIENT ***
+
+Name : Aarav Iyer(71Y/M)  Sample ID : 2401070584  Mobile : 9432818980  Email : aarav.iyer28@example.com  UHID : UHID35647253  Address : Flat 23, Cedar Villas, MG Road, Kochi 682016  Date : 25/07/2026 09:28  Referred By : Dr. Nair
+
+LIPID PROFILE
+------------------------------------------------------------------------------
+Cholesterol, Total : 296 mg/dL [H]  (Ref: 130 - 200)
+TG : 137 mg/dL  (Ref: 60 - 150)  (prev: 167)
+HDL Cholesterol : 39 mg/dL  (Ref: 35 - 70)  (prev: 46)
+LDL Cholesterol : 230 mg/dL [H]  (Ref: 50 - 130)
+VLDL Cholesterol : 27 mg/dL  (Ref: 5 - 30)
+Non HDL Cholesterol : 257 mg/dL [H]  (Ref: 80 - 160)
+Apolipoprotein B (ApoB) : 73 mg/dL  (Ref: 50 - 110)
+
+Note: Fasting glucose 100 - 125 mg/dL indicates impaired fasting glucose; >= 126 mg/dL suggestive of diabetes. HbA1c >= 6.5 %.
+
+VITAMIN PROFILE
+------------------------------------------------------------------------------
+Vitamin D (25-OH) : 94.1 ng/mL [H]  (Ref: 30.0 - 80.0)
+Vitamin B12 : 1428 pg/mL [H]  (Ref: 300 - 900)
+
+Note: Fasting glucose 100 - 125 mg/dL indicates impaired fasting glucose; >= 126 mg/dL suggestive of diabetes. HbA1c >= 6.5 %.
+
+IRON STUDIES
+------------------------------------------------------------------------------
+Iron, Serum : 109 µg/dL  (Ref: 70 - 180)  (prev: 113)
+TIBC : 350 µg/dL  (Ref: 250 - 400)  (prev: 275)
+Serum Ferritin : 201.7 ng/mL  (Ref: 30.0 - 250.0)  (prev: 244.9)
+
+Clinical correlation advised. Values in the grey zone (TSH 4.0 - 10.0) should be repeated after 6 weeks.
+
+CARDIAC RISK MARKERS
+------------------------------------------------------------------------------
+hs-CRP : 3.79 mg/L [H]  (Ref: 0.20 - 3.00)  (prev: 3.21)
+Homocysteine, Serum : 7.5 µmol/L  (Ref: 5.0 - 15.0)  (prev: 7.7)
+Troponin I : 0.034 ng/mL  (Ref: 0.000 - 0.040)  (prev: 0.034)
+
+----- Page 1 of 2 -----
+Patient Name : Aarav Iyer   Sample ID : 2401070584
+MetroPath Reference Labs  |  Lab Director: Dr. A. Verma, MD (Pathology)
+This is a computer generated report. Results relate only to the sample tested.
+
+BNP : 111 pg/mL [H]  (Ref: 5 - 100)  (prev: 114)
+
+Interpretation: Desirable < 200 mg/dL, Borderline High 200 - 239 mg/dL, High >= 240 mg/dL. LDL goal < 100 mg/dL.
+
+URINE ROUTINE EXAMINATION
+------------------------------------------------------------------------------
+Specific Gravity : 0.507  [L]  (Ref: 1.005 - 1.030)  (prev: 0.448)
+pH (Urine) : 6.7   (Ref: 5.0 - 7.5)  (prev: 5.9)
+Protein (Urine) : Nil   (Ref: Nil)
+Urine Glucose : Nil   (Ref: Nil)
+Blood (Urine) : Absent   (Ref: Absent)
+Nitrite : Negative   (Ref: Negative)
+Leukocyte Esterase (Urine) : Negative   (Ref: Negative)
+Urobilinogen (Urine) : Normal   (Ref: Normal)
+Bilirubin (Urine) : Negative   (Ref: Negative)
+Pus Cells : 0-1 /HPF  (Ref: 0-5)
+Urine Epithelial Cells : 1-2 /HPF  (Ref: 0-5)
+Crystals : Nil   (Ref: Nil)
+Urine Bacteria : Absent   (Ref: Absent)
+
+Method note: eGFR calculated using CKD-EPI 2021. Stage 3 CKD: 30 - 59 mL/min/1.73m2.
+
+*** End of Report ***
+Results should be interpreted in clinical context. Reference ranges are lab specific.

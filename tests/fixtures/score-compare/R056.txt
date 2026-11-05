@@ -1,0 +1,36 @@
+LOTUS PATHOLOGY CENTRE
+NABL Accredited | Reg. No. SYN-998397
+*** SYNTHETIC TEST REPORT - NOT A REAL PATIENT ***
+
+Name : Meera Singh(71Y/M)  Sample ID : 9983974641  Mobile : 9362479547  Email : meera.singh82@example.com  UHID : UHID87716009  Address : Flat 7, Orchid Heights, Park Street, Kochi 682016  Date : 01/06/2026 06:18  Referred By : Dr. Nair
+
+COMPLETE BLOOD COUNT (CBC)
+------------------------------------------------------------------------------
+HAEMOGLOBIN : 19.6 g/dL [H]  (Ref: 12.0 - 16.5)
+Total RBC Count : 4.04 million/cumm  (Ref: 4.00 - 5.50)
+PCV : 121.8 % [H]  (Ref: 36.0 - 50.0)
+Mean Corpuscular Volume (MCV) : 93.4 fL  (Ref: 80.0 - 100.0)
+MCH : 31.0 pg  (Ref: 27.0 - 32.0)
+MCHC : 50.8 g/dL [H]  (Ref: 31.5 - 36.0)
+RDW : 12.8 %  (Ref: 11.5 - 14.5)
+Neutrophils : 57 %  (Ref: 40 - 70)
+Lymphocytes : 37 %  (Ref: 20 - 40)
+Eosinophils : 3 %  (Ref: 1 - 6)
+Monocytes : 2 %  (Ref: 2 - 10)
+Basophils : 1 %  (Ref: 0 - 1)
+Absolute Neutrophil Count : 8914 /cumm [H]  (Ref: 2000 - 7000)
+Absolute Lymphocyte Count : 5786 /cumm [H]  (Ref: 1000 - 3000)
+Eosinophils (Absolute) : 469 /cumm  (Ref: 20 - 500)
+Monocytes (Absolute) : 313 /cumm  (Ref: 200 - 800)
+Absolute Basophil Count : 156 /cumm [H]  (Ref: 0 - 100)
+Platelet Count : 788988 /cumm [H]  (Ref: 150000 - 410000)
+Mean Platelet Volume (MPV) : 9.8 fL  (Ref: 7.5 - 11.5)
+PDW : 5.7 fL [L]  (Ref: 9.0 - 17.0)
+
+IRON STUDIES
+------------------------------------------------------------------------------
+TIBC : 377 µg/dL  (Ref: 250 - 400)
+Ferritin : 167.2 ng/mL  (Ref: 30.0 - 250.0)
+
+*** End of Report ***
+Results should be interpreted in clinical context. Reference ranges are lab specific.

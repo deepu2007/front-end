@@ -1,0 +1,30 @@
+LOTUS PATHOLOGY CENTRE
+NABL Accredited | Reg. No. SYN-111377
+*** SYNTHETIC TEST REPORT - NOT A REAL PATIENT ***
+
+Name : Neha Reddy(26Y/M)  Sample ID : 1113776884  Mobile : 9330115070  Email : neha.reddy65@example.com  UHID : UHID32981446  Address : Flat 31, Palm Grove Apartments, Temple Street, Bengaluru 560001  Date : 16/09/2026 09:51  Referred By : Dr. Gupta
+
+LIVER FUNCTION TEST
+------------------------------------------------------------------------------
+Bilirubin Total : 0.23 mg/dL  (Ref: 0.20 - 1.20)
+Aspartate Aminotransferase (AST/SGOT) : 51 U/L [H]  (Ref: 10 - 40)
+ALT (SGPT) : 57 U/L [H]  (Ref: 10 - 40)
+Alkaline Phosphatase (ALP) : 28 U/L [L]  (Ref: 43 - 115)
+GGT : 15 U/L  (Ref: 10 - 55)
+
+KIDNEY FUNCTION TEST
+------------------------------------------------------------------------------
+Uric Acid : 9.7 mg/dL [H]  (Ref: 3.5 - 7.0)
+Serum Creatinine : 0.80 mg/dL  (Ref: 0.60 - 1.20)
+Urea Nitrogen, Blood : 16 mg/dL  (Ref: 7 - 20)
+eGFR : 53 mL/min/1.73m² [L]  (Ref: 90 - 125)
+
+VITAMIN PROFILE
+------------------------------------------------------------------------------
+Vitamin D (25-OH) : 35.0 ng/mL  (Ref: 30.0 - 80.0)
+Cyanocobalamin (B12) : 676 pg/mL  (Ref: 300 - 900)
+
+Comments: Vitamin D deficiency < 20 ng/mL, insufficiency 20 - 29 ng/mL, sufficiency 30 - 100 ng/mL.
+
+*** End of Report ***
+Results should be interpreted in clinical context. Reference ranges are lab specific.

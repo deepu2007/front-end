@@ -1,0 +1,34 @@
+METROPATH REFERENCE LABS
+NABL Accredited | Reg. No. SYN-199528
+*** SYNTHETIC TEST REPORT - NOT A REAL PATIENT ***
+
+Patient Name : Fatima Reddy
+Age / Sex    : 41 Years / Male
+Sample ID    : 1995280538    Ph: 9996200890
+Email        : fatima.reddy24@example.com
+UHID         : UHID92957062
+Address      : Flat 10, Jasmine Residency, Station Road, Hyderabad 500081
+Collected    : 04/02/2026 09:00
+
+----- Page 1 of 2 -----
+Patient Name : Fatima Reddy   Sample ID : 1995280538
+MetroPath Reference Labs  |  Lab Director: Dr. A. Verma, MD (Pathology)
+This is a computer generated report. Results relate only to the sample tested.
+
+Referred By  : Dr. Iyer
+
+SEROLOGY
+------------------------------------------------------------------------------
+HBsAg                   Non-Reactive           (Non-Reactive)      |  Anti-HCV                Reactive*          (Non-Reactive)
+
+Note: Fasting glucose 100 - 125 mg/dL indicates impaired fasting glucose; >= 126 mg/dL suggestive of diabetes. HbA1c >= 6.5 %.
+
+URINE MICROALBUMIN
+------------------------------------------------------------------------------
+MICROALBUMIN/CREATININE     19.6  mg/g     (0.0 - 29.0)
+   prev Microalbumin/Creatin: 15.5
+
+Clinical correlation advised. Values in the grey zone (TSH 4.0 - 10.0) should be repeated after 6 weeks.
+
+*** End of Report ***
+Results should be interpreted in clinical context. Reference ranges are lab specific.

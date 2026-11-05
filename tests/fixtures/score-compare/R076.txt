@@ -1,0 +1,44 @@
+LOTUS PATHOLOGY CENTRE
+NABL Accredited | Reg. No. SYN-470229
+*** SYNTHETIC TEST REPORT - NOT A REAL PATIENT ***
+
+Name : Neha Das(21Y/F)  Sample ID : 4702296111  Mobile : 9130071904  Email : neha.das70@example.com  UHID : UHID78638635  Address : Flat 6, Maple Court, Temple Street, Chennai 600020  Date : 17/07/2026 08:59  Referred By : Dr. Iyer
+
+LIVER FUNCTION TEST
+------------------------------------------------------------------------------
+Investigation                              Result  Unit          Reference Range
+Total Bilirubin                              0.69   mg/dL         0.20 - 1.20
+Aspartate Aminotransferase (AST/SGOT)          25   U/L           10 - 40
+Alanine Aminotransferase (ALT/SGPT)            15   U/L           10 - 40
+GGT                                            11   U/L           10 - 55
+
+KIDNEY FUNCTION TEST
+------------------------------------------------------------------------------
+Investigation                              Result  Unit          Reference Range
+Uric Acid                                     5.4   mg/dL         3.5 - 7.0
+Creatinine - Serum                           0.65   mg/dL         0.60 - 1.20
+BUN                                            18   mg/dL         7 - 20
+Glomerular Filtration Rate, Estimated         109   mL/min/1.73m² 90 - 125
+
+Comments: Vitamin D deficiency < 20 ng/mL, insufficiency 20 - 29 ng/mL, sufficiency 30 - 100 ng/mL.
+
+URINE ROUTINE EXAMINATION
+------------------------------------------------------------------------------
+Investigation                              Result  Unit          Reference Range
+Specific Gravity                            1.021                 1.005 - 1.030
+Albumin (Urine)                               Nil                 Nil
+Glucose (Urine)                               Nil                 Nil
+Urine Ketones                              Absent                 Absent
+Blood (Urine)                              Absent                 Absent
+Urine Nitrite                            Negative                 Negative
+Leukocyte Esterase (Urine)               Negative                 Negative
+Urobilinogen (Urine)                       Normal                 Normal
+Bilirubin (Urine)                        Negative                 Negative
+Urine Pus Cells                               4-6 * /HPF          0-5
+Epithelial Cells (Urine)                      1-2   /HPF          0-5
+Casts (Urine)                                 Nil                 Nil
+Urine Crystals                                Nil                 Nil
+Urine Bacteria                            Present *               Absent
+
+*** End of Report ***
+Results should be interpreted in clinical context. Reference ranges are lab specific.

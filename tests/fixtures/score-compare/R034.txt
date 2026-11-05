@@ -1,0 +1,61 @@
+APEX HEALTH LABS
+NABL Accredited | Reg. No. SYN-682104
+*** SYNTHETIC TEST REPORT - NOT A REAL PATIENT ***
+
+Patient Name : Priya Nair  |  Age/Sex : 58Y / F
+Sample ID : 6821045813  |  Mobile No : 9561396645
+Email Id : priya.nair41@example.com  |  UHID : UHID55300493
+Address : Flat 24, Maple Court, MG Road, Kochi 682016
+Collected : 14/07/2026 08:56  |  Ref. By : Dr. Iyer
+
+THYROID PROFILE
+------------------------------------------------------------------------------
+Investigation                              Result    Previous  Unit          Reference Range
+TSH                                          4.84 H             mIU/L         0.50 - 4.00
+T3 Total                                      141          117  ng/dL         87.0 - 178
+Free T3                                      4.60 H       4.64  pg/mL         2.30 - 4.20
+Free Thyroxine                               0.82         0.95  ng/dL         0.80 - 1.80
+
+Method note: eGFR calculated using CKD-EPI 2021. Stage 3 CKD: 30 - 59 mL/min/1.73m2.
+
+IRON STUDIES
+------------------------------------------------------------------------------
+
+----- Page 1 of 2 -----
+Patient Name : Priya Nair   Sample ID : 6821045813
+Apex Health Labs  |  Lab Director: Dr. A. Verma, MD (Pathology)
+This is a computer generated report. Results relate only to the sample tested.
+
+Investigation                              Result  Unit          Reference Range
+TIBC                                          332   µg/dL         250 - 400
+
+Clinical correlation advised. Values in the grey zone (TSH 4.0 - 10.0) should be repeated after 6 weeks.
+
+SEROLOGY
+------------------------------------------------------------------------------
+Investigation                              Result  Unit          Reference Range
+HBsAg                                   Non-Reactive                 Non-Reactive
+Anti-HCV                                 Reactive *               Non-Reactive
+
+Interpretation: Desirable < 200 mg/dL, Borderline High 200 - 239 mg/dL, High >= 240 mg/dL. LDL goal < 100 mg/dL.
+
+URINE ROUTINE EXAMINATION
+------------------------------------------------------------------------------
+Investigation                              Result    Previous  Unit          Reference Range
+pH                                           19.0 H       19.5                5.0 - 7.5
+Protein                                       Nil                             Nil
+Blood                                      Absent                             Absent
+Nitrite                                  Negative                             Negative
+Leukocytes                               Negative                             Negative
+Urobilinogen                               Normal                             Normal
+Bilirubin                                Negative                             Negative
+Pus Cells                                     0-1               /HPF          0-5
+Epithelial Cells                              2-3 *             /HPF          0-5
+Casts                                         Nil                             Nil
+Crystals                                      Nil                             Nil
+Bacteria                                   Absent                             Absent
+
+Note: Fasting glucose 100 - 125 mg/dL indicates impaired fasting glucose; >= 126 mg/dL suggestive of diabetes. HbA1c >= 6.5 %.
+
+*** End of Report ***
+Results should be interpreted in clinical context. Reference ranges are lab specific.

@@ -1,0 +1,68 @@
+APEX HEALTH LABS
+NABL Accredited | Reg. No. SYN-802867
+*** SYNTHETIC TEST REPORT - NOT A REAL PATIENT ***
+
+Patient Name : Karan Patel
+Age / Sex    : 58 Years / Female
+Sample ID    : 8028671527    Ph: 9577230946
+Email        : karan.patel12@example.com
+UHID         : UHID20904626
+Address      : Flat 15, Orchid Heights, MG Road, Pune 411001
+Collected    : 15/02/2026 10:47
+Referred By  : Dr. Khan
+
+KIDNEY FUNCTION TEST
+------------------------------------------------------------------------------
+Creatinine - Serum
+Method : CLIA
+293 H    µmol/L    53.0 - 106
+Previous result: 372 on 28/02/2025
+BUN
+12    mg/dL    7 - 20
+Previous result: 12 on 28/05/2025
+eGFR
+107    mL/min/1.73m²    90 - 125
+Previous result: 100 on 11/07/2025
+
+Note: Fasting glucose 100 - 125 mg/dL indicates impaired fasting glucose; >= 126 mg/dL suggestive of diabetes. HbA1c >= 6.5 %.
+
+IRON STUDIES
+------------------------------------------------------------------------------
+Ferritin
+Method : Photometry
+157.1    ng/mL    30.0 - 250.0
+Previous result: 162.2 on 16/02/2025
+
+Interpretation: Desirable < 200 mg/dL, Borderline High 200 - 239 mg/dL, High >= 240 mg/dL. LDL goal < 100 mg/dL.
+
+
+----- Page 1 of 2 -----
+Patient Name : Karan Patel   Sample ID : 8028671527
+Apex Health Labs  |  Lab Director: Dr. A. Verma, MD (Pathology)
+This is a computer generated report. Results relate only to the sample tested.
+
+CARDIAC RISK MARKERS
+------------------------------------------------------------------------------
+High Sensitivity C-Reactive Protein
+0.135    mg/dL    0.0200 - 0.300
+Previous result: 0.114 on 11/11/2025
+Troponin I
+Method : Photometry
+0.027    ng/mL    0.000 - 0.040
+Previous result: 0.022 on 28/09/2025
+
+Note: Fasting glucose 100 - 125 mg/dL indicates impaired fasting glucose; >= 126 mg/dL suggestive of diabetes. HbA1c >= 6.5 %.
+
+SEROLOGY
+------------------------------------------------------------------------------
+HBsAg
+Method : Electrical Impedance
+Non-Reactive        Non-Reactive
+Anti-HCV
+Method : ECLIA
+Non-Reactive        Non-Reactive
+
+Method note: eGFR calculated using CKD-EPI 2021. Stage 3 CKD: 30 - 59 mL/min/1.73m2.
+
+*** End of Report ***
+Results should be interpreted in clinical context. Reference ranges are lab specific.

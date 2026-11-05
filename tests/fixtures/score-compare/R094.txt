@@ -1,0 +1,49 @@
+METROPATH REFERENCE LABS
+NABL Accredited | Reg. No. SYN-189600
+*** SYNTHETIC TEST REPORT - NOT A REAL PATIENT ***
+
+Patient Name : Meera Sharma
+Age / Sex    : 74 Years / Male
+Sample ID    : 1896002524    Ph: 9126594950
+Email        : meera.sharma11@example.com
+UHID         : UHID33034887
+Address      : Flat 15, Jasmine Residency, Park Street, Pune 411001
+Collected    : 28/03/2026 08:25
+Referred By  : Dr. Singh
+
+LIVER FUNCTION TEST
+------------------------------------------------------------------------------
+Investigation                              Result  Unit          Reference Range
+Total Bilirubin                              0.44   mg/dL         0.20 - 1.20
+AST (SGOT)                                     39   U/L           10 - 40
+ALT (SGPT)                                     24   U/L           10 - 40
+GGT                                            27   U/L           10 - 55
+
+VITAMIN PROFILE
+------------------------------------------------------------------------------
+Investigation                              Result  Unit          Reference Range
+Vitamin D (25-OH)                           105.4 H ng/mL         30.0 - 80.0
+Cyanocobalamin (B12)                          624   pg/mL         300 - 900
+
+IRON STUDIES
+------------------------------------------------------------------------------
+Investigation                              Result  Unit          Reference Range
+Iron                                          226 H µg/dL         70 - 180
+TIBC                                          304   µg/dL         250 - 400
+Serum Ferritin                              113.8   ng/mL         30.0 - 250.0
+
+Clinical correlation advised. Values in the grey zone (TSH 4.0 - 10.0) should be repeated after 6 weeks.
+
+SEROLOGY
+------------------------------------------------------------------------------
+Investigation                              Result  Unit          Reference Range
+Hepatitis B Surface Antigen (HBsAg)     Non-Reactive                 Non-Reactive
+Anti-HCV                                 Reactive *               Non-Reactive
+
+URINE MICROALBUMIN
+------------------------------------------------------------------------------
+Investigation                              Result  Unit          Reference Range
+Urine Albumin/Creatinine Ratio (UACR)         2.2   mg/g          0.0 - 29.0
+
+*** End of Report ***
+Results should be interpreted in clinical context. Reference ranges are lab specific.

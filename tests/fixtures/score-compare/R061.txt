@@ -1,0 +1,66 @@
+SUNRISE DIAGNOSTICS
+NABL Accredited | Reg. No. SYN-865734
+*** SYNTHETIC TEST REPORT - NOT A REAL PATIENT ***
+
+Patient Name : Karan Nair
+Age / Sex    : 77 Years / Male
+Sample ID    : 8657342193    Ph: 9434243666
+Email        : karan.nair72@example.com
+UHID         : UHID84829099
+Address      : Flat 13, Palm Grove Apartments, Temple Street, Kochi 682016
+Collected    : 11/03/2026 08:00
+Referred By  : Dr. Singh
+
+COMPLETE BLOOD COUNT (CBC)
+------------------------------------------------------------------------------
+Investigation                              Result    Previous  Unit          Reference Range
+Haemoglobin                                   261 H             g/L           120 - 165
+RBC Count                                    7.69 H       9.67  10^6/µL       4.00 - 5.50
+Haematocrit                                  44.6         51.5  %             36.0 - 50.0
+MCH                                          30.8         38.3  pg            27.0 - 32.0
+RDW                                          11.7         12.8  %             11.5 - 14.5
+Total WBC Count                              3.63 L       4.21  10^3/µL       4.00 - 11.0
+Lymphocytes                                    39               %             20 - 40
+Eosinophils                                     1            1  %             1 - 6
+Monocytes %                                    30 H             %             2 - 10
+Basophils                                       2 H          2  %             0 - 1
+Neutrophils (Absolute)                       3.72         4.12  10^3/µL       2.00 - 7.00
+Lymphocytes (Absolute)                      0.922 L      0.916  10^3/µL       1.00 - 3.00
+Absolute Monocyte Count                      1.12 H             10^3/µL       0.200 - 0.800
+Basophils (Absolute)                        0.112 H     0.0895  10^3/µL       0 - 0.100
+PDW                                          14.1               %             9.0 - 17.0
+
+Clinical correlation advised. Values in the grey zone (TSH 4.0 - 10.0) should be repeated after 6 weeks.
+
+GLUCOSE & DIABETES PROFILE
+------------------------------------------------------------------------------
+Investigation                              Result    Previous  Unit          Reference Range
+Glucose - 2 Hr Post Prandial                 6.72               mmol/L        5.00 - 7.71
+Fasting Insulin                              16.0 H             mIU/L         2.5 - 12.0
+HOMA IR Index                                0.52         0.41                0.50 - 2.00
+
+Method note: eGFR calculated using CKD-EPI 2021. Stage 3 CKD: 30 - 59 mL/min/1.73m2.
+
+URINE ROUTINE EXAMINATION
+------------------------------------------------------------------------------
+Investigation                              Result    Previous  Unit          Reference Range
+Specific Gravity                            0.760 L      0.742                1.005 - 1.030
+pH                                            4.6 L        5.6                5.0 - 7.5
+Urine Protein                                 Nil                             Nil
+Glucose                                       Nil                             Nil
+Urine Ketones                              Absent                             Absent
+Blood                                      Absent                             Absent
+Nitrite                                  Negative                             Negative
+Leukocyte Esterase (Urine)               Positive *                           Negative
+Urobilinogen (Urine)                    Increased *                           Normal
+Urine Bilirubin                          Negative                             Negative
+Pus Cells                                     0-1               /HPF          0-5
+Epithelial Cells (Urine)                      1-2               /HPF          0-5
+Casts (Urine)                           Hyaline 0-1 *                           Nil
+Urine Crystals                          Calcium Oxalate + *                           Nil
+Bacteria (Urine)                           Absent                             Absent
+
+Note: Fasting glucose 100 - 125 mg/dL indicates impaired fasting glucose; >= 126 mg/dL suggestive of diabetes. HbA1c >= 6.5 %.
+
+*** End of Report ***
+Results should be interpreted in clinical context. Reference ranges are lab specific.

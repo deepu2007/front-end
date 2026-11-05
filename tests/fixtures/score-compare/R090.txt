@@ -1,0 +1,50 @@
+METROPATH REFERENCE LABS
+NABL Accredited | Reg. No. SYN-738510
+*** SYNTHETIC TEST REPORT - NOT A REAL PATIENT ***
+
+Name : Isha Nair(73Y/M)  Sample ID : 7385107053  Mobile : 9441682257  Email : isha.nair99@example.com  UHID : UHID84276210  Address : Flat 1, Maple Court, Station Road, Chennai 600020  Date : 15/05/2026 06:01  Referred By : Dr. Das
+
+KIDNEY FUNCTION TEST
+------------------------------------------------------------------------------
+Uric Acid
+Method : HPLC
+5.2    mg/dL    3.5 - 7.0
+Previous result: 5.3 on 02/02/2025
+Creatinine
+0.48 L    mg/dL    0.60 - 1.20
+Previous result: 0.54 on 24/10/2025
+Urea Nitrogen, Blood
+Method : Enzymatic
+11    mg/dL    7 - 20
+Previous result: 14 on 04/04/2025
+eGFR
+Method : Immunoturbidimetry
+
+----- Page 1 of 2 -----
+Patient Name : Isha Nair   Sample ID : 7385107053
+MetroPath Reference Labs  |  Lab Director: Dr. A. Verma, MD (Pathology)
+This is a computer generated report. Results relate only to the sample tested.
+
+116    mL/min/1.73m²    90 - 125
+Previous result: 128 on 19/06/2025
+
+Comments: Vitamin D deficiency < 20 ng/mL, insufficiency 20 - 29 ng/mL, sufficiency 30 - 100 ng/mL.
+
+THYROID PROFILE
+------------------------------------------------------------------------------
+Thyroid Stimulating Hormone (TSH)
+Method : Immunoturbidimetry
+4.61 H    µIU/mL    0.50 - 4.00
+Previous result: 3.86 on 06/08/2025
+T4 Total
+Method : ECLIA
+22.69 H    µg/dL    5.48 - 14.28
+Previous result: 23.83 on 13/02/2025
+Free T3
+Method : Immunoturbidimetry
+3.99    pg/mL    2.30 - 4.20
+
+Interpretation: Desirable < 200 mg/dL, Borderline High 200 - 239 mg/dL, High >= 240 mg/dL. LDL goal < 100 mg/dL.
+
+*** End of Report ***
+Results should be interpreted in clinical context. Reference ranges are lab specific.

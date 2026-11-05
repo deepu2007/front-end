@@ -1,0 +1,37 @@
+APEX HEALTH LABS
+NABL Accredited | Reg. No. SYN-155863
+*** SYNTHETIC TEST REPORT - NOT A REAL PATIENT ***
+
+Name : Arjun Khan(37Y/F)  Sample ID : 1558638842  Mobile : 9760401583  Email : arjun.khan54@example.com  UHID : UHID65761375  Address : Flat 1, Orchid Heights, Park Street, Kochi 682016  Date : 11/05/2026 08:09  Referred By : Dr. Singh
+
+VITAMIN PROFILE
+------------------------------------------------------------------------------
+Vitamin D Total : 30.0 ng/mL  (Ref: 30.0 - 80.0)
+Vitamin B12 : 1034 pg/mL [H]  (Ref: 300 - 900)
+
+URINE ROUTINE EXAMINATION
+------------------------------------------------------------------------------
+Sp. Gravity (Urine) : 0.579  [L]  (Ref: 1.005 - 1.030)
+pH (Urine) : 5.4   (Ref: 5.0 - 7.5)
+Albumin (Urine) : Nil   (Ref: Nil)
+Urine Glucose : +  [*]  (Ref: Nil)
+Urine Ketones : Absent   (Ref: Absent)
+Urine Occult Blood : Absent   (Ref: Absent)
+Urine Nitrite : Negative   (Ref: Negative)
+Leukocyte Esterase (Urine) : Negative   (Ref: Negative)
+Urobilinogen (Urine) : Normal   (Ref: Normal)
+Bilirubin (Urine) : Positive  [*]  (Ref: Negative)
+Pus Cells (Urine) : 0-1 /HPF  (Ref: 0-5)
+Epithelial Cells (Urine) : 1-2 /HPF  (Ref: 0-5)
+Casts (Urine) : Nil   (Ref: Nil)
+Crystals (Urine) : Nil   (Ref: Nil)
+Bacteria (Urine) : Present  [*]  (Ref: Absent)
+
+URINE MICROALBUMIN
+------------------------------------------------------------------------------
+Urine Albumin/Creatinine Ratio (UACR) : 69.3 mg/g [H]  (Ref: 0.0 - 29.0)
+
+Method note: eGFR calculated using CKD-EPI 2021. Stage 3 CKD: 30 - 59 mL/min/1.73m2.
+
+*** End of Report ***
+Results should be interpreted in clinical context. Reference ranges are lab specific.

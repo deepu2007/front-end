@@ -1,0 +1,32 @@
+APEX HEALTH LABS
+NABL Accredited | Reg. No. SYN-469971
+*** SYNTHETIC TEST REPORT - NOT A REAL PATIENT ***
+
+Name : Neha Reddy(66Y/M)  Sample ID : 4699710275  Mobile : 9333203716  Email : neha.reddy43@example.com  UHID : UHID68525389  Address : Flat 10, Maple Court, Park Street, Bengaluru 560001  Date : 19/04/2026 09:23  Referred By : Dr. Patel
+
+LIPID PROFILE
+------------------------------------------------------------------------------
+T0tal Cholesterol            161  mg/dl    (130 - 200)      |  Triglycerides                128  mg/dl    (60 - 150)
+   prev Total Cholesterol: 129
+VLDL Cholesterol              26  mg/dL    (5 - 30)      |  NON-HDL CHOLESTEROL          108  MG/DL    (80 - 160)
+   prev VLDL Cholesterol: 27
+Apolipoprotein B (ApoB)       85  mg/dL    (50 - 110)
+   prev Apolipoprotein B (Ap: 75
+
+----- Page 1 of 2 -----
+Patient Name : Neha Reddy   Sample ID : 4699710275
+Apex Health Labs  |  Lab Director: Dr. A. Verma, MD (Pathology)
+This is a computer generated report. Results relate only to the sample tested.
+
+
+Interpretation: Desirable < 200 mg/dL, Borderline High 200 - 239 mg/dL, High >= 240 mg/dL. LDL goal < 100 mg/dL.
+
+URINE MICROALBUMIN
+------------------------------------------------------------------------------
+Urine Albumin/Creatinine    15.2  mg/g     (0.0 - 29.0)
+   prev Urine Albumin/Creati: 14.9
+
+Method note: eGFR calculated using CKD-EPI 2021. Stage 3 CKD: 30 - 59 mL/min/1.73m2.
+
+*** End of Report ***
+Results should be interpreted in clinical context. Reference ranges are lab specific.

@@ -1,0 +1,71 @@
+SUNRISE DIAGNOSTICS
+NABL Accredited | Reg. No. SYN-856894
+*** SYNTHETIC TEST REPORT - NOT A REAL PATIENT ***
+
+Patient Name : Sana Khan
+Age / Sex    : 77 Years / Female
+Sample ID    : 8568944644    Ph: 9881178219
+Email        : sana.khan90@example.com
+UHID         : UHID12152920
+Address      : Flat 36, Cedar Villas, MG Road, Kochi 682016
+Collected    : 14/03/2026 06:08
+Referred By  : Dr. Singh
+
+LIPID PROFILE
+------------------------------------------------------------------------------
+Triglycerides : 185 mg/dL [H]  (Ref: 60 - 150)
+HDL Cholesterol : 114 mg/dL [H]  (Ref: 35 - 70)
+LDL Cholesterol : 384 mg/dL [H]  (Ref: 50 - 130)  (prev: 312)
+VLDL : 37 mg/dL [H]  (Ref: 5 - 30)
+Non HDL Cholesterol : 421 mg/dL [H]  (Ref: 80 - 160)
+Apolipoprotein B (ApoB) : 74 mg/dL  (Ref: 50 - 110)
+
+Interpretation: Desirable < 200 mg/dL, Borderline High 200 - 239 mg/dL, High >= 240 mg/dL. LDL goal < 100 mg/dL.
+
+----- Page 1 of 2 -----
+Patient Name : Sana Khan   Sample ID : 8568944644
+Sunrise Diagnostics  |  Lab Director: Dr. A. Verma, MD (Pathology)
+This is a computer generated report. Results relate only to the sample tested.
+
+
+GLUCOSE & DIABETES PROFILE
+------------------------------------------------------------------------------
+Post Prandial Glucose (PPBS) : 188 mg/dL [H]  (Ref: 90 - 139)  (prev: 169)
+Glycosylated Haemoglobin (HbA1c) : 3.2 % [L]  (Ref: 4.6 - 5.6)
+Fasting Insulin : 24.1 µIU/mL [H]  (Ref: 2.5 - 12.0)  (prev: 30.4)
+HOMA-IR : 0.40  [L]  (Ref: 0.50 - 2.00)  (prev: 0.47)
+
+Interpretation: Desirable < 200 mg/dL, Borderline High 200 - 239 mg/dL, High >= 240 mg/dL. LDL goal < 100 mg/dL.
+
+THYROID PROFILE
+------------------------------------------------------------------------------
+TSH : 0.41 µIU/mL [L]  (Ref: 0.50 - 4.00)
+T3 Total : 1.71 ng/mL  (Ref: 0.87 - 1.78)  (prev: 1.95)
+T4 Total : 34.18 µg/dL [H]  (Ref: 5.48 - 14.28)
+Free T3 : 2.60 pg/mL  (Ref: 2.30 - 4.20)
+Free T4 : 0.87 ng/dL  (Ref: 0.80 - 1.80)
+
+Method note: eGFR calculated using CKD-EPI 2021. Stage 3 CKD: 30 - 59 mL/min/1.73m2.
+
+URINE ROUTINE EXAMINATION
+------------------------------------------------------------------------------
+Specific Gravity : 1.701  [H]  (Ref: 1.005 - 1.030)  (prev: 1.377)
+pH : 17.3  [H]  (Ref: 5.0 - 7.5)  (prev: 18.6)
+Protein : Nil   (Ref: Nil)
+Urine Glucose : +  [*]  (Ref: Nil)
+Ketone Bodies (Urine) : Absent   (Ref: Absent)
+Urine Occult Blood : Absent   (Ref: Absent)
+Urine Nitrite : Negative   (Ref: Negative)
+Urine Leukocyte Esterase : Negative   (Ref: Negative)
+Urine Urobilinogen : Normal   (Ref: Normal)
+Bilirubin (Urine) : Negative   (Ref: Negative)
+Pus Cells (Urine) : 0-1 /HPF  (Ref: 0-5)
+Epithelial Cells : 1-2 /HPF  (Ref: 0-5)
+Casts (Urine) : Nil   (Ref: Nil)
+Crystals (Urine) : Calcium Oxalate +  [*]  (Ref: Nil)
+Bacteria (Urine) : Absent   (Ref: Absent)
+
+Method note: eGFR calculated using CKD-EPI 2021. Stage 3 CKD: 30 - 59 mL/min/1.73m2.
+
+*** End of Report ***
+Results should be interpreted in clinical context. Reference ranges are lab specific.

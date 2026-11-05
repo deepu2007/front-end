@@ -1,0 +1,130 @@
+LOTUS PATHOLOGY CENTRE
+NABL Accredited | Reg. No. SYN-353107
+*** SYNTHETIC TEST REPORT - NOT A REAL PATIENT ***
+
+Patient Name : Neha Patel  |  Age/Sex : 66Y / M
+Sample ID : 3531072547  |  Mobile No : 9385893537
+Email Id : neha.patel54@example.com  |  UHID : UHID69198407
+Address : Flat 18, Maple Court, MG Road, Pune 411001
+Collected : 11/03/2026 09:02  |  Ref. By : Dr. Reddy
+
+COMPLETE BLOOD COUNT (CBC)
+------------------------------------------------------------------------------
+HAEMOGLOBIN
+Method : ECLIA
+17.5 H    g/dL    12.0 - 16.5
+Previous result: 18.4 on 18/11/2025
+RBC Count
+Method : Calculated
+4.36    million/cumm    4.00 - 5.50
+Previous result: 3.53 on 13/09/2025
+PCV
+39.1    %    36.0 - 50.0
+Previous result: 30.5 on 15/12/2025
+MEAN CORPUSCULAR VOLUME (MCV)
+Method : Electrical Impedance
+93.7    fL    80.0 - 100.0
+Previous result: 87.2 on 19/04/2025
+MCH
+Method : Calculated
+29.8    pg    27.0 - 32.0
+Previous result: 36.9 on 21/12/2025
+MCHC
+Method : Electrical Impedance
+31.9    g/dL    31.5 - 36.0
+Total WBC Count
+Method : Immunoturbidimetry
+2548 L    /CUMM    4000 - 11000
+Segmented  Neutrophils
+Method : Photometry
+57    %    40 - 70
+Previous result: 45 on 24/11/2025
+
+----- Page 1 of 2 -----
+Patient Name : Neha Patel   Sample ID : 3531072547
+Lotus Pathology Centre  |  Lab Director: Dr. A. Verma, MD (Pathology)
+This is a computer generated report. Results relate only to the sample tested.
+
+Lymphocytes
+Method : IFCC
+27    %    20 - 40
+MONOCYTES
+2    %    2 - 10
+Previous result: 2 on 18/01/2025
+Basophils  %
+0    %    0 - 1
+Previous result: 0 on 18/12/2025
+ABSOLUTE NEUTROPHIL COUNT
+Method : Calculated
+6,466    /cumm    2000 - 7000
+Previous result: 6781 on 17/08/2025
+Absolute Eosinophil Count
+492    /CUMM    20 - 500
+Previous result: 522 on 09/08/2025
+MONOCYTES  (ABSOLUTE)
+Method : IFCC
+148 L    /cumm    200 - 800
+Previous result: 161 on 11/12/2025
+ABSOLUTE  BASOPHIL COUNT
+Method : ECLIA
+93    /CUMM    0 - 100
+Previous result: 117 on 23/12/2025
+Platelet Count
+Method : Enzymatic
+176970    /cumm    150000 - 410000
+MPV
+Method : Photometry
+11.5    fL    7.5 - 11.5
+Previous result: 13.0 on 19/05/2025
+PDW
+Method : Calculated
+6.4 L    fL    9.0 - 17.0
+Previous result: 5.5 on 10/07/2025
+
+Method note: eGFR calculated using CKD-EPI 2021. Stage 3 CKD: 30 - 59 mL/min/1.73m2.
+
+LIVER FUNCTION TEST
+------------------------------------------------------------------------------
+Bilirubin Total
+0.18 L    mg/dL    0.20 - 1.20
+Previous result: 0.15 on 15/06/2025
+AST  (SGOT)
+12    U/L    10 - 40
+Previous result: 14 on 21/12/2025
+ALKALINE PHOSPHATASE (ALP)
+Method : Electrical Impedance
+45    U/L    43 - 115
+Previous result: 48 on 28/08/2025
+
+Interpretation: Desirable < 200 mg/dL, Borderline High 200 - 239 mg/dL, High >= 240 mg/dL. LDL goal < 100 mg/dL.
+
+VITAMIN PROFILE
+------------------------------------------------------------------------------
+Vitamin D (25-OH)
+73.3    ng/mL    30.0 - 80.0
+Previous result: 59.4 on 26/05/2025
+Vitamin B12
+Method : Enzymatic
+1,148 H    pg/mL    300 - 900
+Previous result: 1153 on 09/12/2025
+
+Method note: eGFR calculated using CKD-EPI 2021. Stage 3 CKD: 30 - 59 mL/min/1.73m2.
+
+IRON STUDIES
+------------------------------------------------------------------------------
+Iron, Serum
+380 H    µg/dL    70 - 180
+Previous result: 320 on 03/05/2025
+Total Iron Binding Capacity
+Method : ECLIA
+343    UG/DL    250 - 400
+Previous result: 389 on 17/01/2025
+Ferritin
+Method : Photometry
+64.8    ng/mL    30.0 - 250.0
+Previous result: 65.8 on 16/08/2025
+
+Note: Fasting glucose 100 - 125 mg/dL indicates impaired fasting glucose; >= 126 mg/dL suggestive of diabetes. HbA1c >= 6.5 %.
+
+*** End of Report ***
+Results should be interpreted in clinical context. Reference ranges are lab specific.

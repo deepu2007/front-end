@@ -1,0 +1,31 @@
+APEX HEALTH LABS
+NABL Accredited | Reg. No. SYN-218781
+*** SYNTHETIC TEST REPORT - NOT A REAL PATIENT ***
+
+Name : Arjun Iyer(28Y/M)  Sample ID : 2187817842  Mobile : 9859548444  Email : arjun.iyer29@example.com  UHID : UHID56543294  Address : Flat 29, Orchid Heights, Park Street, Chennai 600020  Date : 25/02/2026 06:22  Referred By : Dr. Patel
+
+GLUCOSE & DIABETES PROFILE
+------------------------------------------------------------------------------
+Post Prandial Glucose (PPBS) : 55 mg/dL [L]  (Ref: 90 - 139)
+Glycated Hemoglobin : 5.1 %  (Ref: 4.6 - 5.6)
+Fasting Insulin : 15.7 µIU/mL [H]  (Ref: 2.5 - 12.0)  (prev: 18.8)
+HOMA IR Index : 3.22  [H]  (Ref: 0.50 - 2.00)
+
+Interpretation: Desirable < 200 mg/dL, Borderline High 200 - 239 mg/dL, High >= 240 mg/dL. LDL goal < 100 mg/dL.
+
+THYROID PROFILE
+------------------------------------------------------------------------------
+TSH : 0.32 µIU/mL [L]  (Ref: 0.50 - 4.00)
+T4 Total : 10.41 µg/dL  (Ref: 5.48 - 14.28)  (prev: 9.12)
+Free T3 : 3.23 pg/mL  (Ref: 2.30 - 4.20)  (prev: 3.85)
+Free T4 : 2.69 ng/dL [H]  (Ref: 0.80 - 1.80)  (prev: 2.84)
+
+Method note: eGFR calculated using CKD-EPI 2021. Stage 3 CKD: 30 - 59 mL/min/1.73m2.
+
+VITAMIN PROFILE
+------------------------------------------------------------------------------
+Vitamin D Total : 51.1 ng/mL  (Ref: 30.0 - 80.0)
+Cyanocobalamin (B12) : 700 pg/mL  (Ref: 300 - 900)  (prev: 574)
+
+*** End of Report ***
+Results should be interpreted in clinical context. Reference ranges are lab specific.

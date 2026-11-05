@@ -1,0 +1,36 @@
+MERIDIAN CLINICAL LABORATORY
+NABL Accredited | Reg. No. SYN-163407
+*** SYNTHETIC TEST REPORT - NOT A REAL PATIENT ***
+
+Patient Name : Meera Iyer  |  Age/Sex : 29Y / F
+Sample ID : 1634076564  |  Mobile No : 9420542938
+Email Id : meera.iyer82@example.com  |  UHID : UHID45700004
+Address : Flat 10, Cedar Villas, Temple Street, Pune 411001
+Collected : 03/06/2026 09:02  |  Ref. By : Dr. Singh
+
+GLUCOSE & DIABETES PROFILE
+
+----- Page 1 of 2 -----
+Patient Name : Meera Iyer   Sample ID : 1634076564
+Meridian Clinical Laboratory  |  Lab Director: Dr. A. Verma, MD (Pathology)
+This is a computer generated report. Results relate only to the sample tested.
+
+------------------------------------------------------------------------------
+Investigation                              Result    Previous  Unit          Reference Range
+Post Prandial Glucose (PPBS)                 6.88         8.24  mmol/L        5.00 - 7.71
+Insulin - Fasting                             6.6          5.2  mIU/L         2.5 - 12.0
+HOMA IR Index                                0.88         0.98                0.50 - 2.00
+
+Clinical correlation advised. Values in the grey zone (TSH 4.0 - 10.0) should be repeated after 6 weeks.
+
+THYROID PROFILE
+------------------------------------------------------------------------------
+Investigation                              Result    Previous  Unit          Reference Range
+TSH                                         10.11 H             mIU/L         0.50 - 4.00
+Free Triiodothyronine                        4.10         4.09  pg/mL         2.30 - 4.20
+Free T4                                      2.57 H       2.14  ng/dL         0.80 - 1.80
+
+Interpretation: Desirable < 200 mg/dL, Borderline High 200 - 239 mg/dL, High >= 240 mg/dL. LDL goal < 100 mg/dL.
+
+*** End of Report ***
+Results should be interpreted in clinical context. Reference ranges are lab specific.

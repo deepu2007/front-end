@@ -1,0 +1,55 @@
+LOTUS PATHOLOGY CENTRE
+NABL Accredited | Reg. No. SYN-327949
+*** SYNTHETIC TEST REPORT - NOT A REAL PATIENT ***
+
+Patient Name : Rohan Sharma
+Age / Sex    : 69 Years / Male
+Sample ID    : 3279498818    Ph: 9260427867
+Email        : rohan.sharma37@example.com
+UHID         : UHID88743550
+Address      : Flat 2, Palm Grove Apartments, Station Road, Chennai 600020
+Collected    : 16/08/2026 08:25
+Referred By  : Dr. Nair
+
+COMPLETE BLOOD COUNT (CBC)
+------------------------------------------------------------------------------
+Investigation                              Result  Unit          Reference Range
+Haemoglobin                                  22.6 H g/dL          12.0 - 16.5
+RBC Count                                    4.76   million/cumm  4.00 - 5.50
+PCV                                          73.5 H %             36.0 - 50.0
+MCV                                          97.9   fL            80.0 - 100.0
+Mean Corpuscular Hb (MCH)                    29.4   pg            27.0 - 32.0
+RDW                                          26.7 H %             11.5 - 14.5
+Total WBC Count                             15366 H /cumm         4000 - 11000
+Neutrophils                                    59   %             40 - 70
+Lymphocytes                                    33   %             20 - 40
+Eosinophils                                     5   %             1 - 6
+Monocytes %                                     2   %             2 - 10
+Basophils                                       1   %             0 - 1
+Absolute Neutrophil Count                    9066 H /cumm         2000 - 7000
+Lymphocytes (Absolute)                       5071 H /cumm         1000 - 3000
+Eosinophils (Absolute)                        768 H /cumm         20 - 500
+Absolute Monocyte Count                       307   /cumm         200 - 800
+Absolute Basophil Count                       154 H /cumm         0 - 100
+Platelet Count                             365622   /cumm         150000 - 410000
+Mean Platelet Volume (MPV)                   11.3   fL            7.5 - 11.5
+Platelet Distribution Width (PDW)            16.3   fL            9.0 - 17.0
+
+KIDNEY FUNCTION TEST
+------------------------------------------------------------------------------
+Investigation                              Result  Unit          Reference Range
+Creatinine                                   1.93 H mg/dL         0.60 - 1.20
+BUN                                            18   mg/dL         7 - 20
+Estimated GFR (CKD-EPI)                       112   mL/min/1.73m² 90 - 125
+
+GLUCOSE & DIABETES PROFILE
+------------------------------------------------------------------------------
+Investigation                              Result  Unit          Reference Range
+Fasting Blood Sugar                           126 H mg/dL         70 - 99
+Glucose - 2 Hr Post Prandial                  212 H mg/dL         90 - 139
+HbA1c                                         5.2   %             4.6 - 5.6
+Fasting Insulin                               3.6   µIU/mL        2.5 - 12.0
+HOMA-IR                                      0.19 L               0.50 - 2.00
+
+*** End of Report ***
+Results should be interpreted in clinical context. Reference ranges are lab specific.

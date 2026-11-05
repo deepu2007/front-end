@@ -1,0 +1,93 @@
+LOTUS PATHOLOGY CENTRE
+NABL Accredited | Reg. No. SYN-515530
+*** SYNTHETIC TEST REPORT - NOT A REAL PATIENT ***
+
+Patient Name : Fatima Iyer
+Age / Sex    : 43 Years / Male
+Sample ID    : 5155302153    Ph: 9551894532
+Email        : fatima.iyer33@example.com
+UHID         : UHID95568831
+Address      : Flat 10, Palm Grove Apartments, Temple Street, Chennai 600020
+Collected    : 28/07/2026 09:47
+Referred By  : Dr. Gupta
+
+LIPID PROFILE
+------------------------------------------------------------------------------
+Triglyceride
+Method : Electrical Impedance
+150    mg/dL    60 - 150
+HDL Cholesterol
+Method : CLIA
+56    mg/dL    35 - 70
+Cholesterol - LDL (Calculated)
+Method : Enzymatic
+49 L    mg/dL    50 - 130
+Cholesterol - VLDL
+Method : Enzymatic
+30    mg/dL    5 - 30
+Previous result: 33 on 24/05/2025
+Apolipoprotein B (ApoB)
+Method : Calculated
+72    mg/dL    50 - 110
+
+CARDIAC RISK MARKERS
+------------------------------------------------------------------------------
+Homocysteine
+Method : Electrical Impedance
+13.0    µmol/L    5.0 - 15.0
+Troponin I
+0.028    ng/mL    0.000 - 0.040
+BNP
+34    pg/mL    5 - 100
+
+Note: Fasting glucose 100 - 125 mg/dL indicates impaired fasting glucose; >= 126 mg/dL suggestive of diabetes. HbA1c >= 6.5 %.
+
+URINE ROUTINE EXAMINATION
+------------------------------------------------------------------------------
+Specific Gravity
+1.008        1.005 - 1.030
+Previous result: 0.802 on 02/04/2025
+pH (Urine)
+Method : IFCC
+5.1        5.0 - 7.5
+Previous result: 4.6 on 09/08/2025
+Urine Protein
+Method : Electrical Impedance
+
+----- Page 1 of 2 -----
+Patient Name : Fatima Iyer   Sample ID : 5155302153
+Lotus Pathology Centre  |  Lab Director: Dr. A. Verma, MD (Pathology)
+This is a computer generated report. Results relate only to the sample tested.
+
+Nil        Nil
+Glucose (Urine)
++ *        Nil
+Urine Ketones
+Absent        Absent
+Blood
+Absent        Absent
+Urobilinogen (Urine)
+Method : ECLIA
+Normal        Normal
+Urine Bilirubin
+Method : ECLIA
+Positive *        Negative
+Pus Cells (Urine)
+Method : Immunoturbidimetry
+8-10 *    /HPF    0-5
+Epithelial Cells
+Method : CLIA
+1-2    /HPF    0-5
+Urine Casts
+Nil        Nil
+Crystals (Urine)
+Method : Electrical Impedance
+Nil        Nil
+Bacteria (Urine)
+Method : ECLIA
+Absent        Absent
+
+Interpretation: Desirable < 200 mg/dL, Borderline High 200 - 239 mg/dL, High >= 240 mg/dL. LDL goal < 100 mg/dL.
+
+*** End of Report ***
+Results should be interpreted in clinical context. Reference ranges are lab specific.

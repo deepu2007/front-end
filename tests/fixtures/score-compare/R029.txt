@@ -1,0 +1,62 @@
+METROPATH REFERENCE LABS
+NABL Accredited | Reg. No. SYN-374935
+*** SYNTHETIC TEST REPORT - NOT A REAL PATIENT ***
+
+Patient Name : Anika Das
+Age / Sex    : 49 Years / Male
+Sample ID    : 3749356334    Ph: 9586899480
+Email        : anika.das78@example.com
+UHID         : UHID20841425
+Address      : Flat 5, Maple Court, Station Road, Kochi 682016
+Collected    : 13/08/2026 10:25
+Referred By  : Dr. Khan
+
+LIPID PROFILE
+------------------------------------------------------------------------------
+Investigation                              Result  Unit          Reference Range
+Cholesterol - Total                           148   mg/dL         130 - 200
+Triglycerides                                  67   mg/dL         60 - 150
+Cholesterol - HDL                              29 L mg/dL         35 - 70
+LDL Cholesterol                               106   mg/dL         50 - 130
+VLDL Cholesterol                               13   mg/dL         5 - 30
+Non HDL Cholesterol                           119   mg/dL         80 - 160
+Apolipoprotein B (ApoB)                       165 H mg/dL         50 - 110
+
+Interpretation: Desirable < 200 mg/dL, Borderline High 200 - 239 mg/dL, High >= 240 mg/dL. LDL goal < 100 mg/dL.
+
+LIVER FUNCTION TEST
+------------------------------------------------------------------------------
+Investigation                              Result  Unit          Reference Range
+Bilirubin - Total                            1.38 H mg/dL         0.20 - 1.20
+Alanine Aminotransferase (ALT/SGPT)             8 L U/L           10 - 40
+GGT                                            20   U/L           10 - 55
+
+Interpretation: Desirable < 200 mg/dL, Borderline High 200 - 239 mg/dL, High >= 240 mg/dL. LDL goal < 100 mg/dL.
+
+GLUCOSE & DIABETES PROFILE
+------------------------------------------------------------------------------
+Investigation                              Result  Unit          Reference Range
+Fasting Plasma Glucose (FBS)                  136 H mg/dL         70 - 99
+PPG                                           133   mg/dL         90 - 139
+Fasting Insulin                               6.2   µIU/mL        2.5 - 12.0
+
+URINE ROUTINE EXAMINATION
+------------------------------------------------------------------------------
+Investigation                              Result  Unit          Reference Range
+Specific Gravity                            1.013                 1.005 - 1.030
+Albumin (Urine)                               Nil                 Nil
+Urine Glucose                                 Nil                 Nil
+Urine Ketones                              Absent                 Absent
+Urine Occult Blood                         Absent                 Absent
+Urine Nitrite                            Negative                 Negative
+Urine Leukocyte Esterase                 Negative                 Negative
+Urobilinogen (Urine)                    Increased *               Normal
+Bilirubin (Urine)                        Negative                 Negative
+Urine Pus Cells                               0-1   /HPF          0-5
+Urine Epithelial Cells                        1-2   /HPF          0-5
+Urine Casts                                   Nil                 Nil
+Crystals (Urine)                              Nil                 Nil
+Bacteria (Urine)                           Absent                 Absent
+
+*** End of Report ***
+Results should be interpreted in clinical context. Reference ranges are lab specific.

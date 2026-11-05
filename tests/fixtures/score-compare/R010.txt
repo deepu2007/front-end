@@ -1,0 +1,66 @@
+METROPATH REFERENCE LABS
+NABL Accredited | Reg. No. SYN-336213
+*** SYNTHETIC TEST REPORT - NOT A REAL PATIENT ***
+
+Name : Kabir Patel(21Y/M)  Sample ID : 3362138508  Mobile : 9779644417  Email : kabir.patel99@example.com  UHID : UHID10044445  Address : Flat 33, Orchid Heights, Park Street, Chennai 600020  Date : 21/07/2026 09:03  Referred By : Dr. Das
+
+KIDNEY FUNCTION TEST
+------------------------------------------------------------------------------
+Uric Acid
+Method : HPLC
+2.9 L    mg/dL    3.5 - 7.0
+Creatinine
+0.73    mg/dL    0.60 - 1.20
+Previous result: 0.91 on 07/06/2025
+Urea Nitrogen, Blood
+20    mg/dL    7 - 20
+Previous result: 24 on 07/10/2025
+Glomerular Filtration Rate, Estimated
+Method : HPLC
+212 H    mL/min/1.73m²    90 - 125
+
+Method note: eGFR calculated using CKD-EPI 2021. Stage 3 CKD: 30 - 59 mL/min/1.73m2.
+
+CARDIAC RISK MARKERS
+------------------------------------------------------------------------------
+High Sensitivity C-Reactive Protein
+Method : Photometry
+4.14 H    mg/L    0.20 - 3.00
+Previous result: 3.26 on 17/05/2025
+Homocysteine
+Method : Photometry
+3.2 L    µmol/L    5.0 - 15.0
+Previous result: 2.9 on 04/12/2025
+
+----- Page 1 of 2 -----
+Patient Name : Kabir Patel   Sample ID : 3362138508
+MetroPath Reference Labs  |  Lab Director: Dr. A. Verma, MD (Pathology)
+This is a computer generated report. Results relate only to the sample tested.
+
+Troponin I
+Method : IFCC
+0.014    ng/mL    0.000 - 0.040
+Previous result: 0.014 on 12/08/2025
+CK-MB
+Method : IFCC
+21    U/L    5 - 25
+BNP
+Method : CLIA
+100    pg/mL    5 - 100
+Previous result: 87 on 02/10/2025
+
+Method note: eGFR calculated using CKD-EPI 2021. Stage 3 CKD: 30 - 59 mL/min/1.73m2.
+
+SEROLOGY
+------------------------------------------------------------------------------
+Hepatitis B Surface Antigen (HBsAg)
+Method : IFCC
+Non-Reactive        Non-Reactive
+Anti-HCV
+Method : HPLC
+Non-Reactive        Non-Reactive
+
+Method note: eGFR calculated using CKD-EPI 2021. Stage 3 CKD: 30 - 59 mL/min/1.73m2.
+
+*** End of Report ***
+Results should be interpreted in clinical context. Reference ranges are lab specific.

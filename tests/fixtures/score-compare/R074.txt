@@ -1,0 +1,86 @@
+APEX HEALTH LABS
+NABL Accredited | Reg. No. SYN-693554
+*** SYNTHETIC TEST REPORT - NOT A REAL PATIENT ***
+
+Name : Vikram Singh(25Y/M)  Sample ID : 6935548356  Mobile : 9620297131  Email : vikram.singh38@example.com  UHID : UHID59530872  Address : Flat 18, Jasmine Residency, MG Road, Kochi 682016  Date : 01/08/2026 09:50  Referred By : Dr. Reddy
+
+LIPID PROFILE
+------------------------------------------------------------------------------
+Cholesterol - Total
+Method : HPLC
+196    mg/dL    130 - 200
+Previous result: 234 on 28/02/2025
+Triglycerides
+Method : HPLC
+130    mg/dL    60 - 150
+Previous result: 113 on 13/10/2025
+HDL Cholesterol
+Method : IFCC
+70    mg/dL    35 - 70
+Previous result: 68 on 28/07/2025
+LDL-C
+Method : CLIA
+100    mg/dL    50 - 130
+Previous result: 100 on 26/03/2025
+Cholesterol - VLDL
+Method : Electrical Impedance
+26    mg/dL    5 - 30
+Previous result: 31 on 22/10/2025
+Non HDL Cholesterol
+Method : Photometry
+126    mg/dL    80 - 160
+Apolipoprotein B (ApoB)
+Method : Calculated
+57    mg/dL    50 - 110
+
+Interpretation: Desirable < 200 mg/dL, Borderline High 200 - 239 mg/dL, High >= 240 mg/dL. LDL goal < 100 mg/dL.
+
+
+----- Page 1 of 2 -----
+Patient Name : Vikram Singh   Sample ID : 6935548356
+Apex Health Labs  |  Lab Director: Dr. A. Verma, MD (Pathology)
+This is a computer generated report. Results relate only to the sample tested.
+
+VITAMIN PROFILE
+------------------------------------------------------------------------------
+Vitamin B-12
+768    pg/mL    300 - 900
+
+Comments: Vitamin D deficiency < 20 ng/mL, insufficiency 20 - 29 ng/mL, sufficiency 30 - 100 ng/mL.
+
+URINE ROUTINE EXAMINATION
+------------------------------------------------------------------------------
+Protein
+Method : Immunoturbidimetry
+Nil        Nil
+Sugar (Urine)
+Nil        Nil
+Ketone Bodies (Urine)
+Method : ECLIA
+Absent        Absent
+Urine Occult Blood
+Method : CLIA
+Absent        Absent
+Nitrite
+Method : ECLIA
+Negative        Negative
+Urobilinogen
+Method : Electrical Impedance
+Normal        Normal
+Bilirubin (Urine)
+Method : IFCC
+Negative        Negative
+Pus Cells
+0-1    /HPF    0-5
+Casts (Urine)
+Hyaline 0-1 *        Nil
+Crystals
+Method : Photometry
+Nil        Nil
+Bacteria
+Absent        Absent
+
+Clinical correlation advised. Values in the grey zone (TSH 4.0 - 10.0) should be repeated after 6 weeks.
+
+*** End of Report ***
+Results should be interpreted in clinical context. Reference ranges are lab specific.
