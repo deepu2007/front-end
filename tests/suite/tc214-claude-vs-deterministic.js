@@ -3,7 +3,7 @@
 //
 // Every report in tests/fixtures/score-compare/ is synthetic (no patient data; the same
 // 100 reports the backend's tools/marker-eval uses). For each sampled report this suite:
-//   1. registers a throwaway patient (sex + age read from the report header),
+//   1. registers a throwaway patient named as the report names them (the backend answers 409 IDENTITY_MISMATCH otherwise),
 //   2. uploads the report text as a health record — the backend then runs the REAL pipeline:
 //      Claude extraction (Call 1a) → registry classification → Claude synthesis (Call 1b) → Java
 //      priority score, and the deterministic engine on the same markers,
@@ -52,7 +52,7 @@ function pickReports() {
   return Array.from({ length: n }, (_, i) => files[Math.floor((i * files.length) / n)]);
 }
 
-// Sex/age come from the generator's ground truth (manifest.json), not from parsing report text:
+// Name, sex and age come from the generator's ground truth (manifest.json), not from parsing report text:
 // the 100 reports use several different header layouts.
 const MANIFEST = JSON.parse(readFileSync(resolve(FIXTURES, 'manifest.json'), 'utf8'));
 
@@ -60,12 +60,12 @@ function headerFor(id) {
   const m = MANIFEST[id];
   assert(m, `${id} missing from fixtures/score-compare/manifest.json`);
   const birthYear = parseInt(m.drawDate.slice(0, 4), 10) - m.age;
-  return { age: m.age, gender: m.sex === 'F' ? 'FEMALE' : 'MALE', drawDate: m.drawDate, dateOfBirth: `${birthYear}-01-01` };
+  return { firstName: m.firstName, lastName: m.lastName, age: m.age, gender: m.sex === 'F' ? 'FEMALE' : 'MALE', drawDate: m.drawDate, dateOfBirth: `${birthYear}-01-01` };
 }
 
 async function registerPatient(jwt, id, h) {
   const { status, data } = await api('POST', '/patients', {
-    firstName: 'ScoreCompare', lastName: id,
+    firstName: h.firstName, lastName: h.lastName,
     email: `scorecompare-${id.toLowerCase()}+${Date.now()}@test.previu.health`,
     phone: '9' + String(Date.now()).slice(-9),
     gender: h.gender, dateOfBirth: h.dateOfBirth,
@@ -85,7 +85,7 @@ async function uploadReport(jwt, patientId, text, drawDate, name) {
     method: 'POST', headers: { Authorization: `Bearer ${jwt}` }, body: form,
   });
   const data = await res.json().catch(() => null);
-  assert(res.ok && data?.id, `upload returned HTTP ${res.status}`);
+  assert(res.ok && data?.id, `upload returned HTTP ${res.status} ${data?.error || ''} ${data?.message || ''}`.trim());
   return data.id;
 }
 
@@ -198,15 +198,20 @@ export async function run() {
     assert(share >= 0.8, `only ${sum.withBothScores}/${sum.reports} reports scored by both: ${missing.join(', ')}`);
   });
 
-  await test('TC-216', `Risk levels within one tier on >= ${Math.round(MIN_WITHIN_1 * 100)}% of reports`, async () => {
-    assert(sum.withBothScores > 0, 'nothing to compare');
+  // With no scored report these two have nothing to measure; TC-215 already reports that failure,
+  // so skip them rather than repeat it as two more failures.
+  const noData = sum.withBothScores === 0;
+  const NO_DATA = 'no report has both scores (see TC-215)';
+
+  if (noData) skip('TC-216', 'Risk levels within one tier', NO_DATA);
+  else await test('TC-216', `Risk levels within one tier on >= ${Math.round(MIN_WITHIN_1 * 100)}% of reports`, async () => {
     const share = sum.within1 / sum.withBothScores;
     console.log(`    exact ${sum.exact}/${sum.withBothScores} · within one tier ${sum.within1}/${sum.withBothScores}`);
     assert(share >= MIN_WITHIN_1, `within-one-tier share ${share.toFixed(2)} < ${MIN_WITHIN_1}`);
   });
 
-  await test('TC-217', `Deterministic LOW where Claude says HIGH on <= ${Math.round(MAX_UNDER * 100)}% of reports`, async () => {
-    assert(sum.withBothScores > 0, 'nothing to compare');
+  if (noData) skip('TC-217', 'Deterministic LOW where Claude says HIGH', NO_DATA);
+  else await test('TC-217', `Deterministic LOW where Claude says HIGH on <= ${Math.round(MAX_UNDER * 100)}% of reports`, async () => {
     const bad = rows.filter(r => r.claudeLevel === 'HIGH' && r.detLevel === 'LOW').map(r => r.report);
     assert(bad.length / sum.withBothScores <= MAX_UNDER,
       `${bad.length} under-triaged by the deterministic engine: ${bad.join(', ')}`);
