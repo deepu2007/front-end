@@ -1,0 +1,42 @@
+SUNRISE DIAGNOSTICS
+NABL Accredited | Reg. No. SYN-396782
+*** SYNTHETIC TEST REPORT - NOT A REAL PATIENT ***
+
+Patient Name : Sana Khan  |  Age/Sex : 64Y / F
+Sample ID : 3967829361  |  Mobile No : 9824271903
+Email Id : sana.khan91@example.com  |  UHID : UHID43865868
+Address : Flat 35, Cedar Villas, Temple Street, Kochi 682016
+Collected : 09/09/2026 10:27  |  Ref. By : Dr. Patel
+
+KIDNEY FUNCTION TEST
+------------------------------------------------------------------------------
+Uric Acid : 19.0 mg/dL [H]  (Ref: 3.5 - 7.0)
+Creatinine : 1.26 mg/dL [H]  (Ref: 0.60 - 1.20)
+Blood Urea Nitrogen (BUN) : 8 mg/dL  (Ref: 7 - 20)
+Estimated GFR (CKD-EPI) : 119 mL/min/1.73m²  (Ref: 90 - 125)
+
+VITAMIN PROFILE
+------------------------------------------------------------------------------
+Vitamin D Total : 119.7 ng/mL [H]  (Ref: 30.0 - 80.0)
+Cyanocobalamin (B12) : 442 pg/mL  (Ref: 300 - 900)
+
+URINE ROUTINE EXAMINATION
+------------------------------------------------------------------------------
+Specific Gravity : 3.048  [H]  (Ref: 1.005 - 1.030)
+pH (Urine) : 6.4   (Ref: 5.0 - 7.5)
+Albumin (Urine) : Nil   (Ref: Nil)
+Urine Glucose : ++  [*]  (Ref: Nil)
+Ketone Bodies (Urine) : Absent   (Ref: Absent)
+Urine Occult Blood : Absent   (Ref: Absent)
+Urine Nitrite : Negative   (Ref: Negative)
+Leukocyte Esterase (Urine) : Negative   (Ref: Negative)
+Urobilinogen (Urine) : Normal   (Ref: Normal)
+Bilirubin (Urine) : Negative   (Ref: Negative)
+WBC / Pus Cells (Urine) : 0-1 /HPF  (Ref: 0-5)
+Epithelial Cells (Urine) : 1-2 /HPF  (Ref: 0-5)
+Urine Casts : Hyaline 0-1  [*]  (Ref: Nil)
+Urine Crystals : Nil   (Ref: Nil)
+Urine Bacteria : Absent   (Ref: Absent)
+
+*** End of Report ***
+Results should be interpreted in clinical context. Reference ranges are lab specific.

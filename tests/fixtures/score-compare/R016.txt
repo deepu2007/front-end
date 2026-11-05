@@ -1,0 +1,58 @@
+SUNRISE DIAGNOSTICS
+NABL Accredited | Reg. No. SYN-262050
+*** SYNTHETIC TEST REPORT - NOT A REAL PATIENT ***
+
+Patient Name : Aarav Khan  |  Age/Sex : 37Y / F
+Sample ID : 2620500409  |  Mobile No : 9117262408
+Email Id : aarav.khan90@example.com  |  UHID : UHID36604480
+Address : Flat 12, Orchid Heights, Temple Street, Pune 411001
+Collected : 05/04/2026 07:19  |  Ref. By : Dr. Gupta
+
+LIPID PROFILE
+------------------------------------------------------------------------------
+Investigation                              Result    Previous  Unit          Reference Range
+Total Cholesterol                             146          161  mg/dL         130 - 200
+Triglyceride                                  390 H             mg/dL         60 - 150
+HDL Cholesterol                                13 L         11  mg/dL         35 - 70
+LDL Cholesterol                                55           50  mg/dL         50 - 130
+VLDL Cholesterol                               78 H         98  mg/dL         5 - 30
+Non-HDL Cholesterol                           133               mg/dL         80 - 160
+Apolipoprotein B (ApoB)                        53           53  mg/dL         50 - 110
+
+Method note: eGFR calculated using CKD-EPI 2021. Stage 3 CKD: 30 - 59 mL/min/1.73m2.
+
+LIVER FUNCTION TEST
+------------------------------------------------------------------------------
+Investigation                              Result    Previous  Unit          Reference Range
+Total Bilirubin                              0.66         0.80  mg/dL         0.20 - 1.20
+SGOT                                           25           24  U/L           10 - 40
+SGPT                                           18               U/L           10 - 40
+Alkaline Phosphatase (ALP)                    237 H        221  U/L           43 - 115
+GGT                                             8 L             U/L           10 - 55
+
+
+----- Page 1 of 2 -----
+Patient Name : Aarav Khan   Sample ID : 2620500409
+Sunrise Diagnostics  |  Lab Director: Dr. A. Verma, MD (Pathology)
+This is a computer generated report. Results relate only to the sample tested.
+
+KIDNEY FUNCTION TEST
+------------------------------------------------------------------------------
+Investigation                              Result    Previous  Unit          Reference Range
+Uric Acid                                     4.4          4.1  mg/dL         3.5 - 7.0
+Creatinine                                   1.54 H       1.43  mg/dL         0.60 - 1.20
+BUN                                            47 H             mg/dL         7 - 20
+Glomerular Filtration Rate, Estimated         162 H        166  mL/min/1.73m² 90 - 125
+
+Note: Fasting glucose 100 - 125 mg/dL indicates impaired fasting glucose; >= 126 mg/dL suggestive of diabetes. HbA1c >= 6.5 %.
+
+IRON STUDIES
+------------------------------------------------------------------------------
+Investigation                              Result    Previous  Unit          Reference Range
+Iron, Serum                                   178               µg/dL         70 - 180
+TIBC                                          138 L        139  µg/dL         250 - 400
+
+Note: Fasting glucose 100 - 125 mg/dL indicates impaired fasting glucose; >= 126 mg/dL suggestive of diabetes. HbA1c >= 6.5 %.
+
+*** End of Report ***
+Results should be interpreted in clinical context. Reference ranges are lab specific.

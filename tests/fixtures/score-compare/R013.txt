@@ -1,0 +1,55 @@
+LOTUS PATHOLOGY CENTRE
+NABL Accredited | Reg. No. SYN-631009
+*** SYNTHETIC TEST REPORT - NOT A REAL PATIENT ***
+
+Patient Name : Aarav Menon
+Age / Sex    : 26 Years / Female
+Sample ID    : 6310099571    Ph: 9359412191
+Email        : aarav.menon53@example.com
+UHID         : UHID82903756
+Address      : Flat 4, Cedar Villas, Park Street, Bengaluru 560001
+Collected    : 28/01/2026 09:29
+Referred By  : Dr. Singh
+
+COMPLETE BLOOD COUNT (CBC)
+------------------------------------------------------------------------------
+Investigation                              Result    Previous  Unit          Reference Range
+Haemoglobin                                  10.8 L             g/dL          12.0 - 16.5
+Total RBC Count                              7.28 H       5.77  million/cumm  4.00 - 5.50
+PCV                                          47.8         52.4  %             36.0 - 50.0
+MCV                                          98.1         77.7  fL            80.0 - 100.0
+MEAN CORPUSCULAR HB CONC.                    33.9         43.3  g/dL          31.5 - 36.0
+(MCHC)
+Total Leukocyte Count (TLC)                 22861 H      22334  /cumm         4000 - 11000
+SEGMENTED NEUTROPHILS                          62           63  %             40 - 70
+Lymphocytes                                    20           19  %             20 - 40
+Basophils                                       1            1  %             0 - 1
+Neutrophils (Absolute)                       6678         6917  /cumm         2000 - 7000
+Absolute  Monocyte Count                     1160 H       1410  /CUMM         200 - 800
+Absolute  Basophil Count                       62           58  /cumm         0 - 100
+
+----- Page 1 of 2 -----
+Patient Name : Aarav Menon   Sample ID : 6310099571
+Lotus Pathology Centre  |  Lab Director: Dr. A. Verma, MD (Pathology)
+This is a computer generated report. Results relate only to the sample tested.
+
+PLT Count                                 572,167 H     570547  /CUMM         150000 - 410000
+MPV                                           8.9         10.9  fL            7.5 - 11.5
+PDW                                          16.3         13.8  fL            9.0 - 17.0
+
+Comments: Vitamin D deficiency < 20 ng/mL, insufficiency 20 - 29 ng/mL, sufficiency 30 - 100 ng/mL.
+
+LIPID PROFILE
+------------------------------------------------------------------------------
+Investigation                              Result    Previous  Unit          Reference Range
+Cholesterol, Total                            173          154  MG/DL         130 - 200
+TRIGLYCERIDES                                 143          158  mg/dl         60 - 150
+HDL CHOLESTEROL                                76 H         94  mg/dL         35 - 70
+VLDL  Cholesterol                              29           32  mg/dL         5 - 30
+Non  HDL Cho1esterol                           97           89  mg/dL         80 - 160
+Apo B                                         140 H        153  MG/DL         50 - 110
+
+Method note: eGFR calculated using CKD-EPI 2021. Stage 3 CKD: 30 - 59 mL/min/1.73m2.
+
+*** End of Report ***
+Results should be interpreted in clinical context. Reference ranges are lab specific.

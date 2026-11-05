@@ -1,0 +1,36 @@
+APEX HEALTH LABS
+NABL Accredited | Reg. No. SYN-134209
+*** SYNTHETIC TEST REPORT - NOT A REAL PATIENT ***
+
+Patient Name : Isha Sharma  |  Age/Sex : 41Y / M
+Sample ID : 1342099985  |  Mobile No : 9661451556
+Email Id : isha.sharma13@example.com  |  UHID : UHID20970060
+Address : Flat 22, Maple Court, MG Road, Chennai 600020
+Collected : 08/01/2026 06:44  |  Ref. By : Dr. Gupta
+
+LIVER FUNCTION TEST
+------------------------------------------------------------------------------
+Investigation                              Result  Unit          Reference Range
+Bilirubin Total                              3.07 H mg/dL         0.20 - 1.20
+AST (SGOT)                                      7 L U/L           10 - 40
+Gamma GT                                       78 H U/L           10 - 55
+
+Method note: eGFR calculated using CKD-EPI 2021. Stage 3 CKD: 30 - 59 mL/min/1.73m2.
+
+THYROID PROFILE
+------------------------------------------------------------------------------
+Investigation                              Result  Unit          Reference Range
+Thyroid Stimulating Hormone (TSH)            1.35   µIU/mL        0.50 - 4.00
+Triiodothyronine (T3)                        1.73   ng/mL         0.87 - 1.78
+T4 Total                                     8.69   µg/dL         5.48 - 14.28
+Free T3                                      2.50   pg/mL         2.30 - 4.20
+Free T4                                      1.22   ng/dL         0.80 - 1.80
+
+VITAMIN PROFILE
+------------------------------------------------------------------------------
+Investigation                              Result  Unit          Reference Range
+Vitamin D Total                              86.3 H ng/mL         30.0 - 80.0
+Vitamin B12                                   380   pg/mL         300 - 900
+
+*** End of Report ***
+Results should be interpreted in clinical context. Reference ranges are lab specific.

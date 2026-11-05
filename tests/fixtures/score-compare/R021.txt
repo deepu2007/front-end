@@ -1,0 +1,27 @@
+LOTUS PATHOLOGY CENTRE
+NABL Accredited | Reg. No. SYN-151914
+*** SYNTHETIC TEST REPORT - NOT A REAL PATIENT ***
+
+Patient Name : Anika Khan  |  Age/Sex : 52Y / F
+Sample ID : 1519142229  |  Mobile No : 9645274522
+Email Id : anika.khan55@example.com  |  UHID : UHID80820711
+Address : Flat 32, Maple Court, Station Road, Bengaluru 560001
+Collected : 02/08/2026 06:57  |  Ref. By : Dr. Menon
+
+VITAMIN PROFILE
+------------------------------------------------------------------------------
+Vitamin D (25-OH) : 42.2 ng/mL  (Ref: 30.0 - 80.0)
+Vitamin B12 : 889 pg/mL  (Ref: 300 - 900)
+
+Interpretation: Desirable < 200 mg/dL, Borderline High 200 - 239 mg/dL, High >= 240 mg/dL. LDL goal < 100 mg/dL.
+
+CARDIAC RISK MARKERS
+------------------------------------------------------------------------------
+hs-CRP : 2.31 mg/L  (Ref: 0.20 - 3.00)
+Homocysteine : 8.4 µmol/L  (Ref: 5.0 - 15.0)
+Troponin I : 0.109 ng/mL [H]  (Ref: 0.000 - 0.040)
+CK-MB : 3 U/L [L]  (Ref: 5 - 25)
+BNP : 50 pg/mL  (Ref: 5 - 100)
+
+*** End of Report ***
+Results should be interpreted in clinical context. Reference ranges are lab specific.

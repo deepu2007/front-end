@@ -1,0 +1,36 @@
+LOTUS PATHOLOGY CENTRE
+NABL Accredited | Reg. No. SYN-642780
+*** SYNTHETIC TEST REPORT - NOT A REAL PATIENT ***
+
+Patient Name : Aarav Singh
+Age / Sex    : 72 Years / Male
+Sample ID    : 6427803697    Ph: 9154828467
+Email        : aarav.singh98@example.com
+UHID         : UHID60302442
+Address      : Flat 18, Maple Court, Temple Street, Hyderabad 500081
+Collected    : 26/04/2026 08:28
+Referred By  : Dr. Menon
+
+LIPID PROFILE
+------------------------------------------------------------------------------
+Cholesterol - Total : 224 mg/dL [H]  (Ref: 130 - 200)  (prev: 192)
+HDL Cholesterol : 27 mg/dL [L]  (Ref: 35 - 70)  (prev: 21)
+Cholesterol - LDL (Calculated) : 188 mg/dL [H]  (Ref: 50 - 130)  (prev: 205)
+Cholesterol - VLDL : 9 mg/dL  (Ref: 5 - 30)  (prev: 10)
+Non-HDL Cholesterol : 197 mg/dL [H]  (Ref: 80 - 160)  (prev: 220)
+Apolipoprotein B (ApoB) : 83 mg/dL  (Ref: 50 - 110)
+
+Comments: Vitamin D deficiency < 20 ng/mL, insufficiency 20 - 29 ng/mL, sufficiency 30 - 100 ng/mL.
+
+GLUCOSE & DIABETES PROFILE
+------------------------------------------------------------------------------
+Fasting Blood Sugar : 149 mg/dL [H]  (Ref: 70 - 99)  (prev: 125)
+Post Prandial Glucose (PPBS) : 168 mg/dL [H]  (Ref: 90 - 139)
+HbA1c : 4.8 %  (Ref: 4.6 - 5.6)  (prev: 3.8)
+Fasting Insulin : 4.1 µIU/mL  (Ref: 2.5 - 12.0)  (prev: 4.6)
+HOMA-IR : 1.77   (Ref: 0.50 - 2.00)  (prev: 1.51)
+
+Clinical correlation advised. Values in the grey zone (TSH 4.0 - 10.0) should be repeated after 6 weeks.
+
+*** End of Report ***
+Results should be interpreted in clinical context. Reference ranges are lab specific.

@@ -1,0 +1,43 @@
+SUNRISE DIAGNOSTICS
+NABL Accredited | Reg. No. SYN-447826
+*** SYNTHETIC TEST REPORT - NOT A REAL PATIENT ***
+
+Patient Name : Rahul Gupta
+Age / Sex    : 66 Years / Male
+Sample ID    : 4478266450    Ph: 9493500103
+Email        : rahul.gupta31@example.com
+UHID         : UHID17702458
+Address      : Flat 24, Maple Court, MG Road, Chennai 600020
+Collected    : 14/09/2026 10:55
+Referred By  : Dr. Patel
+
+KIDNEY FUNCTION TEST
+------------------------------------------------------------------------------
+Serum Uric Acid              4.0  mg/dL    (3.5 - 7.0)      |  BUN                           29H mg/dL    (7 - 20)
+Glomerular  Filtration       114  mL/min/1.73m²(90 - 125)
+
+----- Page 1 of 2 -----
+Patient Name : Rahul Gupta   Sample ID : 4478266450
+Sunrise Diagnostics  |  Lab Director: Dr. A. Verma, MD (Pathology)
+This is a computer generated report. Results relate only to the sample tested.
+
+
+Clinical correlation advised. Values in the grey zone (TSH 4.0 - 10.0) should be repeated after 6 weeks.
+
+GLUCOSE & DIABETES PROFILE
+------------------------------------------------------------------------------
+Fasting Plasma Gluc0se        86  MG/DL    (70 - 99)      |  POST  PRANDIAL GLUCOSE       167H mg/dL    (90 - 139)
+   prev Fasting Plasma Gluco: 86
+HbA1c                       15.7H %        (4.6 - 5.6)      |  HOMA-IR                     1.80           (0.50 - 2.00)
+   prev HbA1c: 18.5
+
+Method note: eGFR calculated using CKD-EPI 2021. Stage 3 CKD: 30 - 59 mL/min/1.73m2.
+
+IRON STUDIES
+------------------------------------------------------------------------------
+Ir0n, Serum                  176  µg/dL    (70 - 180)      |  TIBC                         653H ug/dL    (250 - 400)
+
+Interpretation: Desirable < 200 mg/dL, Borderline High 200 - 239 mg/dL, High >= 240 mg/dL. LDL goal < 100 mg/dL.
+
+*** End of Report ***
+Results should be interpreted in clinical context. Reference ranges are lab specific.

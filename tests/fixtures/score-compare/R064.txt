@@ -1,0 +1,34 @@
+SUNRISE DIAGNOSTICS
+NABL Accredited | Reg. No. SYN-501328
+*** SYNTHETIC TEST REPORT - NOT A REAL PATIENT ***
+
+Name : Arjun Patel(65Y/F)  Sample ID : 5013282881  Mobile : 9408670588  Email : arjun.patel19@example.com  UHID : UHID30144770  Address : Flat 3, Jasmine Residency, Station Road, Hyderabad 500081  Date : 11/08/2026 06:29  Referred By : Dr. Khan
+
+COMPLETE BLOOD COUNT (CBC)
+------------------------------------------------------------------------------
+Haemoglobin : 16.5 g/dL  (Ref: 12.0 - 16.5)  (prev: 19.5)
+Packed Cell Volume (PCV) : 41.1 %  (Ref: 36.0 - 50.0)  (prev: 37.1)
+Mean Corpuscular Volume (MCV) : 98.9 fL  (Ref: 80.0 - 100.0)  (prev: 95.4)
+RDW : 14.3 %  (Ref: 11.5 - 14.5)
+Total WBC Count : 6,181 /cumm  (Ref: 4000 - 11000)  (prev: 7539)
+Eosinophils : 8 % [H]  (Ref: 1 - 6)  (prev: 8)
+Monocytes : 1 % [L]  (Ref: 2 - 10)
+Basophils : 1 %  (Ref: 0 - 1)  (prev: 1)
+Absolute Neutrophil Count : 6498 /cumm  (Ref: 2000 - 7000)
+Absolute Lymphocyte Count : 1,908 /cumm  (Ref: 1000 - 3000)  (prev: 2077)
+Absolute Eosinophil Count : 359 /cumm  (Ref: 20 - 500)  (prev: 320)
+Absolute Basophil Count : 56 /cumm  (Ref: 0 - 100)
+Platelet Count : 349,384 /cumm  (Ref: 150000 - 410000)  (prev: 284953)
+MPV : 6.1 fL [L]  (Ref: 7.5 - 11.5)  (prev: 7.5)
+PDW : 15.6 fL  (Ref: 9.0 - 17.0)  (prev: 17.7)
+
+Comments: Vitamin D deficiency < 20 ng/mL, insufficiency 20 - 29 ng/mL, sufficiency 30 - 100 ng/mL.
+
+KIDNEY FUNCTION TEST
+------------------------------------------------------------------------------
+Uric Acid : 4.4 mg/dL  (Ref: 3.5 - 7.0)  (prev: 5.3)
+Creatinine - Serum : 2.20 mg/dL [H]  (Ref: 0.60 - 1.20)
+Estimated GFR (CKD-EPI) : 107 mL/min/1.73m²  (Ref: 90 - 125)
+
+*** End of Report ***
+Results should be interpreted in clinical context. Reference ranges are lab specific.

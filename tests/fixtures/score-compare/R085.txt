@@ -1,0 +1,114 @@
+LOTUS PATHOLOGY CENTRE
+NABL Accredited | Reg. No. SYN-225490
+*** SYNTHETIC TEST REPORT - NOT A REAL PATIENT ***
+
+Patient Name : Rohan Khan  |  Age/Sex : 19Y / F
+Sample ID : 2254908842  |  Mobile No : 9243538237
+Email Id : rohan.khan26@example.com  |  UHID : UHID28144966
+Address : Flat 12, Cedar Villas, MG Road, Pune 411001
+Collected : 03/06/2026 10:39  |  Ref. By : Dr. Patel
+
+COMPLETE BLOOD COUNT (CBC)
+------------------------------------------------------------------------------
+Haemoglobin
+Method : ECLIA
+43.7 H    g/dL    12.0 - 16.5
+Previous result: 42.7 on 14/06/2025
+Red Blood Cell Count
+Method : Enzymatic
+5.23    million/cumm    4.00 - 5.50
+Previous result: 5.80 on 05/09/2025
+PCV
+Method : IFCC
+39.9    %    36.0 - 50.0
+Previous result: 49.8 on 28/05/2025
+MCV
+82.0    fL    80.0 - 100.0
+Previous result: 73.1 on 21/09/2025
+MCH
+Method : CLIA
+28.2    pg    27.0 - 32.0
+Previous result: 32.5 on 26/05/2025
+MCHC
+Method : ECLIA
+32.3    g/dL    31.5 - 36.0
+Previous result: 37.5 on 04/02/2025
+Red Cell Distribution Width
+Method : Enzymatic
+14.1    %    11.5 - 14.5
+Total WBC Count
+Method : IFCC
+10985    /cumm    4000 - 11000
+Previous result: 10767 on 15/07/2025
+Neutrophils %
+Method : CLIA
+25 L    %    40 - 70
+Previous result: 25 on 05/01/2025
+Eosinophils
+Method : Immunoturbidimetry
+2    %    1 - 6
+Previous result: 2 on 10/02/2025
+Monocytes %
+Method : Electrical Impedance
+4    %    2 - 10
+
+----- Page 1 of 2 -----
+Patient Name : Rohan Khan   Sample ID : 2254908842
+Lotus Pathology Centre  |  Lab Director: Dr. A. Verma, MD (Pathology)
+This is a computer generated report. Results relate only to the sample tested.
+
+Previous result: 5 on 18/03/2025
+Basophils %
+1    %    0 - 1
+Previous result: 1 on 14/02/2025
+Absolute Neutrophil Count
+Method : ECLIA
+4,735    /cumm    2000 - 7000
+Previous result: 3973 on 24/06/2025
+Absolute Lymphocyte Count
+Method : Photometry
+2244    /cumm    1000 - 3000
+Eosinophils (Absolute)
+274    /cumm    20 - 500
+Previous result: 294 on 02/01/2025
+Absolute Monocyte Count
+Method : Photometry
+180 L    /cumm    200 - 800
+Previous result: 177 on 23/12/2025
+Absolute Basophil Count
+Method : HPLC
+83    /cumm    0 - 100
+Platelet Count
+Method : Photometry
+442,708 H    /cumm    150000 - 410000
+MPV
+Method : Immunoturbidimetry
+9.4    fL    7.5 - 11.5
+Previous result: 7.4 on 02/10/2025
+PDW
+Method : Photometry
+11.4    fL    9.0 - 17.0
+Previous result: 9.5 on 08/10/2025
+
+Method note: eGFR calculated using CKD-EPI 2021. Stage 3 CKD: 30 - 59 mL/min/1.73m2.
+
+VITAMIN PROFILE
+------------------------------------------------------------------------------
+Vitamin D (25-OH)
+65.7    ng/mL    30.0 - 80.0
+Cyanocobalamin (B12)
+Method : Enzymatic
+802    pg/mL    300 - 900
+Previous result: 882 on 16/07/2025
+
+Method note: eGFR calculated using CKD-EPI 2021. Stage 3 CKD: 30 - 59 mL/min/1.73m2.
+
+IRON STUDIES
+------------------------------------------------------------------------------
+Iron, Serum
+443 H    µg/dL    70 - 180
+
+Method note: eGFR calculated using CKD-EPI 2021. Stage 3 CKD: 30 - 59 mL/min/1.73m2.
+
+*** End of Report ***
+Results should be interpreted in clinical context. Reference ranges are lab specific.

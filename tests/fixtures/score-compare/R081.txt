@@ -1,0 +1,40 @@
+LOTUS PATHOLOGY CENTRE
+NABL Accredited | Reg. No. SYN-976804
+*** SYNTHETIC TEST REPORT - NOT A REAL PATIENT ***
+
+Name : Rahul Patel(62Y/M)  Sample ID : 9768040999  Mobile : 9116432072  Email : rahul.patel99@example.com  UHID : UHID46238808  Address : Flat 33, Jasmine Residency, Park Street, Hyderabad 500081  Date : 03/06/2026 08:03  Referred By : Dr. Menon
+
+LIPID PROFILE
+------------------------------------------------------------------------------
+Total Cholesterol : 159 mg/dL  (Ref: 130 - 200)
+Triglycerides : 131 mg/dL  (Ref: 60 - 150)
+HDL Cholesterol : 111 mg/dL [H]  (Ref: 35 - 70)
+Cholesterol - LDL (Calculated) : 22 mg/dL [L]  (Ref: 50 - 130)
+VLDL Cholesterol : 26 mg/dL  (Ref: 5 - 30)
+Non HDL Cholesterol : 48 mg/dL [L]  (Ref: 80 - 160)
+Apolipoprotein B (ApoB) : 296 mg/dL [H]  (Ref: 50 - 110)
+
+Clinical correlation advised. Values in the grey zone (TSH 4.0 - 10.0) should be repeated after 6 weeks.
+
+CARDIAC RISK MARKERS
+------------------------------------------------------------------------------
+High Sensitivity C-Reactive Protein : 2.99 mg/L  (Ref: 0.20 - 3.00)
+Homocysteine : 4.6 µmol/L [L]  (Ref: 5.0 - 15.0)
+Troponin I : 0.100 ng/mL [H]  (Ref: 0.000 - 0.040)
+CK-MB : 9 U/L  (Ref: 5 - 25)
+BNP : 73 pg/mL  (Ref: 5 - 100)
+
+Comments: Vitamin D deficiency < 20 ng/mL, insufficiency 20 - 29 ng/mL, sufficiency 30 - 100 ng/mL.
+
+SEROLOGY
+------------------------------------------------------------------------------
+HBsAg : Non-Reactive   (Ref: Non-Reactive)
+
+URINE MICROALBUMIN
+------------------------------------------------------------------------------
+URI. ALBUMIN/CREATININE RATIO (UA/C) : 38.4 mg/g [H]  (Ref: 0.0 - 29.0)
+
+Note: Fasting glucose 100 - 125 mg/dL indicates impaired fasting glucose; >= 126 mg/dL suggestive of diabetes. HbA1c >= 6.5 %.
+
+*** End of Report ***
+Results should be interpreted in clinical context. Reference ranges are lab specific.

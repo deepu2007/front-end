@@ -1,0 +1,57 @@
+SUNRISE DIAGNOSTICS
+NABL Accredited | Reg. No. SYN-538902
+*** SYNTHETIC TEST REPORT - NOT A REAL PATIENT ***
+
+Patient Name : Rohan Patel  |  Age/Sex : 74Y / M
+Sample ID : 5389025987  |  Mobile No : 9933989205
+Email Id : rohan.patel89@example.com  |  UHID : UHID98156493
+Address : Flat 15, Palm Grove Apartments, MG Road, Kochi 682016
+Collected : 13/01/2026 06:33  |  Ref. By : Dr. Khan
+
+LIPID PROFILE
+------------------------------------------------------------------------------
+Investigation                              Result  Unit          Reference Range
+Total Cholesterol                             149   mg/dL         130 - 200
+Triglycerides                                 137   mg/dL         60 - 150
+Cholesterol - HDL                              48   mg/dL         35 - 70
+LDL Cholesterol                                74   mg/dL         50 - 130
+VLDL Cholesterol                               27   mg/dL         5 - 30
+Non HDL Cholesterol                           101   mg/dL         80 - 160
+Apo B                                         128 H mg/dL         50 - 110
+
+THYROID PROFILE
+------------------------------------------------------------------------------
+Investigation                              Result  Unit          Reference Range
+Thyroid Stimulating Hormone (TSH)            3.74   µIU/mL        0.50 - 4.00
+T3 Total                                     4.59 H ng/mL         0.87 - 1.78
+Thyroxine (T4)                              23.76 H µg/dL         5.48 - 14.28
+FT3                                          3.76   pg/mL         2.30 - 4.20
+
+Interpretation: Desirable < 200 mg/dL, Borderline High 200 - 239 mg/dL, High >= 240 mg/dL. LDL goal < 100 mg/dL.
+
+IRON STUDIES
+------------------------------------------------------------------------------
+Investigation                              Result  Unit          Reference Range
+Serum Iron                                    245 H µg/dL         70 - 180
+TIBC                                         1088 H µg/dL         250 - 400
+Ferritin                                     56.8   ng/mL         30.0 - 250.0
+
+CARDIAC RISK MARKERS
+------------------------------------------------------------------------------
+Investigation                              Result  Unit          Reference Range
+High Sensitivity C-Reactive Protein          0.13 L mg/L          0.20 - 3.00
+Homocysteine                                 20.9 H µmol/L        5.0 - 15.0
+Troponin I                                  0.030   ng/mL         0.000 - 0.040
+CK-MB                                           3 L U/L           5 - 25
+BNP                                            13   pg/mL         5 - 100
+
+SEROLOGY
+------------------------------------------------------------------------------
+Investigation                              Result  Unit          Reference Range
+HBsAg                                   Non-Reactive                 Non-Reactive
+Anti-HCV                                Non-Reactive                 Non-Reactive
+
+Note: Fasting glucose 100 - 125 mg/dL indicates impaired fasting glucose; >= 126 mg/dL suggestive of diabetes. HbA1c >= 6.5 %.
+
+*** End of Report ***
+Results should be interpreted in clinical context. Reference ranges are lab specific.

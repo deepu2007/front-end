@@ -1,0 +1,89 @@
+METROPATH REFERENCE LABS
+NABL Accredited | Reg. No. SYN-235253
+*** SYNTHETIC TEST REPORT - NOT A REAL PATIENT ***
+
+Patient Name : Arjun Khan
+Age / Sex    : 75 Years / Male
+Sample ID    : 2352535677    Ph: 9560379575
+Email        : arjun.khan23@example.com
+UHID         : UHID45331746
+Address      : Flat 2, Jasmine Residency, Temple Street, Kochi 682016
+Collected    : 15/02/2026 09:05
+Referred By  : Dr. Patel
+
+IRON STUDIES
+------------------------------------------------------------------------------
+Iron, Serum
+119    µg/dL    70 - 180
+Previous result: 132 on 03/06/2025
+Total Iron Binding Capacity
+Method : Immunoturbidimetry
+281    µg/dL    250 - 400
+Previous result: 233 on 05/04/2025
+
+Method note: eGFR calculated using CKD-EPI 2021. Stage 3 CKD: 30 - 59 mL/min/1.73m2.
+
+CARDIAC RISK MARKERS
+------------------------------------------------------------------------------
+hs-CRP
+Method : Electrical Impedance
+0.70    mg/L    0.20 - 3.00
+Previous result: 0.65 on 24/07/2025
+Homocysteine
+Method : Enzymatic
+23.7 H    µmol/L    5.0 - 15.0
+Troponin-I (High Sensitivity)
+Method : Electrical Impedance
+0.055 H    ng/mL    0.000 - 0.040
+Previous result: 0.059 on 23/05/2025
+Creatine Kinase MB (CK-MB)
+Method : Photometry
+3 L    U/L    5 - 25
+BNP
+Method : ECLIA
+48    pg/mL    5 - 100
+Previous result: 39 on 14/06/2025
+
+URINE ROUTINE EXAMINATION
+------------------------------------------------------------------------------
+Specific Gravity
+Method : Calculated
+3.036 H        1.005 - 1.030
+Previous result: 2.652 on 14/10/2025
+Urine Glucose
+
+----- Page 1 of 2 -----
+Patient Name : Arjun Khan   Sample ID : 2352535677
+MetroPath Reference Labs  |  Lab Director: Dr. A. Verma, MD (Pathology)
+This is a computer generated report. Results relate only to the sample tested.
+
+Method : Enzymatic
+Nil        Nil
+Urine Occult Blood
+Method : IFCC
+Trace *        Absent
+Urine Nitrite
+Positive *        Negative
+Urine Leukocyte Esterase
+Method : CLIA
+Negative        Negative
+Urobilinogen (Urine)
+Method : Electrical Impedance
+Normal        Normal
+Pus Cells (Urine)
+Method : HPLC
+0-1    /HPF    0-5
+Urine Epithelial Cells
+1-2    /HPF    0-5
+Casts
+Method : HPLC
+Nil        Nil
+Crystals
+Nil        Nil
+Bacteria (Urine)
+Absent        Absent
+
+Interpretation: Desirable < 200 mg/dL, Borderline High 200 - 239 mg/dL, High >= 240 mg/dL. LDL goal < 100 mg/dL.
+
+*** End of Report ***
+Results should be interpreted in clinical context. Reference ranges are lab specific.

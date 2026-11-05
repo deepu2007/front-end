@@ -67,3 +67,4 @@ node_modules/.cache/.eslintcache
 /security-tests/reports/
 /playwright-report-mocked
 /test-results-mocked
+tests/results/

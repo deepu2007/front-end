@@ -48,6 +48,9 @@ jobs:
           NAVIGATOR_PASSWORD: ${{ secrets.NAVIGATOR_PASSWORD }}
           PATIENT_PHONE:    ${{ secrets.PATIENT_PHONE }}
           PATIENT_PASSWORD: ${{ secrets.PATIENT_PASSWORD }}
+          # Claude vs deterministic comparison (suite `scorecompare`, nightly/manual only).
+          # Each report is a full triage, so keep the nightly sample modest; raise it via the repo variable.
+          SCORECOMPARE_SAMPLE: ${{ vars.SCORECOMPARE_SAMPLE || '10' }}
 
       - name: Upload results on failure
         if: failure()
@@ -56,3 +59,12 @@ jobs:
           name: test-output
           path: tests/
           retention-days: 7
+
+      - name: Upload score comparison
+        if: always() && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
+        uses: actions/upload-artifact@v4
+        with:
+          name: score-compare
+          path: tests/results/score-compare.json
+          if-no-files-found: ignore
+          retention-days: 30

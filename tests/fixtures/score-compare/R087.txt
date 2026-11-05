@@ -1,0 +1,42 @@
+LOTUS PATHOLOGY CENTRE
+NABL Accredited | Reg. No. SYN-416520
+*** SYNTHETIC TEST REPORT - NOT A REAL PATIENT ***
+
+Patient Name : Rohan Khan  |  Age/Sex : 32Y / F
+Sample ID : 4165200538  |  Mobile No : 9462463555
+Email Id : rohan.khan28@example.com  |  UHID : UHID59597342
+Address : Flat 36, Cedar Villas, Temple Street, Pune 411001
+Collected : 18/04/2026 08:55  |  Ref. By : Dr. Gupta
+
+LIPID PROFILE
+------------------------------------------------------------------------------
+Investigation                              Result  Unit          Reference Range
+Total Cholesterol                             150   mg/dL         130 - 200
+Triglycerides                                 223 H mg/dL         60 - 150
+HDL Cholesterol                                41   mg/dL         35 - 70
+LDL-C                                          64   mg/dL         50 - 130
+Non-HDL Cholesterol                           109   mg/dL         80 - 160
+Apolipoprotein B (ApoB)                        77   mg/dL         50 - 110
+
+Clinical correlation advised. Values in the grey zone (TSH 4.0 - 10.0) should be repeated after 6 weeks.
+
+LIVER FUNCTION TEST
+------------------------------------------------------------------------------
+Investigation                              Result  Unit          Reference Range
+Bilirubin Total                              2.64 H mg/dL         0.20 - 1.20
+Aspartate Aminotransferase (AST/SGOT)          18   U/L           10 - 40
+SGPT                                           40   U/L           10 - 40
+ALP                                            80   U/L           43 - 115
+Gamma GT                                       34   U/L           10 - 55
+
+GLUCOSE & DIABETES PROFILE
+------------------------------------------------------------------------------
+Investigation                              Result  Unit          Reference Range
+Fasting Blood Sugar                            91   mg/dL         70 - 99
+Post Prandial Glucose (PPBS)                  205 H mg/dL         90 - 139
+HbA1c                                         4.9   %             4.6 - 5.6
+Fasting Insulin                              25.7 H µIU/mL        2.5 - 12.0
+HOMA-IR                                      3.24 H               0.50 - 2.00
+
+*** End of Report ***
+Results should be interpreted in clinical context. Reference ranges are lab specific.

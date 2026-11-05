@@ -1,0 +1,33 @@
+SUNRISE DIAGNOSTICS
+NABL Accredited | Reg. No. SYN-354636
+*** SYNTHETIC TEST REPORT - NOT A REAL PATIENT ***
+
+Name : Aarav Menon(28Y/M)  Sample ID : 3546361666  Mobile : 9723626092  Email : aarav.menon38@example.com  UHID : UHID63734009  Address : Flat 18, Cedar Villas, Station Road, Chennai 600020  Date : 13/07/2026 07:50  Referred By : Dr. Das
+
+LIVER FUNCTION TEST
+------------------------------------------------------------------------------
+Bilirubin Total : 1.17 mg/dL  (Ref: 0.20 - 1.20)
+SGOT : 48 U/L [H]  (Ref: 10 - 40)
+Alanine Aminotransferase (ALT/SGPT) : 35 U/L  (Ref: 10 - 40)
+ALP : 53 U/L  (Ref: 43 - 115)
+
+Comments: Vitamin D deficiency < 20 ng/mL, insufficiency 20 - 29 ng/mL, sufficiency 30 - 100 ng/mL.
+
+VITAMIN PROFILE
+------------------------------------------------------------------------------
+Vitamin D (25-OH) : 68.8 ng/mL  (Ref: 30.0 - 80.0)
+Vitamin B12 : 610 pg/mL  (Ref: 300 - 900)
+
+SEROLOGY
+------------------------------------------------------------------------------
+HBsAg : Reactive  [*]  (Ref: Non-Reactive)
+Anti-HCV : Non-Reactive   (Ref: Non-Reactive)
+
+URINE MICROALBUMIN
+------------------------------------------------------------------------------
+Urine Albumin/Creatinine Ratio (UACR) : 43.1 mg/g [H]  (Ref: 0.0 - 29.0)
+
+Note: Fasting glucose 100 - 125 mg/dL indicates impaired fasting glucose; >= 126 mg/dL suggestive of diabetes. HbA1c >= 6.5 %.
+
+*** End of Report ***
+Results should be interpreted in clinical context. Reference ranges are lab specific.

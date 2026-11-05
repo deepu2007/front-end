@@ -1,0 +1,56 @@
+SUNRISE DIAGNOSTICS
+NABL Accredited | Reg. No. SYN-760878
+*** SYNTHETIC TEST REPORT - NOT A REAL PATIENT ***
+
+Patient Name : Sana Patel
+Age / Sex    : 39 Years / Male
+Sample ID    : 7608784038    Ph: 9657164838
+Email        : sana.patel16@example.com
+UHID         : UHID46026089
+Address      : Flat 16, Palm Grove Apartments, Park Street, Pune 411001
+Collected    : 15/02/2026 07:27
+Referred By  : Dr. Iyer
+
+COMPLETE BLOOD COUNT (CBC)
+------------------------------------------------------------------------------
+Investigation                              Result    Previous  Unit          Reference Range
+RBC Count                                    3.04 L       3.01  MILLlON/CUMM  4.00 - 5.50
+Packed Cell Volume (PCV)                     48.2               %             36.0 - 50.0
+
+----- Page 1 of 2 -----
+Patient Name : Sana Patel   Sample ID : 7608784038
+Sunrise Diagnostics  |  Lab Director: Dr. A. Verma, MD (Pathology)
+This is a computer generated report. Results relate only to the sample tested.
+
+MEAN CORPUSCULAR VOLUME (MCV)                99.4         84.0  fL            80.0 - 100.0
+MCH                                          49.3 H       41.9  pg            27.0 - 32.0
+MCHC                                         59.9 H             g/dL          31.5 - 36.0
+RDW                                          13.4         10.9  %             11.5 - 14.5
+Total WBC Count                             9,724        12401  /cumm         4000 - 11000
+Segmented Neutrophils                          88 H             %             40 - 70
+Eosinophils                                     3               %             1 - 6
+Monocytes  %                                   17 H         17  %             2 - 10
+BASOPHILS                                       0            0  %             0 - 1
+Neutrophils (Absolute)                       1685 L       1542  /CUMM         2000 - 7000
+Absolute Lymphocyte Count                    5561 H       5470  /cumm         1000 - 3000
+Absolute  Eosinophil Count                    432               /CUMM         20 - 500
+Monocytes (Absolute)                          433          501  /cumm         200 - 800
+MPV                                           7.9          9.1  fL            7.5 - 11.5
+Platelet Distribution Width                  12.2               fL            9.0 - 17.0
+(PDW)
+
+Comments: Vitamin D deficiency < 20 ng/mL, insufficiency 20 - 29 ng/mL, sufficiency 30 - 100 ng/mL.
+
+LIVER FUNCTION TEST
+------------------------------------------------------------------------------
+Investigation                              Result    Previous  Unit          Reference Range
+Bilirubin Total                              1.73 H       1.68  MG/DL         0.20 - 1.20
+AST (SGOT)                                      9 L             U/L           10 - 40
+ALT  (SGPT)                                    54 H             U/L           10 - 40
+Alkaline Phosphatase (ALP)                    104               U/L           43 - 115
+Gamma  GT                                       4 L             U/L           10 - 55
+
+Comments: Vitamin D deficiency < 20 ng/mL, insufficiency 20 - 29 ng/mL, sufficiency 30 - 100 ng/mL.
+
+*** End of Report ***
+Results should be interpreted in clinical context. Reference ranges are lab specific.

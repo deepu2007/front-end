@@ -1,0 +1,74 @@
+METROPATH REFERENCE LABS
+NABL Accredited | Reg. No. SYN-221624
+*** SYNTHETIC TEST REPORT - NOT A REAL PATIENT ***
+
+Name : Meera Menon(76Y/M)  Sample ID : 2216246490  Mobile : 9924904040  Email : meera.menon15@example.com  UHID : UHID21709734  Address : Flat 11, Cedar Villas, Lake View Road, Hyderabad 500081  Date : 20/09/2026 09:58  Referred By : Dr. Nair
+
+COMPLETE BLOOD COUNT (CBC)
+------------------------------------------------------------------------------
+Investigation                              Result    Previous  Unit          Reference Range
+Haemoglobin                                  12.7         10.6  g/dL          12.0 - 16.5
+Total RBC Count                              4.82         4.79  million/cumm  4.00 - 5.50
+PCV                                          71.8 H       58.4  %             36.0 - 50.0
+Mean Corpuscular Hb (MCH)                    28.0         24.2  pg            27.0 - 32.0
+MCHC                                         35.2         42.7  g/dL          31.5 - 36.0
+RDW                                          13.3               %             11.5 - 14.5
+WBC Count                                   16829 H             /cumm         4000 - 11000
+Lymphocytes                                    57 H         45  %             20 - 40
+Eosinophils                                     5               %             1 - 6
+Monocytes %                                     6               %             2 - 10
+Absolute Neutrophil Count                   11236 H             /cumm         2000 - 7000
+Absolute Eosinophil Count                     142               /cumm         20 - 500
+Monocytes (Absolute)                          849 H             /cumm         200 - 800
+Absolute Basophil Count                        80           97  /cumm         0 - 100
+Platelets                                  242373       299873  /cumm         150000 - 410000
+
+Note: Fasting glucose 100 - 125 mg/dL indicates impaired fasting glucose; >= 126 mg/dL suggestive of diabetes. HbA1c >= 6.5 %.
+
+KIDNEY FUNCTION TEST
+------------------------------------------------------------------------------
+Investigation                              Result    Previous  Unit          Reference Range
+Uric Acid                                     8.8 H        8.7  mg/dL         3.5 - 7.0
+Serum Creatinine                             1.03               mg/dL         0.60 - 1.20
+Blood Urea Nitrogen (BUN)                      12           11  mg/dL         7 - 20
+eGFR                                           90           93  mL/min/1.73m² 90 - 125
+
+Interpretation: Desirable < 200 mg/dL, Borderline High 200 - 239 mg/dL, High >= 240 mg/dL. LDL goal < 100 mg/dL.
+
+CARDIAC RISK MARKERS
+------------------------------------------------------------------------------
+Investigation                              Result    Previous  Unit          Reference Range
+hs-CRP                                       5.58 H       6.39  mg/L          0.20 - 3.00
+Homocysteine                                  4.0 L        3.8  µmol/L        5.0 - 15.0
+Creatine Kinase MB (CK-MB)                      2 L             U/L           5 - 25
+BNP                                            72           78  pg/mL         5 - 100
+
+URINE ROUTINE EXAMINATION
+------------------------------------------------------------------------------
+Investigation                              Result  Unit          Reference Range
+Sp. Gravity (Urine)                         1.016                 1.005 - 1.030
+Urine Glucose                               Trace *               Nil
+Urine Ketones                               Trace *               Absent
+Blood                                      Absent                 Absent
+Urine Nitrite                            Negative                 Negative
+Leukocyte Esterase (Urine)               Negative                 Negative
+Urobilinogen (Urine)                       Normal                 Normal
+Bilirubin (Urine)                        Positive *               Negative
+Pus Cells                                     0-1   /HPF          0-5
+Epithelial Cells (Urine)                      1-2   /HPF          0-5
+Casts                                         Nil                 Nil
+Crystals (Urine)                        Calcium Oxalate + *               Nil
+Bacteria (Urine)                          Present *               Absent
+
+Comments: Vitamin D deficiency < 20 ng/mL, insufficiency 20 - 29 ng/mL, sufficiency 30 - 100 ng/mL.
+
+URINE MICROALBUMIN
+------------------------------------------------------------------------------
+Investigation                              Result    Previous  Unit          Reference Range
+URI. ALBUMIN/CREATININE RATIO                16.8         20.5  mg/g          0.0 - 29.0
+(UA/C)
+
+Comments: Vitamin D deficiency < 20 ng/mL, insufficiency 20 - 29 ng/mL, sufficiency 30 - 100 ng/mL.
+
+*** End of Report ***
+Results should be interpreted in clinical context. Reference ranges are lab specific.

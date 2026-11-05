@@ -1,0 +1,52 @@
+MERIDIAN CLINICAL LABORATORY
+NABL Accredited | Reg. No. SYN-994071
+*** SYNTHETIC TEST REPORT - NOT A REAL PATIENT ***
+
+Patient Name : Imran Singh  |  Age/Sex : 32Y / M
+Sample ID : 9940718911  |  Mobile No : 9138903162
+Email Id : imran.singh63@example.com  |  UHID : UHID91759682
+Address : Flat 2, Palm Grove Apartments, MG Road, Kochi 682016
+Collected : 16/07/2026 08:20  |  Ref. By : Dr. Gupta
+
+LIPID PROFILE
+------------------------------------------------------------------------------
+Investigation                              Result  Unit          Reference Range
+Total Cholesterol                             235 H mg/dL         130 - 200
+Triglyceride                                   77   mg/dL         60 - 150
+LDL Cholesterol                               120   mg/dL         50 - 130
+VLDL Cholesterol                               15   mg/dL         5 - 30
+Non-HDL Cholesterol                           135   mg/dL         80 - 160
+Apolipoprotein B (ApoB)                        31 L mg/dL         50 - 110
+
+KIDNEY FUNCTION TEST
+------------------------------------------------------------------------------
+Investigation                              Result  Unit          Reference Range
+Uric Acid                                     6.0   mg/dL         3.5 - 7.0
+Creatinine                                   0.62   mg/dL         0.60 - 1.20
+BUN                                            15   mg/dL         7 - 20
+Estimated GFR (CKD-EPI)                        95   mL/min/1.73m² 90 - 125
+
+GLUCOSE & DIABETES PROFILE
+------------------------------------------------------------------------------
+Investigation                              Result  Unit          Reference Range
+Fasting Blood Sugar                            74   mg/dL         70 - 99
+Post Prandial Glucose (PPBS)                  107   mg/dL         90 - 139
+HbA1c                                         4.3 L %             4.6 - 5.6
+Fasting Insulin                               4.6   µIU/mL        2.5 - 12.0
+HOMA IR Index                                1.62                 0.50 - 2.00
+
+IRON STUDIES
+------------------------------------------------------------------------------
+Investigation                              Result  Unit          Reference Range
+Iron, Serum                                   142   µg/dL         70 - 180
+TIBC                                          382   µg/dL         250 - 400
+
+Interpretation: Desirable < 200 mg/dL, Borderline High 200 - 239 mg/dL, High >= 240 mg/dL. LDL goal < 100 mg/dL.
+
+URINE MICROALBUMIN
+------------------------------------------------------------------------------
+Investigation                              Result  Unit          Reference Range
+Urine Albumin/Creatinine Ratio (UACR)        12.9   mg/g          0.0 - 29.0
+
+*** End of Report ***
+Results should be interpreted in clinical context. Reference ranges are lab specific.

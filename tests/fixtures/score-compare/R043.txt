@@ -1,0 +1,22 @@
+APEX HEALTH LABS
+NABL Accredited | Reg. No. SYN-966953
+*** SYNTHETIC TEST REPORT - NOT A REAL PATIENT ***
+
+Name : Sana Singh(43Y/M)  Sample ID : 9669532893  Mobile : 9486193087  Email : sana.singh80@example.com  UHID : UHID82461068  Address : Flat 21, Palm Grove Apartments, Temple Street, Chennai 600020  Date : 13/09/2026 09:07  Referred By : Dr. Gupta
+
+VITAMIN PROFILE
+------------------------------------------------------------------------------
+Vitamin D (25-OH) : 61.0 ng/mL  (Ref: 30.0 - 80.0)  (prev: 51.8)
+Vitamin B12 : 723 pg/mL  (Ref: 300 - 900)  (prev: 770)
+
+Comments: Vitamin D deficiency < 20 ng/mL, insufficiency 20 - 29 ng/mL, sufficiency 30 - 100 ng/mL.
+
+IRON STUDIES
+------------------------------------------------------------------------------
+Iron, Serum : 136 µg/dL  (Ref: 70 - 180)  (prev: 160)
+Ferritin : 226.4 ng/mL  (Ref: 30.0 - 250.0)
+
+Clinical correlation advised. Values in the grey zone (TSH 4.0 - 10.0) should be repeated after 6 weeks.
+
+*** End of Report ***
+Results should be interpreted in clinical context. Reference ranges are lab specific.

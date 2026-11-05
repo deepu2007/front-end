@@ -1,0 +1,51 @@
+SUNRISE DIAGNOSTICS
+NABL Accredited | Reg. No. SYN-722219
+*** SYNTHETIC TEST REPORT - NOT A REAL PATIENT ***
+
+Patient Name : Isha Patel
+Age / Sex    : 25 Years / Male
+Sample ID    : 7222197520    Ph: 9957082807
+Email        : isha.patel55@example.com
+UHID         : UHID63480012
+Address      : Flat 27, Cedar Villas, MG Road, Bengaluru 560001
+Collected    : 18/03/2026 10:37
+Referred By  : Dr. Das
+
+LIPID PROFILE
+------------------------------------------------------------------------------
+Investigation                              Result  Unit          Reference Range
+Total Cholesterol                             184   mg/dL         130 - 200
+Triglycerides                                  41 L mg/dL         60 - 150
+LDL Cholesterol                               129   mg/dL         50 - 130
+Non-HDL Cholesterol                           137   mg/dL         80 - 160
+Apo B                                          63   mg/dL         50 - 110
+
+KIDNEY FUNCTION TEST
+------------------------------------------------------------------------------
+Investigation                              Result  Unit          Reference Range
+Uric Acid, Serum                              6.5   mg/dL         3.5 - 7.0
+Creatinine - Serum                           0.76   mg/dL         0.60 - 1.20
+BUN                                            58 H mg/dL         7 - 20
+Estimated GFR (CKD-EPI)                        66 L mL/min/1.73m² 90 - 125
+
+Clinical correlation advised. Values in the grey zone (TSH 4.0 - 10.0) should be repeated after 6 weeks.
+
+URINE ROUTINE EXAMINATION
+------------------------------------------------------------------------------
+Investigation                              Result  Unit          Reference Range
+Specific Gravity                            1.236 H               1.005 - 1.030
+pH (Urine)                                    3.0 L               5.0 - 7.5
+Albumin (Urine)                               Nil                 Nil
+Glucose (Urine)                               Nil                 Nil
+Urine Ketones                              Absent                 Absent
+Urine Occult Blood                         Absent                 Absent
+Urine Nitrite                            Negative                 Negative
+Leukocyte Esterase (Urine)               Negative                 Negative
+Urobilinogen (Urine)                       Normal                 Normal
+Urine Bilirubin                          Negative                 Negative
+Urine Pus Cells                               4-6 * /HPF          0-5
+Epithelial Cells (Urine)                      1-2   /HPF          0-5
+Urine Casts                                   Nil                 Nil
+
+*** End of Report ***
+Results should be interpreted in clinical context. Reference ranges are lab specific.

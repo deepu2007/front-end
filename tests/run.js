@@ -33,6 +33,7 @@
 // wallet        TC-176–TC-186 Wallet refund — navigator bookings, refund-on-cancel, Group C
 // guardiandubai TC-187–TC-199 Guardian Dubai subscriber platform — auth, IDOR, plan billing
 // guardianphase2 TC-200–TC-213 Guardian Dubai phase 2 — plan rules, self-service, Navigator link, domestic plan
+// scorecompare  TC-214–TC-218 Live Claude vs deterministic score on synthetic reports (Claude-backed, nightly)
 
 import { results, BASE, EMAIL } from './lib.js';
 import { run as runAuth }         from './suite/tc01-auth.js';
@@ -57,6 +58,7 @@ import { run as runBackfill }    from './suite/tc163-previu-age-backfill.js';
 import { run as runWallet }      from './suite/tc176-wallet-refund.js';
 import { run as runGuardianDubai }   from './suite/tc187-guardian-dubai-subscribers.js';
 import { run as runGuardianPhase2 }  from './suite/tc200-guardian-dubai-phase2.js';
+import { run as runScoreCompare }    from './suite/tc214-claude-vs-deterministic.js';
 
 const ALL_SUITES = {
   auth:         runAuth,
@@ -81,6 +83,7 @@ const ALL_SUITES = {
   wallet:       runWallet,
   guardiandubai: runGuardianDubai,
   guardianphase2: runGuardianPhase2,
+  scorecompare:   runScoreCompare,
 };
 
 // ── Parse CLI args ────────────────────────────────────────────────────────────
@@ -88,7 +91,7 @@ const ALL_SUITES = {
 // backend's Anthropic key (a full-panel triage is ~20 Sonnet calls). They run
 // only when named explicitly or via `all` — CI does that on the nightly
 // schedule and workflow_dispatch, not on every push/PR.
-const CLAUDE_SUITES = ['llmclient', 'biomarker', 'layer9', 'chat', 'layer11'];
+const CLAUDE_SUITES = ['llmclient', 'biomarker', 'layer9', 'chat', 'layer11', 'scorecompare'];
 
 const args = process.argv.slice(2).map(a => a.toLowerCase());
 let suitesToRun;

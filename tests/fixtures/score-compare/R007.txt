@@ -1,0 +1,61 @@
+LOTUS PATHOLOGY CENTRE
+NABL Accredited | Reg. No. SYN-826584
+*** SYNTHETIC TEST REPORT - NOT A REAL PATIENT ***
+
+Patient Name : Priya Iyer  |  Age/Sex : 73Y / M
+Sample ID : 8265842545  |  Mobile No : 9947212149
+Email Id : priya.iyer59@example.com  |  UHID : UHID53190314
+Address : Flat 39, Orchid Heights, Park Street, Hyderabad 500081
+Collected : 19/05/2026 08:51  |  Ref. By : Dr. Singh
+
+LIPID PROFILE
+------------------------------------------------------------------------------
+Investigation                              Result    Previous  Unit          Reference Range
+Triglycerides                                 360 H             mg/dl         60 - 150
+HDL Cholesterol                                75 H         86  mg/dL         35 - 70
+LDL Cholesterol                                27 L         30  MG/DL         50 - 130
+Non-HDL  Cholesterol                           99               mg/dl         80 - 160
+Apolipoprotein B (ApoB)                        18 L         15  mg/dL         50 - 110
+
+
+----- Page 1 of 2 -----
+Patient Name : Priya Iyer   Sample ID : 8265842545
+Lotus Pathology Centre  |  Lab Director: Dr. A. Verma, MD (Pathology)
+This is a computer generated report. Results relate only to the sample tested.
+
+Method note: eGFR calculated using CKD-EPI 2021. Stage 3 CKD: 30 - 59 mL/min/1.73m2.
+
+THYROID PROFILE
+------------------------------------------------------------------------------
+Investigation                              Result  Unit          Reference Range
+Free  T3                                     4.09   pg/ml         2.30 - 4.20
+FT4                                          1.66   ng/dl         0.80 - 1.80
+
+Comments: Vitamin D deficiency < 20 ng/mL, insufficiency 20 - 29 ng/mL, sufficiency 30 - 100 ng/mL.
+
+VITAMIN PROFILE
+------------------------------------------------------------------------------
+Investigation                              Result    Previous  Unit          Reference Range
+Vitamin  D Total                             77.5               ng/mL         30.0 - 80.0
+Vitamin B12                                 1,001 H       1129  PG/ML         300 - 900
+
+Comments: Vitamin D deficiency < 20 ng/mL, insufficiency 20 - 29 ng/mL, sufficiency 30 - 100 ng/mL.
+
+URINE ROUTINE EXAMINATION
+------------------------------------------------------------------------------
+Investigation                              Result    Previous  Unit          Reference Range
+pH                                            5.3          4.8                5.0 - 7.5
+Protein                                       Nil                             Nil
+Blood                                      Absent                             Absent
+Nitrite                                  Negative                             Negative
+Leukocytes                               Negative                             Negative
+Urobilinogen  (Urine)                      Normal                             Normal
+BILIRUBIN                                Negative                             Negative
+Epithelial Cells                              1-2               /HPF          0-5
+Crystals                                      Nil                             Nil
+Bacteria                                   Absent                             Absent
+
+Interpretation: Desirable < 200 mg/dL, Borderline High 200 - 239 mg/dL, High >= 240 mg/dL. LDL goal < 100 mg/dL.
+
+*** End of Report ***
+Results should be interpreted in clinical context. Reference ranges are lab specific.

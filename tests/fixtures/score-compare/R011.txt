@@ -1,0 +1,134 @@
+LOTUS PATHOLOGY CENTRE
+NABL Accredited | Reg. No. SYN-542815
+*** SYNTHETIC TEST REPORT - NOT A REAL PATIENT ***
+
+Name : Imran Iyer(24Y/F)  Sample ID : 5428154050  Mobile : 9193630845  Email : imran.iyer23@example.com  UHID : UHID78425146  Address : Flat 16, Maple Court, Station Road, Chennai 600020  Date : 24/05/2026 06:46  Referred By : Dr. Singh
+
+COMPLETE BLOOD COUNT (CBC)
+------------------------------------------------------------------------------
+Haemoglobin
+Method : Enzymatic
+14.5    g/dL    12.0 - 16.5
+Previous result: 15.6 on 18/07/2025
+RBC Count
+Method : Immunoturbidimetry
+4.23    million/cumm    4.00 - 5.50
+Previous result: 4.75 on 20/03/2025
+PCV
+Method : IFCC
+81.7 H    %    36.0 - 50.0
+Previous result: 86.2 on 08/01/2025
+MCH
+31.7    pg    27.0 - 32.0
+MCHC
+Method : IFCC
+34.5    g/dL    31.5 - 36.0
+Previous result: 31.8 on 06/11/2025
+Total Leukocyte Count (TLC)
+9552    /cumm    4000 - 11000
+Neutrophils
+Method : Immunoturbidimetry
+59    %    40 - 70
+Lymphocytes
+27    %    20 - 40
+Previous result: 22 on 25/11/2025
+Eosinophils
+6    %    1 - 6
+Previous result: 6 on 27/05/2025
+Monocytes
+Method : Immunoturbidimetry
+8    %    2 - 10
+Basophils %
+Method : HPLC
+0    %    0 - 1
+Absolute Neutrophil Count
+Method : Electrical Impedance
+5636    /cumm    2000 - 7000
+Absolute Eosinophil Count
+Method : HPLC
+573 H    /cumm    20 - 500
+Monocytes (Absolute)
+Method : Calculated
+764    /cumm    200 - 800
+Basophils (Absolute)
+Method : Photometry
+0    /cumm    0 - 100
+Previous result: 0 on 05/02/2025
+Platelet Count
+Method : Photometry
+192736    /cumm    150000 - 410000
+Previous result: 189061 on 09/10/2025
+Platelet Distribution Width (PDW)
+Method : IFCC
+5.4 L    fL    9.0 - 17.0
+Previous result: 6.7 on 05/08/2025
+
+LIVER FUNCTION TEST
+------------------------------------------------------------------------------
+Aspartate Aminotransferase (AST/SGOT)
+Method : IFCC
+12    U/L    10 - 40
+ALT (SGPT)
+52 H    U/L    10 - 40
+Previous result: 65 on 21/10/2025
+Alkaline Phosphatase (ALP)
+Method : HPLC
+266 H    U/L    43 - 115
+Previous result: 231 on 18/05/2025
+
+Interpretation: Desirable < 200 mg/dL, Borderline High 200 - 239 mg/dL, High >= 240 mg/dL. LDL goal < 100 mg/dL.
+
+THYROID PROFILE
+------------------------------------------------------------------------------
+T3 Total
+0.67 L    ng/mL    0.87 - 1.78
+Total T4
+Method : IFCC
+3.63 L    µg/dL    5.48 - 14.28
+Free T3
+9.09 H    pg/mL    2.30 - 4.20
+Previous result: 10.04 on 10/07/2025
+Free T4
+0.99    ng/dL    0.80 - 1.80
+Previous result: 1.12 on 06/12/2025
+
+URINE ROUTINE EXAMINATION
+------------------------------------------------------------------------------
+Urine Protein
+Method : Immunoturbidimetry
+Nil        Nil
+Glucose (Urine)
+Method : CLIA
+Nil        Nil
+Blood
+Method : HPLC
+Absent        Absent
+Nitrite
+Negative        Negative
+Leukocyte Esterase (Urine)
+Method : Photometry
+Negative        Negative
+Urobilinogen
+Method : Calculated
+Normal        Normal
+Urine Bilirubin
+Method : Photometry
+Negative        Negative
+Pus Cells (Urine)
+Method : IFCC
+0-1    /HPF    0-5
+Epithelial Cells
+1-2    /HPF    0-5
+Casts (Urine)
+Method : Photometry
+Hyaline 0-1 *        Nil
+Crystals
+Nil        Nil
+Urine Bacteria
+Method : HPLC
+Absent        Absent
+
+Clinical correlation advised. Values in the grey zone (TSH 4.0 - 10.0) should be repeated after 6 weeks.
+
+*** End of Report ***
+Results should be interpreted in clinical context. Reference ranges are lab specific.

@@ -1,0 +1,47 @@
+LOTUS PATHOLOGY CENTRE
+NABL Accredited | Reg. No. SYN-528090
+*** SYNTHETIC TEST REPORT - NOT A REAL PATIENT ***
+
+Patient Name : Karan Das
+Age / Sex    : 49 Years / Male
+Sample ID    : 5280907668    Ph: 9197059682
+Email        : karan.das46@example.com
+UHID         : UHID79466212
+Address      : Flat 13, Orchid Heights, Park Street, Kochi 682016
+Collected    : 03/03/2026 09:49
+Referred By  : Dr. Reddy
+
+LIPID PROFILE
+------------------------------------------------------------------------------
+Investigation                              Result  Unit          Reference Range
+Total Cholesterol                             147   mg/dL         130 - 200
+Triglycerides                                  69   mg/dL         60 - 150
+HDL-C                                          59   mg/dL         35 - 70
+VLDL Cholesterol                               14   mg/dL         5 - 30
+Non-HDL Cholesterol                            88   mg/dL         80 - 160
+Apo B                                          99   mg/dL         50 - 110
+
+SEROLOGY
+------------------------------------------------------------------------------
+Investigation                              Result  Unit          Reference Range
+Anti-HCV                                Non-Reactive                 Non-Reactive
+
+URINE ROUTINE EXAMINATION
+------------------------------------------------------------------------------
+Investigation                              Result  Unit          Reference Range
+Sp. Gravity (Urine)                         1.009                 1.005 - 1.030
+pH (Urine)                                   10.0 H               5.0 - 7.5
+Urine Protein                                 Nil                 Nil
+Urine Ketones                              Absent                 Absent
+Urine Occult Blood                         Absent                 Absent
+Urine Nitrite                            Positive *               Negative
+Urobilinogen (Urine)                    Increased *               Normal
+Bilirubin (Urine)                        Positive *               Negative
+Pus Cells (Urine)                             0-1   /HPF          0-5
+Epithelial Cells (Urine)                      1-2   /HPF          0-5
+Casts (Urine)                                 Nil                 Nil
+Crystals (Urine)                              Nil                 Nil
+Urine Bacteria                             Absent                 Absent
+
+*** End of Report ***
+Results should be interpreted in clinical context. Reference ranges are lab specific.

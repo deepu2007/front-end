@@ -1,0 +1,54 @@
+SUNRISE DIAGNOSTICS
+NABL Accredited | Reg. No. SYN-188004
+*** SYNTHETIC TEST REPORT - NOT A REAL PATIENT ***
+
+Patient Name : Karan Menon
+Age / Sex    : 47 Years / Male
+Sample ID    : 1880045187    Ph: 9212615052
+Email        : karan.menon91@example.com
+UHID         : UHID74738081
+Address      : Flat 26, Orchid Heights, Station Road, Pune 411001
+Collected    : 18/07/2026 09:51
+Referred By  : Dr. Gupta
+
+LIPID PROFILE
+------------------------------------------------------------------------------
+Total Cholesterol
+159    mg/dL    130 - 200
+Triglycerides
+Method : IFCC
+191 H    mg/dL    60 - 150
+Previous result: 231 on 06/10/2025
+HDL Cholesterol
+50    mg/dL    35 - 70
+LDL Cholesterol
+Method : HPLC
+71    mg/dL    50 - 130
+VLDL Cholesterol
+38 H    mg/dL    5 - 30
+Previous result: 35 on 25/07/2025
+Non-HDL Cholesterol
+Method : Calculated
+109    mg/dL    80 - 160
+
+Method note: eGFR calculated using CKD-EPI 2021. Stage 3 CKD: 30 - 59 mL/min/1.73m2.
+
+SEROLOGY
+------------------------------------------------------------------------------
+HBsAg
+Method : HPLC
+Non-Reactive        Non-Reactive
+Anti-HCV
+Method : Immunoturbidimetry
+Non-Reactive        Non-Reactive
+
+URINE MICROALBUMIN
+------------------------------------------------------------------------------
+Urine Albumin/Creatinine Ratio (UACR)
+Method : Immunoturbidimetry
+17.0    mg/g    0.0 - 29.0
+
+Interpretation: Desirable < 200 mg/dL, Borderline High 200 - 239 mg/dL, High >= 240 mg/dL. LDL goal < 100 mg/dL.
+
+*** End of Report ***
+Results should be interpreted in clinical context. Reference ranges are lab specific.

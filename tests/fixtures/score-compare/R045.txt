@@ -1,0 +1,45 @@
+METROPATH REFERENCE LABS
+NABL Accredited | Reg. No. SYN-897832
+*** SYNTHETIC TEST REPORT - NOT A REAL PATIENT ***
+
+Name : Rohan Singh(45Y/F)  Sample ID : 8978327386  Mobile : 9414162179  Email : rohan.singh23@example.com  UHID : UHID87971290  Address : Flat 30, Jasmine Residency, Park Street, Hyderabad 500081  Date : 18/07/2026 06:52  Referred By : Dr. Khan
+
+THYROID PROFILE
+------------------------------------------------------------------------------
+Total T3 : 1.23 ng/mL  (Ref: 0.87 - 1.78)
+T4 Total : 8.48 µg/dL  (Ref: 5.48 - 14.28)
+Free T3 : 3.08 pg/mL  (Ref: 2.30 - 4.20)
+FT4 : 2.51 ng/dL [H]  (Ref: 0.80 - 1.80)  (prev: 1.98)
+
+Method note: eGFR calculated using CKD-EPI 2021. Stage 3 CKD: 30 - 59 mL/min/1.73m2.
+
+VITAMIN PROFILE
+------------------------------------------------------------------------------
+
+----- Page 1 of 2 -----
+Patient Name : Rohan Singh   Sample ID : 8978327386
+MetroPath Reference Labs  |  Lab Director: Dr. A. Verma, MD (Pathology)
+This is a computer generated report. Results relate only to the sample tested.
+
+Vitamin D Total : 208.6 ng/mL [H]  (Ref: 30.0 - 80.0)  (prev: 198.3)
+Vitamin B12 : 199 pg/mL [L]  (Ref: 300 - 900)  (prev: 159)
+
+Method note: eGFR calculated using CKD-EPI 2021. Stage 3 CKD: 30 - 59 mL/min/1.73m2.
+
+CARDIAC RISK MARKERS
+------------------------------------------------------------------------------
+High Sensitivity C-Reactive Protein : 0.15 mg/L [L]  (Ref: 0.20 - 3.00)  (prev: 0.19)
+Troponin I : 0.002 ng/mL  (Ref: 0.000 - 0.040)  (prev: 0.002)
+CK-MB : 12 U/L  (Ref: 5 - 25)  (prev: 15)
+BNP : 26 pg/mL  (Ref: 5 - 100)
+
+Clinical correlation advised. Values in the grey zone (TSH 4.0 - 10.0) should be repeated after 6 weeks.
+
+SEROLOGY
+------------------------------------------------------------------------------
+Hepatitis C Antibody (Anti-HCV) : Non-Reactive   (Ref: Non-Reactive)
+
+Note: Fasting glucose 100 - 125 mg/dL indicates impaired fasting glucose; >= 126 mg/dL suggestive of diabetes. HbA1c >= 6.5 %.
+
+*** End of Report ***
+Results should be interpreted in clinical context. Reference ranges are lab specific.

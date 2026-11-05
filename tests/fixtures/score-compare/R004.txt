@@ -1,0 +1,30 @@
+MERIDIAN CLINICAL LABORATORY
+NABL Accredited | Reg. No. SYN-328697
+*** SYNTHETIC TEST REPORT - NOT A REAL PATIENT ***
+
+Name : Priya Reddy(27Y/M)  Sample ID : 3286977361  Mobile : 9562695211  Email : priya.reddy72@example.com  UHID : UHID71632281  Address : Flat 6, Orchid Heights, MG Road, Kochi 682016  Date : 23/08/2026 06:00  Referred By : Dr. Iyer
+
+KIDNEY FUNCTION TEST
+------------------------------------------------------------------------------
+Investigation                              Result    Previous  Unit          Reference Range
+Creatinine                                   0.85         0.67  mg/dL         0.60 - 1.20
+Blood Urea Nitrogen (BUN)                      27 H         32  mg/dl         7 - 20
+
+Method note: eGFR calculated using CKD-EPI 2021. Stage 3 CKD: 30 - 59 mL/min/1.73m2.
+
+----- Page 1 of 2 -----
+Patient Name : Priya Reddy   Sample ID : 3286977361
+Meridian Clinical Laboratory  |  Lab Director: Dr. A. Verma, MD (Pathology)
+This is a computer generated report. Results relate only to the sample tested.
+
+
+VITAMIN PROFILE
+------------------------------------------------------------------------------
+Investigation                              Result    Previous  Unit          Reference Range
+Vitamin  D Total                             58.3         46.3  NG/ML         30.0 - 80.0
+Vitamin B12                                 1,313 H       1439  PG/ML         300 - 900
+
+Clinical correlation advised. Values in the grey zone (TSH 4.0 - 10.0) should be repeated after 6 weeks.
+
+*** End of Report ***
+Results should be interpreted in clinical context. Reference ranges are lab specific.

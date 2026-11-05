@@ -1,0 +1,47 @@
+METROPATH REFERENCE LABS
+NABL Accredited | Reg. No. SYN-580482
+*** SYNTHETIC TEST REPORT - NOT A REAL PATIENT ***
+
+Patient Name : Priya Khan
+Age / Sex    : 69 Years / Female
+Sample ID    : 5804826843    Ph: 9996338488
+Email        : priya.khan47@example.com
+UHID         : UHID79457746
+Address      : Flat 19, Orchid Heights, MG Road, Hyderabad 500081
+Collected    : 07/08/2026 10:39
+Referred By  : Dr. Reddy
+
+LIVER FUNCTION TEST
+------------------------------------------------------------------------------
+Investigation                              Result  Unit          Reference Range
+Bilirubin Total                              0.16 L mg/dL         0.20 - 1.20
+SGOT                                           13   U/L           10 - 40
+Alanine Aminotransferase (ALT/SGPT)            11   U/L           10 - 40
+Alkaline Phosphatase (ALP)                    250 H U/L           43 - 115
+GGT                                            61 H U/L           10 - 55
+
+GLUCOSE & DIABETES PROFILE
+------------------------------------------------------------------------------
+Investigation                              Result  Unit          Reference Range
+FBS                                            74   mg/dL         70 - 99
+PPG                                           123   mg/dL         90 - 139
+Fasting Insulin                              10.5   µIU/mL        2.5 - 12.0
+
+CARDIAC RISK MARKERS
+------------------------------------------------------------------------------
+Investigation                              Result  Unit          Reference Range
+C-Reactive Protein (hsCRP)                   2.58   mg/L          0.20 - 3.00
+Homocysteine                                 13.8   µmol/L        5.0 - 15.0
+CK-MB                                           5   U/L           5 - 25
+B-type Natriuretic Peptide (BNP)               10   pg/mL         5 - 100
+
+SEROLOGY
+------------------------------------------------------------------------------
+Investigation                              Result  Unit          Reference Range
+Hepatitis B Surface Antigen (HBsAg)     Non-Reactive                 Non-Reactive
+Anti-HCV                                Non-Reactive                 Non-Reactive
+
+Method note: eGFR calculated using CKD-EPI 2021. Stage 3 CKD: 30 - 59 mL/min/1.73m2.
+
+*** End of Report ***
+Results should be interpreted in clinical context. Reference ranges are lab specific.

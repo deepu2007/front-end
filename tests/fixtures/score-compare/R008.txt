@@ -1,0 +1,72 @@
+SUNRISE DIAGNOSTICS
+NABL Accredited | Reg. No. SYN-372957
+*** SYNTHETIC TEST REPORT - NOT A REAL PATIENT ***
+
+Name : Kabir Gupta(71Y/F)  Sample ID : 3729579752  Mobile : 9206468506  Email : kabir.gupta49@example.com  UHID : UHID49278508  Address : Flat 15, Jasmine Residency, Lake View Road, Hyderabad 500081  Date : 25/09/2026 09:12  Referred By : Dr. Das
+
+LIPID PROFILE
+------------------------------------------------------------------------------
+Cholesterol - HDL
+22 L    mg/dL    35 - 70
+Cholesterol - LDL (Calculated)
+Method : Enzymatic
+43 L    mg/dL    50 - 130
+Non-HDL Cholesterol
+Method : CLIA
+67 L    mg/dL    80 - 160
+Previous result: 77 on 23/09/2025
+Apolipoprotein B (ApoB)
+Method : CLIA
+64    mg/dL    50 - 110
+Previous result: 50 on 03/06/2025
+
+Clinical correlation advised. Values in the grey zone (TSH 4.0 - 10.0) should be repeated after 6 weeks.
+
+LIVER FUNCTION TEST
+------------------------------------------------------------------------------
+Total Bilirubin
+0.22    mg/dL    0.20 - 1.20
+AST (SGOT)
+Method : Calculated
+34    U/L    10 - 40
+Previous result: 38 on 23/12/2025
+SGPT
+Method : Immunoturbidimetry
+15    U/L    10 - 40
+ALP
+Method : ECLIA
+44    U/L    43 - 115
+GGT
+Method : Enzymatic
+47    U/L    10 - 55
+
+Note: Fasting glucose 100 - 125 mg/dL indicates impaired fasting glucose; >= 126 mg/dL suggestive of diabetes. HbA1c >= 6.5 %.
+
+IRON STUDIES
+------------------------------------------------------------------------------
+Iron, Serum
+Method : Electrical Impedance
+282 H    µg/dL    70 - 180
+Previous result: 271 on 02/06/2025
+TIBC
+Method : Immunoturbidimetry
+397    µg/dL    250 - 400
+Previous result: 469 on 20/01/2025
+Ferritin
+744.1 H    ng/mL    30.0 - 250.0
+
+Comments: Vitamin D deficiency < 20 ng/mL, insufficiency 20 - 29 ng/mL, sufficiency 30 - 100 ng/mL.
+
+SEROLOGY
+------------------------------------------------------------------------------
+HBsAg
+Method : Immunoturbidimetry
+Non-Reactive        Non-Reactive
+Hepatitis C Antibody (Anti-HCV)
+Method : Enzymatic
+Non-Reactive        Non-Reactive
+
+Clinical correlation advised. Values in the grey zone (TSH 4.0 - 10.0) should be repeated after 6 weeks.
+
+*** End of Report ***
+Results should be interpreted in clinical context. Reference ranges are lab specific.

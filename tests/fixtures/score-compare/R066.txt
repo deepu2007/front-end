@@ -1,0 +1,106 @@
+SUNRISE DIAGNOSTICS
+NABL Accredited | Reg. No. SYN-152243
+*** SYNTHETIC TEST REPORT - NOT A REAL PATIENT ***
+
+Name : Aarav Iyer(57Y/M)  Sample ID : 1522439369  Mobile : 9108966985  Email : aarav.iyer90@example.com  UHID : UHID13036447  Address : Flat 5, Palm Grove Apartments, Lake View Road, Bengaluru 560001  Date : 26/09/2026 08:02  Referred By : Dr. Singh
+
+THYROID PROFILE
+------------------------------------------------------------------------------
+TSH - Ultrasensitive
+Method : CLIA
+1.57    µIU/mL    0.50 - 4.00
+T3 Total
+Method : HPLC
+1.39    ng/mL    0.87 - 1.78
+Previous result: 1.39 on 04/11/2025
+T4 Total
+Method : ECLIA
+13.07    µg/dL    5.48 - 14.28
+Previous result: 15.53 on 02/01/2025
+Free T3
+Method : Photometry
+9.94 H    pg/mL    2.30 - 4.20
+Previous result: 12.67 on 10/12/2025
+Free T4
+1.39    ng/dL    0.80 - 1.80
+
+VITAMIN PROFILE
+------------------------------------------------------------------------------
+25-Hydroxy Vitamin D
+Method : Immunoturbidimetry
+37.6    ng/mL    30.0 - 80.0
+Cyanocobalamin (B12)
+Method : CLIA
+462    pg/mL    300 - 900
+
+Interpretation: Desirable < 200 mg/dL, Borderline High 200 - 239 mg/dL, High >= 240 mg/dL. LDL goal < 100 mg/dL.
+
+CARDIAC RISK MARKERS
+------------------------------------------------------------------------------
+C-Reactive Protein (hsCRP)
+Method : HPLC
+2.76    mg/L    0.20 - 3.00
+Homocysteine, Serum
+Method : Immunoturbidimetry
+14.3    µmol/L    5.0 - 15.0
+Troponin I
+0.036    ng/mL    0.000 - 0.040
+B-type Natriuretic Peptide (BNP)
+Method : Electrical Impedance
+55    pg/mL    5 - 100
+
+Note: Fasting glucose 100 - 125 mg/dL indicates impaired fasting glucose; >= 126 mg/dL suggestive of diabetes. HbA1c >= 6.5 %.
+
+URINE ROUTINE EXAMINATION
+------------------------------------------------------------------------------
+Specific Gravity
+Method : Immunoturbidimetry
+1.010        1.005 - 1.030
+pH (Urine)
+Method : HPLC
+7.9 H        5.0 - 7.5
+Previous result: 7.5 on 13/07/2025
+Sugar (Urine)
+
+----- Page 1 of 2 -----
+Patient Name : Aarav Iyer   Sample ID : 1522439369
+Sunrise Diagnostics  |  Lab Director: Dr. A. Verma, MD (Pathology)
+This is a computer generated report. Results relate only to the sample tested.
+
+Nil        Nil
+Ketone Bodies (Urine)
+Method : Enzymatic
+Absent        Absent
+Blood
+Trace *        Absent
+Urine Nitrite
+Method : HPLC
+Negative        Negative
+Leukocyte Esterase (Urine)
+Method : Calculated
+Negative        Negative
+Urobilinogen (Urine)
+Method : CLIA
+Increased *        Normal
+Bilirubin (Urine)
+Method : CLIA
+Positive *        Negative
+Pus Cells
+0-1    /HPF    0-5
+Epithelial Cells (Urine)
+Method : Electrical Impedance
+1-2    /HPF    0-5
+Casts (Urine)
+Method : Calculated
+Nil        Nil
+Crystals (Urine)
+Method : ECLIA
+Nil        Nil
+Bacteria (Urine)
+Method : Electrical Impedance
+Absent        Absent
+
+Interpretation: Desirable < 200 mg/dL, Borderline High 200 - 239 mg/dL, High >= 240 mg/dL. LDL goal < 100 mg/dL.
+
+*** End of Report ***
+Results should be interpreted in clinical context. Reference ranges are lab specific.

@@ -1,0 +1,37 @@
+APEX HEALTH LABS
+NABL Accredited | Reg. No. SYN-754590
+*** SYNTHETIC TEST REPORT - NOT A REAL PATIENT ***
+
+Patient Name : Arjun Reddy
+Age / Sex    : 39 Years / Female
+Sample ID    : 7545904602    Ph: 9282070350
+Email        : arjun.reddy71@example.com
+UHID         : UHID92565247
+Address      : Flat 30, Maple Court, MG Road, Chennai 600020
+Collected    : 08/06/2026 10:59
+Referred By  : Dr. Menon
+
+LIVER FUNCTION TEST
+------------------------------------------------------------------------------
+Investigation                              Result  Unit          Reference Range
+Total Bilirubin                              0.63   mg/dL         0.20 - 1.20
+AST (SGOT)                                     12   U/L           10 - 40
+Alanine Aminotransferase (ALT/SGPT)            14   U/L           10 - 40
+Alkaline Phosphatase                          105   U/L           43 - 115
+Gamma Glutamyl Transferase (GGT)               30   U/L           10 - 55
+
+Note: Fasting glucose 100 - 125 mg/dL indicates impaired fasting glucose; >= 126 mg/dL suggestive of diabetes. HbA1c >= 6.5 %.
+
+THYROID PROFILE
+------------------------------------------------------------------------------
+Investigation                              Result  Unit          Reference Range
+TSH                                         10.85 H µIU/mL        0.50 - 4.00
+T3 Total                                     2.95 H ng/mL         0.87 - 1.78
+T4 Total                                     4.14 L µg/dL         5.48 - 14.28
+Free Triiodothyronine                        7.12 H pg/mL         2.30 - 4.20
+Free T4                                      1.64   ng/dL         0.80 - 1.80
+
+Note: Fasting glucose 100 - 125 mg/dL indicates impaired fasting glucose; >= 126 mg/dL suggestive of diabetes. HbA1c >= 6.5 %.
+
+*** End of Report ***
+Results should be interpreted in clinical context. Reference ranges are lab specific.

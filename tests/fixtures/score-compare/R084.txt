@@ -1,0 +1,48 @@
+METROPATH REFERENCE LABS
+NABL Accredited | Reg. No. SYN-338676
+*** SYNTHETIC TEST REPORT - NOT A REAL PATIENT ***
+
+Name : Vikram Das(56Y/M)  Sample ID : 3386768250  Mobile : 9622158556  Email : vikram.das29@example.com  UHID : UHID76391896  Address : Flat 32, Jasmine Residency, Park Street, Pune 411001  Date : 23/01/2026 07:24  Referred By : Dr. Reddy
+
+COMPLETE BLOOD COUNT (CBC)
+------------------------------------------------------------------------------
+Haemoglobin : 15.9 g/dL  (Ref: 12.0 - 16.5)
+RBC Count : 4.60 million/cumm  (Ref: 4.00 - 5.50)
+PCV : 131.6 % [H]  (Ref: 36.0 - 50.0)
+MCV : 96.5 fL  (Ref: 80.0 - 100.0)
+MCH : 27.8 pg  (Ref: 27.0 - 32.0)
+Mean Corpuscular Hb Conc. (MCHC) : 32.2 g/dL  (Ref: 31.5 - 36.0)
+RDW : 13.0 %  (Ref: 11.5 - 14.5)
+Total WBC Count : 8979 /cumm  (Ref: 4000 - 11000)
+Segmented Neutrophils : 67 %  (Ref: 40 - 70)
+Lymphocytes : 26 %  (Ref: 20 - 40)
+Eosinophils : 1 %  (Ref: 1 - 6)
+Monocytes % : 6 %  (Ref: 2 - 10)
+Basophils : 0 %  (Ref: 0 - 1)
+Absolute Neutrophil Count : 6016 /cumm  (Ref: 2000 - 7000)
+Lymphocytes (Absolute) : 2335 /cumm  (Ref: 1000 - 3000)
+Eosinophils (Absolute) : 90 /cumm  (Ref: 20 - 500)
+Absolute Monocyte Count : 539 /cumm  (Ref: 200 - 800)
+Absolute Basophil Count : 0 /cumm  (Ref: 0 - 100)
+Platelet Count : 164739 /cumm  (Ref: 150000 - 410000)
+Mean Platelet Volume (MPV) : 10.4 fL  (Ref: 7.5 - 11.5)
+
+KIDNEY FUNCTION TEST
+------------------------------------------------------------------------------
+Creatinine : 1.13 mg/dL  (Ref: 0.60 - 1.20)
+BUN : 7 mg/dL  (Ref: 7 - 20)
+eGFR : 193 mL/min/1.73m² [H]  (Ref: 90 - 125)
+
+CARDIAC RISK MARKERS
+------------------------------------------------------------------------------
+High Sensitivity C-Reactive Protein : 1.34 mg/L  (Ref: 0.20 - 3.00)
+Troponin I : 0.087 ng/mL [H]  (Ref: 0.000 - 0.040)
+CK-MB : 2 U/L [L]  (Ref: 5 - 25)
+B-type Natriuretic Peptide (BNP) : 5 pg/mL  (Ref: 5 - 100)
+
+URINE MICROALBUMIN
+------------------------------------------------------------------------------
+URI. ALBUMIN/CREATININE RATIO (UA/C) : 16.4 mg/g  (Ref: 0.0 - 29.0)
+
+*** End of Report ***
+Results should be interpreted in clinical context. Reference ranges are lab specific.

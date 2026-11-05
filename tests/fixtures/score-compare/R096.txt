@@ -1,0 +1,50 @@
+LOTUS PATHOLOGY CENTRE
+NABL Accredited | Reg. No. SYN-189111
+*** SYNTHETIC TEST REPORT - NOT A REAL PATIENT ***
+
+Patient Name : Imran Sharma  |  Age/Sex : 40Y / F
+Sample ID : 1891111261  |  Mobile No : 9171093247
+Email Id : imran.sharma75@example.com  |  UHID : UHID56563999
+Address : Flat 29, Orchid Heights, Lake View Road, Pune 411001
+Collected : 11/06/2026 06:40  |  Ref. By : Dr. Khan
+
+GLUCOSE & DIABETES PROFILE
+------------------------------------------------------------------------------
+Investigation                              Result  Unit          Reference Range
+Fasting Blood Sugar                            93   mg/dL         70 - 99
+Post Prandial Glucose (PPBS)                  124   mg/dL         90 - 139
+Insulin - Fasting                            19.2 H µIU/mL        2.5 - 12.0
+HOMA-IR                                      1.32                 0.50 - 2.00
+
+SEROLOGY
+------------------------------------------------------------------------------
+Investigation                              Result  Unit          Reference Range
+HBsAg                                   Non-Reactive                 Non-Reactive
+Anti-HCV                                Non-Reactive                 Non-Reactive
+
+URINE ROUTINE EXAMINATION
+------------------------------------------------------------------------------
+Investigation                              Result  Unit          Reference Range
+Specific Gravity                            1.008                 1.005 - 1.030
+pH (Urine)                                    5.0                 5.0 - 7.5
+Urine Protein                                   + *               Nil
+Urine Glucose                                 Nil                 Nil
+Urine Ketones                              Absent                 Absent
+Urine Occult Blood                         Absent                 Absent
+Urine Nitrite                            Negative                 Negative
+Urine Leukocyte Esterase                 Negative                 Negative
+Urine Urobilinogen                         Normal                 Normal
+Urine Bilirubin                          Negative                 Negative
+Pus Cells (Urine)                             0-1   /HPF          0-5
+Epithelial Cells (Urine)                      4-5 * /HPF          0-5
+Urine Casts                                   Nil                 Nil
+Crystals (Urine)                              Nil                 Nil
+Bacteria (Urine)                           Absent                 Absent
+
+URINE MICROALBUMIN
+------------------------------------------------------------------------------
+Investigation                              Result  Unit          Reference Range
+Urine Albumin/Creatinine Ratio (UACR)        17.8   mg/g          0.0 - 29.0
+
+*** End of Report ***
+Results should be interpreted in clinical context. Reference ranges are lab specific.

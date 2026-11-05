@@ -1,0 +1,38 @@
+METROPATH REFERENCE LABS
+NABL Accredited | Reg. No. SYN-395336
+*** SYNTHETIC TEST REPORT - NOT A REAL PATIENT ***
+
+Patient Name : Rahul Iyer  |  Age/Sex : 20Y / F
+Sample ID : 3953366283  |  Mobile No : 9265470511
+Email Id : rahul.iyer71@example.com  |  UHID : UHID47110522
+Address : Flat 19, Palm Grove Apartments, Lake View Road, Bengaluru 560001
+Collected : 20/07/2026 07:54  |  Ref. By : Dr. Reddy
+
+VITAMIN PROFILE
+------------------------------------------------------------------------------
+Vitamin D (25-OH) : 32.1 ng/mL  (Ref: 30.0 - 80.0)
+Vitamin B12 : 2461 pg/mL [H]  (Ref: 300 - 900)
+
+IRON STUDIES
+------------------------------------------------------------------------------
+Total Iron Binding Capacity : 579 µg/dL [H]  (Ref: 250 - 400)
+Ferritin : 93.5 ng/mL  (Ref: 30.0 - 250.0)
+
+Clinical correlation advised. Values in the grey zone (TSH 4.0 - 10.0) should be repeated after 6 weeks.
+
+URINE ROUTINE EXAMINATION
+------------------------------------------------------------------------------
+Specific Gravity : 3.056  [H]  (Ref: 1.005 - 1.030)
+pH (Urine) : 6.5   (Ref: 5.0 - 7.5)
+Urine Protein : Nil   (Ref: Nil)
+Urine Glucose : Nil   (Ref: Nil)
+Blood (Urine) : Absent   (Ref: Absent)
+Leukocyte Esterase (Urine) : Negative   (Ref: Negative)
+Urine Urobilinogen : Normal   (Ref: Normal)
+Urine Pus Cells : 0-1 /HPF  (Ref: 0-5)
+Epithelial Cells (Urine) : 1-2 /HPF  (Ref: 0-5)
+Urine Casts : Nil   (Ref: Nil)
+Bacteria (Urine) : Absent   (Ref: Absent)
+
+*** End of Report ***
+Results should be interpreted in clinical context. Reference ranges are lab specific.

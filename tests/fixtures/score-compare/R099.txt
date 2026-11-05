@@ -1,0 +1,50 @@
+METROPATH REFERENCE LABS
+NABL Accredited | Reg. No. SYN-853631
+*** SYNTHETIC TEST REPORT - NOT A REAL PATIENT ***
+
+Patient Name : Vikram Sharma  |  Age/Sex : 33Y / F
+Sample ID : 8536315821  |  Mobile No : 9558562175
+Email Id : vikram.sharma82@example.com  |  UHID : UHID53303882
+Address : Flat 20, Cedar Villas, Park Street, Kochi 682016
+Collected : 24/07/2026 06:12  |  Ref. By : Dr. Nair
+
+LIVER FUNCTION TEST
+------------------------------------------------------------------------------
+Bilirubin - Total : 1.19 mg/dL  (Ref: 0.20 - 1.20)
+AST (SGOT) : 67 U/L [H]  (Ref: 10 - 40)
+SGPT : 29 U/L  (Ref: 10 - 40)
+GGT : 8 U/L [L]  (Ref: 10 - 55)
+
+IRON STUDIES
+------------------------------------------------------------------------------
+Total Iron Binding Capacity : 391 µg/dL  (Ref: 250 - 400)
+Serum Ferritin : 368.2 ng/mL [H]  (Ref: 30.0 - 250.0)
+
+Note: Fasting glucose 100 - 125 mg/dL indicates impaired fasting glucose; >= 126 mg/dL suggestive of diabetes. HbA1c >= 6.5 %.
+
+URINE ROUTINE EXAMINATION
+------------------------------------------------------------------------------
+Specific Gravity : 1.013   (Ref: 1.005 - 1.030)
+pH (Urine) : 6.8   (Ref: 5.0 - 7.5)
+Protein (Urine) : Nil   (Ref: Nil)
+Urine Glucose : Trace  [*]  (Ref: Nil)
+Ketone Bodies (Urine) : Absent   (Ref: Absent)
+Urine Occult Blood : +  [*]  (Ref: Absent)
+Urine Nitrite : Negative   (Ref: Negative)
+Leukocyte Esterase (Urine) : Negative   (Ref: Negative)
+Urobilinogen (Urine) : Normal   (Ref: Normal)
+Bilirubin (Urine) : Negative   (Ref: Negative)
+Epithelial Cells (Urine) : 1-2 /HPF  (Ref: 0-5)
+Crystals (Urine) : Nil   (Ref: Nil)
+Bacteria (Urine) : Absent   (Ref: Absent)
+
+Method note: eGFR calculated using CKD-EPI 2021. Stage 3 CKD: 30 - 59 mL/min/1.73m2.
+
+URINE MICROALBUMIN
+------------------------------------------------------------------------------
+Urine Albumin/Creatinine Ratio (UACR) : 16.4 mg/g  (Ref: 0.0 - 29.0)
+
+Interpretation: Desirable < 200 mg/dL, Borderline High 200 - 239 mg/dL, High >= 240 mg/dL. LDL goal < 100 mg/dL.
+
+*** End of Report ***
+Results should be interpreted in clinical context. Reference ranges are lab specific.

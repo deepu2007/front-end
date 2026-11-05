@@ -1,0 +1,71 @@
+SUNRISE DIAGNOSTICS
+NABL Accredited | Reg. No. SYN-494685
+*** SYNTHETIC TEST REPORT - NOT A REAL PATIENT ***
+
+Patient Name : Rahul Singh
+Age / Sex    : 20 Years / Female
+Sample ID    : 4946853498    Ph: 9345329872
+Email        : rahul.singh71@example.com
+UHID         : UHID52864637
+Address      : Flat 12, Jasmine Residency, Lake View Road, Bengaluru 560001
+Collected    : 04/01/2026 08:41
+Referred By  : Dr. Menon
+
+COMPLETE BLOOD COUNT (CBC)
+------------------------------------------------------------------------------
+Investigation                              Result    Previous  Unit          Reference Range
+Haemoglobin                                  41.4 H       35.3  g/dL          12.0 - 16.5
+RBC Count                                    4.72               million/cumm  4.00 - 5.50
+Haematocrit                                 129.2 H      164.7  %             36.0 - 50.0
+MCV                                          96.6               fL            80.0 - 100.0
+Mean Corpuscular Hb (MCH)                    28.4               pg            27.0 - 32.0
+MCHC                                         37.9 H             g/dL          31.5 - 36.0
+RDW                                          27.7 H       22.1  %             11.5 - 14.5
+WBC Count                                    3319 L       3744  /cumm         4000 - 11000
+Segmented Neutrophils                          66               %             40 - 70
+Lymphocytes                                    27           29  %             20 - 40
+Eosinophils                                    11 H             %             1 - 6
+
+----- Page 1 of 2 -----
+Patient Name : Rahul Singh   Sample ID : 4946853498
+Sunrise Diagnostics  |  Lab Director: Dr. A. Verma, MD (Pathology)
+This is a computer generated report. Results relate only to the sample tested.
+
+Basophils %                                     1            1  %             0 - 1
+Lymphocytes (Absolute)                      1,388         1295  /cumm         1000 - 3000
+Absolute Eosinophil Count                     273          329  /cumm         20 - 500
+Monocytes (Absolute)                          770          968  /cumm         200 - 800
+Basophils (Absolute)                           90           92  /cumm         0 - 100
+PLT Count                                  435948 H     458013  /cumm         150000 - 410000
+MPV                                           9.7               fL            7.5 - 11.5
+PDW                                          12.9         14.6  fL            9.0 - 17.0
+
+Interpretation: Desirable < 200 mg/dL, Borderline High 200 - 239 mg/dL, High >= 240 mg/dL. LDL goal < 100 mg/dL.
+
+LIVER FUNCTION TEST
+------------------------------------------------------------------------------
+Investigation                              Result    Previous  Unit          Reference Range
+Bilirubin Total                              0.85         0.83  mg/dL         0.20 - 1.20
+Alkaline Phosphatase (ALP)                     97               U/L           43 - 115
+
+Interpretation: Desirable < 200 mg/dL, Borderline High 200 - 239 mg/dL, High >= 240 mg/dL. LDL goal < 100 mg/dL.
+
+GLUCOSE & DIABETES PROFILE
+------------------------------------------------------------------------------
+Investigation                              Result    Previous  Unit          Reference Range
+Fasting Plasma Glucose (FBS)                  152 H             mg/dL         70 - 99
+Glucose - 2 Hr Post Prandial                  135          114  mg/dL         90 - 139
+HbA1c                                         5.5               %             4.6 - 5.6
+HOMA-IR                                      0.92         0.93                0.50 - 2.00
+
+Note: Fasting glucose 100 - 125 mg/dL indicates impaired fasting glucose; >= 126 mg/dL suggestive of diabetes. HbA1c >= 6.5 %.
+
+URINE MICROALBUMIN
+------------------------------------------------------------------------------
+Investigation                              Result    Previous  Unit          Reference Range
+Microalbumin/Creatinine Ratio                12.6         13.1  mg/g          0.0 - 29.0
+
+Interpretation: Desirable < 200 mg/dL, Borderline High 200 - 239 mg/dL, High >= 240 mg/dL. LDL goal < 100 mg/dL.
+
+*** End of Report ***
+Results should be interpreted in clinical context. Reference ranges are lab specific.

@@ -1,0 +1,58 @@
+METROPATH REFERENCE LABS
+NABL Accredited | Reg. No. SYN-860999
+*** SYNTHETIC TEST REPORT - NOT A REAL PATIENT ***
+
+Patient Name : Fatima Gupta  |  Age/Sex : 65Y / M
+Sample ID : 8609998037  |  Mobile No : 9111901124
+Email Id : fatima.gupta22@example.com  |  UHID : UHID44653077
+Address : Flat 26, Jasmine Residency, Lake View Road, Chennai 600020
+Collected : 14/06/2026 06:06  |  Ref. By : Dr. Menon
+
+COMPLETE BLOOD COUNT (CBC)
+------------------------------------------------------------------------------
+Red Blood Cell Count        5.38  10^6/ΜL  (4.00 - 5.50)      |  PCV                         36.3  %        (36.0 - 50.0)
+   prev Red Blood Cell Count: 4.99
+MCHC                         323  g/L      (315 - 360)      |  RDW                          5.4L %        (11.5 - 14.5)
+   prev MCHC: 380
+Total WBC Count             2.86L 10^3/µL  (4.00 - 11.0)      |  Scgmented Neutrophils         50  %        (40 - 70)
+   prev Total WBC Count: 2.70
+Lymphocytes                   42H %        (20 - 40)      |  Eosinophils                    2  %        (1 - 6)
+Monocytes                     27H %        (2 - 10)      |  NEUTROPHILS (AB5OLUTE)      2.63  10^3/μL  (2.00 - 7.00)
+   prev Monocytes: 31
+Absolute Lymphocyte Count    2.13  10^3/µL  (1.00 - 3.00)      |  Absolute Eosinophil Count  0.0210  10^3/μL  (0.0200 - 0.500)
+Absolute Monocyte Count    0.454  10^3/µL  (0.200 - 0.800)      |  Absolute Basophil Count   0.0250  10^3/µL  (0 - 0.100)
+   prev Absolute Monocyte Co: 0.452
+Platelets                    771H 10^3/µL  (150 - 410)      |  MPV                         17.9H fL       (7.5 - 11.5)
+   prev Platelets: 620
+Platelet Distribution        7.7L %        (9.0 - 17.0)
+   prev Platelet Distributio: 8.4
+
+Method note: eGFR calculated using CKD-EPI 2021. Stage 3 CKD: 30 - 59 mL/min/1.73m2.
+
+
+----- Page 1 of 2 -----
+Patient Name : Fatima Gupta   Sample ID : 8609998037
+MetroPath Reference Labs  |  Lab Director: Dr. A. Verma, MD (Pathology)
+This is a computer generated report. Results relate only to the sample tested.
+
+VITAMIN PROFILE
+------------------------------------------------------------------------------
+Vitamin D (25-OH)           52.4L nmol/L   (74.9 - 200)      |  Cyanocobalamin (B12)        1429H PMOL/L   (221 - 664)
+   prev Vitamin D (25-OH): 60.2
+
+Method note: eGFR calculated using CKD-EPI 2021. Stage 3 CKD: 30 - 59 mL/min/1.73m2.
+
+URINE ROUTINE EXAMINATION
+------------------------------------------------------------------------------
+Specific Gravity           0.942L          (1.005 - 1.030)      |  PROTEIN                    Trace*          (Nil)
+   prev Specific Gravity: 0.759
+Glucose                      Nil           (Nil)      |  Blood                     Absent           (Absent)
+Nitrite                 Positive*          (Negative)      |  Leukocytes              Negative           (Negative)
+Bilirubin               Negative           (Negative)      |  Pus Cells (Urine)            0-1  /HPF     (0-5)
+URINE EPITHELIAL CELLS       1-2  /HPF     (0-5)      |  Casts                        Nil           (Nil)
+CRYSTALS                     Nil           (Nil)      |  Bacteria                  Absent           (Absent)
+
+Method note: eGFR calculated using CKD-EPI 2021. Stage 3 CKD: 30 - 59 mL/min/1.73m2.
+
+*** End of Report ***
+Results should be interpreted in clinical context. Reference ranges are lab specific.

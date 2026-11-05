@@ -1,0 +1,51 @@
+APEX HEALTH LABS
+NABL Accredited | Reg. No. SYN-180304
+*** SYNTHETIC TEST REPORT - NOT A REAL PATIENT ***
+
+Patient Name : Priya Sharma  |  Age/Sex : 44Y / F
+Sample ID : 1803047615  |  Mobile No : 9742050162
+Email Id : priya.sharma11@example.com  |  UHID : UHID77933893
+Address : Flat 30, Jasmine Residency, Park Street, Pune 411001
+Collected : 03/05/2026 07:53  |  Ref. By : Dr. Patel
+
+COMPLETE BLOOD COUNT (CBC)
+------------------------------------------------------------------------------
+Hemoglobin (Hb) : 15.4 g/dL  (Ref: 12.0 - 16.5)
+RBC Count : 8.57 million/cumm [H]  (Ref: 4.00 - 5.50)
+Haematocrit : 72.5 % [H]  (Ref: 36.0 - 50.0)
+MCV : 157.5 fL [H]  (Ref: 80.0 - 100.0)
+MCH : 82.8 pg [H]  (Ref: 27.0 - 32.0)
+Mean Corpuscular Hb Conc. (MCHC) : 22.9 g/dL [L]  (Ref: 31.5 - 36.0)
+Red Cell Distribution Width : 19.6 % [H]  (Ref: 11.5 - 14.5)
+Total Leukocyte Count (TLC) : 2425 /cumm [L]  (Ref: 4000 - 11000)
+Lymphocytes : 35 %  (Ref: 20 - 40)
+Eosinophils % : 2 %  (Ref: 1 - 6)
+Monocytes : 1 % [L]  (Ref: 2 - 10)
+Basophils : 1 %  (Ref: 0 - 1)
+Absolute Neutrophil Count : 8865 /cumm [H]  (Ref: 2000 - 7000)
+Absolute Lymphocyte Count : 1871 /cumm  (Ref: 1000 - 3000)
+Absolute Eosinophil Count : 336 /cumm  (Ref: 20 - 500)
+Monocytes (Absolute) : 623 /cumm  (Ref: 200 - 800)
+Absolute Basophil Count : 28 /cumm  (Ref: 0 - 100)
+Platelets : 110173 /cumm [L]  (Ref: 150000 - 410000)
+MPV : 18.2 fL [H]  (Ref: 7.5 - 11.5)
+PDW : 28.0 fL [H]  (Ref: 9.0 - 17.0)
+
+Comments: Vitamin D deficiency < 20 ng/mL, insufficiency 20 - 29 ng/mL, sufficiency 30 - 100 ng/mL.
+
+LIVER FUNCTION TEST
+------------------------------------------------------------------------------
+Bilirubin - Total : 0.98 mg/dL  (Ref: 0.20 - 1.20)
+Aspartate Aminotransferase (AST/SGOT) : 8 U/L [L]  (Ref: 10 - 40)
+ALT (SGPT) : 8 U/L [L]  (Ref: 10 - 40)
+Alkaline Phosphatase (ALP) : 159 U/L [H]  (Ref: 43 - 115)
+Gamma GT : 21 U/L  (Ref: 10 - 55)
+
+SEROLOGY
+------------------------------------------------------------------------------
+HBsAg : Non-Reactive   (Ref: Non-Reactive)
+
+Note: Fasting glucose 100 - 125 mg/dL indicates impaired fasting glucose; >= 126 mg/dL suggestive of diabetes. HbA1c >= 6.5 %.
+
+*** End of Report ***
+Results should be interpreted in clinical context. Reference ranges are lab specific.

@@ -1,0 +1,44 @@
+METROPATH REFERENCE LABS
+NABL Accredited | Reg. No. SYN-242626
+*** SYNTHETIC TEST REPORT - NOT A REAL PATIENT ***
+
+Patient Name : Anika Gupta
+Age / Sex    : 57 Years / Female
+Sample ID    : 2426269999    Ph: 9825248025
+Email        : anika.gupta49@example.com
+UHID         : UHID49545637
+Address      : Flat 2, Palm Grove Apartments, Park Street, Bengaluru 560001
+Collected    : 14/05/2026 07:47
+
+----- Page 1 of 2 -----
+Patient Name : Anika Gupta   Sample ID : 2426269999
+MetroPath Reference Labs  |  Lab Director: Dr. A. Verma, MD (Pathology)
+This is a computer generated report. Results relate only to the sample tested.
+
+Referred By  : Dr. Khan
+
+COMPLETE BLOOD COUNT (CBC)
+------------------------------------------------------------------------------
+Haemoglobin                 13.4  g/dL     (12.0 - 16.5)      |  RBC Count                   4.34  million/cumm(4.00 - 5.50)
+Packed Cell Volume (PCV)    39.2  %        (36.0 - 50.0)      |  RDW-CV                      14.3  %        (11.5 - 14.5)
+Total WBC Count            16763H /cumm    (4000 - 11000)      |  Segmented Neutrophils         56  %        (40 - 70)
+Lymphocytes                   91H %        (20 - 40)      |  Basophils                      1  %        (0 - 1)
+Absolute Neutrophil Count   2,844  /cumm    (2000 - 7000)      |  Absolute Lymphocyte Count   4,985H /cumm    (1000 - 3000)
+   prev Absolute Neutrophil : 2376
+Absolute Eosinophil Count     452  /cumm    (20 - 500)      |  Monocytes (Absolute)       1,223H /cumm    (200 - 800)
+   prev Absolute Eosinophil : 532
+Absolute Basophil Count      149H /cumm    (0 - 100)      |  Platelets                166,926  /cumm    (150000 - 410000)
+   prev Absolute Basophil Co: 134
+PDW                         11.9  fL       (9.0 - 17.0)
+   prev PDW: 12.4
+
+Interpretation: Desirable < 200 mg/dL, Borderline High 200 - 239 mg/dL, High >= 240 mg/dL. LDL goal < 100 mg/dL.
+
+URINE MICROALBUMIN
+------------------------------------------------------------------------------
+Urine Albumin/Creatinine    10.1  mg/g     (0.0 - 29.0)
+
+Note: Fasting glucose 100 - 125 mg/dL indicates impaired fasting glucose; >= 126 mg/dL suggestive of diabetes. HbA1c >= 6.5 %.
+
+*** End of Report ***
+Results should be interpreted in clinical context. Reference ranges are lab specific.

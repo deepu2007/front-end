@@ -1,0 +1,39 @@
+SUNRISE DIAGNOSTICS
+NABL Accredited | Reg. No. SYN-180465
+*** SYNTHETIC TEST REPORT - NOT A REAL PATIENT ***
+
+Name : Priya Reddy(28Y/M)  Sample ID : 1804657237  Mobile : 9451322475  Email : priya.reddy87@example.com  UHID : UHID98681671  Address : Flat 35, Palm Grove Apartments, Lake View Road, Hyderabad 500081  Date : 22/08/2026 09:06  Referred By : Dr. Sharma
+
+LIVER FUNCTION TEST
+------------------------------------------------------------------------------
+Bilirubin  Total            2.74L µmol/L   (3.42 - 20.5)      |  AST (SGOT)                    18  U/L      (10 - 40)
+   prev Bilirubin Total: 3.27
+ALT (SGPT)                    80H U/L      (10 - 40)      |  Alkaline  Phosphatase (ALP)     328H U/L      (43 - 115)
+
+----- Page 1 of 2 -----
+Patient Name : Priya Reddy   Sample ID : 1804657237
+Sunrise Diagnostics  |  Lab Director: Dr. A. Verma, MD (Pathology)
+This is a computer generated report. Results relate only to the sample tested.
+
+   prev ALT (SGPT): 81
+Gamma Glutamyl                90H U/L      (10 - 55)
+   prev Gamma Glutamyl: 84
+
+Method note: eGFR calculated using CKD-EPI 2021. Stage 3 CKD: 30 - 59 mL/min/1.73m2.
+
+IRON STUDIES
+------------------------------------------------------------------------------
+TIBC                         284  µg/dl    (250 - 400)      |  Serum Ferritin              21.2L ng/mL    (30.0 - 250.0)
+   prev TIBC: 313
+
+Clinical correlation advised. Values in the grey zone (TSH 4.0 - 10.0) should be repeated after 6 weeks.
+
+URINE MICROALBUMIN
+------------------------------------------------------------------------------
+URI. ALBUMIN/CREATININE     34.7H mg/g     (0.0 - 29.0)
+   prev URI. ALBUMIN/CREATIN: 39.1
+
+Interpretation: Desirable < 200 mg/dL, Borderline High 200 - 239 mg/dL, High >= 240 mg/dL. LDL goal < 100 mg/dL.
+
+*** End of Report ***
+Results should be interpreted in clinical context. Reference ranges are lab specific.

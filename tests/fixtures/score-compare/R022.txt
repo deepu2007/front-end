@@ -1,0 +1,39 @@
+METROPATH REFERENCE LABS
+NABL Accredited | Reg. No. SYN-538812
+*** SYNTHETIC TEST REPORT - NOT A REAL PATIENT ***
+
+Patient Name : Neha Khan
+Age / Sex    : 21 Years / Female
+Sample ID    : 5388127868    Ph: 9158393023
+Email        : neha.khan27@example.com
+UHID         : UHID81681656
+Address      : Flat 14, Palm Grove Apartments, Station Road, Bengaluru 560001
+Collected    : 20/01/2026 09:51
+Referred By  : Dr. Sharma
+
+LIPID PROFILE
+------------------------------------------------------------------------------
+Total Cholesterol : 56 mg/dL [L]  (Ref: 130 - 200)
+Triglycerides : 86 mg/dL  (Ref: 60 - 150)
+HDL Cholesterol : 14 mg/dL [L]  (Ref: 35 - 70)
+LDL Cholesterol : 25 mg/dL [L]  (Ref: 50 - 130)
+VLDL Cholesterol : 17 mg/dL  (Ref: 5 - 30)
+Non-HDL Cholesterol : 42 mg/dL [L]  (Ref: 80 - 160)
+Apolipoprotein B (ApoB) : 59 mg/dL  (Ref: 50 - 110)
+
+Interpretation: Desirable < 200 mg/dL, Borderline High 200 - 239 mg/dL, High >= 240 mg/dL. LDL goal < 100 mg/dL.
+
+THYROID PROFILE
+------------------------------------------------------------------------------
+TSH : 0.92 µIU/mL  (Ref: 0.50 - 4.00)
+Total T3 : 1.47 ng/mL  (Ref: 0.87 - 1.78)
+T4 Total : 11.20 µg/dL  (Ref: 5.48 - 14.28)
+Free T3 : 3.19 pg/mL  (Ref: 2.30 - 4.20)
+
+SEROLOGY
+------------------------------------------------------------------------------
+Hepatitis B Surface Antigen (HBsAg) : Non-Reactive   (Ref: Non-Reactive)
+Anti-HCV : Non-Reactive   (Ref: Non-Reactive)
+
+*** End of Report ***
+Results should be interpreted in clinical context. Reference ranges are lab specific.
