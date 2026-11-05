@@ -198,15 +198,20 @@ export async function run() {
     assert(share >= 0.8, `only ${sum.withBothScores}/${sum.reports} reports scored by both: ${missing.join(', ')}`);
   });
 
-  await test('TC-216', `Risk levels within one tier on >= ${Math.round(MIN_WITHIN_1 * 100)}% of reports`, async () => {
-    assert(sum.withBothScores > 0, 'nothing to compare');
+  // With no scored report these two have nothing to measure; TC-215 already reports that failure,
+  // so skip them rather than repeat it as two more failures.
+  const noData = sum.withBothScores === 0;
+  const NO_DATA = 'no report has both scores (see TC-215)';
+
+  if (noData) skip('TC-216', 'Risk levels within one tier', NO_DATA);
+  else await test('TC-216', `Risk levels within one tier on >= ${Math.round(MIN_WITHIN_1 * 100)}% of reports`, async () => {
     const share = sum.within1 / sum.withBothScores;
     console.log(`    exact ${sum.exact}/${sum.withBothScores} · within one tier ${sum.within1}/${sum.withBothScores}`);
     assert(share >= MIN_WITHIN_1, `within-one-tier share ${share.toFixed(2)} < ${MIN_WITHIN_1}`);
   });
 
-  await test('TC-217', `Deterministic LOW where Claude says HIGH on <= ${Math.round(MAX_UNDER * 100)}% of reports`, async () => {
-    assert(sum.withBothScores > 0, 'nothing to compare');
+  if (noData) skip('TC-217', 'Deterministic LOW where Claude says HIGH', NO_DATA);
+  else await test('TC-217', `Deterministic LOW where Claude says HIGH on <= ${Math.round(MAX_UNDER * 100)}% of reports`, async () => {
     const bad = rows.filter(r => r.claudeLevel === 'HIGH' && r.detLevel === 'LOW').map(r => r.report);
     assert(bad.length / sum.withBothScores <= MAX_UNDER,
       `${bad.length} under-triaged by the deterministic engine: ${bad.join(', ')}`);
