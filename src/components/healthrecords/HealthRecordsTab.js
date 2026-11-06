@@ -467,6 +467,11 @@ function RecordRow({ record, onDownload, onDelete, onShowReport, onRerunTriage, 
             The last triage attempt did not complete ({record.triageAttemptCount} of 3): {record.triageFailureReason}. It will be retried automatically, or press Run Triage.
           </div>
         )}
+        {record.processingStatus === 'NEEDS_MANUAL_REVIEW' && record.triageFailureReason && (
+          <div style={{ fontSize: 11.5, color: 'var(--amber-text)', marginTop: 3 }}>
+            Held for review: {record.triageFailureReason}
+          </div>
+        )}
         {record.processingStatus === 'FAILED' && record.triageFailureReason && (
           <div style={{ fontSize: 11.5, color: 'var(--red)', marginTop: 3 }}>
             Triage failed{record.triageAttemptCount ? ` after ${record.triageAttemptCount} attempt(s)` : ''}: {record.triageFailureReason}

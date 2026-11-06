@@ -114,6 +114,9 @@ function extractRfFeatures(claudeMarkers) {
   return result;
 }
 
+// The server held the report for manual review (the deterministic engine had no verdict). Not a failure.
+class TriageHeldError extends Error {}
+
 export function useAutoTriage() {
   const [stage, setStage]     = useState('IDLE');
   const [triageError, setTriageError] = useState(null);
@@ -186,6 +189,7 @@ export function useAutoTriage() {
     const claudeResponse = await api.post('/triage/cardiac', { labText, patientId, healthRecordId: record.id });
 
     if (!claudeResponse.data.success) {
+      if (claudeResponse.data.noVerdict) throw new TriageHeldError(claudeResponse.data.error);
       throw new Error(claudeResponse.data.error || 'Claude triage failed');
     }
 
@@ -369,6 +373,7 @@ export function useAutoTriage() {
       return { status: 'DONE', triageResult };
 
     } catch (err) {
+      if (err instanceof TriageHeldError) { safeSetStage('HELD'); return { status: 'HELD', triageResult: null }; }
       console.error('Auto-triage failed:', err);
       const msg = err.response?.data?.message || err.message || 'Auto-triage failed';
       safeSetStage('FAILED');
@@ -401,6 +406,7 @@ export function useAutoTriage() {
       const triageResult = await runClaudeRfAndSave(record, patient, patientId, extractedText, saveTriageFn);
       return { status: 'DONE', triageResult };
     } catch (err) {
+      if (err instanceof TriageHeldError) { safeSetStage('HELD'); return { status: 'HELD', triageResult: null }; }
       console.error('Auto-triage failed after identity confirmation:', err);
       const msg = err.response?.data?.message || err.message || 'Auto-triage failed';
       safeSetStage('FAILED');

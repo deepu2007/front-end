@@ -217,6 +217,11 @@ export default function DoctorDocumentsSection({ patientId }) {
                 </div>
                 <HeldReportNotice record={record} />
                 {/* V108 — read-only here; retrying is a navigator/admin action (HealthRecordsTab.js) */}
+                {record.processingStatus === 'NEEDS_MANUAL_REVIEW' && record.triageFailureReason && (
+                  <div style={{ marginTop: 3, fontSize: 11, fontWeight: 600, color: 'var(--amber-text)' }}>
+                    Held for review: {record.triageFailureReason}
+                  </div>
+                )}
                 {record.processingStatus === 'FAILED' && (
                   <div style={{ marginTop: 3, fontSize: 11, fontWeight: 600, color: 'var(--red)' }}>
                     Triage failed{record.triageFailureReason ? `: ${record.triageFailureReason}` : ''}
