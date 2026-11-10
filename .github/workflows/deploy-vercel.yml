@@ -5,7 +5,7 @@ name: Deploy to Vercel
 #   pull_request         -> Preview deploy, URL posted back on the PR
 #   push to main         -> QA deploy      (previu-nav-app)
 #   push to release/**   -> UAT deploy     (previu-nav-uat)
-#   push to prod/YYYY-MM-DD -> PROD deploy (previu-prod-app, API https://api.previu.health)
+#   push to prod/YYYY-MM-DD -> PROD deploy (previu-prod-app, API https://api.previu.health/api)
 #   workflow_dispatch    -> whichever of the two the selected branch maps to
 #
 # The environment is derived from the BRANCH, not the event, so a manual run of
@@ -156,7 +156,7 @@ jobs:
       # only for prod: an empty value elsewhere would override QA/UAT's own.
       - name: Point production at the production API
         if: github.event_name != 'pull_request' && startsWith(github.ref_name, 'prod/')
-        run: echo "REACT_APP_API_URL=https://api.previu.health" >> "$GITHUB_ENV"
+        run: echo "REACT_APP_API_URL=https://api.previu.health/api" >> "$GITHUB_ENV"
 
       # vercel.json's buildCommand reads VERCEL_GIT_COMMIT_SHA to stamp
       # src/buildInfo.js. Vercel sets it on its own builders; here we set it,
