@@ -5,6 +5,7 @@ name: Deploy to Vercel
 #   pull_request         -> Preview deploy, URL posted back on the PR
 #   push to main         -> QA deploy      (previu-nav-app)
 #   push to release/**   -> UAT deploy     (previu-nav-uat)
+#   push to prod/YYYY-MM-DD -> PROD deploy (previu-prod-app, API https://api.previu.health)
 #   workflow_dispatch    -> whichever of the two the selected branch maps to
 #
 # The environment is derived from the BRANCH, not the event, so a manual run of
@@ -29,6 +30,8 @@ on:
     branches:
       - main            # -> QA
       - 'release/**'    # -> UAT (release candidates)
+      # -> PROD. Only the dated form, e.g. prod/2026-10-30, mirrors release/<date>.
+      - 'prod/[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'
   pull_request:
     branches: [main]
   # Manual runs deploy to whichever environment the chosen branch maps to, the
@@ -51,15 +54,18 @@ env:
   # deploying on the secrets that already exist — adding UAT must not be able to
   # break the environment that already works.
   VERCEL_PROJECT_ID: >-
-    ${{ startsWith(github.ref_name, 'release/')
-        && secrets.VERCEL_PROJECT_ID_UAT
-        || (secrets.VERCEL_PROJECT_ID_QA || secrets.VERCEL_PROJECT_ID) }}
+    ${{ startsWith(github.ref_name, 'prod/')
+        && secrets.VERCEL_PROJECT_ID_PROD
+        || (startsWith(github.ref_name, 'release/')
+            && secrets.VERCEL_PROJECT_ID_UAT
+            || (secrets.VERCEL_PROJECT_ID_QA || secrets.VERCEL_PROJECT_ID)) }}
 
 jobs:
   deploy:
     name: >-
       ${{ github.event_name == 'pull_request' && 'Preview deploy'
-          || (startsWith(github.ref_name, 'release/') && 'UAT deploy' || 'QA deploy') }}
+          || (startsWith(github.ref_name, 'prod/') && 'PROD deploy'
+              || (startsWith(github.ref_name, 'release/') && 'UAT deploy' || 'QA deploy')) }}
     runs-on: ubuntu-latest
 
     # Fork PRs can't see repository secrets, so a deploy from one would fail
@@ -81,8 +87,15 @@ jobs:
       # project settings that says nothing about the real cause. Fail here, named.
       - name: Check the target project is configured
         run: |
+          case "${{ github.ref_name }}" in
+            prod/*)
+              if ! [[ "${{ github.ref_name }}" =~ ^prod/[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]]; then
+                echo "::error title=Bad prod branch name::'${{ github.ref_name }}' must look like prod/YYYY-MM-DD, e.g. prod/2026-10-30."
+                exit 1
+              fi ;;
+          esac
           if [ -z "$VERCEL_PROJECT_ID" ]; then
-            echo "::error title=No Vercel project for this branch::Branch '${{ github.ref_name }}' resolves to an empty VERCEL_PROJECT_ID. A release/** branch needs the VERCEL_PROJECT_ID_UAT repository secret (the projectId of the previu-nav-uat Vercel project); every other branch needs VERCEL_PROJECT_ID_QA or the original VERCEL_PROJECT_ID."
+            echo "::error title=No Vercel project for this branch::Branch '${{ github.ref_name }}' resolves to an empty VERCEL_PROJECT_ID. A prod/YYYY-MM-DD branch needs the VERCEL_PROJECT_ID_PROD repository secret (the projectId of the previu-prod-app Vercel project); a release/** branch needs the VERCEL_PROJECT_ID_UAT repository secret (the projectId of the previu-nav-uat Vercel project); every other branch needs VERCEL_PROJECT_ID_QA or the original VERCEL_PROJECT_ID."
             exit 1
           fi
 
@@ -137,6 +150,14 @@ jobs:
             fi
           done
 
+      # Production talks to the production API. Exported here, not only set in
+      # the Vercel dashboard, so a missing or Sensitive dashboard value can never
+      # leave prod on a fallback. CRA lets process env beat .env files. Exported
+      # only for prod: an empty value elsewhere would override QA/UAT's own.
+      - name: Point production at the production API
+        if: github.event_name != 'pull_request' && startsWith(github.ref_name, 'prod/')
+        run: echo "REACT_APP_API_URL=https://api.previu.health" >> "$GITHUB_ENV"
+
       # vercel.json's buildCommand reads VERCEL_GIT_COMMIT_SHA to stamp
       # src/buildInfo.js. Vercel sets it on its own builders; here we set it,
       # otherwise the version badge would read "dev" in production.
@@ -154,7 +175,8 @@ jobs:
           PREVIU_BUILD_BRANCH: ${{ github.head_ref || github.ref_name }}
           PREVIU_BUILD_ENV: >-
             ${{ github.event_name == 'pull_request' && 'preview'
-                || (startsWith(github.ref_name, 'release/') && 'uat' || 'qa') }}
+                || (startsWith(github.ref_name, 'prod/') && 'prod'
+                    || (startsWith(github.ref_name, 'release/') && 'uat' || 'qa')) }}
         run: |
           vercel build ${{ github.event_name == 'pull_request' && '' || '--prod' }} \
             --token="${{ secrets.VERCEL_TOKEN }}"
