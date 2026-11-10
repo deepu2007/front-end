@@ -127,8 +127,11 @@ export default function UsersPage() {
     setSaving(true); setError(''); setSuccess(''); setTempPassword('');
     try {
       const res = await navigatorAPI.changePassword(showPwForm, {});
-      setSuccess('Password reset. The user must change it at their next login.');
-      setTempPassword(res.data?.temporaryPassword || '');
+      const shown = res.data?.temporaryPassword || '';
+      setSuccess(shown
+        ? 'Password reset. The user must change it at their next login.'
+        : 'Password reset and sent to the user on WhatsApp. They must change it at their next login.');
+      setTempPassword(shown);
       setShowPwForm(null);
     } catch (err) {
       setError(err.response?.data?.message || 'Failed to reset password.');
