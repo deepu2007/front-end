@@ -16,6 +16,7 @@
     "start": "react-scripts start",
     "build": "react-scripts build",
     "test": "react-scripts test --watchAll=false",
+    "test:llm-cost": "node tests/run.js llmcost",
     "check:design": "node scripts/check-design-system.js",
     "test:e2e": "playwright test",
     "test:e2e:ui": "playwright test --ui",

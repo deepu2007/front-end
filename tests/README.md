@@ -87,3 +87,22 @@ The two thresholds are provisional starting values, not a clinical standard. Tig
 nights of results exist. Output: `tests/results/score-compare.json` (uploaded as the `score-compare`
 artifact) and a per-report table in the Actions run summary. Needs `NAVIGATOR_EMAIL` /
 `NAVIGATOR_PASSWORD` (or an ADMIN `DOCTOR_EMAIL`) to register patients and upload records.
+
+## Claude token + cost report (`llmcost`, TC-220–TC-228)
+
+Proves real Claude calls happen behind the Previu API and reports tokens and approximate USD cost for
+(A) blood-report upload/extraction/triage, (B) lifestyle recommendations, (C) AI-assistant use cases
+(doctor appointment, lab appointment, casual health chat, upload help). It reads the backend's
+`llm_usage_metrics` through `GET /api/admin/llm-usage`; cost is list price x provider-reported tokens.
+
+**It costs real money, so it only runs when asked** — never on push/PR/nightly, and not in `all`:
+
+```bash
+npm run test:llm-cost            # = node tests/run.js llmcost   (needs tests/.env)
+```
+
+or Actions → "LLM cost report" → Run workflow, or add the `run-llm-cost` label to a PR.
+Needs `NAVIGATOR_EMAIL/PASSWORD` (ADMIN or HEALTH_NAVIGATOR) and `PATIENT_PHONE/PASSWORD`.
+Knobs: `LLM_COST_REPORTS` (1–3), `LLM_COST_MAX_USD` (default 5, fails above), `LLM_COST_SKIP_CHAT=1`.
+Output: `tests/results/llm-cost-report.md|json` (also the Actions step summary and an artifact).
+The suite skips itself if the backend has no usage API yet. Fixtures are in `tests/fixtures/llm-cost/`.

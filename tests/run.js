@@ -59,6 +59,7 @@ import { run as runWallet }      from './suite/tc176-wallet-refund.js';
 import { run as runGuardianDubai }   from './suite/tc187-guardian-dubai-subscribers.js';
 import { run as runGuardianPhase2 }  from './suite/tc200-guardian-dubai-phase2.js';
 import { run as runScoreCompare }    from './suite/tc214-claude-vs-deterministic.js';
+import { run as runLlmCost }         from './suite/tc220-llm-cost.js';
 
 const ALL_SUITES = {
   auth:         runAuth,
@@ -84,6 +85,7 @@ const ALL_SUITES = {
   guardiandubai: runGuardianDubai,
   guardianphase2: runGuardianPhase2,
   scorecompare:   runScoreCompare,
+  llmcost:        runLlmCost,
 };
 
 // ── Parse CLI args ────────────────────────────────────────────────────────────
@@ -91,7 +93,11 @@ const ALL_SUITES = {
 // backend's Anthropic key (a full-panel triage is ~20 Sonnet calls). They run
 // only when named explicitly or via `all` — CI does that on the nightly
 // schedule and workflow_dispatch, not on every push/PR.
-const CLAUDE_SUITES = ['llmclient', 'biomarker', 'layer9', 'chat', 'layer11', 'scorecompare'];
+const CLAUDE_SUITES = ['llmclient', 'biomarker', 'layer9', 'chat', 'layer11', 'scorecompare', 'llmcost'];
+
+// Costs real money on every run and uploads reports, so it is NOT part of `all` (nightly included).
+// It runs only when named: `node tests/run.js llmcost` (see .github/workflows/llm-cost.yml).
+const EXPLICIT_ONLY = ['llmcost'];
 
 const args = process.argv.slice(2).map(a => a.toLowerCase());
 let suitesToRun;
@@ -99,7 +105,7 @@ let suitesToRun;
 if (args.length === 0) {
   suitesToRun = Object.entries(ALL_SUITES).filter(([name]) => !CLAUDE_SUITES.includes(name));
 } else if (args.includes('all')) {
-  suitesToRun = Object.entries(ALL_SUITES);
+  suitesToRun = Object.entries(ALL_SUITES).filter(([name]) => !EXPLICIT_ONLY.includes(name));
 } else {
   suitesToRun = args.map(name => {
     if (!ALL_SUITES[name]) {
