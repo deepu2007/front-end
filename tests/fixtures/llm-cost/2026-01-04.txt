@@ -1,0 +1,798 @@
+BLOOD TEST REPORT
+
+PRIVATE & CONFIDENTIAL
+
+Blood Test Report
+Latest-draw values (sample dated 04 Jan 2026) are taken from the attached Previu report. Reference ranges and flags are as given in that
+report; a blank flag or "Not in report" means the report did not state it.
+
+Patient & Sample Details
+Name
+
+Manoj Sharma
+
+Booking ID
+
+Age / Sex
+
+Male
+
+Lab
+
+Sample collected on
+
+04 Jan 2026
+
+Report date
+
+04 Jan 2026
+
+Fasting status
+
+1. Lipid & Cardiovascular
+MARKER
+
+RESULT
+
+UNIT
+
+REFERENCE RANGE
+
+FLAG
+
+Apolipoprotein B (ApoB)
+
+152
+
+mg/dL
+
+< 79.9
+
+RED
+
+Triglycerides
+
+268
+
+mg/dL
+
+< 99.9
+
+RED
+
+HDL Cholesterol
+
+36
+
+mg/dL
+
+> 50 (men)
+
+AMBER
+
+TG / HDL Ratio
+
+7.44
+
+ratio
+
+< 1.99
+
+RED
+
+LDL Cholesterol
+
+196
+
+mg/dL
+
+< 99.9
+
+RED
+
+Non-HDL Cholesterol
+
+250
+
+mg/dL
+
+< 99.9
+
+RED
+
+Total Cholesterol
+
+286
+
+mg/dL
+
+< 179.9
+
+RED
+
+VLDL
+
+53.6
+
+mg/dL
+
+< 29.9
+
+RED
+
+hs-CRP
+
+4.8
+
+mg/L
+
+per lab
+
+Homocysteine
+
+17.8
+
+µmol/L
+
+< 9.9
+
+TC / HDL Cholesterol Ratio
+
+Not in report
+
+ratio
+
+per lab
+
+HDL / LDL Ratio
+
+Not in report
+
+ratio
+
+per lab
+
+Apolipoprotein A1 (ApoA1)
+
+Not in report
+
+mg/dL
+
+per lab
+
+ApoB / ApoA1 Ratio
+
+Not in report
+
+ratio
+
+per lab
+
+MARKER
+
+RESULT
+
+UNIT
+
+REFERENCE RANGE
+
+FLAG
+
+HbA1c
+
+10.4
+
+%
+
+< 5.39
+
+RED
+
+Fasting Blood Sugar (Glucose)
+
+Not in report
+
+mg/dL
+
+per lab
+
+Insulin – Fasting
+
+Not in report
+
+µIU/mL
+
+per lab
+
+HOMA Insulin Resistance Index
+
+Not in report
+
+index
+
+per lab
+
+RED
+
+2. Metabolic
+
+For information only; not a diagnosis. Please discuss your results with your doctor.
+
+Page 1
+
+BLOOD TEST REPORT
+
+PRIVATE & CONFIDENTIAL
+
+3. Liver (Hepatic)
+MARKER
+
+RESULT
+
+UNIT
+
+REFERENCE RANGE
+
+FLAG
+
+Alanine Transaminase (SGPT / ALT)
+
+58.4
+
+U/L
+
+per lab
+
+AST
+
+41.2
+
+U/L
+
+< 24.9
+
+AMBER
+
+ALP
+
+128
+
+U/L
+
+43–115
+
+AMBER
+
+Bilirubin Total
+
+0.8
+
+mg/dL
+
+0.3–1.2
+
+OPTIMAL
+
+FIB-4
+
+1.42
+
+score
+
+< 1.29
+
+WATCHFUL
+
+MARKER
+
+RESULT
+
+UNIT
+
+REFERENCE RANGE
+
+FLAG
+
+Uric Acid
+
+8.9
+
+mg/dL
+
+< 5.49 (men)
+
+RED
+
+BUN
+
+34.8
+
+mg/dL
+
+7–20
+
+RED
+
+Creatinine
+
+1.9
+
+mg/dL
+
+0.7–1.2 (men)
+
+RED
+RED
+
+4. Kidney (Renal)
+
+2
+
+eGFR (CKD-EPI)
+
+41
+
+mL/min/1.73 m
+
+> 90
+
+Urine Albumin / Creatinine Ratio
+(UA/C)
+
+Not in report
+
+mg/g
+
+per lab
+
+MARKER
+
+RESULT
+
+UNIT
+
+REFERENCE RANGE
+
+FLAG
+
+Total Triiodothyronine (T3)
+
+82
+
+ng/dL
+
+58–159
+
+OPTIMAL
+
+Total Thyroxine (T4)
+
+6.8
+
+µg/dL
+
+4.87–11.72
+
+OPTIMAL
+
+TSH
+
+2.3
+
+µIU/mL
+
+0.5–2.49
+
+OPTIMAL
+
+MARKER
+
+RESULT
+
+UNIT
+
+REFERENCE RANGE
+
+FLAG
+
+Vitamin D (25-OH, Total)
+
+24.6
+
+ng/mL
+
+50–80
+
+AMBER
+
+Vitamin B12
+
+540
+
+pg/mL
+
+> 500
+
+OPTIMAL
+
+Calcium
+
+9.1
+
+mg/dL
+
+8.6–10.2
+
+OPTIMAL
+
+Iron
+
+88
+
+µg/dL
+
+65–175 (men)
+
+OPTIMAL
+
+Total Iron Binding Capacity
+
+312
+
+µg/dL
+
+215–535
+
+OPTIMAL
+
+% Transferrin Saturation
+
+28.21
+
+%
+
+13–45
+
+OPTIMAL
+
+Unsaturated Iron-Binding Capacity
+
+224
+
+µg/dL
+
+162–368
+
+OPTIMAL
+
+Ferritin
+
+Not in report
+
+ng/mL
+
+per lab
+
+MARKER
+
+RESULT
+
+UNIT
+
+REFERENCE RANGE
+
+Selenium
+
+Not in report
+
+µg/L
+
+per lab
+
+Molybdenum
+
+Not in report
+
+µg/L
+
+per lab
+
+Manganese
+
+Not in report
+
+µg/L
+
+per lab
+
+Strontium
+
+Not in report
+
+µg/L
+
+per lab
+
+Cobalt
+
+Not in report
+
+µg/L
+
+per lab
+
+5. Thyroid
+
+6. Nutritional & Iron Studies
+
+7. Trace Elements
+
+For information only; not a diagnosis. Please discuss your results with your doctor.
+
+FLAG
+
+Page 2
+
+BLOOD TEST REPORT
+
+PRIVATE & CONFIDENTIAL
+
+8. Complete Blood Count (Haematologic)
+MARKER
+
+RESULT
+
+UNIT
+
+REFERENCE RANGE
+
+FLAG
+
+Haemoglobin
+
+12.4
+
+g/dL
+
+> 13.5 (men)
+
+AMBER
+
+MCV
+
+84.2
+
+fL
+
+76.01–99.99
+
+OPTIMAL
+
+MCH
+
+28.1
+
+pg
+
+27–32
+
+OPTIMAL
+
+MCHC
+
+33.4
+
+g/dL
+
+32–36
+
+OPTIMAL
+
+RDW
+
+13.6
+
+%
+
+11.5–14.5
+
+OPTIMAL
+
+3
+
+WBC
+
+8.9
+
+x10 /µL
+
+4–10
+
+OPTIMAL
+
+Platelets
+
+342
+
+x103/µL
+
+150–410
+
+OPTIMAL
+
+Mean Platelet Volume
+
+9.8
+
+fL
+
+6.5–12
+
+OPTIMAL
+
+Platelet Distribution Width
+
+11.4
+
+fL
+
+9.6–15.2
+
+OPTIMAL
+
+Hematocrit (PCV)
+
+Not in report
+
+%
+
+per lab
+
+Total RBC
+
+Not in report
+
+mill/µL
+
+per lab
+
+RDW-SD
+
+Not in report
+
+fL
+
+per lab
+
+MARKER
+
+RESULT
+
+UNIT
+
+REFERENCE RANGE
+
+FLAG
+
+Neutrophils %
+
+58.2
+
+%
+
+40–80
+
+OPTIMAL
+
+2–7
+
+OPTIMAL
+
+Differential Count
+
+Neutrophils – Absolute
+
+5.18
+
+Lymphocytes % / Absolute
+
+Not in report
+
+Monocytes %
+
+5.1
+
+3
+
+x10 /µL
+
+per lab
+%
+
+2–10
+3
+
+OPTIMAL
+
+Monocytes – Absolute
+
+Not in report
+
+x10 /µL
+
+per lab
+
+Eosinophils %
+
+3.4
+
+%
+
+1–6
+
+OPTIMAL
+
+Eosinophils – Absolute
+
+0.30
+
+x103/µL
+
+0.02–0.5
+
+OPTIMAL
+
+Basophils %
+
+0.8
+
+%
+
+0–2
+
+OPTIMAL
+
+Basophils – Absolute
+
+0.07
+
+x103/µL
+
+0.02–0.1
+
+OPTIMAL
+
+Level Key
+LEVEL
+
+MEANING
+
+Optimal
+
+In the best range. Keep doing what you are doing.
+
+Watchful
+
+Slightly outside the best range. Good habits and a re-check are usually enough.
+
+Amber
+
+Outside the healthy range. Worth acting on and re-testing.
+
+Red
+
+Clearly out of range. Please review with your doctor.
+
+Critical
+
+Needs prompt medical attention.
+
+Doctor's Notes & Next Steps
+
+Suggested re-test date: ______________
+
+For information only; not a diagnosis. Please discuss your results with your doctor.
+
+Page 3
+
+
