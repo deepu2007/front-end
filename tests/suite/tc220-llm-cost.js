@@ -161,6 +161,11 @@ export async function run() {
       const id = `TC-${220 + i}`;
       await test(id, `Upload blood report ${date} - Claude extraction + triage recorded`, async () => {
         const recordId = await uploadReport(jwt, patientId, date);
+        // The upload carries the extracted text (as the browser sends it), so the record sits at EXTRACTED: the browser would now
+        // run triage itself and no server sweep picks EXTRACTED up. rerun-triage is the staff endpoint that starts the same
+        // server-side pipeline (Claude triage + save) and returns 202 at once; we then poll for the result.
+        const start = await api('POST', `/patients/${patientId}/health-records/${recordId}/rerun-triage`, null, jwt);
+        assert(start.status === 200 || start.status === 202, `rerun-triage returned HTTP ${start.status}`);
         const status = await waitForTriage(jwt, patientId, recordId);
         assert(status === 'TRIAGED', `processing ended as ${status}`);
         // Non-recommendation rows for this patient not yet attributed to an earlier report.
@@ -211,9 +216,9 @@ export async function run() {
       for (const sc of CHAT_SCENARIOS) {
         await test(sc.id, `AI assistant - ${sc.name} (label ${sc.label})`, async () => {
           const since = (await fetchUsage(jwt, {})).data.serverTime;
-          const { status, text } = await streamChat(patientJwt, chatPatientId, sc.text);
+          const { status } = await streamChat(patientJwt, chatPatientId, sc.text);
           assert(status === 200, `chat returned HTTP ${status}`);
-          assert(text.length > 0, 'assistant returned no text');
+          // No text assertion: a turn that calls a tool (slots, packages) streams no text, but still bills Claude.
           const rows = (await waitForRows(jwt, { since, patientId: chatPatientId, feature: 'ai_assistant' },
             rs => rs.some(r => !seen.has(r.id)), 30_000, 3_000)).filter(r => !seen.has(r.id));
           rows.forEach(r => seen.add(r.id));
