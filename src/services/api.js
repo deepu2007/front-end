@@ -743,6 +743,9 @@ export const healthRecordAPI = {
   // tab is closed; progress is read back from the record's processingStatus (EXTRACTING / READING_SCAN while it runs).
   rerunTriage:          (patientId, recordId) =>
     api.post(`/patients/${patientId}/health-records/${recordId}/rerun-triage`),
+  // The doctor's per-draw reversibility (DOCTOR/ADMIN). A changed value re-runs that draw's triage: answers 202 with the record marked running.
+  setReversibility:     (patientId, recordId, assessment) =>
+    api.put(`/patients/${patientId}/health-records/${recordId}/reversibility`, { assessment: assessment || null }),
   retryTriage:          (patientId, recordId) =>
     api.post(`/patients/${patientId}/health-records/${recordId}/retry-triage`),
 };

@@ -34,6 +34,9 @@ import { healthRecordAPI } from '../../services/api';
 import { RECORD_TYPES, getTypeConfig } from '../../constants/recordTypes';
 import { useToast } from '../../context/ToastContext';
 import HeldReportNotice from '../HeldReportNotice';
+import ServerTriageBanner, { SERVER_RUNNING } from '../ServerTriageBanner';
+import ReversibilityField from '../healthrecords/ReversibilityField';
+import useRefreshWhileRunning from '../../hooks/useRefreshWhileRunning';
 
 function formatDate(dateStr) {
   if (!dateStr) return '—';
@@ -65,6 +68,11 @@ export default function DoctorDocumentsSection({ patientId }) {
   const [filterType, setFilterType]       = useState('ALL');
   const [busyId, setBusyId]               = useState(null);
 
+  const sortRecords = (res) => {
+    const data = Array.isArray(res.data) ? res.data : (res.data?.content || []);
+    return [...data].sort((a, b) => new Date(b.uploadedAt || 0) - new Date(a.uploadedAt || 0));
+  };
+
   useEffect(() => {
     if (!patientId) return;
     let cancelled = false;
@@ -72,14 +80,7 @@ export default function DoctorDocumentsSection({ patientId }) {
     setError(null);
 
     healthRecordAPI.list(patientId)
-      .then(res => {
-        if (cancelled) return;
-        const data = Array.isArray(res.data) ? res.data : (res.data?.content || []);
-        const sorted = [...data].sort(
-          (a, b) => new Date(b.uploadedAt || 0) - new Date(a.uploadedAt || 0)
-        );
-        setRecords(sorted);
-      })
+      .then(res => { if (!cancelled) setRecords(sortRecords(res)); })
       .catch(() => {
         if (!cancelled) setError('Could not load documents for this patient.');
       })
@@ -87,6 +88,23 @@ export default function DoctorDocumentsSection({ patientId }) {
 
     return () => { cancelled = true; };
   }, [patientId]);
+
+  // A reversibility change re-runs the draw's triage on the server: keep the list fresh while it runs.
+  const refresh = useCallback(() => {
+    healthRecordAPI.list(patientId).then(res => setRecords(sortRecords(res))).catch(() => {});
+  }, [patientId]);
+  useRefreshWhileRunning(records, refresh);
+
+  const handleReversibility = useCallback(async (record, assessment) => {
+    try {
+      const res = await healthRecordAPI.setReversibility(patientId, record.id, assessment);
+      setRecords(prev => prev.map(r => (r.id === record.id ? { ...r, ...res.data } : r)));
+    } catch (err) {
+      toast.error(err?.response?.status === 409
+        ? 'Triage is still running for this report. Try again when it finishes.'
+        : 'Could not save reversibility. Please try again.');
+    }
+  }, [patientId, toast]);
 
   /**
    * DEF-026 / TC-D005 — "No View option on any document."
@@ -178,9 +196,10 @@ export default function DoctorDocumentsSection({ patientId }) {
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
         {filtered.map(record => {
           const typeConfig = getTypeConfig(record.recordType);
+          const running = SERVER_RUNNING.includes(record.processingStatus);
           return (
+            <div key={record.id}>
             <div
-              key={record.id}
               style={{
                 display: 'flex', alignItems: 'center', gap: 12,
                 padding: '10px 14px', borderRadius: 10,
@@ -228,6 +247,9 @@ export default function DoctorDocumentsSection({ patientId }) {
                   </div>
                 )}
               </div>
+              {record.processingStatus === 'TRIAGED' || running ? (
+                <ReversibilityField record={record} onChange={handleReversibility} disabled={running} />
+              ) : null}
               <div style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
                 {/* DEF-026: View is new. Offered for every record — the browser
                     decides what it can render, and a type we cannot preview
@@ -253,6 +275,8 @@ export default function DoctorDocumentsSection({ patientId }) {
                   {busyId === `${record.id}:download` ? 'Preparing…' : '⬇ Download'}
                 </button>
               </div>
+            </div>
+            {running && <ServerTriageBanner />}
             </div>
           );
         })}
