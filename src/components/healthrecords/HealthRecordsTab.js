@@ -11,6 +11,8 @@ import IdentityMismatchModal from './IdentityMismatchModal';
 import { RECORD_TYPES, getTypeConfig } from '../../constants/recordTypes';
 import EmptyState from '../EmptyState';
 import Icon from '../Icon';
+import ServerTriageBanner, { SERVER_RUNNING } from '../ServerTriageBanner';
+import ReversibilityField from './ReversibilityField';
 import HeldReportNotice from '../HeldReportNotice';
 
 // ── Constants ─────────────────────────────────────────────────────────────────
@@ -85,25 +87,6 @@ function RiskBadge({ triage }) {
 // ── Server-side triage progress ──────────────────────────────────────────────
 // A record the server is triaging (a re-run, or a report released after a quality check) has processingStatus EXTRACTING / READING_SCAN.
 // Because that lives on the server, this shows the same progress after the tab was closed or the navigator came back from another screen.
-const SERVER_RUNNING = ['EXTRACTING', 'READING_SCAN'];
-
-function ServerTriageBanner() {
-  return (
-    <div role="status" style={{
-      display: 'flex', alignItems: 'center', gap: 10, padding: '10px 14px',
-      background: 'var(--amber-bg)', border: '1px solid var(--amber)', borderRadius: 8, fontSize: 12.5, marginTop: 8,
-    }}>
-      <span style={{ fontSize: 16, flexShrink: 0 }}><Icon name="clock" size={16} /></span>
-      <div style={{ flex: 1 }}>
-        <span style={{ fontWeight: 600, color: 'var(--amber-text)' }}>Triage in progress…</span>
-        <span style={{ color: 'var(--text-secondary)', marginLeft: 6 }}>Running on the server. You can leave this page; it will show here when it finishes.</span>
-        <div style={{ color: 'var(--text-secondary)', marginTop: 2 }}>This can take a few minutes. Please check back after some time.</div>
-        <div className="progress-indeterminate" />
-      </div>
-    </div>
-  );
-}
-
 // ── Triage Progress Banner ───────────────────────────────────────────────────────
 // Shown inline below the record row while auto-triage is running
 
@@ -455,6 +438,7 @@ function RecordRow({ record, onDownload, onDelete, onShowReport, onRerunTriage, 
           {record.labName && <span>{record.labName}</span>}
           {record.fileSizeBytes && <span>{formatFileSize(record.fileSizeBytes)}</span>}
           {record.uploadedByName && <span>{record.uploadedByName}</span>}
+          <ReversibilityField record={record} />
         </div>
         {record.notes && (
           <div style={{ fontSize: 11.5, color: 'var(--text-muted)', marginTop: 3, fontStyle: 'italic' }}>

@@ -41,6 +41,9 @@ import EmptyState from '../components/EmptyState';
 import PageHead from '../components/PageHead';
 import Icon from '../components/Icon';
 import HeldReportNotice from '../components/HeldReportNotice';
+import ServerTriageBanner, { SERVER_RUNNING } from '../components/ServerTriageBanner';
+import ReversibilityField from '../components/healthrecords/ReversibilityField';
+import useRefreshWhileRunning from '../hooks/useRefreshWhileRunning';
 
 function formatDate(dateStr) {
   if (!dateStr) return '—';
@@ -111,6 +114,16 @@ export default function PatientRecordsPage() {
 
     return () => { cancelled = true; };
   }, [patient?.id]);
+
+  // A doctor's reversibility change re-runs this report's triage on the server: keep the list fresh while it runs.
+  const refresh = useCallback(() => {
+    if (!patient?.id) return;
+    healthRecordAPI.list(patient.id).then(res => {
+      const data = Array.isArray(res.data) ? res.data : (res.data?.content || []);
+      setRecords([...data].sort((a, b) => new Date(b.uploadedAt || 0) - new Date(a.uploadedAt || 0)));
+    }).catch(() => {});
+  }, [patient?.id]);
+  useRefreshWhileRunning(records, refresh);
 
   // Presigned URL generated on demand only, same "never in bulk" principle
   // StorageService documents server-side.
@@ -269,8 +282,8 @@ export default function PatientRecordsPage() {
               {filtered.map(record => {
                 const typeConfig = getTypeConfig(record.recordType);
                 return (
+                  <div key={record.id}>
                   <div
-                    key={record.id}
                     style={{
                       background: 'var(--bg-surface)', borderRadius: 12, padding: '14px 16px',
                       border: '1px solid var(--border)',
@@ -300,6 +313,7 @@ export default function PatientRecordsPage() {
                         </span>
                       )}
                       <HeldReportNotice record={record} />
+                      <ReversibilityField record={record} />
                       {/* V108: read-only — retrying is a staff action (HealthRecordsTab.js) */}
                       {record.processingStatus === 'FAILED' && (
                         <span className="badge badge-inactive" style={{ marginTop: 4, display: 'inline-block' }}>
@@ -341,6 +355,8 @@ export default function PatientRecordsPage() {
                         </button>
                       )}
                     </div>
+                  </div>
+                  {SERVER_RUNNING.includes(record.processingStatus) && <ServerTriageBanner />}
                   </div>
                 );
               })}
