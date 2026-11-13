@@ -1,0 +1,98 @@
+name: Extraction accuracy
+
+# Marker extraction accuracy end to end through the QA backend, scored against synthetic ground truth.
+# Real Claude calls on QA's key (about $0.35 per report; 20 reports is about $7). Manual only: never on push,
+# PR or schedule, and not part of the nightly `all` run.
+#
+# Before/after workflow for a backend prompt, registry or model change:
+#   1. Before the change reaches QA: run with "Save as baseline" ticked and a label (e.g. sonnet-4-6).
+#   2. After QA has redeployed with the change: run again with a new label (e.g. gemma-27b). It compares with the
+#      newest saved baseline automatically, or with a committed one if you give "Compare with".
+# Every result file records what produced it (backend commit, risk model, models actually called, cost, fixtures
+# hash), so a run can be compared with, or reproduced against, another later. To keep a baseline permanently,
+# commit its JSON to tests/baselines/ (see tests/baselines/README.md): artifacts expire.
+on:
+  workflow_dispatch:
+    inputs:
+      label:
+        description: 'Name this run (e.g. sonnet-4-6, gemma-27b); recorded in the result and the artifact name'
+        default: 'run'
+      reports:
+        description: 'Reports to run, spread evenly over the 100 (about $0.35 each)'
+        default: '20'
+      compare_with:
+        description: 'Committed baseline to compare with: a name in tests/baselines/ (leave empty for the newest saved artifact)'
+        default: ''
+      save_as_baseline:
+        description: 'Save this run as the baseline for later comparisons'
+        type: boolean
+        default: false
+      measure_noise:
+        description: 'Baseline only: score every report twice to record the noise floor (doubles the cost, about $14 for 20 reports)'
+        type: boolean
+        default: false
+
+concurrency:
+  group: extraction-accuracy
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  extraction-accuracy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      # Newest saved baseline, unless a committed one is named. No baseline is fine: the run then becomes a reference.
+      - name: Download latest baseline
+        if: ${{ !inputs.save_as_baseline && inputs.compare_with == '' }}
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          run_id=$(gh api "repos/${{ github.repository }}/actions/artifacts?name=extraction-baseline&per_page=1" --jq '.artifacts[0].workflow_run.id')
+          if [ -n "$run_id" ] && [ "$run_id" != "null" ]; then
+            gh run download "$run_id" -n extraction-baseline -D tests/baseline
+            echo "Baseline from run $run_id"
+          else
+            echo "No saved baseline yet"
+          fi
+
+      - name: Run extraction accuracy
+        run: node tests/run.js extractacc
+        env:
+          PREVIU_API_URL:     ${{ secrets.PREVIU_API_URL }}
+          DOCTOR_EMAIL:       ${{ secrets.DOCTOR_EMAIL }}
+          DOCTOR_PASSWORD:    ${{ secrets.DOCTOR_PASSWORD }}
+          NAVIGATOR_EMAIL:    ${{ secrets.NAVIGATOR_EMAIL }}
+          NAVIGATOR_PASSWORD: ${{ secrets.NAVIGATOR_PASSWORD }}
+          EXTRACT_REPORTS:    ${{ inputs.reports || '20' }}
+          EXTRACT_LABEL:      ${{ inputs.label || 'run' }}
+          EXTRACT_BASELINE_NAME: ${{ inputs.compare_with }}
+          # Only a baseline pays for the second pass; later runs are single passes judged against the stored noise.
+          EXTRACT_REPEAT:     ${{ (inputs.save_as_baseline && inputs.measure_noise) && '2' || '1' }}
+
+      - name: Upload results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: extraction-accuracy-${{ inputs.label || 'run' }}-${{ github.run_number }}
+          path: tests/results/extraction-accuracy.*
+          if-no-files-found: ignore
+          retention-days: 90
+
+      - name: Save as baseline
+        if: ${{ inputs.save_as_baseline }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: extraction-baseline
+          path: tests/results/extraction-accuracy.json
+          if-no-files-found: error
+          retention-days: 90

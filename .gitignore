@@ -68,3 +68,7 @@ node_modules/.cache/.eslintcache
 /playwright-report-mocked
 /test-results-mocked
 tests/results/
+
+# extraction-accuracy run output and the baseline downloaded for comparison
+/tests/results/
+/tests/baseline/
