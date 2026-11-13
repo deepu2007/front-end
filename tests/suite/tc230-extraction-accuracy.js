@@ -31,8 +31,8 @@ import { readFileSync, existsSync, mkdirSync, writeFileSync, appendFileSync } fr
 import { resolve, dirname } from 'path';
 import { fileURLToPath } from 'url';
 import { test, skip, api, assert, staffJwtFor, BASE } from '../lib.js';
-import { sleep } from '../lib-cost.js';
-import { markersOf, scoreReport, aggregate, perDomain, compare, gates, renderMarkdown } from '../lib-extract.js';
+import { sleep, fetchUsage, readRiskModelConfig } from '../lib-cost.js';
+import { markersOf, scoreReport, aggregate, perDomain, compare, gates, renderMarkdown, sha256, readBuildInfo, usageOf } from '../lib-extract.js';
 
 const __dir = dirname(fileURLToPath(import.meta.url));
 const FIXTURES = resolve(__dir, '../fixtures');
@@ -44,10 +44,16 @@ const TRIAGE_WAIT_MS = parseInt(process.env.EXTRACT_TRIAGE_TIMEOUT_S || '600', 1
 const MAX_NET = parseInt(process.env.EXTRACT_MAX_NET_REGRESSIONS || '3', 10);
 const MAX_STATUS_DROP = parseFloat(process.env.EXTRACT_MAX_STATUS_DROP || '0.03');
 const MIN_VALUE_ACC = parseFloat(process.env.EXTRACT_MIN_VALUE_ACC || '0.90');
-const BASELINE_PATH = process.env.EXTRACT_BASELINE || resolve(__dir, '../baseline/extraction-accuracy.json');
+// Baseline precedence: an explicit path, then a committed named baseline (tests/baselines/<name>.json), then the
+// newest saved artifact the workflow downloaded into tests/baseline/.
+const LABEL = process.env.EXTRACT_LABEL || 'unlabelled';
+const BASELINE_PATH = process.env.EXTRACT_BASELINE
+  || (process.env.EXTRACT_BASELINE_NAME ? resolve(__dir, `../baselines/${process.env.EXTRACT_BASELINE_NAME}.json`) : null)
+  || resolve(__dir, '../baseline/extraction-accuracy.json');
 const DONE = new Set(['TRIAGED', 'FAILED', 'NEEDS_MANUAL_REVIEW', 'AWAITING_IDENTITY_CONFIRMATION']);
 
-const TRUTH = JSON.parse(readFileSync(resolve(FIXTURES, 'extraction-truth.json'), 'utf8'));
+const TRUTH_TEXT = readFileSync(resolve(FIXTURES, 'extraction-truth.json'), 'utf8');
+const TRUTH = JSON.parse(TRUTH_TEXT);
 const MANIFEST = JSON.parse(readFileSync(resolve(FIXTURES, 'score-compare/manifest.json'), 'utf8'));
 
 function pickReports() {
@@ -105,14 +111,14 @@ async function runOne(jwt, id) {
     const start = await api('POST', `/patients/${patientId}/health-records/${recordId}/rerun-triage`, null, jwt);
     assert(start.status === 200 || start.status === 202, `rerun-triage returned HTTP ${start.status}`);
     const final = await waitForTriage(jwt, patientId, recordId);
-    if (final !== 'TRIAGED') return { id, note: `processingStatus=${final}` };
+    if (final !== 'TRIAGED') return { id, patientId, note: `processingStatus=${final}` };
     const { status, data } = await api('GET', `/patients/${patientId}/triage-history`, null, jwt);
     assert(status === 200 && Array.isArray(data), `triage-history returned HTTP ${status}`);
     const t = data.find(r => r.healthRecordId === recordId);
-    if (!t) return { id, note: 'no triage row' };
+    if (!t) return { id, patientId, note: 'no triage row' };
     const markers = markersOf(t.claudeRawResponse);
-    if (!markers.length) return { id, note: 'triage has no markers array' };
-    return { id, ...scoreReport(TRUTH[id], markers) };
+    if (!markers.length) return { id, patientId, note: 'triage has no markers array' };
+    return { id, patientId, ...scoreReport(TRUTH[id], markers) };
   } catch (e) {
     return { id, note: e.message };
   } finally {
@@ -136,7 +142,9 @@ export async function run() {
   if (!jwt) { skip('TC-230', 'Extraction accuracy', 'no ADMIN/HEALTH_NAVIGATOR JWT available'); return; }
 
   const ids = pickReports();
+  const startedAt = (await fetchUsage(jwt, {})).data?.serverTime;   // the backend's clock, to scope usage rows to this run
   let scored = [];
+  let allResults = [];
 
   await test('TC-230', `Run ${ids.length} synthetic reports through the real pipeline and score the stored markers`, async () => {
     const results = await pool(ids, CONCURRENCY, async id => {
@@ -144,6 +152,7 @@ export async function run() {
       console.log(`    ${id}  ${r.note ? `not scored: ${r.note}` : `${Object.keys(r.inst).length} markers scored, ${r.spurious} spurious`}`);
       return r;
     });
+    allResults = results;
     scored = results.filter(r => r.inst);
     assert(scored.length >= Math.ceil(ids.length * 0.8),
       `only ${scored.length}/${ids.length} reports scored: ${results.filter(r => r.note).map(r => `${r.id}(${r.note})`).join(', ')}`);
@@ -153,11 +162,23 @@ export async function run() {
   const instances = {};
   let spurious = 0;
   for (const r of scored) { for (const [mid, v] of Object.entries(r.inst)) instances[`${r.id}/${mid}`] = v; spurious += r.spurious; }
-  const cand = { meta: { generatedAt: new Date().toISOString(), api: BASE, requested: ids.length, reports: scored.map(r => r.id) },
+  // Everything needed to know what this run measured, so it can be compared with, or reproduced against, another.
+  const patientIds = new Set(allResults.map(r => r.patientId).filter(Boolean));
+  const usageRows = startedAt ? ((await fetchUsage(jwt, { since: startedAt })).data?.rows ?? []).filter(r => patientIds.has(r.patientId)) : [];
+  const run = {
+    label: LABEL,
+    backend: await readBuildInfo(BASE),
+    riskModel: await readRiskModelConfig(BASE, jwt),
+    usage: usageOf(usageRows),
+    fixtures: { truthSha256: sha256(TRUTH_TEXT), sampleIds: ids, suiteVersion: 1 },
+    settings: { concurrency: CONCURRENCY, gates: { maxNetRegressions: MAX_NET, maxStatusDrop: MAX_STATUS_DROP, minValueAccuracy: MIN_VALUE_ACC } },
+    ci: { sha: process.env.GITHUB_SHA ?? null, runUrl: process.env.GITHUB_RUN_ID ? `${process.env.GITHUB_SERVER_URL}/${process.env.GITHUB_REPOSITORY}/actions/runs/${process.env.GITHUB_RUN_ID}` : null },
+  };
+  const cand = { meta: { generatedAt: new Date().toISOString(), api: BASE, requested: ids.length, reports: scored.map(r => r.id), run },
     summary: aggregate(instances, spurious, scored.length), perDomain: perDomain(instances), instances };
 
   let base = null;
-  if (existsSync(BASELINE_PATH)) { try { base = JSON.parse(readFileSync(BASELINE_PATH, 'utf8')); } catch { /* unreadable baseline: treated as none */ } }
+  if (BASELINE_PATH && existsSync(BASELINE_PATH)) { try { base = JSON.parse(readFileSync(BASELINE_PATH, 'utf8')); } catch { /* unreadable baseline: treated as none */ } }
   const cmp = base ? compare(base, cand) : null;
   const gateRows = gates({ base, cand, cmp, maxNetRegressions: MAX_NET, maxStatusDrop: MAX_STATUS_DROP, minValueAccuracy: MIN_VALUE_ACC });
 

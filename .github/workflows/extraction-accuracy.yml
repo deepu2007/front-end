@@ -5,15 +5,24 @@ name: Extraction accuracy
 # PR or schedule, and not part of the nightly `all` run.
 #
 # Before/after workflow for a backend prompt, registry or model change:
-#   1. Before the change reaches QA: run with "Save as baseline" ticked.
-#   2. After QA has redeployed with the change: run again. It downloads the newest baseline automatically and the
-#      job summary shows the paired comparison (regressions, status changes, gates).
+#   1. Before the change reaches QA: run with "Save as baseline" ticked and a label (e.g. sonnet-4-6).
+#   2. After QA has redeployed with the change: run again with a new label (e.g. gemma-27b). It compares with the
+#      newest saved baseline automatically, or with a committed one if you give "Compare with".
+# Every result file records what produced it (backend commit, risk model, models actually called, cost, fixtures
+# hash), so a run can be compared with, or reproduced against, another later. To keep a baseline permanently,
+# commit its JSON to tests/baselines/ (see tests/baselines/README.md): artifacts expire.
 on:
   workflow_dispatch:
     inputs:
+      label:
+        description: 'Name this run (e.g. sonnet-4-6, gemma-27b); recorded in the result and the artifact name'
+        default: 'run'
       reports:
         description: 'Reports to run, spread evenly over the 100 (about $0.35 each)'
         default: '20'
+      compare_with:
+        description: 'Committed baseline to compare with: a name in tests/baselines/ (leave empty for the newest saved artifact)'
+        default: ''
       save_as_baseline:
         description: 'Save this run as the baseline for later comparisons'
         type: boolean
@@ -37,9 +46,9 @@ jobs:
         with:
           node-version: '20'
 
-      # Newest saved baseline, if any. Absent baseline is fine: the run then becomes a reference.
+      # Newest saved baseline, unless a committed one is named. No baseline is fine: the run then becomes a reference.
       - name: Download latest baseline
-        if: ${{ !inputs.save_as_baseline }}
+        if: ${{ !inputs.save_as_baseline && inputs.compare_with == '' }}
         continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
@@ -61,15 +70,17 @@ jobs:
           NAVIGATOR_EMAIL:    ${{ secrets.NAVIGATOR_EMAIL }}
           NAVIGATOR_PASSWORD: ${{ secrets.NAVIGATOR_PASSWORD }}
           EXTRACT_REPORTS:    ${{ inputs.reports || '20' }}
+          EXTRACT_LABEL:      ${{ inputs.label || 'run' }}
+          EXTRACT_BASELINE_NAME: ${{ inputs.compare_with }}
 
       - name: Upload results
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: extraction-accuracy-${{ github.run_number }}
+          name: extraction-accuracy-${{ inputs.label || 'run' }}-${{ github.run_number }}
           path: tests/results/extraction-accuracy.*
           if-no-files-found: ignore
-          retention-days: 30
+          retention-days: 90
 
       - name: Save as baseline
         if: ${{ inputs.save_as_baseline }}

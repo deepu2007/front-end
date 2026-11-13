@@ -128,3 +128,26 @@ value accuracy ≥ 90 % (`EXTRACT_MIN_VALUE_ACC`). These are starting values, no
 few real runs. With 20 reports (~340 markers) one or two markers of difference is noise. Other knobs:
 `EXTRACT_REPORTS` (default 20), `EXTRACT_CONCURRENCY` (3), `EXTRACT_TRIAGE_TIMEOUT_S` (600), `EXTRACT_BASELINE` (path).
 Sampling is deterministic, so two runs score the same reports. Output: `tests/results/extraction-accuracy.json|md`.
+
+### Reproducing the eval, and changing the extraction model
+
+Each result file records what produced it: your label, the backend commit (`GET /health`), the risk-model setting, the
+models actually called per step (from the backend's usage rows), calls and estimated cost, the hash of the ground
+truth and the report ids scored. Sampling and fixtures are fixed, so a later run scores the same reports.
+
+To evaluate a different extraction model (the backend's `anthropic.api.model`, or another `LlmClient` implementation):
+1. **Optional, no deploy, cheap screen:** the backend's `tools/marker-eval` runs the 15 domain prompts straight against any
+   OpenAI-compatible endpoint (`run_extraction.py --backend openai --base-url ... --model ...`, temperature 0, 100
+   reports; see its README in PreviuAgenticPlatform). Use it to rule models out before deploying anything.
+2. **Baseline the current model:** run "Extraction accuracy" with a label (e.g. `sonnet-4-6`) and "Save as baseline";
+   commit its JSON to `tests/baselines/` to keep it permanently.
+3. **Deploy the model change to QA**, same risk-model mode. Check `GET /health` for the commit and the report's
+   "Calls by step and model" line for the model that really ran.
+4. **Run again** with the new label (e.g. `gemma-27b`) and `compare_with` = the committed baseline name. The summary
+   shows regressions, status changes, per-domain results, models, cost and the gates.
+5. **Re-judge later without spending:** `node tests/compare-extraction.js <baseline.json> <candidate.json>`.
+
+Limits to keep in mind: the backend does not set a sampling temperature for extraction, so two runs of the same model
+differ by a few markers (the default gates allow 3 net regressions for that reason; run the baseline twice if you need
+a measured noise floor). A model that is not reachable through the backend (a self-hosted one) can only be screened
+with step 1 until it is wired in.

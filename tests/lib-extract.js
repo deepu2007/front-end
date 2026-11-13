@@ -5,6 +5,8 @@
 // The "got" side is what the deployed backend stored for the report: claudeRawResponse.markers, i.e. the
 // extraction output AFTER the registry step (canonical_code + status overwritten by Java where mapped).
 
+import { createHash } from 'crypto';
+
 const FLAG_OK = new Set(['', 'normal', 'optimal']);
 
 export const num = s => {
@@ -78,6 +80,32 @@ export function scoreReport(truth, extracted) {
   return { inst, spurious: extracted.length - used.size };
 }
 
+export const sha256 = text => createHash('sha256').update(text).digest('hex');
+
+/** What the deployed backend says it is (GET /health, public, outside /api): commit, branch, start time. Never throws. */
+export async function readBuildInfo(base) {
+  try {
+    const res = await fetch(`${base.replace(/\/api$/, '')}/health`);
+    if (!res.ok) return { error: `HTTP ${res.status}` };
+    const j = await res.json();
+    const b = j.build || j;
+    return { commit: b.commit ?? null, branch: b.branch ?? null, startedAt: b.startedAt ?? null };
+  } catch (e) { return { error: e.message }; }
+}
+
+/** Models and spend for the run's patients, from the backend's own usage rows (provider-reported model names). */
+export function usageOf(rows) {
+  const models = {};
+  let calls = 0, inputTokens = 0, outputTokens = 0, costUsd = 0;
+  for (const r of rows) {
+    calls++; inputTokens += r.inputTokens || 0; outputTokens += r.outputTokens || 0; costUsd += r.costUsd || 0;
+    const step = r.callLabel ? `${r.feature}/${r.callLabel.startsWith('1a-') ? '1a-extraction' : r.callLabel}` : r.feature;
+    const k = `${step} @ ${r.model ?? 'unknown'}`;
+    models[k] = (models[k] || 0) + 1;
+  }
+  return { calls, inputTokens, outputTokens, costUsd: +costUsd.toFixed(4), callsByStepAndModel: models };
+}
+
 const rate = (k, n) => (n ? k / n : null);
 
 export function aggregate(instances, spurious, reports) {
@@ -145,6 +173,16 @@ const pc = v => (v == null ? 'n/a' : `${(v * 100).toFixed(1)}%`);
 export function renderMarkdown({ meta, cand, base, cmp, gateRows }) {
   const L = ['# Extraction accuracy (end to end, through the backend)', '',
     `Environment: ${meta.api}  |  Run: ${meta.generatedAt}  |  Reports scored: ${cand.summary.reports} of ${meta.requested}`, ''];
+  const runRows = [['Label', r => r?.label], ['Backend commit', r => r?.backend?.commit ?? r?.backend?.error], ['Risk model (config)', r => r?.riskModel],
+    ['Claude calls / est. cost', r => (r?.usage ? `${r.usage.calls} / $${r.usage.costUsd}` : null)],
+    ['Fixtures sha256', r => r?.fixtures?.truthSha256?.slice(0, 12)], ['Workflow run', r => r?.ci?.runUrl]];
+  L.push('## What produced each run', '', '| | This run |' + (base ? ' Baseline |' : ''), '|---|---|' + (base ? '---|' : ''));
+  for (const [label, f] of runRows) L.push(`| ${label} | ${f(cand.meta.run) ?? '-'} |` + (base ? ` ${f(base.meta?.run) ?? '-'} |` : ''));
+  const stepsModels = Object.entries(cand.meta.run?.usage?.callsByStepAndModel || {});
+  if (stepsModels.length) L.push('', `Calls by step and model: ${stepsModels.map(([k, v]) => `${k} x${v}`).join('; ')}`);
+  if (base && base.meta?.run?.fixtures?.truthSha256 && base.meta.run.fixtures.truthSha256 !== cand.meta.run?.fixtures?.truthSha256)
+    L.push('', '**Warning: the ground-truth fixtures differ between the two runs; the comparison is not like for like.**');
+  L.push('');
   L.push('| Metric | This run |' + (base ? ' Baseline | Change |' : ''), '|---|---:|' + (base ? '---:|---:|' : ''));
   const rows = [['Marker found', 'foundRate'], ['Value accuracy', 'valueAccuracy'], ['Abnormal-marker value accuracy', 'abnormalValueAccuracy'],
     ['Mapped to a registry code', 'mappedRate'], ['Status agrees with truth flag', 'statusAgreement'],
