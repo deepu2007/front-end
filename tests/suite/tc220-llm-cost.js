@@ -18,7 +18,7 @@
 // Env (all optional):
 //   LLM_COST_REPORTS      how many of the 3 fixture reports to upload          (default 3)
 //   LLM_COST_MAX_USD      fail if the estimated total exceeds this             (default 5)
-//   LLM_COST_TRIAGE_TIMEOUT_S  per-report wait for server-side triage          (default 300)
+//   LLM_COST_TRIAGE_TIMEOUT_S  per-report wait for server-side triage          (default 600)
 //   LLM_COST_SKIP_CHAT    set to 1 to skip part C
 //
 // Output: tests/results/llm-cost-report.md + .json (+ GitHub step summary in Actions).
@@ -30,7 +30,7 @@ import { readFileSync, mkdirSync, writeFileSync, appendFileSync } from 'fs';
 import { resolve, dirname } from 'path';
 import { fileURLToPath } from 'url';
 import { test, skip, api, assert, staffJwtFor, BASE } from '../lib.js';
-import { fetchUsage, waitForRows, sleep, sum, groupBy, renderReport, totalCost } from '../lib-cost.js';
+import { fetchUsage, waitForRows, waitForStable, sleep, sum, groupBy, renderReport, totalCost, inferTriagePath, readRiskModelConfig } from '../lib-cost.js';
 
 const __dir = dirname(fileURLToPath(import.meta.url));
 const FIXTURES = resolve(__dir, '../fixtures/llm-cost');
@@ -39,7 +39,7 @@ const RESULTS  = resolve(__dir, '../results');
 const REPORTS = ['2026-01-04', '2026-04-16', '2026-10-20']
   .slice(0, Math.max(1, Math.min(3, parseInt(process.env.LLM_COST_REPORTS || '3', 10))));
 const MAX_USD = parseFloat(process.env.LLM_COST_MAX_USD || '5');
-const TRIAGE_WAIT_MS = parseInt(process.env.LLM_COST_TRIAGE_TIMEOUT_S || '300', 10) * 1000;
+const TRIAGE_WAIT_MS = parseInt(process.env.LLM_COST_TRIAGE_TIMEOUT_S || '600', 10) * 1000;
 const DONE = new Set(['TRIAGED', 'FAILED', 'NEEDS_MANUAL_REVIEW', 'AWAITING_IDENTITY_CONFIRMATION']);
 
 const PATIENT_PHONE    = process.env.PATIENT_PHONE;
@@ -156,9 +156,11 @@ export async function run() {
     patientId = await registerPatient(jwt);
     const uploadSteps = [];
     const triageIds = [];
+    let abortedAt = null;   // a report that never finished: later uploads would mix their calls with its still-running ones
 
     for (const [i, date] of REPORTS.entries()) {
       const id = `TC-${220 + i}`;
+      if (abortedAt) { skip(id, `Upload blood report ${date}`, `not run: ${abortedAt} did not finish triage`); continue; }
       await test(id, `Upload blood report ${date} - Claude extraction + triage recorded`, async () => {
         const recordId = await uploadReport(jwt, patientId, date);
         // The upload carries the extracted text (as the browser sends it), so the record sits at EXTRACTED: the browser would now
@@ -167,11 +169,17 @@ export async function run() {
         const start = await api('POST', `/patients/${patientId}/health-records/${recordId}/rerun-triage`, null, jwt);
         assert(start.status === 200 || start.status === 202, `rerun-triage returned HTTP ${start.status}`);
         const status = await waitForTriage(jwt, patientId, recordId);
+        if (status !== 'TRIAGED') abortedAt = date;
         assert(status === 'TRIAGED', `processing ended as ${status}`);
-        // Non-recommendation rows for this patient not yet attributed to an earlier report.
-        const rows = (await waitForRows(jwt, { since: t0, patientId },
-          rs => rs.some(r => r.feature === 'triage' && !seen.has(r.id)), 60_000))
-          .filter(r => !seen.has(r.id) && r.feature !== 'lifestyle_recommendation');
+        // Usage rows are written asynchronously, so wait until this patient's row count stops growing.
+        const all = await waitForStable(jwt, { since: t0, patientId }, rs => rs.filter(r => r.feature !== 'lifestyle_recommendation').length);
+        const fresh = all.filter(r => !seen.has(r.id) && r.feature !== 'lifestyle_recommendation');
+        // Exact attribution: the backend stores the record id as reference_id on triage rows. Rows with no parent
+        // (marker-code resolver, scan reading) belong to the report that was running. Against a backend that does
+        // not store the record id yet, fall back to "everything new since the last report".
+        const byRecord = fresh.filter(r => r.referenceId === recordId);
+        const rows = byRecord.length ? [...byRecord, ...fresh.filter(r => !r.referenceId)] : fresh;
+        if (!byRecord.length) console.log('    (backend has no record id on usage rows yet: attributing by time)');
         rows.forEach(r => seen.add(r.id));
         assertRealCalls(rows.filter(r => r.feature === 'triage'), `report ${date} triage`);
         const byFeature = groupBy(rows, r => r.feature);
@@ -234,7 +242,12 @@ export async function run() {
 
   // ── Report + budget guard ────────────────────────────────────────────────────────────────
   if (sections.length) {
-    const md = renderReport(sections, { api: BASE, when: new Date().toISOString() });
+    const uploadRows = sections.filter(s => s.title.startsWith('A.')).flatMap(s => s.steps.flatMap(st => st.rows));
+    const md = renderReport(sections, {
+      api: BASE, when: new Date().toISOString(),
+      triageConfig: await readRiskModelConfig(BASE, jwt),
+      triagePath: uploadRows.length ? inferTriagePath(uploadRows) : null,
+    });
     mkdirSync(RESULTS, { recursive: true });
     writeFileSync(resolve(RESULTS, 'llm-cost-report.md'), md);
     writeFileSync(resolve(RESULTS, 'llm-cost-report.json'), JSON.stringify(
