@@ -30,6 +30,23 @@ export async function waitForRows(jwt, query, predicate, timeoutMs = 120_000, po
   }
 }
 
+/**
+ * Poll until `countFn(rows)` has not changed for `stableMs` (usage rows land asynchronously after the work finishes),
+ * then return the rows. Gives up after `timeoutMs` and returns what it has.
+ */
+export async function waitForStable(jwt, query, countFn, stableMs = 15_000, timeoutMs = 120_000, pollMs = 5_000) {
+  const deadline = Date.now() + timeoutMs;
+  let rows = [], last = -1, since = Date.now();
+  while (true) {
+    const { status, data } = await fetchUsage(jwt, query);
+    if (status === 200) rows = data.rows;
+    const n = countFn(rows);
+    if (n !== last) { last = n; since = Date.now(); }
+    if ((n > 0 && Date.now() - since >= stableMs) || Date.now() > deadline) return rows;
+    await sleep(pollMs);
+  }
+}
+
 export function sum(rows) {
   const t = { calls: 0, input: 0, output: 0, cacheRead: 0, cacheWrite: 0, costUsd: 0, unpriced: 0 };
   for (const r of rows) {
