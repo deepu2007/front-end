@@ -27,6 +27,9 @@ import { useNavigate } from 'react-router-dom';
 import MessageBubble from './MessageBubble';
 import WelcomeBubble from './WelcomeBubble';
 import AssistantMark, { SparkleIcon } from './AssistantMark';
+import Icon from '../../Icon';
+import { useVoiceInput } from '../../../hooks/useVoiceInput';
+import { useSpeech } from '../../../hooks/useSpeech';
 
 // Themed via var(--token) throughout — this used to be two local hardcoded
 // palettes (T for teal, C for navy/cream/gray) that never changed with the
@@ -34,6 +37,13 @@ import AssistantMark, { SparkleIcon } from './AssistantMark';
 // when the patient was in DARK: the background literally never read
 // --bg-canvas. --teal-dark/-mid/-light/-bg are defined in index.css
 // alongside --teal itself.
+
+// Bar heights of the recording waveform; the mic level scales them (index.css .chat-rec__wave).
+const WAVE_BARS = [6, 12, 18, 9, 22, 14, 8, 20, 16, 10, 6, 14, 19, 8, 12, 5, 10];
+
+function formatClock(seconds) {
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+}
 
 function formatTime(date) {
   return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
@@ -152,6 +162,28 @@ export default function ChatWindow({
   const isEmpty                         = displayMessages.length === 0;
   const navigate                        = useNavigate();
 
+  // Voice (Sarvam, via the backend). The transcript goes into the input for the
+  // patient to check and send — never straight to the assistant. Both are
+  // inert (voice.lang null) until the server says voice is on for this patient.
+  const voice = useVoiceInput({
+    onText: (text) => {
+      setUploadNotice('');
+      setInput((prev) => (prev.trim() ? `${prev.trim()} ${text}` : text));
+      textareaRef.current?.focus();
+    },
+    onError: setUploadNotice,
+  });
+  const speech = useSpeech({ lang: voice.lang, onError: setUploadNotice });
+  const recording = voice.state === 'recording';
+  const transcribing = voice.state === 'transcribing';
+
+  function handleMicClick() {
+    if (recording) { voice.stop(); return; }
+    setUploadNotice('');
+    speech.stop();
+    voice.start();
+  }
+
   const MAX_FILE_MB = 20; // matches PatientUploadPage.jsx's dedicated upload flow
   const ACCEPTED_TYPES = ['application/pdf', 'image/jpeg', 'image/jpg', 'image/png'];
 
@@ -244,6 +276,7 @@ export default function ChatWindow({
   function handleSend() {
     const trimmed = input.trim();
     if (!trimmed || inputDisabled) return;
+    speech.stop();
     onSend(trimmed);
     setInput('');
     textareaRef.current?.focus();
@@ -408,6 +441,10 @@ export default function ChatWindow({
                   compact={compact}
                   onConfirmUploadType={onConfirmUploadType}
                   showAvatar={!nextIsAssistant}
+                  listen={voice.lang ? {
+                    status: speech.playing?.key === i ? speech.playing.status : null,
+                    toggle: () => (speech.playing?.key === i ? speech.stop() : speech.play(i, msg.text)),
+                  } : undefined}
                 />
               </React.Fragment>
             );
@@ -485,6 +522,27 @@ export default function ChatWindow({
             </button>
           </>
         )}
+        {voice.lang && (
+          <button
+            type="button"
+            className={`chat-mic${recording ? ' chat-mic--rec' : ''}`}
+            onClick={handleMicClick}
+            disabled={inputDisabled || transcribing}
+            aria-label={recording ? 'Stop recording' : 'Speak'}
+            title={recording ? 'Stop recording' : 'Speak'}
+          >
+            <Icon name={recording ? 'stop' : 'mic'} size={recording ? 18 : 20} />
+          </button>
+        )}
+        {recording && (
+          <div className="chat-rec" role="status" aria-label="Recording">
+            <span className="chat-rec__dot" aria-hidden="true" />
+            <div className="chat-rec__wave" ref={voice.waveRef} aria-hidden="true">
+              {WAVE_BARS.map((h, i) => <i key={i} style={{ '--h': h }} />)}
+            </div>
+            <span className="chat-rec__time">{formatClock(voice.seconds)}</span>
+          </div>
+        )}
         <textarea
           ref={textareaRef}
           value={input}
@@ -492,7 +550,8 @@ export default function ChatWindow({
           onKeyDown={handleKeyDown}
           rows={1}
           disabled={inputDisabled}
-          placeholder={summaryReady ? 'Type a message…' : 'Preparing your health context…'}
+          hidden={recording}
+          placeholder={transcribing ? 'Transcribing…' : summaryReady ? 'Type a message…' : 'Preparing your health context…'}
           aria-label="Type your health question"
           style={{
             flex: 1, resize: 'none',
@@ -514,7 +573,7 @@ export default function ChatWindow({
             e.target.style.background = 'var(--bg-subtle)';
           }}
         />
-        <button
+        {!recording && <button
           type="button"
           onClick={handleSend}
           disabled={!input.trim() || inputDisabled}
@@ -539,7 +598,7 @@ export default function ChatWindow({
                 <path d="M22 2L11 13M22 2L15 22L11 13M22 2L2 9L11 13" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
               </svg>
           }
-        </button>
+        </button>}
       </div>
 
       {/* ── Disclaimer (Figma: "Always verify with your care team.") ── */}
