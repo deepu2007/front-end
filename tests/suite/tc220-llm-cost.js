@@ -30,7 +30,7 @@ import { readFileSync, mkdirSync, writeFileSync, appendFileSync } from 'fs';
 import { resolve, dirname } from 'path';
 import { fileURLToPath } from 'url';
 import { test, skip, api, assert, staffJwtFor, BASE } from '../lib.js';
-import { fetchUsage, waitForRows, waitForStable, sleep, sum, groupBy, renderReport, totalCost } from '../lib-cost.js';
+import { fetchUsage, waitForRows, waitForStable, sleep, sum, groupBy, renderReport, totalCost, inferTriagePath, readRiskModelConfig } from '../lib-cost.js';
 
 const __dir = dirname(fileURLToPath(import.meta.url));
 const FIXTURES = resolve(__dir, '../fixtures/llm-cost');
@@ -242,7 +242,12 @@ export async function run() {
 
   // ── Report + budget guard ────────────────────────────────────────────────────────────────
   if (sections.length) {
-    const md = renderReport(sections, { api: BASE, when: new Date().toISOString() });
+    const uploadRows = sections.filter(s => s.title.startsWith('A.')).flatMap(s => s.steps.flatMap(st => st.rows));
+    const md = renderReport(sections, {
+      api: BASE, when: new Date().toISOString(),
+      triageConfig: await readRiskModelConfig(BASE, jwt),
+      triagePath: uploadRows.length ? inferTriagePath(uploadRows) : null,
+    });
     mkdirSync(RESULTS, { recursive: true });
     writeFileSync(resolve(RESULTS, 'llm-cost-report.md'), md);
     writeFileSync(resolve(RESULTS, 'llm-cost-report.json'), JSON.stringify(

@@ -60,6 +60,38 @@ export function sum(rows) {
   return t;
 }
 
+/** Collapses the ~17 per-domain extraction labels (1a-metabolic, 1a-thyroid, ...) into one line. */
+export function labelKey(r) {
+  const label = r.callLabel || '';
+  if (r.feature === 'triage' && label.startsWith('1a-')) return 'triage / 1a extraction (per domain)';
+  return label ? `${r.feature} / ${label}` : r.feature;
+}
+
+/**
+ * Which triage path produced these rows, read from the calls themselves: the deterministic engine replaces Claude's
+ * scoring call (1b-synthesis) with a narrative-only call (1b-narrative). Needs no privileges, unlike the config.
+ */
+export function inferTriagePath(rows) {
+  const labels = new Set(rows.filter(r => r.feature === 'triage').map(r => r.callLabel));
+  const synthesis = labels.has('1b-synthesis'), narrative = labels.has('1b-narrative');
+  if (narrative && !synthesis) return 'DETERMINISTIC (Java engine scores; Claude only extracts, writes the narrative and L11-18)';
+  if (synthesis && !narrative) return 'CLAUDE scoring (1b-synthesis call)';
+  if (synthesis && narrative) return 'MIXED (both a scoring and a narrative call were seen)';
+  return 'unknown (no 1b call recorded)';
+}
+
+/** GET /admin/risk-model-config (ADMIN only, lives outside /api). Returns a short string; never throws. */
+export async function readRiskModelConfig(base, jwt) {
+  try {
+    const res = await fetch(`${base.replace(/\/api$/, '')}/admin/risk-model-config`, { headers: { Authorization: `Bearer ${jwt}` } });
+    if (!res.ok) return `not readable with this login (HTTP ${res.status}; needs ADMIN)`;
+    const c = await res.json();
+    return `${c.activeModels}${c.escalationModel ? ` (escalation: ${c.escalationModel})` : ''}`;
+  } catch (e) {
+    return `not readable (${e.message})`;
+  }
+}
+
 export function groupBy(rows, keyFn) {
   const g = new Map();
   for (const r of rows) {
@@ -78,6 +110,8 @@ export function renderReport(sections, meta) {
   const out = [];
   out.push('# Previu - Claude token & cost report', '');
   out.push(`Environment: ${meta.api}  |  Run: ${meta.when}`, '');
+  if (meta.triageConfig) out.push(`Configured risk model (risk_model_config): **${meta.triageConfig}**`, '');
+  if (meta.triagePath) out.push(`Triage path observed in the calls: **${meta.triagePath}**`, '');
   out.push('> Tokens are provider-reported (Anthropic usage block). Cost = tokens x Anthropic list price for the model used; it ignores batch/priority/negotiated discounts, so treat it as an estimate.', '');
   const grand = { calls: 0, input: 0, output: 0, costUsd: 0 };
   for (const s of sections) {
@@ -92,6 +126,11 @@ export function renderReport(sections, meta) {
     }
     const t = sum(all);
     out.push(`| **Total** | **${t.calls}** | **${n(t.input)}** | **${n(t.output)}** | **${n(t.cacheRead)}** | **${n(t.cacheWrite)}** | **${usd(t.costUsd)}** |`, '');
+    // Same rows, grouped by call, so you can see which Claude step costs what.
+    const calls = [...groupBy(all, labelKey)].map(([k, rs]) => ({ k, t: sum(rs) })).sort((a, b) => b.t.costUsd - a.t.costUsd);
+    out.push('| By call | Calls | Input | Output | Est. cost (USD) |', '|---|---:|---:|---:|---:|');
+    for (const c of calls) out.push(`| ${c.k} | ${c.t.calls} | ${n(c.t.input)} | ${n(c.t.output)} | ${usd(c.t.costUsd)} |`);
+    out.push('');
     if (t.unpriced) out.push(`_${t.unpriced} call(s) used a model with no price on file and are excluded from cost._`, '');
     grand.calls += t.calls; grand.input += t.input; grand.output += t.output; grand.costUsd += t.costUsd;
   }
