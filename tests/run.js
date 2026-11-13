@@ -34,6 +34,8 @@
 // guardiandubai TC-187–TC-199 Guardian Dubai subscriber platform — auth, IDOR, plan billing
 // guardianphase2 TC-200–TC-213 Guardian Dubai phase 2 — plan rules, self-service, Navigator link, domestic plan
 // scorecompare  TC-214–TC-218 Live Claude vs deterministic score on synthetic reports (Claude-backed, nightly)
+// llmcost       TC-220–TC-228 Claude tokens + approx cost: report upload, recommendations, AI assistant (EXPLICIT ONLY)
+// extractacc    TC-230–TC-232 Marker extraction accuracy end to end vs synthetic ground truth (EXPLICIT ONLY)
 
 import { results, BASE, EMAIL } from './lib.js';
 import { run as runAuth }         from './suite/tc01-auth.js';
@@ -60,6 +62,7 @@ import { run as runGuardianDubai }   from './suite/tc187-guardian-dubai-subscrib
 import { run as runGuardianPhase2 }  from './suite/tc200-guardian-dubai-phase2.js';
 import { run as runScoreCompare }    from './suite/tc214-claude-vs-deterministic.js';
 import { run as runLlmCost }         from './suite/tc220-llm-cost.js';
+import { run as runExtractAcc }      from './suite/tc230-extraction-accuracy.js';
 
 const ALL_SUITES = {
   auth:         runAuth,
@@ -86,6 +89,7 @@ const ALL_SUITES = {
   guardianphase2: runGuardianPhase2,
   scorecompare:   runScoreCompare,
   llmcost:        runLlmCost,
+  extractacc:     runExtractAcc,
 };
 
 // ── Parse CLI args ────────────────────────────────────────────────────────────
@@ -93,11 +97,11 @@ const ALL_SUITES = {
 // backend's Anthropic key (a full-panel triage is ~20 Sonnet calls). They run
 // only when named explicitly or via `all` — CI does that on the nightly
 // schedule and workflow_dispatch, not on every push/PR.
-const CLAUDE_SUITES = ['llmclient', 'biomarker', 'layer9', 'chat', 'layer11', 'scorecompare', 'llmcost'];
+const CLAUDE_SUITES = ['llmclient', 'biomarker', 'layer9', 'chat', 'layer11', 'scorecompare', 'llmcost', 'extractacc'];
 
 // Costs real money on every run and uploads reports, so it is NOT part of `all` (nightly included).
 // It runs only when named: `node tests/run.js llmcost` (see .github/workflows/llm-cost.yml).
-const EXPLICIT_ONLY = ['llmcost'];
+const EXPLICIT_ONLY = ['llmcost', 'extractacc'];
 
 const args = process.argv.slice(2).map(a => a.toLowerCase());
 let suitesToRun;

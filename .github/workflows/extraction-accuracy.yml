@@ -1,0 +1,81 @@
+name: Extraction accuracy
+
+# Marker extraction accuracy end to end through the QA backend, scored against synthetic ground truth.
+# Real Claude calls on QA's key (about $0.35 per report; 20 reports is about $7). Manual only: never on push,
+# PR or schedule, and not part of the nightly `all` run.
+#
+# Before/after workflow for a backend prompt, registry or model change:
+#   1. Before the change reaches QA: run with "Save as baseline" ticked.
+#   2. After QA has redeployed with the change: run again. It downloads the newest baseline automatically and the
+#      job summary shows the paired comparison (regressions, status changes, gates).
+on:
+  workflow_dispatch:
+    inputs:
+      reports:
+        description: 'Reports to run, spread evenly over the 100 (about $0.35 each)'
+        default: '20'
+      save_as_baseline:
+        description: 'Save this run as the baseline for later comparisons'
+        type: boolean
+        default: false
+
+concurrency:
+  group: extraction-accuracy
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  extraction-accuracy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      # Newest saved baseline, if any. Absent baseline is fine: the run then becomes a reference.
+      - name: Download latest baseline
+        if: ${{ !inputs.save_as_baseline }}
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          run_id=$(gh api "repos/${{ github.repository }}/actions/artifacts?name=extraction-baseline&per_page=1" --jq '.artifacts[0].workflow_run.id')
+          if [ -n "$run_id" ] && [ "$run_id" != "null" ]; then
+            gh run download "$run_id" -n extraction-baseline -D tests/baseline
+            echo "Baseline from run $run_id"
+          else
+            echo "No saved baseline yet"
+          fi
+
+      - name: Run extraction accuracy
+        run: node tests/run.js extractacc
+        env:
+          PREVIU_API_URL:     ${{ secrets.PREVIU_API_URL }}
+          DOCTOR_EMAIL:       ${{ secrets.DOCTOR_EMAIL }}
+          DOCTOR_PASSWORD:    ${{ secrets.DOCTOR_PASSWORD }}
+          NAVIGATOR_EMAIL:    ${{ secrets.NAVIGATOR_EMAIL }}
+          NAVIGATOR_PASSWORD: ${{ secrets.NAVIGATOR_PASSWORD }}
+          EXTRACT_REPORTS:    ${{ inputs.reports || '20' }}
+
+      - name: Upload results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: extraction-accuracy-${{ github.run_number }}
+          path: tests/results/extraction-accuracy.*
+          if-no-files-found: ignore
+          retention-days: 30
+
+      - name: Save as baseline
+        if: ${{ inputs.save_as_baseline }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: extraction-baseline
+          path: tests/results/extraction-accuracy.json
+          if-no-files-found: error
+          retention-days: 90

@@ -106,3 +106,25 @@ Needs `NAVIGATOR_EMAIL/PASSWORD` (ADMIN or HEALTH_NAVIGATOR) and `PATIENT_PHONE/
 Knobs: `LLM_COST_REPORTS` (1–3), `LLM_COST_MAX_USD` (default 5, fails above), `LLM_COST_SKIP_CHAT=1`.
 Output: `tests/results/llm-cost-report.md|json` (also the Actions step summary and an artifact).
 The suite skips itself if the backend has no usage API yet. Fixtures are in `tests/fixtures/llm-cost/`.
+
+## Extraction accuracy (`extractacc`, TC-230–TC-232)
+
+Scores what the deployed backend actually stored for synthetic reports with known ground truth
+(`tests/fixtures/extraction-truth.json`, from the backend's `tools/marker-eval`; no patient data): marker found, value
+correct, mapped to a registry code, status vs the truth's abnormal flag, spurious markers. It runs end to end through
+QA (upload → triage → read back `claudeRawResponse.markers`), so it covers the registry mapping and the Java status
+override that the backend's model-only marker-eval cannot.
+
+**Costs real money (~$0.35 per report on QA's Claude key; 20 reports ≈ $7), so it only runs when asked** (not in the
+default run, `all` or the nightly): `npm run test:extraction`, or Actions → "Extraction accuracy" → Run workflow.
+
+Judging a backend change (prompt, registry, model):
+1. Before the change reaches QA, run the workflow with **Save as baseline** ticked.
+2. After QA has redeployed, run it again. The newest baseline is downloaded automatically and the job summary shows
+   the paired comparison: markers read correctly before and not now, status changes, per-domain table, gates.
+
+Gates: net regressions ≤ 3 (`EXTRACT_MAX_NET_REGRESSIONS`), status agreement drop ≤ 3 pts (`EXTRACT_MAX_STATUS_DROP`),
+value accuracy ≥ 90 % (`EXTRACT_MIN_VALUE_ACC`). These are starting values, not a clinical standard; tune them after a
+few real runs. With 20 reports (~340 markers) one or two markers of difference is noise. Other knobs:
+`EXTRACT_REPORTS` (default 20), `EXTRACT_CONCURRENCY` (3), `EXTRACT_TRIAGE_TIMEOUT_S` (600), `EXTRACT_BASELINE` (path).
+Sampling is deterministic, so two runs score the same reports. Output: `tests/results/extraction-accuracy.json|md`.
