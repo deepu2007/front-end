@@ -27,6 +27,10 @@ on:
         description: 'Save this run as the baseline for later comparisons'
         type: boolean
         default: false
+      measure_noise:
+        description: 'Baseline only: score every report twice to record the noise floor (doubles the cost, about $14 for 20 reports)'
+        type: boolean
+        default: false
 
 concurrency:
   group: extraction-accuracy
@@ -72,6 +76,8 @@ jobs:
           EXTRACT_REPORTS:    ${{ inputs.reports || '20' }}
           EXTRACT_LABEL:      ${{ inputs.label || 'run' }}
           EXTRACT_BASELINE_NAME: ${{ inputs.compare_with }}
+          # Only a baseline pays for the second pass; later runs are single passes judged against the stored noise.
+          EXTRACT_REPEAT:     ${{ (inputs.save_as_baseline && inputs.measure_noise) && '2' || '1' }}
 
       - name: Upload results
         if: always()

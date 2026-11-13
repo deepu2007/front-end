@@ -28,6 +28,15 @@ function ratio(a, b) {
   return 1 - dp[a.length][b.length] / Math.max(a.length, b.length);
 }
 
+/** Numbers in a printed range, e.g. "4.00 - 5.50" -> [4, 5.5]; compared as numbers so spacing and dashes do not matter. */
+export const refNumbers = s => (String(s ?? '').replace(/,/g, '').match(/-?\d+(?:\.\d+)?/g) || []).map(Number);
+
+export function refOk(printed, got) {
+  const a = refNumbers(printed), b = refNumbers(got);
+  if (!a.length) return squash(printed) === squash(got);          // qualitative reference ("Nil", "Non-Reactive"): compare as text
+  return a.length === b.length && a.every((x, i) => x === b[i]);
+}
+
 /** Same value to the precision the report prints it with; qualitative results compare as text. */
 export function valueOk(truth, got) {
   const t = num(truth), g = num(got);
@@ -72,6 +81,8 @@ export function scoreReport(truth, extracted) {
     inst[t.id] = {
       domain: t.domain, name: t.name, abnormal: !!t.abnormal,
       found: !!m, valueOk: !!m && valueOk(t.value, m.value),
+      // Does the stored reference range equal the one printed on the report? null when the report prints none.
+      refOk: m && t.ref ? refOk(t.ref, m.reference) : null,
       mapped: !!m && !!m.canonical_code, code: m?.canonical_code ?? null,
       status: m ? String(m.status ?? '').toLowerCase() : null,
       flagged: m ? isFlagged(m.status) : null,
@@ -120,6 +131,8 @@ export function aggregate(instances, spurious, reports) {
     valueAccuracy: rate(rows.filter(r => r.valueOk).length, rows.length),
     abnormalValueAccuracy: rate(abn.filter(r => r.valueOk).length, abn.length),
     mappedRate: rate(found.filter(r => r.mapped).length, found.length),
+    // Reference range stored for a marker equals the range printed on the report (found markers whose report prints one).
+    referenceMatch: rate(found.filter(r => r.refOk).length, found.filter(r => r.refOk !== null).length),
     // How often the stored status agrees with the truth's abnormal flag. The truth ranges are the generator's, not the
     // registry's, so read this as a before/after number rather than an absolute grade.
     statusAgreement: rate(found.filter(r => r.flagged === r.abnormal).length, found.length),
@@ -134,6 +147,7 @@ export function perDomain(instances) {
   for (const r of Object.values(instances)) (by[r.domain] ||= []).push(r);
   return Object.fromEntries(Object.entries(by).map(([d, rs]) => [d, {
     n: rs.length, valueAccuracy: rate(rs.filter(r => r.valueOk).length, rs.length),
+    referenceMatch: rate(rs.filter(r => r.found && r.refOk).length, rs.filter(r => r.found && r.refOk !== null).length),
     mappedRate: rate(rs.filter(r => r.found && r.mapped).length, rs.filter(r => r.found).length),
     statusAgreement: rate(rs.filter(r => r.found && r.flagged === r.abnormal).length, rs.filter(r => r.found).length),
   }]));
@@ -158,10 +172,14 @@ export function compare(base, cand) {
 }
 
 export function gates({ base, cand, cmp, maxNetRegressions, maxStatusDrop, minValueAccuracy }) {
+  // When the baseline measured its own run-to-run noise, never demand fewer net regressions than the markers that flipped
+  // between two identical passes: that much difference is chance, not the change under test.
+  const noiseFlips = base?.noise?.flips ?? 0;
+  const allowed = Math.max(maxNetRegressions, noiseFlips);
   const out = [];
   out.push({ name: `value accuracy >= ${(minValueAccuracy * 100).toFixed(0)}% (sanity floor)`, pass: (cand.summary.valueAccuracy ?? 0) >= minValueAccuracy });
   if (base && cmp) {
-    out.push({ name: `net regressions <= ${maxNetRegressions} (read correctly before, not now, minus the reverse)`, pass: cmp.net <= maxNetRegressions });
+    out.push({ name: `net regressions <= ${allowed}${noiseFlips > maxNetRegressions ? ` (the baseline's measured noise: ${noiseFlips} markers flipped between two identical passes)` : ''} (read correctly before, not now, minus the reverse)`, pass: cmp.net <= allowed });
     const drop = (base.summary.statusAgreement ?? 0) - (cand.summary.statusAgreement ?? 0);
     out.push({ name: `status agreement drop <= ${(maxStatusDrop * 100).toFixed(0)} pts`, pass: drop <= maxStatusDrop });
   }
@@ -183,9 +201,11 @@ export function renderMarkdown({ meta, cand, base, cmp, gateRows }) {
   if (base && base.meta?.run?.fixtures?.truthSha256 && base.meta.run.fixtures.truthSha256 !== cand.meta.run?.fixtures?.truthSha256)
     L.push('', '**Warning: the ground-truth fixtures differ between the two runs; the comparison is not like for like.**');
   L.push('');
+  const nz = r => (r?.noise ? `${r.noise.flips} of ${r.noise.paired} markers differed between two identical passes` : null);
+  if (nz(cand) || nz(base)) L.push(`Noise floor: this run ${nz(cand) ?? 'not measured'}; baseline ${nz(base) ?? 'not measured'}.`, '');
   L.push('| Metric | This run |' + (base ? ' Baseline | Change |' : ''), '|---|---:|' + (base ? '---:|---:|' : ''));
   const rows = [['Marker found', 'foundRate'], ['Value accuracy', 'valueAccuracy'], ['Abnormal-marker value accuracy', 'abnormalValueAccuracy'],
-    ['Mapped to a registry code', 'mappedRate'], ['Status agrees with truth flag', 'statusAgreement'],
+    ['Mapped to a registry code', 'mappedRate'], ['Reference range matches the report', 'referenceMatch'], ['Status agrees with truth flag', 'statusAgreement'],
     ['Abnormal markers flagged', 'abnormalFlagged'], ['Normal markers flagged', 'falseFlag']];
   for (const [label, k] of rows) {
     const c = cand.summary[k], b = base?.summary[k];
@@ -202,8 +222,8 @@ export function renderMarkdown({ meta, cand, base, cmp, gateRows }) {
   } else {
     L.push('_No baseline: this run is the reference. Run the workflow with "Save as baseline" before the change you want to measure._', '');
   }
-  L.push('## By domain', '', '| Domain | Markers | Value accuracy | Mapped | Status agreement |', '|---|---:|---:|---:|---:|',
-    ...Object.entries(cand.perDomain).map(([d, v]) => `| ${d} | ${v.n} | ${pc(v.valueAccuracy)} | ${pc(v.mappedRate)} | ${pc(v.statusAgreement)} |`), '');
+  L.push('## By domain', '', '| Domain | Markers | Value accuracy | Mapped | Reference matches | Status agreement |', '|---|---:|---:|---:|---:|---:|',
+    ...Object.entries(cand.perDomain).map(([d, v]) => `| ${d} | ${v.n} | ${pc(v.valueAccuracy)} | ${pc(v.mappedRate)} | ${pc(v.referenceMatch)} | ${pc(v.statusAgreement)} |`), '');
   L.push('## Gates', '', ...gateRows.map(g => `- ${g.pass ? 'PASS' : 'FAIL'}: ${g.name}`), '');
   return L.join('\n');
 }

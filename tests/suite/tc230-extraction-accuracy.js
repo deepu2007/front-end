@@ -18,6 +18,8 @@
 //   EXTRACT_REPORTS          reports to run, spread evenly over the 100              (default 20)
 //   EXTRACT_CONCURRENCY      reports in flight at once                                (default 3)
 //   EXTRACT_TRIAGE_TIMEOUT_S per-report wait for server-side triage                   (default 600)
+//   EXTRACT_REPEAT           2 = score every report twice and record the noise floor (use when saving a baseline;
+//                            doubles the cost). Later runs are judged against that stored noise. (default 1)
 //   EXTRACT_BASELINE         path of a previous extraction-accuracy.json to compare with
 //                            (default tests/baseline/extraction-accuracy.json when it exists)
 //   EXTRACT_MAX_NET_REGRESSIONS  fail above this many net regressions vs baseline     (default 3)
@@ -39,6 +41,7 @@ const FIXTURES = resolve(__dir, '../fixtures');
 const RESULTS = resolve(__dir, '../results');
 
 const REQUESTED = parseInt(process.env.EXTRACT_REPORTS || '20', 10);
+const REPEAT = parseInt(process.env.EXTRACT_REPEAT || '1', 10) >= 2 ? 2 : 1;
 const CONCURRENCY = Math.max(1, parseInt(process.env.EXTRACT_CONCURRENCY || '3', 10));
 const TRIAGE_WAIT_MS = parseInt(process.env.EXTRACT_TRIAGE_TIMEOUT_S || '600', 10) * 1000;
 const MAX_NET = parseInt(process.env.EXTRACT_MAX_NET_REGRESSIONS || '3', 10);
@@ -145,6 +148,7 @@ export async function run() {
   const startedAt = (await fetchUsage(jwt, {})).data?.serverTime;   // the backend's clock, to scope usage rows to this run
   let scored = [];
   let allResults = [];
+  let secondPass = [];
 
   await test('TC-230', `Run ${ids.length} synthetic reports through the real pipeline and score the stored markers`, async () => {
     const results = await pool(ids, CONCURRENCY, async id => {
@@ -154,6 +158,11 @@ export async function run() {
     });
     allResults = results;
     scored = results.filter(r => r.inst);
+    if (REPEAT === 2) {
+      // Second, identical pass: only used to measure how much the system differs from itself.
+      secondPass = await pool(ids, CONCURRENCY, async id => { const r = await runOne(jwt, id); console.log(`    ${id}  pass 2 ${r.note ? `not scored: ${r.note}` : 'scored'}`); return r; });
+      allResults = [...results, ...secondPass];
+    }
     assert(scored.length >= Math.ceil(ids.length * 0.8),
       `only ${scored.length}/${ids.length} reports scored: ${results.filter(r => r.note).map(r => `${r.id}(${r.note})`).join(', ')}`);
   });
@@ -174,7 +183,14 @@ export async function run() {
     settings: { concurrency: CONCURRENCY, gates: { maxNetRegressions: MAX_NET, maxStatusDrop: MAX_STATUS_DROP, minValueAccuracy: MIN_VALUE_ACC } },
     ci: { sha: process.env.GITHUB_SHA ?? null, runUrl: process.env.GITHUB_RUN_ID ? `${process.env.GITHUB_SERVER_URL}/${process.env.GITHUB_REPOSITORY}/actions/runs/${process.env.GITHUB_RUN_ID}` : null },
   };
-  const cand = { meta: { generatedAt: new Date().toISOString(), api: BASE, requested: ids.length, reports: scored.map(r => r.id), run },
+  let noise = null;
+  if (REPEAT === 2) {
+    const inst2 = {};
+    for (const r of secondPass.filter(x => x.inst)) for (const [mid, v] of Object.entries(r.inst)) inst2[`${r.id}/${mid}`] = v;
+    const n = compare({ instances: inst2 }, { instances: instances });
+    noise = { passes: 2, paired: n.paired, flips: n.regress + n.improve, regress: n.regress, improve: n.improve };
+  }
+  const cand = { noise, meta: { generatedAt: new Date().toISOString(), api: BASE, requested: ids.length, reports: scored.map(r => r.id), run },
     summary: aggregate(instances, spurious, scored.length), perDomain: perDomain(instances), instances };
 
   let base = null;
