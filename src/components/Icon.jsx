@@ -422,6 +422,28 @@ const ICONS = {
       <circle cx="15.2" cy="10" r="1" />
     </>
   ),
+  /** Ask Previu voice — a microphone. */
+  mic: (
+    <>
+      <rect x="7.5" y="3" width="5" height="8.5" rx="2.5" />
+      <path d="M5 9.5a5 5 0 0 0 10 0" />
+      <path d="M10 14.5V17" />
+    </>
+  ),
+  /** Stop recording / stop listening. */
+  stop: (
+    <>
+      <rect x="5.5" y="5.5" width="9" height="9" rx="1.8" />
+    </>
+  ),
+  /** Listen to a reply — a speaker with sound waves. */
+  volume: (
+    <>
+      <path d="M4 8v4h2.8L11 15.5v-11L6.8 8H4Z" />
+      <path d="M13.5 7.5a3.5 3.5 0 0 1 0 5" />
+      <path d="M15.5 5.5a6.5 6.5 0 0 1 0 9" />
+    </>
+  ),
   /** Fallback, and "a list with nothing in it". */
   inbox: (
     <>

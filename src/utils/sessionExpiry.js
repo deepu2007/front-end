@@ -50,10 +50,14 @@ export function handleSessionExpired() {
 // NEVER_ENDS_SESSION lists API paths whose 401/403 must not log anyone out:
 // Ask Previu's translation (services/chatTranslateAPI.js) falls back to English
 // on any failure, and a session that has really expired is still caught by
-// the chat request that runs alongside it. The preferred-language setting
+// the chat request that runs alongside it. Ask Previu's voice
+// (services/chatVoiceAPI.js) falls back to typing the same way. The preferred-language setting
 // (services/languageAPI.js) hides itself or shows an error instead, and every
 // other request on the page still catches a real expiry.
-const NEVER_ENDS_SESSION = ['/chat/translate', '/me/language'];
+const NEVER_ENDS_SESSION = [
+  '/chat/translate', '/me/language',
+  '/chat/voice/config', '/chat/voice/transcribe', '/chat/voice/speak',
+];
 
 export function installFetchSessionGuard(apiBase) {
   if (typeof window === 'undefined' || window.__previuFetchGuard) return;

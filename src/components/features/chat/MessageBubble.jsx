@@ -81,7 +81,8 @@ function TranslationNote({ message, isUser }) {
   );
 }
 
-export default function MessageBubble({ message, timestamp, compact, onConfirmUploadType, showAvatar = true }) {
+// `listen` (set only when voice is on for this patient): { status: null | 'loading' | 'playing', toggle }.
+export default function MessageBubble({ message, timestamp, compact, onConfirmUploadType, showAvatar = true, listen }) {
   const { role, text, streaming, toolStatuses = [], error } = message;
 
   // 17 Jul 2026: document-type picker (Sprint 15 follow-up). Shown right
@@ -378,6 +379,21 @@ export default function MessageBubble({ message, timestamp, compact, onConfirmUp
               }} />
             )}
           </div>
+        )}
+
+        {/* Listen — read the reply aloud (Sarvam). Only on a finished assistant
+            reply that has text. */}
+        {listen && !isUser && !error && !showCursor && shownText && (
+          <button
+            type="button"
+            className={`chat-listen${listen.status ? ' chat-listen--on' : ''}`}
+            onClick={listen.toggle}
+            aria-label={listen.status ? 'Stop' : 'Listen to this reply'}
+            aria-busy={listen.status === 'loading'}
+          >
+            <Icon name={listen.status ? 'stop' : 'volume'} size={14} />
+            {listen.status ? 'Stop' : 'Listen'}
+          </button>
         )}
 
         {/* The model ran out of tokens mid-reply (chatService.js `truncated`).
