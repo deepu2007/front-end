@@ -22,6 +22,13 @@ const MIME_TYPES = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4'];
 const canRecord = () => typeof window !== 'undefined'
   && !!navigator.mediaDevices?.getUserMedia && typeof window.MediaRecorder !== 'undefined';
 
+// The browser's reason, so the patient is sent to the right fix.
+function micErrorMessage(err) {
+  if (err?.name === 'NotFoundError') return 'No microphone found. Connect one, or type instead.';
+  if (err?.name === 'NotReadableError') return 'The microphone is in use by another app. Close it and try again, or type instead.';
+  return 'Microphone access is blocked. Allow it in your browser settings, or type instead.';
+}
+
 export function useVoiceInput({ onText, onError }) {
   const [lang, setLang] = useState(null);
   const [state, setState] = useState('idle');
@@ -49,8 +56,8 @@ export function useVoiceInput({ onText, onError }) {
     let stream;
     try {
       stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-    } catch {
-      callbacks.current.onError?.('Microphone access is blocked. Allow it in your browser settings, or type instead.');
+    } catch (err) {
+      callbacks.current.onError?.(micErrorMessage(err));
       return;
     }
 
