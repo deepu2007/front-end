@@ -20,7 +20,10 @@ export const reportReviewAPI = {
 
   // GET /api/report-reviews/status/{triageResultId} -> { navigator, doctor }, each
   // { role, reviewed, outcome, reviewerName, reviewedAt }: who has reviewed one report.
-  status: (triageResultId) => api.get(`/report-reviews/status/${triageResultId}`),
+  // The endpoint is for DOCTOR and HEALTH_NAVIGATOR only, so an ADMIN gets 403. That is a refusal for this
+  // call, not an expired session, so it must not log the admin out; ReportReviewStatus then shows nothing.
+  status: (triageResultId) =>
+    api.get(`/report-reviews/status/${triageResultId}`, { treat403AsForbidden: true }),
 
   // GET /api/report-reviews/lifestyle (doctor only) -> { pending: [], reviewed: [] }
   // of AI lifestyle points ("recommendations"). Accepting or rejecting one goes
