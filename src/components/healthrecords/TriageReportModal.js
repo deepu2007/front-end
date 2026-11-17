@@ -6,6 +6,7 @@
 
 import React, { useState, useEffect, useCallback, useRef, Component } from 'react';
 import { createPortal } from 'react-dom';
+import DOMPurify from 'dompurify';
 import { buildOverallTrajectory, overallTrajectoryHtml } from '../../utils/overallTrajectory';
 import { HealthScoreHero } from '../../pages/PatientTodayView';
 import { healthJourneyAPI } from '../../services/api';
@@ -1577,7 +1578,7 @@ function TrajectoryTab({ triage, markers, history, healthRecord, patient, journe
         </div>
       )}
       {!readOnly && !showScoreGraph && overallHtml && (
-        <div style={{ marginBottom:20 }} dangerouslySetInnerHTML={{ __html: overallHtml }} />
+        <div style={{ marginBottom:20 }} dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(overallHtml) }} />
       )}
 
       {/* Trajectory charts */}
