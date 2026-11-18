@@ -82,9 +82,9 @@ const rl = (level) => {
 };
 
 /**
- * V105: which model actually decides consensus for THIS triage.
- * 'CLAUDE' | 'DETERMINISTIC' | null (row predates V105 — always Claude/RF
- * under the old hardcoded rule, so callers should treat null like 'CLAUDE').
+ * V105: the model selection RECORDED on THIS triage ('CLAUDE' | 'DETERMINISTIC' | null for a row that
+ * predates V105). It records the configuration only. The in-house deterministic model is the risk of
+ * record: the backend takes consensus only from its verdict and Claude never scores, whatever is stored here.
  *
  * Mirrors the backend's RiskModelConfig.resolve(): activeModels=BOTH defers
  * to escalationModel; a single active model IS the escalation model.
@@ -95,15 +95,10 @@ const resolvedRiskModel = (t) => {
 };
 
 /**
- * Model 3 — the deterministic engine.
- *
- * UPDATE (Sep 2026, V105): no longer unconditionally shadow. It is recorded
- * on every triage, but now drives consensusRiskScore/consensusRiskLevel
- * whenever THIS triage's resolved model (see resolvedRiskModel above) is
- * DETERMINISTIC — a per-triage choice, not a platform-wide one. This helper
- * exists so all three places that render Model 3 (the consensus strip, the
- * header summary, and the PDF export) agree on how a verdict reads either
- * way.
+ * The in-house deterministic model (formerly "Model 3"), the risk of record. Its verdict is the source of
+ * consensusRiskScore/consensusRiskLevel on every triage; Claude never scores. This helper exists so all
+ * three places that render it (the consensus strip, the header summary, and the PDF export) agree on how a
+ * verdict reads.
  *
  * THE NULL CASE IS THE IMPORTANT ONE. deterministicEvaluatedAt is null when
  * the evaluation never ran — the triage predates the feature, or the
@@ -118,12 +113,12 @@ const model3 = (t) => {
   }
   // Read alongside the score: a low score from 3 markers means something
   // different from a low score from 39.
-  // Whether this triage's resolved model is DETERMINISTIC vs Claude is
-  // deliberately NOT surfaced here — governance sign-off (Dr Ajay Kumar +
-  // Rakesh Menon) on the Deterministic Model is still pending, and they've
-  // asked that the report not editorialise its consensus status until
-  // that sign-off lands. It still affects the *actual* consensus
-  // computation server-side; this UI just doesn't call attention to it.
+  // Which model the triage's stored selection names is deliberately NOT surfaced
+  // here — governance sign-off (Dr Ajay Kumar + Rakesh Menon) on the thresholds
+  // and rules the in-house deterministic model uses is still pending, and they've
+  // asked that the report not editorialise its consensus status until that
+  // sign-off lands. The deterministic model is the risk of record regardless;
+  // this UI just doesn't call attention to it.
   const bits = [];
   if (t.deterministicMarkersScored != null) bits.push(`${t.deterministicMarkersScored} markers`);
   if (t.deterministicConvergence  != null) bits.push(`${t.deterministicConvergence} system${t.deterministicConvergence === 1 ? '' : 's'}`);
@@ -1065,9 +1060,8 @@ function DeterministicMarkersTab({ m3, triage, readOnly = false }) {
   // the default is Out of Range when there is any, else Borderline, else
   // Optimal. A pick that stops existing (new data) falls back the same way.
   const [pickedGroup, setPickedGroup] = useState(null);
-  // The engine formerly labelled "Model 3". V105: shown for review always;
-  // whether it also drives THIS triage's consensus depends on the
-  // per-triage model selection — see resolvedRiskModel()/model3() above.
+  // The in-house deterministic model, formerly labelled "Model 3": the risk of
+  // record, shown on every triage — see model3() above.
   // When there is no evidence document, say so rather than rendering
   // nothing: a silently absent panel is indistinguishable from a broken
   // feature, and every triage evaluated before V95 is in that state.

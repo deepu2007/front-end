@@ -266,12 +266,13 @@ export const buildPatientPrintHtml = ({
       line: 'Please review this report with your doctor or Previu care team soon.' },
   };
   const levelWordRisk = String(triage?.consensusRiskLevel || '').toUpperCase();
-  const riskNum = Number(triage?.consensusRiskScore);
+  // A missing score is not a zero: Number(null) is 0, which would print "0/100" for a triage with no verdict.
+  const riskNum = triage?.consensusRiskScore == null ? NaN : Number(triage.consensusRiskScore);
   const STAFF_PILL = { GREEN: 'Low overall risk', AMBER: 'Moderate overall risk', RED: 'High overall risk' };
   const hero = staff && overall
     ? { pill: STAFF_PILL[overall],
         head: `${attention.length} marker${attention.length === 1 ? '' : 's'} need attention and ${watching.length} ${watching.length === 1 ? 'is' : 'are'} worth watching.`,
-        line: `Consensus risk ${Number.isFinite(riskNum) ? `${riskNum}/100 · ` : ''}${levelWordRisk || '—'}. ${rows.length} markers analysed.` }
+        line: `Risk ${Number.isFinite(riskNum) ? `${riskNum}/100 · ` : ''}${levelWordRisk || '—'}. ${rows.length} markers analysed.` }
     : overall ? HERO[overall] : null;
 
   const flagged = (triage?.highlightedMarkers || []).map(h => {
@@ -355,7 +356,7 @@ export const buildPatientPrintHtml = ({
     : '<h1 class="cover-title">Your health,<br><span>understood.</span></h1><p class="cover-sub">A personalised reading of your blood test, calibrated for Indian bodies. See what your results mean, where each marker is heading, and what to do next.</p>'}
 
   <div class="cv-sum-k">${esc(sSummary)} / ${staff ? 'Clinical summary' : 'Your summary'}</div>
-  ${overall ? `<span class="cv-chip ${overallTone}"><i></i>${staff ? 'Consensus risk' : 'Overall result'}: ${esc(staff ? (levelWordRisk || overall).toLowerCase() : overall.toLowerCase())}</span>` : ''}
+  ${overall ? `<span class="cv-chip ${overallTone}"><i></i>${staff ? 'Risk' : 'Overall result'}: ${esc(staff ? (levelWordRisk || overall).toLowerCase() : overall.toLowerCase())}</span>` : ''}
   <div class="cv-hero${healthScore == null ? ' wide' : ''}">
     ${hero ? `<span class="cv-pill"><i></i>${esc(hero.pill)}</span>
     <div class="cv-hero-h">${esc(hero.head)}</div>
@@ -453,23 +454,17 @@ export const buildPatientPrintHtml = ({
     return end > max * 0.5 ? c.slice(0, end + 1) : `${c.trimEnd()}…`;
   };
   if (staff) {
-    const det = triage?.deterministicEvaluatedAt && triage?.deterministicRiskScore != null ? triage.deterministicRiskScore : null;
-    const modelLine = triage?.activeModels
-      ? (triage.activeModels === 'BOTH' ? `Both models · escalates via ${triage.escalationModel === 'DETERMINISTIC' ? 'the Deterministic Model' : 'Claude'}`
-        : triage.activeModels === 'DETERMINISTIC' ? 'Deterministic Model only' : 'Claude only') : '';
     const stat = (label, value, sub, color) => `<div class="stat"><div class="stat-l">${esc(label)}</div><div class="stat-v"${color ? ` style="color:${color}"` : ''}>${esc(value)}</div>${sub ? `<div class="stat-s">${esc(sub)}</div>` : ''}</div>`;
     const flaggedRows = flagged.map(({ h, row }) => ({
       name: friendlyName(h.markerName || row?.name || h.canonicalCode || '—'), value: row?.value, unit: row?.unit, range: row?.range, level: row?.level || 'WATCHFUL',
     }));
     addPage('', 'Clinical summary', `
-${titleBlock(`${sSummary} / Clinical summary`, 'Where this patient stands', overall ? chip(`Consensus risk: ${(levelWordRisk || overall).toLowerCase()}`, overallTone) : '')}
+${titleBlock(`${sSummary} / Clinical summary`, 'Where this patient stands', overall ? chip(`Risk: ${(levelWordRisk || overall).toLowerCase()}`, overallTone) : '')}
 ${triage?.hasAcuteAlert ? `<div class="acute"><b>Acute alert — immediate clinical review required</b>${triage.acuteAlertDetail ? `<p>${esc(triage.acuteAlertDetail)}</p>` : ''}</div>` : ''}
 <div class="stats">
-  ${stat('Consensus risk', Number.isFinite(riskNum) ? `${riskNum}/100` : '—', levelWordRisk || '')}
-  ${stat('Deterministic model', det != null ? String(det) : '—', det != null && triage?.deterministicRiskLevel ? String(triage.deterministicRiskLevel).toUpperCase() : '')}
+  ${stat('Risk score', Number.isFinite(riskNum) ? `${riskNum}/100` : '—', levelWordRisk || '')}
   ${stat('Markers analysed', String(rows.length), `${attention.length} need attention · ${watching.length} to watch`)}
 </div>
-${modelLine ? `<p class="lead" style="margin-top:8pt">Model selection: ${esc(modelLine)}</p>` : ''}
 ${flaggedRows.length ? card('Flagged by the doctor', flaggedRows.length, tbl(flaggedRows, { cols: 'watch' })) : ''}
 ${triage?.claudeKeyFindings ? `<div class="gcard"><div class="grp-h"><span>Key findings</span></div><p class="body" style="margin-top:7pt">${esc(cut(triage.claudeKeyFindings, 1000))}</p></div>` : ''}
 ${triage?.claudeRecommendation ? `<div class="gcard"><div class="grp-h"><span>Clinical recommendation</span></div><p class="body" style="margin-top:7pt">${esc(cut(triage.claudeRecommendation, 900))}</p></div>` : ''}
@@ -952,7 +947,7 @@ body{font-family:"DejaVu Sans",Verdana,Geneva,sans-serif;color:var(--ink);font-s
 .sys-c{height:43.5pt;background:var(--card);border:.75pt solid var(--line);border-radius:12pt;padding:11pt 12pt 0}
 .sys-n{font-size:5.4pt;color:var(--muted)}
 .sys-v{font-weight:700;font-size:6.4pt;margin-top:5.5pt}
-.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8.9pt;margin-top:16pt}
+.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:8.9pt;margin-top:16pt}
 .stat{background:var(--card);border:.75pt solid var(--line);border-radius:14pt;padding:11pt 13pt;height:54pt}
 .stat-l{font-weight:700;font-size:4.9pt;letter-spacing:.15em;text-transform:uppercase;color:var(--muted)}
 .stat-v{font-weight:700;font-size:15pt;margin-top:4pt}

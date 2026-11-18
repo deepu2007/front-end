@@ -23,8 +23,8 @@ import { resolveNavigatorId } from '../utils/currentNavigator';
 import { isTestItem } from '../utils/carePlanItems';
 
 // "Lab Triage" tab hidden (Sep 2026) — LabTriageTab/LabTriageEngine never
-// persist a TriageResult and can't run Model 3, so there's no honest way to
-// offer a Claude/Deterministic/Both selector here. Code is untouched; only
+// persist a TriageResult and can't run the in-house deterministic model (the
+// risk of record), so there's no honest way to offer a result here. Code is untouched; only
 // this entry point (and the standalone /lab-triage route in App.js) is
 // removed. Re-add 'Lab Triage' to TABS + the LabTriageTab import + the
 // panel render below to restore it.

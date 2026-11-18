@@ -239,8 +239,8 @@ function AppRoutes() {
       <Route path="/appointments" element={<PrivateRoute><AppointmentsPage /></PrivateRoute>} />
       <Route path="/appointments/new" element={<PrivateRoute><BookAppointmentPage /></PrivateRoute>} />
       {/* /lab-triage route hidden (Sep 2026) — LabTriagePage/LabTriageEngine
-          never persist a TriageResult and can't run Model 3, so there's no
-          honest way to offer a Claude/Deterministic/Both selector there.
+          never persist a TriageResult and can't run the in-house deterministic model
+          (the risk of record), so there's no honest way to offer a result there.
           Code untouched at src/pages/LabTriagePage.js; re-add the import
           above and this route to restore it. */}
       <Route path="/lab-tests" element={<PrivateRoute><LabTestListPage /></PrivateRoute>} />
