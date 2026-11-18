@@ -272,7 +272,7 @@ export const buildPatientPrintHtml = ({
   const hero = staff && overall
     ? { pill: STAFF_PILL[overall],
         head: `${attention.length} marker${attention.length === 1 ? '' : 's'} need attention and ${watching.length} ${watching.length === 1 ? 'is' : 'are'} worth watching.`,
-        line: `Consensus risk ${Number.isFinite(riskNum) ? `${riskNum}/100 · ` : ''}${levelWordRisk || '—'}. ${rows.length} markers analysed.` }
+        line: `Risk ${Number.isFinite(riskNum) ? `${riskNum}/100 · ` : ''}${levelWordRisk || '—'}. ${rows.length} markers analysed.` }
     : overall ? HERO[overall] : null;
 
   const flagged = (triage?.highlightedMarkers || []).map(h => {
@@ -356,7 +356,7 @@ export const buildPatientPrintHtml = ({
     : '<h1 class="cover-title">Your health,<br><span>understood.</span></h1><p class="cover-sub">A personalised reading of your blood test, calibrated for Indian bodies. See what your results mean, where each marker is heading, and what to do next.</p>'}
 
   <div class="cv-sum-k">${esc(sSummary)} / ${staff ? 'Clinical summary' : 'Your summary'}</div>
-  ${overall ? `<span class="cv-chip ${overallTone}"><i></i>${staff ? 'Consensus risk' : 'Overall result'}: ${esc(staff ? (levelWordRisk || overall).toLowerCase() : overall.toLowerCase())}</span>` : ''}
+  ${overall ? `<span class="cv-chip ${overallTone}"><i></i>${staff ? 'Risk' : 'Overall result'}: ${esc(staff ? (levelWordRisk || overall).toLowerCase() : overall.toLowerCase())}</span>` : ''}
   <div class="cv-hero${healthScore == null ? ' wide' : ''}">
     ${hero ? `<span class="cv-pill"><i></i>${esc(hero.pill)}</span>
     <div class="cv-hero-h">${esc(hero.head)}</div>
@@ -459,7 +459,7 @@ export const buildPatientPrintHtml = ({
       name: friendlyName(h.markerName || row?.name || h.canonicalCode || '—'), value: row?.value, unit: row?.unit, range: row?.range, level: row?.level || 'WATCHFUL',
     }));
     addPage('', 'Clinical summary', `
-${titleBlock(`${sSummary} / Clinical summary`, 'Where this patient stands', overall ? chip(`Consensus risk: ${(levelWordRisk || overall).toLowerCase()}`, overallTone) : '')}
+${titleBlock(`${sSummary} / Clinical summary`, 'Where this patient stands', overall ? chip(`Risk: ${(levelWordRisk || overall).toLowerCase()}`, overallTone) : '')}
 ${triage?.hasAcuteAlert ? `<div class="acute"><b>Acute alert — immediate clinical review required</b>${triage.acuteAlertDetail ? `<p>${esc(triage.acuteAlertDetail)}</p>` : ''}</div>` : ''}
 <div class="stats">
   ${stat('Risk score', Number.isFinite(riskNum) ? `${riskNum}/100` : '—', levelWordRisk || '')}
