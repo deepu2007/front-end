@@ -37,6 +37,8 @@ lerna-debug.log*
 .env.test.local
 .env.production.local
 .env*.local
+# backup copies of env files must never be committed
+*.backup
 
 # editor / IDE
 .idea/
