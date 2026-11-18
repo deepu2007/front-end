@@ -226,7 +226,9 @@ export function useAutoTriage() {
       ...missingRf.map(m => m.toLowerCase()),
     ])].map(m => missingC.find(x => x.toLowerCase() === m) || missingRf.find(x => x.toLowerCase() === m) || m);
 
-    // consensusScore mirrors the backend: max(claude, rf)
+    // Client-side estimate used only to build the action plan below. The backend's consensus is taken from
+    // the in-house deterministic model (the risk of record), and claudeResult.risk_score is that model's score
+    // in the stored JSON; the RF term is always empty now that RF is disabled.
     const consensusScore = Math.max(claudeResult.risk_score ?? 0, rfResult.riskScore ?? 0);
     const hasAcuteAlert  = !!(claudeResult.acute_alert_detail || consensusScore >= 85);
 
