@@ -454,9 +454,6 @@ export const buildPatientPrintHtml = ({
   };
   if (staff) {
     const det = triage?.deterministicEvaluatedAt && triage?.deterministicRiskScore != null ? triage.deterministicRiskScore : null;
-    const modelLine = triage?.activeModels
-      ? (triage.activeModels === 'BOTH' ? `Both models · escalates via ${triage.escalationModel === 'DETERMINISTIC' ? 'the Deterministic Model' : 'Claude'}`
-        : triage.activeModels === 'DETERMINISTIC' ? 'Deterministic Model only' : 'Claude only') : '';
     const stat = (label, value, sub, color) => `<div class="stat"><div class="stat-l">${esc(label)}</div><div class="stat-v"${color ? ` style="color:${color}"` : ''}>${esc(value)}</div>${sub ? `<div class="stat-s">${esc(sub)}</div>` : ''}</div>`;
     const flaggedRows = flagged.map(({ h, row }) => ({
       name: friendlyName(h.markerName || row?.name || h.canonicalCode || '—'), value: row?.value, unit: row?.unit, range: row?.range, level: row?.level || 'WATCHFUL',
@@ -469,7 +466,6 @@ ${triage?.hasAcuteAlert ? `<div class="acute"><b>Acute alert — immediate clini
   ${stat('Deterministic model', det != null ? String(det) : '—', det != null && triage?.deterministicRiskLevel ? String(triage.deterministicRiskLevel).toUpperCase() : '')}
   ${stat('Markers analysed', String(rows.length), `${attention.length} need attention · ${watching.length} to watch`)}
 </div>
-${modelLine ? `<p class="lead" style="margin-top:8pt">Model selection: ${esc(modelLine)}</p>` : ''}
 ${flaggedRows.length ? card('Flagged by the doctor', flaggedRows.length, tbl(flaggedRows, { cols: 'watch' })) : ''}
 ${triage?.claudeKeyFindings ? `<div class="gcard"><div class="grp-h"><span>Key findings</span></div><p class="body" style="margin-top:7pt">${esc(cut(triage.claudeKeyFindings, 1000))}</p></div>` : ''}
 ${triage?.claudeRecommendation ? `<div class="gcard"><div class="grp-h"><span>Clinical recommendation</span></div><p class="body" style="margin-top:7pt">${esc(cut(triage.claudeRecommendation, 900))}</p></div>` : ''}
