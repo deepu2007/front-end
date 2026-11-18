@@ -202,7 +202,7 @@ export function useAutoTriage() {
     // a null verdict anyway (RfScoringController, backend), so the call is
     // skipped rather than made and ignored — rfResult is built locally in
     // the exact "did not run" shape the endpoint used to return, and
-    // everything downstream (missingRf, consensusScore, triagePayload's rf*
+    // everything downstream (missingRf, triagePayload's rf*
     // fields) already handles that shape correctly, unchanged.
     //
     // Revert: restore the extractRfFeatures(...) call and the api.post to
@@ -226,11 +226,10 @@ export function useAutoTriage() {
       ...missingRf.map(m => m.toLowerCase()),
     ])].map(m => missingC.find(x => x.toLowerCase() === m) || missingRf.find(x => x.toLowerCase() === m) || m);
 
-    // Client-side estimate used only to build the action plan below. The backend's consensus is taken from
-    // the in-house deterministic model (the risk of record), and claudeResult.risk_score is that model's score
-    // in the stored JSON; the RF term is always empty now that RF is disabled.
-    const consensusScore = Math.max(claudeResult.risk_score ?? 0, rfResult.riskScore ?? 0);
-    const hasAcuteAlert  = !!(claudeResult.acute_alert_detail || consensusScore >= 85);
+    // Used only to build the action plan below. The backend's consensus is taken from the in-house
+    // deterministic model (the risk of record), and claudeResult.risk_score is that model's score in the
+    // stored JSON. RF is disabled, so it contributes nothing.
+    const hasAcuteAlert = !!(claudeResult.acute_alert_detail || (claudeResult.risk_score ?? 0) >= 85);
 
     // Build action plan — same shape ActionPlanTab renders
     const partialTriage = {
