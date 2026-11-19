@@ -80,7 +80,7 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       # An unset secret is an empty string in GitHub expressions, and `vercel pull`
       # with an empty project id fails several minutes later with a message about
