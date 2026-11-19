@@ -74,3 +74,7 @@ tests/results/
 # extraction-accuracy run output and the baseline downloaded for comparison
 /tests/results/
 /tests/baseline/
+
+# Code archives and backup configs do not belong in the repo (audit F-41)
+/src.zip
+*.zip
