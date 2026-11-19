@@ -4,6 +4,8 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { healthRecordAPI } from '../../services/api';
+import { extractPdfText } from '../../utils/pdfText';
+import { extractReportDate } from '../../utils/reportDate';
 import { useAutoTriage, useInflightTriage, TRIAGE_STAGES, isScanImage } from './useAutoTriage';
 import PhotoQualityNotice, { usePhotoQuality } from './PhotoQualityNotice';
 import PhotoCapture from './PhotoCapture';
@@ -149,6 +151,15 @@ function UploadModal({ patientId, patient, onClose, onUploaded }) {
   const photoProblems = usePhotoQuality(file, recordType);
   const [capturing, setCapturing] = useState(false);
 
+  // The test date is read from the picked report (utils/reportDate.js, as on the patient upload page). It only
+  // ever fills an empty field or replaces the previous suggestion: a date the navigator typed is never overwritten,
+  // and a result from an earlier pick is ignored.
+  const dateEditedRef = useRef(false);
+  const pickRef = useRef(0);
+  const suggestionRef = useRef(null);
+  const drawDateRef = useRef(drawDate);
+  drawDateRef.current = drawDate;
+
   // Lock body scroll when modal open — iOS Safari needs both overflow AND position
   useEffect(() => {
     const scrollY = window.scrollY;
@@ -178,6 +189,31 @@ function UploadModal({ patientId, patient, onClose, onUploaded }) {
     }
     setFile(f);
     setError('');
+    pickRef.current += 1;
+    suggestTestDate(f, pickRef.current); // not awaited: never holds up the pick
+  };
+
+  // Never throws: no date, a scanned PDF, an unreadable file or any error is just "no suggestion".
+  const suggestTestDate = async (f, pick) => {
+    let found = null;
+    try {
+      const isPdf = f.type === 'application/pdf' || /\.pdf$/i.test(f.name || '');
+      const text = isPdf ? await extractPdfText(f, { maxPages: 2 }) : '';
+      found = extractReportDate(text, f.name, { dob: patient?.dateOfBirth });
+    } catch {
+      found = null;
+    }
+    if (pick !== pickRef.current || dateEditedRef.current) return;
+    const previous = suggestionRef.current;
+    const current = drawDateRef.current;
+    if (current !== '' && current !== previous) return;
+    if (found) {
+      suggestionRef.current = found.date;
+      setDrawDate(found.date);
+    } else if (previous) {
+      suggestionRef.current = null;
+      setDrawDate('');
+    }
   };
 
   const handleSubmit = async () => {
@@ -316,7 +352,7 @@ function UploadModal({ patientId, patient, onClose, onUploaded }) {
             <div>
               <label className="form-label" htmlFor="upload-draw-date">Test / Visit Date *</label>
               <input id="upload-draw-date" type="date" className="form-input" value={drawDate}
-                onChange={e => setDrawDate(e.target.value)}
+                onChange={e => { dateEditedRef.current = true; setDrawDate(e.target.value); }}
                 max={new Date().toISOString().split('T')[0]}
                 style={{ width: '100%' }} />
             </div>
