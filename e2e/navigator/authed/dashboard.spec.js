@@ -17,5 +17,6 @@ test('dashboard loads for a logged-in navigator', async ({ page }) => {
 
   await page.goto('/dashboard');
   await expect(page).toHaveURL(/dashboard/);
-  await expect(page.locator('.page-header, h1')).toBeVisible();
+  // The dashboard opens with a greeting banner (not a .page-header or an h1).
+  await expect(page.getByText(/^Good (morning|afternoon|evening),/)).toBeVisible();
 });

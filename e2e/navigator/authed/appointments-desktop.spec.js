@@ -52,8 +52,12 @@ const APPOINTMENTS = NAMES.map((patientName, i) => ({
   status: STATUSES[i % STATUSES.length],
 }));
 
-const CHIPS = ['All', 'Scheduled', 'Confirmed', 'Completed', 'Cancelled', 'No-show'];
-const CHIP_STATUS = { Scheduled: 'SCHEDULED', Confirmed: 'CONFIRMED', Completed: 'COMPLETED', Cancelled: 'CANCELLED', 'No-show': 'NO_SHOW' };
+// The clinic-visit statuses (Arrived, In consultation) sit between Confirmed and Completed; none of the stubbed rows has one.
+const CHIPS = ['All', 'Scheduled', 'Confirmed', 'Arrived', 'In consultation', 'Completed', 'Cancelled', 'No-show'];
+const CHIP_STATUS = {
+  Scheduled: 'SCHEDULED', Confirmed: 'CONFIRMED', Arrived: 'ARRIVED', 'In consultation': 'IN_CONSULTATION',
+  Completed: 'COMPLETED', Cancelled: 'CANCELLED', 'No-show': 'NO_SHOW',
+};
 
 function json(route, body) {
   return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });

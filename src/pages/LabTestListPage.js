@@ -260,6 +260,8 @@ export default function LabTestListPage() {
               const orderId  = t.partnerOrderId || t.partner?.orderId;
               const plan     = t.planDisplayName || t.plan || t.planName;
               const metaTail = [orderId, createdLabel(t)].filter(Boolean).join(' · ');
+              // The line under the name: the partner order ID on desktop only, then the patient code and phone.
+              const contact  = [displayPatientCode(t.patientCode), t.patientPhone].filter(Boolean).join(' · ');
               // partnerOrderSyncedAt is when Thyrocare actually learned about
               // this order — for a synced order (see handleSyncToPartner)
               // that's well after t.createdAt (the LOCAL order's original,
@@ -283,9 +285,11 @@ export default function LabTestListPage() {
                   <span className="avatar avatar--t2 mlist-desktop-only" aria-hidden="true">{initials(t.patientName)}</span>
                   <div className="patient-cell__text">
                   <div className="lab-mlist-name">{t.patientName || '—'}</div>
-                  <div className="lab-mlist-sub">
-                    {orderId && <span className="mono mlist-desktop-only" title="Thyrocare partner order ID">{orderId} · </span>}
-                    {[displayPatientCode(t.patientCode), t.patientPhone].filter(Boolean).join(' · ')}
+                  {/* Without a code or phone the line holds only the desktop-only order ID, so it is hidden on phones
+                      (:empty can no longer do it) rather than leaving a blank line under the name. */}
+                  <div className={`lab-mlist-sub${contact ? '' : ' lab-mlist-sub--no-contact'}`}>
+                    {orderId && <span className="mono mlist-desktop-only" title="Thyrocare partner order ID">{orderId}{contact ? ' · ' : ''}</span>}
+                    {contact}
                   </div>
                   </div>
                   </div>

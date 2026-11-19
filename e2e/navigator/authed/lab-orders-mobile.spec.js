@@ -171,11 +171,12 @@ test.describe('Lab Tests list — phone layout', () => {
     await openList(page);
 
     const sub = i => rows(page).nth(i).locator('.lab-mlist-sub');
-    await expect(sub(0)).toHaveText('PRV-7K3M9Q · +91 98765 43211');
-    await expect(sub(1)).toHaveText('+91 98765 43212'); // null code
-    await expect(sub(2)).toHaveText('+91 98765 43213'); // stored "PRV-" + UUID dropped
-    await expect(sub(6)).toHaveText('');                // no code, no phone
-    await expect(sub(6)).toBeHidden();
+    // The partner order ID sits in this line too, in a desktop-only span: useInnerText compares what a phone shows.
+    const seenText = { useInnerText: true };
+    await expect(sub(0)).toHaveText('PRV-7K3M9Q · +91 98765 43211', seenText);
+    await expect(sub(1)).toHaveText('+91 98765 43212', seenText); // null code
+    await expect(sub(2)).toHaveText('+91 98765 43213', seenText); // stored "PRV-" + UUID dropped
+    await expect(sub(6)).toBeHidden();                            // no code, no phone: no blank line (its order ID is desktop-only)
     // Not repeated in a title or aria attribute.
     await expect(page.locator('[title*="PRV-7K3M9Q"], [aria-label*="PRV-7K3M9Q"]')).toHaveCount(0);
 
@@ -309,7 +310,8 @@ test.describe('Lab Tests list — phone layout', () => {
 
     const group = page.getByRole('group', { name: 'Filter by status' });
     const chips = group.getByRole('button');
-    await expect(chips).toHaveText(['All Status', 'Ordered', 'Collected', 'Completed', 'Cancelled']);
+    // The counts are part of the chip text (All, Ordered and Completed carry one).
+    await expect(chips).toHaveText([/^All\d*$/, /^Ordered\d*$/, 'Collected', /^Completed\d*$/, 'Cancelled']);
     await expect(chips.first()).toHaveAttribute('aria-pressed', 'true');
     const tops = new Set();
     for (const chip of await chips.all()) {
@@ -363,7 +365,8 @@ test.describe('Lab Tests list — desktop layout unchanged', () => {
     await openList(page);
 
     await expect(page.locator('.lab-mlist thead th')).toHaveText(
-      ['Order ID', 'Patient', 'Plan', 'Tests', 'Price', 'Created', 'Status', 'Actions'],
+      // The partner order ID lives in the patient cell now (below), not in a column of its own.
+      ['Patient', 'Plan', 'Tests', 'Created', 'Price', 'Status', 'Actions'],
     );
     for (const row of await rows(page).all()) {
       expect(await row.evaluate(el => getComputedStyle(el).display)).toBe('table-row');
@@ -372,23 +375,26 @@ test.describe('Lab Tests list — desktop layout unchanged', () => {
     const first = rows(page).first();
     expect(await first.locator('.lab-mlist-name').evaluate(el => getComputedStyle(el).fontWeight)).toBe('700');
     expect(await first.locator('.lab-mlist-sub').evaluate(el => getComputedStyle(el).fontSize)).toBe('11px');
-    await expect(first.locator('.lab-mlist-sub')).toHaveText('PRV-7K3M9Q · +91 98765 43211');
-    await expect(rows(page).nth(1).locator('.lab-mlist-sub')).toHaveText('+91 98765 43212');
+    // On desktop the line starts with the partner order ID (when the order has one), then the code and phone.
+    await expect(first.locator('.lab-mlist-sub')).toHaveText(/(^|· )PRV-7K3M9Q · \+91 98765 43211$/);
+    await expect(rows(page).nth(1).locator('.lab-mlist-sub')).toHaveText(/(^|· )\+91 98765 43212$/);
     // Raw, uppercase status, as before.
     await expect(first.locator('.badge')).toHaveText('ORDERED', { useInnerText: true });
 
     // Phone-only pieces hidden; the desktop buttons are there.
     await expect(page.getByTestId('lab-order-row-link').filter({ visible: true })).toHaveCount(0);
-    await expect(page.locator('.lab-mlist .mlist-menu-wrap').filter({ visible: true })).toHaveCount(0);
+    // (Desktop has its own, smaller "⋯ → View patient" menu; only the phone one must be hidden.)
+    await expect(page.locator('.lab-mlist .mlist-menu-wrap.mlist-phone-only').filter({ visible: true })).toHaveCount(0);
     await expect(page.locator('.lab-mlist-meta').filter({ visible: true })).toHaveCount(0);
-    await expect(page.getByRole('button', { name: 'View order →' })).toHaveCount(ORDERS.filter(o => o.partnerOrderId).length);
-    await expect(page.getByRole('button', { name: 'Patient →' })).toHaveCount(ORDERS.length);
+    // Desktop actions: an icon button that opens the order (one per synced order) and a "⋯ → View patient" menu per row.
+    await expect(page.getByRole('button', { name: /^Open lab order for / })).toHaveCount(ORDERS.filter(o => o.partnerOrderId).length);
+    await expect(page.getByRole('button', { name: /^More actions for / })).toHaveCount(ORDERS.filter(o => o.patientId).length);
     await expect(page.getByRole('button', { name: 'Sync to Thyrocare' })).toHaveCount(1);
-    await expect(page.getByRole('button', { name: '+ Create Lab Test' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'New lab test' })).toBeVisible();
     await expectNoSystemIds(page);
 
-    // "View order →" still opens the order (a GET, stubbed).
-    await page.getByRole('button', { name: 'View order →' }).first().click();
+    // The open button still opens the order (a GET, stubbed).
+    await page.getByRole('button', { name: /^Open lab order for / }).first().click();
     await expect(page).toHaveURL(/\/lab-tests\/orders\/VL8812041$/);
   });
 });

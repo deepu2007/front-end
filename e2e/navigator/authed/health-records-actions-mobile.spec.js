@@ -33,7 +33,7 @@ const RECORDS = [
       labName: 'E2E Lab Triaged', hasExtractedText: true,
       latestTriage: { consensusRiskLevel: 'LOW', hasAcuteAlert: false },
     },
-    actions: ['View Report', 'Re-run', 'Download', 'Edit record', 'Delete record'],
+    actions: ['View Triage', 'Re-run', 'Download', 'Edit record', 'Delete record'],
   },
   {
     record: {

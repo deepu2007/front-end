@@ -244,7 +244,8 @@ test.describe('Recommendation and Escalations, Notes tab — phone layout', () =
     await expect(rows(page)).toHaveCount(NOTES.length);
     await rows(page).nth(2).tap();
     await expect(page).toHaveURL(/\/patients\/e2e-np-3$/);
-    expect(seen.some(p => /\/patients\/e2e-np-3$/.test(p)), 'patient detail request').toBe(true);
+    // The URL changes before the page has sent its requests, so poll rather than check once.
+    await expect.poll(() => seen.some(p => /\/patients\/e2e-np-3$/.test(p)), { message: 'patient detail request' }).toBe(true);
   });
 
   for (const theme of ['LIGHT', 'DARK']) {

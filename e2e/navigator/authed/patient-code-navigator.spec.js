@@ -62,8 +62,9 @@ test.describe('Patient code — navigator portal', () => {
     writes = await stubApi(page, staffRoutes({ theme: 'LIGHT' }));
     await page.setViewportSize(DESKTOP);
     await openAppointments(page);
-    await expect(page.locator('tr.mlist-row', { hasText: 'Aarav Stub' }).locator('.mlist-c-main .mono')).toHaveText(CODE);
-    await expect(page.locator('tr.mlist-row', { hasText: nullName }).locator('.mlist-c-main .mono')).toHaveText('');
+    // The code is the muted line under the patient's name (.appts-sub).
+    await expect(page.locator('tr.mlist-row', { hasText: 'Aarav Stub' }).locator('.mlist-c-main .appts-sub')).toHaveText(CODE);
+    await expect(page.locator('tr.mlist-row', { hasText: nullName }).locator('.mlist-c-main .appts-sub')).toHaveText('');
     await expectNoBuiltIds(page);
   });
 
