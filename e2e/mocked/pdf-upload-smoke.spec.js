@@ -116,7 +116,7 @@ async function applyCsp(page) {
   });
 }
 
-async function uploadReport(page, api, name, buffer) {
+async function uploadReport(page, api, name, buffer, { autoDate } = {}) {
   await page.goto(`/patients/${PATIENT}?tab=Health%20Records`);
   const crashed = page.getByText('Previu could not load this page');
   const upload = page.getByRole('button', { name: '+ Upload Document' });
@@ -130,7 +130,15 @@ async function uploadReport(page, api, name, buffer) {
   // The modal's fields are reachable by their labels (accessible names).
   await expect(page.getByLabel('Lab / Hospital')).toBeVisible();
   await expect(page.getByLabel('Notes (optional)')).toBeVisible();
-  await page.getByLabel('Test / Visit Date').fill('2026-01-04');
+  const testDate = page.getByLabel('Test / Visit Date');
+  if (autoDate) {
+    // The report names its collection date, so the field fills itself; the test does not type one.
+    await expect(testDate).toHaveValue(autoDate, { timeout: 15000 });
+  } else {
+    // No readable date (scan, corrupt file): the field stays empty and the navigator types it.
+    await expect(testDate).toHaveValue('');
+    await testDate.fill('2026-01-04');
+  }
   await page.getByRole('button', { name: '⬆ Upload Document' }).click();
 }
 
@@ -145,7 +153,7 @@ test.describe('PDF upload smoke (pdf.js in the production bundle)', () => {
   test('text PDF: pdf.js extracts the report text in the browser and the app sends it on', async ({ page, api, browser }) => {
     const files = await makeFiles(browser);
     const watch = await watchPage(page);
-    await uploadReport(page, api, 'report.pdf', files.text);
+    await uploadReport(page, api, 'report.pdf', files.text, { autoDate: '2026-01-04' });
 
     const patch = await api.waitForCall('PATCH', /extracted-text$/, { timeout: 20000 });
     expect(patch.path).toBe(`/patients/${PATIENT}/health-records/${RECORD_ID}/extracted-text`);
@@ -171,6 +179,19 @@ test.describe('PDF upload smoke (pdf.js in the production bundle)', () => {
     expect(watch.errors).toEqual([]);
     // The report fonts are non-blocking (media=print) until downloaded, then switched on without an inline handler.
     await expect.poll(() => page.evaluate(() => document.getElementById('report-fonts')?.media)).toBe('all');
+  });
+
+  test('test date: a date the navigator typed is never replaced by the next report\'s date', async ({ page, api, browser }) => {
+    const files = await makeFiles(browser);
+    await page.goto(`/patients/${PATIENT}?tab=Health%20Records`);
+    await page.getByRole('button', { name: '+ Upload Document' }).click();
+    const testDate = page.getByLabel('Test / Visit Date');
+    await page.locator('input[type="file"]').setInputFiles({ name: 'a.pdf', mimeType: 'application/pdf', buffer: files.text });
+    await expect(testDate).toHaveValue('2026-01-04', { timeout: 15000 });
+    await testDate.fill('2026-02-10'); // the navigator takes over the field
+    await page.locator('input[type="file"]').setInputFiles({ name: 'b.pdf', mimeType: 'application/pdf', buffer: files.text });
+    await page.waitForTimeout(3000); // long enough for the second extraction to finish
+    await expect(testDate).toHaveValue('2026-02-10');
   });
 
   test('scanned PDF: no text layer, handed to the server scan reader without crashing', async ({ page, api, browser }) => {
