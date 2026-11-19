@@ -78,12 +78,15 @@ test.describe('trend cards', () => {
     await expect(card(page, 'spo2-temp').locator('.prec-chart__sum .sr-only')).toContainText('SpO₂ low');
   });
 
-  test('one reading: each card draws a single point and says "Not enough readings to show a trend"', async ({ page, api }) => {
+  test('one reading: no chart is drawn, each card says "Not enough readings to show a trend"', async ({ page, api }) => {
     await openVitals(page, api, { vitalsList: [reading(3, { systolic: 120, diastolic: 80, pulse: 70, weightKg: 70, spo2: 98, temperatureC: 36.8 })] });
     for (const name of ['bp', 'weight', 'pulse', 'spo2-temp']) await expect(card(page, name)).toContainText('Not enough readings to show a trend');
-    await expect(card(page, 'bp').locator('svg polyline')).toHaveCount(0); // no line from one point
-    await expect(card(page, 'weight').locator('svg circle')).toHaveCount(1);
-    await expect(card(page, 'bp').locator('.prec-chart__axis--one')).toHaveText(/\d{1,2} \w{3}/);
+    // One reading is a value, not a trend (VitalsTab): no line, no dot, no chart image, no date axis.
+    for (const name of ['bp', 'weight', 'pulse', 'spo2-temp']) {
+      await expect(card(page, name).locator('svg polyline, svg circle')).toHaveCount(0);
+      await expect(card(page, name).getByRole('img')).toHaveCount(0);
+      await expect(card(page, name).locator('.prec-chart__axis')).toHaveCount(0);
+    }
     await expect(card(page, 'bp').locator('.prec-chart__sum')).not.toContainText('since');
   });
 
@@ -99,7 +102,8 @@ test.describe('trend cards', () => {
     await expect(card(page, 'pulse')).toContainText('Nothing recorded.');
     await expect(card(page, 'spo2-temp')).toContainText('Nothing recorded.');
     await expect(card(page, 'weight')).toContainText('70 kg');
-    await expect(L.vitalsPanel(page).getByRole('img'), 'only cards with data are images').toHaveCount(1);
+    // The one reading has a single weight, and a single reading draws no chart, so there is no image at all.
+    await expect(L.vitalsPanel(page).getByRole('img'), 'a single reading is not drawn as a chart').toHaveCount(0);
   });
 
   test('at most 12 points are plotted, while the table lists all readings', async ({ page, api }) => {
