@@ -81,7 +81,7 @@ jobs:
 
       - name: Upload results
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: extraction-accuracy-${{ inputs.label || 'run' }}-${{ github.run_number }}
           path: tests/results/extraction-accuracy.*
@@ -90,7 +90,7 @@ jobs:
 
       - name: Save as baseline
         if: ${{ inputs.save_as_baseline }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: extraction-baseline
           path: tests/results/extraction-accuracy.json
