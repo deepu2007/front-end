@@ -99,16 +99,12 @@ function mockFlow(api) {
 function watchPage(page) {
   const w = { errors: [], csp: [], workerResponses: [], workerFailures: [] };
   page.on('pageerror', (e) => w.errors.push(String(e)));
-  // Ignored: our own 501s, blocked third-party loads, and the known inline onload on the report-fonts <link> in
-  // public/index.html, which the production CSP blocks (script-src-attr); unrelated to PDFs, tracked separately.
-  page.on('console', (m) => { if (m.type() === 'error' && !/UNMOCKED|status of 501|Failed to load resource|inline event handler/.test(m.text())) w.errors.push(m.text()); });
+  // Ignored: our own 501s and blocked third-party loads. A CSP violation (inline handlers included) is NOT ignored.
+  page.on('console', (m) => { if (m.type() === 'error' && !/UNMOCKED|status of 501|Failed to load resource/.test(m.text())) w.errors.push(m.text()); });
   page.on('response', (r) => { if (/pdf\.worker/.test(r.url())) w.workerResponses.push({ url: r.url(), status: r.status(), type: r.headers()['content-type'] || '' }); });
   page.on('requestfailed', (r) => { if (/pdf\.worker/.test(r.url())) w.workerFailures.push(r.url()); });
   return page.addInitScript(() => {
-    document.addEventListener('securitypolicyviolation', (e) => {
-      if (e.violatedDirective === 'script-src-attr') return; // the report-fonts onload, see above
-      (window.__csp = window.__csp || []).push(`${e.violatedDirective} ${e.blockedURI}`);
-    });
+    document.addEventListener('securitypolicyviolation', (e) => { (window.__csp = window.__csp || []).push(`${e.violatedDirective} ${e.blockedURI}`); });
   }).then(() => w);
 }
 
@@ -131,8 +127,10 @@ async function uploadReport(page, api, name, buffer) {
   }
   await upload.click();
   await page.locator('input[type="file"]').setInputFiles({ name, mimeType: 'application/pdf', buffer });
-  // The modal's label has no htmlFor, so getByLabel cannot reach the input; take the input beside the label.
-  await page.getByText('Test / Visit Date').locator('xpath=..').locator('input[type="date"]').fill('2026-01-04');
+  // The modal's fields are reachable by their labels (accessible names).
+  await expect(page.getByLabel('Lab / Hospital')).toBeVisible();
+  await expect(page.getByLabel('Notes (optional)')).toBeVisible();
+  await page.getByLabel('Test / Visit Date').fill('2026-01-04');
   await page.getByRole('button', { name: '⬆ Upload Document' }).click();
 }
 
@@ -140,6 +138,8 @@ test.describe('PDF upload smoke (pdf.js in the production bundle)', () => {
   test.beforeEach(async ({ page, api }) => {
     mockFlow(api);
     await applyCsp(page);
+    // Google Fonts is aborted by the mock backend; answer the report-fonts stylesheet so its load event can fire.
+    await page.route(/fonts\.googleapis\.com/, (r) => r.fulfill({ status: 200, contentType: 'text/css', body: '/* stub */' }));
   });
 
   test('text PDF: pdf.js extracts the report text in the browser and the app sends it on', async ({ page, api, browser }) => {
@@ -169,6 +169,8 @@ test.describe('PDF upload smoke (pdf.js in the production bundle)', () => {
     }
     expect(await page.evaluate(() => window.__csp || [])).toEqual([]);
     expect(watch.errors).toEqual([]);
+    // The report fonts are non-blocking (media=print) until downloaded, then switched on without an inline handler.
+    await expect.poll(() => page.evaluate(() => document.getElementById('report-fonts')?.media)).toBe('all');
   });
 
   test('scanned PDF: no text layer, handed to the server scan reader without crashing', async ({ page, api, browser }) => {
