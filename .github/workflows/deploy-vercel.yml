@@ -216,7 +216,7 @@ jobs:
       # a single link that always points at the latest preview.
       - name: Comment preview URL on the PR
         if: github.event_name == 'pull_request'
-        uses: actions/github-script@v7
+        uses: actions/github-script@v9
         env:
           PREVIEW_URL: ${{ steps.deploy.outputs.url }}
         with:
