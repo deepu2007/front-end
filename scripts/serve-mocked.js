@@ -13,6 +13,8 @@ const PORT = Number(process.argv[2] || process.env.PORT || 4173);
 
 const TYPES = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
+  // pdf.js 4 ships its worker as .mjs; browsers refuse a module worker served as application/octet-stream.
+  '.mjs': 'text/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.svg': 'image/svg+xml',
   '.png': 'image/png', '.jpg': 'image/jpeg', '.ico': 'image/x-icon', '.woff2': 'font/woff2',
   '.woff': 'font/woff', '.txt': 'text/plain', '.map': 'application/json',
