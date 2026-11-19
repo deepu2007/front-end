@@ -1,9 +1,13 @@
 name: Doctor Portal Integration Tests
 
+# Logs in to the QA backend with real QA accounts (the secrets below), so it runs on main, nightly and by hand, never on
+# pull requests: a PR can edit these tests and would run them with the secrets in the environment. The mocked UI suite
+# (mocked-e2e.yml) is the secret-free check for pull requests.
+permissions:
+  contents: read
+
 on:
   push:
-    branches: [main]
-  pull_request:
     branches: [main]
   # Run on a schedule — catches backend regressions even without a frontend push
   schedule:

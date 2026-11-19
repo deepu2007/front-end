@@ -200,11 +200,11 @@ test.describe('vitals tab', () => {
     await expect(rows.nth(3)).toContainText('Navigator · Dr. Nair');
   });
 
-  test('one reading: a single point and "Not enough readings"', async ({ page, api }) => {
+  test('one reading: no chart, just "Not enough readings"', async ({ page, api }) => {
     await openRecord(page, api, { vitalsList: [F.vitalsReading({ systolic: 120, diastolic: 80, pulse: 70, weightKg: 70, measuredAt: F.localDateTime(60) })] });
     await L.tab(page, 'Vitals').click();
     await expect(page.getByTestId('chart-bp')).toContainText('Not enough readings to show a trend');
-    await expect(page.getByTestId('chart-bp').locator('circle')).toHaveCount(2);
+    await expect(page.getByTestId('chart-bp').locator('circle, polyline')).toHaveCount(0); // one reading draws no chart
   });
 
   test('"Visit →" switches to that visit in the Visits tab, expanded', async ({ page, api }) => {

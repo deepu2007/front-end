@@ -22,9 +22,13 @@
 //
 // Trade-off worth knowing: testing the stable deployment means these tests
 // verify the app as currently deployed, not this branch's own uncommitted
-// frontend changes. A Vercel PR-preview URL (already allowed by SecurityConfig's
-// CORS wildcard for *-previu-health.vercel.app) would cover both — left as a
-// follow-up since it needs CI to discover that per-PR URL first.
+// frontend changes. Do NOT "fix" that by pointing this config at a PR preview
+// URL: the setup projects type the real QA passwords into the login page of
+// whatever site is under test, so a PR's own code would receive them. A pull
+// request is covered by the mocked suite instead (playwright.mocked.config.js,
+// the "UI Tests (mocked)" workflow): this commit's build, every API call
+// mocked, no secrets. This config runs after the QA deploy of a push to main,
+// nightly and by hand (e2e.yml).
 //
 // Auth: each portal logs in once via its *.setup.js project and saves the
 // resulting session to e2e/.auth/<portal>.json (gitignored). Specs under

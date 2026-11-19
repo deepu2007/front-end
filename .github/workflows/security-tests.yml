@@ -29,10 +29,11 @@ name: Security Tests
 #     PATIENT_B_PHONE/PATIENT_B_PASSWORD, SUPPORT_EMAIL/PASSWORD, etc. — same
 #     secret names security-tests/.env.example documents, no SECURITY_TESTS_
 #     prefix.
+#
+# Like integration.yml it uses real QA accounts, so it does not run on pull requests (a PR can edit the tests and
+# would run them with those secrets): main, nightly and by hand only.
 on:
   push:
-    branches: [main]
-  pull_request:
     branches: [main]
   schedule:
     # This now tests whatever is CURRENTLY DEPLOYED on QA/UAT, not the exact

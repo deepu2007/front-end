@@ -50,6 +50,10 @@ still gets full coverage of the logged-out flows.
 
 - `npx playwright show-report` opens the HTML report (screenshots, video,
   and a full trace for anything that failed) after a local run.
+- Which suite runs where: **pull requests** run the mocked suite only (`.github/workflows/mocked-e2e.yml`: this
+  commit's build, every API call mocked, no secrets). The deployed-site suite below (`e2e.yml`) logs in with real QA
+  accounts, so it runs only after the QA deploy of a push to `main`, nightly and by hand, never on a pull request and
+  never against a PR preview. `integration.yml` and `security-tests.yml` follow the same rule.
 - In CI (`.github/workflows/e2e.yml`), the report and traces are uploaded as
   a build artifact on failure — download it from the failed Actions run.
 - `npx playwright test --ui` is the fastest way to watch a spec execute

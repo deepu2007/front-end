@@ -1,0 +1,63 @@
+name: UI Tests (mocked)
+
+# The browser suite that is SAFE to run on pull requests: it builds THIS commit and serves it locally, and every
+# API call is answered by an in-test mock (e2e/mocked/mockApi.js; an unmocked request fails the test). It needs no
+# secrets, no QA account and no network access to a backend, so a pull request's own code can be exercised without
+# ever being handed a credential.
+#
+# That is deliberate. The deployed-site suite (e2e.yml) and the integration/security suites log in with real QA
+# accounts; those must never run PR code (a preview of the PR would receive the typed password, and a PR can edit
+# the specs themselves). They run on main, on a schedule and by hand only.
+#
+# Do not give this workflow any secret or credential: it runs the code of the pull request.
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  mocked:
+    name: Run mocked UI suite
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Node 20
+        uses: actions/setup-node@v7
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install Playwright browsers
+        run: npx playwright install --with-deps chromium
+
+      # scripts/ensure-build.js builds ./build (without REACT_APP_API_URL, so the app uses its default API origin,
+      # which the mock answers) and then playwright.mocked.config.js serves it on 127.0.0.1:4173.
+      - name: Run mocked UI tests
+        run: npm run test:e2e:mocked -- --trace off
+
+      - name: Upload report
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-report-mocked
+          path: |
+            playwright-report-mocked/
+            test-results-mocked/
+          retention-days: 7
+          if-no-files-found: ignore
