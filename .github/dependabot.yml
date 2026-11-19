@@ -11,8 +11,10 @@ updates:
       minor-and-patch:
         update-types: [minor, patch]
     ignore:
-      # CRA is on its way out (Vite decision pending); its majors would not help and break the build.
-      - dependency-name: react-scripts
+      # No automatic major-version PRs for npm. A major (React 19, react-router 7, pdfjs-dist 6, ...) is a migration
+      # to plan and test, not a weekly bump; raise one by hand when we decide to do it. This only filters version
+      # updates: Dependabot security updates for a vulnerable package are separate and still open PRs.
+      - dependency-name: '*'
         update-types: [version-update:semver-major]
 
   - package-ecosystem: github-actions
