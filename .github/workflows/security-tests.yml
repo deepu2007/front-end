@@ -46,6 +46,13 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+# The wait step and the manual-run cooldown both list workflow runs through the API, which needs actions: read.
+# Without this the token only has the repository's restricted defaults and every run died on its first step with
+# "403 Resource not accessible by integration", before a single security test ran.
+permissions:
+  contents: read
+  actions: read
+
 jobs:
   security:
     runs-on: ubuntu-latest

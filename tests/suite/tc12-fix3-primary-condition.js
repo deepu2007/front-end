@@ -44,8 +44,11 @@ export async function run() {
 
     assert(summary.primaryCondition,
       `primaryCondition is null for patient ${p.id} who has triage history`);
-    assert(summary.primaryCondition.length <= 63,
-      `primaryCondition exceeds 60 chars: "${summary.primaryCondition}"`);
+    // Since the backend's "flagged markers" change (PreviuAgenticPlatform #360, Nov 2026) the value is the report's
+    // flagged markers, "A, B, C +N more" (or "No flagged markers"), not the first 60 characters of prose, so it can be as
+    // long as three marker names. The contract is the 150-character primary_condition column (Patient.java).
+    assert(summary.primaryCondition.length <= 150,
+      `primaryCondition exceeds 150 chars: "${summary.primaryCondition}"`);
     assert(!summary.primaryCondition.includes('**'),
       `primaryCondition contains markdown: "${summary.primaryCondition}"`);
   });

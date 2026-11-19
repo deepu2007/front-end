@@ -6461,11 +6461,11 @@ tr.row-link:focus-visible { outline: 2px solid var(--teal); outline-offset: -2px
 @media (max-width: 768px) {
   .mlist-header.ctc-mlist-header .page-title {
     overflow: hidden;
-    font-size: 20px;
+    font-size: 19px;   /* 20px left a 390px phone 6px short once the button read "Add screening": the title was cut off */
     white-space: nowrap;
     text-overflow: ellipsis;
   }
-  .mlist-header.ctc-mlist-header .btn.mlist-primary { padding: 0 12px; }
+  .mlist-header.ctc-mlist-header .btn.mlist-primary { padding: 0 10px; }
 
   /* Row, one grid: initials | name | chip | chevron, with the detail and
      cases lines under the name running on under the chip, so a wide chip
@@ -6612,7 +6612,8 @@ tr.row-link:focus-visible { outline: 2px solid var(--teal); outline-offset: -2px
     color: var(--text-muted);
   }
   .lab-mlist .lab-mlist-sub { grid-area: sub; }
-  .lab-mlist .lab-mlist-sub:empty { display: none; }
+  .lab-mlist .lab-mlist-sub:empty,
+  .lab-mlist .lab-mlist-sub--no-contact { display: none; }
   /* Plan clips first; the order ID and date after it stay whole. */
   .lab-mlist .lab-mlist-meta { grid-area: meta; display: flex; }
   .lab-mlist .lab-mlist-meta-plan {

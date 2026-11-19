@@ -110,7 +110,9 @@ test.describe("Today's clinic", () => {
 
     await page.getByRole('button', { name: 'Record vitals for Diya Stub' }).click();
     const dialog = page.getByRole('dialog', { name: 'Record vitals' });
-    await expect(dialog.getByText(/Previous reading/)).toContainText('118/76');
+    // The label ("Previous reading") and the numbers are separate elements inside .vitals-prev.
+    await expect(dialog.locator('.vitals-prev')).toContainText('Previous reading');
+    await expect(dialog.locator('.vitals-prev')).toContainText('118/76');
 
     // Systolic alone is an error; out of range is an error.
     await dialog.getByLabel(/Systolic BP/).fill('150');
