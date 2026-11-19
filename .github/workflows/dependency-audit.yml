@@ -1,0 +1,45 @@
+name: Dependency Audit
+
+# Fails when a high/critical npm advisory affects a package that ships to users
+# (axios, dompurify, pdfjs-dist, react, ...). Build-tool findings under
+# react-scripts are ignored on purpose; see scripts/audit-runtime.js.
+#
+# New advisories appear without any code change, so this also runs weekly:
+# a red scheduled run means "a shipped dependency just got an advisory".
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  schedule:
+    - cron: '30 4 * * 1'   # Mondays 04:30 UTC = 10:00 IST
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    name: Audit shipped dependencies
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      # --ignore-scripts: nothing here needs native builds (canvas etc.), and it keeps the audit job fast.
+      - name: Install
+        run: npm ci --ignore-scripts
+
+      - name: Audit shipped dependencies
+        run: node scripts/audit-runtime.js

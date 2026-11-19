@@ -1,0 +1,21 @@
+version: 2
+updates:
+  # One grouped PR per week for minor/patch bumps; majors arrive one per PR so they can be reviewed alone.
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
+    ignore:
+      # CRA is on its way out (Vite decision pending); its majors would not help and break the build.
+      - dependency-name: react-scripts
+        update-types: [version-update:semver-major]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
