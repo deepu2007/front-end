@@ -34,7 +34,13 @@ const loadPdfJs = () => {
  */
 export const extractPdfText = async (file, { maxPages } = {}) => {
   const lib = await loadPdfJs();
-  const pdf = await lib.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise;
+  // Uploaded PDFs are untrusted. isEvalSupported:false closes pdf.js's eval-based font path (arbitrary JS
+  // from a crafted PDF, fixed upstream in 4.2.67); the CSP has no unsafe-eval, this removes the dependency on it.
+  const pdf = await lib.getDocument({
+    data: new Uint8Array(await file.arrayBuffer()),
+    isEvalSupported: false,
+    disableFontFace: true,
+  }).promise;
   try {
     const pages = [];
     const last = maxPages > 0 ? Math.min(pdf.numPages, maxPages) : pdf.numPages;
