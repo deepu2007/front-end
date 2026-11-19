@@ -61,7 +61,7 @@ jobs:
         # "Safety" section) rather than giving a clean signal. 20 minutes is
         # comfortably past the backend's own rate-limit windows.
         if: github.event_name == 'workflow_dispatch'
-        uses: actions/github-script@v7
+        uses: actions/github-script@v9
         with:
           script: |
             const COOLDOWN_MINUTES = 20;
@@ -90,7 +90,7 @@ jobs:
         # "Patient login failed: 429", then every patient test skipped). They start together on every push/PR, so
         # let the integration run finish first; the rate-limit probes then run after it, as they are meant to.
         if: github.event_name != 'schedule'
-        uses: actions/github-script@v7
+        uses: actions/github-script@v9
         with:
           script: |
             const sha = context.payload.pull_request ? context.payload.pull_request.head.sha : context.sha;
