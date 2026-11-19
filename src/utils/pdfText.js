@@ -15,10 +15,10 @@ import { itemsToText } from './pdfTextLines';
 let pdfjsPromise = null;
 const loadPdfJs = () => {
   if (!pdfjsPromise) {
-    pdfjsPromise = import('pdfjs-dist/legacy/build/pdf').then((lib) => {
+    pdfjsPromise = import('pdfjs-dist/legacy/build/pdf.mjs').then((lib) => {
       // Worker is emitted by webpack as a same-origin asset (covered by CSP worker-src 'self').
       lib.GlobalWorkerOptions.workerSrc =
-        new URL('pdfjs-dist/legacy/build/pdf.worker.min.js', import.meta.url).toString();
+        new URL('pdfjs-dist/legacy/build/pdf.worker.min.mjs', import.meta.url).toString();
       return lib;
     }).catch((err) => {
       pdfjsPromise = null; // allow a retry on the next upload
