@@ -314,15 +314,15 @@ function UploadModal({ patientId, patient, onClose, onUploaded }) {
           {/* Date + Lab — FIX: stack on very small screens */}
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 12, marginBottom: 14 }}>
             <div>
-              <label className="form-label">Test / Visit Date *</label>
-              <input type="date" className="form-input" value={drawDate}
+              <label className="form-label" htmlFor="upload-draw-date">Test / Visit Date *</label>
+              <input id="upload-draw-date" type="date" className="form-input" value={drawDate}
                 onChange={e => setDrawDate(e.target.value)}
                 max={new Date().toISOString().split('T')[0]}
                 style={{ width: '100%' }} />
             </div>
             <div>
-              <label className="form-label">Lab / Hospital</label>
-              <input type="text" className="form-input" placeholder="e.g. Metropolis Labs"
+              <label className="form-label" htmlFor="upload-lab-name">Lab / Hospital</label>
+              <input id="upload-lab-name" type="text" className="form-input" placeholder="e.g. Metropolis Labs"
                 value={labName} onChange={e => setLabName(e.target.value)}
                 style={{ width: '100%' }} />
             </div>
@@ -330,8 +330,8 @@ function UploadModal({ patientId, patient, onClose, onUploaded }) {
 
           {/* Notes */}
           <div style={{ marginBottom: 16 }}>
-            <label className="form-label">Notes (optional)</label>
-            <textarea className="form-textarea" style={{ minHeight: 60, width: '100%', boxSizing: 'border-box' }}
+            <label className="form-label" htmlFor="upload-notes">Notes (optional)</label>
+            <textarea id="upload-notes" className="form-textarea" style={{ minHeight: 60, width: '100%', boxSizing: 'border-box' }}
               placeholder="Any context the navigator should know..."
               value={notes} onChange={e => setNotes(e.target.value)} />
           </div>

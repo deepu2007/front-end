@@ -24,10 +24,11 @@
       Report fonts: used only by the AI report modal (TriageReportModal) and the
       printed trajectory report (trajectoryPrintParts), never by the app shell.
       Loaded without blocking first paint — media="print" is ignored for
-      rendering, then switched to "all" once downloaded — so they are ready by
-      the time anyone opens a report, with no FOUT.
+      rendering, then switched to "all" once downloaded (utils/reportFonts.js; an inline
+      onload would be blocked by the CSP) — so they are ready by the time anyone
+      opens a report, with no FOUT.
     -->
-    <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600;700&family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500;1,600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+    <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600;700&family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500;1,600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" media="print" id="report-fonts">
     <noscript><link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600;700&family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500;1,600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet"></noscript>
   </head>
   <body>
