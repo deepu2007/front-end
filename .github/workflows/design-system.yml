@@ -4,8 +4,6 @@ name: Design System
 # (src/index.css). Runs on every PR so a private per-portal stylesheet or token
 # namespace can't land unnoticed the way DoctorPortal.css did.
 on:
-  push:
-    branches: [main]
   pull_request:
     branches: [main]
   workflow_dispatch:

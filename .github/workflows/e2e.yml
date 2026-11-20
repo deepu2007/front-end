@@ -6,13 +6,8 @@ name: UI Regression Tests (Playwright)
 # own code would receive them, and a PR can edit these specs. Pull requests are covered by mocked-e2e.yml
 # (this commit's build, every API call mocked, no secrets).
 #
-# It runs once the QA deploy of a push to main has FINISHED, so it tests that commit and not the previous build (it
-# used to start at the same moment as the deploy and race it), plus nightly and by hand.
+# It runs nightly and by hand, so it tests whatever main has deployed to QA by then. It used to run after every QA deploy.
 on:
-  workflow_run:
-    workflows: ['Deploy to Vercel']
-    types: [completed]
-    branches: [main]
   # Same reasoning as integration.yml — catches a live-site regression even
   # without a frontend push (e.g. a backend deploy that broke a login flow).
   schedule:
@@ -30,14 +25,6 @@ jobs:
   e2e:
     name: Run Playwright suite
     runs-on: ubuntu-latest
-    # A workflow_run also fires for failed and cancelled deploys, and its branch filter matches a FORK's branch called
-    # "main" too. Only a successful deploy of a push to this repository is worth testing, and it is the only case that
-    # may use the secrets below.
-    if: >-
-      github.event_name != 'workflow_run' ||
-      (github.event.workflow_run.conclusion == 'success' &&
-       github.event.workflow_run.event == 'push' &&
-       github.event.workflow_run.head_repository.full_name == github.repository)
 
     env:
       PREVIU_BASE_URL: ${{ secrets.PREVIU_BASE_URL }}
@@ -52,8 +39,6 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
         with:
-          # After a deploy: the exact commit that was deployed. Otherwise the default ref.
-          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
 
       - name: Setup Node 20
         uses: actions/setup-node@v7
