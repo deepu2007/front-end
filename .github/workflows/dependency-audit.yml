@@ -4,15 +4,13 @@ name: Dependency Audit
 # (axios, dompurify, pdfjs-dist, react, ...). Build-tool findings under
 # react-scripts are ignored on purpose; see scripts/audit-runtime.js.
 #
-# New advisories appear without any code change, so this also runs weekly:
+# New advisories appear without any code change, so this also runs nightly:
 # a red scheduled run means "a shipped dependency just got an advisory".
 on:
-  push:
-    branches: [main]
   pull_request:
     branches: [main]
   schedule:
-    - cron: '30 4 * * 1'   # Mondays 04:30 UTC = 10:00 IST
+    - cron: '30 4 * * *'   # 04:30 UTC daily = 10:00 IST
   workflow_dispatch:
 
 concurrency:
