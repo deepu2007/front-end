@@ -8,13 +8,12 @@ name: Dependency Audit
 # New advisories appear without any code change, so this also runs nightly:
 # a red scheduled run means "a shipped dependency just got an advisory".
 on:
-  pull_request:
-    branches: [main]
-    paths:
-      - package.json
-      - package-lock.json
-      - scripts/audit-runtime.js
-      - .github/workflows/dependency-audit.yml
+  # Not on pull requests: it runs when a release (UAT) or prod branch is pushed,
+  # nightly on weekdays, and by hand.
+  push:
+    branches:
+      - 'release/**'
+      - 'prod/[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'
   schedule:
     - cron: '30 4 * * 1-5'   # 04:30 UTC weekdays = 10:00 IST
   workflow_dispatch:
