@@ -18,6 +18,15 @@
 
 import { useState } from 'react';
 
+// The core consent text — must match backend ConsentService.CORE_CONSENT_TEXT. Exported so the sign-in consent
+// screen (ConsentGate) shows exactly the same words as registration.
+export const CORE_CONSENT_TEXT =
+  'I consent to Previu Health storing my personal health information, including lab ' +
+  'reports and health records, and using this information to generate health insights, ' +
+  'triage results, and care recommendations as part of the Previu preventive health ' +
+  'programme. I understand that my data is processed securely and that I may withdraw ' +
+  'this consent at any time by contacting Previu Health.';
+
 // Consent layer definitions — must match backend ConsentService.CORE_CONSENT_TEXT
 const CONSENT_LAYERS = [
   {
@@ -26,12 +35,7 @@ const CONSENT_LAYERS = [
     required: true,
     heading: 'Health data processing — required',
     badge: 'Required',
-    text:
-      'I consent to Previu Health storing my personal health information, including lab ' +
-      'reports and health records, and using this information to generate health insights, ' +
-      'triage results, and care recommendations as part of the Previu preventive health ' +
-      'programme. I understand that my data is processed securely and that I may withdraw ' +
-      'this consent at any time by contacting Previu Health.',
+    text: CORE_CONSENT_TEXT,
     note: 'This consent is required to use Previu. Without it, your health data cannot be processed.',
   },
   {
