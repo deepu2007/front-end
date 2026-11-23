@@ -1,6 +1,6 @@
 # Files that must never be uploaded to a Vercel build.
 #
-# Create React App reads .env from the project root at build time, and a manual
+# Vite reads .env from the project root at build time, and a manual
 # `npx vercel --prod` uploads the working directory — so without this file a
 # developer's local .env silently becomes production config.
 #

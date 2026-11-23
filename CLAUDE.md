@@ -101,9 +101,11 @@ files held to the strict rules — extend it as more areas are cleaned up.
 
 ## Verifying changes
 
-`CI=true npm run build` — the project is Create React App with no test script,
-so a clean build (no warnings) is the bar before committing. Delete the `build/`
-directory afterwards; it is not committed.
+`npm run lint && npm test && npm run build` — the project is Vite (Vitest for unit
+tests, ESLint for lint). Lint has no warnings allowed, and a clean build (no
+warnings) is the bar before committing. Vite does not lint during the build, so
+run `npm run lint` yourself. Delete the `build/` directory afterwards; it is not
+committed.
 
 `npm install` rewrites `package-lock.json`/`yarn.lock`. Revert that churn unless
 dependencies genuinely changed.

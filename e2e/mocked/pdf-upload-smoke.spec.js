@@ -4,7 +4,7 @@
 // a navigator uploads a lab report on a patient's Health Records tab and the app extracts its text IN THE BROWSER
 // with the bundled pdf.js and its module worker, then hands the text to the (mocked) backend.
 //
-// Run it after any change to pdfjs-dist, the bundler (CRA -> Vite), the CSP or the worker setup:
+// Run it after any change to pdfjs-dist, the bundler (Vite), the CSP or the worker setup:
 //   npm run test:e2e:mocked -- pdf-upload-smoke
 //
 // What it proves, and why each assertion exists:

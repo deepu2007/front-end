@@ -5,7 +5,7 @@
 // Vercel exposes VERCEL_GIT_COMMIT_SHA as a build-time env var; vercel.json's
 // buildCommand maps it to REACT_APP_BUILD_SHA, and stamps REACT_APP_BUILD_TIME
 // from `date` at build time. Only REACT_APP_-prefixed vars reach the browser —
-// a CRA restriction, not a Vercel one.
+// a bundler restriction (envPrefix in vite.config.mjs), not a Vercel one.
 //
 // BUILD_TIME is the time the bundle was BUILT, not the commit's timestamp.
 // The original mapping read $VERCEL_GIT_COMMIT_TIMESTAMP, which is not a

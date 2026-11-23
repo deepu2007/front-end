@@ -18,7 +18,12 @@ export async function run() {
   });
 
   await test('SEC-B61', 'No .map files or source archives are served from the frontend root', { severity: 'low', owasp: 'API8:2023' }, async () => {
-    for (const p of ['/static/js/main.js.map', '/src.zip', '/.env', '/.git/config']) {
+    // The built entry script's name is hashed, so read it from /version.json and probe its source map.
+    const v = await http('GET', '/version.json', { base: cfg.frontend });
+    const entry = v.status === 200 && typeof v.json?.entry === 'string' ? v.json.entry : '';
+    const probes = ['/src.zip', '/.env', '/.git/config'];
+    if (entry) probes.unshift(`/${entry}.map`);
+    for (const p of probes) {
       const r = await http('GET', p, { base: cfg.frontend });
       assert(r.status !== 200, `${p} → 200 on the deployed frontend`);
     }
