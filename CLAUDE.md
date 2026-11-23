@@ -99,6 +99,25 @@ stylesheet imports in the areas already converged). It runs on every PR via
 `.github/workflows/design-system.yml`. Its `CLEAN_GLOBS` list is the set of
 files held to the strict rules — extend it as more areas are cleaned up.
 
+## Confidential documents stay out of GitHub
+
+**Design, architecture, IP, strategy, clinical sign-off and investor documents do
+not belong in this repository.** That covers the Constitution and clinical
+architecture versions, IP strategy and audit documents, threshold sign-off
+packages, runbooks with environment detail, sprint plans, gap analyses, and any
+`.docx`, `.xlsx`, `.pptx`, `.pdf`, image or standalone `.html` write-up of them.
+They live in the company's restricted Google Drive folder (audit F-41).
+
+- Never `git add`, commit or push such a file, and never use `git add -f` to get
+  past `.gitignore`. Do not open a PR whose only content is one of these documents.
+- When asked to write or update one, produce it as a file outside the commit
+  (the session scratchpad) and hand it over, or upload it to the Drive folder when a
+  Google Drive connector is available. Say where it ended up.
+- Code, migrations, tests and developer docs (README, runbook steps without secrets,
+  `CONTEXT.md`) stay in the repo. If unsure which side a document falls on, ask.
+- A document that was already committed stays in git history. Removing it from
+  history is a separate, deliberate step for the owner; do not attempt it.
+
 ## Verifying changes
 
 `CI=true npm run build` — the project is Create React App with no test script,
