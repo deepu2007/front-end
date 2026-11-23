@@ -10,7 +10,7 @@
 // Uses GET/POST /api/patients/{id}/consents (consentAPI in services/api.js).
 
 import React, { useCallback, useEffect, useState } from 'react';
-import { consentAPI } from '../services/api';
+import { consentAPI, patientDataAPI } from '../services/api';
 
 import Icon from './Icon';
 const PURPOSE_LABELS = {
@@ -51,6 +51,7 @@ export default function PrivacyConsentSection({ patientId }) {
   const [confirmingId, setConfirmingId] = useState(null);
   const [reason, setReason]     = useState('');
   const [busy, setBusy]         = useState(false);
+  const [downloading, setDownloading] = useState(false);
 
   const load = useCallback(async () => {
     if (!patientId) return;
@@ -105,6 +106,30 @@ export default function PrivacyConsentSection({ patientId }) {
     }
   }
 
+  // "Download my data" (DPDP §11): the server returns one JSON object; save it as a file.
+  async function downloadMyData() {
+    setDownloading(true);
+    setError('');
+    setNotice('');
+    try {
+      const res  = await patientDataAPI.download(patientId);
+      const blob = new Blob([JSON.stringify(res.data, null, 2)], { type: 'application/json' });
+      const url  = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = 'previu-my-data.json';
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+      setNotice('Your data has been downloaded.');
+    } catch (e) {
+      setError(errorText(e, 'Could not prepare your data. Please try again.'));
+    } finally {
+      setDownloading(false);
+    }
+  }
+
   if (loading && !overview) {
     return <div className="skeleton skeleton--row" aria-label="Loading your consent settings" />;
   }
@@ -113,6 +138,7 @@ export default function PrivacyConsentSection({ patientId }) {
   const consents = overview?.consents || [];
 
   return (
+    <>
     <div className="card">
       <div className="card-title">Privacy &amp; consent</div>
       <p className="consent-note">
@@ -222,5 +248,13 @@ export default function PrivacyConsentSection({ patientId }) {
         </div>
       )}
     </div>
+
+    <div className="card">
+      <div className="card-title">Your data</div>
+      <button type="button" className="btn btn-primary" onClick={downloadMyData} disabled={downloading}>
+        {downloading ? 'Preparing…' : 'Download my data'}
+      </button>
+    </div>
+    </>
   );
 }

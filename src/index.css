@@ -8521,3 +8521,9 @@ button.consult-tile:focus-visible, .consult-step:focus-visible, .consult-dtab:fo
   font-size: 12px; font-weight: 600; color: var(--text-secondary);
 }
 .pw-toggle:disabled { opacity: 0.4; cursor: not-allowed; }
+
+/* Public text page (privacy, terms): the cream canvas and one narrow column. */
+.public-page { max-width: 680px; margin: 0 auto; padding: 40px 20px; }
+.public-page p { color: var(--text-secondary); line-height: 1.6; margin: 0 0 8px; }
+.public-page .card { margin-bottom: 16px; }
+.public-page a { color: var(--text-primary); }
