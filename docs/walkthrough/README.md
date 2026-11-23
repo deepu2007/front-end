@@ -1,5 +1,7 @@
 # Previu product walkthrough deck
 
+> **The decks are no longer stored in this repo.** They hold QA screenshots with QA patient names and clinical values, plus a list of product gaps, so they live in the restricted document store. This README describes how they were built; the capture suite (`e2e/walkthrough/`) is still here.
+
 `Previu_Patient_Journey_Walkthrough.pptx` (and a PDF copy): a 51-slide walkthrough of one patient across the patient, navigator and doctor portals, from registration to a Thyrocare report arriving.
 
 - **32 steps** follow the patient, navigator and doctor. Steps where AI adds the value carry an "AI at work" call-out, and a summary slide lists every AI touchpoint and the guardrails.

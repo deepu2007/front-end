@@ -8,8 +8,7 @@ BAD=$(git ls-files | grep -E \
   '\.(zip|gz|tar)$|(^|/)[^/]*\.backup[^/]*$|(^|/)\.DS_Store$|(^|/)__pycache__/|\.pyc$|^(node_modules|build)/|(^|/)\.env(\.(local|development|production|test))?$' || true)
 
 # Anything over 2 MB needs a reason; add it here with a comment if it really belongs.
-# docs/walkthrough: product walkthrough decks and PDFs.
-ALLOW_LARGE='^docs/walkthrough/'
+ALLOW_LARGE='^$'
 BIG=$(git ls-files -z | xargs -0 -I{} sh -c 'f="$1"; [ -f "$f" ] && [ "$(wc -c < "$f")" -gt 2097152 ] && echo "$f"' _ {} | grep -vE "$ALLOW_LARGE" || true)
 
 STATUS=0
