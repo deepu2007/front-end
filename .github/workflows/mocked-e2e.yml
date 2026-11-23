@@ -15,7 +15,7 @@ on:
     branches: [main]
   # Post-merge check on main, once a night instead of on every merge.
   schedule:
-    - cron: '45 5 * * *'   # 05:45 UTC daily = 11:15 IST
+    - cron: '45 5 * * 1-5'   # 05:45 UTC weekdays = 11:15 IST
   workflow_dispatch:
 
 concurrency:

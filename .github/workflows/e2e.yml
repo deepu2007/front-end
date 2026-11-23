@@ -11,7 +11,7 @@ on:
   # Same reasoning as integration.yml — catches a live-site regression even
   # without a frontend push (e.g. a backend deploy that broke a login flow).
   schedule:
-    - cron: '15 6 * * *'   # 06:15 UTC daily = 11:45 IST
+    - cron: '15 6 * * 1-5'   # 06:15 UTC weekdays = 11:45 IST
   workflow_dispatch:
 
 concurrency:
@@ -25,6 +25,7 @@ jobs:
   e2e:
     name: Run Playwright suite
     runs-on: ubuntu-latest
+    timeout-minutes: 30
 
     env:
       PREVIU_BASE_URL: ${{ secrets.PREVIU_BASE_URL }}

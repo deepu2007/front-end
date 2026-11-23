@@ -9,7 +9,7 @@ permissions:
 on:
   # Run on a schedule — catches backend regressions even without a frontend push
   schedule:
-    - cron: '0 6 * * *'   # 06:00 UTC daily = 11:30 IST
+    - cron: '0 6 * * 1-5'   # 06:00 UTC weekdays = 11:30 IST
   # Manual trigger from the Actions tab
   workflow_dispatch:
 
@@ -25,6 +25,7 @@ jobs:
   integration:
     name: Run integration tests
     runs-on: ubuntu-latest
+    timeout-minutes: 30
 
     steps:
       - name: Checkout

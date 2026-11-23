@@ -11,6 +11,7 @@ jobs:
   screenshots:
     name: Capture walkthrough screenshots
     runs-on: ubuntu-latest
+    timeout-minutes: 30
 
     # Needed only to publish the screenshots to their own branch (last step).
     permissions:
