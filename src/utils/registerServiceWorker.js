@@ -8,7 +8,7 @@
 // there is nothing to clear on logout.
 
 export function registerServiceWorker() {
-  if (process.env.NODE_ENV !== 'production') return;
+  if (!import.meta.env.PROD) return;
   if (!('serviceWorker' in navigator)) return;
 
   // After load, so registration never competes with the first render.

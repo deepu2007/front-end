@@ -29,9 +29,10 @@ Vercel deploys run in CI — see `.github/workflows/deploy-vercel.yml`.
 | Actions → Run workflow | Deploy the selected branch to whichever of QA/UAT it maps to |
 
 The build runs on the GitHub runner (`vercel build` + `vercel deploy
---prebuilt`), so `scripts/check-design-system.js` and the CRA build gate the
-deploy. `CI=true` on Actions means a build warning fails the run — the same bar
-as building locally.
+--prebuilt`), so `scripts/check-design-system.js`, `npm run lint` and the Vite
+build gate the deploy. Vite does not lint during the build, so lint is its own
+step (warnings are errors); `.github/workflows/lint-test.yml` runs it and the
+unit tests on every PR.
 
 Vercel's own Git integration is switched off (`git.deploymentEnabled: false` in
 `vercel.json`) so a push can't produce two competing deploys of the same commit.

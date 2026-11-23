@@ -10,13 +10,12 @@
     "qrcode-generator": "^2.0.4",
     "react": "^18.2.0",
     "react-dom": "^18.2.0",
-    "react-router-dom": "^7.18.5",
-    "react-scripts": "5.0.1"
+    "react-router-dom": "^7.18.5"
   },
   "scripts": {
-    "start": "react-scripts start",
-    "build": "react-scripts build",
-    "test": "react-scripts test --watchAll=false",
+    "start": "vite",
+    "build": "vite build",
+    "test": "vitest run",
     "test:llm-cost": "node tests/run.js llmcost",
     "test:extraction": "node tests/run.js extractacc",
     "check:design": "node scripts/check-design-system.js",
@@ -24,7 +23,8 @@
     "test:e2e": "playwright test",
     "test:e2e:ui": "playwright test --ui",
     "test:e2e:mocked": "node scripts/ensure-build.js && playwright test -c playwright.mocked.config.js",
-    "e2e:walkthrough": "playwright test -c playwright.walkthrough.config.js"
+    "e2e:walkthrough": "playwright test -c playwright.walkthrough.config.js",
+    "lint": "eslint src --max-warnings 0"
   },
   "browserslist": {
     "production": [
@@ -38,16 +38,20 @@
       "last 1 safari version"
     ]
   },
-  "eslintConfig": {
-    "extends": "react-app",
-    "rules": {
-      "no-undef": "error",
-      "no-unused-vars": "off",
-      "react-hooks/exhaustive-deps": "off"
-    }
-  },
   "devDependencies": {
+    "@eslint/js": "^9.39.5",
     "@playwright/test": "^1.65.1",
-    "serve": "^14.2.8"
+    "@vitejs/plugin-react": "^6.3.0",
+    "eslint": "^9.39.5",
+    "eslint-plugin-react": "^7.37.5",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "globals": "^17.14.0",
+    "jsdom": "^31.0.1",
+    "serve": "^14.2.8",
+    "vite": "^8.3.8",
+    "vitest": "^5.1.1"
+  },
+  "engines": {
+    "node": ">=22.12.0"
   }
 }

@@ -25,7 +25,7 @@ import Icon from '../components/Icon';
 import { filterCarePlanItems } from '../utils/carePlanItems';
 import { isLabTestSuggestion, LAB_TEST_ORDER_PATH } from '../utils/labTestSuggestion';
 
-const API_BASE = process.env.REACT_APP_API_URL
+const API_BASE = import.meta.env.REACT_APP_API_URL
   || 'https://previuagenticplatform-production.up.railway.app/api';
 
 // Test runs (automated and manual) write action items against real patient

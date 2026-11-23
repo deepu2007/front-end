@@ -1,18 +1,18 @@
 #!/usr/bin/env node
 // Fails when `npm audit` reports a high/critical advisory in a package that ships to users.
 //
-// Why not `npm audit --omit=dev --audit-level=high`? react-scripts sits in `dependencies`, so --omit=dev still
-// reports its ~55 build-tool findings (webpack-dev-server, svgo, postcss, tar...) and the gate would never go
-// green. Those never reach the browser. This script keeps only packages reachable from a direct dependency
-// OTHER than react-scripts (axios, dompurify, pdfjs-dist, react, ...). When the app leaves react-scripts the
-// BUILD_TOOLS list can simply be emptied.
+// Keeps only advisories in packages reachable from a direct dependency that ships to users (axios, dompurify,
+// pdfjs-dist, react, ...), at the chosen level. While the app was on Create React App, react-scripts sat in
+// `dependencies` with ~55 build-tool findings that never reach the browser, so BUILD_TOOLS excluded it. The app is
+// on Vite now, with all build tooling in devDependencies, so the list is empty. If a build tool is ever added to
+// `dependencies` again, name it in BUILD_TOOLS rather than weakening the level.
 //
 //   node scripts/audit-runtime.js          # fail on high + critical
 //   AUDIT_LEVEL=moderate node scripts/audit-runtime.js
 const { execFileSync } = require('child_process');
-const semver = require('semver'); // already in node_modules (npm/CRA); run after npm ci
+const semver = require('semver'); // a transitive dependency, present after npm ci
 
-const BUILD_TOOLS = ['react-scripts'];
+const BUILD_TOOLS = [];
 const RANK = { low: 1, moderate: 2, high: 3, critical: 4 };
 const level = RANK[process.env.AUDIT_LEVEL || 'high'];
 if (!level) { console.error('AUDIT_LEVEL must be low, moderate, high or critical'); process.exit(2); }
@@ -28,7 +28,7 @@ if (audit.error) { console.error('npm audit failed:', audit.error.summary || aud
 const tree = json(['ls', '--all', '--omit=dev', '--json', '--package-lock-only']);
 
 // Every name@version reachable from a direct dependency that is not a build tool. Versions matter: form-data
-// 4.x ships (via axios) while the vulnerable 3.x only exists under jsdom, inside react-scripts.
+// 4.x ships (via axios) while the vulnerable 3.x only exists under jsdom, under a build tool (when there was one).
 const shipped = new Map();
 const seen = new Set();
 const walk = (deps) => {

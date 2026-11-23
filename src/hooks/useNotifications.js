@@ -40,7 +40,7 @@ import {
   NOTIFICATIONS_READ_EVENT, isRead, loadReadState, readStateKey, saveReadState, withAllMarkedRead, withMarkedRead,
 } from '../utils/notificationReadState';
 
-const API_BASE = process.env.REACT_APP_API_URL
+const API_BASE = import.meta.env.REACT_APP_API_URL
   || 'https://previuagenticplatform-production.up.railway.app/api';
 
 // Polling interval. Deliberately slow: the bell is an ambient indicator, not a

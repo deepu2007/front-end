@@ -8,7 +8,7 @@ import { registerServiceWorker } from './utils/registerServiceWorker';
 import { activateReportFonts } from './utils/reportFonts';
 
 // Same base URL services/api.js and the fetch-based screens use.
-installFetchSessionGuard(process.env.REACT_APP_API_URL
+installFetchSessionGuard(import.meta.env.REACT_APP_API_URL
   || 'https://previuagenticplatform-production.up.railway.app/api');
 
 logBuildInfo();

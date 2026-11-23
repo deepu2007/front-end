@@ -1,7 +1,7 @@
 // playwright.mocked.config.js
 //
 // Credential-free, backend-free browser suite for the clinic visit workflow.
-// Serves the CRA production build locally and answers EVERY API call with
+// Serves the Vite production build locally and answers EVERY API call with
 // stateful in-test mocks (e2e/mocked/mockApi.js); an unmocked API request
 // fails the test. Entirely separate from playwright.config.js (which targets
 // the deployed app and needs real logins) and never touches it.

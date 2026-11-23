@@ -14,7 +14,7 @@ import { PatientAppShell } from '../components/PatientLayout';
 import { usePatient } from '../context/PatientContext';
 import Icon from '../components/Icon';
 
-const API_BASE = process.env.REACT_APP_API_URL
+const API_BASE = import.meta.env.REACT_APP_API_URL
   || 'https://previuagenticplatform-production.up.railway.app/api';
 
 // ── Colour helpers ─────────────────────────────────────────────────────────

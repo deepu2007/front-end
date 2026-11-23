@@ -12,7 +12,7 @@
 // within 8 s — comes back as { ok:false, status } and never rejects, so the
 // caller decides what to show.
 
-const API_BASE = process.env.REACT_APP_API_URL
+const API_BASE = import.meta.env.REACT_APP_API_URL
   || 'https://previuagenticplatform-production.up.railway.app/api';
 
 const TIMEOUT_MS = 8000;

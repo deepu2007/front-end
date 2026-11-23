@@ -24,7 +24,7 @@ import { usePatient } from '../context/PatientContext';
 import HealthProfileForm from '../components/HealthProfileForm';
 import Icon from '../components/Icon';
 
-const API_BASE = process.env.REACT_APP_API_URL
+const API_BASE = import.meta.env.REACT_APP_API_URL
   || 'https://previuagenticplatform-production.up.railway.app/api';
 
 const ONBOARDING_STORAGE_KEY  = 'previu_onboarding_complete';

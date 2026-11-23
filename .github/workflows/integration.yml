@@ -30,10 +30,10 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
 
-      - name: Setup Node 20
+      - name: Setup Node 22
         uses: actions/setup-node@v7
         with:
-          node-version: '20'
+          node-version: '22'
 
       # Push/PR runs skip the Claude-backed suites (llmclient, biomarker, layer9,
       # chat, layer11): each triage is ~20 Sonnet calls on the QA backend's key.

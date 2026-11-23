@@ -6,14 +6,14 @@ import LabTestPaymentCard from './LabTestPaymentCard';
 import { payAndCreateLabTestOrder, payAndCreateLabTestOrderWithWallet } from '../../../utils/labTestPayment';
 import { walletAPI } from '../../../services/api';
 
-jest.mock('../../../utils/labTestPayment', () => ({
-  payAndCreateLabTestOrder: jest.fn(),
-  payAndCreateLabTestOrderWithWallet: jest.fn(),
+vi.mock('../../../utils/labTestPayment', () => ({
+  payAndCreateLabTestOrder: vi.fn(),
+  payAndCreateLabTestOrderWithWallet: vi.fn(),
 }));
-jest.mock('../../../services/api', () => ({
-  walletAPI: { getBalance: jest.fn() },
+vi.mock('../../../services/api', () => ({
+  walletAPI: { getBalance: vi.fn() },
 }));
-jest.mock('../../Icon', () => () => null);
+vi.mock('../../Icon', () => ({ default: () => null }));
 
 global.IS_REACT_ACT_ENVIRONMENT = true;
 

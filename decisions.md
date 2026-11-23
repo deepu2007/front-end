@@ -122,7 +122,7 @@ kept for backward compat only. Default page size: 12 (3 years of quarterly draws
 
 ### Build tools
 - Backend: Maven
-- Frontend: Create React App (react-scripts)
+- Frontend: Vite 8 + Vitest + ESLint (moved off Create React App / react-scripts in Nov 2026, finding F-12). `REACT_APP_*` env names and the `build/` + `/static/...` output layout were kept on purpose, so Vercel settings did not change.
 
 ### Auth
 - JWT with BCrypt passwords

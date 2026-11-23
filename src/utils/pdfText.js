@@ -10,15 +10,15 @@
 // stopped the backend's line-anchored patterns (patient-name / identity extraction and PII redaction) from
 // finding header fields. Items on the same baseline become one line, with a two-space gap between table
 // columns — the "2+ spaces" field boundary those backend patterns already expect.
+import workerUrl from 'pdfjs-dist/legacy/build/pdf.worker.min.mjs?url';
 import { itemsToText } from './pdfTextLines';
 
 let pdfjsPromise = null;
 const loadPdfJs = () => {
   if (!pdfjsPromise) {
     pdfjsPromise = import('pdfjs-dist/legacy/build/pdf.mjs').then((lib) => {
-      // Worker is emitted by webpack as a same-origin asset (covered by CSP worker-src 'self').
-      lib.GlobalWorkerOptions.workerSrc =
-        new URL('pdfjs-dist/legacy/build/pdf.worker.min.mjs', import.meta.url).toString();
+      // Worker is emitted by the bundler as a same-origin asset (covered by CSP worker-src 'self').
+      lib.GlobalWorkerOptions.workerSrc = workerUrl;
       return lib;
     }).catch((err) => {
       pdfjsPromise = null; // allow a retry on the next upload

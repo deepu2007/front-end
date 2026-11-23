@@ -1,0 +1,40 @@
+name: Lint and unit tests
+
+# Create React App used to run ESLint inside every build, and CI=true turned its warnings into errors. Vite does
+# neither, so this is the gate that replaces it: `npm run lint` (warnings are errors, no-undef is an error) plus the
+# Vitest unit tests. Secret-free and fast, so it runs on every PR.
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  lint-test:
+    name: Lint and unit tests
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Node 22
+        uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Install
+        run: npm ci --ignore-scripts
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Unit tests
+        run: npm test

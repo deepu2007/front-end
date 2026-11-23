@@ -421,10 +421,10 @@ function Placeholder({ title }) {
 // 28 Aug 2026: that is exactly what happened. The variable was unset in the
 // build environment, `|| ''` did what it was written to do, and the entire app
 // rendered the ErrorBoundary card.
-const GOOGLE_CLIENT_ID = process.env.REACT_APP_GOOGLE_CLIENT_ID
+const GOOGLE_CLIENT_ID = import.meta.env.REACT_APP_GOOGLE_CLIENT_ID
   || '944005454528-hva47ggqjmmoem0tg4j257clepjdlrtl.apps.googleusercontent.com';
 
-const CLIENT_CONFIG_URL = `${process.env.REACT_APP_API_URL
+const CLIENT_CONFIG_URL = `${import.meta.env.REACT_APP_API_URL
   || 'https://previuagenticplatform-production.up.railway.app/api'}/public/client-config`;
 
 /**
