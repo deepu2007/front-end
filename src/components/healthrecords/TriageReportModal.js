@@ -1500,7 +1500,7 @@ function TrajectoryTab({ triage, markers, history, healthRecord, patient, journe
   const showScoreGraph = !!journey && (journey.milestones || []).some(m => m.score != null);
 
   // Debug: log history to confirm data is flowing (remove after verification)
-  if (process.env.NODE_ENV !== 'production') {
+  if (!import.meta.env.PROD) {
     console.log('[Trajectory] history items:', history.length,
       history.map(h => ({
         id: h.id,

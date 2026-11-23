@@ -32,7 +32,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { WOMEN_ONLY_QUESTION_CODES } from '../utils/patientProfileCompleteness';
 
-const API_BASE = process.env.REACT_APP_API_URL
+const API_BASE = import.meta.env.REACT_APP_API_URL
   || 'https://previuagenticplatform-production.up.railway.app/api';
 
 // ── Question bank — transcribed verbatim from the source document ──────────

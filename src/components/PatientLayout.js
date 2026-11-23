@@ -336,7 +336,7 @@ function MissingGenderBanner() {
 
 const GATE_EXEMPT_PATHS = ['/patient/settings', '/patient/onboarding'];
 
-const GATE_API_BASE = process.env.REACT_APP_API_URL
+const GATE_API_BASE = import.meta.env.REACT_APP_API_URL
   || 'https://previuagenticplatform-production.up.railway.app/api';
 
 const gateDismissKey = patientId => `previu_gate_dismissed_${patientId}`;

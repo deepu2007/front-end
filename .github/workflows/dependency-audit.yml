@@ -29,10 +29,10 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
 
-      - name: Setup Node 20
+      - name: Setup Node 22
         uses: actions/setup-node@v7
         with:
-          node-version: '20'
+          node-version: '22'
           cache: 'npm'
 
       # --ignore-scripts: nothing here needs native builds (canvas etc.), and it keeps the audit job fast.

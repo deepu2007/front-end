@@ -10,7 +10,7 @@ import { AppShell } from '../components/Layout';
 import { triageReportAPI, doctorPatientAPI } from '../services/doctorApi';
 import Icon from '../components/Icon';
 
-const API_BASE = process.env.REACT_APP_API_URL
+const API_BASE = import.meta.env.REACT_APP_API_URL
   || 'https://previuagenticplatform-production.up.railway.app/api';
 
 // ── Compact Previu Age summary (patient-level, not per-triage) ──────────────

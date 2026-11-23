@@ -18,7 +18,7 @@ export default [
       ecmaVersion: 'latest',
       sourceType: 'module',
       parserOptions: { ecmaFeatures: { jsx: true } },
-      globals: { ...globals.browser, ...globals.es2021, process: 'readonly' },
+      globals: { ...globals.browser, ...globals.es2021 },
     },
     settings: { react: { version: '18' } },
     rules: {

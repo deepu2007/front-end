@@ -72,7 +72,7 @@ export function loadRazorpay() {
   return razorpayScriptPromise;
 }
 
-const API_BASE = process.env.REACT_APP_API_URL
+const API_BASE = import.meta.env.REACT_APP_API_URL
   || 'https://previuagenticplatform-production.up.railway.app/api';
 
 let razorpayKeyPromise = null;
@@ -92,7 +92,7 @@ let razorpayKeyPromise = null;
  * A missing key is a configuration failure and now says so.
  */
 export function getRazorpayKey() {
-  const fromEnv = (process.env.REACT_APP_RAZORPAY_KEY_ID || '').trim();
+  const fromEnv = (import.meta.env.REACT_APP_RAZORPAY_KEY_ID || '').trim();
   if (fromEnv) return Promise.resolve(fromEnv);
 
   if (razorpayKeyPromise) return razorpayKeyPromise;

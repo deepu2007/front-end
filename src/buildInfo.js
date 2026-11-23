@@ -22,8 +22,8 @@
 // Local dev (`npm start`) has neither env var set — falls back to "dev"
 // rather than showing an empty/misleading value.
 
-export const BUILD_SHA  = process.env.REACT_APP_BUILD_SHA  || 'dev';
-export const BUILD_TIME = process.env.REACT_APP_BUILD_TIME || 'local';
+export const BUILD_SHA  = import.meta.env.REACT_APP_BUILD_SHA  || 'dev';
+export const BUILD_TIME = import.meta.env.REACT_APP_BUILD_TIME || 'local';
 
 // Which pipeline produced this bundle. The SHA alone cannot tell you: a laptop
 // `npx vercel --prod` stamps the same commit CI would, so answering "is this
@@ -32,7 +32,7 @@ export const BUILD_TIME = process.env.REACT_APP_BUILD_TIME || 'local';
 // github.com/Previu-Health/previu-frontend/actions/runs/ to open that exact run.
 // "local" for a laptop deploy, which skips the design check, the warning gate
 // and the bundle verification, and can carry uncommitted working-tree changes.
-export const BUILD_SOURCE = process.env.REACT_APP_BUILD_SOURCE || 'local';
+export const BUILD_SOURCE = import.meta.env.REACT_APP_BUILD_SOURCE || 'local';
 
 // The branch the bundle was built from. Two different sources, because neither
 // covers both paths: CI sets PREVIU_BUILD_BRANCH itself (`vercel build` on a
@@ -41,7 +41,7 @@ export const BUILD_SOURCE = process.env.REACT_APP_BUILD_SOURCE || 'local';
 // `npx vercel --prod` builds on Vercel's builders, where VERCEL_GIT_COMMIT_REF
 // is populated from the git metadata the CLI attaches. "unknown" means neither
 // was set — a build with no git context at all.
-export const BUILD_BRANCH = process.env.REACT_APP_BUILD_BRANCH || 'unknown';
+export const BUILD_BRANCH = import.meta.env.REACT_APP_BUILD_BRANCH || 'unknown';
 
 // Which environment this bundle is serving. Vercel calls the deployment behind
 // the main alias "Production" and that name cannot be changed — but this
@@ -52,7 +52,7 @@ export const BUILD_BRANCH = process.env.REACT_APP_BUILD_BRANCH || 'unknown';
 //   preview  a per-PR preview deployment
 //   local    `npm start` — vercel.json's buildCommand never runs, so nothing
 //            sets the variable at all
-export const BUILD_ENV = process.env.REACT_APP_BUILD_ENV || 'local';
+export const BUILD_ENV = import.meta.env.REACT_APP_BUILD_ENV || 'local';
 
 // Short SHA (7 chars, matching how git/GitHub display short commit hashes)
 export const BUILD_SHA_SHORT = BUILD_SHA === 'dev' ? 'dev' : BUILD_SHA.slice(0, 7);

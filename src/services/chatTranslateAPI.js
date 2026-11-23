@@ -13,7 +13,7 @@
 // text. A session that has really expired is still caught by the chat
 // request itself (chatService.js).
 
-const API_BASE = process.env.REACT_APP_API_URL
+const API_BASE = import.meta.env.REACT_APP_API_URL
   || 'https://previuagenticplatform-production.up.railway.app/api';
 
 const TIMEOUT_MS = 8000;

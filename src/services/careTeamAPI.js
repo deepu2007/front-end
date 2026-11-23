@@ -37,7 +37,7 @@
 // interceptor catches it on the very next axios-backed call (refreshProfile
 // runs alongside this on every login).
 
-const API_BASE = process.env.REACT_APP_API_URL
+const API_BASE = import.meta.env.REACT_APP_API_URL
   || 'https://previuagenticplatform-production.up.railway.app/api';
 
 function authHeaders() {

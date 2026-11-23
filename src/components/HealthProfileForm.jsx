@@ -26,7 +26,7 @@ import { useState } from 'react';
 import { NONE_OF_THESE } from '../utils/patientProfileCompleteness';
 
 import Icon from './Icon';
-const API_BASE = process.env.REACT_APP_API_URL
+const API_BASE = import.meta.env.REACT_APP_API_URL
   || 'https://previuagenticplatform-production.up.railway.app/api';
 
 // ── Clinical constants (Constitution §VIII) ───────────────────────────────────

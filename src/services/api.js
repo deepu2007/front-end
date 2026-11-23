@@ -6,7 +6,7 @@
 import axios from 'axios';
 import { handleSessionExpired } from '../utils/sessionExpiry';
 
-const API_BASE = process.env.REACT_APP_API_URL
+const API_BASE = import.meta.env.REACT_APP_API_URL
   || 'https://previuagenticplatform-production.up.railway.app/api';
 
 const api = axios.create({
