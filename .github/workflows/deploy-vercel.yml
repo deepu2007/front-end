@@ -67,6 +67,7 @@ jobs:
           || (startsWith(github.ref_name, 'prod/') && 'PROD deploy'
               || (startsWith(github.ref_name, 'release/') && 'UAT deploy' || 'QA deploy')) }}
     runs-on: ubuntu-latest
+    timeout-minutes: 20
 
     # Fork PRs can't see repository secrets, so a deploy from one would fail
     # noisily and pointlessly. Skip them; the design-system workflow still runs.
