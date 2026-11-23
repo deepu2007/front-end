@@ -1,11 +1,16 @@
 name: Design System
 
 # Fast, secret-free check that the portals stay on one shared design system
-# (src/index.css). Runs on every PR so a private per-portal stylesheet or token
-# namespace can't land unnoticed the way DoctorPortal.css did.
+# (src/index.css) so a private per-portal stylesheet or token namespace can't land
+# unnoticed the way DoctorPortal.css did. It runs when a release (UAT) or prod branch
+# is pushed, nightly on weekdays, and by hand, not on every PR push.
 on:
-  pull_request:
-    branches: [main]
+  push:
+    branches:
+      - 'release/**'
+      - 'prod/[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'
+  schedule:
+    - cron: '0 5 * * 1-5'   # 05:00 UTC weekdays = 10:30 IST
   workflow_dispatch:
 
 # Cancel a run still in progress when the same branch is pushed to again, so

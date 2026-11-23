@@ -10,10 +10,14 @@ name: UI Tests (mocked)
 # the specs themselves). They run on main, on a schedule and by hand only.
 #
 # Do not give this workflow any secret or credential: it runs the code of the pull request.
+# It no longer runs on pull requests (about 5 minutes a push). It runs when a release (UAT) or prod branch is
+# pushed, which is the gate before those deploys, plus nightly on main and by hand.
 on:
-  pull_request:
-    branches: [main]
-  # Post-merge check on main, once a night instead of on every merge.
+  push:
+    branches:
+      - 'release/**'
+      - 'prod/[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'
+  # Check on main, once a night instead of on every merge.
   schedule:
     - cron: '45 5 * * 1-5'   # 05:45 UTC weekdays = 11:15 IST
   workflow_dispatch:
