@@ -1,6 +1,6 @@
 // src/utils/labReportAlerts.js
 //
-// "Your lab report is ready": the notification-bell alert for a report that
+// "Your Previu report is ready": the notification-bell alert for a report that
 // arrived on its own from the lab partner.
 //
 // When a Thyrocare order completes, the backend imports the finished PDF into
@@ -29,7 +29,7 @@ export function labReportAlerts(records, now = new Date()) {
     .sort((a, b) => new Date(b.uploadedAt) - new Date(a.uploadedAt))
     .map(r => ({
       id: r.id,
-      title: 'Your lab report is ready',
+      title: 'Your Previu report is ready',
       body: r.labName ? `New report from ${r.labName}` : 'A new report was added to My Documents',
       at: r.uploadedAt,
       // The analysed result, when there is one — the bell links to it rather

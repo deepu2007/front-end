@@ -31,6 +31,7 @@ import OrganizationsPage    from './pages/OrganizationsPage';
 import OrganizationRosterPage from './pages/OrganizationRosterPage';
 import InvitePage           from './pages/InvitePage';
 import PrivacyPage          from './pages/PrivacyPage';
+import ConsentGate          from './components/ConsentGate';
 import CtcScreeningListPage from './pages/CtcScreeningListPage';
 import CtcScreeningFormPage from './pages/CtcScreeningFormPage';
 import CtcScreeningDetailPage from './pages/CtcScreeningDetailPage';
@@ -129,7 +130,9 @@ function PatientRoute({ children }) {
     try { return JSON.parse(localStorage.getItem('previu_patient')); }
     catch { return null; }
   })();
-  return patient ? children : <Navigate to="/login" replace />;
+  if (!patient) return <Navigate to="/login" replace />;
+  // A patient with no consent on file accepts it first (audit F-23, D4/D5).
+  return <ConsentGate patientId={patient.id}>{children}</ConsentGate>;
 }
 
 // SubscriberRoute guards Guardian Dubai subscriber portal pages.
