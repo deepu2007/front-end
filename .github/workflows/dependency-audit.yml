@@ -1,8 +1,9 @@
 name: Dependency Audit
 
 # Fails when a high/critical npm advisory affects a package that ships to users
-# (axios, dompurify, pdfjs-dist, react, ...). Build-tool findings under
-# react-scripts are ignored on purpose; see scripts/audit-runtime.js.
+# (axios, dompurify, pdfjs-dist, react, ...); see scripts/audit-runtime.js.
+# Every run also archives the full audit JSON as a build artifact (90 days), so
+# there is a dated record of what was known and when, pass or fail.
 #
 # New advisories appear without any code change, so this also runs nightly:
 # a red scheduled run means "a shipped dependency just got an advisory".
@@ -41,4 +42,16 @@ jobs:
         run: npm ci --ignore-scripts
 
       - name: Audit shipped dependencies
+        env:
+          AUDIT_REPORT: audit-report.json
         run: node scripts/audit-runtime.js
+
+      # always(): a failing audit is exactly the run whose evidence matters most.
+      - name: Archive the audit report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: npm-audit-report
+          path: audit-report.json
+          if-no-files-found: ignore
+          retention-days: 90

@@ -9,6 +9,8 @@
 //
 //   node scripts/audit-runtime.js          # fail on high + critical
 //   AUDIT_LEVEL=moderate node scripts/audit-runtime.js
+//   AUDIT_REPORT=audit-report.json node scripts/audit-runtime.js   # also write the evidence file (CI archives it)
+const fs = require('fs');
 const { execFileSync } = require('child_process');
 const semver = require('semver'); // a transitive dependency, present after npm ci
 
@@ -51,5 +53,19 @@ console.log(`npm audit: ${counts} total findings; ${hits.length} at ${process.en
 for (const v of hits) {
   const why = v.via.map((x) => (typeof x === 'string' ? `via ${x}` : x.title)).slice(0, 2).join('; ');
   console.log(`  ${v.severity.padEnd(8)} ${v.name} (${v.range}) — ${why}${v.fixAvailable ? '' : ' (no fix available)'}`);
+}
+// Evidence file: what was audited, when, and the full `npm audit` output, written whether or not the gate passes
+// so every run (including the nightly one) leaves a record.
+if (process.env.AUDIT_REPORT) {
+  fs.writeFileSync(process.env.AUDIT_REPORT, JSON.stringify({
+    generatedAt: new Date().toISOString(),
+    commit: process.env.GITHUB_SHA || null,
+    level: process.env.AUDIT_LEVEL || 'high',
+    passed: hits.length === 0,
+    totalFindings: audit.metadata ? audit.metadata.vulnerabilities : null,
+    shippedHits: hits.map((v) => ({ name: v.name, severity: v.severity, range: v.range })),
+    audit,
+  }, null, 2));
+  console.log(`audit report written to ${process.env.AUDIT_REPORT}`);
 }
 process.exit(hits.length ? 1 : 0);
