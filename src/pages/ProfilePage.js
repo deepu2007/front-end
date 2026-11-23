@@ -19,6 +19,25 @@ const ROLE_LABELS = {
 
 const GENDER_LABELS = { MALE: 'Male', FEMALE: 'Female', OTHER: 'Other' };
 
+// Masked password input; Show/Hide is per field. lockToggle keeps the toggle
+// visible but disabled, so the field always stays masked.
+function PasswordField({ label, lockToggle, children, ...input }) {
+  const [shown, setShown] = useState(false);
+  return (
+    <div className="form-group">
+      <label className="form-label">{label} <span className="required">*</span></label>
+      <div className="pw-field">
+        <input className="form-input" type={shown && !lockToggle ? 'text' : 'password'} required {...input} />
+        <button type="button" className="pw-toggle" disabled={lockToggle}
+          aria-pressed={shown && !lockToggle} onClick={() => setShown(v => !v)}>
+          {shown && !lockToggle ? 'Hide' : 'Show'}
+        </button>
+      </div>
+      {children}
+    </div>
+  );
+}
+
 export default function ProfilePage() {
   const { user, login } = useAuth();
   const { theme, refreshProfile: refreshTheme } = useNavigatorProfile();
@@ -27,7 +46,6 @@ export default function ProfilePage() {
   const [saving,  setSaving]  = useState(false);
   const [error,   setError]   = useState('');
   const [success, setSuccess] = useState('');
-  const [showPw,  setShowPw]  = useState(false);
   const [themeSaving, setThemeSaving] = useState(false);
 
   // Profile edit form
@@ -314,40 +332,18 @@ export default function ProfilePage() {
           <div className="form-section-title">Change Password</div>
           <form onSubmit={handleChangePassword}>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-              <div className="form-group">
-                <label className="form-label">Current Password <span className="required">*</span></label>
-                <div style={{ position: 'relative' }}>
-                  <input className="form-input" style={{ width: '100%', paddingRight: 40 }}
-                    type={showPw ? 'text' : 'password'}
-                    value={pwForm.currentPassword} onChange={setPw('currentPassword')}
-                    placeholder="Your current password" required />
-                  <button type="button" onClick={() => setShowPw(p => !p)}
-                    style={{ position: 'absolute', right: 10, top: '50%',
-                      transform: 'translateY(-50%)', background: 'none',
-                      border: 'none', cursor: 'pointer', fontSize: 12, fontWeight: 600, color: 'var(--text-secondary)' }}>
-                    {showPw ? 'Hide' : 'Show'}
-                  </button>
-                </div>
-              </div>
-              <div className="form-group">
-                <label className="form-label">New Password <span className="required">*</span></label>
-                <input className="form-input" style={{ width: '100%' }}
-                  type={showPw ? 'text' : 'password'}
-                  value={pwForm.newPassword} onChange={setPw('newPassword')}
-                  placeholder="Min 8 characters" required minLength={8} />
-              </div>
-              <div className="form-group">
-                <label className="form-label">Confirm New Password <span className="required">*</span></label>
-                <input className="form-input" style={{ width: '100%' }}
-                  type={showPw ? 'text' : 'password'}
-                  value={pwForm.confirmPassword} onChange={setPw('confirmPassword')}
-                  placeholder="Repeat new password" required />
+              <PasswordField label="Current Password" value={pwForm.currentPassword}
+                onChange={setPw('currentPassword')} placeholder="Your current password" lockToggle />
+              <PasswordField label="New Password" value={pwForm.newPassword}
+                onChange={setPw('newPassword')} placeholder="Min 8 characters" minLength={8} />
+              <PasswordField label="Confirm New Password" value={pwForm.confirmPassword}
+                onChange={setPw('confirmPassword')} placeholder="Repeat new password">
                 {pwForm.confirmPassword && pwForm.newPassword !== pwForm.confirmPassword && (
                   <div style={{ fontSize: 12, color: 'var(--red)', marginTop: 4 }}>
                     Passwords do not match
                   </div>
                 )}
-              </div>
+              </PasswordField>
             </div>
             <div className="form-actions">
               <button className="btn btn-primary" type="submit"

@@ -8511,3 +8511,13 @@ button.consult-tile:focus-visible, .consult-step:focus-visible, .consult-dtab:fo
 }
 .chat-listen:hover { background: var(--bg-hover); color: var(--text-primary); }
 .chat-listen--on { color: var(--teal-mid); font-weight: 600; }
+
+/* Password input with an inline Show/Hide toggle */
+.pw-field { position: relative; }
+.pw-field .form-input { width: 100%; padding-right: 56px; }
+.pw-toggle {
+  position: absolute; right: 10px; top: 50%; transform: translateY(-50%);
+  background: none; border: none; cursor: pointer;
+  font-size: 12px; font-weight: 600; color: var(--text-secondary);
+}
+.pw-toggle:disabled { opacity: 0.4; cursor: not-allowed; }
