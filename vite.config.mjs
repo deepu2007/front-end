@@ -18,8 +18,18 @@ const jsxInJs = {
   },
 };
 
+// Writes build/version.json naming the entry script, which src/utils/versionCheck.js polls to tell an open tab
+// that a newer build is live. Replaces CRA's asset-manifest.json.
+const versionFile = {
+  name: 'previu:version-file',
+  generateBundle(_options, bundle) {
+    const entry = Object.values(bundle).find((c) => c.type === 'chunk' && c.isEntry);
+    if (entry) this.emitFile({ type: 'asset', fileName: 'version.json', source: JSON.stringify({ entry: entry.fileName }) });
+  },
+};
+
 export default defineConfig({
-  plugins: [jsxInJs, react()],
+  plugins: [jsxInJs, react(), versionFile],
   envPrefix: 'REACT_APP_',
   server: { port: 3000, strictPort: true }, // Google OAuth's authorised origin is http://localhost:3000
   build: {

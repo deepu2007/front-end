@@ -21,10 +21,10 @@ name: Deploy to Vercel
 # for an alias, never a claim that the environment is production.
 #
 # The build runs *here*, not on Vercel (`vercel build` + `vercel deploy
-# --prebuilt`), so the design-system check and the build gate the deploy:
-# nothing reaches a URL that didn't pass them. GitHub Actions sets CI=true,
-# which is what makes react-scripts fail the build on warnings — the same bar
-# CLAUDE.md asks for locally.
+# --prebuilt`), so the design-system check, the lint and the build gate the
+# deploy: nothing reaches a URL that didn't pass them. Lint runs as its own step
+# (`npm run lint`, warnings are errors) because Vite, unlike Create React App,
+# does not lint during the build.
 on:
   push:
     branches:
@@ -112,6 +112,11 @@ jobs:
       # can never be the thing that ships.
       - name: Check design system
         run: node scripts/check-design-system.js
+
+      # Vite does not lint during the build the way Create React App did, so this is what keeps an undefined
+      # variable or a hooks-rules violation from shipping. Same command as lint-test.yml.
+      - name: Lint
+        run: npm run lint
 
       - name: Install Vercel CLI
         run: npm install --global vercel@latest

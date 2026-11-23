@@ -5,7 +5,7 @@
   "regions": ["bom1"],
   "buildCommand": "bash scripts/vercel-build.sh",
   "outputDirectory": "build",
-  "framework": "create-react-app",
+  "framework": "vite",
   "rewrites": [
     {
       "source": "/(.*)",
@@ -76,6 +76,15 @@
       "source": "/offline.html",
       "headers": [
         { "key": "Cache-Control", "value": "no-cache" }
+      ]
+    },
+    {
+      "source": "/version.json",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-cache, no-store, must-revalidate"
+        }
       ]
     },
     {

@@ -9,8 +9,8 @@
 // tab. A tab left open across a deploy can run arbitrarily old JS
 // indefinitely; a hard refresh is the only thing that currently fixes it.
 //
-// This polls a small, already-existing CRA build artifact
-// (asset-manifest.json — lists the exact current main.[hash].js filename)
+// This polls a small build artifact (version.json, written by the build —
+// see vite.config.mjs — and listing the exact current entry script filename)
 // on an interval AND whenever the tab regains focus (the most likely
 // moment a stale tab actually matters — someone switching back to a
 // browser tab they left open earlier). If the filename differs from what
@@ -36,11 +36,18 @@ const POLL_INTERVAL_MS = 5 * 60 * 1000; // 5 min — frequent enough to matter, 
 // toast each time — stacking indefinitely instead of showing the notice once.
 let notified = false;
 
+// Pure, so it can be tested: is the deployed entry file different from the one this tab runs?
+// Anything unreadable counts as "no news" — never a false "update available".
+export function isNewVersion(current, payload) {
+  const latest = typeof payload?.entry === 'string' ? payload.entry.split('/').pop() : '';
+  return Boolean(current && latest && latest !== current);
+}
+
 function getCurrentBundleFilename() {
   // The currently-running bundle's own <script> tag — reading this directly
   // avoids needing a separately-baked-in "expected" value that could itself
   // drift out of sync with what's actually executing.
-  const script = document.querySelector('script[src*="/static/js/main."]');
+  const script = document.querySelector('script[src*="/static/js/index."]');
   if (!script) return null;
   return script.getAttribute('src').split('/').pop();
 }
@@ -53,16 +60,13 @@ async function checkForNewVersion() {
   try {
     // Cache-busting query param as belt-and-braces alongside vercel.json's
     // no-cache header on this exact path — two independent reasons this
-    // fetch shouldn't return a stale manifest.
-    const res = await fetch(`/asset-manifest.json?_=${Date.now()}`, { cache: 'no-store' });
+    // fetch shouldn't return a stale file.
+    const res = await fetch(`/version.json?_=${Date.now()}`, { cache: 'no-store' });
     if (!res.ok) return;
-    const manifest = await res.json();
-    const latestMainPath = manifest?.files?.['main.js'];
-    if (!latestMainPath) return;
-    const latest = latestMainPath.split('/').pop();
+    const payload = await res.json();
 
-    if (latest !== current) {
-      console.log('[Previu] new version detected:', { running: current, latest });
+    if (isNewVersion(current, payload)) {
+      console.log('[Previu] new version detected:', { running: current, latest: payload.entry });
       notified = true;
       window.dispatchEvent(new CustomEvent('previu:update-available'));
     }
