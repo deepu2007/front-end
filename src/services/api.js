@@ -81,6 +81,13 @@ export const consentAPI = {
     api.post(`/patients/${patientId}/consents`, { purpose }),
 };
 
+// ─── Your data (DPDP Act 2023 §11) ────────────────────────────────────────
+// GET → one JSON object: profile, addresses, consents, reports, riskAssessments,
+// plus a `scope` sentence saying what it does not cover yet. Self or staff.
+export const patientDataAPI = {
+  download: (patientId) => api.get(`/patients/${patientId}/my-data`),
+};
+
 export const isConsentWithdrawn = (err) =>
   err?.response?.status === 423 && err?.response?.data?.error === 'CONSENT_WITHDRAWN';
 

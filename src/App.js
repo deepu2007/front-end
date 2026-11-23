@@ -30,6 +30,7 @@ import ImportPatientsPage   from './pages/ImportPatientsPage';
 import OrganizationsPage    from './pages/OrganizationsPage';
 import OrganizationRosterPage from './pages/OrganizationRosterPage';
 import InvitePage           from './pages/InvitePage';
+import PrivacyPage          from './pages/PrivacyPage';
 import CtcScreeningListPage from './pages/CtcScreeningListPage';
 import CtcScreeningFormPage from './pages/CtcScreeningFormPage';
 import CtcScreeningDetailPage from './pages/CtcScreeningDetailPage';
@@ -231,6 +232,7 @@ function AppRoutes() {
       <Route path="/organizations" element={<PrivateRoute allowedRoles={['ADMIN', 'HEALTH_NAVIGATOR']}><OrganizationsPage /></PrivateRoute>} />
       <Route path="/organizations/:id" element={<PrivateRoute allowedRoles={['ADMIN', 'HEALTH_NAVIGATOR']}><OrganizationRosterPage /></PrivateRoute>} />
       <Route path="/invite/:token" element={<InvitePage />} />
+      <Route path="/privacy" element={<PrivacyPage />} />
       <Route path="/ctc-screenings" element={<PrivateRoute><CtcScreeningListPage /></PrivateRoute>} />
       <Route path="/ctc-screenings/import" element={<PrivateRoute><ImportScreeningsPage /></PrivateRoute>} />
       <Route path="/ctc-screenings/new" element={<PrivateRoute><CtcScreeningFormPage /></PrivateRoute>} />
