@@ -76,6 +76,11 @@ function actionBtnStyle(primary) {
   };
 }
 
+// Reports Previu pulled from the lab partner (source API) are not shown here: the patient sees Previu's analysis of
+// them (the results page and the notification bell), never the lab's own document. The bell still reads them from
+// the same list endpoint (utils/labReportAlerts.js), so only this page filters.
+const isPatientVisible = (record) => record?.source !== 'API';
+
 export default function PatientRecordsPage() {
   const { patient }  = usePatient();
   const { toast }    = useToast();
@@ -102,7 +107,7 @@ export default function PatientRecordsPage() {
         // HealthRecordController.list()); guard for the paginated shape too
         // in case that ever changes.
         const data = Array.isArray(res.data) ? res.data : (res.data?.content || []);
-        const sorted = [...data].sort(
+        const sorted = [...data].filter(isPatientVisible).sort(
           (a, b) => new Date(b.uploadedAt || 0) - new Date(a.uploadedAt || 0)
         );
         setRecords(sorted);
@@ -120,7 +125,7 @@ export default function PatientRecordsPage() {
     if (!patient?.id) return;
     healthRecordAPI.list(patient.id).then(res => {
       const data = Array.isArray(res.data) ? res.data : (res.data?.content || []);
-      setRecords([...data].sort((a, b) => new Date(b.uploadedAt || 0) - new Date(a.uploadedAt || 0)));
+      setRecords([...data].filter(isPatientVisible).sort((a, b) => new Date(b.uploadedAt || 0) - new Date(a.uploadedAt || 0)));
     }).catch(() => {});
   }, [patient?.id]);
   useRefreshWhileRunning(records, refresh);
