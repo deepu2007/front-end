@@ -1,6 +1,6 @@
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { LabObservations } from './TriageReportModal';
+import { LabObservations, DeterministicMarkersTab } from './TriageReportModal';
 
 describe('Lab observations on the triage report', () => {
   it('shows the text of pages with no results, as printed, with the page number', () => {
@@ -31,7 +31,6 @@ describe('Lab observations on the triage report', () => {
 });
 
 describe('Lab observations are staff-only on the Markers tab', () => {
-  const { DeterministicMarkersTab } = require('./TriageReportModal');
   const triage = { labObservations: [{ page: 2, text: 'Sterile after 2 days' }], deterministicEvaluatedAt: '2026-10-15T00:00:00' };
   const m3 = { scored: [{ code: 'HAE.HB', name: 'Haemoglobin', value: '9.1', unit: 'g/dL', severity: 'CRITICAL' }], unscored: [], systems: {} };
   const empty = { scored: [], unscored: [], systems: {} };

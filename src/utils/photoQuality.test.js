@@ -1,4 +1,4 @@
-import { laplacianVariance, photoProblems, MIN_SHARPNESS } from './photoQuality';
+import { laplacianVariance, photoProblems, pickSharpest, MIN_SHARPNESS } from './photoQuality';
 
 const grid = (w, h, f) => Float32Array.from({ length: w * h }, (_, i) => f(i % w, Math.floor(i / w)));
 
@@ -33,7 +33,6 @@ describe('photoProblems', () => {
 });
 
 describe('pickSharpest', () => {
-  const { pickSharpest } = require('./photoQuality');
   it('keeps the sharpest of a burst, the first on a tie, and nothing for no frames', () => {
     expect(pickSharpest([{ sharpness: 40 }, { sharpness: 310 }, { sharpness: 120 }])).toBe(1);
     expect(pickSharpest([{ sharpness: 90 }, { sharpness: 90 }])).toBe(0);

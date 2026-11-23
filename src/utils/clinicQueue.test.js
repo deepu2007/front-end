@@ -51,8 +51,8 @@ describe('bucketQueue', () => {
   test('in consultation sorted by start time; done most recent first', () => {
     // bucketQueue resolves a bare "HH:mm" scheduledTime against the wall clock ("today"), while the other fixtures
     // are fixed on 2026-10-30. Pin the clock so this does not depend on the day the suite runs.
-    jest.useFakeTimers('modern');
-    jest.setSystemTime(NOW);
+    vi.useFakeTimers('modern');
+    vi.setSystemTime(NOW);
     const b = bucketQueue([
       e('c2', 'IN_CONSULTATION', { consultationStartedAt: at(9, 45) }),
       e('c1', 'IN_CONSULTATION', { consultationStartedAt: at(9, 15) }),
@@ -64,7 +64,7 @@ describe('bucketQueue', () => {
     expect(b.done.map((x) => x.appointmentId)).toEqual(['d2', 'd1', 'd3']);
   });
 
-  afterEach(() => { jest.useRealTimers(); });
+  afterEach(() => { vi.useRealTimers(); });
 
   test('does not mutate the input', () => {
     const input = [e('b', 'SCHEDULED', { scheduledTime: '10:00:00' }), e('a', 'SCHEDULED', { scheduledTime: '09:00:00' })];

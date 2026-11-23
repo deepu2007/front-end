@@ -213,7 +213,7 @@ describe('small helpers', () => {
     expect(readSeenVisitIds('p1')).toEqual(['v1']);
     window.localStorage.setItem('previu_seen_visits_p1', '{not json');
     expect(readSeenVisitIds('p1')).toEqual([]);
-    const spy = jest.spyOn(Storage.prototype, 'getItem').mockImplementation(() => { throw new Error('blocked'); });
+    const spy = vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => { throw new Error('blocked'); });
     expect(readSeenVisitIds('p1')).toEqual([]);
     expect(() => markVisitSeen('p1', 'v2')).not.toThrow();
     spy.mockRestore();

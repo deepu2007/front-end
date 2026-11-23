@@ -86,7 +86,7 @@ describe('createDebouncer', () => {
     };
   };
   test('collapses calls to the latest args', () => {
-    const t = fake(); const fn = jest.fn();
+    const t = fake(); const fn = vi.fn();
     const d = createDebouncer(fn, 800, { set: t.set, clear: t.clear });
     d.call(1); d.call(2); d.call(3);
     expect(t.size()).toBe(1); expect(d.pending()).toBe(true);
@@ -94,7 +94,7 @@ describe('createDebouncer', () => {
     expect(fn).toHaveBeenCalledTimes(1); expect(fn).toHaveBeenCalledWith(3); expect(d.pending()).toBe(false);
   });
   test('flush runs now; cancel drops', () => {
-    const t = fake(); const fn = jest.fn(() => 'r');
+    const t = fake(); const fn = vi.fn(() => 'r');
     const d = createDebouncer(fn, 800, { set: t.set, clear: t.clear });
     expect(d.flush()).toBeUndefined();
     d.call('a'); expect(d.flush()).toBe('r'); expect(fn).toHaveBeenCalledWith('a'); expect(t.size()).toBe(0);
@@ -114,12 +114,12 @@ describe('signConsultation order and failure shape', () => {
     expect(r).toEqual({ ok: true, signedPrescriptionIds: ['rx1', 'rx2'], visitSigned: true, failure: null });
   });
   test('no prescriptions still signs the visit', async () => {
-    const signVisit = jest.fn(async () => {});
-    const r = await signConsultation({ signPrescription: jest.fn(), signVisit });
+    const signVisit = vi.fn(async () => {});
+    const r = await signConsultation({ signPrescription: vi.fn(), signVisit });
     expect(signVisit).toHaveBeenCalledTimes(1); expect(r.ok).toBe(true);
   });
   test('prescription failure stops before the visit; earlier signed ones are reported', async () => {
-    const err = new Error('boom'); const signVisit = jest.fn();
+    const err = new Error('boom'); const signVisit = vi.fn();
     const r = await signConsultation({
       prescriptionIds: ['rx1', 'rx2', 'rx3'],
       signPrescription: async id => { if (id === 'rx2') throw err; },
@@ -147,13 +147,13 @@ describe('formatWaiting', () => {
 
 describe('createDebouncer default timers', () => {
   test('works with the real timers (regression: "Illegal invocation" when setTimeout was called as timers.set)', () => {
-    jest.useFakeTimers();
-    const fn = jest.fn();
+    vi.useFakeTimers();
+    const fn = vi.fn();
     const d = createDebouncer(fn, 50);
     d.call(1); d.call(2);
-    jest.advanceTimersByTime(60);
+    vi.advanceTimersByTime(60);
     expect(fn).toHaveBeenCalledTimes(1);
     expect(fn).toHaveBeenCalledWith(2);
-    jest.useRealTimers();
+    vi.useRealTimers();
   });
 });
