@@ -71,9 +71,12 @@ jobs:
 
     # Fork PRs can't see repository secrets, so a deploy from one would fail
     # noisily and pointlessly. Skip them; the design-system workflow still runs.
+    # Dependabot PRs are the same case: Dependabot-triggered runs read the separate
+    # "Dependabot" secret store, not the Actions one, so VERCEL_* are empty (PR #640).
     if: >-
       github.event_name != 'pull_request' ||
-      github.event.pull_request.head.repo.full_name == github.repository
+      (github.event.pull_request.head.repo.full_name == github.repository &&
+       github.actor != 'dependabot[bot]')
 
     permissions:
       contents: read
