@@ -42,7 +42,7 @@ test.describe('Patient detail — Notes tab (shared Doctor Notes stream)', () =>
     test.skip(!opened, 'No patients in this environment to open');
 
     // The composer DoctorNotesTab already gives the doctor portal.
-    await expect(page.getByText('Clinical Notes', { exact: true })).toBeVisible();
+    await expect(page.locator('.card-title').filter({ hasText: /^Clinical Notes/ })).toBeVisible();
     await expect(page.getByPlaceholder(/Record your clinical observation/)).toBeVisible();
     await expect(page.getByRole('button', { name: 'Save note' })).toBeVisible();
 

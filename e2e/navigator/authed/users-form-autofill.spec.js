@@ -66,6 +66,10 @@ function luminance(rgb) {
 async function openAddForm(page) {
   await page.goto('/users');
   await expect(page.locator('.app-shell')).toBeVisible({ timeout: 15_000 });
+  // The page renders either the button or the notice, but only once the user has loaded; check after one of them shows.
+  await expect(
+    page.getByRole('button', { name: '+ Add User' }).or(page.getByText('Admin Access Required')),
+  ).toBeVisible({ timeout: 15_000 });
   test.skip(
     (await page.getByText('Admin Access Required').count()) > 0,
     'Saved navigator session is not an ADMIN — Users page not reachable',
