@@ -38,6 +38,9 @@ async function blockWrites(page) {
   await page.route(WRITE_URL, (route) => {
     const method = route.request().method();
     if (method === 'GET') return route.fallback();
+    // Opening /patient-messages selects a conversation and marks it read (useHumanChat). That is the page, not
+    // the picker, and the app ignores its failure, so abort it without counting it.
+    if (method === 'PATCH' && /\/conversations\/[^/]+\/read$/.test(route.request().url())) return route.abort();
     writes.push(`${method} ${route.request().url()}`);
     return route.abort();
   });
