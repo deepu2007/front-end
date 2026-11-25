@@ -16,6 +16,8 @@ import Icon from '../Icon';
 import ServerTriageBanner, { SERVER_RUNNING } from '../ServerTriageBanner';
 import ReversibilityField from './ReversibilityField';
 import HeldReportNotice from '../HeldReportNotice';
+import DataQualityDialog from '../DataQualityDialog';
+import { isDataQualityHold, dataQualityReason } from '../../utils/dataQuality';
 
 // ── Constants ─────────────────────────────────────────────────────────────────
 
@@ -57,8 +59,9 @@ const formatDate = (dateStr) => {
 
 // ── Sub-components ────────────────────────────────────────────────────────────
 
-function StatusChip({ status }) {
-  const cfg = STATUS_CONFIG[status] || STATUS_CONFIG.UPLOADED;
+function StatusChip({ status, held = false }) {
+  // A report the lab data-quality gate is holding reads "On hold", not the generic "Needs Review" (audit F-15).
+  const cfg = held ? { ...STATUS_CONFIG.NEEDS_MANUAL_REVIEW, label: 'On hold' } : (STATUS_CONFIG[status] || STATUS_CONFIG.UPLOADED);
   return (
     <span style={{
       display: 'inline-flex', alignItems: 'center', padding: '2px 10px',
@@ -404,12 +407,13 @@ function UploadModal({ patientId, patient, onClose, onUploaded }) {
 
 // ── Record Row ────────────────────────────────────────────────────────────────
 
-function RecordRow({ record, onDownload, onDelete, onShowReport, onRerunTriage, isRerunning, onReupload, onUpdateMeta, onRetryTriage, isRetrying, onResolveMismatch, isResolvingMismatch, triageBusy }) {
+function RecordRow({ record, patientId, onDownload, onDelete, onShowReport, onRerunTriage, isRerunning, onReupload, onUpdateMeta, onRetryTriage, isRetrying, onResolveMismatch, isResolvingMismatch, triageBusy }) {
   const [downloading, setDownloading] = useState(false);
   const [editing,     setEditing]     = useState(false);
   const [editDate,    setEditDate]    = useState(record.drawDate || '');
   const [editLab,     setEditLab]     = useState(record.labName  || '');
   const [saving,      setSaving]      = useState(false);
+  const [showChecks,  setShowChecks]  = useState(false);
   const typeConfig = getTypeConfig(record.recordType);
   // Extraction / triage is running: block actions that would start a second run, edit or remove the record under it.
   const busy = triageBusy || SERVER_RUNNING.includes(record.processingStatus);
@@ -462,7 +466,7 @@ function RecordRow({ record, onDownload, onDelete, onShowReport, onRerunTriage, 
           <span style={{ fontWeight: 600, fontSize: 13, color: 'var(--text-primary)' }}>
             {typeConfig.label}
           </span>
-          {!SERVER_RUNNING.includes(record.processingStatus) && <StatusChip status={record.processingStatus} />}
+          {!SERVER_RUNNING.includes(record.processingStatus) && <StatusChip status={record.processingStatus} held={isDataQualityHold(record)} />}
           {record.latestTriage && <RiskBadge triage={record.latestTriage} />}
           {record.latestTriage?.hasAcuteAlert && (
             <span style={{ fontSize: 11, color: 'var(--red)', fontWeight: 700 }}>ACUTE ALERT</span>
@@ -487,11 +491,17 @@ function RecordRow({ record, onDownload, onDelete, onShowReport, onRerunTriage, 
             The last triage attempt did not complete ({record.triageAttemptCount} of 3): {record.triageFailureReason}. It will be retried automatically, or press Run Triage.
           </div>
         )}
-        {record.processingStatus === 'NEEDS_MANUAL_REVIEW' && record.triageFailureReason && (
+        {isDataQualityHold(record) ? (
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginTop: 6 }}>
+            <span style={{ fontSize: 12.5, color: 'var(--red)' }}>{dataQualityReason(record.triageFailureReason)}</span>
+            <button type="button" className="btn btn-secondary btn-sm" onClick={() => setShowChecks(true)}>View quality checks</button>
+          </div>
+        ) : record.processingStatus === 'NEEDS_MANUAL_REVIEW' && record.triageFailureReason && (
           <div style={{ fontSize: 11.5, color: 'var(--amber-text)', marginTop: 3 }}>
             Held for review: {record.triageFailureReason}
           </div>
         )}
+        {showChecks && <DataQualityDialog patientId={patientId || record.patientId} recordId={record.id} onClose={() => setShowChecks(false)} />}
         {record.processingStatus === 'FAILED' && record.triageFailureReason && (
           <div style={{ fontSize: 11.5, color: 'var(--red)', marginTop: 3 }}>
             Triage failed{record.triageAttemptCount ? ` after ${record.triageAttemptCount} attempt(s)` : ''}: {record.triageFailureReason}
@@ -1157,6 +1167,7 @@ export default function HealthRecordsTab({ patient, autoOpenRecordId = null }) {
               <div key={record.id}>
                 <RecordRow
                   record={record}
+                  patientId={patient?.id}
                   onDownload={handleDownload}
                   onDelete={handleDelete}
                   onShowReport={handleShowReport}

@@ -685,6 +685,13 @@ export const patientNavigatorAPI = {
 // POST /api/scan-quality/{recordId}/resolve  { resolutions: [{ discrepancyId, action, value?, note? }] }
 //   action: ACCEPT_OCR | ACCEPT_CLAUDE | MANUAL (value + note required) | DISCARD (note required)
 //   confirmAgreed: the navigator attests the rows both readers agreed on match the original; the report is only released after this.
+// Lab data-quality gate (audit F-15): the reports it has held for a navigator, and the result of each check for one report.
+// Staff only. A doctor gets their own caseload, navigators and admins every patient.
+export const dataQualityAPI = {
+  holds:     () => api.get('/doctor/data-quality/holds'),
+  forRecord: (patientId, recordId) => api.get(`/patients/${patientId}/health-records/${recordId}/data-quality`),
+};
+
 export const scanQualityAPI = {
   queue:   () => api.get('/scan-quality/queue'),
   approved: (limit = 50) => api.get('/scan-quality/approved', { params: { limit } }),

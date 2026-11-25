@@ -16,6 +16,7 @@ import { useAuth } from '../../context/AuthContext';
 import { resolveNavigatorId } from '../../utils/currentNavigator';
 import PatientConfoundsTab from './PatientConfoundsTab';
 import TopContributorsTab from './TopContributorsTab';
+import DataQualityChecks from '../DataQualityChecks';
 import { buildPrintHtml } from '../../utils/triageReportPrint';
 import { systemDisplayName } from '../../utils/systemLabels';
 import { useReportConfig } from '../../utils/reportConfig';
@@ -2843,6 +2844,7 @@ export default function TriageReportModal({
         { id:'careplan',      n:'07', label:'Clinical Detail' },
         { id:'lifestyle',     n:'08', label:'Lifestyle' },
         { id:'confounds',     n:'09', label:'Confounds' },
+        { id:'quality',       n:'10', label:'Data quality' },
       ];
   // The Trajectory tab compares this draw with earlier ones; with no earlier
   // draw there is nothing to show, so it is hidden for every audience. The
@@ -3014,6 +3016,7 @@ export default function TriageReportModal({
             {tab === 'trajectory'  && <TrajectoryTab  triage={triageResult} markers={markers} history={triageHistory} healthRecord={healthRecord} patient={patient} journey={journey} readOnly={readOnly} />}
             {tab === 'convergence' && !readOnly && <ConvergenceTab triage={triageResult} markers={markers} riskMarkers={allMarkers} />}
             {tab === 'contributors' && !readOnly && <TopContributorsTab triage={triageResult} />}
+            {tab === 'quality' && !readOnly && <DataQualityChecks patientId={patient?.id} recordId={triageResult.healthRecordId || healthRecord?.id} />}
             {tab === 'actions'     && <ActionPlanTab  triage={triageResult} missing={allMissing} patientId={patient?.id} recordId={healthRecord?.id} navigatorId={navigatorId} patient={patient} drawDate={healthRecord?.drawDate} readOnly={readOnly} />}
             {tab === 'careplan' && !readOnly && clinicalDetailEnabled && <CarePlanTab triage={triageResult} />}
             {tab === 'lifestyle'   && <LifestyleTab   triage={triageResult} patientId={patient?.id} recordId={healthRecord?.id} audience={readOnly ? 'patient' : 'staff'} onLoaded={setLifestyleLive} />}

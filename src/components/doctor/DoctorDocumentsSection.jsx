@@ -37,6 +37,8 @@ import HeldReportNotice from '../HeldReportNotice';
 import ServerTriageBanner, { SERVER_RUNNING } from '../ServerTriageBanner';
 import ReversibilityField from '../healthrecords/ReversibilityField';
 import useRefreshWhileRunning from '../../hooks/useRefreshWhileRunning';
+import DataQualityDialog from '../DataQualityDialog';
+import { isDataQualityHold, dataQualityReason } from '../../utils/dataQuality';
 
 function formatDate(dateStr) {
   if (!dateStr) return '—';
@@ -67,6 +69,7 @@ export default function DoctorDocumentsSection({ patientId }) {
   const [error, setError]                 = useState(null);
   const [filterType, setFilterType]       = useState('ALL');
   const [busyId, setBusyId]               = useState(null);
+  const [checksFor, setChecksFor]         = useState(null);   // record whose data-quality checks are open (F-15)
 
   const sortRecords = (res) => {
     const data = Array.isArray(res.data) ? res.data : (res.data?.content || []);
@@ -236,7 +239,14 @@ export default function DoctorDocumentsSection({ patientId }) {
                 </div>
                 <HeldReportNotice record={record} />
                 {/* V108 — read-only here; retrying is a navigator/admin action (HealthRecordsTab.js) */}
-                {record.processingStatus === 'NEEDS_MANUAL_REVIEW' && record.triageFailureReason && (
+                {isDataQualityHold(record) ? (
+                  <div style={{ marginTop: 6, display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                    <span className="badge badge-inactive">On hold</span>
+                    <span style={{ fontSize: 12.5, color: 'var(--red)' }}>{dataQualityReason(record.triageFailureReason)}</span>
+                    <button type="button" className="btn btn-secondary btn-sm" onClick={() => setChecksFor(record.id)}>View quality checks</button>
+                    {checksFor === record.id && <DataQualityDialog patientId={patientId} recordId={record.id} onClose={() => setChecksFor(null)} />}
+                  </div>
+                ) : record.processingStatus === 'NEEDS_MANUAL_REVIEW' && record.triageFailureReason && (
                   <div style={{ marginTop: 3, fontSize: 11, fontWeight: 600, color: 'var(--amber-text)' }}>
                     Held for review: {record.triageFailureReason}
                   </div>

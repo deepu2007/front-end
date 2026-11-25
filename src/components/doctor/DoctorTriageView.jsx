@@ -33,6 +33,7 @@ import ErrorBoundary from '../ErrorBoundary';
 import EffectivePanelTab from '../healthrecords/EffectivePanelTab';
 import PatientConfoundsTab from '../healthrecords/PatientConfoundsTab';
 import TopContributorsTab from '../healthrecords/TopContributorsTab';
+import DataQualityChecks from '../DataQualityChecks';
 import { parseTopContributors } from '../../utils/triageUtils';
 import Icon from '../Icon';
 import LabTestSuggestionPicker from './LabTestSuggestionPicker';
@@ -1204,6 +1205,7 @@ export default function DoctorTriageView({
     { id: 'lifestyle',     n: '09', label: 'Lifestyle' },
     { id: 'current',       n: '10', label: 'Current Markers' },
     { id: 'confounds',     n: '11', label: 'Confounds' },
+    { id: 'quality',       n: '12', label: 'Data quality' },
   ];
 
   // handleDownload now recomputes everything it needs from the raw report/
@@ -1439,6 +1441,8 @@ export default function DoctorTriageView({
         )}
 
         {tab === 'contributors' && <TopContributorsTab triage={triageResult} />}
+
+        {tab === 'quality' && <DataQualityChecks patientId={patientAdapted?.id} recordId={report.healthRecordId} />}
 
         {tab === 'actions' && (
           <CombinedActionPlanTab

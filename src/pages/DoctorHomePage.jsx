@@ -13,6 +13,7 @@ import EmptyState from '../components/EmptyState';
 import Icon from '../components/Icon';
 import DistributionBar from '../components/DistributionBar';
 import ReportReviewCard from '../components/ReportReviewCard';
+import ReportsOnHoldCard from '../components/ReportsOnHoldCard';
 import NextPatientCard from '../components/doctor/NextPatientCard';
 import { useAuth } from '../context/AuthContext';
 import avatarTint from '../utils/avatarTint';
@@ -288,6 +289,8 @@ export default function DoctorHomePage() {
         <NextPatientCard />
 
         <ReportReviewCard />
+
+        <ReportsOnHoldCard patientPath={h => `/doctor/patients/${h.patientId}?tab=Health%20Records`} />
 
         <div className="detail-grid detail-grid--2">
           <section className="card fade-in-up delay-3 card--link" role="link" tabIndex={0}
