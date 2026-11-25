@@ -39,9 +39,15 @@ async function stubPreferences(page) {
 
   await page.route(PROFILE_URL, async (route) => {
     if (route.request().method() !== 'GET' || !saved) return route.fallback();
-    const response = await route.fetch();
-    const json = await response.json();
-    await route.fulfill({ response, json: { ...json, ...saved } });
+    // The test can end while this fetch is still in flight; Playwright then throws "route.fetch: Test ended" from
+    // here, which the run reports as an error outside any test. Nothing is left to fulfil at that point.
+    try {
+      const response = await route.fetch();
+      const json = await response.json();
+      await route.fulfill({ response, json: { ...json, ...saved } });
+    } catch {
+      /* page or test already closed */
+    }
   });
 
   return requests;

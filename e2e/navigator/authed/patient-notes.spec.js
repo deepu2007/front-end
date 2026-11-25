@@ -59,19 +59,29 @@ test.describe('Patient detail — Notes tab (shared Doctor Notes stream)', () =>
 
     const marker = `[E2E] Navigator note ${Date.now()}`;
     await page.getByPlaceholder(/Record your clinical observation/).fill(marker);
+    // Record what the app sends and what the backend answers, so a failure below says which side is wrong.
+    const created = page.waitForResponse(
+      (r) => r.request().method() === 'POST' && /\/doctor\/notes$/.test(new URL(r.url()).pathname),
+    );
     await page.getByRole('button', { name: 'Save note' }).click();
+    const response = await created;
+    const sent = response.request().postData();
+    const answered = await response.json().catch(() => null);
+    const trace = `request ${sent} -> ${response.status()} ${JSON.stringify(answered)}`;
 
-    // Posted via doctorNoteAPI.create with this session's own email — the
-    // backend (PreviuAgenticPlatform#221) resolves that email's actual
-    // Navigator.Role and tags the note NAVIGATOR, not "Dr. …". The card
-    // shows the compass icon (NOTE_ROLE_ICON.NAVIGATOR, an aria-hidden SVG —
-    // it used to be the 🧭 emoji) right next to the text this test just
-    // posted, confirming the round trip end to end rather than just that
-    // *some* note somewhere has that icon. The compass is the only note icon
-    // whose needle path starts at "M12.6 7.4" (components/Icon.jsx).
+    // Posted via doctorNoteAPI.create with this session's own email — the backend
+    // (PreviuAgenticPlatform#221) resolves that email's actual Navigator.Role and tags the note
+    // NAVIGATOR, not "Dr. …".
+    expect(response.ok(), trace).toBe(true);
+    expect(answered?.authorRole, trace).toBe('NAVIGATOR');
+
+    // The card shows the compass icon (NOTE_ROLE_ICON.NAVIGATOR, an aria-hidden SVG — it used to be the 🧭
+    // emoji) right next to the text this test just posted, confirming the round trip end to end rather than
+    // just that *some* note somewhere has that icon. The compass is the only note icon whose needle path
+    // starts at "M12.6 7.4" (components/Icon.jsx).
     const postedContent = page.getByText(marker, { exact: true });
     await expect(postedContent).toBeVisible({ timeout: 10_000 });
     const postedCard = postedContent.locator('xpath=..');
-    await expect(postedCard.locator('svg path[d^="M12.6 7.4"]')).toHaveCount(1);
+    await expect(postedCard.locator('svg path[d^="M12.6 7.4"]'), trace).toHaveCount(1);
   });
 });
