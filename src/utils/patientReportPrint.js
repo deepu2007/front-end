@@ -49,6 +49,9 @@ import {
   isHigherBetter,
   lifestyleReviewers,
   priorDraws,
+  parseTopContributors,
+  severityBadgeClass,
+  severityLabel,
   MIN_PROJECTION_GAP_MONTHS,
 } from './triageUtils';
 import { buildOverallTrajectory, overallTrajectoryHtml } from './overallTrajectory';
@@ -312,6 +315,9 @@ export const buildPatientPrintHtml = ({
   const sRisk = staff ? num() : null;
   const sTraj = hasTrajectory ? num() : null;
   const sConv = staff ? num() : null;
+  // Top contributors needs the ranking stored with the triage (V227); older triages have none, so the section is left out.
+  const contributors = staff ? parseTopContributors(triage?.deterministicTopContributors) : null;
+  const sContrib = contributors ? num() : null;
   const sActions = num(), sLifestyle = num();
   // Clinical Detail is switched by previu.report.clinical-detail-enabled on the server (off by default); without it the section
   // is left out and takes no number.
@@ -324,6 +330,7 @@ export const buildPatientPrintHtml = ({
     [sRisk, 'Disease Risk', 'Cardiovascular and metabolic risk, and the intervention window.'],
     ...(hasTrajectory ? [[sTraj, 'Trajectory', 'How key markers have moved across draws.']] : []),
     [sConv, 'Convergence', 'How systems and contributing patterns connect.'],
+    ...(contributors ? [[sContrib, 'Top contributors', 'The systems and markers that weigh most in the result.']] : []),
     [sActions, 'Patient Action Items', 'The prioritised steps for the patient.'],
     [sLifestyle, 'Lifestyle', 'The lifestyle plan and who reviewed it.'],
     ...(showClinical ? [[sClin, 'Clinical Detail', 'Navigator actions, safety, monitoring and continuity.']] : []),
@@ -700,6 +707,19 @@ ${titleBlock(`${sConv} / Convergence`, "Biomarkers don't move alone", cv.outOfRa
 <div class="gcard"><div class="grp-h"><span>Patterns</span></div>${patRows}</div>
 <div class="gcard"><div class="grp-h"><span>Contributing patterns</span></div>${drvRows}</div>
 <div class="gcard"><div class="grp-h"><span>Areas affected</span></div>${outRows}</div>`);
+  }
+
+  // ── staff: top contributors (same content as the Top contributors tab) ────
+  if (contributors) {
+    const tone = (sev) => { const c = severityBadgeClass(sev); return c === 'badge-critical' || c === 'badge-high' ? 'bad' : c === 'badge-moderate' ? 'warn' : 'good'; };
+    const toneColour = { bad: '#bd5c56', warn: '#9d7129', good: '#347453' };
+    const state = triage?.deterministicPreviuState;
+    const sysCards = contributors.map(sy => `
+<div class="gcard"><div class="grp-h"><span>${esc(sy.label)}</span><em>${esc(sy.share)}%</em></div>${sy.markers.map(m =>
+  `<div class="crow"><b style="color:${toneColour[tone(m.severity)]}">${esc(m.name)}</b><span>${esc([[m.value, m.unit].filter(Boolean).join(' '), severityLabel(m.severity), m.organThreat ? 'Organ threat' : ''].filter(Boolean).join(' · '))}</span></div>`).join('')}</div>`).join('');
+    addPage('', 'Top contributors', `
+${titleBlock(`${sContrib} / Top contributors`, 'What weighs most in this result', state ? chip(severityLabel(state), { bad: 'red', warn: 'amber', good: 'good' }[tone(state)], false) : '')}
+${contributors.length ? sysCards : '<p class="lead">Nothing stands out in this report.</p>'}`);
   }
 
   // ── 04 action items + 05 lifestyle ─────────────────────────────────────
