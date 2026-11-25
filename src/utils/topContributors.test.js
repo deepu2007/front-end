@@ -1,4 +1,5 @@
 import { parseTopContributors, severityBadgeClass, severityLabel } from './triageUtils';
+import { buildPrintHtml } from './triageReportPrint';
 
 const stored = JSON.stringify([
   { system: 'METABOLIC', sharePercent: 47, markers: [
@@ -47,5 +48,32 @@ describe('severity badge', () => {
     expect(severityBadgeClass('AMBER')).toBe('badge-moderate');
     expect(severityBadgeClass('OPTIMAL')).toBe('badge-unknown');
     expect(severityLabel('CRITICAL')).toBe('Critical');
+  });
+});
+
+describe('Top contributors in the exported report', () => {
+  const patient = { firstName: 'Test', lastName: 'Patient', gender: 'MALE', dateOfBirth: '1980-01-01' };
+  const healthRecord = { id: 'r1', drawDate: '2026-01-04', labName: 'Blood Test', fileName: 'x' };
+  const m3 = { scored: [], unscored: [], systems: {} };
+  const build = (triage, readOnly) => buildPrintHtml('r1', patient,
+    { claudeRawResponse: '{}', consensusRiskLevel: 'HIGH', ...triage }, [], [], healthRecord, [], m3, readOnly, false, null);
+
+  test('the staff report has the section, with the systems, markers and organ threat tag', () => {
+    const html = build({ deterministicPreviuState: 'CRITICAL', deterministicTopContributors: stored }, false);
+    expect(html).toContain('Top contributors');
+    expect(html).toContain('What weighs most in this result');
+    expect(html).toContain('Metabolic');
+    expect(html).toContain('47%');
+    expect(html).toContain('Potassium');
+    expect(html).toContain('6.4 mmol/L · Critical · Organ threat');
+  });
+
+  test('a triage with nothing stored has no section, and the patient report never has one', () => {
+    expect(build({}, false)).not.toContain('What weighs most in this result');
+    expect(build({ deterministicTopContributors: stored }, true)).not.toContain('What weighs most in this result');
+  });
+
+  test('an empty ranking says nothing stands out', () => {
+    expect(build({ deterministicTopContributors: '[]' }, false)).toContain('Nothing stands out in this report.');
   });
 });
