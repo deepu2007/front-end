@@ -189,7 +189,7 @@ export default function PatientDetailPage() {
     // DoctorNotesTab's own save button stays disabled until onAdd resolves —
     // an uncaught rejection here would leave it stuck, so this must never throw.
     try {
-      const { data } = await doctorNoteAPI.create({ patientId: id, doctorEmail: user?.email, content });
+      const { data } = await doctorNoteAPI.create(id, user?.email, content);
       setDoctorNotes(prev => [data, ...prev]);
     } catch (err) {
       alert(err?.response?.data?.message || 'Failed to save note.');
