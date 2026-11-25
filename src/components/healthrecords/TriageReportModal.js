@@ -15,6 +15,7 @@ import Sparkline from '../Sparkline';
 import { useAuth } from '../../context/AuthContext';
 import { resolveNavigatorId } from '../../utils/currentNavigator';
 import PatientConfoundsTab from './PatientConfoundsTab';
+import TopContributorsTab from './TopContributorsTab';
 import { buildPrintHtml } from '../../utils/triageReportPrint';
 import { systemDisplayName } from '../../utils/systemLabels';
 import { useReportConfig } from '../../utils/reportConfig';
@@ -38,6 +39,7 @@ import {
   toggleCheckedState,
   groupByPriority,
   serializeActionPlan,
+  parseTopContributors,
 } from '../../utils/triageUtils';
 import { buildWhatsAppDraft, openWhatsAppDraft } from '../../utils/whatsappUtils';
 import { watiAPI } from '../../services/api';
@@ -1684,8 +1686,8 @@ function ConvergenceTab({ triage, markers, riskMarkers = markers }) {
     });
   });
 
-  const colTitles = ['BIOMARKERS','PATTERNS','ROOT DRIVERS','AREAS AFFECTED'];
-  const colSubs   = ['Multiple systems','Hidden connections',"What's really causing",'Where to look closer'];
+  const colTitles = ['BIOMARKERS','PATTERNS','CONTRIBUTING PATTERNS','AREAS AFFECTED'];
+  const colSubs   = ['Multiple systems','Hidden connections','What contributes most','Where to look closer'];
 
   // outOfRange / borderline now come from buildConvergence above.
 
@@ -1712,13 +1714,13 @@ function ConvergenceTab({ triage, markers, riskMarkers = markers }) {
           <div style={{ fontSize:13, color:'var(--rpt-ink-3)', lineHeight:1.65 }}>
             <p style={{ margin:'0 0 10px' }}>Your biomarkers do not change in isolation.</p>
             <p style={{ margin:'0 0 10px' }}>Sleep, inflammation, glucose and cardiovascular risk move together long before symptoms appear.</p>
-            <p style={{ margin:0 }}>Previu identifies the <strong style={{ color:'var(--rpt-gold-deep)' }}>root drivers</strong> underneath the pattern.</p>
+            <p style={{ margin:0 }}>Previu identifies the <strong style={{ color:'var(--rpt-gold-deep)' }}>contributing patterns</strong> beneath the findings.</p>
           </div>
           <div style={{ fontSize:13, color:'var(--rpt-ink-3)', lineHeight:1.8 }}>
             {outOfRange.length > 0 && <div><strong style={{ color:'var(--rpt-bad)' }}>{outOfRange.length} critical</strong>: {outOfRange.map(m=>m.name).join(', ')}</div>}
             {borderline.length > 0 && <div><strong style={{ color:'var(--rpt-gold-deep)' }}>{borderline.length} borderline</strong>: {borderline.map(m=>m.name).join(', ')}</div>}
             <div><strong style={{ color:'var(--rpt-good)' }}>{markers.filter(m=>m.status==='good').length} optimal</strong> · {markers.length} total markers</div>
-            {activeDrivers.length > 0 && <div style={{ marginTop:6 }}><strong style={{ color:'var(--rpt-navy)' }}>{activeDrivers.length} root driver{activeDrivers.length!==1?'s':''}</strong> identified</div>}
+            {activeDrivers.length > 0 && <div style={{ marginTop:6 }}><strong style={{ color:'var(--rpt-navy)' }}>{activeDrivers.length} contributing pattern{activeDrivers.length!==1?'s':''}</strong> identified</div>}
           </div>
           {/* "Convergence is the earliest truth" callout */}
           <div style={{ display:'flex', alignItems:'flex-start', gap:12,
@@ -1752,7 +1754,7 @@ function ConvergenceTab({ triage, markers, riskMarkers = markers }) {
               CONVERGENCE ALERT · {activeDrivers.length} OF {ALL_DRIVERS.length} DRIVERS ACTIVE
             </div>
             <div style={{ fontFamily:'var(--rpt-ff)',fontStyle:'italic',fontSize:18,color:'#FBF7EE',marginBottom:5 }}>
-              {activeDrivers.length} root drivers simultaneously elevated.
+              {activeDrivers.length} contributing patterns simultaneously elevated.
             </div>
             <div style={{ fontSize:12.5,color:'rgba(244,238,227,.80)',lineHeight:1.55 }}>
               Multi-system convergence across {[...new Set(activeDrivers.flatMap(d=>d.patterns||[]))].length} pattern clusters.
@@ -1960,7 +1962,7 @@ function ConvergenceTab({ triage, markers, riskMarkers = markers }) {
       {/* Root driver deep-dive cards — 2-col grid */}
       <div style={{ fontSize:11,textTransform:'uppercase',letterSpacing:'.14em',
         fontWeight:700,fontFamily:'var(--rpt-fs)',marginBottom:10 }}>
-        <span style={{ color:'var(--rpt-navy)' }}>Root Drivers</span>
+        <span style={{ color:'var(--rpt-navy)' }}>Contributing patterns</span>
         <span style={{ color:'var(--rpt-gold-deep)' }}> · Deep dive</span>
         <div style={{ fontSize:12,color:'var(--rpt-ink-4)',textTransform:'none',letterSpacing:0,
           fontWeight:400,fontFamily:'var(--rpt-ff)',fontStyle:'italic',marginTop:2 }}>
@@ -2836,7 +2838,8 @@ export default function TriageReportModal({
         { id:'risk',          n:'03', label:'Disease Risk' },
         { id:'trajectory',    n:'04', label:'Trajectory' },
         { id:'convergence',   n:'05', label:'Convergence' },
-        { id:'actions',       n:'06', label:'Action items' },
+        { id:'contributors',  n:'06', label:'Top contributors' },
+        { id:'actions',       n:'07', label:'Action items' },
         { id:'careplan',      n:'07', label:'Clinical Detail' },
         { id:'lifestyle',     n:'08', label:'Lifestyle' },
         { id:'confounds',     n:'09', label:'Confounds' },
@@ -2849,6 +2852,8 @@ export default function TriageReportModal({
     .filter(t => t.id !== 'trajectory' || hasPriorDraws)
     // Clinical Detail is switched by previu.report.clinical-detail-enabled on the server (off by default).
     .filter(t => t.id !== 'careplan' || clinicalDetailEnabled)
+    // Top contributors needs the ranking stored with the triage (V227); older triages have none.
+    .filter(t => t.id !== 'contributors' || parseTopContributors(triageResult.deterministicTopContributors) !== null)
     .map((t, idx) => ({ ...t, n: String(idx + 1).padStart(2, '0') }));
 
   // Count on the Action items tab: same source ActionPlanTab renders from.
@@ -3008,6 +3013,7 @@ export default function TriageReportModal({
             {tab === 'risk' && !readOnly && <RiskErrorBoundary><RiskTab triage={triageResult} markers={allMarkers} /></RiskErrorBoundary>}
             {tab === 'trajectory'  && <TrajectoryTab  triage={triageResult} markers={markers} history={triageHistory} healthRecord={healthRecord} patient={patient} journey={journey} readOnly={readOnly} />}
             {tab === 'convergence' && !readOnly && <ConvergenceTab triage={triageResult} markers={markers} riskMarkers={allMarkers} />}
+            {tab === 'contributors' && !readOnly && <TopContributorsTab triage={triageResult} />}
             {tab === 'actions'     && <ActionPlanTab  triage={triageResult} missing={allMissing} patientId={patient?.id} recordId={healthRecord?.id} navigatorId={navigatorId} patient={patient} drawDate={healthRecord?.drawDate} readOnly={readOnly} />}
             {tab === 'careplan' && !readOnly && clinicalDetailEnabled && <CarePlanTab triage={triageResult} />}
             {tab === 'lifestyle'   && <LifestyleTab   triage={triageResult} patientId={patient?.id} recordId={healthRecord?.id} audience={readOnly ? 'patient' : 'staff'} onLoaded={setLifestyleLive} />}

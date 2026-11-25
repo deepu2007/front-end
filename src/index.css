@@ -1631,6 +1631,16 @@ input::placeholder, textarea::placeholder { color: var(--text-muted); opacity: 1
 
 .card-row:hover { background: var(--bg-hover); }
 
+/* A card-row that is not a control: no pointer, no hover. Used by the Top contributors tab. */
+.card-row-static { cursor: default; }
+.card-row-static:hover { background: var(--bg-surface); }
+.card-row-value { width: 120px; color: var(--text-secondary); }
+.card-row-tags { display: flex; gap: 8px; justify-content: flex-end; width: 210px; }
+@media (max-width: 640px) {
+  .card-row-static { flex-wrap: wrap; }
+  .card-row-value, .card-row-tags { width: auto; }
+}
+
 .card-row-divider { width: 1px; height: 36px; background: var(--border); flex-shrink: 0; }
 .card-row-body    { flex: 1; min-width: 0; }
 .card-row-title   { font-size: 14px; font-weight: 700; color: var(--text-primary); }
