@@ -4,6 +4,7 @@ import { AppShell } from '../components/Layout';
 import { statsAPI } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { usePendingReviews } from '../components/ReportReviewCard';
+import ReportsOnHoldCard from '../components/ReportsOnHoldCard';
 import { doctorEscalationAPI } from '../services/doctorApi';
 import { navigatorStats } from '../utils/escalationState';
 
@@ -111,6 +112,9 @@ export default function DashboardPage() {
           {new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
         </div>
       </div>
+
+      {/* Reports the lab data-quality gate is holding (audit F-15). Shown only when something is on hold. */}
+      <ReportsOnHoldCard patientPath={h => `/patients/${h.patientId}?tab=Health%20Records`} />
 
       {/* Escalations — navigators only. Counts here; the queue is on /escalations. */}
       {isNavigator && (
