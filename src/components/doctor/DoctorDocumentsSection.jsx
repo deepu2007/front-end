@@ -244,7 +244,7 @@ export default function DoctorDocumentsSection({ patientId }) {
                     <span className="badge badge-inactive">On hold</span>
                     <span style={{ fontSize: 12.5, color: 'var(--red)' }}>{dataQualityReason(record.triageFailureReason)}</span>
                     <button type="button" className="btn btn-secondary btn-sm" onClick={() => setChecksFor(record.id)}>View quality checks</button>
-                    {checksFor === record.id && <DataQualityDialog patientId={patientId} recordId={record.id} onClose={() => setChecksFor(null)} />}
+                    {checksFor === record.id && <DataQualityDialog patientId={patientId} recordId={record.id} onClose={() => setChecksFor(null)} onReleased={refresh} />}
                   </div>
                 ) : record.processingStatus === 'NEEDS_MANUAL_REVIEW' && record.triageFailureReason && (
                   <div style={{ marginTop: 3, fontSize: 11, fontWeight: 600, color: 'var(--amber-text)' }}>

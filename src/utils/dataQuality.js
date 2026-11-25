@@ -24,6 +24,7 @@ const RESULTS = {
   CONVERTED: { label: 'Converted', cls: 'badge-confirmed' },
   FLAG:      { label: 'Flag',      cls: 'badge-pending' },
   HOLD:      { label: 'On hold',   cls: 'badge-inactive' },
+  OVERRIDDEN: { label: 'Overridden', cls: 'badge-purple' },
   NOT_RUN:   { label: 'Not run',   cls: 'badge-unknown' },
 };
 
@@ -43,4 +44,60 @@ export function heldFor(heldSince, now = Date.now()) {
   const days = Math.floor(hours / 24);
   const rest = hours % 24;
   return rest ? `${days} d ${rest} h` : `${days} d`;
+}
+
+export const MIN_REASON_LENGTH = 10;
+
+/** What a recorded decision says, in words: "unit confirmed as mmol/L", "value corrected to 12.1", "value confirmed as genuine". */
+export function describeDecision(o) {
+  switch (o?.action) {
+    case 'SET_UNIT': return `unit confirmed as ${o.unit}`;
+    case 'SET_VALUE': return `value corrected to ${o.value}`;
+    case 'CONFIRM_VALUE': return 'value confirmed as genuine';
+    default: return '';
+  }
+}
+
+/** A role word for the Decisions list: NAVIGATOR becomes Navigator. */
+export function actorLabel(actorType) {
+  const t = String(actorType || '').toLowerCase();
+  return t ? t.charAt(0).toUpperCase() + t.slice(1) : 'Staff';
+}
+
+/**
+ * The reading that is on hold, from the finding's detail ("Haemoglobin 2.1 is outside the possible range ..."), so the form can show
+ * it next to the range. Null when the detail has no number.
+ */
+export function heldValue(detail) {
+  const m = /\s(-?\d+(?:\.\d+)?) is outside the possible range/.exec(String(detail || ''));
+  return m ? m[1] : null;
+}
+
+/**
+ * Turns the form into the release request, or says what is missing. {@code options} are the report's releaseOptions (one per held
+ * marker); {@code choices} maps markerCode to { unit } for a unit hold or { mode: 'confirm' | 'correct', value } for a value hold.
+ * Every held marker needs a decision and the reason needs at least {@link MIN_REASON_LENGTH} characters.
+ *
+ * @returns {{ok: boolean, body: object|null}}
+ */
+export function buildReleaseRequest(options, choices, reason) {
+  const text = String(reason || '').trim();
+  if (!Array.isArray(options) || options.length === 0 || text.length < MIN_REASON_LENGTH) return { ok: false, body: null };
+  const decisions = [];
+  for (const o of options) {
+    const c = (choices || {})[o.markerCode] || {};
+    if (Array.isArray(o.units) && o.units.length > 0) {
+      if (!c.unit || !o.units.includes(c.unit)) return { ok: false, body: null };
+      decisions.push({ markerCode: o.markerCode, action: 'SET_UNIT', unit: c.unit });
+    } else if (c.mode === 'confirm') {
+      decisions.push({ markerCode: o.markerCode, action: 'CONFIRM_VALUE' });
+    } else if (c.mode === 'correct') {
+      const v = String(c.value ?? '').trim();
+      if (!/^-?\d+(?:\.\d+)?$/.test(v)) return { ok: false, body: null };
+      decisions.push({ markerCode: o.markerCode, action: 'SET_VALUE', value: v });
+    } else {
+      return { ok: false, body: null };
+    }
+  }
+  return { ok: true, body: { reason: text, decisions } };
 }

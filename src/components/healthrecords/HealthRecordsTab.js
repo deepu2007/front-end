@@ -407,7 +407,7 @@ function UploadModal({ patientId, patient, onClose, onUploaded }) {
 
 // ── Record Row ────────────────────────────────────────────────────────────────
 
-function RecordRow({ record, patientId, onDownload, onDelete, onShowReport, onRerunTriage, isRerunning, onReupload, onUpdateMeta, onRetryTriage, isRetrying, onResolveMismatch, isResolvingMismatch, triageBusy }) {
+function RecordRow({ record, patientId, onReleased, onDownload, onDelete, onShowReport, onRerunTriage, isRerunning, onReupload, onUpdateMeta, onRetryTriage, isRetrying, onResolveMismatch, isResolvingMismatch, triageBusy }) {
   const [downloading, setDownloading] = useState(false);
   const [editing,     setEditing]     = useState(false);
   const [editDate,    setEditDate]    = useState(record.drawDate || '');
@@ -501,7 +501,7 @@ function RecordRow({ record, patientId, onDownload, onDelete, onShowReport, onRe
             Held for review: {record.triageFailureReason}
           </div>
         )}
-        {showChecks && <DataQualityDialog patientId={patientId || record.patientId} recordId={record.id} onClose={() => setShowChecks(false)} />}
+        {showChecks && <DataQualityDialog patientId={patientId || record.patientId} recordId={record.id} onClose={() => setShowChecks(false)} onReleased={onReleased} />}
         {record.processingStatus === 'FAILED' && record.triageFailureReason && (
           <div style={{ fontSize: 11.5, color: 'var(--red)', marginTop: 3 }}>
             Triage failed{record.triageAttemptCount ? ` after ${record.triageAttemptCount} attempt(s)` : ''}: {record.triageFailureReason}
@@ -1168,6 +1168,7 @@ export default function HealthRecordsTab({ patient, autoOpenRecordId = null }) {
                 <RecordRow
                   record={record}
                   patientId={patient?.id}
+                  onReleased={loadRecords}
                   onDownload={handleDownload}
                   onDelete={handleDelete}
                   onShowReport={handleShowReport}

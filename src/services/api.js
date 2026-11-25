@@ -690,6 +690,8 @@ export const patientNavigatorAPI = {
 export const dataQualityAPI = {
   holds:     () => api.get('/doctor/data-quality/holds'),
   forRecord: (patientId, recordId) => api.get(`/patients/${patientId}/health-records/${recordId}/data-quality`),
+  // Clears a hold: { reason, decisions: [{ markerCode, action, unit?, value? }] }. Answers 202 and triage re-runs on the server.
+  release:   (patientId, recordId, body) => api.post(`/patients/${patientId}/health-records/${recordId}/data-quality/release`, body),
 };
 
 export const scanQualityAPI = {
