@@ -44,7 +44,7 @@ export default function DataQualityChecks({ patientId, recordId }) {
                   return (
                     <tr key={`${c.checkNo}-${c.marker || ''}-${i}`}>
                       <td>{c.check}</td>
-                      <td><span className={`badge ${r.cls}`}>{r.label}</span></td>
+                      <td style={{ whiteSpace: 'nowrap' }}><span className={`badge ${r.cls}`}>{r.label}</span></td>
                       <td>{c.marker || '—'}</td>
                       <td>{c.outcome === 'NOT_RUN' ? '—' : (c.detail || '—')}</td>
                     </tr>
