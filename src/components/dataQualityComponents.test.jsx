@@ -1,6 +1,6 @@
 import React from 'react';
 import { createRoot } from 'react-dom/client';
-import { act } from 'react-dom/test-utils';
+import { act, Simulate } from 'react-dom/test-utils';
 import { MemoryRouter } from 'react-router-dom';
 
 import ReportsOnHoldCard from './ReportsOnHoldCard';
@@ -8,7 +8,7 @@ import DataQualityChecks from './DataQualityChecks';
 import { dataQualityAPI } from '../services/api';
 
 vi.mock('../services/api', () => ({
-  dataQualityAPI: { holds: vi.fn(), forRecord: vi.fn() },
+  dataQualityAPI: { holds: vi.fn(), forRecord: vi.fn(), release: vi.fn() },
 }));
 
 global.IS_REACT_ACT_ENVIRONMENT = true;
@@ -111,5 +111,121 @@ describe('DataQualityChecks', () => {
   test('without a patient or record id it makes no request', async () => {
     await mount(<DataQualityChecks patientId={undefined} recordId="r4" />);
     expect(dataQualityAPI.forRecord).not.toHaveBeenCalled();
+  });
+});
+
+// ── Releasing a hold ────────────────────────────────────────────────────────────────────────────────────────────────
+
+const unitHold = {
+  recordId: 'r1',
+  holdReason: 'Fasting glucose is reported in a unit we do not recognise.',
+  checks: [{ checkNo: 4, check: 'Unit validation', outcome: 'HOLD', marker: 'Fasting glucose', detail: 'unit', markerCode: 'MET.GLU' }],
+  overrides: [],
+  releaseOptions: [{ markerCode: 'MET.GLU', marker: 'Fasting glucose', checkNo: 4, units: ['mg/dL', 'mmol/L'] }],
+};
+
+const valueHold = {
+  recordId: 'r2',
+  holdReason: 'Haemoglobin is outside the possible range (probable lab error).',
+  checks: [{ checkNo: 5, check: 'Physiologic plausibility', outcome: 'HOLD', marker: 'Haemoglobin',
+    detail: 'Haemoglobin 2.1 is outside the possible range (3.0 to 22.0); probable lab error.', markerCode: 'HAE.HB' }],
+  overrides: [],
+  releaseOptions: [{ markerCode: 'HAE.HB', marker: 'Haemoglobin', checkNo: 5, units: [], range: '3.0 to 22.0', registryUnit: 'g/dL',
+    canConfirmValue: true, canCorrectValue: true }],
+};
+
+const button = () => [...container.querySelectorAll('button')].find(b => b.textContent.includes('Release and score'));
+const typeInto = (el, value) => { Simulate.change(el, { target: { value } }); };
+
+describe('releasing a held report', () => {
+  test('the form appears only while the report is held, under the table', async () => {
+    dataQualityAPI.forRecord.mockResolvedValue({ data: unitHold });
+    await mount(<DataQualityChecks patientId="p1" recordId="r1" />);
+    expect(container.textContent).toContain('Release this report');
+    expect(container.querySelector('select')).not.toBeNull();
+
+    dataQualityAPI.forRecord.mockResolvedValue({ data: { ...unitHold, holdReason: null, releaseOptions: [] } });
+    await act(async () => { root.render(<DataQualityChecks patientId="p1" recordId="r1b" />); });
+    await act(async () => { await Promise.resolve(); await Promise.resolve(); });
+    expect(container.textContent).not.toContain('Release this report');
+  });
+
+  test('a unit hold: the button stays off until a unit and a reason are given, then releases with that decision', async () => {
+    dataQualityAPI.forRecord.mockResolvedValue({ data: unitHold });
+    dataQualityAPI.release.mockResolvedValue({ status: 202 });
+    const onReleased = vi.fn();
+    await mount(<DataQualityChecks patientId="p1" recordId="r1" onReleased={onReleased} />);
+
+    expect(button().disabled).toBe(true);
+    await act(async () => { typeInto(container.querySelector('select'), 'mmol/L'); });
+    expect(button().disabled).toBe(true);                                   // still needs a reason
+    await act(async () => { typeInto(container.querySelector('textarea'), 'Lab phoned: it is mmol/L'); });
+    expect(button().disabled).toBe(false);
+
+    await act(async () => { Simulate.submit(container.querySelector('form')); });
+    expect(dataQualityAPI.release).toHaveBeenCalledWith('p1', 'r1', {
+      reason: 'Lab phoned: it is mmol/L',
+      decisions: [{ markerCode: 'MET.GLU', action: 'SET_UNIT', unit: 'mmol/L' }],
+    });
+    expect(onReleased).toHaveBeenCalledTimes(1);
+  });
+
+  test('a value hold shows the reading and the range, offers nothing by default, and can confirm or correct', async () => {
+    dataQualityAPI.forRecord.mockResolvedValue({ data: valueHold });
+    dataQualityAPI.release.mockResolvedValue({ status: 202 });
+    await mount(<DataQualityChecks patientId="p1" recordId="r2" onReleased={() => {}} />);
+
+    expect(container.querySelector('legend').textContent).toContain('Haemoglobin 2.1 g/dL');
+    expect(container.querySelector('legend').textContent).toContain('possible range 3.0 to 22.0 g/dL');
+    const radios = container.querySelectorAll('input[type="radio"]');
+    expect([...radios].every(r => !r.checked)).toBe(true);                  // the safe-looking answer is not pre-chosen
+
+    await act(async () => { typeInto(container.querySelector('textarea'), 'Repeat draw confirms 2.1'); });
+    expect(button().disabled).toBe(true);
+    await act(async () => { Simulate.change(radios[0]); });
+    expect(button().disabled).toBe(false);
+    await act(async () => { Simulate.submit(container.querySelector('form')); });
+    expect(dataQualityAPI.release.mock.calls[0][2].decisions).toEqual([{ markerCode: 'HAE.HB', action: 'CONFIRM_VALUE' }]);
+  });
+
+  test('a correction needs a number', async () => {
+    dataQualityAPI.forRecord.mockResolvedValue({ data: valueHold });
+    await mount(<DataQualityChecks patientId="p1" recordId="r2" />);
+    await act(async () => { typeInto(container.querySelector('textarea'), 'Typo in the lab report'); });
+    const number = container.querySelector('input[type="number"]');
+    await act(async () => { typeInto(number, '12.1'); });
+    expect(button().disabled).toBe(false);
+    await act(async () => { typeInto(number, ''); });
+    expect(button().disabled).toBe(true);
+  });
+
+  test('a refused release shows the server message, keeps the form, and does not report a release', async () => {
+    dataQualityAPI.forRecord.mockResolvedValue({ data: unitHold });
+    dataQualityAPI.release.mockRejectedValue({ response: { data: { message: 'Every held marker needs a decision.' } } });
+    const onReleased = vi.fn();
+    await mount(<DataQualityChecks patientId="p1" recordId="r1" onReleased={onReleased} />);
+    await act(async () => { typeInto(container.querySelector('select'), 'mg/dL'); });
+    await act(async () => { typeInto(container.querySelector('textarea'), 'Lab confirmed the unit'); });
+    await act(async () => { Simulate.submit(container.querySelector('form')); });
+
+    expect(container.textContent).toContain('Every held marker needs a decision.');
+    expect(onReleased).not.toHaveBeenCalled();
+    expect(button().disabled).toBe(false);                                  // can try again
+  });
+
+  test('the decisions made so far are listed with who made them and why', async () => {
+    dataQualityAPI.forRecord.mockResolvedValue({ data: {
+      recordId: 'r3', holdReason: null, releaseOptions: [],
+      checks: [{ checkNo: 4, check: 'Unit validation', outcome: 'OVERRIDDEN', marker: 'Fasting glucose', detail: 'Unit confirmed by staff (was g/L).' }],
+      overrides: [{ markerCode: 'MET.GLU', marker: 'Fasting glucose', action: 'SET_UNIT', unit: 'mmol/L', reason: 'Lab phoned to confirm the unit',
+        actorType: 'NAVIGATOR', at: '2026-11-25T10:12:00Z' }],
+    } });
+    await mount(<DataQualityChecks patientId="p1" recordId="r3" />);
+    expect(container.textContent).toContain('Decisions');
+    expect(container.textContent).toContain('unit confirmed as mmol/L');
+    expect(container.textContent).toContain('Navigator');
+    expect(container.textContent).toContain('Lab phoned to confirm the unit');
+    expect(container.textContent).toContain('Overridden');
+    expect(container.textContent).not.toContain('Release this report');
   });
 });
