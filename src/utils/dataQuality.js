@@ -101,3 +101,16 @@ export function buildReleaseRequest(options, choices, reason) {
   }
   return { ok: true, body: { reason: text, decisions } };
 }
+
+/** A draw date as "25 Nov 2026", or '' when there is none. */
+export function formatDrawDate(iso) {
+  const d = iso ? new Date(`${String(iso).slice(0, 10)}T00:00:00`) : null;
+  return d && !Number.isNaN(d.getTime())
+    ? d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })
+    : '';
+}
+
+/** The report cell of the Lab values to check list: "lab-report.pdf · 25 Nov 2026". */
+export function reportLabel(hold) {
+  return [hold?.fileName, formatDrawDate(hold?.drawDate)].filter(Boolean).join(' · ') || 'Lab report';
+}

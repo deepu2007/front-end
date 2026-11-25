@@ -69,6 +69,7 @@ import DoctorTriageReportsPage from './pages/DoctorTriageReportsPage';
 import DoctorEscalationsPage from './pages/DoctorEscalationsPage';
 import NavigatorEscalationsPage from './pages/NavigatorEscalationsPage';
 import ScanQualityPage from './pages/ScanQualityPage';
+import LabValuesCheckPage from './pages/LabValuesCheckPage';
 import DoctorMyAvailabilityPage from './pages/DoctorMyAvailabilityPage';
 import NavigatorMyAvailabilityPage from './pages/NavigatorMyAvailabilityPage';
 import ClinicQueuePage from './pages/ClinicQueuePage';
@@ -214,6 +215,8 @@ function AppRoutes() {
         element={<PrivateRoute><ErrorBoundary label="Quality check"><ScanQualityPage /></ErrorBoundary></PrivateRoute>} />
       <Route path="/quality-check/:recordId"
         element={<PrivateRoute><ErrorBoundary label="Quality check"><ScanQualityPage /></ErrorBoundary></PrivateRoute>} />
+      <Route path="/quality-check/lab/:patientId/:recordId"
+        element={<PrivateRoute><ErrorBoundary label="Lab values to check"><LabValuesCheckPage /></ErrorBoundary></PrivateRoute>} />
       <Route path="/escalations"
         element={<PrivateRoute><ErrorBoundary label="Escalations"><NavigatorEscalationsPage /></ErrorBoundary></PrivateRoute>} />
       {/* Front-desk queue — navigator/admin/support (the nav item is hidden for doctors). */}

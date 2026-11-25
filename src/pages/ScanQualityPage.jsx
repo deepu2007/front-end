@@ -1,5 +1,6 @@
 // src/pages/ScanQualityPage.jsx
-// Routes: /quality-check (queue) and /quality-check/:recordId (one report) — health navigator / admin.
+// Routes: /quality-check (the queues: Scans to check, Scans checked, Lab values to check) and /quality-check/:recordId (one scan)
+// — health navigator / admin. A held lab report has its own page, LabValuesCheckPage.
 //
 // A report that prints one result column per draw date is also held here, so a navigator confirms each date before it is split into one
 // record per draw (a digital PDF has nothing to disagree about; a scan can have both).
@@ -10,8 +11,9 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { AppShell } from '../components/Layout';
 import EmptyState from '../components/EmptyState';
+import LabValueHolds from '../components/LabValueHolds';
 import IdentityMismatchModal from '../components/healthrecords/IdentityMismatchModal';
-import { scanQualityAPI, healthRecordAPI } from '../services/api';
+import { scanQualityAPI, healthRecordAPI, dataQualityAPI } from '../services/api';
 import { useToast } from '../context/ToastContext';
 import {
   KIND_LABEL, CHOICES, ACTION_LABEL, decisionError, openCount, saveState, uncheckedLabel, columnLabel, columnDatesState, latestColumnIndex, gridRowFor, cellView, withTypedDates,
@@ -165,7 +167,7 @@ function Waiting() {
               <td><span className="badge badge-pending">{i.openCount}</span></td>
               <td>{i.agreedCount}{i.agreedConfirmed ? ' (confirmed)' : ''}</td>
               <td>{i.uncheckedCount > 0 ? `${i.uncheckedCount} page(s)` : '—'}</td>
-              <td><Link className="btn btn-primary btn-sm" to={`/quality-check/${i.recordId}`}>Do QA</Link></td>
+              <td><Link className="btn btn-primary btn-sm" to={`/quality-check/${i.recordId}`}>Check</Link></td>
             </tr>
           ))}
         </tbody>
@@ -295,18 +297,38 @@ function Approved() {
   );
 }
 
+const TABS = [['waiting', 'Scans to check'], ['approved', 'Scans checked'], ['lab', 'Lab values to check']];
+
 function Queue() {
   const [params, setParams] = useSearchParams();
-  const tab = params.get('tab') === 'approved' ? 'approved' : 'waiting';
-  const setTab = (key) => setParams(key === 'approved' ? { tab: 'approved' } : {}, { replace: true });
+  const asked = params.get('tab');
+  const tab = asked === 'approved' || asked === 'lab' ? asked : 'waiting';
+  const setTab = (key) => setParams(key === 'waiting' ? {} : { tab: key }, { replace: true });
+
+  // The lab holds are loaded here so the tab can show how many there are before it is opened.
+  const [holds, setHolds] = useState(null);
+  const [holdsError, setHoldsError] = useState('');
+  useEffect(() => {
+    let live = true;
+    dataQualityAPI.holds()
+      .then((r) => live && setHolds(Array.isArray(r.data) ? r.data : []))
+      .catch(() => live && setHoldsError('Could not load the lab values to check.'));
+    return () => { live = false; };
+  }, []);
+
   return (
     <>
       <div className="tabs-bar" role="tablist">
-        {[['waiting', 'Waiting for QA'], ['approved', 'Approved']].map(([key, label]) => (
-          <button key={key} type="button" role="tab" aria-selected={tab === key} className={`tab-btn ${tab === key ? 'active' : ''}`} onClick={() => setTab(key)}>{label}</button>
+        {TABS.map(([key, label]) => (
+          <button key={key} type="button" role="tab" aria-selected={tab === key} className={`tab-btn ${tab === key ? 'active' : ''}`} onClick={() => setTab(key)}>
+            {label}
+            {key === 'lab' && holds && holds.length > 0 && <span className="badge badge-inactive" style={{ marginLeft: 6 }}>{holds.length}</span>}
+          </button>
         ))}
       </div>
-      {tab === 'waiting' ? <Waiting /> : <Approved />}
+      {tab === 'waiting' && <Waiting />}
+      {tab === 'approved' && <Approved />}
+      {tab === 'lab' && <LabValueHolds holds={holds} error={holdsError} />}
     </>
   );
 }
@@ -815,9 +837,10 @@ export default function ScanQualityPage() {
       {!recordId && (
         <div className="page-header fade-in-up">
           <div>
-            <div className="page-title">Reports AI could not read with full confidence</div>
+            <div className="page-title">Reports held for a quality check</div>
             <div className="page-subtitle">
-              Also includes reports that show results from several dates. Patients and doctors see nothing from a report until you settle it.
+              Scans AI could not read with full confidence, reports from several dates, and lab values that failed a data check. Patients and
+              doctors see nothing from a held report until you settle it.
             </div>
           </div>
         </div>
