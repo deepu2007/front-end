@@ -133,12 +133,18 @@ test.describe('Patient detail — Health Records action buttons', () => {
 
     const { record, actions } = RECORDS[0];
     const row = rowFor(page, record);
-    const tops = [];
+    // Measure every button in one frame. The tab fades in with a 16px translateY (.fade-in-up), so reading
+    // boundingBox() button by button samples a moving row: 627, 622, 621... in the failed run.
+    const handles = [];
     for (const name of actions) {
       const button = row.getByRole('button', { name });
       await expect(button).toBeVisible();
-      tops.push(Math.round((await button.boundingBox()).y));
+      handles.push(await button.elementHandle());
     }
+    const tops = await page.evaluate(
+      (els) => els.map((el) => Math.round(el.getBoundingClientRect().top)),
+      handles,
+    );
     expect(new Set(tops).size, `button tops: ${tops.join(', ')}`).toBe(1);
   });
 });
