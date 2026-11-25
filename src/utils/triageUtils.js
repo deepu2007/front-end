@@ -17,6 +17,8 @@
 // buildActionPlan
 // ─────────────────────────────────────────────────────────────────────────────
 
+import { systemDisplayName } from './systemLabels';
+
 /**
  * Builds the structured action plan from a triage result.
  * Mirrors the existing inline logic in ActionPlanTab so behaviour is identical.
@@ -884,4 +886,58 @@ export function lifestyleReviewers(items) {
     if (i?.reviewedAt && (!latest || new Date(i.reviewedAt) > new Date(latest))) latest = i.reviewedAt;
   });
   return { names, latest, label: names.join(' and ') };
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Top contributors (audit F-17)
+// ─────────────────────────────────────────────────────────────────────────────
+
+const titleCase = (code) => {
+  const t = String(code || '').toLowerCase().replace(/_/g, ' ');
+  return t.charAt(0).toUpperCase() + t.slice(1);
+};
+
+/** Shared badge class for a severity or Previu state name. */
+export function severityBadgeClass(severity) {
+  switch (String(severity || '').toUpperCase()) {
+    case 'CRISIS':
+    case 'CRITICAL': return 'badge-critical';
+    case 'RED':      return 'badge-high';
+    case 'AMBER':    return 'badge-moderate';
+    default:         return 'badge-unknown';
+  }
+}
+
+export const severityLabel = titleCase;
+
+/**
+ * The deterministic engine's ranked top contributors (triage_results.deterministic_top_contributors, V227):
+ * the organ systems, and the markers within them, that carry most of the weight in the result. A ranking of
+ * contribution, not of cause. Returns null when the triage has none stored (older triages), and [] when
+ * nothing was amber or worse.
+ *
+ * @param {string|Array|null|undefined} raw  the stored JSON text, or the parsed list
+ * @returns {Array<{system:string,label:string,share:number,markers:Array<{name:string,value:string,unit:string,severity:string,organThreat:boolean}>}>|null}
+ */
+export function parseTopContributors(raw) {
+  if (raw == null || raw === '') return null;
+  let list = raw;
+  if (typeof raw === 'string') {
+    try { list = JSON.parse(raw); } catch { return null; }
+  }
+  if (!Array.isArray(list)) return null;
+  return list
+    .filter(s => s && typeof s.system === 'string')
+    .map(s => ({
+      system: s.system,
+      label: systemDisplayName(s.system),
+      share: Number(s.sharePercent) || 0,
+      markers: (Array.isArray(s.markers) ? s.markers : []).map(m => ({
+        name: String(m.marker ?? ''),
+        value: m.value == null ? '' : String(m.value),
+        unit: m.unit == null ? '' : String(m.unit),
+        severity: String(m.severity ?? ''),
+        organThreat: !!m.organThreat,
+      })),
+    }));
 }

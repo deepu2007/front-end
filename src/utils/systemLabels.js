@@ -17,6 +17,7 @@ export const SYSTEM_DISPLAY = {
   HEMATOLOGICAL: 'Haematologic',
   ONCOLOGY:      'Oncology (tumour markers)',
   GENERAL:       'General screening',
+  SLEEP_FUNCTION: 'Sleep & function',
 };
 
 /** Display name for a system key, falling back to the capitalised key. */

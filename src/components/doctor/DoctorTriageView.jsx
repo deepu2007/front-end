@@ -32,6 +32,8 @@ import { cleanActionItemText } from '../../utils/actionItems';
 import ErrorBoundary from '../ErrorBoundary';
 import EffectivePanelTab from '../healthrecords/EffectivePanelTab';
 import PatientConfoundsTab from '../healthrecords/PatientConfoundsTab';
+import TopContributorsTab from '../healthrecords/TopContributorsTab';
+import { parseTopContributors } from '../../utils/triageUtils';
 import Icon from '../Icon';
 import LabTestSuggestionPicker from './LabTestSuggestionPicker';
 
@@ -79,6 +81,8 @@ export const adaptReport = (report) => ({
   deterministicRiskLevel:     report.deterministicRiskLevel     ?? null,
   deterministicEvaluatedAt:   report.deterministicEvaluatedAt   ?? null,
   deterministicFeatureFlags:  report.deterministicFeatureFlags  ?? null,
+  deterministicPreviuState:   report.deterministicPreviuState   ?? null,
+  deterministicTopContributors: report.deterministicTopContributors ?? null,
   activeModels:                report.activeModels               ?? null,
   escalationModel:             report.escalationModel            ?? null,
 });
@@ -1194,11 +1198,12 @@ export default function DoctorTriageView({
     { id: 'risk',          n: '03', label: 'Disease Risk' },
     { id: 'trajectory',    n: '04', label: 'Trajectory' },
     { id: 'convergence',   n: '05', label: 'Convergence' },
-    { id: 'actions',       n: '06', label: 'Your Action Items' },
-    { id: 'careplan',      n: '07', label: 'Clinical Detail' },
-    { id: 'lifestyle',     n: '08', label: 'Lifestyle' },
-    { id: 'current',       n: '09', label: 'Current Markers' },
-    { id: 'confounds',     n: '10', label: 'Confounds' },
+    { id: 'contributors',  n: '06', label: 'Top contributors' },
+    { id: 'actions',       n: '07', label: 'Your Action Items' },
+    { id: 'careplan',      n: '08', label: 'Clinical Detail' },
+    { id: 'lifestyle',     n: '09', label: 'Lifestyle' },
+    { id: 'current',       n: '10', label: 'Current Markers' },
+    { id: 'confounds',     n: '11', label: 'Confounds' },
   ];
 
   // handleDownload now recomputes everything it needs from the raw report/
@@ -1280,6 +1285,8 @@ export default function DoctorTriageView({
     .filter(t => t.id !== 'trajectory' || triageHistory.length > 0)
     // Clinical Detail is switched by previu.report.clinical-detail-enabled on the server (off by default).
     .filter(t => t.id !== 'careplan' || clinicalDetailEnabled)
+    // Top contributors needs the ranking stored with the triage (V227); older triages have none.
+    .filter(t => t.id !== 'contributors' || parseTopContributors(triageResult.deterministicTopContributors) !== null)
     .map((t, idx) => ({ ...t, n: String(idx + 1).padStart(2, '0') }));
 
   const healthRecord = {
@@ -1430,6 +1437,8 @@ export default function DoctorTriageView({
         {tab === 'convergence' && (
           <ConvergenceTab triage={triageResult} markers={markers} />
         )}
+
+        {tab === 'contributors' && <TopContributorsTab triage={triageResult} />}
 
         {tab === 'actions' && (
           <CombinedActionPlanTab

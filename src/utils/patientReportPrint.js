@@ -323,7 +323,7 @@ export const buildPatientPrintHtml = ({
     [sMarkers, 'Markers', 'Every marker by level, with what could not be scored.'],
     [sRisk, 'Disease Risk', 'Cardiovascular and metabolic risk, and the intervention window.'],
     ...(hasTrajectory ? [[sTraj, 'Trajectory', 'How key markers have moved across draws.']] : []),
-    [sConv, 'Convergence', 'How systems, patterns and root drivers connect.'],
+    [sConv, 'Convergence', 'How systems and contributing patterns connect.'],
     [sActions, 'Patient Action Items', 'The prioritised steps for the patient.'],
     [sLifestyle, 'Lifestyle', 'The lifestyle plan and who reviewed it.'],
     ...(showClinical ? [[sClin, 'Clinical Detail', 'Navigator actions, safety, monitoring and continuity.']] : []),
@@ -695,10 +695,10 @@ ${insightGood.length || insightBad.length ? `<div class="insight">
     addPage('', 'Convergence', `
 ${titleBlock(`${sConv} / Convergence`, "Biomarkers don't move alone", cv.outOfRange.length || cv.borderline.length
   ? chip(`${cv.outOfRange.length} critical · ${cv.borderline.length} borderline`, cv.outOfRange.length ? 'red' : 'amber', false) : chip('All within range', 'good', false))}
-<p class="lead">Sleep, inflammation, glucose and cardiovascular risk move together long before symptoms appear. Read left to right: biomarkers, the patterns they form, the root drivers beneath them, and the areas of health they can affect.</p>
+<p class="lead">Sleep, inflammation, glucose and cardiovascular risk move together long before symptoms appear. Read left to right: biomarkers, the patterns they form, what contributes most beneath them, and the areas of health they can affect.</p>
 <div class="gcard"><div class="grp-h"><span>Biomarker systems</span></div>${sysRows}</div>
 <div class="gcard"><div class="grp-h"><span>Patterns</span></div>${patRows}</div>
-<div class="gcard"><div class="grp-h"><span>Root drivers</span></div>${drvRows}</div>
+<div class="gcard"><div class="grp-h"><span>Contributing patterns</span></div>${drvRows}</div>
 <div class="gcard"><div class="grp-h"><span>Areas affected</span></div>${outRows}</div>`);
   }
 
@@ -801,7 +801,7 @@ ${iv.patient_message_summary ? `<div class="gcard"><div class="grp-h"><span>Pati
   const DIFFS = [
     ['Calibrated for Indian bodies', 'India-specific thresholds account for South Asian risk.'],
     ['Trajectory, not snapshots', 'Follow every marker across draws and see where it is heading.'],
-    ['The whole picture', 'Understand how organ systems connect and find the root driver.'],
+    ['The whole picture', 'Understand how organ systems connect and what contributes most.'],
     ['Confounds checked first', 'Fasting, medicines, and recent exercise are considered.'],
     ['Doctor-reviewed AI', 'Lifestyle guidance is prepared by AI and reviewed by a doctor.'],
     ['A care team that follows up', 'Named navigators and doctors act on your results.'],
