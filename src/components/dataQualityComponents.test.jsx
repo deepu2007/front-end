@@ -86,6 +86,8 @@ describe('DataQualityChecks', () => {
     expect(dataQualityAPI.forRecord).toHaveBeenCalledWith('p1', 'r1');
     expect(container.querySelector('[role="alert"]').textContent)
       .toBe('On hold. Fasting glucose is reported in a unit we do not recognise.');
+    // the result badge must not wrap inside a narrow dialog (it split "PASSED" across two lines on QA)
+    expect([...container.querySelectorAll('tbody tr td:nth-child(2)')].every(td => td.style.whiteSpace === 'nowrap')).toBe(true);
     const rows = [...container.querySelectorAll('tbody tr')].map(tr => [...tr.children].map(td => td.textContent));
     expect(rows).toEqual([
       ['Fasting status', 'Not run', '—', '—'],
