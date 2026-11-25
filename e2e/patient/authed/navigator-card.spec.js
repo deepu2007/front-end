@@ -138,7 +138,7 @@ async function openPortal(page) {
 }
 
 const navigatorCard = (page) => page.locator('.sidebar .sidebar-person-card');
-const threadHeader  = (page, name) => page.locator('.chat-pane').getByText(name, { exact: true });
+const threadHeader  = (page, name) => page.locator('.careteam-page').getByText(name, { exact: true });
 
 test.describe('Patient sidebar — Your navigator card', () => {
   test.beforeEach(() => {
