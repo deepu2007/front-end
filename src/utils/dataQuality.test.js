@@ -1,6 +1,6 @@
 import {
   isDataQualityHold, dataQualityReason, checkResult, heldFor, DATA_QUALITY_PREFIX,
-  describeDecision, actorLabel, heldValue, buildReleaseRequest,
+  describeDecision, actorLabel, heldValue, buildReleaseRequest, formatDrawDate, reportLabel,
 } from './dataQuality';
 
 const REASON = `${DATA_QUALITY_PREFIX} Report held for a navigator: Fasting glucose is reported in a unit we do not recognise.`;
@@ -104,5 +104,22 @@ describe('buildReleaseRequest', () => {
     expect(buildReleaseRequest([unitOpt], { 'MET.GLU': { unit: 'mg/dL' } }, '          ').ok).toBe(false);
     expect(buildReleaseRequest([], {}, reason).ok).toBe(false);
     expect(buildReleaseRequest(undefined, {}, reason).ok).toBe(false);
+  });
+});
+
+describe('the report label on the Lab values to check list', () => {
+  test('formatDrawDate gives a readable date, and nothing for a missing or bad one', () => {
+    expect(formatDrawDate('2026-11-25')).toBe('25 Nov 2026');
+    expect(formatDrawDate('2026-11-25T10:00:00Z')).toBe('25 Nov 2026');
+    expect(formatDrawDate(null)).toBe('');
+    expect(formatDrawDate('not a date')).toBe('');
+  });
+
+  test('reportLabel joins the file name and the date, and falls back to Lab report', () => {
+    expect(reportLabel({ fileName: 'lab-report.pdf', drawDate: '2026-11-25' })).toBe('lab-report.pdf · 25 Nov 2026');
+    expect(reportLabel({ fileName: 'lab-report.pdf' })).toBe('lab-report.pdf');
+    expect(reportLabel({ drawDate: '2026-11-25' })).toBe('25 Nov 2026');
+    expect(reportLabel({})).toBe('Lab report');
+    expect(reportLabel(null)).toBe('Lab report');
   });
 });
