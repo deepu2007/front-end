@@ -47,6 +47,10 @@ cannot be relied on — both incidents above turned on exactly that.
 If work genuinely depends on an unmerged PR, say so in the body and let the
 dependency be a merge-order note. Do not encode it as the base branch.
 
+**One exception: release promotion.** `uat` and `prod` are protected, long-lived branches, so a
+release is a PR from `main` into `uat` or `prod` (merge commit, not squash). That is the only PR
+allowed to target another branch; it is based on `main` itself, never on an unmerged feature branch.
+
 ## UI enhancements
 
 **The bar is Linear's website or Apple Notes: simple purpose, simple
