@@ -418,8 +418,8 @@ function Placeholder({ title }) {
   );
 }
 
-// Google OAuth client IDs are public by design — this one is already committed
-// in .env.example and travels in the URL of every OAuth request. It is defaulted
+// Google OAuth client IDs are public by design — this default is already committed
+// below and travels in the URL of every OAuth request. It is defaulted
 // here, the same way every API base URL in this app defaults to the Railway host,
 // because an ABSENT value is fatal rather than degrading: GoogleOAuthProvider
 // throws "Missing required parameter client_id" on an empty string, and since it

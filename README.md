@@ -7,7 +7,6 @@ Connects to the backend at `previu.up.railway.app`.
 
 ```bash
 npm install
-cp .env.example .env          # Already set to Railway backend
 npm start                     # http://localhost:3000
 ```
 
