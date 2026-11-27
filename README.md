@@ -24,7 +24,8 @@ Vercel deploys run in CI — see `.github/workflows/deploy-vercel.yml`.
 |----------------------|-------------------------------------------------------|
 | PR against `main`    | Preview deploy; the URL is posted as a comment on the PR |
 | Push/merge to `main` | QA deploy (`previu-nav-app`)                          |
-| Push to `release/**` | UAT deploy (`previu-nav-uat`)                         |
+| Push/merge to `uat`  | UAT deploy (`previu-nav-uat`)                         |
+| Push/merge to `prod` | PROD deploy (`previu-prod-app`)                       |
 | Actions → Run workflow | Deploy the selected branch to whichever of QA/UAT it maps to |
 
 The build runs on the GitHub runner (`vercel build` + `vercel deploy
@@ -49,17 +50,23 @@ Three repository secrets (Settings → Secrets and variables → Actions):
 
 `VERCEL_PROJECT_ID_QA` falls back to a plain `VERCEL_PROJECT_ID` if it isn't
 set, so an existing QA setup keeps working. `VERCEL_PROJECT_ID_UAT` has no
-fallback — a `release/**` push fails with a named error until it exists, rather
+fallback — a push to `uat` fails with a named error until it exists, rather
 than deploying a release candidate over QA.
 
-### Promoting a release candidate to UAT
+### Promoting to UAT and PROD
 
-```bash
-git checkout -b release/2026-08-28 main   # or fast-forward an existing one
-git push -u origin release/2026-08-28     # CI deploys it to previu-nav-uat
-```
+`uat` and `prod` are long-lived branches. The org ruleset blocks direct pushes to them, so a
+release is a pull request, merged with a **merge commit** (not squash) so each branch stays an
+ancestor of `main`:
 
-`git log release/...` is then the record of what UAT is running. UAT is a
+1. PR `main` into `uat` -> merge -> CI deploys it to `previu-nav-uat`.
+2. PR `main` (or `uat`) into `prod` -> merge -> CI deploys it to PROD.
+
+Tag each production release on `prod` (for example `v2026-11-26`); to roll back, re-run the deploy on
+an earlier tag or SHA, or revert on `prod` through a PR. The older `release/**` and `prod/YYYY-MM-DD`
+branches still deploy during the move and will be retired once a release has gone out this way.
+
+`git log uat` is then the record of what UAT is running. UAT is a
 separate Vercel project with its own environment variables, so set
 `REACT_APP_API_URL` (and the Google client ID) on it too — with the code
 fallbacks in place a missing variable lands on the same Railway backend QA
@@ -90,7 +97,7 @@ window.__PREVIU_BUILD__
 | Value | Meaning |
 |---|---|
 | `qa` | The `previu-nav-app` deployment — `main`, or a laptop deploy |
-| `uat` | The `previu-nav-uat` deployment — a `release/**` branch |
+| `uat` | The `previu-nav-uat` deployment — the `uat` branch |
 | `preview` | A per-PR preview deployment |
 | `local` | `npm start` — the build command never ran |
 
